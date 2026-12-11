@@ -185,7 +185,14 @@ def s6(S, T, J):
 
 def s7(S, T, J):
     rng = random.Random(707)
-    rows = [(i, f"dev-{rng.randrange(1, 300):03d}", "x" * rng.randrange(8, 48)) for i in range(1, 60001)]
+    def till_event(i, n):
+        # 2026-12-11 realism: a till log line instead of "xxxx"; built from the row id only (no extra rng draw),
+        # cut to the drawn length n so every payload length (and the s7 byte totals) stays as before
+        kind = ("sale", "sale", "sale", "refund", "void", "z-report", "sync")[i % 7]
+        s = (f"{kind};shop={i % 11 + 1:02d};till={i % 3 + 1};sku=B-{(i * 37) % 64 + 1:03d};qty={(i * 13) % 4 + 1};"
+             f"cents={((i * 7919) % 900 + 120) * 5};rcpt={i:06d}")
+        return s[:n]
+    rows = [(i, f"dev-{rng.randrange(1, 300):03d}", till_event(i, rng.randrange(8, 48))) for i in range(1, 60001)]
     wcsv(S / "data/s7/events_60k.csv", ["id", "device", "payload"], rows)
     keep = [r for r in rows if r[0] % 10 == 0]
     wcsv(T / "s7_kept_ids_sample.csv", ["id", "device"], [(r[0], r[1]) for r in keep[:50]])

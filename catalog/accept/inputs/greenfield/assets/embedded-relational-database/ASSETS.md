@@ -27,3 +27,5 @@ same CSV, then written as CSV in `truth/`. Invariants (totals, counts, probe bal
 Regenerate from this folder: `python3 -I gen/make_erdb.py .` (≈ 4 s, samples + truth) and `python3 -I gen/make_erdb.py . --big` (≈ 20 s, the 3 M-row ledger). `MANIFEST.json` lists every file with
 sha256, size, committed flag and make command.
 Gaps: no real shop data; values are uniform random within plausible ranges.
+
+**Realism pass 2026-12-11:** `s7/events_60k.csv` payloads are till log lines (`sale;shop=02;till=2;sku=B-038;qty=2;cents=…`) instead of runs of `x`; each payload is cut to the same drawn length as before, so the byte totals and every truth value are unchanged.
