@@ -10,12 +10,12 @@ e-invoices. Ported from Omni/runs/assets/invoicer on 2026-12-11 and changed as f
   2026-011…020) and s8 (`office/s8/ausgestellt_2026-q2/`, 2026-021…032), with the values of the old QA seed lists
   (truth/s7_issued_seed.csv, truth/s8_q2_seed.csv), so the checks can build a known state from files she has.
 
-- Committed: 2,796 files, 2.5 MB (see `MANIFEST.json`; the largest file is DejaVuSans-Bold.ttf, 0.7 MB). Nothing uncommitted.
+- Committed: 2,796 files, 2.5 MB (see `MANIFEST.json`; the largest file is under 0.7 MB). Nothing uncommitted.
 - Regenerate (from this folder; `MANIFEST.json` → `regenerate_all`):
   `python3 -I gen/make_office.py --out samples/office --enrich-out samples/office --truth truth --seed 7` (needs
   Pillow for `sRGB.icc`; the header time stamp is pinned), `python3 -I gen/make_office.py --history5y
-  samples/office/s9/archiv`, `python3 -I gen/make_issued.py --out samples/office`. Fonts: `sh gen/fetch_fonts.sh
-  samples/office/assets` (network once; DejaVu 2.37 release zip, sha256 checked); verification copies them.
+  samples/office/s9/archiv`, `python3 -I gen/make_issued.py --out samples/office`. Font: `python3 gen/make_font.py --out
+  samples/office/assets` (fontTools + Pillow >= 10.1, no network; builds the CC0 font from Pillow's embedded Aileron).
 - Placement: `office/` top files and `office/s1/` before s1; `office/sN/` before session N; `office/assets/` before s6.
 
 ## Files
@@ -28,7 +28,7 @@ e-invoices. Ported from Omni/runs/assets/invoicer on 2026-12-11 and changed as f
 | `office/s3/loft_hours.txt` | s3 120-line invoice, long German descriptions, one over-long word (line 58) | generated | own | 12 KB | make_office.py |
 | `office/s4/*` | s4 school project fee 84.000, progress invoices 2026-003/005/009 (009 unpaid), Storno request for 2026-007 | generated | own | 1 KB | make_office.py |
 | `office/s5/*` | s5 Leitweg-ID (valid MOD 97-10 check digits) and a portal rejection text (BR-CO-15/BR-S-08 on 2026-012) | generated (rule texts paraphrase EN 16931 rule wording) | own | 2 KB | make_office.py |
-| `office/assets/DejaVuSans.ttf`, `DejaVuSans-Bold.ttf`, `DejaVu-LICENSE.txt` | s6 PDF/A-3: embedded TrueType, subset, hmtx widths | https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.zip (sha256 7576310b…a908b0a) | Bitstream Vera licence + DejaVu changes public domain (free redistribution; licence file kept beside the fonts) | 1.4 MB | fetch_fonts.sh |
+| `office/assets/AileronOffice-Regular.ttf`, `AileronOffice-LICENCE.txt` | s6 PDF/A-3: embedded TrueType, subset, hmtx widths; covers ä ö ü Ä Ö Ü ß € § – ı | Aileron Regular (Sora Sagano, CC0) as embedded in Pillow >= 10.1 (sha256-checked), plus umlauts, ß, €, §, en dash and ı built from its own outlines | CC0 1.0 | 14 KB | `python3 gen/make_font.py --out samples/office/assets` |
 | `office/assets/sRGB.icc` | s6 OutputIntent | generated with Pillow ImageCms (LittleCMS built-in sRGB) | own | <1 KB | make_office.py |
 | `office/s7/bank_2026-0[3-5].csv`, `bank_2026-06_07.csv` | s7 payment matching: typo refs (`RG 2026 011`, `2026014`), one transfer for 015+016, partial (Hoffmann, no number), no-reference Krüger payment, overpayment + refund, city paid 55 days late across 1 July | generated; bank-export layout with 5 preamble lines, `;`, decimal comma, cp1252, CRLF | own | 6 KB | make_office.py |
 | `office/s7/umsaetze_2025_komplett.csv` | s7 L turn: a whole year of transactions | generated | own | 70 KB | make_office.py |

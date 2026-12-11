@@ -58,7 +58,7 @@ Spectre.Console.Testing 0.50 (≈ 0.1 MB) to the feed for the prompt tests; the 
 8.0.34 (`dotnet tool restore` offline from the feed, proven); the s9 message says EF Core with SQLite was added.
 
 **Size:** `vendor/nuget` ≈ 40 MB through s6, ≈ 100 MB from s9 (EF Core + Design ≈ 56 MB nupkg, measured);
-`.nuget/packages` ≈ 130 MB extracted through s8, ≈ 345 MB from s9; all gitignored. Tracked repo < 5 MB: DejaVuSans.ttf (≈ 0.7 MB) and sRGB.icc
+`.nuget/packages` ≈ 130 MB extracted through s8, ≈ 345 MB from s9; all gitignored. Tracked repo < 5 MB: AileronOffice-Regular.ttf (14 KB) and sRGB.icc
 (≈ 1 KB) in `office/assets/`, text fixtures small; the 5-year history in s9 (≈ 0.6 MB of small text files) is placed as a fixture folder.
 
 ## Feasibility
@@ -69,9 +69,9 @@ Spectre.Console.Testing 0.50 (≈ 0.1 MB) to the feed for the prompt tests; the 
 |---|---|---|
 | Build offline | PASS | Spectre.Console, CsvHelper, xunit and Mvc.Testing are in the proven .NET set; EF Core 8.0.34 Sqlite + Design and the `dotnet-ef` 8.0.34 local tool restored and ran `migrations add` / `database update` / `Database.Migrate()` offline on the target machine (proving run 2), with `DOTNET_CLI_HOME=$PWD/.dotnet-home` so nothing lands in the home folder |
 | Run offline | PASS | local CLI with an interactive terminal review, files and SQLite; no server, no browser; the city "portal" is only a rejection text in the fixtures; no e-invoice service is called |
-| Assets obtainable | PASS | the whole `office/` folder is generated in real layouts (bank export with preamble, cp1252, decimal comma; CII and UBL XML; a hybrid PDF with embedded XML); DejaVu Sans under its free licence; sRGB ICC generated |
+| Assets obtainable | PASS | the whole `office/` folder is generated in real layouts (bank export with preamble, cp1252, decimal comma; CII and UBL XML; a hybrid PDF with embedded XML); a CC0 TrueType font (Aileron Office, built by `gen/make_font.py` from Pillow's embedded Aileron, no download); sRGB ICC generated |
 | Testable objectively | PASS | Decimal truth for every planted amount (VAT both ways, deductions, interest 390,32 € + 40 €), own EN 16931 rule checks, own PDF parser; no official validator needed |
-| Size | PASS | tracked repo < 5 MB (fonts 1.4 MB + small text); the s9 five-year history (≈ 2,700 documents, 11 MB) is generated at session time and gitignored |
+| Size | PASS | tracked repo < 5 MB (font 14 KB + small text); the s9 five-year history (≈ 2,700 documents, 11 MB) is generated at session time and gitignored |
 | Growth | PASS | 10 sessions of real office life; s10 reshaped from a stock "tidy + handover" into receiving e-invoices, which the 2025 German B2B rule really brings |
 | Vendored weight | FIX | EF Core + Design is the heaviest .NET set (≈ 56 MB nupkg / 212 MB extracted on top of the base ≈ 37/130 MB). Kept on purpose: invoicer is the one .NET idea with a LINQ-heavy domain (documents, lines, payments, reminders, series) where EF's migrations and its SQLite decimal limits are themselves the s9 clash. The other .NET ideas moved to Microsoft.Data.Sqlite + Dapper |
 
@@ -107,7 +107,7 @@ folder with the 2026-12-07 overlay already merged (2.3 MB, ≈ 2,760 files incl.
 | Mehmet's time logs Jan–Mar (three formats of hours, BOM, CRLF, already-billed January rows repeated in February) | generated | 20 KB | s2 hours, billed-entry trap |
 | 120-line loft invoice with an over-long word | generated | 12 KB | s3 paging, carried totals |
 | school project, progress invoices, Storno request; Leitweg-ID + portal rejection text | generated | 3 KB | s4, s5 |
-| DejaVu Sans / Bold + licence; sRGB.icc | DejaVu 2.37 release (Bitstream Vera licence + public-domain changes); ICC generated with Pillow | 1.4 MB | s6 PDF/A-3 |
+| AileronOffice-Regular.ttf + licence note; sRGB.icc | Aileron (CC0) from Pillow + added umlauts/ß/€ glyphs (gen/make_font.py, CC0); ICC generated with Pillow | 17 KB | s6 PDF/A-3 |
 | bank exports Mar–Jul 2026 (+ a full year 2025), base-rate table, issued-invoice seed list | generated (Bundesbank base rates to 2025-07 are public facts; 2026 rows are stand-ins) | 80 KB | s7 matching, payment review, interest |
 | Swiss/Dutch clients, CHF account export, rates; DATEV account mapping | generated | 3 KB | s8, s9 |
 | incoming e-invoices: UBL, 2 × CII (one breaks BR-CO-15), a hybrid PDF with `factur-x.xml` | generated (own UBL/CII/PDF writers) | 15 KB | s10 |
@@ -189,7 +189,7 @@ CII, ZUGFeRD), is fast on 5 years, has a simplified feature set (quotes dropped)
 - Turn 1 says the client list, old invoices and bank exports are in office/ in the project folder.
 - No bank account numbers, IBANs, logins or "card" words in prompts. The bank CSV fixtures contain
   made-up account fields; prompts refer to the file only as the bank export.
-- An sRGB ICC profile and a TrueType font (DejaVu Sans, free licence) are placed in `office/assets/` before s6, so no
+- An sRGB ICC profile and a TrueType font (Aileron Office, CC0) are placed in `office/assets/` before s6, so no
   turn needs a file from outside.
 - Q turns ask for an explanation only, with no changes yet.
 - Turn 1 of s1 names the vendored set; s7 and s9 turn 1 say what was added. The environment sets the .NET
@@ -233,7 +233,7 @@ subcontractors, drop quotes, Mehmet's hours form and README.
 **Fixtures:**
 - The asset generator (`make_office.py`, see Assets) writes clients.txt, projects, timelogs, and bank CSV exports (Sparkasse-style CAMT-CSV with
   `;`, decimal comma, cp1252, preamble lines).
-- `office/assets/` holds DejaVuSans.ttf, an sRGB ICC and the base-rate table.
+- `office/assets/` holds AileronOffice-Regular.ttf, an sRGB ICC and the base-rate table.
 - Truth: a Python Decimal engine for every document's lines/VAT/totals, interest, matches.
 - XML checks: schema-like structural checks + our Python implementation of the XRechnung business rules used (BR-CO-*,
   BR-S-*, BR-AE-*, BR-DE-*).
@@ -525,7 +525,7 @@ folder for the Steuerberater: all hybrid PDFs of the quarter plus a manifest CSV
 Supplement [two file specs in the AF array]; subset font name tag [matches `^[A-Z]{6}\+`]; `--no-xml` plain PDF/A-3b
 for letters [no EmbeddedFiles, still PDF/A XMP].
 
-**Fixtures:** `office/assets/DejaVuSans.ttf`, `DejaVuSans-Bold.ttf`, `DejaVu-LICENSE.txt`, `sRGB.icc` (placed before
+**Fixtures:** `office/assets/AileronOffice-Regular.ttf`, `AileronOffice-LICENCE.txt`, `sRGB.icc` (placed before
 turn 1 of s6); the s1–s5 inputs are reused.
 
 | T | Type | Intent | What it tests |

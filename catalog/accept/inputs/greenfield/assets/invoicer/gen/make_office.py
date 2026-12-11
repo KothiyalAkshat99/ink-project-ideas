@@ -236,7 +236,7 @@ Bitte korrigieren Sie die Rechnung und reichen Sie sie erneut ein.
         with open(f"{O}/assets/sRGB.icc", "wb") as f: f.write(icc)
     except Exception as ex:  # pragma: no cover
         print("note: sRGB.icc not generated:", ex)
-    # DejaVuSans.ttf is copied in by fetch_fonts.sh (downloaded, permissive licence)
+    # AileronOffice-Regular.ttf + licence note come from gen/make_font.py (CC0, built from Pillow's embedded Aileron)
 
     # ---- s7: invoices issued so far (seed state), bank exports, base rates ----
     issued = [
