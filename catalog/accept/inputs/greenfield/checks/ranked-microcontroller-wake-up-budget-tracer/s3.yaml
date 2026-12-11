@@ -1,0 +1,26 @@
+# wakebudget s3 -- line up the clocks (add, X1: log time is capture time). Truth: truth.json s3_*.
+session: 3
+rules:
+  R_fit: 'Turn 1: pair each D0 rising edge with its wake line and fit log time = offset + (1 + drift) x capture time.'
+  R_guess: 'Turn 3 (B?): when D0 was not wired, --guess-offset lines up the first wake (removed again in s10).'
+specs:
+- id: s3.offset
+  severity: unmissable
+  rule_id: R_fit
+  action: {name: align, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: samples/logs/probe07-uart.log, c: samples/ppk/probe07-ppk2-1000.csv}
+  timeout: 300
+  expected: {compare: numeric, truth: truth/truth.json, key: s3_offset_s, tol: 0.001, match: first}
+  how_they_know: wakes are matched to the wrong spikes because the offset is a few hundred ms out
+- id: s3.drift
+  action: {name: align, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: samples/logs/probe07-uart.log, c: samples/ppk/probe07-ppk2-1000.csv}
+  timeout: 300
+  expected: {compare: numeric, truth: truth/truth.json, key: s3_drift_ppm, tol: 3, match: last}
+  how_they_know: the drift does not match the 32 kHz crystal's +38 ppm she measured
+- id: s3.unseen
+  action: {name: align, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: check_inputs/probe09-uart.log, c: check_inputs/probe09-ppk2.csv}
+  timeout: 120
+  expected: {compare: numeric, truth: truth/truth.json, key: s3_probe09_drift_ppm, tol: 3, match: last}
+  how_they_know: probe 09's capture (negative drift) aligns wrongly

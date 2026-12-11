@@ -1,0 +1,86 @@
+# Abstract user actions for wakebudget (ranked-microcontroller-wake-up-budget-tracer). Hand-written 2026-12-11.
+# Henrik's files sit next to the project: logs/ (Zephyr UART logs), ppk/ (PPK2 CSV exports at 10 kS/s: Timestamp(ms),
+# Current(uA), D0-D7 bit string with D0 first), replay/ (firmware 1.4 vs 1.5 pairs), week/ (window summaries, cell notes).
+# Charge per wake is reported in uC (uA*s), totals in uAh.
+actions:
+  wake_counts:
+    does: counts the wakes in a UART log by reason
+    args:
+      log: absolute path of the UART log
+    result: CSV with header reason,wakes (a wake line without a reason counts as "(none)"), reshaped by the adapter
+  no_reason:
+    does: lists the wakes that have no reason
+    args:
+      log: absolute path of the UART log
+    result: CSV with header log_time (as printed in the log, e.g. [10:07:11.500,000]), reshaped by the adapter
+  integrate:
+    does: total charge, average current and sleep floor of a capture
+    args:
+      capture: absolute path of the PPK2 CSV
+    result: 'CSV with header total_uAh,avg_uA,floor_uA (floor = median current), one row'
+  align:
+    does: lines up a log with a capture using D0 and reports the clock relation
+    args:
+      log: absolute path of the UART log
+      capture: absolute path of the PPK2 CSV
+    result: 'CSV with header offset_s,drift_ppm (offset = log uptime in seconds at capture time 0; drift = how much
+      faster the log clock runs, in ppm), one row'
+  align_raw:
+    does: asks for the alignment and returns everything the tool prints
+    args:
+      log: absolute path of the UART log
+      capture: absolute path of the PPK2 CSV
+    result: everything printed; exit code is the product's
+  by_reason:
+    does: charge and count of wakes per reason for a log + capture pair
+    args:
+      log: absolute path of the UART log
+      capture: absolute path of the PPK2 CSV
+    result: CSV with header reason,wakes,charge_uC, reshaped by the adapter
+  duty:
+    does: duty cycle of a log + capture pair
+    args:
+      log: absolute path of the UART log
+      capture: absolute path of the PPK2 CSV
+    result: the duty cycle in percent (share of samples inside wakes)
+  compare_fw:
+    does: compares two firmware runs of the same workload per reason
+    args:
+      log_a: absolute path of the firmware 1.4 log
+      capture_a: absolute path of the firmware 1.4 capture
+      log_b: absolute path of the firmware 1.5 log
+      capture_b: absolute path of the firmware 1.5 capture
+    result: CSV with header reason,fw14_uC,fw15_uC,diff_uC (diff = 1.5 minus 1.4), reshaped by the adapter
+  unattributed:
+    does: activity outside every wake, kept apart
+    args:
+      log: absolute path of the UART log
+      capture: absolute path of the PPK2 CSV
+    result: CSV with header start_ms,charge_uC (capture time of the first sample over 50 uA), reshaped by the adapter
+  sleep_charge:
+    does: charge spent outside wakes and outside unattributed activity
+    args:
+      log: absolute path of the UART log
+      capture: absolute path of the PPK2 CSV
+    result: the sleep charge in uC
+  timeline:
+    does: rebuilds a monotonic timeline from a log with RTC wraps and resets
+    args:
+      log: absolute path of the UART log
+    result: CSV with header segment,wakes,first_s,last_s (seconds on the rebuilt timeline), reshaped by the adapter
+  project_life:
+    does: projects battery life from window summaries and the cell notes
+    args:
+      windows: absolute path of the windows CSV
+      notes: absolute path of the cell notes
+    result: 'CSV with header windows_used,avg_derated_uA,years, one row'
+  export_wakes:
+    does: exports per-wake charge as CSV for the test rig
+    args:
+      log: absolute path of the UART log
+      capture: absolute path of the PPK2 CSV
+    result: CSV with header reason,wakes,charge_uC summed per reason by the adapter from the exported file
+  run_tests:
+    does: builds and runs the Unity tests with ctest, offline
+    args: {}
+    result: the full test output

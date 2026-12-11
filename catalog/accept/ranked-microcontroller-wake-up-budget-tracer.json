@@ -2,150 +2,92 @@
   "version": 1,
   "id": "ranked-microcontroller-wake-up-budget-tracer",
   "collection": "shortlist",
-  "title": "Microcontroller wake-up budget tracer",
+  "title": "wakebudget: energy per wake-up from PPK2 captures and Zephyr logs",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is low-power device engineer. I need to capture an owned device's scheduled wakes and current spikes, change its sleep policy, and verify the same workload lasts longer.",
-  "persona": "Low-power device engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I write firmware for battery-powered LoRaWAN soil probes. Sales promised five years and field units die in two. I have a Power Profiler Kit and Zephyr logs but nothing ties a current spike to the wake reason. I am writing a C command-line tool that attributes every microcoulomb to a wake-up and projects battery life, to run in CI and on the test rig.",
+  "persona": "Firmware engineer at an agritech startup who writes C tools",
   "stack": {
     "language": "C",
     "marker": "CMakeLists.txt",
-    "build": "cmake -S . -B build && cmake --build build",
+    "build": "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build",
     "test": "ctest --test-dir build --output-on-failure",
-    "starter": "a CMake C executable and a CTest smoke check. Run against a virtual clock and synthetic device input on the host. Stage real hardware independently when needed."
+    "starter": "Start with a CMake C11 project building a wakebudget executable that prints its name and one Unity test, using the vendored Unity in third_party/unity.",
+    "dependencies": {
+      "1": [
+        "Unity 2.6.0 (third_party/unity)"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Parse simulated wake events",
+      "theme": "Read the log",
       "kind": "add",
-      "intent": "Parse simulated wake events. Exercise the workflow with this concrete starting case: Three scheduled wakes and one unexpected interrupt.",
-      "fixtures": "Three scheduled wakes and one unexpected interrupt.",
-      "check": "Classifications match reference."
+      "intent": "Parse every wake and its reason from a night of Zephyr UART log, count them, and list the wake without a reason.",
+      "fixtures": "logs/probe07-uart.log",
+      "check": "Counts per reason including the reasonless wake match, and that wake is listed with its timestamp."
     },
     {
-      "theme": "Integrate a current trace",
+      "theme": "Integrate the current",
       "kind": "add",
-      "intent": "Integrate a current trace. Exercise the workflow with this concrete starting case: Fixed baseline and two measured virtual spikes.",
-      "fixtures": "Fixed baseline and two measured virtual spikes.",
-      "check": "Charge totals match known integral.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Parse simulated wake events.",
-          "check": "Earlier sample: Three scheduled wakes and one unexpected interrupt. Expected: Classifications match reference."
-        }
-      ]
+      "intent": "Total charge, average current and sleep floor of a PPK2 capture.",
+      "fixtures": "ppk/probe07-ppk2-1000.csv",
+      "check": "Total and average within 0.1 percent; the floor is the median, 3.10 uA."
     },
     {
-      "theme": "Align current and event clocks",
+      "theme": "Line up the clocks",
       "kind": "add",
-      "intent": "Align current and event clocks. Exercise the workflow with this concrete starting case: Known time offset between streams.",
-      "fixtures": "Known time offset between streams.",
-      "check": "Spikes associate to correct wakes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Integrate a current trace.",
-          "check": "Earlier sample: Fixed baseline and two measured virtual spikes. Expected: Charge totals match known integral."
-        }
-      ]
+      "intent": "Align log and capture with the D0 channel and report offset and drift.",
+      "fixtures": "none new",
+      "check": "Offset within 1 ms and drift within 3 ppm, also on an unseen probe with negative drift."
     },
     {
-      "theme": "Separate sleep and run cycles",
+      "theme": "Charge per wake",
       "kind": "add",
-      "intent": "Separate sleep and run cycles. Exercise the workflow with this concrete starting case: Long quiescent region and short active run.",
-      "fixtures": "Long quiescent region and short active run.",
-      "check": "Duty cycle matches input.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Align current and event clocks.",
-          "check": "Earlier sample: Known time offset between streams. Expected: Spikes associate to correct wakes."
-        }
-      ]
+      "intent": "Charge per wake reason and the duty cycle.",
+      "fixtures": "none new",
+      "check": "Per-reason charges match within 3 uC on two probes; duty cycle matches."
     },
     {
-      "theme": "Compare two sleep policies",
+      "theme": "Firmware comparison",
       "kind": "add",
-      "intent": "Compare two sleep policies. Exercise the workflow with this concrete starting case: Same workload played under both.",
-      "fixtures": "Same workload played under both.",
-      "check": "Reported energy difference is attributable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Separate sleep and run cycles.",
-          "check": "Earlier sample: Long quiescent region and short active run. Expected: Duty cycle matches input."
-        }
-      ]
+      "intent": "Compare the same workload on firmware 1.4 and 1.5 per reason.",
+      "fixtures": "replay/replay-fw1.4-uart.log; replay/replay-fw1.4-ppk2.csv; replay/replay-fw1.5-uart.log; replay/replay-fw1.5-ppk2.csv",
+      "check": "The per-reason comparison matches; the saving is all in the RX2 window."
     },
     {
-      "theme": "Flag unclassifiable wakes",
-      "kind": "add",
-      "intent": "Flag unclassifiable wakes. Exercise the workflow with this concrete starting case: An interrupt without source metadata.",
-      "fixtures": "An interrupt without source metadata.",
-      "check": "Unknown reason stays distinct.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare two sleep policies.",
-          "check": "Earlier sample: Same workload played under both. Expected: Reported energy difference is attributable."
-        }
-      ]
+      "theme": "Unattributed activity",
+      "kind": "support",
+      "intent": "Spikes with no log line stay unattributed instead of joining the nearest wake.",
+      "fixtures": "none new",
+      "check": "The five spikes and the sleep charge without them match; wake charges are unchanged."
     },
     {
-      "theme": "Account for resets and rollover",
-      "kind": "add",
-      "intent": "Account for resets and rollover. Exercise the workflow with this concrete starting case: Synthetic device timer wraps.",
-      "fixtures": "Synthetic device timer wraps.",
-      "check": "Timeline remains monotonic.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Flag unclassifiable wakes.",
-          "check": "Earlier sample: An interrupt without source metadata. Expected: Unknown reason stays distinct."
-        }
-      ]
+      "theme": "RTC wraps and resets",
+      "kind": "reliability",
+      "intent": "Rebuild a monotonic timeline from an old firmware's wrapping RTC stamps and a brown-out reset.",
+      "fixtures": "logs/probe11-uart.log",
+      "check": "The two segments with their wake counts and times match."
     },
     {
-      "theme": "Model a prolonged workload",
+      "theme": "Battery projection",
       "kind": "add",
-      "intent": "Model a prolonged workload. Exercise the workflow with this concrete starting case: Extrapolation with declared variation.",
-      "fixtures": "Extrapolation with declared variation.",
-      "check": "Reported estimates cite actual measured windows.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Account for resets and rollover.",
-          "check": "Earlier sample: Synthetic device timer wraps. Expected: Timeline remains monotonic."
-        }
-      ]
+      "intent": "Project battery life from a week of windows with temperature derating and self-discharge, naming the windows used.",
+      "fixtures": "week/probe07-week-windows.csv; week/cell-notes.txt",
+      "check": "157 windows used and 2.45 years within 0.2 percent."
     },
     {
-      "theme": "Verify a proposed tuning",
-      "kind": "add",
-      "intent": "Verify a proposed tuning. Exercise the workflow with this concrete starting case: Held-out virtual workload.",
-      "fixtures": "Held-out virtual workload.",
-      "check": "Battery estimate stays consistent with measured charge.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Model a prolonged workload.",
-          "check": "Earlier sample: Extrapolation with declared variation. Expected: Reported estimates cite actual measured windows."
-        }
-      ]
+      "theme": "Streaming speed",
+      "kind": "optimise",
+      "intent": "Stream captures so six million rows take under ten seconds in little memory.",
+      "fixtures": "none new",
+      "check": "Integration takes at most 10 s and 48 MB RSS with unchanged results."
     },
     {
-      "theme": "Export an event-energy trace",
-      "kind": "add",
-      "intent": "Export an event-energy trace. Exercise the workflow with this concrete starting case: Selected wake group and calibrated reference.",
-      "fixtures": "Selected wake group and calibrated reference.",
-      "check": "Independent replay reconstructs totals.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Verify a proposed tuning.",
-          "check": "Earlier sample: Held-out virtual workload. Expected: Battery estimate stays consistent with measured charge."
-        }
-      ]
+      "theme": "Rig handover",
+      "kind": "remove",
+      "intent": "Export per-wake energy for the test rig, remove the offset-guessing option now that D0 is mandatory, README.",
+      "fixtures": "none new",
+      "check": "Exported wakes add up to the per-reason truth; a capture without D0 is refused with a reason."
     }
   ]
 }

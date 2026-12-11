@@ -1,0 +1,25 @@
+# wakebudget s4 -- charge per wake (add). Truth: truth/s4_*.csv, truth.json s4_duty_pct.
+session: 4
+rules:
+  R_window: 'Turn 1: a wake''s charge is the samples while D0 is high for that wake (uC).'
+specs:
+- id: s4.by_reason
+  severity: unmissable
+  rule_id: R_window
+  action: {name: by_reason, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: samples/logs/probe07-uart.log, c: samples/ppk/probe07-ppk2-1000.csv}
+  timeout: 300
+  expected: {compare: csv-equal, truth: truth/s4_by_reason.csv, tol: 3}
+  how_they_know: LoRa RX windows get the TX burst's charge, or the no-reason wake disappears
+- id: s4.unseen
+  action: {name: by_reason, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: check_inputs/probe09-uart.log, c: check_inputs/probe09-ppk2.csv}
+  timeout: 120
+  expected: {compare: csv-equal, truth: truth/s4_by_reason_probe09.csv, tol: 3}
+  how_they_know: probe 09's breakdown is off
+- id: s4.duty
+  action: {name: duty, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: samples/logs/probe07-uart.log, c: samples/ppk/probe07-ppk2-1000.csv}
+  timeout: 300
+  expected: {compare: numeric, truth: truth/truth.json, key: s4_duty_pct, tol: 0.002, match: any}
+  how_they_know: duty cycle is off by the sleep time
