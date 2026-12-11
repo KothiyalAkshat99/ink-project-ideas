@@ -1,62 +1,79 @@
 {
   "idea": "ranked-git-history-rehearsal",
   "starter": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Make the commands and logs deterministic and exercise them with local sample files."
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a Cargo binary crate named backportctl whose main prints its version, with one unit test and the vendored crates configured for offline builds.",
+    "dependencies": {
+      "1": [
+        "clap",
+        "mailparse"
+      ],
+      "2": [
+        "serde",
+        "serde_json"
+      ],
+      "3": [
+        "similar"
+      ],
+      "8": [
+        "ratatui",
+        "crossterm"
+      ]
+    }
   },
   "sessions": [
     {
       "n": 1,
-      "fixtures": "Three patches on a synthetic repo.",
-      "expected": "Dependency order matches parent revisions."
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "expected": "12 patches although 10/12 arrived before 9/12; cover letter and review reply are not patches; encoded and in-body authors decoded; the debugfs.c and trace.h bases are nowhere in the branch."
     },
     {
       "n": 2,
-      "fixtures": "One independent and one dependent patch.",
-      "expected": "Only valid order replays cleanly."
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "expected": "Patch 2 needs 3-way, patches 5, 8, 11 and 12 fail, final tree e1f2ccf; bsp-5.15 unchanged and no worktree or branch left; the quick check says patch 7 does not apply alone."
     },
     {
       "n": 3,
-      "fixtures": "Two patches touching shared context.",
-      "expected": "Dependency is explained at hunk level."
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "expected": "Patch 7 needs lines 217-218 of patch 4; arrows 7-4, 9-7, 11-10 and 12-3; no arrow 6-4 or 10-5; context dependencies on patch 2 once asked."
     },
     {
       "n": 4,
-      "fixtures": "A patch missing its base blob.",
-      "expected": "The rehearsal stops before applying it."
+      "fixtures": "backport/upstream/ksusb-upstream-2026-11-30.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "expected": "Patches 3 and 8 stopped (tree 0593a26); debugfs needs 627f59c and b77ce54, trace needs 49872cf; upstream never fetched into her repo."
     },
     {
       "n": 5,
-      "fixtures": "Same-line changes in two branches.",
-      "expected": "Conflict is linked to both revisions."
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "expected": "Set 2, 4, 7, 9 rehearses to adbbe7e while the line-only set fails; patch 6 is not dragged in; patch 12 is refused because patch 3 lacks its base."
     },
     {
       "n": 6,
-      "fixtures": "An approved replacement hunk.",
-      "expected": "Replayed tree matches the approved result."
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "expected": "Patch 5's block blames our 200 ms commit 5db4544 and upstream 64998e8; patch 11's disconnect hunk meets the DEVTEN lines from 38c5b7c."
     },
     {
       "n": 7,
-      "fixtures": "Two concurrent rehearsals.",
-      "expected": "Worktrees do not alter each other."
+      "fixtures": "backport/handfix/0005-gadget.c; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "expected": "Resolved rehearsal ends on f1a7f32 and matches the approved tree; after Omer's BSP-1460 commit the resolution is stale and the run never claims f1a7f32."
     },
     {
       "n": 8,
-      "fixtures": "Two feasible orders producing same tree.",
-      "expected": "Equivalent output is distinguished from order."
+      "fixtures": "backport/ksusb.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "expected": "Trees e1f2ccf and 5131699 with both branches unchanged and one worktree left; the dump shows patch 2 as 3-way and failed on one row, identical twice."
     },
     {
       "n": 9,
-      "fixtures": "Interrupted rehearsal with staged changes.",
-      "expected": "State resumes or rolls back cleanly."
+      "fixtures": "backport/ksusb.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "expected": "Stop after 3 with half of patch 4 staged, resume gives e1f2ccf; abort leaves bsp-5.15 unchanged, one worktree and a clean status."
     },
     {
       "n": 10,
-      "fixtures": "Resolved and unresolved synthetic conflicts.",
-      "expected": "Commands and audit can replay in a fresh repo."
+      "fixtures": "backport/handfix/0005-gadget.c; backport/ksusb.bundle",
+      "expected": "Replay in a fresh clone gives f1a7f32; on the moved branch it reports a mismatch; --no-worktree says it was removed; the README explains replay."
     }
   ]
 }

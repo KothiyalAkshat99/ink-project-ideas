@@ -1,151 +1,105 @@
 {
   "version": 1,
   "id": "ranked-git-history-rehearsal",
+  "title": "backportctl: patch series rehearsal for vendor branches",
   "collection": "shortlist",
-  "title": "Git history rehearsal",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is integration engineer. I need to rehearse a proposed patch series on disposable branches, reorder dependent changes, and explain the conflict before applying it.",
-  "persona": "Integration engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am an integration engineer at an embedded Linux vendor and every month I backport upstream driver patch series onto our BSP branches. git am -3 stops halfway and I lose an afternoon finding out why. I am writing a Rust CLI that rehearses a mailing-list series in a throwaway worktree with the system git: status per patch, hunk dependencies, missing upstream bases, minimal picks, conflicts explained, saved resolutions, two branches at once with a small terminal summary, crash-safe resume, and a package my reviewer can replay to the same tree.",
+  "persona": "Integration engineer at an embedded Linux vendor who builds her own patch-series rehearsal tool in Rust",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Make the commands and logs deterministic and exercise them with local sample files."
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a Cargo binary crate named backportctl whose main prints its version, with one unit test and the vendored crates configured for offline builds.",
+    "dependencies": {
+      "1": [
+        "clap",
+        "mailparse"
+      ],
+      "2": [
+        "serde",
+        "serde_json"
+      ],
+      "3": [
+        "similar"
+      ],
+      "8": [
+        "ratatui",
+        "crossterm"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read a disposable patch stack",
+      "theme": "Read the series",
+      "kind": "add",
+      "intent": "List the patches of the saved v2 list thread in number order with subject, author, files and lines changed, and where each file's base blob is relative to bsp-5.15.",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "check": "12 patches although 10/12 arrived before 9/12; cover letter and review reply are not patches; encoded and in-body authors decoded; the debugfs.c and trace.h bases are nowhere in the branch."
+    },
+    {
+      "theme": "Dry run in a worktree",
+      "kind": "add",
+      "intent": "Rehearse the series onto bsp-5.15 in a throwaway worktree with clean, 3-way or fail per patch, keep going after failures and print the final tree; the branch never moves.",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "check": "Patch 2 needs 3-way, patches 5, 8, 11 and 12 fail, final tree e1f2ccf; bsp-5.15 unchanged and no worktree or branch left; the quick check says patch 7 does not apply alone."
+    },
+    {
+      "theme": "Hunk dependencies",
+      "kind": "add",
+      "intent": "Work out which hunk of which patch needs which lines of an earlier patch, numbered as that patch left them, and write a dot graph.",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Patch 7 needs lines 217-218 of patch 4; arrows 7-4, 9-7, 11-10 and 12-3; no arrow 6-4 or 10-5; context dependencies on patch 2 once asked."
+    },
+    {
+      "theme": "Missing bases",
       "kind": "support",
-      "intent": "Read a disposable patch stack. Exercise the workflow with this concrete starting case: Three patches on a synthetic repo.",
-      "fixtures": "Three patches on a synthetic repo.",
-      "check": "Dependency order matches parent revisions."
+      "intent": "Stop before patches whose base blob is not in bsp-5.15 and name the upstream commits they need, using the upstream bundle on its own.",
+      "fixtures": "backport/upstream/ksusb-upstream-2026-11-30.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Patches 3 and 8 stopped (tree 0593a26); debugfs needs 627f59c and b77ce54, trace needs 49872cf; upstream never fetched into her repo."
     },
     {
-      "theme": "Preview a reordered series",
+      "theme": "Cherry-pick request",
       "kind": "add",
-      "intent": "Preview a reordered series. Exercise the workflow with this concrete starting case: One independent and one dependent patch.",
-      "fixtures": "One independent and one dependent patch.",
-      "check": "Only valid order replays cleanly.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read a disposable patch stack.",
-          "check": "Earlier sample: Three patches on a synthetic repo. Expected: Dependency order matches parent revisions."
-        }
-      ]
+      "intent": "Give the minimal set and order of patches the security fix (patch 9) needs and rehearse only that set.",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "check": "Set 2, 4, 7, 9 rehearses to adbbe7e while the line-only set fails; patch 6 is not dragged in; patch 12 is refused because patch 3 lacks its base."
     },
     {
-      "theme": "Group dependent hunks",
+      "theme": "Conflicts explained",
       "kind": "add",
-      "intent": "Group dependent hunks. Exercise the workflow with this concrete starting case: Two patches touching shared context.",
-      "fixtures": "Two patches touching shared context.",
-      "check": "Dependency is explained at hunk level.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Preview a reordered series.",
-          "check": "Earlier sample: One independent and one dependent patch. Expected: Only valid order replays cleanly."
-        }
-      ]
+      "intent": "Show both sides of each conflict with the commit that introduced every line, and where a patch cannot even try 3-way.",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "check": "Patch 5's block blames our 200 ms commit 5db4544 and upstream 64998e8; patch 11's disconnect hunk meets the DEVTEN lines from 38c5b7c."
     },
     {
-      "theme": "Handle missing context",
-      "kind": "support",
-      "intent": "Handle missing context. Exercise the workflow with this concrete starting case: A patch missing its base blob.",
-      "fixtures": "A patch missing its base blob.",
-      "check": "The rehearsal stops before applying it.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Group dependent hunks.",
-          "check": "Earlier sample: Two patches touching shared context. Expected: Dependency is explained at hunk level."
-        }
-      ]
-    },
-    {
-      "theme": "Show merge conflicts",
+      "theme": "Saved resolutions",
       "kind": "add",
-      "intent": "Show merge conflicts. Exercise the workflow with this concrete starting case: Same-line changes in two branches.",
-      "fixtures": "Same-line changes in two branches.",
-      "check": "Conflict is linked to both revisions.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle missing context.",
-          "check": "Earlier sample: A patch missing its base blob. Expected: The rehearsal stops before applying it."
-        }
-      ]
+      "intent": "Record her hand fix of patch 5, reuse it while the file it was made for is unchanged, and check the final tree against the approved one.",
+      "fixtures": "backport/handfix/0005-gadget.c; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Resolved rehearsal ends on f1a7f32 and matches the approved tree; after Omer's BSP-1460 commit the resolution is stale and the run never claims f1a7f32."
     },
     {
-      "theme": "Retest a resolution",
+      "theme": "Two branches and a summary screen",
       "kind": "add",
-      "intent": "Retest a resolution. Exercise the workflow with this concrete starting case: An approved replacement hunk.",
-      "fixtures": "An approved replacement hunk.",
-      "check": "Replayed tree matches the approved result.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Show merge conflicts.",
-          "check": "Earlier sample: Same-line changes in two branches. Expected: Conflict is linked to both revisions."
-        }
-      ]
+      "intent": "Rehearse bsp-5.15 and bsp-5.10 at the same time without touching each other, then show a terminal summary per branch with a plain text dump.",
+      "fixtures": "backport/ksusb.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Trees e1f2ccf and 5131699 with both branches unchanged and one worktree left; the dump shows patch 2 as 3-way and failed on one row, identical twice."
     },
     {
-      "theme": "Save an isolated session",
-      "kind": "add",
-      "intent": "Save an isolated session. Exercise the workflow with this concrete starting case: Two concurrent rehearsals.",
-      "fixtures": "Two concurrent rehearsals.",
-      "check": "Worktrees do not alter each other.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Retest a resolution.",
-          "check": "Earlier sample: An approved replacement hunk. Expected: Replayed tree matches the approved result."
-        }
-      ]
+      "theme": "Abort and resume",
+      "kind": "reliability",
+      "intent": "Survive a crash in the middle of a patch: resume to the same tree as a straight run or abort back to a clean repo.",
+      "fixtures": "backport/ksusb.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Stop after 3 with half of patch 4 staged, resume gives e1f2ccf; abort leaves bsp-5.15 unchanged, one worktree and a clean status."
     },
     {
-      "theme": "Compare series outcomes",
-      "kind": "add",
-      "intent": "Compare series outcomes. Exercise the workflow with this concrete starting case: Two feasible orders producing same tree.",
-      "fixtures": "Two feasible orders producing same tree.",
-      "check": "Equivalent output is distinguished from order.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Save an isolated session.",
-          "check": "Earlier sample: Two concurrent rehearsals. Expected: Worktrees do not alter each other."
-        }
-      ]
-    },
-    {
-      "theme": "Check abort and resume",
-      "kind": "add",
-      "intent": "Check abort and resume. Exercise the workflow with this concrete starting case: Interrupted rehearsal with staged changes.",
-      "fixtures": "Interrupted rehearsal with staged changes.",
-      "check": "State resumes or rolls back cleanly.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare series outcomes.",
-          "check": "Earlier sample: Two feasible orders producing same tree. Expected: Equivalent output is distinguished from order."
-        }
-      ]
-    },
-    {
-      "theme": "Package a rehearsal log",
-      "kind": "add",
-      "intent": "Package a rehearsal log. Exercise the workflow with this concrete starting case: Resolved and unresolved synthetic conflicts.",
-      "fixtures": "Resolved and unresolved synthetic conflicts.",
-      "check": "Commands and audit can replay in a fresh repo.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Check abort and resume.",
-          "check": "Earlier sample: Interrupted rehearsal with staged changes. Expected: State resumes or rolls back cleanly."
-        }
-      ]
+      "theme": "Replay package for review",
+      "kind": "remove",
+      "intent": "Package the rehearsal so the reviewer replays it in a fresh clone to the approved tree, drop the old no-worktree mode and write the README.",
+      "fixtures": "backport/handfix/0005-gadget.c; backport/ksusb.bundle",
+      "check": "Replay in a fresh clone gives f1a7f32; on the moved branch it reports a mismatch; --no-worktree says it was removed; the README explains replay."
     }
   ]
 }

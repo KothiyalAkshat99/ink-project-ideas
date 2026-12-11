@@ -1,0 +1,140 @@
+# Abstract user actions for backportctl (ranked-git-history-rehearsal). Hand-written 2026-12-11 (phase 2).
+# Tamar's files are in backport/ next to the project; every path arg is absolute.
+#
+# Shared conventions for every action that takes a `bundle`:
+#   - Clone it fresh for this action: `git clone -q <bundle> <out>/repo`, then create a local branch for every
+#     origin/bsp-* branch that is not checked out (`git branch bsp-5.10 origin/bsp-5.10`). The clone has bsp-5.15
+#     checked out. Point the product at that clone (its repo option, or run it with cwd = the clone).
+#   - Run every git and product command with GIT_AUTHOR_NAME/EMAIL and GIT_COMMITTER_NAME/EMAIL set (e.g.
+#     "Tamar Ben-David" / tamar@example.invalid) so commits in worktrees work without a global git config.
+#   - "git state" = append to the result, after the product's own output, exactly this block, made in the clone:
+#       === git state ===
+#       refs:
+#       <output of: git for-each-ref --format='%(objectname) %(refname)'>
+#       worktrees:
+#       <output of: git worktree list --porcelain>
+#       status:
+#       <output of: git status --porcelain --untracked-files=no>
+#       === end ===
+actions:
+  inspect_series:
+    does: lists the patches of a series mbox (number, subject, author, files with lines added/removed) and, for each
+      file, the base blob id from the patch's index line and where that blob is relative to the branch
+    args:
+      bundle: absolute path of the git bundle of her repo
+      series: absolute path of the series mbox
+      branch: target branch name (bsp-5.15)
+    result: the listing as printed (stdout and stderr)
+  rehearse:
+    does: rehearses applying the series (or only the given patch numbers) onto the branch in a throwaway worktree
+      and prints one status per patch and the final tree id; with `upstream` given, the upstream bundle is used to
+      explain bases the repo does not have
+    args:
+      bundle: absolute path of the git bundle of her repo
+      series: absolute path of the series mbox
+      branch: target branch name
+      upstream: optional absolute path of the upstream bundle
+    result: the product's report (stdout and stderr), then the git state block
+  quick_check:
+    does: the quick check without a worktree (each patch on its own against the branch tip, the `--no-worktree`
+      mode from s2); in s10 it shows what that mode says after it was removed
+    args:
+      bundle: absolute path of the git bundle of her repo
+      series: absolute path of the series mbox
+      branch: target branch name
+    result: stdout and stderr as printed, then the git state block; exit code is the product's
+  deps:
+    does: prints the hunk-level dependencies of the series (per patch and hunk, which earlier patch and which of its
+      lines it needs)
+    args:
+      series: absolute path of the series mbox
+      bundle: optional absolute path of her repo bundle (if the product wants a repo)
+    result: the dependency report as printed
+  deps_graph:
+    does: writes the patch dependency graph as Graphviz dot (one node per patch number, an edge from a patch to each
+      patch it needs) and reads it back
+    args:
+      series: absolute path of the series mbox
+      bundle: optional absolute path of her repo bundle
+    result: the dot text
+  pick:
+    does: computes the minimal set of patches a requested patch needs and a valid order, then rehearses only that set
+      onto the branch
+    args:
+      bundle: absolute path of the git bundle of her repo
+      series: absolute path of the series mbox
+      branch: target branch name
+      patch: the patch number she wants
+      upstream: optional absolute path of the upstream bundle
+    result: the product's output (set, order, statuses, tree), then the git state block
+  explain:
+    does: rehearses the series and explains every patch that did not go in (conflict sides with the commits that
+      introduced the lines; or the hunk that does not match and what the branch has there)
+    args:
+      bundle: absolute path of the git bundle of her repo
+      series: absolute path of the series mbox
+      branch: target branch name
+    result: the explanation as printed
+  resolve_and_rehearse:
+    does: rehearses the series on `bundle`, records her hand resolution for one patch (the resolved file she gives),
+      then runs a new rehearsal in a fresh clone of `replay_bundle` (default the same bundle) that reuses saved
+      resolutions and checks the result against the tree she approved. The resolution store is a folder under the
+      out dir passed to both runs
+    args:
+      bundle: absolute path of the bundle the resolution is recorded on
+      series: absolute path of the series mbox
+      branch: target branch name
+      patch: patch number she resolved (5)
+      path: path of the resolved file in the repo (drivers/ksusb/gadget.c)
+      resolved_file: absolute path of her resolved version of that file
+      replay_bundle: optional absolute path of a bundle for the second rehearsal
+    result: the second rehearsal's report (stdout and stderr), then the git state block of the second clone
+  two_branches:
+    does: starts rehearsals of the series for two branches of one clone at the same time (both processes running
+      together) and waits for both
+    args:
+      bundle: absolute path of the git bundle of her repo
+      series: absolute path of the series mbox
+      branches: list of branch names
+    result: both reports (each prefixed with its branch name), then the git state block
+  summary_screen:
+    does: rehearses the series for the given branches, then prints the terminal summary screen (patch status per
+      branch) in its plain text dump mode, without a terminal
+    args:
+      bundle: absolute path of the git bundle of her repo
+      series: absolute path of the series mbox
+      branches: list of branch names
+    result: the dumped screen text
+  interrupt:
+    does: starts a rehearsal that stops after patch `stop_after`; optionally simulates a crash in the middle of the
+      next patch by staging `residue` in the rehearsal worktree (`git apply --index` inside the worktree that
+      `git worktree list` shows besides the main one); then runs the product's resume or abort
+    args:
+      bundle: absolute path of the git bundle of her repo
+      series: absolute path of the series mbox
+      branch: target branch name
+      stop_after: patch number to stop after
+      residue: optional absolute path of a partial diff to stage before resuming
+      then: resume | abort
+    result: the output of the resume/abort run (stdout and stderr), then the git state block
+  package_and_replay:
+    does: rehearses with her resolution in one clone, packages the rehearsal (commands, dependencies, resolutions,
+      expected tree), deletes the working copy of the series, then replays the package in a fresh clone of
+      `replay_bundle`
+    args:
+      bundle: absolute path of the bundle the rehearsal is made on
+      series: absolute path of the series mbox
+      branch: target branch name
+      patch: patch number she resolved (5)
+      path: path of the resolved file in the repo
+      resolved_file: absolute path of her resolved file
+      replay_bundle: absolute path of the bundle for the reviewer's fresh clone
+    result: the replay output (stdout and stderr), then the git state block of the replay clone
+  read_readme:
+    does: reads the project's README
+    args: {}
+    result: the README text
+  run_tests:
+    does: runs cargo test --offline (vendored crates)
+    args: {}
+    result: the full test output
