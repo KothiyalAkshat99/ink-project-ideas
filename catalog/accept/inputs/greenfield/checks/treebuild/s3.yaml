@@ -1,0 +1,113 @@
+# treebuild s3 -- Align raw sequences (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 3
+rules:
+  R_revcomp: a reverse-complemented read is detected and named
+  R_gap_filter: a column filter keeps columns whose gap fraction is at most the threshold
+  R_add: new reads are added to an existing alignment without changing the old rows
+specs:
+- id: s3.revcomp_detected
+  severity: unmissable
+  action:
+    name: align_sequences
+    args:
+      sequences: '{in:seqs}'
+      add_to: ''
+      max_gap_fraction: ''
+      part: messages
+  rule_id: R_revcomp
+  inputs:
+    seqs: samples/data/s3/raw40.fasta
+  expected:
+  - compare: regex
+    of: result
+    value: TM018
+  how_they_know: one read (TM018) was entered reverse-complemented; the aligner must notice and say which
+- id: s3.all_reads_out
+  severity: major
+  action:
+    name: align_sequences
+    args:
+      sequences: '{in:seqs}'
+      add_to: ''
+      max_gap_fraction: ''
+      part: fasta
+  inputs:
+    seqs: samples/data/s3/raw40.fasta
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!(?<![^\n])>)[\s\S])*+(?:(?<![^\n])>)){40}(?:(?!(?<![^\n])>)[\s\S])*+\Z
+  how_they_know: 40 reads in, 40 aligned rows out
+- id: s3.gap_filter_half
+  severity: major
+  action:
+    name: align_sequences
+    args:
+      sequences: '{in:seqs}'
+      add_to: ''
+      max_gap_fraction: '0.5'
+      part: messages
+  rule_id: R_gap_filter
+  inputs:
+    seqs: samples/data/s3/base35_aligned.fasta
+  expected:
+  - compare: numeric
+    of: result
+    value: 572
+    tol: 0
+  how_they_know: keeping columns with at most half gaps leaves 572 of 660
+- id: s3.gap_filter_zero
+  severity: major
+  action:
+    name: align_sequences
+    args:
+      sequences: '{in:seqs}'
+      add_to: ''
+      max_gap_fraction: '0'
+      part: messages
+  rule_id: R_gap_filter
+  inputs:
+    seqs: samples/data/s3/base35_aligned.fasta
+  expected:
+  - compare: numeric
+    of: result
+    value: 510
+    tol: 0
+  how_they_know: keeping only gap-free columns leaves 510
+- id: s3.add_rows
+  severity: major
+  action:
+    name: align_sequences
+    args:
+      sequences: '{in:seqs}'
+      add_to: '{in:base}'
+      max_gap_fraction: ''
+      part: fasta
+  rule_id: R_add
+  inputs:
+    seqs: samples/data/s3/new5.fasta
+    base: samples/data/s3/base35_aligned.fasta
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!(?<![^\n])>)[\s\S])*+(?:(?<![^\n])>)){40}(?:(?!(?<![^\n])>)[\s\S])*+\Z
+  how_they_know: adding the 5 new reads to the 35-row alignment gives 40 rows
+- id: s3.add_keeps_old_row
+  severity: minor
+  action:
+    name: align_sequences
+    args:
+      sequences: '{in:seqs}'
+      add_to: '{in:base}'
+      max_gap_fraction: ''
+      part: fasta
+  rule_id: R_add
+  inputs:
+    seqs: samples/data/s3/new5.fasta
+    base: samples/data/s3/base35_aligned.fasta
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^>TM001_Batr_lepto\s*$
+  how_they_know: the old rows stay in the file under their names

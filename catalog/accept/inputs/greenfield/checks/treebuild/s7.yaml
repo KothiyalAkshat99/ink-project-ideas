@@ -1,0 +1,142 @@
+# treebuild s7 -- Maximum likelihood (add, X3)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 7
+rules:
+  R_gamma: discrete gamma with 4 categories, mean-rate categories
+  R_optimise: branch lengths and model parameters are optimised to the stated precision
+specs:
+- id: s7.lnl_jc
+  severity: unmissable
+  action:
+    name: likelihood
+    args:
+      alignment: '{in:aln}'
+      tree: '{in:tree}'
+      model: jc
+      kappa: ''
+      alpha: ''
+      optimise: false
+  inputs:
+    aln: samples/data/s7/sim30.fasta
+    tree: samples/data/s7/fixed_tree.nwk
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s7.json
+    key: lnL_fixed_tree.JC
+    tol: 0.0001
+    match: first
+  how_they_know: his reference gives lnL -9804.5365 for JC on the fixed tree with its branch lengths
+- id: s7.lnl_k2p
+  severity: major
+  action:
+    name: likelihood
+    args:
+      alignment: '{in:aln}'
+      tree: '{in:tree}'
+      model: k2p
+      kappa: '6'
+      alpha: ''
+      optimise: false
+  inputs:
+    aln: samples/data/s7/sim30.fasta
+    tree: samples/data/s7/fixed_tree.nwk
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s7.json
+    key: lnL_fixed_tree.K2P_k6
+    tol: 0.0001
+    match: first
+  how_they_know: K2P with kappa 6 gives -9300.8633
+- id: s7.lnl_hky_g4
+  severity: major
+  action:
+    name: likelihood
+    args:
+      alignment: '{in:aln}'
+      tree: '{in:tree}'
+      model: hky+g4
+      kappa: '6'
+      alpha: '0.5'
+      optimise: false
+  rule_id: R_gamma
+  inputs:
+    aln: samples/data/s7/sim30.fasta
+    tree: samples/data/s7/fixed_tree.nwk
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s7.json
+    key: lnL_fixed_tree.HKY_G4
+    tol: 0.0001
+    match: first
+  how_they_know: HKY+G4 with the true parameters gives -8664.2853
+- id: s7.table_best
+  severity: major
+  action:
+    name: likelihood
+    args:
+      alignment: '{in:aln}'
+      tree: '{in:tree}'
+      model: table
+      kappa: ''
+      alpha: ''
+      optimise: true
+  inputs:
+    aln: samples/data/s7/sim30.fasta
+    tree: samples/data/s7/fixed_tree.nwk
+  expected:
+  - compare: regex
+    of: result
+    value: HKY\s*\+\s*G
+  how_they_know: the model table must pick HKY+G4 by AIC and BIC
+- id: s7.table_hky_g4_lnl
+  severity: major
+  action:
+    name: likelihood
+    args:
+      alignment: '{in:aln}'
+      tree: '{in:tree}'
+      model: table
+      kappa: ''
+      alpha: ''
+      optimise: true
+  rule_id: R_optimise
+  inputs:
+    aln: samples/data/s7/sim30.fasta
+    tree: samples/data/s7/fixed_tree.nwk
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s7e.json
+    key: model_table.HKY+G4.lnL
+    tol: 0.05
+    match: first
+  how_they_know: optimised HKY+G4 reaches lnL -8638.70
+- id: s7.ml_search
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: ml
+      input: '{in:inp}'
+      model: hky+g4
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --rf
+      - '{in:tree}'
+      only: rf
+  inputs:
+    inp: samples/data/s7/sim30.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+    tree: samples/data/s7/fixed_tree.nwk
+  expected:
+  - compare: numeric
+    value: 0
+    tol: 2
+    match: first
+  how_they_know: the ML search must find the true tree or come within 2 RF of it
+  notes: fixed_tree.nwk has the generating topology
+  timeout: 900

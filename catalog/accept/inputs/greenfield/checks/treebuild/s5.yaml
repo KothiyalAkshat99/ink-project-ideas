@@ -1,0 +1,155 @@
+# treebuild s5 -- Rooting and pictures (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 5
+rules:
+  R_support_on_edges: support values stay on the right edges after rerooting
+  R_groups_warning: a name in the groups file that matches no leaf is reported
+specs:
+- id: s5.midpoint_tip
+  severity: unmissable
+  action:
+    name: tree_check
+    args:
+      task: reroot_midpoint
+      input: '{in:inp}'
+      model: ''
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --tip
+      - TM781_Nahuelbuta
+      only: root_to_tip
+  inputs:
+    inp: samples/data/s5/frogs60_nj_k2p_boot.nwk
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s5e.json
+    key: root_to_tip_midpoint_nj.TM781_Nahuelbuta
+    tol: 1.0e-05
+    match: first
+  how_they_know: after midpoint rooting the root-to-tip length of TM781 is what his spreadsheet gives
+- id: s5.midpoint_two_ends
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: reroot_midpoint
+      input: '{in:inp}'
+      model: ''
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --tip
+      - TM293_Huilo-Huilo
+      only: root_to_tip
+  inputs:
+    inp: samples/data/s5/frogs60_nj_k2p_boot.nwk
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.2582538581370946
+    tol: 1.0e-05
+    match: first
+  how_they_know: the two most distant frogs sit half the tree diameter from the midpoint root
+- id: s5.reroot_keeps_support
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: reroot_midpoint
+      input: '{in:inp}'
+      model: ''
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --split
+      - TM452_Chiloe,TM536_Puyehue,TM682_Mehuin
+      only: split.support
+  rule_id: R_support_on_edges
+  inputs:
+    inp: samples/data/s5/frogs60_nj_k2p_boot.nwk
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 89
+    tol: 0.5
+    match: first
+  how_they_know: rerooting must keep the 89 % on the Chiloe-Puyehue-Mehuin clade's edge
+- id: s5.prune_leaves
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: prune
+      input: '{in:inp}'
+      model: ''
+      extra:
+        drop:
+        - TM004_Puyehue
+        - TM087_Huilo-Huilo
+        - TM134_San_Martin
+        - TM293_Huilo-Huilo
+        - TM418_Tolhuaca
+        - TM423_Cordillera_Pelada
+        - TM452_Chiloe
+        - TM536_Puyehue
+        - TM546_Puyehue
+        - TM659_Cordillera_Pelada
+        - TM682_Mehuin
+        - TM741_San_Martin
+        - TM785_Cordillera_Pelada
+        - TM819_San_Martin
+        - TM865_Puyehue
+        - TM969_Nahuelbuta
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: leaves
+  inputs:
+    inp: samples/data/s5/frogs60_nj_k2p_boot.nwk
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 44
+    tol: 0
+    match: first
+  how_they_know: dropping 16 frogs leaves 44
+- id: s5.svg_leaf_labels
+  severity: minor
+  action:
+    name: draw_tree
+    args:
+      tree: '{in:t}'
+      groups: ''
+      cladogram: false
+  inputs:
+    t: samples/data/s5/frogs60_nj_k2p_boot.nwk
+  expected:
+  - compare: regex
+    of: result
+    value: <svg\b
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!<text\b)[\s\S])*+(?:<text\b)){60}
+  how_they_know: the picture has a label for every one of the 60 frogs
+- id: s5.groups_misspelled
+  severity: major
+  action:
+    name: draw_tree
+    args:
+      tree: '{in:t}'
+      groups: '{in:g}'
+      cladogram: false
+  rule_id: R_groups_warning
+  inputs:
+    t: samples/data/s5/frogs60_nj_k2p_boot.nwk
+    g: samples/data/s5/groups.csv
+  expected:
+  - compare: regex
+    of: result
+    value: TM167_Cotnulmo
+  how_they_know: his groups file misspells TM167_Contulmo; the program must say that name matches no leaf
