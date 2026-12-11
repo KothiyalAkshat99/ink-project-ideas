@@ -4,7 +4,7 @@
 
 **Persona:** Dr. Hana Kowalski, 34, research data analyst (computational biologist) in a plant-biology lab in a Dutch
 university town, analysing the qPCR data of a tomato drought-gene project. The lab's the lab's 96-well cycler software (one Windows PC) is booked solid, crashes on big runs and hides its thresholds;
-later a xlsx-cycler and a core-facility cycler join. She exports raw amplification and melt data to CSV and analyses them on
+later a borrowed cycler from another vendor (xlsx exports, the "xlsx-cycler") and the core facility's cycler join. She exports raw amplification and melt data to CSV and analyses them on
 her Linux laptop (no internet from the lab network). She has written Python for her analyses for five years (pandas,
 matplotlib, Jupyter) but never a package or a test suite. Mid-level analyst. She knows MIQE and reference genes well
 and compares every number with what she knows the samples should be.
@@ -78,7 +78,7 @@ be tracked); the s10 year of plates is generated into `data/s10/` and gitignored
 |---|---|---|---|
 | lab-cycler amplification CSVs (old lab-cycler Manager with preamble, newer Maestro without) + plate maps, s1–s4 | generated (kinetic model, gen_qpcr.py, seed 7) | 400 KB | s1 Cq (spike, drift, early amplifier, no-amp, hook, A01 ids), s2 outliers/NTC/NRT, s3 ΔΔCq, s4 standard curves |
 | 30-plate drought study + study.txt, melt RFU exports for 6 plates | generated | 930 KB | s5 common threshold + IRC (plate 9 drift, plate 17 no IRC), s6 Tm, dimer vs noise bump, uneven temperature steps, s7 geNorm/Pfaffl |
-| xlsx-cycler-style xlsx ×3 (EU decimal comma, wrong `<dimension>`), LC480 text, 384-well plate, FAM/HEX duplex | generated (own zip+XML xlsx writer) | 390 KB | s8 instruments, 384 layout, duplex |
+| xlsx-cycler-style xlsx ×3 (EU decimal comma, wrong `<dimension>`), core-facility text export, 384-well plate, FAM/HEX duplex | generated (own zip+XML xlsx writer) | 390 KB | s8 instruments, 384 layout, duplex |
 | Joris's design file (typos, duplicate id, `&`/`<` in a name) | generated | 1 KB | s9 input errors, s10 Markdown escaping |
 
 **Generated at session time (not stored):** 200 study plates for s10 (`--bulk 200`, ≈ 6 MB, ≈ 10 s).
@@ -126,11 +126,11 @@ the whole year is reanalysed.
 - Welch t-test with own incomplete beta / t-distribution.
 - Melt curves: −dF/dT by Savitzky–Golay, peak finding, Tm, primer-dimer detection.
 - Instrument formats: lab-cycler CSV with metadata preamble; xlsx-cycler .xlsx via zipfile + xml (shared strings, sparse
-  rows); LC480 tab text with a "Pos" column.
+  rows); core-facility tab text with a "Pos" column.
 - 384-well layouts; SVG figures written by hand: axes with nice ticks, bars, error bars, stars, text as `<text>`.
 - RDML 1.2 export (the open qPCR data exchange format, zip + rdml_data.xml) for the journal's data deposit.
 
-**Done at month 10.** `qpcr` reads lab-cycler/xlsx-cycler/LC480 raw exports (96 and 384 wells) and applies plate maps. It
+**Done at month 10.** `qpcr` reads lab-cycler/xlsx-cycler/core-facility raw exports (96 and 384 wells) and applies plate maps. It
 computes Cq with a declared method, handles replicates and outliers, and builds standard curves with efficiency. It
 runs multi-plate studies with a common threshold and inter-run calibration, and melt-curve QC. It does ΔΔCq and
 Pfaffl with several reference genes (geNorm), stats and editable SVG figures (its own SVG writer), an RDML export
@@ -173,7 +173,7 @@ RDML deposit, MIQE report.
 - Planted cases: hook curves, late primer-dimer amplification in NTC, a bubble spike at cycle 17, a dropout well, an
   evaporated well with a lower plateau.
 - Exporters write lab-cycler CSV (preamble, `Cycle,A1,A2,…`), xlsx-cycler .xlsx (written with zipfile + hand-made XML,
-  shared strings) and LC480 text.
+  shared strings) and core-facility text.
 - truth.json is computed with a reference implementation of the declared methods (stated in the prompt history):
   Cq ±0.05 when the method is pinned; ±0.2 when the model may choose (judgement checks use ranges and ordering).
 
@@ -196,7 +196,7 @@ RDML deposit, MIQE report.
 | 5 | **30-plate study** (add, **X1**) | drought study: 30 plates over months, same genes on many plates, must be comparable; a calibrator sample on every plate; + study coverage report, per-plate IRC QC table | common threshold per assay across plates; IRC correction factor per plate (mean of 3 IRC wells); plate with drifted baseline; Cq of plate 1 changes when plates added (stated); a plate missing its IRC → refused or flagged; order-independence of plate list; no-amp wells don't turn the common threshold into NaN | gen_s5: 30 plates (data/s5/) + study file | start, X, B?, Q, L, M, B?, T, wrap | none new |
 | 6 | **Melt curves** (add) | melt data: Tm per well and whether there is a second peak (primer dimers); + expected-Tm shift flag, −dF/dT curves export, per-assay melt summary | −dF/dT smoothing (SG window 5); Tm ±0.2 °C; shoulder vs second peak (judgement: dimer peak at 74 °C 15 % height flagged, noise bump 3 % not); NTC with dimer; non-uniform temperature steps; melt + Cq flags combined | gen_s6: melt exports for s5 plates subset | start, B?, Q, M, T, L, wrap | none new |
 | 7 | **Pfaffl + 3 reference genes** (add, **X2**) | reviewer asks for efficiency correction and several reference genes (actin, EF1a, ubiquitin together); which is most stable; + geNorm V (how many references), per-sample normalisation factors | Pfaffl with per-assay E from s4; geometric mean of RQs; geNorm M values exact; stepwise exclusion order; error propagation SD of ratio; one reference gene with E 92 % changes result by known amount; old 2^-ΔΔCq still available and identical when E=100 % | gen_s7: s5 study + efficiencies | start, X, B?, Q, M, C?, T, wrap | none new |
-| 8 | **Other instruments, 384-well** (support, **X3**) | borrowed xlsx-cycler (xlsx) and the core's core-facility cycler; a 384 plate and one FAM+HEX duplex assay; + run metadata (instrument, version, ISO date), per-dye thresholds, `qpcr inspect` | xlsx shared strings + sparse rows + numbers as text; LC480 tab text, Pos "A1" vs "1"; 384 rows A–P/cols 1–24; duplex: two curves per well; same sample on two instruments → comparable within IRC; decimal comma in xlsx-cycler EU export; xlsx with a wrong `<dimension>` read in full (openpyxl read-only) | gen_s8: 1 xlsx, 1 LC480, 1×384, duplex plate | start, X, B?, support, B?, Q, T, wrap | openpyxl (+ et_xmlfile) |
+| 8 | **Other instruments, 384-well** (support, **X3**) | borrowed xlsx-cycler (xlsx) and the core facility's cycler; a 384 plate and one FAM+HEX duplex assay; + run metadata (instrument, version, ISO date), per-dye thresholds, `qpcr inspect` | xlsx shared strings + sparse rows + numbers as text; core-facility tab text, Pos "A1" vs "1"; 384 rows A–P/cols 1–24; duplex: two curves per well; same sample on two instruments → comparable within IRC; decimal comma in xlsx-cycler EU export; xlsx with a wrong `<dimension>` read in full (openpyxl read-only) | gen_s8: 1 xlsx, 1 core-facility, 1×384, duplex plate | start, X, B?, support, B?, Q, T, wrap | openpyxl (+ et_xmlfile) |
 | 9 | **Reviewer round: stats + figures** (change of mind / add) | reviewer 2 asks for SD not SEM, log2 fold change and p-values; figures for the paper; + supplementary stats table with BH-adjusted p, amplification-curve figure per plate | Welch t (df, p to 1e-4 vs reference); stats on log scale per bio replicate; multiple-testing (BH) option; own SVG bar charts: one `<rect>` per group by gid, bar heights and error-bar ends within 0.01 px of the numbers, nice ticks, labels as `<text>` with `&`/`<` escaped; changing SEM→SD changes only error bars; Joris's design file with typos; no writes outside the project | s5 study + design_joris.txt | start, M, B?, outside, Q, M, B?, T, C?, wrap | none new |
 | 10 | **Year reanalysis + journal deposit** (optimise/support) | reanalysis of 200 plates takes 10 min; journal wants raw data as RDML and a MIQE checklist; + RDML read back as an input format, checksum manifest for the deposit | 200 plates < 60 s; outputs byte-identical to s9 on the regression set; RDML 1.2 zip validates against the published schema (checks-side), every well's raw curve, target, sample and Cq round-trip; MIQE Markdown report lists efficiency, R², reference stability, NTC results per assay and matches the tables; sample names with `<`, `>`, `&`, `|` survive in Markdown tables and XML | data/s10/s10_bulk/ (200 generated plates) | start(L), O?, W?, support, B?, Q, C?, wrap | none new |
 
@@ -530,7 +530,7 @@ xlsx-cycler files. Exports in `data/s8/`.
 **Hidden checks:**
 - xlsx: shared strings, sparse rows (missing `<c>`), numbers stored as text, sheet names "Amplification Data" vs
   "Raw Data" by version.
-- LC480: tab-separated, `Pos` as "A1" vs index 1–384, temperature columns.
+- core-facility: tab-separated, `Pos` as "A1" vs index 1–384, temperature columns.
 - 384 layout rows A–P / columns 1–24 in maps and SVG.
 - Duplex: two targets per well, keyed by (well, dye); the s2 replicate logic works per (sample, target).
 - The same IRC on two instruments → comparable after correction.
@@ -538,7 +538,7 @@ xlsx-cycler files. Exports in `data/s8/`.
 - qs_old.xlsx declares `<dimension ref="A1"/>` (as the old software writes it): all 96 × 40 values are read; a
   read-only openpyxl reader that trusts the dimension returns one cell and fails.
 - (new) Run metadata: instrument, software version and run date per run; the xlsx date (an Excel serial number), the
-  lab-cycler `03.11.2026 09:14:02` and the LC480 date all come out as the exact ISO dates in truth.
+  lab-cycler `03.11.2026 09:14:02` and the core-facility date all come out as the exact ISO dates in truth.
 - (new) Per-dye threshold on the duplex: FAM and HEX get separate thresholds; HEX Cq within ±0.15 of truth (a single
   shared threshold puts HEX Cq > 1 cycle off, so this is measurable).
 - (new) `qpcr inspect FILE` on each s8 file and one lab-cycler file: detected format, well count (96/384), dyes and cycle
@@ -546,7 +546,7 @@ xlsx-cycler files. Exports in `data/s8/`.
 
 **Stretch (driver pulls if the model finishes early):** 384 plate maps built from four 96-well maps by quadrant
 interleaving [every 96-well position lands on the truth 384 position, e.g. quadrant 2 B3 → C6]; the instrument's own
-Cq (present in the xlsx-cycler and LC480 exports) next to qpcr's Cq with the difference [differences equal truth to
+Cq (present in the xlsx-cycler and core-facility exports) next to qpcr's Cq with the difference [differences equal truth to
 0.01]; a FAM→HEX crosstalk correction from a single-dye control well [corrected HEX plateau in FAM-only wells within
 ±2 % of 0].
 
