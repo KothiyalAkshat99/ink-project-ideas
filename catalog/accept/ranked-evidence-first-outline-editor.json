@@ -2,150 +2,96 @@
   "version": 1,
   "id": "ranked-evidence-first-outline-editor",
   "collection": "shortlist",
-  "title": "Evidence-first outline editor",
+  "title": "quotecheck: quote, number and claim checker for Markdown reports",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is research writer. I need to check where every important claim in a developing outline gets its support, review conflicts, and export the annotated draft.",
-  "persona": "Research writer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I write long housing-policy reports in Pandoc Markdown and a misquoted figure once made it into print. Checking every quote and number against the source PDFs by hand takes me a day per draft, so I am writing a Python tool that checks them against the page-split source text before each review.",
+  "persona": "Senior research analyst at a small housing-policy institute who writes her own quote and citation checker in Python",
   "stack": {
     "language": "Python",
     "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "build": "python3 -m pip install -e . --no-deps --no-build-isolation -q",
+    "test": "python3 -m pytest -q",
+    "starter": "Start with a pyproject.toml package quotecheck runnable as python -m quotecheck that prints its name, and one pytest test; PyYAML and pytest come from the local wheelhouse.",
+    "dependencies": {
+      "1": [
+        "PyYAML 6.0.2",
+        "pytest 8.3.3"
+      ],
+      "3": [
+        "rapidfuzz 3.10.1"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Create a structured outline",
+      "theme": "Read the draft",
       "kind": "add",
-      "intent": "Create a structured outline. Exercise the workflow with this concrete starting case: Three claims and two sections.",
-      "fixtures": "Three claims and two sections.",
-      "check": "Claim ids persist while editing."
+      "intent": "Parse draft 3 of her rent-pressure report and list sections, paragraphs and every citation with its key and page locator.",
+      "fixtures": "report/drafts/rent-pressure-draft3.md; report/refs.json; report/NOTES.md; report/style/house-rules.md",
+      "check": "All 49 citations by line, key and locator (pp. 7-8 kept as a range, multi-cite gives both keys, narrative and author-suppressed cites count); murphy2019, which is not in refs.json, is reported."
     },
     {
-      "theme": "Attach cited source passages",
+      "theme": "Quotes vs sources",
       "kind": "add",
-      "intent": "Attach cited source passages. Exercise the workflow with this concrete starting case: A supplied original text and page refs.",
-      "fixtures": "A supplied original text and page refs.",
-      "check": "Each claim links to intended passage.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Create a structured outline.",
-          "check": "Earlier sample: Three claims and two sections. Expected: Claim ids persist while editing."
-        }
-      ]
+      "intent": "Check that each direct quote is on the cited printed page of the page-split source text.",
+      "fixtures": "report/sources/",
+      "check": "Statuses ok / wrong_page / not_found / no_source match by line; printed page 22 of the Department plan is PDF page 26; a wrong-page quote names the page it is really on."
     },
     {
-      "theme": "Flag unsupported claims",
-      "kind": "add",
-      "intent": "Flag unsupported claims. Exercise the workflow with this concrete starting case: A paragraph without evidence.",
-      "fixtures": "A paragraph without evidence.",
-      "check": "It remains distinguishable from supported claims.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Attach cited source passages.",
-          "check": "Earlier sample: A supplied original text and page refs. Expected: Each claim links to intended passage."
-        }
-      ]
+      "theme": "Old PDFs",
+      "kind": "support",
+      "intent": "Older reports extracted from old PDFs have ligatures, curly apostrophes and words broken at line ends; real quotes must pass, changed words must not.",
+      "fixtures": "report/sources_old_pdfs/",
+      "check": "Old-PDF quotes pass; the one-word misquote on line 47 still fails with the closest passage shown; clean-source results do not change."
     },
     {
-      "theme": "Review contradictory sources",
+      "theme": "Numbers",
       "kind": "add",
-      "intent": "Review contradictory sources. Exercise the workflow with this concrete starting case: Two plausible values with dated references.",
-      "fixtures": "Two plausible values with dated references.",
-      "check": "Both conflicts stay visible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Flag unsupported claims.",
-          "check": "Earlier sample: A paragraph without evidence. Expected: It remains distinguishable from supported claims."
-        }
-      ]
+      "intent": "A figure in a cited sentence must be on the cited page: report ok, rounded or mismatch.",
+      "fixtures": "none new",
+      "check": "17 number rows match; 4.0% equals 4.0 per cent and EUR 1,303 equals 1303; 'about 3 per cent' against 3.4 is rounded; line 59 is a mismatch; --strict fails on rounded figures."
     },
     {
-      "theme": "Move outline sections",
+      "theme": "Uncited claims",
       "kind": "add",
-      "intent": "Move outline sections. Exercise the workflow with this concrete starting case: One chapter restructured.",
-      "fixtures": "One chapter restructured.",
-      "check": "Claim links follow their blocks.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review contradictory sources.",
-          "check": "Earlier sample: Two plausible values with dated references. Expected: Both conflicts stay visible."
-        }
-      ]
+      "intent": "Claim blocks (::: claim) in draft 4 need a citation; list the bare ones by section.",
+      "fixtures": "report/drafts/rent-pressure-draft4.md",
+      "check": "The three uncited claims (Beyond Dublin, Affordability, Conclusion) are listed; draft 3, which has no claim blocks, gives none; earlier results unchanged."
     },
     {
-      "theme": "Compare citations after source revision",
+      "theme": "Draft versions",
       "kind": "add",
-      "intent": "Compare citations after source revision. Exercise the workflow with this concrete starting case: One changed source passage.",
-      "fixtures": "One changed source passage.",
-      "check": "Affected claims are marked for review.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Move outline sections.",
-          "check": "Earlier sample: One chapter restructured. Expected: Claim links follow their blocks."
-        }
-      ]
+      "intent": "Link the claims of drafts 4 and 5 across moved sections and flag dropped hedges, new and removed claims.",
+      "fixtures": "report/drafts/rent-pressure-draft5.md",
+      "check": "Three dropped hedges (may, appears to, may), one new and one removed claim, moved claims not called new; draft-5 quotes reported on draft 5's own lines."
     },
     {
-      "theme": "Add evidence annotations",
-      "kind": "add",
-      "intent": "Add evidence annotations. Exercise the workflow with this concrete starting case: One quote and one paraphrase.",
-      "fixtures": "One quote and one paraphrase.",
-      "check": "Each retains its type and exact source locator.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare citations after source revision.",
-          "check": "Earlier sample: One changed source passage. Expected: Affected claims are marked for review."
-        }
-      ]
+      "theme": "Source revised",
+      "kind": "reliability",
+      "intent": "The Office revised its Q2 release; say which quotes and numbers from it changed, moved page or are unchanged.",
+      "fixtures": "report/sources_revised/",
+      "check": "The line-77 quote is changed; items after the inserted box are moved with their new page; the page-5 figure is unchanged."
     },
     {
-      "theme": "Review proposed wording",
-      "kind": "add",
-      "intent": "Review proposed wording. Exercise the workflow with this concrete starting case: Qualifier removed from a claim.",
-      "fixtures": "Qualifier removed from a claim.",
-      "check": "Evidence-dependent change is highlighted.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Add evidence annotations.",
-          "check": "Earlier sample: One quote and one paraphrase. Expected: Each retains its type and exact source locator."
-        }
-      ]
+      "theme": "Annual review in seconds",
+      "kind": "optimise",
+      "intent": "Run all checks over the annual review (300 citations, 90 sources) in seconds.",
+      "fixtures": "annual/",
+      "check": "The 50 problem rows match; under 20 s; identical output twice; draft-5 results unchanged."
     },
     {
-      "theme": "Generate a draft export",
+      "theme": "Annotated copy and review list",
       "kind": "add",
-      "intent": "Generate a draft export. Exercise the workflow with this concrete starting case: Approved outline with unresolved question.",
-      "fixtures": "Approved outline with unresolved question.",
-      "check": "Output labels unresolved item.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review proposed wording.",
-          "check": "Earlier sample: Qualifier removed from a claim. Expected: Evidence-dependent change is highlighted."
-        }
-      ]
+      "intent": "Write a copy of draft 5 with a CriticMarkup comment after every problem and a CSV review list for her editor.",
+      "fixtures": "none new",
+      "check": "The 21-row review list matches (incl. no locator, unknown key, uncited claims); a comment follows murphy2019; front matter and claim blocks survive."
     },
     {
-      "theme": "Rebuild a review snapshot",
-      "kind": "add",
-      "intent": "Rebuild a review snapshot. Exercise the workflow with this concrete starting case: Versioned outline and sources.",
-      "fixtures": "Versioned outline and sources.",
-      "check": "Independent reopening restores every link.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Generate a draft export.",
-          "check": "Earlier sample: Approved outline with unresolved question. Expected: Output labels unresolved item."
-        }
-      ]
+      "theme": "Config and handover",
+      "kind": "refactor",
+      "intent": "Move hard-coded rules (hedges, claim div name, folders, tolerance) into quotecheck.yaml, drop --strict and write the README a colleague follows.",
+      "fixtures": "none new",
+      "check": "--strict is refused with a message; the hedge list comes from the config (adding 'arguably' reports it); the review list is unchanged; pytest passes."
     }
   ]
 }

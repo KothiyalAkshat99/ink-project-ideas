@@ -1,0 +1,27 @@
+# quotecheck s7 -- the Office revised its release (reliability, X3: a source is a fixed set of pages). Truth: truth/s7_revision_draft5.csv.
+session: 7
+rules:
+  R_moved_page: 'Turn 3 (B?): text that is still there but moved page (Box 1 inserted after p. 5) is "moved" with the new page, not "changed".'
+specs:
+- id: s7.revision_changed
+  severity: unmissable
+  action: {name: revision_impact, args: {draft: '{in:d}', refs: '{in:r}', key: ohs2025rents, old_sources: '{in:src}', new_sources: '{in:rev}'}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft5.md, r: samples/report/refs.json, src: project:report/sources, rev: project:report/sources_revised}
+  expected: {compare: regex, value: '(?m)^\s*77\s*,\s*quote\s*,\s*changed\s*,?\s*$'}
+  how_they_know: the quote on line 77 has a revised percentage in the new edition and quotecheck still says it is fine
+- id: s7.revision_all
+  rule_id: R_moved_page
+  action: {name: revision_impact, args: {draft: '{in:d}', refs: '{in:r}', key: ohs2025rents, old_sources: '{in:src}', new_sources: '{in:rev}'}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft5.md, r: samples/report/refs.json, src: project:report/sources, rev: project:report/sources_revised}
+  expected: {compare: csv-equal, truth: truth/s7_revision_draft5.csv}
+  how_they_know: every citation after page 5 is reported as changed, though only the page number moved
+- id: s7.unchanged_kept
+  action: {name: revision_impact, args: {draft: '{in:d}', refs: '{in:r}', key: ohs2025rents, old_sources: '{in:src}', new_sources: '{in:rev}'}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft5.md, r: samples/report/refs.json, src: project:report/sources, rev: project:report/sources_revised}
+  expected: {compare: regex, value: '(?m)^\s*153\s*,\s*number\s*,\s*unchanged'}
+  how_they_know: the landlord figure from page 5, which the revision did not touch, is flagged
+- id: s7.other_sources_untouched
+  action: {name: check_quotes, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}', '{in:old}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft5.md, r: samples/report/refs.json, src: project:report/sources, old: project:report/sources_old_pdfs}
+  expected: {compare: csv-equal, truth: truth/s6_quotes_draft5.csv, columns: [line, key, status]}
+  how_they_know: after the revision work the normal check on draft 5 changed

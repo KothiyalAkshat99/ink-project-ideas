@@ -82,8 +82,8 @@ def act_revision_review(ctx, old, new, list):
     return r
 
 
-def act_cli(ctx, argv):
-    return _both(ctx.run([EXE] + list(argv)))
+def act_help_text(ctx):
+    return _both(ctx.run([EXE, "--help"]))
 
 
 def act_run_tests(ctx):
