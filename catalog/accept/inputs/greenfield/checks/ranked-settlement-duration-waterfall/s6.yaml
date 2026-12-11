@@ -1,0 +1,126 @@
+# settletrace s6 -- Route comparison (add). Truth: truth/settletrace.json.
+session: 6
+rules:
+  R_gpi_fps: 'Turn 3: the same comparison for SWIFT gpi against Faster Payments.'
+specs:
+- id: s6.sct_inst_phase
+  severity: unmissable
+  action:
+    name: compare_routes
+    args:
+      folder: '{in:trail}'
+      a: SEPA
+      b: SEPA Instant
+  inputs: &id001
+    trail: samples/trail/s6
+  expected:
+    compare: regex
+    value: (?i)(largest|biggest|most|explain|driv|main|gap|differen)[^\n]*clearing|clearing[^\n]*(largest|biggest|most|explain|driv|main|gap|differen)
+  how_they_know: the phase that separates SEPA credit transfers from SEPA Instant is clearing (next-morning debit) and the
+    tool names another
+- id: s6.sct_median_total
+  action:
+    name: compare_routes
+    args:
+      folder: '{in:trail}'
+      a: SEPA
+      b: SEPA Instant
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s6.medians_seconds.SCT.total
+      tol: 1
+    - compare: contains
+      value: '24:21:36'
+    - compare: regex
+      value: \b1\s*d(ays?)?[ ,]*0?0:21:36
+    - compare: regex
+      value: \b1\s*d(ays?)?\s*0?0h\s*0?21m\s*0?36s
+  how_they_know: the median SEPA credit transfer took 24 h 21 min 36 s from approval to credit in May
+- id: s6.sct_median_clearing
+  action:
+    name: compare_routes
+    args:
+      folder: '{in:trail}'
+      a: SEPA
+      b: SEPA Instant
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s6.medians_seconds.SCT.clearing
+      tol: 1
+    - compare: contains
+      value: '17:41:01'
+    - compare: regex
+      value: \b0?17h\s*0?41m\s*0?1s
+  how_they_know: median SEPA clearing should be 17 h 41 min 01 s
+- id: s6.counts
+  action:
+    name: compare_routes
+    args:
+      folder: '{in:trail}'
+      a: SEPA
+      b: SEPA Instant
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 150
+  - compare: numeric
+    value: 80
+  how_they_know: May had 150 SEPA and 80 SEPA Instant payments; the comparison counts others
+- id: s6.gpi_fps
+  rule_id: R_gpi_fps
+  action:
+    name: compare_routes
+    args:
+      folder: '{in:trail}'
+      a: SWIFT
+      b: FPS
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)(largest|biggest|most|explain|driv|main|gap|differen)[^\n]*beneficiary|beneficiary[^\n]*(largest|biggest|most|explain|driv|main|gap|differen)
+  - any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s6.medians_seconds.GPI.total
+      tol: 1
+    - compare: contains
+      value: '16:29:11'
+    - compare: regex
+      value: \b0?16h\s*0?29m\s*0?11s
+  how_they_know: for gpi against Faster Payments the beneficiary credit leg is the difference (median gpi total 16 h 29
+    min 11 s)
+- id: s6.fps_median
+  rule_id: R_gpi_fps
+  action:
+    name: compare_routes
+    args:
+      folder: '{in:trail}'
+      a: SWIFT
+      b: FPS
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s6.medians_seconds.FPS.total
+      tol: 0.5
+    - compare: contains
+      value: '1:32:00'
+    - compare: contains
+      value: '1:32:01'
+  how_they_know: the median Faster Payment took 1 h 32 min (5 520.5 s)
+  notes: '300 FPS payments, even count: median is the mean of the two middle values, 5520.5 s'
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

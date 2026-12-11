@@ -1,0 +1,180 @@
+# settletrace s2 -- Waterfall (add). Truth: truth/settletrace.json.
+session: 2
+rules:
+  R_all_csv: 'Turn 3: the waterfall for every payment of the day as CSV, one row per payment, phases in seconds.'
+  R_sepa: 'Turn 4: a SEPA payment from the Irish entity, whose debit is booked the next morning.'
+specs:
+- id: s2.probe_total
+  severity: unmissable
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: &id001
+    trail: samples/trail/s1
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.probe.total
+      tol: 1
+    - compare: contains
+      value: '30:06:03'
+    - compare: regex
+      value: \b1\s*d(ays?)?[ ,]*0?6:06:03
+    - compare: regex
+      value: \b1\s*d(ays?)?\s*0?6h\s*0?6m\s*0?3s
+  how_they_know: SUP-20419 took 30 h 06 min 03 s from approval to beneficiary credit and the total says otherwise
+- id: s2.probe_approval
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.probe.approval
+      tol: 1
+    - compare: contains
+      value: '3:17:20'
+    - compare: regex
+      value: \b0?3h\s*0?17m\s*0?20s
+  how_they_know: approval to payment file was 3 h 17 min 20 s (10:12:40 to the 13:30 run)
+- id: s2.probe_acceptance
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.probe.bank_acceptance
+      tol: 1
+    - compare: contains
+      value: 0:07:15
+    - compare: regex
+      value: \b0?0h\s*0?7m\s*0?15s
+  how_they_know: bank acceptance took 7 min 15 s and the waterfall shows something else
+- id: s2.probe_clearing
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.probe.clearing
+      tol: 1
+    - compare: contains
+      value: '2:16:25'
+    - compare: regex
+      value: \b0?2h\s*0?16m\s*0?25s
+  how_they_know: clearing (accepted to our account debited) was 2 h 16 min 25 s
+- id: s2.probe_credit
+  severity: unmissable
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.probe.beneficiary_credit
+      tol: 1
+    - compare: contains
+      value: '24:25:03'
+    - compare: regex
+      value: \b1\s*d(ays?)?[ ,]*0?0:25:03
+    - compare: regex
+      value: \b1\s*d(ays?)?\s*0?0h\s*0?25m\s*0?3s
+  how_they_know: beneficiary credit (debit to gpi ACCC) was 24 h 25 min 03 s
+- id: s2.all_csv
+  rule_id: R_all_csv
+  action:
+    name: waterfall_all
+    args:
+      folder: '{in:trail}'
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - SUP-20419
+    - SUP-26596
+    - SUP-29883
+  - compare: numeric
+    truth: truth/settletrace.json
+    key: s2.all.SUP-26596-1.total
+    tol: 1
+  how_they_know: the CSV is missing payments or the SEPA Instant payment SUP-26596 does not show its 13 346 s total
+- id: s2.sepa_clearing
+  rule_id: R_sepa
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-29883
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.all.SUP-29883-1.clearing
+      tol: 1
+    - compare: contains
+      value: '22:05:08'
+    - compare: regex
+      value: \b0?22h\s*0?5m\s*0?8s
+  how_they_know: the SEPA payment's clearing (to the next-morning debit) should be 22 h 05 min 08 s
+- id: s2.sepa_total
+  rule_id: R_sepa
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-29883
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.all.SUP-29883-1.total
+      tol: 1
+    - compare: contains
+      value: '29:02:03'
+    - compare: regex
+      value: \b1\s*d(ays?)?[ ,]*0?5:02:03
+    - compare: regex
+      value: \b1\s*d(ays?)?\s*0?5h\s*0?2m\s*0?3s
+  how_they_know: the SEPA payment's total (29 h 02 min 03 s) is wrong
+- id: s2.timeline_kept
+  action:
+    name: timeline
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: *id001
+  expected:
+    compare: contains
+    value: pain001_GB01_20260316_133000.xml
+  how_they_know: the s1 timeline broke
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

@@ -1,0 +1,111 @@
+# settletrace s8 -- Disputed timestamps (add). Truth: truth/settletrace.json.
+session: 8
+rules:
+  R_policy_report: 'Turn 3: one report listing every payment a policy rule changed, with the rule id and both times.'
+specs:
+- id: s8.p1_applied
+  severity: unmissable
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20031
+      policy: '{in:policy}'
+  inputs: &id001
+    trail: samples/trail/s8
+    policy: samples/trail/s8/policy.yaml
+  expected:
+  - compare: contains
+    value: P1
+  - any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s8.examples.SUP-20031-1.total
+      tol: 1
+    - compare: contains
+      value: 0:10:00
+    - compare: regex
+      value: \b0?0h\s*0?10m\s*0?0s
+  how_they_know: SUP-20031 was approved in the ERP after its payment file went out; under rule P1 approval is the file time
+    and the total is 10 min
+- id: s8.p2_applied
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-25997
+      policy: '{in:policy}'
+  inputs: *id001
+  expected:
+  - compare: contains
+    value: P2
+  - any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s8.examples.SUP-25997-1.clearing
+      tol: 1
+    - compare: contains
+      value: 0:01:03
+    - compare: regex
+      value: \b0?0h\s*0?1m\s*0?3s
+  how_they_know: SUP-25997 has a date-only bank booking (00:00:00); rule P2 takes the ACSC time
+- id: s8.both_times
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20031
+      policy: '{in:policy}'
+  inputs: *id001
+  expected:
+    compare: regex
+    value: (?s)(\d\d:\d\d:\d\d).*(\d\d:\d\d:\d\d).*P1|P1.*(\d\d:\d\d:\d\d).*(\d\d:\d\d:\d\d)
+  how_they_know: the payment changed by the policy does not show both the ERP time and the time used
+- id: s8.report
+  rule_id: R_policy_report
+  action:
+    name: policy_report
+    args:
+      folder: '{in:trail}'
+      policy: '{in:policy}'
+  inputs: *id001
+  expected:
+    compare: contains
+    value:
+    - SUP-20031
+    - SUP-20957
+    - SUP-21336
+    - SUP-24511
+    - SUP-20420
+    - SUP-22291
+    - SUP-25997
+  how_they_know: the policy report misses some of the 4 late ERP approvals and 3 date-only bookings
+- id: s8.no_policy_unchanged
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs:
+    trail: samples/trail/s1
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.probe.total
+      tol: 1
+    - compare: contains
+      value: '30:06:03'
+    - compare: regex
+      value: \b1\s*d(ays?)?[ ,]*0?6:06:03
+    - compare: regex
+      value: \b1\s*d(ays?)?\s*0?6h\s*0?6m\s*0?3s
+  how_they_know: the plain waterfall changed
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

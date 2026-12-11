@@ -1,0 +1,101 @@
+# settletrace s1 -- One payment's trail (add). Truth: truth/settletrace.json.
+session: 1
+rules:
+  R_by_uetr: 'Turn 3: the same timeline when she gives the gpi UETR instead of the invoice number.'
+  R_day_list: 'Turn 4: every payment of the day with its route (FPS, SEPA, SEPA Instant, SWIFT gpi) and last status.'
+specs:
+- id: s1.timeline_events
+  severity: unmissable
+  action:
+    name: timeline
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: &id001
+    trail: samples/trail/s1
+  expected:
+  - compare: contains
+    value:
+    - D365_vendpayments_2026-03-16.csv
+    - pain001_GB01_20260316_133000.xml
+    - pain002_20260316_134651.xml
+    - camt054_GB01_USD_20260316_160500.xml
+    - gpi_tracker_export_2026-03-16.csv
+  how_they_know: the trail for SUP-20419 is missing one of the five files it appears in (ERP export, payment file, status
+    report, debit notification, gpi export)
+- id: s1.timeline_order
+  action:
+    name: timeline
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: *id001
+  expected:
+    compare: regex
+    value: (?s)D365_vendpayments.*pain001_GB01_20260316_133000.*pain002_20260316_134651.*camt054_GB01_USD.*ACCC
+  how_they_know: 'the events are not in time order: approval, payment file, bank acceptance, debit, then the beneficiary
+    credit'
+- id: s1.timeline_first_last
+  action:
+    name: timeline
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs: *id001
+  expected:
+    compare: contains
+    value:
+    - '10:12:40'
+    - '16:18:43'
+  how_they_know: the approval at 10:12:40 on the 16th or the gpi credit at 16:18:43 on the 17th is missing or shown at another
+    time
+- id: s1.by_uetr
+  rule_id: R_by_uetr
+  action:
+    name: timeline
+    args:
+      folder: '{in:trail}'
+      id: 95f5385a-d42c-4598-a92f-7fe61cb7d904
+  inputs: *id001
+  expected:
+    compare: contains
+    value:
+    - SUP-20419
+    - '16:18:43'
+  how_they_know: looking the payment up by its UETR (from the gpi tracker) finds nothing
+- id: s1.day_routes
+  rule_id: R_day_list
+  action:
+    name: list_payments
+    args:
+      folder: '{in:trail}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)(FPS|faster)[^\n]*\b23\b|\b23\b[^\n]*(FPS|faster)
+  - compare: regex
+    value: (?i)(gpi|swift)[^\n]*\b6\b|\b6\b[^\n]*(gpi|swift)
+  how_they_know: the day had 23 Faster Payments and 6 SWIFT gpi payments (41 in all) and the list says otherwise
+  notes: 'per-route counts from the ERP export MethodOfPayment: FPS 23, SEPA 8, SEPAINST 4, SWIFT 6'
+- id: s1.day_all
+  rule_id: R_day_list
+  action:
+    name: list_payments
+    args:
+      folder: '{in:trail}'
+  inputs: *id001
+  expected:
+    compare: contains
+    value:
+    - SUP-29041
+    - SUP-26596
+    - SUP-23695
+  how_they_know: payments from the Irish entity or in CAD are missing from the day's list
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails
