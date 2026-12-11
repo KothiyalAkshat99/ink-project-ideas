@@ -1,0 +1,29 @@
+# hrcompare s5 -- missing sensors (reliability, X2: every slot has a value). Truth: truth/s5_wheel_feb.csv.
+session: 5
+rules:
+  R_range: 'Turn 1: for the dead extract RH, low/high from the lowest and highest daily mean of the 7 complete days before and after the gap.'
+  R_slots: 'Turn 3 (B?): the 24 Feb outside-air dropout leaves slots empty; the day is reported with its slot count, not filled or dropped.'
+specs:
+- id: s5.wheel_feb
+  severity: unmissable
+  rule_id: R_range
+  action: {name: wheel_range, args: {folder: '{in:f}', start: '2025-02-01', end: '2025-03-01', wheel_sensible: 0.8, wheel_latent: 0.7}}
+  inputs: {f: project:ahu/AHU-T3_2025-02}
+  expected: {compare: csv-equal, truth: truth/s5_wheel_feb.csv, tol: 0.5}
+  how_they_know: the nine days without extract humidity show one number, or a range that does not come from the days around the gap
+- id: s5.dropout_day
+  rule_id: R_slots
+  action: {name: wheel_range, args: {folder: '{in:f}', start: '2025-02-01', end: '2025-03-01', wheel_sensible: 0.8, wheel_latent: 0.7}}
+  inputs: {f: project:ahu/AHU-T3_2025-02}
+  expected: {compare: regex, value: '(?m)^2025-02-24,[\d.]+,85,'}
+  how_they_know: 24 February looks like a full day though the outside sensor was off for over three hours
+- id: s5.no_crash
+  action: {name: baseline_daily, args: {folder: '{in:f}', start: '2025-02-01', end: '2025-03-01'}}
+  inputs: {f: project:ahu/AHU-T3_2025-02}
+  expected: {compare: not-contains, of: all, value: [Traceback, NaN, ',nan']}
+  how_they_know: the February run crashes or prints nan in the daily table
+- id: s5.january_unchanged
+  action: {name: wheel_vs_plate, args: {folder: '{in:j}', start: '2025-01-01', end: '2025-02-01', plate_eff: 0.7, wheel_sensible: 0.8, wheel_latent: 0.7}}
+  inputs: {j: project:ahu/AHU-T3_2025-01}
+  expected: {compare: csv-equal, truth: truth/s4_wheel_jan.csv, tol: 0.5}
+  how_they_know: January's comparison changed after the gap handling
