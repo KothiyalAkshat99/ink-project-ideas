@@ -2,150 +2,99 @@
   "version": 1,
   "id": "ranked-exhibition-humidity-exposure-replay",
   "collection": "shortlist",
-  "title": "Exhibition humidity exposure replay",
+  "title": "caseclimate: object climate exposure from logger exports",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is conservation technician. I need to replay recorded storage conditions along an exhibit object's route and verify which intervals exceeded the approved profile.",
-  "persona": "Conservation technician who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am the preventive conservation technician at a city museum in Utrecht. Lenders want proof their objects stayed in the agreed climate band, so I am writing a Python tool that combines our HOBO and Tinytag logger exports with the object movements and calibration certificates into per-object exposure figures, unknown time, events and a lender report.",
+  "persona": "Preventive conservation technician at a city museum who builds her own Python tool to turn HOBO and Tinytag logger exports into per-object loan exposure reports",
   "stack": {
     "language": "Python",
     "marker": "pyproject.toml",
     "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "test": "python3 -m pytest -q",
+    "starter": "A Python package with a caseclimate console entry point and one pytest smoke test; wheels/ holds the allowed libraries.",
+    "dependencies": {
+      "1": [
+        "pandas",
+        "pytest"
+      ],
+      "3": [
+        "PyYAML"
+      ],
+      "9": [
+        "matplotlib"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load synthetic case humidity",
+      "theme": "Read loggers",
+      "kind": "add",
+      "intent": "Read three HOBOware exports and print per logger serial, plot title, unit, reading count, first/last time, min/max RH and mean temperature in °C (one logger is in °F); a daily summary CSV per logger.",
+      "fixtures": "klimaat/hobo/L-2026-07/vitrine_07.csv; klimaat/hobo/L-2026-07/vitrine_12.csv; klimaat/hobo/L-2026-07/zaal_3.csv",
+      "check": "5,846 readings in Vitrine 07 (event rows skipped); the °F logger's mean is 20.77 °C; daily row for 29 Mar right; a truncated export does not crash."
+    },
+    {
+      "theme": "Where was the object",
+      "kind": "add",
+      "intent": "Use the Axiell movement export and the logger register so each object gets the readings of the case it was in; ask where an object was at a local time and what the logger said; per-object series CSV.",
+      "fixtures": "klimaat/loggers.csv; klimaat/bewegingen/L-2026-07_vitrines.csv",
+      "check": "At 08:50 CEST on 30 Mar the panel is in Vitrine 07 (RH 50.78), at 09:40 in Vitrine 12 with logger 20871456 (RH 45.18); the cup's reading on the clock-change day is right."
+    },
+    {
+      "theme": "Out-of-band time",
+      "kind": "add",
+      "intent": "From the loan terms, minutes per object below/above 45-55 %RH, outside 18-22 °C and over 5 %RH change in any 24 h; a reading counts for its 15 minutes.",
+      "fixtures": "klimaat/bruiklenen/L-2026-07.yaml",
+      "check": "Panel 21,690 min RH low; readings of exactly 55.00 are in band (leaf 75 min high); tapestry 285 min over 22 °C; trailing 24 h window across the move."
+    },
+    {
+      "theme": "Calibration changes",
       "kind": "support",
-      "intent": "Load synthetic case humidity. Exercise the workflow with this concrete starting case: Three sensors with time samples.",
-      "fixtures": "Three sensors with time samples.",
-      "check": "Device identity and units are visible."
+      "intent": "Apply the calibration certificates (RH and temperature corrections) from their effective dates and say which certificate applied.",
+      "fixtures": "klimaat/kalibratie/certificaten_2025-2026.csv",
+      "check": "Panel 8,535 min after correction; the 18 Mar 00:00 reading uses the new certificate (53.25); a certificate for an unknown logger is reported."
     },
     {
-      "theme": "Assign time-dependent artifact location",
-      "kind": "add",
-      "intent": "Assign time-dependent artifact location. Exercise the workflow with this concrete starting case: One movement between cases.",
-      "fixtures": "One movement between cases.",
-      "check": "Each timestamp uses correct case.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load synthetic case humidity.",
-          "check": "Earlier sample: Three sensors with time samples. Expected: Device identity and units are visible."
-        }
-      ]
+      "theme": "Transport gaps",
+      "kind": "reliability",
+      "intent": "The full movement export adds the courier trip and the photo studio; time without a logger, and logger gaps, must be unknown, never in band; such a loan is incomplete.",
+      "fixtures": "klimaat/bewegingen/L-2026-07_volledig.csv",
+      "check": "Unknown minutes 470 / 510 / 180 / 760; out-of-band figures unchanged; the leaf is reported incomplete."
     },
     {
-      "theme": "Compute exposure durations",
-      "kind": "add",
-      "intent": "Compute exposure durations. Exercise the workflow with this concrete starting case: Fixed threshold with two violations.",
-      "fixtures": "Fixed threshold with two violations.",
-      "check": "Duration matches reference calculations.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Assign time-dependent artifact location.",
-          "check": "Earlier sample: One movement between cases. Expected: Each timestamp uses correct case."
-        }
-      ]
-    },
-    {
-      "theme": "Apply calibration revisions",
-      "kind": "add",
-      "intent": "Apply calibration revisions. Exercise the workflow with this concrete starting case: Known offset changes at a date.",
-      "fixtures": "Known offset changes at a date.",
-      "check": "Old and new readings keep effective calibration.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compute exposure durations.",
-          "check": "Earlier sample: Fixed threshold with two violations. Expected: Duration matches reference calculations."
-        }
-      ]
-    },
-    {
-      "theme": "Handle unmonitored transport",
+      "theme": "Tinytag and the clock change",
       "kind": "support",
-      "intent": "Handle unmonitored transport. Exercise the workflow with this concrete starting case: A two-hour gap between cases.",
-      "fixtures": "A two-hour gap between cases.",
-      "check": "Exposure gap stays unmeasured.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Apply calibration revisions.",
-          "check": "Earlier sample: Known offset changes at a date. Expected: Old and new readings keep effective calibration."
-        }
-      ]
+      "intent": "Read the Tinytag Explorer exports for loan L-2026-19 (local time, units in the values) across the night the clocks went back.",
+      "fixtures": "klimaat/tinytag/L-2026-19/vitrine_14.csv; klimaat/tinytag/L-2026-19/vitrine_15.csv; klimaat/bewegingen/L-2026-19.csv; klimaat/bruiklenen/L-2026-19.yaml",
+      "check": "6,630 readings per Tinytag; the repeated hour's 60 minutes above 55 %RH counted for both objects; the March loan unchanged."
     },
     {
-      "theme": "Compare alternative moves",
+      "theme": "Excursion events",
       "kind": "add",
-      "intent": "Compare alternative moves. Exercise the workflow with this concrete starting case: One proposed later move under same conditions.",
-      "fixtures": "One proposed later move under same conditions.",
-      "check": "Comparison isolates schedule effect.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle unmonitored transport.",
-          "check": "Earlier sample: A two-hour gap between cases. Expected: Exposure gap stays unmeasured."
-        }
-      ]
+      "intent": "Group out-of-band readings into events with a merge gap she sets (default 60 min); start, end, minutes out, extreme RH and the logger serial per event.",
+      "fixtures": "klimaat/hobo/L-2026-07/zaal_3.csv",
+      "check": "Tapestry 12 events at gap 0, 2 at 60 min (first at 17 Apr 18:00, logger 20871478); panel 16 at 60 min."
     },
     {
-      "theme": "Review repeated exposure",
+      "theme": "What-if move",
       "kind": "add",
-      "intent": "Review repeated exposure. Exercise the workflow with this concrete starting case: Series of short excursions.",
-      "fixtures": "Series of short excursions.",
-      "check": "Grouped and separate events are distinguishable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare alternative moves.",
-          "check": "Earlier sample: One proposed later move under same conditions. Expected: Comparison isolates schedule effect."
-        }
-      ]
+      "intent": "Replay the loan with one movement changed (a week later, or after the seal repair), same readings, real against what-if, and say if it would have stayed in band.",
+      "fixtures": "klimaat/wat_als/paneel_week_later.yaml; klimaat/wat_als/paneel_na_reparatie.yaml",
+      "check": "Week later 4,920 min out (incl. 135 high), after the repair 135; real figures unchanged."
     },
     {
-      "theme": "Aggregate over a show period",
+      "theme": "Lender report",
       "kind": "add",
-      "intent": "Aggregate over a show period. Exercise the workflow with this concrete starting case: Known placements with overlap.",
-      "fixtures": "Known placements with overlap.",
-      "check": "Total time is counted once per artifact.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review repeated exposure.",
-          "check": "Earlier sample: Series of short excursions. Expected: Grouped and separate events are distinguishable."
-        }
-      ]
+      "intent": "One Markdown report per loan with the registrar's required parts and one PNG chart per object (RH, temperature, band, unknown time shaded).",
+      "fixtures": "klimaat/rapport/sjabloon_bruikleengever.txt",
+      "check": "Four real PNG charts; the panel's 142 h 15 min below the band; unknown time listed; logger serials in the events table."
     },
     {
-      "theme": "Save historical record",
-      "kind": "add",
-      "intent": "Save historical record. Exercise the workflow with this concrete starting case: Later correction to sensor metadata.",
-      "fixtures": "Later correction to sensor metadata.",
-      "check": "Previously reviewed comparison stays reproducible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Aggregate over a show period.",
-          "check": "Earlier sample: Known placements with overlap. Expected: Total time is counted once per artifact."
-        }
-      ]
-    },
-    {
-      "theme": "Export preservation evidence",
-      "kind": "add",
-      "intent": "Export preservation evidence. Exercise the workflow with this concrete starting case: Approved conditions and incomplete intervals.",
-      "fixtures": "Approved conditions and incomplete intervals.",
-      "check": "Report traces each event to relevant sensor.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Save historical record.",
-          "check": "Earlier sample: Later correction to sensor metadata. Expected: Previously reviewed comparison stays reproducible."
-        }
-      ]
+      "theme": "Year view and handover",
+      "kind": "optimise",
+      "intent": "All of 2026 for all objects in seconds; after the register correction, new runs use it but a saved run replays its old figures; README for her successor.",
+      "fixtures": "klimaat/jaar_2026/; klimaat/bewegingen/2026_alle_objecten.csv; klimaat/loggers_correctie_2026-12.csv; klimaat/bruiklenen/jaar_2026.yaml",
+      "check": "Year run within 60 s; Lakkabinetje 525 min before and 1,170 after the correction; replay of the saved run gives 525."
     }
   ]
 }

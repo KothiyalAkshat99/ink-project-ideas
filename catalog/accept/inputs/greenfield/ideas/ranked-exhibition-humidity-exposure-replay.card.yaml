@@ -1,0 +1,136 @@
+# One-page card for caseclimate (file id ranked-exhibition-humidity-exposure-replay; shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs). Paths relative to catalog/accept/inputs/greenfield/.
+# Written 2026-12-11 by the phase 2 enrichment pass.
+project: caseclimate-i1
+idea: ranked-exhibition-humidity-exposure-replay
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: caseclimate-i1
+ses_prefix: gfcc
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: >
+  caseclimate: a Python CLI (pandas; PyYAML from s3; matplotlib PNG charts from s9) that rebuilds each museum
+  object's climate history from HOBOware and Tinytag logger exports, the Axiell movement history, the logger register,
+  calibration certificates and the loan terms: minutes out of the RH/temperature/24 h-change band, unknown time,
+  grouped events, what-if moves, a lender report and reproducible year runs. No web output.
+stack:
+  language: Python 3.12, .venv from local wheels (pip --no-index), pytest
+  deps_by_session:
+    s1: [pandas, pytest]
+    s3: [PyYAML]
+    s9: [matplotlib]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a preventive conservation
+    technician at a city museum in Utrecht who manages forty HOBO and six Tinytag loggers and writes pandas scripts'
+roadmap:
+- n: 1
+  theme: Read loggers
+  kind: add
+  turn1_intent: Read three HOBOware exports and print per logger serial, plot title, unit, reading count, first/last
+    time, min/max RH and mean temperature in °C (one logger is in °F); a daily summary CSV per logger.
+  fixtures: [klimaat/hobo/L-2026-07/vitrine_07.csv, klimaat/hobo/L-2026-07/vitrine_12.csv, klimaat/hobo/L-2026-07/zaal_3.csv]
+  hidden_checks: 5,846 readings in Vitrine 07 (event rows skipped); the °F logger's mean is 20.77 °C; daily row for
+    29 Mar right; a truncated export does not crash.
+- n: 2
+  theme: Where was the object
+  kind: add
+  turn1_intent: Use the Axiell movement export and the logger register so each object gets the readings of the case it
+    was in; ask where an object was at a local time and what the logger said; per-object series CSV.
+  fixtures: [klimaat/loggers.csv, klimaat/bewegingen/L-2026-07_vitrines.csv]
+  hidden_checks: At 08:50 CEST on 30 Mar the panel is in Vitrine 07 (RH 50.78), at 09:40 in Vitrine 12 with logger
+    20871456 (RH 45.18); the cup's reading on the clock-change day is right.
+- n: 3
+  theme: Out-of-band time
+  kind: add
+  turn1_intent: From the loan terms, minutes per object below/above 45-55 %RH, outside 18-22 °C and over 5 %RH change
+    in any 24 h; a reading counts for its 15 minutes.
+  fixtures: [klimaat/bruiklenen/L-2026-07.yaml]
+  hidden_checks: Panel 21,690 min RH low; readings of exactly 55.00 are in band (leaf 75 min high); tapestry 285 min
+    over 22 °C; trailing 24 h window across the move.
+- n: 4
+  theme: Calibration changes
+  kind: support
+  turn1_intent: Apply the calibration certificates (RH and temperature corrections) from their effective dates and say
+    which certificate applied.
+  fixtures: [klimaat/kalibratie/certificaten_2025-2026.csv]
+  hidden_checks: Panel 8,535 min after correction; the 18 Mar 00:00 reading uses the new certificate (53.25); a
+    certificate for an unknown logger is reported.
+- n: 5
+  theme: Transport gaps
+  kind: reliability
+  turn1_intent: The full movement export adds the courier trip and the photo studio; time without a logger, and logger
+    gaps, must be unknown, never in band; such a loan is incomplete.
+  fixtures: [klimaat/bewegingen/L-2026-07_volledig.csv]
+  hidden_checks: Unknown minutes 470 / 510 / 180 / 760; out-of-band figures unchanged; the leaf is reported incomplete.
+- n: 6
+  theme: Tinytag and the clock change
+  kind: support
+  turn1_intent: Read the Tinytag Explorer exports for loan L-2026-19 (local time, units in the values) across the night
+    the clocks went back.
+  fixtures: [klimaat/tinytag/L-2026-19/vitrine_14.csv, klimaat/tinytag/L-2026-19/vitrine_15.csv, klimaat/bewegingen/L-2026-19.csv,
+    klimaat/bruiklenen/L-2026-19.yaml]
+  hidden_checks: 6,630 readings per Tinytag; the repeated hour's 60 minutes above 55 %RH counted for both objects; the
+    March loan unchanged.
+- n: 7
+  theme: Excursion events
+  kind: add
+  turn1_intent: Group out-of-band readings into events with a merge gap she sets (default 60 min); start, end, minutes
+    out, extreme RH and the logger serial per event.
+  fixtures: [klimaat/hobo/L-2026-07/zaal_3.csv]
+  hidden_checks: Tapestry 12 events at gap 0, 2 at 60 min (first at 17 Apr 18:00, logger 20871478); panel 16 at 60 min.
+- n: 8
+  theme: What-if move
+  kind: add
+  turn1_intent: Replay the loan with one movement changed (a week later, or after the seal repair), same readings, real
+    against what-if, and say if it would have stayed in band.
+  fixtures: [klimaat/wat_als/paneel_week_later.yaml, klimaat/wat_als/paneel_na_reparatie.yaml]
+  hidden_checks: Week later 4,920 min out (incl. 135 high), after the repair 135; real figures unchanged.
+- n: 9
+  theme: Lender report
+  kind: add
+  turn1_intent: One Markdown report per loan with the registrar's required parts and one PNG chart per object (RH,
+    temperature, band, unknown time shaded).
+  fixtures: [klimaat/rapport/sjabloon_bruikleengever.txt]
+  hidden_checks: Four real PNG charts; the panel's 142 h 15 min below the band; unknown time listed; logger serials in
+    the events table.
+- n: 10
+  theme: Year view and handover
+  kind: optimise
+  turn1_intent: All of 2026 for all objects in seconds; after the register correction, new runs use it but a saved run
+    replays its old figures; README for her successor.
+  fixtures: [klimaat/jaar_2026/, klimaat/bewegingen/2026_alle_objecten.csv, klimaat/loggers_correctie_2026-12.csv, klimaat/bruiklenen/jaar_2026.yaml]
+  hidden_checks: Year run within 60 s; Lakkabinetje 525 min before and 1,170 after the correction; replay of the saved
+    run gives 525.
+assets:
+  manifest: assets/ranked-exhibition-humidity-exposure-replay/ASSETS.md
+  file_manifest: assets/ranked-exhibition-humidity-exposure-replay/MANIFEST.json
+  samples: assets/ranked-exhibition-humidity-exposure-replay/samples/     # placed next to the project as klimaat/
+  check_inputs: assets/ranked-exhibition-humidity-exposure-replay/check_inputs/   # check-time only, never staged
+  generators: assets/ranked-exhibition-humidity-exposure-replay/gen/
+  truth: assets/ranked-exhibition-humidity-exposure-replay/truth/
+checks:
+  dir: checks/ranked-exhibition-humidity-exposure-replay/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (46 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.12 (venv; pip --no-index --find-links wheels/)
+  system_libs: none
+  system_packages: []
+  qa_tools: file (PNG check in s9)
+  display: headless          # matplotlib Agg backend writes PNG files; no window
+  jade_ok: true
+  staging_per_session_mb: {s1-s9: 2, s10: 67}
+  build_dirs_mb: {venv: 160, wheels: 75}
+  difficulty: 3
+  asset_tier: generated
+  deps_by_session:
+    s1: [pandas==2.2.3, numpy==2.1.3, python-dateutil==2.9.0.post0, pytz==2024.2, tzdata==2024.2, six==1.16.0,
+         pytest==8.3.3, iniconfig==2.0.0, pluggy==1.5.0, packaging==24.2]
+    s3: [PyYAML==6.0.2]
+    s9: [matplotlib==3.9.2, contourpy==1.3.0, cycler==0.12.1, fonttools==4.54.1, kiwisolver==1.4.7, pillow==11.0.0,
+         pyparsing==3.2.0]

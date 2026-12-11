@@ -2,150 +2,103 @@
   "version": 1,
   "id": "ranked-editorial-revision-restoration-lab",
   "collection": "shortlist",
-  "title": "Editorial revision restoration lab",
+  "title": "stet: accept, reject and restore editorial changes across manuscript rounds",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is copy editor. I need to approve selected line-level editorial changes, restore another change later, and explain which earlier edits are required.",
-  "persona": "Copy editor who can test new behavior with saved examples and report what actually happened.",
+  "about": "I'm the production editor at a small university press. Our chapters go through rounds (volume editor's draft, copy-edit, reply) and Word's tracked changes are lost once we convert to Pandoc Markdown, so I am writing a TypeScript CLI that lists the edits between rounds, lets me accept, reject or restore them one by one and keeps the decisions in git with the manuscript.",
+  "persona": "Production editor at a small university press who scripts the press's TypeScript Markdown pipeline and wants editorial decisions stored with the manuscript",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "TypeScript",
+    "marker": "package.json",
+    "build": "npm ci --offline && npx tsc -p .",
+    "test": "npx vitest run",
+    "starter": "A TypeScript Node package stet with a commander CLI in src/cli.ts compiled to dist/, a tsconfig.json and one vitest smoke test.",
+    "dependencies": {
+      "1": [
+        "commander",
+        "typescript",
+        "@types/node",
+        "vitest"
+      ],
+      "2": [
+        "diff",
+        "@types/diff"
+      ],
+      "7": [
+        "remark-parse",
+        "unified"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read successive draft states",
-      "kind": "support",
-      "intent": "Read successive draft states. Exercise the workflow with this concrete starting case: Three short original drafts.",
-      "fixtures": "Three short original drafts.",
-      "check": "Revision identity and ordering match source."
-    },
-    {
-      "theme": "List changed spans",
+      "theme": "Read the rounds",
       "kind": "add",
-      "intent": "List changed spans. Exercise the workflow with this concrete starting case: One insertion, deletion, and replacement.",
-      "fixtures": "One insertion, deletion, and replacement.",
-      "check": "All are classified separately.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read successive draft states.",
-          "check": "Earlier sample: Three short original drafts. Expected: Revision identity and ordering match source."
-        }
-      ]
+      "intent": "Load chapter 4's three rounds in order with a stable id from file hash and round name.",
+      "fixtures": "manuscript/ch04/r1.md; manuscript/ch04/r2.md; manuscript/ch04/r3.md",
+      "check": "r1, r2, r3 in order; ids identical on rerun; a BOM + CRLF round does not crash."
     },
     {
-      "theme": "Accept selected edits",
+      "theme": "List the edits",
       "kind": "add",
-      "intent": "Accept selected edits. Exercise the workflow with this concrete starting case: Two independent paragraph changes.",
-      "fixtures": "Two independent paragraph changes.",
-      "check": "Only selected change takes effect.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: List changed spans.",
-          "check": "Earlier sample: One insertion, deletion, and replacement. Expected: All are classified separately."
-        }
-      ]
+      "intent": "Every change between rounds as separate small edits; re-punctuation is not a sentence rewrite.",
+      "fixtures": "manuscript/notes/stet_rules.md; manuscript/notes/house_style.md",
+      "check": "Paragraph 5 shows whcih to which and a comma as two edits; paragraph 12 en dashes; r2 to r3 sentence in paragraph 20."
     },
     {
-      "theme": "Track change dependencies",
+      "theme": "Accept some",
       "kind": "add",
-      "intent": "Track change dependencies. Exercise the workflow with this concrete starting case: One edit relies on earlier moved text.",
-      "fixtures": "One edit relies on earlier moved text.",
-      "check": "Restoration names the prerequisite.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Accept selected edits.",
-          "check": "Earlier sample: Two independent paragraph changes. Expected: Only selected change takes effect."
-        }
-      ]
+      "intent": "Accept the copy-editor's changes in paragraphs 3 and 7 only and write the result.",
+      "fixtures": "manuscript/ch04/r1.md; manuscript/ch04/r2.md",
+      "check": "Output byte-exact (sha256)."
     },
     {
-      "theme": "Recover an earlier passage",
+      "theme": "Moved text",
+      "kind": "add",
+      "intent": "A moved paragraph with a typo fix inside; two edits, and rejecting the move names the dependent fix.",
+      "fixtures": "manuscript/ch04/r2.md",
+      "check": "Dependency reported; accepting all edits gives round 2 exactly."
+    },
+    {
+      "theme": "Stet",
       "kind": "reliability",
-      "intent": "Recover an earlier passage. Exercise the workflow with this concrete starting case: One removed paragraph and later typographic fix.",
-      "fixtures": "One removed paragraph and later typographic fix.",
-      "check": "Chosen restoration preserves unrelated fix.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track change dependencies.",
-          "check": "Earlier sample: One edit relies on earlier moved text. Expected: Restoration names the prerequisite."
-        }
-      ]
+      "intent": "Paragraph 12 back as in round 1 on top of round 3, keeping the copy editor's en dashes.",
+      "fixtures": "manuscript/notes/ch04_author_note.txt",
+      "check": "Output byte-exact."
     },
     {
-      "theme": "Compare conflicting edits",
+      "theme": "Review loop",
       "kind": "add",
-      "intent": "Compare conflicting edits. Exercise the workflow with this concrete starting case: Two alternates change the same span.",
-      "fixtures": "Two alternates change the same span.",
-      "check": "Both remain reviewable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Recover an earlier passage.",
-          "check": "Earlier sample: One removed paragraph and later typographic fix. Expected: Chosen restoration preserves unrelated fix."
-        }
-      ]
+      "intent": "Step through pending edits in the terminal with a/r/s keys, saving as he goes.",
+      "fixtures": "manuscript/ch04/r1.md; manuscript/ch04/r2.md",
+      "check": "All rejected gives round 1 exactly; all accepted gives round 2 exactly."
     },
     {
-      "theme": "Handle duplicate paragraphs",
+      "theme": "Same sentence twice",
       "kind": "support",
-      "intent": "Handle duplicate paragraphs. Exercise the workflow with this concrete starting case: Repeated wording in different sections.",
-      "fixtures": "Repeated wording in different sections.",
-      "check": "Stable loci remain distinct.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare conflicting edits.",
-          "check": "Earlier sample: Two alternates change the same span. Expected: Both remain reviewable."
-        }
-      ]
+      "intent": "Chapter 9 repeats a definition in Headnote and Notes; anchor edits to sections.",
+      "fixtures": "manuscript/ch09/r1.md; manuscript/ch09/r2.md",
+      "check": "Accepting only Notes paragraph 1 is byte-exact and leaves the Headnote copy untouched."
     },
     {
-      "theme": "Restore after interruption",
+      "theme": "Crash mid-review",
       "kind": "reliability",
-      "intent": "Restore after interruption. Exercise the workflow with this concrete starting case: A partially written review state.",
-      "fixtures": "A partially written review state.",
-      "check": "Saved choices remain internally consistent.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle duplicate paragraphs.",
-          "check": "Earlier sample: Repeated wording in different sections. Expected: Stable loci remain distinct."
-        }
-      ]
+      "intent": "The laptop died mid-review; reopening gives exactly the saved decisions.",
+      "fixtures": "manuscript/ch09/r1.md; manuscript/ch09/r2.md",
+      "check": "Five keys then SIGKILL gives five decisions, four accepted; vitest green."
     },
     {
-      "theme": "Process a longer document",
-      "kind": "add",
-      "intent": "Process a longer document. Exercise the workflow with this concrete starting case: Seeded ten-section original draft.",
-      "fixtures": "Seeded ten-section original draft.",
-      "check": "Change list preserves scope and order.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Restore after interruption.",
-          "check": "Earlier sample: A partially written review state. Expected: Saved choices remain internally consistent."
-        }
-      ]
+      "theme": "Whole book",
+      "kind": "optimise",
+      "intent": "All 14 chapters, about 90k words, in seconds with the same edits per chapter.",
+      "fixtures": "manuscript/ch01/r1.md; manuscript/ch14/r2.md",
+      "check": "Accept-all per chapter equals its round 2; under 20 seconds."
     },
     {
-      "theme": "Export edited and evidence copies",
-      "kind": "add",
-      "intent": "Export edited and evidence copies. Exercise the workflow with this concrete starting case: Approved patch subset and rejected diff.",
-      "fixtures": "Approved patch subset and rejected diff.",
-      "check": "Both reconstruct their defined revisions.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Process a longer document.",
-          "check": "Earlier sample: Seeded ten-section original draft. Expected: Change list preserves scope and order."
-        }
-      ]
+      "theme": "Hand-off to the typesetter",
+      "kind": "remove",
+      "intent": "Export accepted text and a CriticMarkup evidence copy from the decision file; remove the accept-all shortcut; guide for freelancers.",
+      "fixtures": "manuscript/ch04/r1.md; manuscript/notes/stet_rules.md",
+      "check": "Accepted text byte-exact; evidence marks accepted and rejected edits; the shortcut is gone."
     }
   ]
 }

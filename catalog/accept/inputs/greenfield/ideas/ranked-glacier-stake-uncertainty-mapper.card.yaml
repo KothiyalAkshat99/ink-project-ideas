@@ -1,0 +1,114 @@
+# One-page card for stakeflow (file id ranked-glacier-stake-uncertainty-mapper; shape of PROJECT_CARD.example.yaml +
+# machine_needs). Paths relative to catalog/accept/inputs/greenfield/. Written 2026-12-11 by the phase 2 enrichment pass.
+project: stakeflow-i1
+idea: ranked-glacier-stake-uncertainty-mapper
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: stakeflow-i1
+ses_prefix: gfsf
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: >
+  stakeflow: a Python CLI (numpy, pyproj, pytest; matplotlib from s10) that turns Emlid rover exports of glacier
+  ablation stakes into paired displacements and rates in UTM 33N with 1-sigma bounds: benchmark ties, renames vs
+  replacements, a moved benchmark, seasonal windows from real dates, shared-error covariance for the glacier mean,
+  traceable corrections, and a GeoJSON + PNG movement map that reruns bit for bit. No web output.
+stack:
+  language: Python 3.11+, venv from an offline wheelhouse, pytest
+  deps_by_session:
+    s1: [numpy, pyproj, pytest]
+    s10: [matplotlib]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: survey data analyst in a
+    university glaciology group'
+roadmap:
+- n: 1
+  theme: Import a visit
+  kind: support
+  turn1_intent: Load the April rover export, convert to UTM 33N and print the stakes with the benchmark tie.
+  fixtures: [survey/exports/2026-04_stakes.csv, survey/benchmarks.csv]
+  hidden_checks: S01 at E 542697.878 N 7535160.869; tie +19 mm east, -32 mm north; a duplicate stake is flagged.
+- n: 2
+  theme: Pair visits
+  kind: add
+  turn1_intent: Pair April with September using the rename log and keep identities straight.
+  fixtures: [survey/exports/2026-09_stakes.csv, survey/renames.csv]
+  hidden_checks: 29 pairs; S12 with S12b and S22 with S22A.
+- n: 3
+  theme: Displacement
+  kind: add
+  turn1_intent: Horizontal motion vector, distance and speed per stake; she worked S03 out by hand.
+  fixtures: [survey/exports/2026-09_stakes.csv]
+  hidden_checks: S17 moved 11.721 m at 0.0803 m a day; the renamed S22 moved 5.161 m.
+- n: 4
+  theme: Uncertainty
+  kind: add
+  turn1_intent: 1-sigma bounds on each vector from the rover RMS and the benchmark tie, following her written rules.
+  fixtures: [survey/notes/uncertainty_rules.md]
+  hidden_checks: S17 good to 17.3 mm with the floor; the FLOAT point S25 gets 0.147 m and a flag.
+- n: 5
+  theme: Shifted benchmark
+  kind: add
+  turn1_intent: BM2 looks moved; tie September from BM1 only and report the bias from using BM2.
+  fixtures: [survey/notes/bm2_2026-09.txt]
+  hidden_checks: The bias is 19.8 mm; BM2 is 39.7 mm off in the BM1 frame.
+- n: 6
+  theme: Lost and new stakes
+  kind: add
+  turn1_intent: S07 melted out and was replaced 4 m away as S31; do not pair them, list unmatched stakes.
+  fixtures: [survey/fieldnotes_2026-09.csv]
+  hidden_checks: S07 and S31 are listed as unmatched and S07 gets no displacement.
+- n: 7
+  theme: Seasonal rates
+  kind: add
+  turn1_intent: A third visit; winter vs summer as rates per year from the actual dates.
+  fixtures: [survey/exports/2025-09_stakes.csv]
+  hidden_checks: Winter mean 17.39 m/yr, summer 21.60 m/yr with the FLOAT point left out.
+- n: 8
+  theme: Correlated uncertainty
+  kind: add
+  turn1_intent: Glacier-mean velocity with a proper covariance for the shared benchmark error, not root-sum-square.
+  fixtures: [survey/covariance.toml]
+  hidden_checks: 0.032 m/yr per axis rather than the 0.009 of root-sum-square.
+- n: 9
+  theme: Corrected observation
+  kind: reliability
+  turn1_intent: Fix a coordinate mistyped from the notebook; only that stake's outputs should change.
+  fixtures: [survey/corrections_2026-09.csv]
+  hidden_checks: S19 goes from 25.96 to 17.14 m/yr and S03 stays 30.65.
+- n: 10
+  theme: Movement map
+  kind: support
+  turn1_intent: GeoJSON + PNG map with arrows and error ellipses and a rerun command that regenerates it bit for bit;
+    write-up for the next analyst.
+  fixtures: [survey/benchmarks.csv]
+  hidden_checks: The GeoJSON is in longitude/latitude; the PNG exists; a rerun is byte-identical.
+assets:
+  manifest: assets/ranked-glacier-stake-uncertainty-mapper/ASSETS.md
+  file_manifest: assets/ranked-glacier-stake-uncertainty-mapper/MANIFEST.json
+  samples: assets/ranked-glacier-stake-uncertainty-mapper/samples/     # placed next to the project as survey/
+  check_inputs: assets/ranked-glacier-stake-uncertainty-mapper/check_inputs/
+  generators: assets/ranked-glacier-stake-uncertainty-mapper/gen/
+  truth: assets/ranked-glacier-stake-uncertainty-mapper/truth/
+checks:
+  dir: checks/ranked-glacier-stake-uncertainty-mapper/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (26 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.11+ venv, wheels from an offline wheelhouse (manylinux x86_64)
+  system_libs: none (pyproj's wheel bundles PROJ and its data)
+  system_packages: []
+  qa_tools: file (PNG check)
+  display: headless (matplotlib Agg)
+  jade_ok: true
+  staging_per_session_mb: 1
+  build_dirs_mb: {venv: 160}
+  difficulty: 3
+  asset_tier: generated
+  deps_by_session:
+    s1: [numpy==2.1.3, pyproj==3.7.0, pytest==8.3.3]
+    s10: [matplotlib==3.9.2]

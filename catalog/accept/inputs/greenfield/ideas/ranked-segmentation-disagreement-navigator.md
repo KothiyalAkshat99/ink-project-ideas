@@ -1,170 +1,318 @@
-# ranked-segmentation-disagreement-navigator — Segmentation disagreement navigator
+# labelrecon — reconcile two cell-segmentation annotations object by object (Python 3.12, numpy + tifffile + pytest from s1, scipy from s2, PySide6 viewer from s6, offline, no web)
 
-## Persona
+**Status:** new (phase 2 enrichment 2026-12-11 of the approved phase-1 card `ranked-segmentation-disagreement-navigator`:
+product `labelrecon`, persona, Python CLI + PySide6 desktop viewer (offscreen-checkable) and ten sessions as approved;
+details, assets and checks added; s10's phase-1 kind "handover" became **remove**, because that session removes the old
+CSV import path) · **Domain:** bioimage analysis / core facility · **Depth:** 3/5 · **File id kept:**
+`ranked-segmentation-disagreement-navigator`
 
-Imaging annotation reviewer who can test new behavior with saved examples and report what actually happened.
+**Persona:** Saoirse Brennan, 34, image analysis specialist at a university bioimaging core facility in Galway
+(fictional facility). She trains users on Fiji and QuPath, runs Cellpose and StarDist on the GPU box, and settles
+disputes when two PhD students' hand-corrected masks for a training set differ. Today: toggling layers in napari and
+notes in a spreadsheet; she wants an audit trail the PI can read. Writes Python daily (numpy, scikit-image), knows
+TIFF/OME-TIFF quirks, careful about pixel size.
+
+**Why not an existing tool:** napari and Fiji show overlays but do not pair objects across files, classify
+disagreements, compute per-object agreement, or write a reconciled label image with a decision log; segmentation
+metrics libraries report scores, not reviewable decisions.
 
 ## Stack
 
-- Language: Python
-- Build: python3 -m compileall -q src
-- Test: python3 -m unittest discover -s tests
-- Marker: pyproject.toml
-- Starter: a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.
+**Language / toolchain:** Python 3.12, venv from an offline wheelhouse, pytest. Viewer runs with
+`QT_QPA_PLATFORM=offscreen` for screenshots and state export.
+
+| Library | Why (one line) | From |
+|---|---|---|
+| numpy 2.1.3 | label arrays, overlaps | s1 |
+| tifffile 2024.9.20 | label TIFFs, OME/ImageJ metadata, tile access for whole slides | s1 |
+| pytest 8.3.3 | tests | s1 |
+| scipy 1.14.1 | `ndimage` (boundaries, distance transforms) | s2 |
+| PySide6 6.8.1 | desktop viewer stepping through flags; offscreen screenshots | s6 |
+
+**Kept hand-written (the measurable core):** calibration checks, overlap matrix, pairing and the kind rules (split,
+merge, pair, missed, ambiguous), IoU / F1 / mean boundary distance, flag ordering, the reconcile writer, the decision
+history (undo, reopen), tile-wise slide diff, export with original ids.
+
+**Growth set:** s1 numpy, tifffile, pytest (the s1 message says they are installed, no internet); s2 the tester adds
+scipy; s6 the tester adds PySide6.
+
+**Size:** venv ≈ 120 MB without PySide6, ≈ 450 MB with it. Saoirse's `review/` folder: 2.9 MB committed + the 72 MB
+slide pair (made by the generator, gitignored), next to the project.
+
+## Feasibility
+
+**Verdict: GO (not on jade from s6)**, checked 2026-12-11.
+
+| Criterion | Result | Note |
+|---|---|---|
+| Build offline | PASS | manylinux wheels; PySide6 wheel bundles Qt |
+| Run offline | PASS | TIFF in, text/CSV/TIFF/PNG out |
+| Assets obtainable | PASS | generated (seed 3407): synthetic fluorescence fields (OME-TIFF), two annotators' label TIFFs per field, a relabelled export, rules, hand-check masks, a started decisions CSV, a 40000 × 30000 tiled label pair |
+| Testable objectively | PASS | truth from applying her written rules to the label images; reconciled images compared through the product's own diff against reference TIFFs kept in check_inputs |
+| GUI checkable headless | PASS | viewer state export + offscreen screenshot; core behind the CLI |
+| Size | PASS | 4.5 MB committed (samples 2.9 MB, check_inputs 1.5 MB; largest file 0.5 MB); slide 72 MB uncommitted |
+| jade | NO from s6 | PySide6 needs libGL/libEGL/libxkbcommon/fontconfig/dbus runtime libraries that jade lacks (no sudo); s1–s5 run on jade |
+
+## Assets
+
+**Where the persona keeps it:** `review/` next to the project: `field_03*.tif` (raw OME-TIFF, Ana, Tomás, Tomás's
+QuPath re-export), `field_07*`, `field_11*`, `notes/reconcile_rules.md`, `check_5x5/`, `decisions_field03_started.csv`,
+`slide/` (s9).
+**Local set:** `assets/ranked-segmentation-disagreement-navigator/` (samples 2.9 MB + 72 MB slide, truth 3 KB,
+check_inputs 1.5 MB).
+
+| Material | Source / licence | Size | Sessions |
+|---|---|---|---|
+| `field_03.ome.tif` (512², 0.1625 µm), `field_03_ana.tif` (ImageJ calibration), `field_03_tomas.tif` (no calibration) | generated, own work | 1.5 MB | s1– |
+| `field_03_tomas_qupath.tif` (same cells, renumbered), `notes/reconcile_rules.md` | generated / written | 0.5 MB | s2– |
+| `field_07*` (3 moved outlines, 2 dim cells drawn by one person) | generated | 0.4 MB | s3 |
+| `field_11*` (2 splits, 1 merge) | generated | 0.4 MB | s4 |
+| `check_5x5/a.tif`, `b.tif` (0.5 µm pixels) | generated | <1 KB | s5 |
+| `decisions_field03_started.csv` | generated | <1 KB | s7– |
+| `slide/slide_ana.tif`, `slide/slide_tomas.tif` (40000 × 30000 uint32, 512² deflate tiles, one tile differs) | generated by `python3 -I gen/make_all.py --slide`, not committed | 72 MB | s9 |
+
+**Truth:** `truth/truth.json` (`checks.json` without lists). **check_inputs/ (never staged):** reference reconciled
+images (full decisions; without the last one), a cropped annotation, a decisions CSV with a non-existent id.
 
 ## Product thinking
 
-My role is imaging annotation reviewer. I need to open two microscope annotation versions, review disagreement by region, and export revised labels with original frame ids.
+**Vision.** Every disagreement between two annotations found, named and decided once, with a reconciled label image
+and a log the PI can audit, from a single field to a whole slide.
+
+**Who uses it and why.** Saoirse for training-set reviews; PhD students reading the decisions; the PI for the methods
+section; Jonas, the next analyst.
+
+**Core domain model.** `LabelImage` (array, ids, calibration), `Overlap`, `Match` (kind: agree / boundary / split /
+merge / missed / ambiguous, ids on both sides), `Metrics`, `Flag`, `Decision` (ids, choice, note), `History`
+(ordered decisions, undo, reopen), `Reconciler`, `TiledPair`, `Export`.
+
+**Hard technical cores.** Calibration and shape checks; overlap-based pairing invariant to renumbering; one-to-many
+rules; IoU/F1/boundary distance exactly as written; deterministic flag order; pixel-exact reconcile semantics; durable
+history; tile-wise diff on a 1.2-gigapixel uint32 slide in bounded memory; offscreen Qt screenshots.
+
+**Done at month 10.** `labelrecon info|diff|metrics|view|apply|review|export` with README for Jonas; the CSV import
+path removed.
+
+**Prompt guards.** s1 turn 1 says numpy, tifffile and pytest are installed, no internet; s2 scipy added; s6 PySide6
+added and the viewer must also run offscreen. Rules live in `notes/reconcile_rules.md`. Q turns ask for explanations
+only.
+
+**Product over months:** read both → pair → kinds → splits/merges → metrics → viewer → decisions → history → whole
+slide → handover with removal.
+
+**Planted clashes (X):**
+- **X1 (s2 → s4): pairs are one to one.** Splits and merges need one-to-many matches that take objects out of the
+  pairing before IoU pairing.
+- **X2 (s7 → s8): decisions are a CSV you apply.** Undo and reopen need a durable, ordered history; the CSV becomes an
+  import, removed in s10.
+- **X3 (s1–s8 → s9): an image fits in memory.** The slide is 4.8 GB as uint32; the diff must go tile by tile and skip
+  identical tiles.
+
+**Test surface:** (assumed) `python3 -m labelrecon info A B --raw R`, `diff A B [--raw R | --tiled]`, `metrics A B`,
+`view A B --raw R --headless --next N --screenshot P --state J`, `apply A B --decisions CSV -o OUT`, `review
+new|decide|undo|write`, `export … --out DIR`; pytest offline.
 
 ## Roadmap
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Load masks with coordinate metadata** (support) | Load masks with coordinate metadata. Exercise the workflow with this concrete starting case: Two synthetic annotations over one image. | Labels align to native pixel grid. | Two synthetic annotations over one image. | From observed results | None new |
-| 2 | **Compare labeled regions** (add) | Compare labeled regions. Exercise the workflow with this concrete starting case: Matching object and shifted boundary. | Boundary and detection errors are distinct. | Matching object and shifted boundary. | See S2 | None new |
-| 3 | **Match objects across annotation ids** (add) | Match objects across annotation ids. Exercise the workflow with this concrete starting case: Labels numbered differently in both files. | Equivalent regions pair correctly. | Labels numbered differently in both files. | See S3 | None new |
-| 4 | **Review overlapping claims** (add) | Review overlapping claims. Exercise the workflow with this concrete starting case: One split versus one merged region. | Differing interpretations both remain. | One split versus one merged region. | See S4 | None new |
-| 5 | **Compute agreement metrics** (add) | Compute agreement metrics. Exercise the workflow with this concrete starting case: Known small masks with hand-counted pixels. | Intersections and overlap scores match. | Known small masks with hand-counted pixels. | See S5 | None new |
-| 6 | **Inspect high-risk areas** (add) | Inspect high-risk areas. Exercise the workflow with this concrete starting case: Two ambiguous adjacent structures. | Viewer can isolate requested region. | Two ambiguous adjacent structures. | See S6 | None new |
-| 7 | **Resolve a reviewed region** (add) | Resolve a reviewed region. Exercise the workflow with this concrete starting case: One chosen correction and untouched neighbor. | Only selected region changes. | One chosen correction and untouched neighbor. | See S7 | None new |
-| 8 | **Keep annotation versions** (add) | Keep annotation versions. Exercise the workflow with this concrete starting case: Saved historical review and later correction. | Each state reopens with original masks. | Saved historical review and later correction. | See S8 | None new |
-| 9 | **Scale tiled images** (optimise) | Scale tiled images. Exercise the workflow with this concrete starting case: Seeded large field with one changed tile. | Indexed differences match reference. | Seeded large field with one changed tile. | See S9 | None new |
-| 10 | **Export reviewed labels** (add) | Export reviewed labels. Exercise the workflow with this concrete starting case: Approved changes and unresolved cases. | Output preserves coordinates and ids. | Approved changes and unresolved cases. | See S10 | None new |
+|---|---|---|---|---|---|---|
+| 1 | **Read both annotations** (add) | read both label TIFFs, report object counts, pixel size and any shape or calibration mismatch | 56 / 56 cells; 0.1625 µm from the raw; Tomás's file uncalibrated; cropped file refused | review/field_03_ana.tif, review/field_03_tomas.tif, review/field_03.ome.tif | start, B?, Q, add, T, wrap | numpy, tifffile, pytest |
+| 2 | **Pair objects across files** (add) | ids mean nothing across files; pair cells by overlap, list who drew what alone | 50 pairs; Ana-only 8, 55; Tomás-only 37; QuPath re-export pairs the same (41 ↔ 27) | review/field_03_tomas_qupath.tif, review/notes/reconcile_rules.md | start, B?, Q, add, M, wrap | tester adds scipy |
+| 3 | **Kinds of disagreement** (add) | separate a moved outline from a cell one person missed | field_07: 3 boundary (Ana 2, 5, 16), Ana-only 10, Tomás-only 15 | review/field_07_ana.tif, review/field_07_tomas.tif, review/field_07.ome.tif | start, B?, Q, add, T, wrap | none new |
+| 4 | **Splits and merges** (add) | Tomás split blobs Ana kept as one; show both readings, don't pick | field_11: splits 9 → 6+15, 11 → 4+12; merge 5+8 → 2 | review/field_11_ana.tif, review/field_11_tomas.tif, review/field_11.ome.tif | start (X1), B?, Q, add, M, wrap | none new |
+| 5 | **Agreement numbers** (add) | IoU per object, F1 at 0.5, mean boundary distance in microns for the methods section | F1 0.893; cell 41 IoU 0.749, 0.285 µm; 5×5: IoU 0.5 counts, 0.25 µm | review/check_5x5/a.tif, review/check_5x5/b.tif | start, B?, Q, add, T, wrap | none new |
+| 6 | **Viewer for flagged objects** (add) | a window that jumps from flag to flag with both outlines over the raw image, and a screenshot command | offscreen PNG; 3 steps from Ana 8 lands on Ana 22 | review/field_03.ome.tif | start, B?, Q, add, M, wrap | tester adds PySide6 |
+| 7 | **Decide per object** (add) | Ana's outline for 41, Tomás's for 42 on top of her started CSV; merged label image, nothing else changes | reconciled equals the reference; unknown id refused | review/decisions_field03_started.csv | start (X2), B?, Q, add, T, wrap | none new |
+| 8 | **Undo and history** (reliability) | save every decision, reopen any earlier state | reopen + undo gives the state without 42 | (no new files) | start (X2), B?, Q, reliability, T, wrap | none new |
+| 9 | **Whole-slide tiles** (optimise) | a 40k × 30k tiled pair takes forever; only one tile differs | split of 284945 and missed 284968 in tile (29, 48); < 90 s; < 1.5 GB RSS | review/slide/slide_ana.tif, review/slide/slide_tomas.tif | start (X3), B?, Q, optimise, L, wrap | none new |
+| 10 | **Hand it over** (remove) | export reconciled labels with original ids, README for Jonas, remove the old CSV import path | export CSV has ana_id and tomas_id; old import fails; F1 unchanged | (no new files) | start, B?, Q, remove, M, wrap | none new |
 
 ## Session plans
 
-### S1 — Load masks with coordinate metadata (support)
+> Menu, not a script. Intents are facts for the prompt writer, never wording.
 
-**Turn-1 intent:** Load masks with coordinate metadata. Exercise the workflow with this concrete starting case: Two synthetic annotations over one image.
+### S1 — Read both annotations (add)
+**Turn-1 intent:** wants `labelrecon`, a Python tool to reconcile two students' cell annotations. First: read
+`review/field_03_ana.tif` and `review/field_03_tomas.tif` (16-bit labels, one id per cell) with the raw
+`field_03.ome.tif`; report object counts, image shape, pixel size and any mismatch in shape or calibration. numpy,
+tifffile and pytest are installed; no internet.
 
-**Fixtures:** Two synthetic annotations over one image.
+**Deps before this session:** numpy 2.1.3, tifffile 2024.9.20, pytest 8.3.3.
 
-**Hidden checks:** Labels align to native pixel grid.
+**Hidden checks:** 56 objects each; 0.1625 µm/px (raw OME); Tomás's file has no calibration and is reported; a
+512 × 500 crop is refused as a shape mismatch.
 
-### S2 — Compare labeled regions (add)
+**Fixtures:** review/field_03_ana.tif, review/field_03_tomas.tif, review/field_03.ome.tif.
 
-**Turn-1 intent:** Compare labeled regions. Exercise the workflow with this concrete starting case: Matching object and shifted boundary.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | metadata |
+| 2 | B? (fallback Q) | pixel size reported as 1 µm | calibration source |
+| 3 | Q | ImageJ vs OME metadata (explain only) | — |
+| 4 | add | JSON output | — |
+| 5 | T | tests | — |
+| 6 | wrap | README | — |
 
-**Fixtures:** Matching object and shifted boundary.
+### S2 — Pair objects across files (add)
+**Turn-1 intent:** ids mean nothing across the files; pair the cells by overlap following
+`notes/reconcile_rules.md` and list which ones only one person drew; the QuPath re-export of Tomás's file renumbered
+every cell. scipy is now installed.
 
-**Hidden checks:** Boundary and detection errors are distinct.
+**Hidden checks:** 50 pairs; Ana-only 8 and 55; Tomás-only 37; with the QuPath file Ana 41 pairs with 27 and the count
+stays 50.
 
-Candidate turns
+**Fixtures:** review/field_03_tomas_qupath.tif, review/notes/reconcile_rules.md.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Load masks with coordinate metadata. | Earlier sample: Two synthetic annotations over one image. Expected: Labels align to native pixel grid. |
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | pairing |
+| 2 | B? (fallback Q) | pairs by id | overlap |
+| 3 | Q | why IoU and not centroid distance (explain only) | — |
+| 4 | add | CSV of pairs | — |
+| 5 | M | an empty annotation | edge |
+| 6 | wrap | — | — |
 
-### S3 — Match objects across annotation ids (add)
+### S3 — Kinds of disagreement (add)
+**Turn-1 intent:** separate a slightly moved outline from a cell one person missed (field_07: shifted boundaries and
+dim cells); not in the same bucket.
 
-**Turn-1 intent:** Match objects across annotation ids. Exercise the workflow with this concrete starting case: Labels numbered differently in both files.
+**Hidden checks:** boundary: Ana 2, 5, 16; Ana-only 10; Tomás-only 15; 12 agree.
 
-**Fixtures:** Labels numbered differently in both files.
+**Fixtures:** review/field_07_ana.tif, review/field_07_tomas.tif, review/field_07.ome.tif.
 
-**Hidden checks:** Equivalent regions pair correctly.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | kinds |
+| 2 | B? (fallback Q) | a dim missed cell listed as boundary | 10 % rule |
+| 3 | Q | why 0.85 for agree (explain only) | — |
+| 4 | add | summary per kind | — |
+| 5 | T | tests | — |
+| 6 | wrap | — | — |
 
-Candidate turns
+### S4 — Splits and merges (add)
+**Turn-1 intent:** Tomás split blobs into two nuclei where Ana kept one (field_11); show both readings, don't pick one.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare labeled regions. | Earlier sample: Matching object and shifted boundary. Expected: Boundary and detection errors are distinct. |
+**Hidden checks:** splits Ana 9 → Tomás 6 + 15 and Ana 11 → 4 + 12; merge Ana 5 + 8 → Tomás 2; 10 agree.
 
-### S4 — Review overlapping claims (add)
+**Fixtures:** review/field_11_ana.tif, review/field_11_tomas.tif, review/field_11.ome.tif.
 
-**Turn-1 intent:** Review overlapping claims. Exercise the workflow with this concrete starting case: One split versus one merged region.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add, X1) | turn-1 ask | one-to-many |
+| 2 | B? (fallback Q) | split halves reported as missed | ordering of rules |
+| 3 | Q | when a split is really a merge (explain only) | — |
+| 4 | add | field_03's splits too | — |
+| 5 | M | a blob covered only 60 % | threshold |
+| 6 | wrap | — | — |
 
-**Fixtures:** One split versus one merged region.
+### S5 — Agreement numbers (add)
+**Turn-1 intent:** the PI wants IoU per object, F1 at 0.5 and mean boundary distance in microns for the methods
+section; she hand-counted `check_5x5/`.
 
-**Hidden checks:** Differing interpretations both remain.
+**Hidden checks:** field_03 F1 0.8929; cell 41 IoU 0.7487 and 0.2849 µm; 5×5: IoU 0.5 (counts at ≥ 0.5, F1 1.0),
+0.25 µm.
 
-Candidate turns
+**Fixtures:** review/check_5x5/a.tif, review/check_5x5/b.tif.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Match objects across annotation ids. | Earlier sample: Labels numbered differently in both files. Expected: Equivalent regions pair correctly. |
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | metrics |
+| 2 | B? (fallback Q) | IoU 0.5 not counted | inclusive threshold |
+| 3 | Q | boundary pixels with 4- vs 8-neighbours (explain only) | — |
+| 4 | add | per-kind averages | — |
+| 5 | T | tests | — |
+| 6 | wrap | — | — |
 
-### S5 — Compute agreement metrics (add)
+### S6 — Viewer for flagged objects (add)
+**Turn-1 intent:** a window that jumps from flag to flag with both outlines over the raw image, plus a screenshot
+command for the report; it must also run offscreen. PySide6 is now installed.
 
-**Turn-1 intent:** Compute agreement metrics. Exercise the workflow with this concrete starting case: Known small masks with hand-counted pixels.
+**Hidden checks:** offscreen screenshot PNG; flags in Ana-id order: first 8, three steps later 22; state export names
+the current flag.
 
-**Fixtures:** Known small masks with hand-counted pixels.
+**Fixtures:** review/field_03.ome.tif.
 
-**Hidden checks:** Intersections and overlap scores match.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | viewer |
+| 2 | B? (fallback Q) | outlines drawn half a pixel off | coordinates |
+| 3 | Q | how the state export works (explain only) | — |
+| 4 | add | keyboard shortcuts | — |
+| 5 | M | no flags at all | edge |
+| 6 | wrap | — | — |
 
-Candidate turns
+### S7 — Decide per object (add)
+**Turn-1 intent:** take Ana's outline for cell 41 and Tomás's for 42, on top of the decisions she started by hand
+(`decisions_field03_started.csv`), and write a reconciled label image; nothing else may change.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Review overlapping claims. | Earlier sample: One split versus one merged region. Expected: Differing interpretations both remain. |
+**Hidden checks:** the reconciled image equals the reference (the product's diff says identical); a decision for a
+non-existent id (999) is refused.
 
-### S6 — Inspect high-risk areas (add)
+**Fixtures:** review/decisions_field03_started.csv.
 
-**Turn-1 intent:** Inspect high-risk areas. Exercise the workflow with this concrete starting case: Two ambiguous adjacent structures.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add, X2) | turn-1 ask | reconcile |
+| 2 | B? (fallback Q) | 42 overwrote the neighbour | paint only on 0 |
+| 3 | Q | which ids new objects get (explain only) | — |
+| 4 | add | decisions from the viewer | — |
+| 5 | T | tests | — |
+| 6 | wrap | — | — |
 
-**Fixtures:** Two ambiguous adjacent structures.
+### S8 — Undo and history (reliability)
+**Turn-1 intent:** she closed it mid-review and half her choices were gone; save every decision, let her reopen any
+earlier state.
 
-**Hidden checks:** Viewer can isolate requested region.
+**Hidden checks:** after reopening and undoing the last decision the written image equals the state without 42;
+pytest green.
 
-Candidate turns
+**Fixtures:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compute agreement metrics. | Earlier sample: Known small masks with hand-counted pixels. Expected: Intersections and overlap scores match. |
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (reliability, X2) | turn-1 ask | history |
+| 2 | B? (fallback Q) | undo after reopen does nothing | durability |
+| 3 | Q | file format of the history (explain only) | — |
+| 4 | reliability | crash mid-write | atomic save |
+| 5 | T | tests | — |
+| 6 | wrap | — | — |
 
-### S7 — Resolve a reviewed region (add)
+### S9 — Whole-slide tiles (optimise)
+**Turn-1 intent:** now it is a 40k × 30k tiled scan (`slide/`) and it takes forever; only one tile actually differs.
 
-**Turn-1 intent:** Resolve a reviewed region. Exercise the workflow with this concrete starting case: One chosen correction and untouched neighbor.
+**Hidden checks:** reports the split of 284945 and the missed 284968 in tile row 29, column 48 (x 24576, y 14848);
+under 90 s; under 1.5 GB RSS.
 
-**Fixtures:** One chosen correction and untouched neighbor.
+**Fixtures:** review/slide/slide_ana.tif, review/slide/slide_tomas.tif.
 
-**Hidden checks:** Only selected region changes.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (optimise, X3) | turn-1 ask | tiles |
+| 2 | B? (fallback Q) | memory error | streaming |
+| 3 | Q | why compare compressed tiles first (explain only) | — |
+| 4 | optimise | progress output | — |
+| 5 | L | time per tile | speed |
+| 6 | wrap | — | — |
 
-Candidate turns
+### S10 — Hand it over (remove)
+**Turn-1 intent:** Jonas takes over next month: export the reconciled labels with original ids, write him a README,
+and remove the old CSV import path nobody uses now.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Inspect high-risk areas. | Earlier sample: Two ambiguous adjacent structures. Expected: Viewer can isolate requested region. |
+**Hidden checks:** export CSV header has ana_id and tomas_id; the old import command fails; F1 unchanged.
 
-### S8 — Keep annotation versions (add)
+**Fixtures:** none new.
 
-**Turn-1 intent:** Keep annotation versions. Exercise the workflow with this concrete starting case: Saved historical review and later correction.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (remove) | turn-1 ask | export + removal |
+| 2 | B? (fallback Q) | export drops Tomás's ids | provenance |
+| 3 | Q | what Jonas should check first (explain only) | — |
+| 4 | support | README | handover |
+| 5 | M | export with no decisions | edge |
+| 6 | wrap | — | — |
 
-**Fixtures:** Saved historical review and later correction.
-
-**Hidden checks:** Each state reopens with original masks.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Resolve a reviewed region. | Earlier sample: One chosen correction and untouched neighbor. Expected: Only selected region changes. |
-
-### S9 — Scale tiled images (optimise)
-
-**Turn-1 intent:** Scale tiled images. Exercise the workflow with this concrete starting case: Seeded large field with one changed tile.
-
-**Fixtures:** Seeded large field with one changed tile.
-
-**Hidden checks:** Indexed differences match reference.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Keep annotation versions. | Earlier sample: Saved historical review and later correction. Expected: Each state reopens with original masks. |
-
-### S10 — Export reviewed labels (add)
-
-**Turn-1 intent:** Export reviewed labels. Exercise the workflow with this concrete starting case: Approved changes and unresolved cases.
-
-**Fixtures:** Approved changes and unresolved cases.
-
-**Hidden checks:** Output preserves coordinates and ids.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Scale tiled images. | Earlier sample: Seeded large field with one changed tile. Expected: Indexed differences match reference. |
-
-[Source idea](https://product-idea-shortlist.parichaymago.chatgpt.site/)
+## Concerns
+- jade cannot run the PySide6 viewer (s6 on); s1–s5 can run there.
+- Reconcile checks go through the product's own diff against reference TIFFs; a product whose diff is broken fails
+  both (s2–s4 checks cover the diff).
+- The slide is generated (`--slide`, 22 s) and not committed.

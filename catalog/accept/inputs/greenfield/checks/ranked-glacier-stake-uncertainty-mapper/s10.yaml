@@ -1,0 +1,52 @@
+# stakeflow (ranked-glacier-stake-uncertainty-mapper) s10 -- Movement map (support). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 10
+rules:
+  R_geojson_lonlat: 'Turn 1/4: the GeoJSON opens in QGIS on the right spot: RFC 7946 longitude/latitude, not UTM metres.'
+specs:
+- id: s10.geojson
+  severity: unmissable
+  rule_id: R_geojson_lonlat
+  action:
+    name: export_map
+    args: &id001
+      earlier: '{in:a}'
+      later: '{in:b}'
+      benchmarks: '{in:bm}'
+      renames: '{in:rn}'
+      exclude_later: BM2
+      corrections: '{in:cr}'
+      covariance: '{in:cv}'
+  inputs: &id002
+    a: samples/survey/exports/2026-04_stakes.csv
+    b: samples/survey/exports/2026-09_stakes.csv
+    bm: samples/survey/benchmarks.csv
+    rn: samples/survey/renames.csv
+    cr: samples/survey/corrections_2026-09.csv
+    cv: samples/survey/covariance.toml
+  expected:
+  - compare: regex
+    of: all
+    value: FeatureCollection
+  - compare: regex
+    of: all
+    value: \[\s*1[56]\.\d{4,}\s*,\s*67\.9\d+
+  how_they_know: the GeoJSON is in UTM metres; QGIS puts it off the coast of Africa
+- id: s10.png
+  action:
+    name: export_map
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    of: all
+    value: PNG image data
+  how_they_know: no map image for the report
+- id: s10.rerun
+  severity: major
+  action:
+    name: export_map
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: a rerun gives a different GeoJSON

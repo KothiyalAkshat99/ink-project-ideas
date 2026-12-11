@@ -1,0 +1,126 @@
+# One-page card for recipediff (file id ranked-statistical-recipe-diff; shape of PROJECT_CARD.example.yaml +
+# machine_needs). Paths relative to catalog/accept/inputs/greenfield/. Written 2026-12-11 by the phase 2 enrichment pass.
+project: recipediff-i1
+idea: ranked-statistical-recipe-diff
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: recipediff-i1
+ses_prefix: gfrd
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: >
+  recipediff: a Python CLI + library (pandas, PyYAML) that runs a public-health observatory's declarative YAML
+  indicator recipes over HES-style episode extracts, keeps every stage with EPIKEY lineage, and compares recipe
+  versions: first divergent stage, changed rows with step and rule, "same result by a different path", ordering-rule
+  validation, partitioned full-year runs identical to serial, and a reproducibility memo. No web output.
+stack:
+  language: Python 3.12, .venv from local wheels (pip --no-index), pytest
+  deps_by_session:
+    s1: [pandas, PyYAML, pytest]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a senior statistician at a
+    regional public-health observatory who reviews every indicator recipe change and writes pandas daily'
+roadmap:
+- n: 1
+  theme: Run a recipe
+  kind: add
+  turn1_intent: Run admissions_v14 on the Q2 extract exactly as the team's FORMAT.md defines; print each stage's row count
+    and the final DSR per district.
+  fixtures: [observatory/extracts/episodes_2025q2.csv, observatory/reference/pop_mid2025_districts.csv, observatory/reference/esp2013.csv,
+    observatory/recipes/FORMAT.md, observatory/recipes/admissions_v14.yaml]
+  hidden_checks: Blackmere DSR 1,983.08 and Steadley 1,665.94; 11,145 rows after emergency_only ('2A' codes kept); 8,043
+    under 75.
+- n: 2
+  theme: Keep intermediates
+  kind: add
+  turn1_intent: Save every stage with each row's EPIKEY (aggregate groups keep their episodes) and trace one episode
+    through the stages.
+  fixtures: [observatory/recipes/admissions_v14.yaml]
+  hidden_checks: The imputed episode 410000034978 counts in Blackmere 0-4; the duplicate 410000004060 leaves at
+    dedupe_spells.
+- n: 3
+  theme: First difference
+  kind: add
+  turn1_intent: Run v14 and v15 and name the first stage where they disagree, with counts and the rate change per district.
+  fixtures: [observatory/recipes/admissions_v15.yaml]
+  hidden_checks: First divergence impute_district (the renamed emergency step is the same stage); Blackmere -9.8 %.
+- n: 4
+  theme: Which rows and why
+  kind: add
+  turn1_intent: List the episodes that left or entered between v14 and v15 with the step and rule, and how many are
+    Blackmere residents.
+  fixtures: [observatory/recipes/admissions_v15.yaml]
+  hidden_checks: 294 episodes left at impute_district (from_same_patient -> drop), 199 of them Blackmere; EPIKEY
+    410000000186 listed.
+- n: 5
+  theme: Same answer, different path
+  kind: support
+  turn1_intent: v16 publishes the same rates by replacing two steps with one dedupe; the diff must say "same result,
+    different path".
+  fixtures: [observatory/recipes/admissions_v16.yaml]
+  hidden_checks: Verdict names both the same result and the different path; v16's first step keeps 21,727 episodes.
+- n: 6
+  theme: Thresholds
+  kind: add
+  turn1_intent: v17 moved the cutoff from under 75 to 75 and under; show only the boundary rows that changed and where
+    they went.
+  fixtures: [observatory/recipes/admissions_v17.yaml]
+  hidden_checks: 203 episodes aged 75 enter at under_75 and nothing else changes; they leave again at standardise, so the
+    rates are unchanged.
+- n: 7
+  theme: Order rules
+  kind: reliability
+  turn1_intent: Validate recipes before running; refuse imputing after aggregating, suppressing before standardising
+    and using a column before it exists, naming the steps.
+  fixtures: [observatory/recipes/drafts/admissions_v18_jb.yaml, observatory/recipes/drafts/admissions_v18_rk.yaml,
+    observatory/recipes/drafts/admissions_v18_tm.yaml]
+  hidden_checks: The three drafts are refused with their step names and a non-zero exit; v14 validates.
+- n: 8
+  theme: Reference fixtures
+  kind: refactor
+  turn1_intent: Split the engine from the CLI so notebooks can import it, add small datasets with known answers, and
+    make the JSON output stable.
+  fixtures: [observatory/recipes/admissions_v14.yaml]
+  hidden_checks: A fresh 70-episode dataset gives the reference rates (Steadley 2,704.73); JSON byte-identical twice;
+    tests pass.
+- n: 9
+  theme: Full-year extract
+  kind: optimise
+  turn1_intent: Run the full-year extract partitioned in parallel with results identical to the serial run.
+  fixtures: [observatory/extracts/episodes_2025_full.csv, observatory/reference/pop_mid2025_districts_x4.csv, observatory/recipes/admissions_v14_fullyear.yaml]
+  hidden_checks: Four workers equal serial; Blackmere full-year DSR 7,962.71; under 120 s.
+- n: 10
+  theme: Memo and guide
+  kind: add
+  turn1_intent: The reproducibility memo for v14 to v17 (what moved, which rows, which rule, effect on rates) and a short
+    guide for the juniors.
+  fixtures: [observatory/recipes/admissions_v17.yaml]
+  hidden_checks: The memo names impute_district and the 294 episodes, v16's different path and v17's 203 boundary rows.
+assets:
+  manifest: assets/ranked-statistical-recipe-diff/ASSETS.md
+  file_manifest: assets/ranked-statistical-recipe-diff/MANIFEST.json
+  samples: assets/ranked-statistical-recipe-diff/samples/     # placed next to the project as observatory/
+  check_inputs: assets/ranked-statistical-recipe-diff/check_inputs/
+  generators: assets/ranked-statistical-recipe-diff/gen/
+  truth: assets/ranked-statistical-recipe-diff/truth/
+checks:
+  dir: checks/ranked-statistical-recipe-diff/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (32 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.12 (venv; pip --no-index --find-links wheels/)
+  system_libs: none
+  system_packages: []
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 3, s9-s10: 42}
+  build_dirs_mb: {venv: 120, wheels: 45}
+  difficulty: 3
+  asset_tier: generated
+  deps_by_session:
+    s1: [pandas==2.2.3, numpy==2.1.3, python-dateutil==2.9.0.post0, pytz==2024.2, tzdata==2024.2, six==1.16.0,
+         PyYAML==6.0.2, pytest==8.3.3, iniconfig==2.0.0, pluggy==1.5.0, packaging==24.2]

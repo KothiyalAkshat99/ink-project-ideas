@@ -1,9 +1,9 @@
 {
   "project": "ranked-deterministic-fault-scheduler",
-  "about": "My role is reliability engineer. I need to inject an interrupted disk write, replay the same timing, and verify the application's state recovers on repeat runs.",
-  "persona": "Reliability engineer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Prove the documented public calls using a deterministic local test harness.",
-  "marker": "pyproject.toml",
+  "about": "I do firmware reliability for battery-powered data loggers. Field units lose records when the battery is swapped mid-write and our relay bench finds that maybe once in three weeks, so I am writing a C harness that runs our real record store against a simulated NOR flash and cuts the power at every byte, then shrinks what fails into cases CI can replay.",
+  "persona": "Firmware reliability engineer at a data-logger maker who builds her own C harness to crash-test the logger's flash store",
+  "empty": "A CMake C11 project with a powercut executable, a library target and one CTest smoke test; Unity vendored under third_party/.",
+  "marker": "CMakeLists.txt",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Replay timed fixture actions",
-      "goals": "Replay timed fixture actions. Exercise the workflow with this concrete starting case: Five tasks on a virtual clock.",
+      "theme": "Virtual flash + clock",
+      "goals": "Simulated NOR flash following her notes (AND programs, page wrap, 4 KB erase, program and erase times), run a five-operation fixture and log it.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Inject a failed write",
-      "goals": "Inject a failed write. Exercise the workflow with this concrete starting case: One virtual append and retry.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Replay timed fixture actions.",
+      "theme": "Record store",
+      "goals": "Port the firmware 1.4 store's flash calls onto the simulator without changing it, append the demo records, reboot and read back.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Model partial writes",
-      "goals": "Model partial writes. Exercise the workflow with this concrete starting case: Two safe split points in a record.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Inject a failed write.",
+      "theme": "One power cut",
+      "goals": "Cut power once at a chosen operation, reboot, recover; committed records survive, the torn one vanishes.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Pause scheduled I/O",
-      "goals": "Pause scheduled I/O. Exercise the workflow with this concrete starting case: A delayed event beside an independent task.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Model partial writes.",
+      "theme": "Torn page programs",
+      "goals": "Cuts inside a page program; work out the bench cut from the logic-analyser capture and recover it.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Record a recovery trace",
-      "goals": "Record a recovery trace. Exercise the workflow with this concrete starting case: An interrupted write followed by reopen.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Pause scheduled I/O.",
+      "theme": "Exhaustive sweep",
+      "goals": "Cut at every operation and split point of the 200-record workload, reboot, carry on, report every failure replayably.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Fix the store",
+      "goals": "Fix the store so the sweep is clean without changing the on-flash format.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Background erase",
+      "goals": "Background sector erases with erase suspend on the virtual clock must not make the sensor task lose samples; compare with blocking erases.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Vary event ordering",
-      "goals": "Vary event ordering. Exercise the workflow with this concrete starting case: Two simultaneously ready tasks.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Record a recovery trace.",
+      "theme": "Shrinking",
+      "goals": "Shrink a field unit's 300-event failing trace to the smallest one that still fails on the shipped store.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Reduce a failed schedule",
-      "goals": "Reduce a failed schedule. Exercise the workflow with this concrete starting case: Ten irrelevant events around a failure.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Vary event ordering.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Fixture versions",
+      "goals": "Migrate the old bench script's fixtures (renamed ops, milliseconds, hex addresses, seed in the file name) with a documented rule.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Verify repeatability",
-      "goals": "Verify repeatability. Exercise the workflow with this concrete starting case: Twenty identical seeds and parameters.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Reduce a failed schedule.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Version the fixture schema",
-      "goals": "Version the fixture schema. Exercise the workflow with this concrete starting case: Earlier format lacking a seed field.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Verify repeatability.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Package a regression case",
-      "goals": "Package a regression case. Exercise the workflow with this concrete starting case: A minimal synthetic write failure.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Version the fixture schema.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Regression pack",
+      "goals": "Package minimal failing cases with expected recovered records so CI replays them with identical digests; README for the team.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

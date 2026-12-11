@@ -2,150 +2,100 @@
   "version": 1,
   "id": "ranked-segmentation-disagreement-navigator",
   "collection": "shortlist",
-  "title": "Segmentation disagreement navigator",
+  "title": "labelrecon: reconcile two cell-segmentation annotations",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is imaging annotation reviewer. I need to open two microscope annotation versions, review disagreement by region, and export revised labels with original frame ids.",
-  "persona": "Imaging annotation reviewer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I run image analysis at a bioimaging core facility. When two students' corrected cell masks for a training set disagree, I settle it by toggling layers and keeping notes in a spreadsheet, so I am writing a Python tool that pairs the cells, classifies each disagreement, lets me decide per object and writes a reconciled label image with an audit trail.",
+  "persona": "Image analysis specialist at a bioimaging core facility who builds her own Python tool to settle disagreements between two annotators' cell masks",
   "stack": {
     "language": "Python",
     "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "build": "python3 -m pip install -e . --no-index --find-links wheelhouse",
+    "test": "QT_QPA_PLATFORM=offscreen python3 -m pytest -q",
+    "starter": "A Python package labelrecon with a __main__ CLI entry point, a pyproject.toml and one pytest smoke test.",
+    "dependencies": {
+      "1": [
+        "numpy",
+        "tifffile",
+        "pytest"
+      ],
+      "2": [
+        "scipy"
+      ],
+      "6": [
+        "PySide6"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load masks with coordinate metadata",
-      "kind": "support",
-      "intent": "Load masks with coordinate metadata. Exercise the workflow with this concrete starting case: Two synthetic annotations over one image.",
-      "fixtures": "Two synthetic annotations over one image.",
-      "check": "Labels align to native pixel grid."
-    },
-    {
-      "theme": "Compare labeled regions",
+      "theme": "Read both annotations",
       "kind": "add",
-      "intent": "Compare labeled regions. Exercise the workflow with this concrete starting case: Matching object and shifted boundary.",
-      "fixtures": "Matching object and shifted boundary.",
-      "check": "Boundary and detection errors are distinct.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load masks with coordinate metadata.",
-          "check": "Earlier sample: Two synthetic annotations over one image. Expected: Labels align to native pixel grid."
-        }
-      ]
+      "intent": "Read both students' label TIFFs with the raw image; report object counts, pixel size and any shape or calibration mismatch.",
+      "fixtures": "review/field_03_ana.tif; review/field_03_tomas.tif; review/field_03.ome.tif",
+      "check": "56 cells in each; 0.1625 um pixels from the raw; the uncalibrated file is reported; a cropped file is refused."
     },
     {
-      "theme": "Match objects across annotation ids",
+      "theme": "Pair objects across files",
       "kind": "add",
-      "intent": "Match objects across annotation ids. Exercise the workflow with this concrete starting case: Labels numbered differently in both files.",
-      "fixtures": "Labels numbered differently in both files.",
-      "check": "Equivalent regions pair correctly.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare labeled regions.",
-          "check": "Earlier sample: Matching object and shifted boundary. Expected: Boundary and detection errors are distinct."
-        }
-      ]
+      "intent": "Pair the cells by overlap since ids mean nothing across files, and list cells only one person drew.",
+      "fixtures": "review/field_03_tomas_qupath.tif; review/notes/reconcile_rules.md",
+      "check": "50 pairs; the renumbered QuPath export pairs the same way."
     },
     {
-      "theme": "Review overlapping claims",
+      "theme": "Kinds of disagreement",
       "kind": "add",
-      "intent": "Review overlapping claims. Exercise the workflow with this concrete starting case: One split versus one merged region.",
-      "fixtures": "One split versus one merged region.",
-      "check": "Differing interpretations both remain.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Match objects across annotation ids.",
-          "check": "Earlier sample: Labels numbered differently in both files. Expected: Equivalent regions pair correctly."
-        }
-      ]
+      "intent": "Separate a slightly moved outline from a cell one person missed.",
+      "fixtures": "review/field_07_ana.tif; review/field_07_tomas.tif; review/field_07.ome.tif",
+      "check": "Three moved outlines and one cell missed by each person, in separate groups."
     },
     {
-      "theme": "Compute agreement metrics",
+      "theme": "Splits and merges",
       "kind": "add",
-      "intent": "Compute agreement metrics. Exercise the workflow with this concrete starting case: Known small masks with hand-counted pixels.",
-      "fixtures": "Known small masks with hand-counted pixels.",
-      "check": "Intersections and overlap scores match.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review overlapping claims.",
-          "check": "Earlier sample: One split versus one merged region. Expected: Differing interpretations both remain."
-        }
-      ]
+      "intent": "Show both readings where one student split a blob into two nuclei and the other kept one.",
+      "fixtures": "review/field_11_ana.tif; review/field_11_tomas.tif; review/field_11.ome.tif",
+      "check": "Two splits and one merge with the ids on both sides."
     },
     {
-      "theme": "Inspect high-risk areas",
+      "theme": "Agreement numbers",
       "kind": "add",
-      "intent": "Inspect high-risk areas. Exercise the workflow with this concrete starting case: Two ambiguous adjacent structures.",
-      "fixtures": "Two ambiguous adjacent structures.",
-      "check": "Viewer can isolate requested region.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compute agreement metrics.",
-          "check": "Earlier sample: Known small masks with hand-counted pixels. Expected: Intersections and overlap scores match."
-        }
-      ]
+      "intent": "IoU per object, F1 at 0.5 and mean boundary distance in microns for the methods section.",
+      "fixtures": "review/check_5x5/a.tif; review/check_5x5/b.tif",
+      "check": "F1 0.893; her 5x5 hand check gives IoU 0.5 counted as a match and 0.25 um."
     },
     {
-      "theme": "Resolve a reviewed region",
+      "theme": "Viewer for flagged objects",
       "kind": "add",
-      "intent": "Resolve a reviewed region. Exercise the workflow with this concrete starting case: One chosen correction and untouched neighbor.",
-      "fixtures": "One chosen correction and untouched neighbor.",
-      "check": "Only selected region changes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Inspect high-risk areas.",
-          "check": "Earlier sample: Two ambiguous adjacent structures. Expected: Viewer can isolate requested region."
-        }
-      ]
+      "intent": "A window that jumps from flag to flag with both outlines over the raw image, and a screenshot command.",
+      "fixtures": "review/field_03.ome.tif",
+      "check": "An offscreen screenshot is written; three steps from the first flag land on the expected cell."
     },
     {
-      "theme": "Keep annotation versions",
+      "theme": "Decide per object",
       "kind": "add",
-      "intent": "Keep annotation versions. Exercise the workflow with this concrete starting case: Saved historical review and later correction.",
-      "fixtures": "Saved historical review and later correction.",
-      "check": "Each state reopens with original masks.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Resolve a reviewed region.",
-          "check": "Earlier sample: One chosen correction and untouched neighbor. Expected: Only selected region changes."
-        }
-      ]
+      "intent": "Take one student's outline for cell 41 and the other's for 42 on top of her started CSV and write a reconciled label image where nothing else changes.",
+      "fixtures": "review/decisions_field03_started.csv",
+      "check": "The reconciled image equals the reference; a decision for a missing id is refused."
     },
     {
-      "theme": "Scale tiled images",
+      "theme": "Undo and history",
+      "kind": "reliability",
+      "intent": "Save every decision and let her reopen any earlier state after closing mid-review.",
+      "fixtures": "review/decisions_field03_started.csv",
+      "check": "Reopening and undoing the last choice gives the image without that choice."
+    },
+    {
+      "theme": "Whole-slide tiles",
       "kind": "optimise",
-      "intent": "Scale tiled images. Exercise the workflow with this concrete starting case: Seeded large field with one changed tile.",
-      "fixtures": "Seeded large field with one changed tile.",
-      "check": "Indexed differences match reference.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Keep annotation versions.",
-          "check": "Earlier sample: Saved historical review and later correction. Expected: Each state reopens with original masks."
-        }
-      ]
+      "intent": "A 40k x 30k tiled scan pair takes forever although only one tile differs.",
+      "fixtures": "review/slide/slide_ana.tif; review/slide/slide_tomas.tif",
+      "check": "The split and the missed cell in the one changed tile are found in under 90 s and 1.5 GB."
     },
     {
-      "theme": "Export reviewed labels",
-      "kind": "add",
-      "intent": "Export reviewed labels. Exercise the workflow with this concrete starting case: Approved changes and unresolved cases.",
-      "fixtures": "Approved changes and unresolved cases.",
-      "check": "Output preserves coordinates and ids.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Scale tiled images.",
-          "check": "Earlier sample: Seeded large field with one changed tile. Expected: Indexed differences match reference."
-        }
-      ]
+      "theme": "Hand it over",
+      "kind": "remove",
+      "intent": "Export the reconciled labels with original ids, write a README for the next analyst, remove the old CSV import path.",
+      "fixtures": "review/notes/reconcile_rules.md",
+      "check": "The export keeps both original ids; the old import no longer works; metrics unchanged."
     }
   ]
 }
