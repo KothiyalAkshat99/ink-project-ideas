@@ -1,0 +1,60 @@
+# s5 -- Plan files (refactor). Truth: truth/truth.json (s5). Holds always given (as Bram runs it from s4 on).
+session: 5
+rules:
+  R_plans_together: 'Turn 4 (M): two plan files in one run = the union of both selections, computed together.'
+  R_plan_errors: 'Turn 3 (B? fallback Q): a plan line with an unknown keyword stops the run and names the line.'
+specs:
+- id: s5.option_a
+  severity: unmissable
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:a}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, a: samples/vaultmeta/plans/option-a-thin-monthlies.plan, h: samples/vaultmeta/holds.txt}
+  expected: {compare: numeric, truth: truth/truth.json, key: s5.plan_a.freed_bytes, rel_tol: 0.001, match: any}
+  how_they_know: dropping the eight 2025 monthlies that are not quarter starts should give about 3.70 GB; the tool's
+    number for Marieke's option is different
+- id: s5.option_b
+  severity: unmissable
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:b}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.plan_b.freed_bytes, rel_tol: 0.001, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s5.plan_b.held_bytes, rel_tol: 0.001, match: any}
+  how_they_know: Ruud's option should match the s4 folder runs with the holds (about 0.56 GB back, 9.59 GB held); it doesn't
+- id: s5.office_whatif
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:c}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, c: check_inputs/plan-c-office-whatif.plan, h: samples/vaultmeta/holds.txt}
+  expected: {compare: numeric, truth: truth/truth.json, key: s5.plan_c.freed_bytes, rel_tol: 0.001, match: any}
+  how_they_know: the office manager's own what-if (an owner, two snapshots and a home folder in one file) comes out
+    different from the same selection given as options
+- id: s5.json_reproducible
+  action: {name: plan_json, args: {store: '{in:v}', plan_files: ['{in:a}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, a: samples/vaultmeta/plans/option-a-thin-monthlies.plan, h: samples/vaultmeta/holds.txt}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs of the same plan give JSON files that diff differently, so the partners' copies won't match
+- id: s5.json_numbers
+  action: {name: plan_json, args: {store: '{in:v}', plan_files: ['{in:b}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.plan_b.freed_bytes, rel_tol: 0.001, match: any}
+  - {compare: contains, value: [LH-2025-004, LH-2026-002]}
+  how_they_know: the JSON for option B does not carry the same bytes and hold ids as the printed report
+- id: s5.both_options
+  rule_id: R_plans_together
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:a}', '{in:b}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, a: samples/vaultmeta/plans/option-a-thin-monthlies.plan,
+    b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected: {compare: numeric, truth: truth/truth.json, key: s5.plan_ab.freed_bytes, rel_tol: 0.001, match: any}
+  how_they_know: doing both options at once should free about 4.26 GB, and the tool reports something else
+- id: s5.typo_named
+  rule_id: R_plan_errors
+  severity: minor
+  hunt_only: true
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:t}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, t: check_inputs/plan-typo.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: 'drop-paht|line 3|:3\b'}
+  how_they_know: a mistyped keyword is silently ignored and the plan runs with only half of what he wrote
+- id: s5.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

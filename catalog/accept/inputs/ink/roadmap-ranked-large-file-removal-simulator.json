@@ -1,9 +1,9 @@
 {
   "project": "ranked-large-file-removal-simulator",
-  "about": "My role is local storage maintainer. I need to review how edits affect local storage retention, simulate deletions, and check why a retained snapshot still needs a chunk.",
-  "persona": "Local storage maintainer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.",
-  "marker": "pyproject.toml",
+  "about": "I am the only systems administrator at a 60-person architecture practice and I maintain chunkvault, our in-house C backup tool that stores project files as SHA-256 chunks with a text manifest per snapshot. The NAS is at 94 % and the partners want old snapshots and competition entries gone, but nobody knows what a deletion really frees because almost everything is shared. I am writing reclaim, a read-only C tool that dry-runs removals on copies of the vault metadata: reference counts, bytes that really come back, legal holds, orphans, honest ranges when a manifest is lost, stale dry runs, a fast cut-off table for the big vault and a sign-off export with hashes.",
+  "persona": "Systems administrator at an architecture practice who maintains the in-house C backup tool and builds a read-only deletion simulator for it",
+  "empty": "Start with a CMake C11 executable, the vendored Unity test harness in third_party/unity and a CTest smoke test that prints the project name and a local smoke check.",
+  "marker": "CMakeLists.txt",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Read snapshot references",
-      "goals": "Read snapshot references. Exercise the workflow with this concrete starting case: Three snapshots share one chunk.",
+      "theme": "Read manifests",
+      "goals": "Read a chunkvault metadata copy (catalog, chunk index, manifests) and print per-chunk reference counts and a vault summary, from the 2016 test vault to the archive vault.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Estimate reclaimable bytes",
-      "goals": "Estimate reclaimable bytes. Exercise the workflow with this concrete starting case: Removing one of two users.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Read snapshot references.",
+      "theme": "Bytes back for one person",
+      "goals": "Drop everything owned by jlee in every snapshot and show the bytes that come back, the bytes that stay because shared, and the du-style file-size figure.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Preview subtree removal",
-      "goals": "Preview subtree removal. Exercise the workflow with this concrete starting case: Nested directories with repeated filenames.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Estimate reclaimable bytes.",
+      "theme": "Folder removal",
+      "goals": "Preview removing projects/2017-competitions/ from every snapshot, only that folder, with same-named files and folders elsewhere.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Explain retention protection",
-      "goals": "Explain retention protection. Exercise the workflow with this concrete starting case: One snapshot under explicit hold.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Preview subtree removal.",
+      "theme": "Legal holds",
+      "goals": "Apply the office's legal-hold list (snapshot and path holds) and show held bytes and which hold protects them.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare alternate plans",
-      "goals": "Compare alternate plans. Exercise the workflow with this concrete starting case: Two selections with different recoverable space.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Explain retention protection.",
+      "theme": "Plan files",
+      "goals": "Move selections into plan files, compare the partners' two options with holds, and write reproducible JSON.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Orphans",
+      "goals": "List chunks in the index that no snapshot references as their own group, by the run that wrote them, kept out of every plan.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Show orphaned content",
-      "goals": "Show orphaned content. Exercise the workflow with this concrete starting case: A chunk referenced by no generation.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare alternate plans.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Handle missing manifests",
-      "goals": "Handle missing manifests. Exercise the workflow with this concrete starting case: One unavailable snapshot manifest.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Show orphaned content.",
+      "theme": "Missing manifest",
+      "goals": "A scrub destroyed one manifest; the vault summary names it and every estimate becomes a range.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Review stale plans",
-      "goals": "Review stale plans. Exercise the workflow with this concrete starting case: A snapshot added after dry run.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle missing manifests.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Stale dry runs",
+      "goals": "A dry run saved on Monday must say it is stale when a snapshot landed on Tuesday, with old and new figures and a non-zero exit.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Scale chunk traversal",
-      "goals": "Scale chunk traversal. Exercise the workflow with this concrete starting case: Seeded archive with sparse changes.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Review stale plans.",
+      "theme": "The projects vault",
+      "goals": "Read the 400-snapshot vault with delta manifests and produce a cut-off table whose rows equal full dry runs, in seconds.",
       "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export a read-only proof",
-      "goals": "Export a read-only proof. Exercise the workflow with this concrete starting case: Plan with shared and unshared chunks.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Scale chunk traversal.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Sign-off export",
+      "goals": "Export option B with freed, held and shared bytes and the sha256 of every file read, write a runbook for the partners, and drop the file-size figure.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

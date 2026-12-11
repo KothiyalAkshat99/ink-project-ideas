@@ -1,0 +1,35 @@
+# s3 -- Subtree removal (add). Truth: truth/truth.json (s3).
+session: 3
+rules:
+  R_two_subtrees: 'Turn 4 (add): several folders in one dry run (2017 and 2018 competitions), computed together.'
+specs:
+- id: s3.subtree_2017
+  severity: unmissable
+  action: {name: plan, args: {store: '{in:v}', paths: [projects/2017-competitions/]}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.c2017.freed_bytes, rel_tol: 0.001, match: any}
+  how_they_know: the folder's chunks that nothing else uses add up to about 4.95 GB; the tool's figure is bigger, as if
+    the -archief zips or the reference copies in Bibliotheek Zuid were taken too
+  notes: naive string prefix (also 2017-competitions-archief) gives 6.62 GB; matching the nested references folder 5.26 GB
+- id: s3.subtree_no_slash
+  action: {name: plan, args: {store: '{in:v}', paths: [projects/2017-competitions]}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.c2017.freed_bytes, rel_tol: 0.001, match: any}
+  how_they_know: typing the folder without the trailing slash also swallows projects/2017-competitions-archief
+- id: s3.subtree_shared
+  action: {name: plan, args: {store: '{in:v}', paths: [projects/2017-competitions/]}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.c2017.shared_bytes, rel_tol: 0.001, match: any}
+  how_they_know: the Kade Oost boards copied into Bibliotheek Zuid's references folder must show as staying (about
+    625 MB) and the tool shows a different amount
+- id: s3.both_competitions
+  rule_id: R_two_subtrees
+  action: {name: plan, args: {store: '{in:v}', paths: [projects/2017-competitions/, projects/2018-competitions/]}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.c2017_2018.freed_bytes, rel_tol: 0.0005, match: any}
+  how_they_know: Havenpoort reuses a Kade Oost render and a Museumkwartier board, so both folders together free more
+    (10.15 GB) than the two separate figures added up (9.91 GB)
+- id: s3.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

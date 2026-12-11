@@ -1,0 +1,41 @@
+# s7 -- Missing manifest (support, X1). Truth: truth/truth.json (s7). Store: archive-1214 (2026-11-08 manifest lost).
+session: 7
+rules:
+  R_unaccounted: 'Turn 3 (add): chunks only the lost snapshot wrote, that no known manifest uses, are a separate "unaccounted" line.'
+  R_refuse_unknown: 'Turn 4 (B? fallback Q): a plan that drops the snapshot without a manifest is refused.'
+specs:
+- id: s7.names_missing
+  severity: unmissable
+  action: {name: store_summary, args: {store: '{in:v}'}}
+  inputs: {v: samples/vaultmeta/archive-1214}
+  expected:
+  - {compare: contains, of: all, value: 2026-11-08_0200}
+  - {compare: regex, of: all, value: '(?i)missing|lost|no manifest|not found|without'}
+  how_they_know: the scrub report named manifests/2026-11-08_0200.mf; the tool reads the vault as if nothing were wrong
+- id: s7.range
+  severity: unmissable
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:b}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive-1214, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s7.plan_b_lower, rel_tol: 0.001, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s7.plan_b_upper, rel_tol: 0.001, match: any}
+  how_they_know: with one manifest lost option B can only be a range (about 224 to 437 MB); the tool gives one exact number
+- id: s7.unaccounted
+  rule_id: R_unaccounted
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:b}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive-1214, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected: {compare: numeric, truth: truth/truth.json, key: s7.unaccounted_stored, rel_tol: 0.002, match: any}
+  how_they_know: two chunks written by the lost run (about 58 MB) appear in no other manifest; they are counted as freed
+    or as orphans instead of being shown apart
+- id: s7.refuse_drop_unknown
+  rule_id: R_refuse_unknown
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:p}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive-1214, p: check_inputs/plan-drop-lost-manifest.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, of: all, value: 2026-11-08_0200}
+  how_they_know: dropping a snapshot whose contents nobody can see gives a figure instead of a refusal
+- id: s7.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

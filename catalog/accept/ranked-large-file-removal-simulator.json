@@ -1,151 +1,99 @@
 {
   "version": 1,
   "id": "ranked-large-file-removal-simulator",
+  "title": "reclaim: removal dry-runs for an in-house deduplicating backup vault",
   "collection": "shortlist",
-  "title": "Large-file removal simulator",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is local storage maintainer. I need to review how edits affect local storage retention, simulate deletions, and check why a retained snapshot still needs a chunk.",
-  "persona": "Local storage maintainer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am the only systems administrator at a 60-person architecture practice and I maintain chunkvault, our in-house C backup tool that stores project files as SHA-256 chunks with a text manifest per snapshot. The NAS is at 94 % and the partners want old snapshots and competition entries gone, but nobody knows what a deletion really frees because almost everything is shared. I am writing reclaim, a read-only C tool that dry-runs removals on copies of the vault metadata: reference counts, bytes that really come back, legal holds, orphans, honest ranges when a manifest is lost, stale dry runs, a fast cut-off table for the big vault and a sign-off export with hashes.",
+  "persona": "Systems administrator at an architecture practice who maintains the in-house C backup tool and builds a read-only deletion simulator for it",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake C11 executable, the vendored Unity test harness in third_party/unity and a CTest smoke test that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "Unity v2.6.0 (vendored)"
+      ],
+      "5": [
+        "cJSON v1.7.18 (vendored)"
+      ],
+      "8": [
+        "sha256.c public domain (vendored)"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read snapshot references",
+      "theme": "Read manifests",
       "kind": "support",
-      "intent": "Read snapshot references. Exercise the workflow with this concrete starting case: Three snapshots share one chunk.",
-      "fixtures": "Three snapshots share one chunk.",
-      "check": "Reference counts match fixture."
+      "intent": "Read a chunkvault metadata copy (catalog, chunk index, manifests) and print per-chunk reference counts and a vault summary, from the 2016 test vault to the archive vault.",
+      "fixtures": "vaultmeta/FORMAT.md; vaultmeta/trio/; vaultmeta/archive/",
+      "check": "Trio 24 references to 7 chunks; archive 26,904 references, 1,049 chunks and 39,994,039,558 bytes with duplicate index lines counted once; the zero block has 9 references in 3 snapshots."
     },
     {
-      "theme": "Estimate reclaimable bytes",
+      "theme": "Bytes back for one person",
       "kind": "add",
-      "intent": "Estimate reclaimable bytes. Exercise the workflow with this concrete starting case: Removing one of two users.",
-      "fixtures": "Removing one of two users.",
-      "check": "Shared chunks remain accounted.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read snapshot references.",
-          "check": "Earlier sample: Three snapshots share one chunk. Expected: Reference counts match fixture."
-        }
-      ]
+      "intent": "Drop everything owned by jlee in every snapshot and show the bytes that come back, the bytes that stay because shared, and the du-style file-size figure.",
+      "fixtures": "vaultmeta/archive/",
+      "check": "4,989,959,558 bytes freed and 820,553,252 shared; jleeuwen is not matched; orphan chunks are not counted."
     },
     {
-      "theme": "Preview subtree removal",
+      "theme": "Folder removal",
       "kind": "add",
-      "intent": "Preview subtree removal. Exercise the workflow with this concrete starting case: Nested directories with repeated filenames.",
-      "fixtures": "Nested directories with repeated filenames.",
-      "check": "Only selected subtree references change.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Estimate reclaimable bytes.",
-          "check": "Earlier sample: Removing one of two users. Expected: Shared chunks remain accounted."
-        }
-      ]
+      "intent": "Preview removing projects/2017-competitions/ from every snapshot, only that folder, with same-named files and folders elsewhere.",
+      "fixtures": "vaultmeta/archive/",
+      "check": "4,950,881,135 bytes; the -archief sibling and the nested references copy are not taken; both competition folders together free 10,149,340,056 bytes, not the sum."
     },
     {
-      "theme": "Explain retention protection",
+      "theme": "Legal holds",
       "kind": "add",
-      "intent": "Explain retention protection. Exercise the workflow with this concrete starting case: One snapshot under explicit hold.",
-      "fixtures": "One snapshot under explicit hold.",
-      "check": "Held bytes remain and show why.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Preview subtree removal.",
-          "check": "Earlier sample: Nested directories with repeated filenames. Expected: Only selected subtree references change."
-        }
-      ]
+      "intent": "Apply the office's legal-hold list (snapshot and path holds) and show held bytes and which hold protects them.",
+      "fixtures": "vaultmeta/holds.txt; vaultmeta/archive/",
+      "check": "413,894,786 freed and 4,536,986,349 held, per hold 4,340,052,033 and 3,522,236,873; the hold for a snapshot the vault lacks is reported; a chunk can be explained."
     },
     {
-      "theme": "Compare alternate plans",
+      "theme": "Plan files",
+      "kind": "refactor",
+      "intent": "Move selections into plan files, compare the partners' two options with holds, and write reproducible JSON.",
+      "fixtures": "vaultmeta/plans/option-a-thin-monthlies.plan; vaultmeta/plans/option-b-old-competitions.plan; vaultmeta/holds.txt",
+      "check": "Option A 3,700,584,995 bytes, option B 559,107,601 with 9.59 GB held; JSON identical twice; both options together 4,259,692,596."
+    },
+    {
+      "theme": "Orphans",
       "kind": "add",
-      "intent": "Compare alternate plans. Exercise the workflow with this concrete starting case: Two selections with different recoverable space.",
-      "fixtures": "Two selections with different recoverable space.",
-      "check": "Effects are independently reproducible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Explain retention protection.",
-          "check": "Earlier sample: One snapshot under explicit hold. Expected: Held bytes remain and show why."
-        }
-      ]
+      "intent": "List chunks in the index that no snapshot references as their own group, by the run that wrote them, kept out of every plan.",
+      "fixtures": "vaultmeta/archive/",
+      "check": "42 orphan chunks and 2,909,281,243 bytes in two groups; plans unchanged; the June 2025 pack is all orphans."
     },
     {
-      "theme": "Show orphaned content",
-      "kind": "add",
-      "intent": "Show orphaned content. Exercise the workflow with this concrete starting case: A chunk referenced by no generation.",
-      "fixtures": "A chunk referenced by no generation.",
-      "check": "It appears in its own group.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare alternate plans.",
-          "check": "Earlier sample: Two selections with different recoverable space. Expected: Effects are independently reproducible."
-        }
-      ]
-    },
-    {
-      "theme": "Handle missing manifests",
+      "theme": "Missing manifest",
       "kind": "support",
-      "intent": "Handle missing manifests. Exercise the workflow with this concrete starting case: One unavailable snapshot manifest.",
-      "fixtures": "One unavailable snapshot manifest.",
-      "check": "Reclaim estimate shows uncertainty.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Show orphaned content.",
-          "check": "Earlier sample: A chunk referenced by no generation. Expected: It appears in its own group."
-        }
-      ]
+      "intent": "A scrub destroyed one manifest; the vault summary names it and every estimate becomes a range.",
+      "fixtures": "vaultmeta/archive-1214/",
+      "check": "2026-11-08_0200 named; option B 223,618,826 to 436,684,814 bytes; 57,616,254 unaccounted bytes shown apart; dropping the lost snapshot is refused."
     },
     {
-      "theme": "Review stale plans",
-      "kind": "add",
-      "intent": "Review stale plans. Exercise the workflow with this concrete starting case: A snapshot added after dry run.",
-      "fixtures": "A snapshot added after dry run.",
-      "check": "Old plan is flagged stale.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle missing manifests.",
-          "check": "Earlier sample: One unavailable snapshot manifest. Expected: Reclaim estimate shows uncertainty."
-        }
-      ]
+      "theme": "Stale dry runs",
+      "kind": "reliability",
+      "intent": "A dry run saved on Monday must say it is stale when a snapshot landed on Tuesday, with old and new figures and a non-zero exit.",
+      "fixtures": "vaultmeta/archive/; vaultmeta/archive-1208/",
+      "check": "Stale with 2026-12-08_1430 named; 559,107,601 to 490,616,446 bytes; the unchanged copy and a moved copy stay valid."
     },
     {
-      "theme": "Scale chunk traversal",
+      "theme": "The projects vault",
       "kind": "optimise",
-      "intent": "Scale chunk traversal. Exercise the workflow with this concrete starting case: Seeded archive with sparse changes.",
-      "fixtures": "Seeded archive with sparse changes.",
-      "check": "Incremental counts equal full scan.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review stale plans.",
-          "check": "Earlier sample: A snapshot added after dry run. Expected: Old plan is flagged stale."
-        }
-      ]
+      "intent": "Read the 400-snapshot vault with delta manifests and produce a cut-off table whose rows equal full dry runs, in seconds.",
+      "fixtures": "vaultmeta/projects/",
+      "check": "29,598,523 references; drop-before 2026-03-01 frees 54,214,552,521 bytes, equal to table row 119; under 60 s and 120 s; under 1 GB memory."
     },
     {
-      "theme": "Export a read-only proof",
-      "kind": "add",
-      "intent": "Export a read-only proof. Exercise the workflow with this concrete starting case: Plan with shared and unshared chunks.",
-      "fixtures": "Plan with shared and unshared chunks.",
-      "check": "Source manifests and bytes remain identical.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Scale chunk traversal.",
-          "check": "Earlier sample: Seeded archive with sparse changes. Expected: Incremental counts equal full scan."
-        }
-      ]
+      "theme": "Sign-off export",
+      "kind": "remove",
+      "intent": "Export option B with freed, held and shared bytes and the sha256 of every file read, write a runbook for the partners, and drop the file-size figure.",
+      "fixtures": "vaultmeta/plans/option-b-old-competitions.plan; vaultmeta/archive/",
+      "check": "559,107,601 freed, 9,590,232,455 held, 382,088,257 shared; catalog and index hashes listed; the vault copy is unchanged; the du figure is gone."
     }
   ]
 }
