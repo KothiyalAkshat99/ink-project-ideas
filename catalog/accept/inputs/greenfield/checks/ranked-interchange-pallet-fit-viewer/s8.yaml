@@ -1,0 +1,106 @@
+# palletplan s8 -- Two strategies (add). Truth: truth/palletplan.json; plans measured by check_inputs/plancheck.py.
+session: 8
+rules:
+  R_side_by_side: 'Turn 3: per route, both pallet counts side by side with the difference.'
+specs:
+- id: s8.fewest_valid
+  severity: unmissable
+  action:
+    name: compare
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_week22.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: regex
+    value: (?ms)== fewest ==(?:(?!== easiest ==).)*?^violations_total 0$
+  how_they_know: the fewest-pallets plan breaks a stacking rule
+  notes: the adapter prints '== fewest ==' and '== easiest ==' each followed by plancheck output
+- id: s8.easiest_reach
+  severity: unmissable
+  action:
+    name: compare
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_week22.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: regex
+    value: (?ms)== easiest ==(?:(?!== fewest ==).)*?^reach 0$
+  how_they_know: the easiest-unloading plan has cartons buried under later drops
+- id: s8.fewest_count
+  action:
+    name: compare
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_week22.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: regex
+    value: (?ms)== fewest ==\s*^pallets (1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39)$
+  how_they_know: the fewest-pallets plan uses more than the 39 pallets a simple mixed build needs for the week
+- id: s8.both_complete
+  action:
+    name: compare
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_week22.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?ms)== fewest ==(?:(?!== easiest ==).)*?^missing 0$
+  - compare: regex
+    value: (?ms)== easiest ==(?:(?!== fewest ==).)*?^missing 0$
+  how_they_know: one of the plans leaves cartons out
+- id: s8.per_route
+  rule_id: R_side_by_side
+  action:
+    name: compare
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_week22.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: contains
+    value:
+    - R20
+    - R24
+  how_they_know: the comparison is not broken down per route
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

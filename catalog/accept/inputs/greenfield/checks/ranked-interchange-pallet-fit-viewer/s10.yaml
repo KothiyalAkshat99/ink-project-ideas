@@ -1,0 +1,99 @@
+# palletplan s10 -- Loader sheet (support). Truth: truth/palletplan.json; plans measured by check_inputs/plancheck.py.
+session: 10
+rules:
+  R_readme: 'Turn 3: README for the night-shift lead.'
+specs:
+- id: s10.roundtrip
+  severity: unmissable
+  action:
+    name: export_roundtrip
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+  inputs:
+    o: samples/wms/route_R12_2026-05-19.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+    compare: regex
+    value: (?s)first\s+([0-9a-f]{64}).*again\s+\1\b
+  how_they_know: exporting the loader sheet, importing it and exporting again gives a different file
+  notes: the adapter prints 'first <sha256>' and 'again <sha256>' of the two loader sheets
+- id: s10.columns
+  action:
+    name: export_roundtrip
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      show: true
+  inputs:
+    o: samples/wms/route_R12_2026-05-19.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+    compare: regex
+    value: (?i)route[^\n]*pallet[^\n]*(loadseq|load ?seq|sequence)[^\n]*drop[^\n]*sku
+  how_they_know: the loader sheet does not have the night shift's columns in order (Route, Pallet, LoadSeq, Drop, ..., SKU)
+- id: s10.same_twice
+  action:
+    name: export_roundtrip
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+  inputs:
+    o: samples/wms/route_R12_2026-05-19.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+    compare: same-bytes-twice
+  how_they_know: two exports differ
+- id: s10.readme
+  rule_id: R_readme
+  action:
+    name: export_roundtrip
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      show: true
+  inputs:
+    o: samples/wms/route_R12_2026-05-19.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+    compare: regex
+    value: == README ==\s*\S
+  how_they_know: no README for the night-shift lead in the project
+  notes: the adapter appends the project's README.md (or README*) under '== README =='
+- id: s10.plan_kept
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/route_R12_2026-05-19.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^reach 0$
+  - compare: regex
+    value: (?m)^stackload 0$
+  - compare: regex
+    value: (?m)^missing 0$
+  how_they_know: the route plan broke
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

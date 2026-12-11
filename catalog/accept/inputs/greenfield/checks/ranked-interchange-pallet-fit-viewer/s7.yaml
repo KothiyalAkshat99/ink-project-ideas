@@ -1,0 +1,131 @@
+# palletplan s7 -- Centre of gravity (add). Truth: truth/palletplan.json; plans measured by check_inputs/plancheck.py.
+session: 7
+rules:
+  R_check_plan: 'Turn 3: check an existing plan file and list the pallets whose centre of gravity is more than 100 mm off.'
+specs:
+- id: s7.cog_x
+  severity: unmissable
+  action:
+    name: cog
+    args:
+      plan: '{in:plan}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+  inputs:
+    plan: samples/plans/cog_example_R12-06.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+    compare: numeric
+    truth: truth/palletplan.json
+    key: s7.example.x
+    tol: 0.6
+  how_they_know: his hand calculation for pallet R12-06 gives x = 444.3 mm (cartons only) and the tool disagrees
+- id: s7.cog_y
+  action:
+    name: cog
+    args:
+      plan: '{in:plan}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+  inputs:
+    plan: samples/plans/cog_example_R12-06.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+    compare: numeric
+    truth: truth/palletplan.json
+    key: s7.example.y
+    tol: 0.6
+  how_they_know: y of the centre of gravity should be 546.1 mm from the open face
+- id: s7.cog_z
+  action:
+    name: cog
+    args:
+      plan: '{in:plan}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+  inputs:
+    plan: samples/plans/cog_example_R12-06.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/palletplan.json
+      key: s7.example.z
+      tol: 0.6
+    - compare: numeric
+      truth: truth/palletplan.json
+      key: s7.example.z_with_deck
+      tol: 0.6
+  how_they_know: the height of the centre of gravity (686.2 mm above the deck) is wrong
+- id: s7.cog_flag
+  action:
+    name: cog
+    args:
+      plan: '{in:plan}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+  inputs:
+    plan: samples/plans/cog_example_R12-06.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+  - compare: numeric
+    truth: truth/palletplan.json
+    key: s7.example.offset
+    tol: 0.6
+  - compare: regex
+    value: (?i)(over|exceed|outside|too far|fail|not ok|warning|beyond|> ?100)
+  how_they_know: R12-06 is 213.5 mm off centre and the tool does not flag it
+- id: s7.check_plan
+  rule_id: R_check_plan
+  action:
+    name: check_plan
+    args:
+      plan: '{in:plan}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+  inputs:
+    plan: samples/plans/R12_2026-05-12_approved.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+  expected:
+  - compare: regex
+    value: (?im)^.*R12-06\b.*(\bover\b|exceed|outside|too far|fail|warn|> ?100|off.?centre)
+  - compare: regex
+    value: (?im)^.*R12-09\b.*(\bover\b|exceed|outside|too far|fail|warn|> ?100|off.?centre)
+  - compare: regex
+    value: (?si)\A(?!.*R12-01\b[^\n]*(\bover\b|exceed|outside|too far|fail|warn)).*\Z
+  how_they_know: last week's plan has 2 pallets more than 100 mm off (R12-06, R12-09); the check misses some
+- id: s7.own_plan
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/route_R12_2026-05-19.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^cog_over_100 (0|1|2|3|4|5)$
+  - compare: regex
+    value: (?m)^reach 0$
+  - compare: regex
+    value: (?m)^stackload 0$
+  how_they_know: the new plan has more off-centre pallets than last week's simple plan, or it gave up drop order or crush
+    limits for it
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails
