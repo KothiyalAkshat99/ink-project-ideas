@@ -1,0 +1,33 @@
+# lashmeter s10 -- Verification plot (handover). Truth: truth/s10_report.json.
+session: 10
+rules:
+  R_report: 'Turn 2-4: a short report for the customer file with the value to enter and the validation verdict.'
+specs:
+- id: s10.svg_structure
+  action: {name: plot, args: {folder: '{in:rep}', validation: '{in:val}'}}
+  inputs: {rep: samples/cal/x_repeat, val: samples/cal/x_validation}
+  expected:
+  - {compare: regex, value: '<svg'}
+  - {compare: regex, value: '(?s)(<polyline|<path)[^>]*>.*(<polyline|<path)'}
+  - {compare: regex, value: '(?i)position[^<]{0,20}(\[|\()?mm'}
+  - {compare: regex, value: '(?i)error[^<]{0,20}(\[|\()?(mm|µm|um)'}
+  how_they_know: the customer's engineer opens the plot and the axes have no units or one of the two traces is missing
+- id: s10.svg_stable
+  action: {name: plot, args: {folder: '{in:rep}', validation: '{in:val}'}}
+  inputs: {rep: samples/cal/x_repeat, val: samples/cal/x_validation}
+  expected: {compare: same-bytes-twice}
+  how_they_know: re-running gives a different file, so the customer file and his copy disagree
+- id: s10.position_axis_range
+  action: {name: plot, args: {folder: '{in:rep}', validation: '{in:val}'}}
+  inputs: {rep: samples/cal/x_repeat, val: samples/cal/x_validation}
+  expected: {compare: regex, value: '(?s)>\s*0(\.0+)?\s*<.*>\s*50(\.0+)?\s*<'}
+  how_they_know: the position axis does not run 0 to 50 mm like the sweep
+- id: s10.report_content
+  rule_id: R_report
+  action: {name: report, args: {folder: '{in:rep}', validation: '{in:val}'}}
+  inputs: {rep: samples/cal/x_repeat, val: samples/cal/x_validation}
+  expected:
+  - {compare: regex, value: '\b14(3[5-9]|4[0-3])\b'}
+  - {compare: regex, value: '(?i)\bpass'}
+  - {compare: regex, value: '\b0\.14[34]'}
+  how_they_know: the report lacks the BACKLASH_X value to enter or the validation result
