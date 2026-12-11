@@ -2,148 +2,227 @@
   "version": 1,
   "id": "ranked-neighborhood-event-rain-relocation",
   "collection": "shortlist",
-  "title": "Neighborhood event rain relocation",
+  "title": "wetplan: rain-plan relocation for a one-day park festival",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is community event coordinator. I need to compare rain relocation choices for a community event, move tasks and shared equipment, and find a schedule volunteers can still complete.",
-  "persona": "Community event coordinator who can test new behavior with saved examples and report what actually happened.",
+  "about": "I coordinate site operations for a borough council's free one-day summer fair (40 activities in a park plus the community centre next to it); I want my own offline TypeScript CLI that turns the forecast into a rain plan: which activities move into which rooms at the same times, kit carries and rig times, steward shortages from the rota, step-free routes now the ramp is shut, locks and minimal-change re-plans, and one-page run sheets for the team leaders.",
+  "persona": "Operations coordinator in a London borough council's events team (former QA automation engineer) who writes TypeScript for his own scripts and keeps the fair's site plan in YAML in Git",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "language": "TypeScript 5.6 on Node 22 LTS",
+    "marker": "package.json",
+    "build": "npm ci --offline --no-audit --no-fund && npx tsc -p .",
+    "test": "npx vitest run",
+    "starter": "Empty project folder next to Dev's fest/ folder; the npm cache already holds commander 12.1.0, yaml 2.6.1, typescript 5.6.3, @types/node 22.10.2 and vitest 2.1.8 (csv-parse 5.6.0 added before s2). The model creates package.json with a `wetplan` bin, tsconfig.json, src/ and vitest tests. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "commander@12.1.0",
+        "yaml@2.6.1",
+        "typescript@5.6.3",
+        "@types/node@22.10.2",
+        "vitest@2.1.8"
+      ],
+      "2": [
+        "csv-parse@5.6.0"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load a planned outdoor event",
+      "theme": "Read the plan",
+      "kind": "add",
+      "intent": "wants a small TypeScript command-line tool `wetplan` for the fair's rain planning. First step: load this year's plan (fest/festival-2027.yaml, his own YAML), print the day as a timeline per zone (earliest first, ids and times) and check for any zone with more activities at once than its at_once allows, naming the window and the activities. commander, yaml, TypeScript and vitest are in the npm cache; nothing else, no internet.",
+      "fixtures": "`fest/festival-2027.yaml`",
+      "check": "All 40 activities on the timeline; bandstand in programme order (A15, A16, A39, A17, A18, A19, A40); Family Lawn over its limit 11:30-12:00 with A09, A10, A36; walled garden A20/A21 double-booked; back-to-back activities (A16/A39/A17, A03/A04) are not clashes; the zone typo market_rwo is named with A28 or line 336; a draft whose A12 ends before it starts is refused naming A12 or line 170.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "the first aid demo is shown as clashing with the singalong although it starts when the other ends",
+          "check": "A39 not in the clash report"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "errors for a zone that does not exist and for times that make no sense, with the line",
+          "check": "market_rwo named; end-before-start refused"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why opens: 11:00 comes out as text, not a number (explain only)",
+          "check": "YAML 1.2 explanation"
+        }
+      ]
+    },
+    {
+      "theme": "Indoor rooms",
+      "kind": "add",
+      "intent": "the centre manager sent the room sheet (fest/centre-rooms.csv, exported from their booking system); for each outdoor activity list the rooms it could move into: enough seats or standing room for its layout, the power it needs, step-free if it needs it (a lift counts), and not while the room is already booked. csv-parse is now in the npm cache.",
+      "fixtures": "`fest/centre-rooms.csv`",
+      "check": "Storytelling (step_free: no) is offered F01, F03, LG1, G01 and not SH or G03; kids' comedy only F01/G01; the repair cafe F02/F01 but not G05 (16 seats for 20); the choir only SH because the tea dance holds the Main Hall; the craft market fits nowhere.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "storytelling is only offered step-free rooms but it does not need them",
+          "check": "A09 gets F03 and LG1"
+        },
+        {
+          "when": "turn 3 (add+M)",
+          "intent": "the exhibition and the tea dance are already inside; their rooms are taken then",
+          "check": "A05 not offered G01"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "which activities have nowhere to go at all",
+          "check": "A24 listed"
+        }
+      ]
+    },
+    {
+      "theme": "Light rain",
+      "kind": "add",
+      "intent": "light rain closes the Main Lawn stage and the Family Lawn: move what is there into rooms at the same times (the programme is printed), leave everything else alone, never two things in a room at once. His rule: as many placed as possible; after that, earlier activities get the smaller rooms; ties by room code. The whole plan as CSV (activity, location, start, end), UNPLACED for what does not fit.",
+      "fixtures": "no new files (earlier fest/ files)",
+      "check": "The light plan equals the unique optimum (15 of 16 placed); storytelling F03 and comedy F01 (the greedy order loses comedy); the Mayor's welcome UNPLACED; bandstand, market and foyer rows unchanged; same output twice; the outdoor-only samba parade CANCELLED.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "kids' comedy unplaced although the mezzanine was free at 11:00",
+          "check": "A09 F03, A36 F01"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "outdoor-only things in a closed area are cancelled, not unplaced",
+          "check": "A38 CANCELLED"
+        }
+      ]
+    },
+    {
+      "theme": "Kit moves",
+      "kind": "add",
+      "intent": "the PA and the choir risers have to be carried in and rigged (fest/kit-list.csv, fest/carry-times.csv): a room is blocked for the setup time before an activity whose kit is not already there, kit moving between places takes the carry minutes, and the plan lists the kit moves.",
+      "fixtures": "`fest/kit-list.csv`, `fest/carry-times.csv`",
+      "check": "The light plan with kit equals truth (14 placed); the choir UNPLACED because the 25-minute PA rig cannot follow the puppet show in the sports hall; choir and steel band both in the Main Hall with the PA left standing; no main-stage act in the Youth Room or on the mezzanine (38 kg pieces); 15 minutes between users of a room.",
+      "followups": [
+        {
+          "when": "turn 2 (add+M)",
+          "intent": "the centre wants 15 minutes between users of a room",
+          "check": "changeover in the plan"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the main PA is sent down to the Youth Room",
+          "check": "no main-stage act in LG1/F03"
+        }
+      ]
+    },
+    {
+      "theme": "Volunteers",
       "kind": "support",
-      "intent": "Load a planned outdoor event. Exercise the workflow with this concrete starting case: Three activities with resources and times.",
-      "fixtures": "Three activities with resources and times.",
-      "check": "Original event sequence is visible."
-    },
-    {
-      "theme": "Add an alternate venue",
-      "kind": "add",
-      "intent": "Add an alternate venue. Exercise the workflow with this concrete starting case: Two rooms with measured capacity.",
-      "fixtures": "Two rooms with measured capacity.",
-      "check": "Compatible activities can be placed.",
+      "intent": "the rota export (fest/rota-export.csv) says who is on when; for the rain plan, say which team is short of stewards and when, against what the placed activities need (the plan's stewards block, team names mapped in teams:).",
+      "fixtures": "`fest/rota-export.csv`",
+      "check": "Red fully covered (the 2pm/7.15pm row and 'Stewards - red ' read); blue short 1 from 15:15 to 16:00 (duplicate row counted once); green short from 12:00 to 14:00 (CANCELLED row ignored); centre team short in the light plan (one marshal per occupied room, 3 short 15:20-16:00) but not on a dry day.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load a planned outdoor event.",
-          "check": "Earlier sample: Three activities with resources and times. Expected: Original event sequence is visible."
+          "when": "turn 2 (B?)",
+          "intent": "red shows short all afternoon though seven are on",
+          "check": "red covered"
+        },
+        {
+          "when": "turn 3 (add+M)",
+          "intent": "every room in use needs one centre-team person as fire marshal",
+          "check": "centre gaps in the light plan"
         }
       ]
     },
     {
-      "theme": "Reassign a closed location",
+      "theme": "Rain profiles",
       "kind": "add",
-      "intent": "Reassign a closed location. Exercise the workflow with this concrete starting case: Rain cancels one outdoor zone.",
-      "fixtures": "Rain cancels one outdoor zone.",
-      "check": "Affected tasks move to feasible alternatives.",
+      "intent": "the forecast (fest/forecast-2027-07-09.txt) is light in the morning and full closure from 14:00; use the profiles agreed with the Safety Advisory Group (fest/rain-profiles.md) and show both plans side by side.",
+      "fixtures": "`fest/rain-profiles.md`, `fest/forecast-2027-07-09.txt`",
+      "check": "The full plan equals truth (25 placed, 6 unplaced, 7 cancelled); dog show, food court and inflatables CANCELLED; the light plan is unchanged; the side-by-side CSV (activity, light, full) equals truth.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Add an alternate venue.",
-          "check": "Earlier sample: Two rooms with measured capacity. Expected: Compatible activities can be placed."
+          "when": "turn 2 (add)",
+          "intent": "side by side, one row per activity",
+          "check": "comparison CSV"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why comedy loses its room under full closure (explain only)",
+          "check": "explanation"
         }
       ]
     },
     {
-      "theme": "Respect setup dependencies",
-      "kind": "add",
-      "intent": "Respect setup dependencies. Exercise the workflow with this concrete starting case: Two tasks share equipment before opening.",
-      "fixtures": "Two tasks share equipment before opening.",
-      "check": "Transfer and reset durations fit slots.",
+      "theme": "Locked decisions",
+      "kind": "reliability",
+      "intent": "the Mayor's office confirmed the welcome in the Sports Hall under full closure; once he confirms a placement it must survive every re-run, kept between runs.",
+      "fixtures": "no new files (earlier fest/ files)",
+      "check": "The locked full plan equals truth (the drummers lose the hall); A04 stays in SH 13:35-14:05; two runs give identical bytes; a lock that cannot work (tribute band into Studio 2) is refused with the reason.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reassign a closed location.",
-          "check": "Earlier sample: Rain cancels one outdoor zone. Expected: Affected tasks move to feasible alternatives."
+          "when": "turn 2 (B?)",
+          "intent": "a lock disappears after he edits the plan file",
+          "check": "lock keyed by activity id"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "refuse locks that cannot work, saying why",
+          "check": "A06 into F01 refused"
         }
       ]
     },
     {
-      "theme": "Handle volunteer availability",
+      "theme": "Step-free routes",
+      "kind": "add",
+      "intent": "the ramp to the main doors is shut this year (fest/site-notes-2027.txt): anything needing step-free access must be reachable from the blue-badge drop-off by a step-free route over his measured site graph (fest/site-routes.csv, fest/site-room-nodes.csv); the report gives the metres.",
+      "fixtures": "`fest/site-routes.csv`, `fest/site-room-nodes.csv`, `fest/site-notes-2027.txt`",
+      "check": "Main Hall 245 m and Sports Hall 246 m by the east door, Studio 2 has no step-free route; the light plan and the locked full plan with routes equal truth; the foyer exhibition (A33) is flagged as unreachable step-free.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Studio 2 still counts as step-free because the sheet says Lift",
+          "check": "F01 no route"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "flag activities already inside that lost their step-free way in",
+          "check": "A33 flagged"
+        }
+      ]
+    },
+    {
+      "theme": "Sponsor change",
+      "kind": "refactor",
+      "intent": "v8 of the plan (fest/festival-2027-v2.yaml) adds a sponsor stage with its own PA, drops face painting and moves the tribute band; re-plan full closure against the plan the team leaders already have (fest/confirmed-rain-plan-2027-07-02.csv) changing as few rooms as possible; and split the solver out of the CLI file.",
+      "fixtures": "`fest/festival-2027-v2.yaml`, `fest/confirmed-rain-plan-2027-07-02.csv`",
+      "check": "The minimal-change plan equals truth; only A10 changes room (a fresh solve also moves A03 and A11); A13 is gone and A06 runs 15:30-16:30; B01/B02 never stay on the sponsor stage in full closure; earlier checks still pass after the split.",
+      "followups": [
+        {
+          "when": "turn 2 (refactor)",
+          "intent": "solver in its own module, CLI thin",
+          "check": "earlier specs pass"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the baby session moved although its room is still free",
+          "check": "A11 unchanged"
+        }
+      ]
+    },
+    {
+      "theme": "Run sheets",
       "kind": "support",
-      "intent": "Handle volunteer availability. Exercise the workflow with this concrete starting case: Different time windows for two teams.",
-      "fixtures": "Different time windows for two teams.",
-      "check": "Unassigned duties are reported.",
+      "intent": "one-page Markdown run sheet per team leader (their activities, rooms, times, kit moves, shortages) for the plan he will confirm, a list of everything unresolved, and a README so his colleague can run the evening-before routine if he is off sick.",
+      "fixtures": "no new files (earlier fest/ files)",
+      "check": "The red sheet lists A01, A02, A04 (Sports Hall 13:35), A05, A06, A07, A08; the unresolved list has every unplaced activity (A03, A12, A22, A24, A25, A27, A36, A39, B01, B02) plus the cancelled ones; the blue sheet is identical twice; the family sheet lists A09, A10, A11, A14, A35.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Respect setup dependencies.",
-          "check": "Earlier sample: Two tasks share equipment before opening. Expected: Transfer and reset durations fit slots."
-        }
-      ]
-    },
-    {
-      "theme": "Compare several rain profiles",
-      "kind": "add",
-      "intent": "Compare several rain profiles. Exercise the workflow with this concrete starting case: Mild rain and full closure.",
-      "fixtures": "Mild rain and full closure.",
-      "check": "Each uses stated venue restrictions.",
-      "followups": [
+          "when": "turn 2 (add)",
+          "intent": "the unresolved list in one place",
+          "check": "unplaced + cancelled + gaps"
+        },
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle volunteer availability.",
-          "check": "Earlier sample: Different time windows for two teams. Expected: Unassigned duties are reported."
-        }
-      ]
-    },
-    {
-      "theme": "Record confirmed arrangements",
-      "kind": "add",
-      "intent": "Record confirmed arrangements. Exercise the workflow with this concrete starting case: One activity approved and locked.",
-      "fixtures": "One activity approved and locked.",
-      "check": "Later plan respects confirmed position.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare several rain profiles.",
-          "check": "Earlier sample: Mild rain and full closure. Expected: Each uses stated venue restrictions."
-        }
-      ]
-    },
-    {
-      "theme": "Offer accessible routes",
-      "kind": "add",
-      "intent": "Offer accessible routes. Exercise the workflow with this concrete starting case: One blocked entrance during relocation.",
-      "fixtures": "One blocked entrance during relocation.",
-      "check": "Alternate route remains feasible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record confirmed arrangements.",
-          "check": "Earlier sample: One activity approved and locked. Expected: Later plan respects confirmed position."
-        }
-      ]
-    },
-    {
-      "theme": "Replan after sponsor changes",
-      "kind": "add",
-      "intent": "Replan after sponsor changes. Exercise the workflow with this concrete starting case: Updated equipment requirement.",
-      "fixtures": "Updated equipment requirement.",
-      "check": "Unaffected assignments remain stable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Offer accessible routes.",
-          "check": "Earlier sample: One blocked entrance during relocation. Expected: Alternate route remains feasible."
-        }
-      ]
-    },
-    {
-      "theme": "Export an approved contingency plan",
-      "kind": "add",
-      "intent": "Export an approved contingency plan. Exercise the workflow with this concrete starting case: Roles, timings, and unresolved items.",
-      "fixtures": "Roles, timings, and unresolved items.",
-      "check": "Recipients can recreate assigned duties.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Replan after sponsor changes.",
-          "check": "Earlier sample: Updated equipment requirement. Expected: Unaffected assignments remain stable."
+          "when": "turn 3 (B?)",
+          "intent": "a sheet runs to two pages",
+          "check": "one page"
         }
       ]
     }
