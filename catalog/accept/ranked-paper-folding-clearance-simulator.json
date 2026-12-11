@@ -2,150 +2,95 @@
   "version": 1,
   "id": "ranked-paper-folding-clearance-simulator",
   "collection": "shortlist",
-  "title": "Paper folding clearance simulator",
+  "title": "creasecheck: carton fold and clearance checker from DXF dielines",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is paper engineering designer. I need to model a folding pattern with measured material thickness, adjust a step that jams, and generate a proof of the corrected sequence.",
-  "persona": "Paper engineering designer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I design folding cartons. Our CAD unfolds at zero thickness, so new tuck-end and crash-lock designs jam on the folder-gluer with 400 micron board. I am writing a C++ command-line checker that folds our DXF dielines with real board thickness, finds where panels clash and at what angle, and prints a fold proof for the sample room.",
+  "persona": "Structural packaging engineer at a folding-carton plant who writes C++ utilities",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake project building a creasecheck executable that prints its name and one GoogleTest test, using the vendored googletest in third_party/.",
+    "dependencies": {
+      "1": [
+        "GoogleTest 1.15.2 (third_party/googletest-1.15.2)"
+      ],
+      "2": [
+        "Eigen 3.4.0 (third_party/eigen-3.4.0)"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load a folding pattern",
+      "theme": "Load a dieline",
       "kind": "support",
-      "intent": "Load a folding pattern. Exercise the workflow with this concrete starting case: Original four-panel strip.",
-      "fixtures": "Original four-panel strip.",
-      "check": "Hinges connect intended edges."
+      "intent": "Read a DXF dieline, split the CUT outline into panels by the creases and list which panels each hinge joins.",
+      "fixtures": "dielines/sleeve4.dxf; rules/FOLDING_RULES.md",
+      "check": "Hinge/panel pairs match by label, including an unseen file whose outline is separate LINEs."
     },
     {
-      "theme": "Preview one fold",
+      "theme": "One fold",
       "kind": "add",
-      "intent": "Preview one fold. Exercise the workflow with this concrete starting case: Known ninety-degree transform.",
-      "fixtures": "Known ninety-degree transform.",
-      "check": "Panel geometry matches control points.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load a folding pattern.",
-          "check": "Earlier sample: Original four-panel strip. Expected: Hinges connect intended edges."
-        }
-      ]
+      "intent": "Fold one hinge by a signed angle from a base panel and print the measured control points.",
+      "fixtures": "dielines/sleeve4_control_points.csv; sequences/fs_sleeve_one.txt; boards/boards.csv",
+      "check": "Control points match within 0.01 mm, including a mountain fold on an unseen dieline."
     },
     {
-      "theme": "Apply material thickness",
+      "theme": "Board thickness",
       "kind": "add",
-      "intent": "Apply material thickness. Exercise the workflow with this concrete starting case: Two stack thicknesses under same fold.",
-      "fixtures": "Two stack thicknesses under same fold.",
-      "check": "Clearance changes with thickness.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Preview one fold.",
-          "check": "Earlier sample: Known ninety-degree transform. Expected: Panel geometry matches control points."
-        }
-      ]
+      "intent": "Fold with real board caliper, pivoting on the inside face for valley folds and the outside face for mountain folds.",
+      "fixtures": "sequences/fs_sleeve_closed.txt",
+      "check": "Control points match for 350 and 600 micron board and for the closed tube on the sheet's board."
     },
     {
-      "theme": "Find interpenetration",
+      "theme": "Clash detection",
       "kind": "add",
-      "intent": "Find interpenetration. Exercise the workflow with this concrete starting case: Three-panel fold with an intentional clash.",
-      "fixtures": "Three-panel fold with an intentional clash.",
-      "check": "Clash identifies surfaces and angle.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Apply material thickness.",
-          "check": "Earlier sample: Two stack thicknesses under same fold. Expected: Clearance changes with thickness."
-        }
-      ]
+      "intent": "Detect panels that interpenetrate while a sequence runs and the angle where it starts.",
+      "fixtures": "dielines/tuck3.dxf; sequences/fs_tuck3_A.txt",
+      "check": "The dust flap and top panel clash from about 79.0 degrees at step 3; the side wall does not clash."
     },
     {
-      "theme": "Compare fold order",
+      "theme": "Fold order",
       "kind": "add",
-      "intent": "Compare fold order. Exercise the workflow with this concrete starting case: Two sequences reaching same shape.",
-      "fixtures": "Two sequences reaching same shape.",
-      "check": "Intermediate collision profiles differ.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Find interpenetration.",
-          "check": "Earlier sample: Three-panel fold with an intentional clash. Expected: Clash identifies surfaces and angle."
-        }
-      ]
+      "intent": "Compare two fold orders step by step by their clash profiles.",
+      "fixtures": "sequences/fs_tuck3_B.txt",
+      "check": "Both step profiles match: clash step, pairs and onset angles."
     },
     {
-      "theme": "Add a score line",
+      "theme": "Reverse scores",
       "kind": "add",
-      "intent": "Add a score line. Exercise the workflow with this concrete starting case: Bend constrained by a marked hinge.",
-      "fixtures": "Bend constrained by a marked hinge.",
-      "check": "Transform originates at correct edge.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare fold order.",
-          "check": "Earlier sample: Two sequences reaching same shape. Expected: Intermediate collision profiles differ."
-        }
-      ]
+      "intent": "Reverse-scored creases fold the other way.",
+      "fixtures": "dielines/sleeve4_rev.dxf; sequences/fs_sleeve_rev.txt",
+      "check": "Control points of a sleeve with two reverse creases match; the normal sleeve is unchanged."
     },
     {
-      "theme": "Check a reverse fold",
-      "kind": "add",
-      "intent": "Check a reverse fold. Exercise the workflow with this concrete starting case: Pattern includes both turn directions.",
-      "fixtures": "Pattern includes both turn directions.",
-      "check": "Signed folds are preserved.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Add a score line.",
-          "check": "Earlier sample: Bend constrained by a marked hinge. Expected: Transform originates at correct edge."
-        }
-      ]
+      "theme": "Crash-lock folds",
+      "kind": "support",
+      "intent": "Mountain folds, a diagonal crease and a pre-break step must keep their signs through the whole sequence.",
+      "fixtures": "dielines/crashlock_base.dxf; dielines/crashlock_control_points.csv; sequences/fs_crashlock.txt",
+      "check": "Control points match with sheet angles as per-crease targets, not increments."
     },
     {
-      "theme": "Save alternate prototypes",
+      "theme": "Prototypes",
       "kind": "add",
-      "intent": "Save alternate prototypes. Exercise the workflow with this concrete starting case: One original and one revised allowance.",
-      "fixtures": "One original and one revised allowance.",
-      "check": "Reopened meshes match each version.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Check a reverse fold.",
-          "check": "Earlier sample: Pattern includes both turn directions. Expected: Signed folds are preserved."
-        }
-      ]
+      "intent": "Save original and revised designs as projects; reopening gives the identical folded OBJ.",
+      "fixtures": "dielines/tuck3_rev.dxf",
+      "check": "The reopened OBJ is byte-identical, exports are reproducible, and the bounding box matches."
     },
     {
-      "theme": "Review uncertain dimensions",
+      "theme": "Uncertain caliper",
       "kind": "add",
-      "intent": "Review uncertain dimensions. Exercise the workflow with this concrete starting case: Thickness entered as a range.",
-      "fixtures": "Thickness entered as a range.",
-      "check": "Marginal result is marked uncertain.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Save alternate prototypes.",
-          "check": "Earlier sample: One original and one revised allowance. Expected: Reopened meshes match each version."
-        }
-      ]
+      "intent": "Use the mill sheet's caliper range and mark pairs whose verdict changes within it as uncertain.",
+      "fixtures": "boards/mill_sheet_GC1-400.txt",
+      "check": "The revised dust flap is uncertain against the top panel; the original clashes across the range."
     },
     {
-      "theme": "Export fold proof",
+      "theme": "Fold proof",
       "kind": "add",
-      "intent": "Export fold proof. Exercise the workflow with this concrete starting case: Approved steps and markers.",
-      "fixtures": "Approved steps and markers.",
-      "check": "Proof carries exact order and scale.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review uncertain dimensions.",
-          "check": "Earlier sample: Thickness entered as a range. Expected: Marginal result is marked uncertain."
-        }
-      ]
+      "intent": "Per-step SVG fold proof with step numbers and a scale bar, plus a README for the sample room.",
+      "fixtures": "none new",
+      "check": "Four valid SVGs labelled steps 1-4 with scale bars; tests pass."
     }
   ]
 }
