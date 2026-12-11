@@ -308,7 +308,7 @@ with their own notes; a waypoint far from its stop is flagged, never moved. Wayp
 **Stretch:** quadrats taken during a drift marked [T14Q04 offset ≈ 31 m]; data-sheet rows without a waypoint listed
 [none in 2026]; the sheet's Notes carried into the output [Q05b's Sphagnum note].
 
-**Fixtures:** survey/waypoints/T14_2026-06-18_quadrats.gpx, T22_2026-06-20_quadrats.gpx, survey/datasheets/quadrats_2026.csv.
+**Fixtures:** survey/waypoints/T14_2026-06-18_quadrats.gpx, survey/waypoints/T22_2026-06-20_quadrats.gpx, survey/datasheets/quadrats_2026.csv.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
