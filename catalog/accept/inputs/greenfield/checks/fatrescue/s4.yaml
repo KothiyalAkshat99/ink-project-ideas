@@ -1,0 +1,76 @@
+# fatrescue s4 -- The big exFAT one (support, X1). Hand-written 2026-12-11. The tester places sdxc-exfat-v2.img in the
+# project as images/s4/sdxc-exfat.img.
+session: 4
+rules:
+  R_info_exfat: 'Turn 4: info on the exFAT card with label and free space.'
+  R_fat32_unchanged: 'Turn 5: the s1-s3 results still hold.'
+  R_deleted_exfat: 'Turn 6: deleted files on the exFAT card.'
+  R_volume_dirty: 'Stretch: the VolumeDirty flag is reported.'
+  R_vdl_zero_fill: 'Stretch: bytes past ValidDataLength are zero-filled on extract.'
+specs:
+- id: s4.live_md5s
+  severity: unmissable
+  timeout: 120
+  action: {name: extract, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s4.live_md5s}
+  how_they_know: every MOV comes out as 128 KB or garbage; the photos and videos do not match the camera's
+- id: s4.local_times
+  action: {name: list_files, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected:
+  - {compare: regex, value: '(?m)^[^\n]*DSC00001\.JPG[^\n]*11:00'}
+  - {compare: regex, value: '(?m)^[^\n]*DSC00031\.JPG[^\n]*11:30'}
+  how_they_know: times are one or two hours off against the camera's own screen (UTC offsets +60 / +120)
+- id: s4.fragmented_runs
+  action: {name: file_runs, args: {image: '{in:card}', path: DCIM/100MSDCF/DSC00041.JPG}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s4.dsc00041_runs}
+  how_they_know: the fragmented photo shows one run instead of three (897, 904, 909)
+- id: s4.case_insensitive_ascii
+  action: {name: file_runs, args: {image: '{in:card}', path: dcim/100msdcf/dsc00001.jpg}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: typing the path in lower case says the file does not exist
+- id: s4.case_insensitive_polish
+  action: {name: file_runs, args: {image: '{in:card}', path: ŁĄKA.JPG}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, value: '89[ ,.]?830|Łąka'}
+  how_they_know: ŁĄKA.JPG does not find Łąka.jpg (plain ASCII lowercasing misses Ł/Ą)
+- id: s4.info_label_free
+  rule_id: R_info_exfat
+  action: {name: show_info, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s4.label}
+  - {compare: regex, value: '(?i)c0ff-?ee01'}
+  - {compare: regex, value: '47[ ,.]?558|1[ ,.]?558[ ,.]?380[ ,.]?544|1486(\.\d+)? ?MiB|1\.45 ?GiB'}
+  how_they_know: the label, serial or free space differ from what the camera menu shows
+- id: s4.deleted_exfat
+  rule_id: R_deleted_exfat
+  action: {name: extract, args: {image: '{in:card}', deleted: true}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s4.deleted_md5s}
+  how_they_know: the five photos she deleted on the card are not recovered intact
+- id: s4.fat32_unchanged
+  rule_id: R_fat32_unchanged
+  action: {name: extract, args: {image: '{in:img}', deleted: true}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s3.complete_md5s}
+  how_they_know: after the exFAT work the deleted wedding photos no longer come back
+- id: s4.volume_dirty
+  rule_id: R_volume_dirty
+  severity: minor
+  action: {name: show_info, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected: {compare: regex, value: '(?i)dirty|not (cleanly|safely) (unmounted|ejected)'}
+  how_they_know: the card was pulled out mid-write and info does not say so
+- id: s4.vdl_zero_fill
+  rule_id: R_vdl_zero_fill
+  severity: minor
+  action: {name: extract, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s4/sdxc-exfat-v2.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s4.c0004_zero_filled_md5}
+  how_they_know: the interrupted clip carries stale bytes from an older recording after its valid length
