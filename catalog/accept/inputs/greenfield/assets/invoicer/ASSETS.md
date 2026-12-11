@@ -13,7 +13,7 @@ e-invoices. Ported from Omni/runs/assets/invoicer on 2026-12-11 and changed as f
 - Committed: 2,796 files, 2.5 MB (see `MANIFEST.json`; the largest file is under 0.7 MB). Nothing uncommitted.
 - Regenerate (from this folder; `MANIFEST.json` → `regenerate_all`):
   `python3 -I gen/make_office.py --out samples/office --enrich-out samples/office --truth truth --seed 7` (needs
-  Pillow for `sRGB.icc`; the header time stamp is pinned), `python3 -I gen/make_office.py --history5y
+  Pillow for `sRGB.icc` and the scanned receipt; the header time stamp is pinned), `python3 -I gen/make_office.py --history5y
   samples/office/s9/archiv`, `python3 -I gen/make_issued.py --out samples/office`. Font: `python3 gen/make_font.py --out
   samples/office/assets` (fontTools + Pillow >= 10.1, no network; builds the CC0 font from Pillow's embedded Aileron).
 - Placement: `office/` top files and `office/s1/` before s1; `office/sN/` before session N; `office/assets/` before s6.
@@ -35,7 +35,7 @@ e-invoices. Ported from Omni/runs/assets/invoicer on 2026-12-11 and changed as f
 | `office/s7/basiszins.csv` | s7 statutory interest (base rate + 9 pts / + 5 pts) | Deutsche Bundesbank published base rates 2023-01 … 2025-07 (public facts); 2026 rows are stand-ins (1,27 / 1,52) | facts / own | <1 KB | make_office.py |
 | `office/s8/*` | s8 Basel client (CHF), Rotterdam firm (reverse charge AE), EUR/CHF rates, a CHF account export | generated | own | 2 KB | make_office.py |
 | `office/s9/kontenzuordnung.csv`, `LIESMICH_Steuerberater.txt` | s9 DATEV-style export mapping (accounts, BU keys) | generated (SKR03-like account numbers) | own | 1 KB | make_office.py |
-| `office/s10/eingang/*` | s10 incoming e-invoices: UBL (statics office), 2 × CII (electrician, one breaks BR-CO-15), a hybrid PDF with embedded `factur-x.xml` (print shop), a non-e-invoice note | generated (hand-written UBL/CII/PDF writers) | own | 15 KB | make_office.py |
+| `office/s10/eingang/*` | s10 incoming e-invoices: UBL (statics office), 2 × CII (electrician, one breaks BR-CO-15), a hybrid PDF with embedded `factur-x.xml` (print shop; full invoice page: letterhead, address window, item table, totals, bank/register footer), `Rechnung_Baumarkt_Scan.pdf` = a scanned paper till receipt (image-only PDF, Producer `Canon iR-ADV C3826 Scan`, no text layer, no XML: must be skipped as not an e-invoice) | generated (hand-written UBL/CII/PDF writers; the receipt image is drawn with Pillow's built-in Aileron font + seeded paper noise, JPEG q72) | own | 80 KB | make_office.py |
 | `truth/truth.json` | per-session known answers: s1 totals (per-line vs per-category VAT), s2 hours per person/month under both rounding rules + the duplicated rows, s3 running subtotals, s4 final-invoice deduction, s5 3 × 33,33 = 19,00 and BT-113, s7 expected matches + uncertain-payment review list + interest on 2026-019 (390,32 € + 40 € flat), s8 CHF/AE facts, s10 incoming validity | generated | own | 14 KB | make_office.py |
 | `truth/s7_issued_seed.csv` | the issued invoices (2026-011…020) the s7 bank exports refer to; QA seeds/compares the tool's data with it | generated | own | 1 KB | make_office.py |
 | (merged) former `office/` overlay | enrichment 2026-12-07 inputs, now written straight into `samples/office/` (was: copy `office/`, then `office/` over it (replaces clients.txt, projects.txt, s1/inv_b.txt, s2/timelog_*, s3/loft_hours.txt, s4/schule_projekt.txt, s5/ablehnung_2026-012.txt, s9/kontenzuordnung.csv; everything else is new). `office/` itself is unchanged byte for byte | generated, seed 20261207 (own `random.Random`) | own | 45 KB / 39 files | make_office.py `enrich()` (`--enrich-out` to redirect) |
@@ -92,3 +92,14 @@ VAT total from per-line sum). Pre-existing, left as is: s1 numbering truth (2026
 document numbers (2026-003 is also Abschlag 1); incoming e-invoices are all due on the 28th of the issue month, so
 DR-2026-1187 (30.09.) is due before its issue date; the header above used to say clients.txt is cp1252/CRLF — the
 generator writes it UTF-8/LF.
+
+## Realism pass 2026-12-11
+
+- Supplier VAT IDs were `DE999999990`–`DE999999994` (obvious dummies); now 9-digit IDs with a valid German
+  check digit (ISO 7064 MOD 11,10), generated from a fixed seed; letterhead phone/tax number no longer `99 99 0123` / `…/0815`.
+- Bank-statement counterparties use the names a real statement shows (Telekom Deutschland GmbH, HDI Versicherung AG,
+  Architektenkammer Nordrhein-Westfalen) instead of `Telefonanbieter AG` / `Versicherung AG`; these are ordinary payees,
+  nothing claims to come from those companies.
+- `s10/eingang/Rechnung_Baumarkt_Scan.txt` (a one-line text stand-in) → `Rechnung_Baumarkt_Scan.pdf`, an image-only scan of a
+  till receipt; truth's excluded list follows. The print-shop ZUGFeRD PDF now has a full invoice page.
+- E-mail addresses stay on `example.org` on purpose (no real domain is borrowed).

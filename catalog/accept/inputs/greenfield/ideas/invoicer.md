@@ -734,7 +734,7 @@ payables due in the next 7 days as a list [= truth for a given date].
 
 **Fixtures:** `office/s10/eingang/`: `statik_ST-2026-0412.xml` (UBL), `fuchs_E-77812.xml` and `fuchs_E-77901.xml`
 (CII, the second breaks BR-CO-15), `Rechnung_DR-2026-1187.pdf` (hybrid PDF with the factur-x XML inside),
-`Rechnung_Baumarkt_Scan.txt` (not an e-invoice), `Sander_Rechnung_0412_Kopie.xml` (the re-sent statics invoice);
+`Rechnung_Baumarkt_Scan.pdf` (a scanned paper receipt: image-only PDF, no e-invoice XML), `Sander_Rechnung_0412_Kopie.xml` (the re-sent statics invoice);
 `office/s10/lieferanten.csv`; stretch `office/s10/eingang_extra/` (Skonto invoice, credit note). Truth adds the
 payables and the incoming booking rows.
 

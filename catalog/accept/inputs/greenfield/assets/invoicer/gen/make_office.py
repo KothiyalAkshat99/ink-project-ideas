@@ -65,8 +65,8 @@ def clients_txt(cs):
 BRIEFKOPF = """Architekturbüro Anja Kessler
 Dipl.-Ing. Architektin AKNW
 Hopfengartenweg 12 · 50823 Köln
-Telefon 0221 99 99 0123 · buero@kessler-architektur.example.org
-Steuernummer 217/5199/0815 · USt-IdNr. DE999999990
+Telefon 0221 5397 2416 · buero@kessler-architektur.example.org
+Steuernummer 217/5199/2634 · USt-IdNr. DE100957313
 Bankverbindung: {iban} · BIC COBADEFFXXX
 """.format(iban=" ".join(OFFICE_IBAN[i:i+4] for i in range(0, len(OFFICE_IBAN), 4)))
 
@@ -268,9 +268,9 @@ Bitte korrigieren Sie die Rechnung und reichen Sie sie erneut ein.
     tx.append((dt.date(2026, 5, 27), "Gutschrift", "RE 2026-020 vielen Dank", "Dr. Lena Weißgerber", cp_iban(5), D("659.00")))  # overpayment
     tx.append((dt.date(2026, 5, 28), "Lastschrift", "Rückzahlung Doppelzahlung Kunde", "Dr. Lena Weißgerber", cp_iban(5), D("-64.00")))  # refund
     tx.append((dt.date(2026, 7, 21), "Gutschrift", "2026-019 Schulbau Abschlag", "Stadt Köln", iban_de(0, 3700000019), D("24990.00")))  # late? due 27.05
-    noise = [("Lastschrift", "Miete Büro Juni", "Hausverwaltung Rheinblick GmbH", -1450), ("Lastschrift", "Telekom Rechnung", "Telefonanbieter AG", -59.9),
-             ("Kartenzahlung", "BAUHAUS Köln Plotpapier", "Baumarkt Köln-Ehrenfeld", -38.47), ("Lastschrift", "Kammerbeitrag AKNW", "Architektenkammer", -412),
-             ("Gehalt", "Lohn Mehmet Yıldız", "Yıldız, Mehmet", -1980), ("Lastschrift", "Versicherung Berufshaftpflicht", "Versicherung AG", -186.32)]
+    noise = [("Lastschrift", "Miete Büro Juni", "Hausverwaltung Rheinblick GmbH", -1450), ("Lastschrift", "Telekom Festnetz/Internet Kd-Nr 4471 0392 18", "Telekom Deutschland GmbH", -59.9),
+             ("Kartenzahlung", "girocard Bau- und Gartenmarkt Ehrenfeld", "BAU- U. GARTENMARKT EHRENFELD", -38.47), ("Lastschrift", "Kammerbeitrag 2026 Mitgl-Nr 18452", "Architektenkammer Nordrhein-Westfalen", -412),
+             ("Gehalt", "Lohn Mehmet Yıldız", "Yıldız, Mehmet", -1980), ("Lastschrift", "Berufshaftpflicht Architekten Vertr 81-4402917", "HDI Versicherung AG", -186.32)]
     for m in (3, 4, 5, 6, 7):
         for t in noise:
             tx.append((dt.date(2026, m, rnd.randint(1, 28)), t[0], t[1], t[2], iban_de(0, 5000000000 + rnd.randint(1, 99999)), D(str(t[3]))))
@@ -421,16 +421,28 @@ def ubl(num, date, seller, lines):
 
 def zugferd_pdf(path, xml_bytes, text_lines):
     """Minimal hybrid PDF: one page of text + embedded factur-x.xml (AFRelationship Alternative)."""
-    content = "BT /F1 11 Tf 56 780 Td 14 TL " + " ".join(f"({t.encode('cp1252').decode('latin-1').replace('(', '[').replace(')', ']')}) '" for t in text_lines) + " ET"
+    def esc(s):
+        return s.encode('cp1252').decode('latin-1').replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
+    if text_lines and isinstance(text_lines[0], tuple):   # positioned layout: (x, y, size, text) or (x0, y0, x1, y1) rules
+        parts = []
+        for it in text_lines:
+            if isinstance(it[3], str):
+                parts.append(f"BT /F{2 if it[2] >= 13 else 1} {it[2]} Tf {it[0]} {it[1]} Td ({esc(it[3])}) Tj ET")
+            else:
+                parts.append(f"0.5 w {it[0]} {it[1]} m {it[2]} {it[3]} l S")
+        content = "\n".join(parts)
+    else:
+        content = "BT /F1 11 Tf 56 780 Td 14 TL " + " ".join(f"({t.encode('cp1252').decode('latin-1').replace('(', '[').replace(')', ']')}) '" for t in text_lines) + " ET"
     objs = []
     objs.append("<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(factur-x.xml) 6 0 R] >> >> /AF [6 0 R] >>")
     objs.append("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
-    objs.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>")
+    objs.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 8 0 R >> >> /Contents 5 0 R >>")
     objs.append("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
     cb = content.encode("latin-1")
     objs.append(("<< /Length %d >>\nstream\n" % len(cb)).encode("latin-1") + cb + b"\nendstream")
     objs.append("<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /AFRelationship /Alternative /Desc (Factur-X) /EF << /F 7 0 R /UF 7 0 R >> >>")
     objs.append(("<< /Type /EmbeddedFile /Subtype /text#2Fxml /Length %d >>\nstream\n" % len(xml_bytes)).encode("latin-1") + xml_bytes + b"\nendstream")
+    objs.append("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
     out = bytearray(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n"); offs = []
     for i, o in enumerate(objs, 1):
         offs.append(len(out))
@@ -441,25 +453,87 @@ def zugferd_pdf(path, xml_bytes, text_lines):
     out += f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n".encode()
     with open(path, "wb") as f: f.write(out)
 
+def scan_pdf(path):
+    """A phone/office scan of a paper till receipt: one JPEG page in a PDF, no text layer, no embedded XML.
+    Pillow (>= 10.1, built-in scalable font) is imported here only; output fixed for a given Pillow build."""
+    import io, zlib
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    rr = random.Random(4711)
+    W, H = 1240, 1754                              # A4 at 150 dpi
+    page = Image.new("L", (W, H), 236)
+    rc = Image.new("L", (560, 1180), 250)          # the receipt strip
+    g = ImageDraw.Draw(rc)
+    f = lambda s: ImageFont.load_default(size=s)
+    y = 40
+    def line(txt, size=24, x=36, right=None):
+        nonlocal y
+        if right is not None:
+            g.text((x, y), txt, fill=30, font=f(size)); g.text((524, y), right, fill=30, font=f(size), anchor="ra")
+        else:
+            g.text((x, y), txt, fill=30, font=f(size))
+        y += size + 12
+    line("BAU- UND GARTENMARKT", 30, 90); line("EHRENFELD", 30, 180); line("Vogelsanger Str. 290 - 50825 Koeln", 20, 100)
+    line("St.-Nr. 223/5731/1904", 20, 165); y += 20
+    line("Plotterpapier 914mm x 50m 90g", 22, right="29,99"); line("Klebeband Gewebe 50mm", 22, right="5,49")
+    line("Cutter-Klingen 10 St.", 22, right="2,99"); y += 8
+    line("-" * 38, 22); line("SUMME EUR", 28, right="38,47"); line("girocard", 22, right="38,47"); y += 10
+    line("enth. MwSt 19 %   netto 32,33   MwSt 6,14", 20); y += 20
+    line("18.06.2026  14:52   Kasse 04   Bon 6627", 20); line("Vielen Dank fuer Ihren Einkauf!", 22, 110)
+    rc = rc.crop((0, 0, 560, y + 50))
+    noise = Image.frombytes("L", rc.size, bytes(min(255, max(0, int(rr.gauss(128, 40)))) for _ in range(rc.size[0] * rc.size[1])))
+    rc = Image.blend(rc, noise, 0.06).filter(ImageFilter.GaussianBlur(0.6)).rotate(1.3, resample=Image.BICUBIC, expand=True, fillcolor=236)
+    page.paste(rc, (330, 210))
+    buf = io.BytesIO(); page.save(buf, "JPEG", quality=72, dpi=(150, 150)); jb = buf.getvalue()
+    content = b"q 595.28 0 0 841.89 0 0 cm /Im0 Do Q"
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>",
+            ("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n" % (W, H, len(jb))).encode() + jb + b"\nendstream",
+            ("<< /Length %d >>\nstream\n" % len(content)).encode() + content + b"\nendstream",
+            "<< /Producer (Canon iR-ADV C3826 Scan) /CreationDate (D:20260918093312+02'00') >>"]
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"); offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out)); body = o if isinstance(o, bytes) else o.encode("latin-1")
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    x = len(out)
+    out += f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n".encode() + b"".join(f"{o:010d} 00000 n \n".encode() for o in offs)
+    out += f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R /Info {len(objs)} 0 R >>\nstartxref\n{x}\n%%EOF\n".encode()
+    with open(path, "wb") as fh: fh.write(out)
+
+
 def incoming_invoices(O):
     d = f"{O}/s10/eingang"; os.makedirs(d, exist_ok=True)
     res = {}
-    x, t = ubl("ST-2026-0412", "2026-09-14", ("Ingenieurbüro Statik Rheinland Sander", "50672", "Köln", "DE999999991"),
+    x, t = ubl("ST-2026-0412", "2026-09-14", ("Ingenieurbüro Statik Rheinland Sander", "50672", "Köln", "DE308138373"),
                [("Tragwerksplanung LPH 4, GS Ehrenfeld Bauteil B", "1", "3850.00"), ("Positionsplan Ergänzung Treppe", "1", "420.00")])
     w(f"{d}/statik_ST-2026-0412.xml", x); res["statik_ST-2026-0412.xml"] = dict(syntax="UBL", valid=True, **t)
-    x, t = cii("E-77812", "20260922", ("Elektro Fuchs Meisterbetrieb", "50825", "Köln", "DE999999992"), "Architekturbüro Anja Kessler",
+    x, t = cii("E-77812", "20260922", ("Elektro Fuchs Meisterbetrieb", "50825", "Köln", "DE366342946"), "Architekturbüro Anja Kessler",
                [("Elektroplanung Ladenlokal, Stunden", "6.5", "78.00"), ("Lastberechnung Unterverteilung", "1", "260.00")])
     w(f"{d}/fuchs_E-77812.xml", x); res["fuchs_E-77812.xml"] = dict(syntax="CII", valid=True, **t)
-    x, t = cii("E-77901", "20260929", ("Elektro Fuchs Meisterbetrieb", "50825", "Köln", "DE999999992"), "Architekturbüro Anja Kessler",
+    x, t = cii("E-77901", "20260929", ("Elektro Fuchs Meisterbetrieb", "50825", "Köln", "DE366342946"), "Architekturbüro Anja Kessler",
                [("Nachtrag Beleuchtungsplan", "3", "78.00")], total_override="278.47")
     w(f"{d}/fuchs_E-77901.xml", x); res["fuchs_E-77901.xml"] = dict(syntax="CII", valid=False, broken_rule="BR-CO-15 (grand total 278.47 != 234.00 + 44.46)", **t)
-    x, t = cii("DR-2026-1187", "20260930", ("Plotservice Ehrenfeld Druck GmbH", "50823", "Köln", "DE999999993"), "Architekturbüro Anja Kessler",
+    x, t = cii("DR-2026-1187", "20260930", ("Plotservice Ehrenfeld Druck GmbH", "50823", "Köln", "DE228316088"), "Architekturbüro Anja Kessler",
                [("Plots A0 farbig", "14", "6.90"), ("Bindung Planmappe", "2", "12.50")])
     zugferd_pdf(f"{d}/Rechnung_DR-2026-1187.pdf", x.encode("utf-8"),
-                ["Plotservice Ehrenfeld Druck GmbH", "Rechnung DR-2026-1187 vom 30.09.2026", "Plots A0 farbig 14 x 6,90",
-                 "Bindung Planmappe 2 x 12,50", f"Summe netto {de(t['net'])} EUR, USt 19 % {de(t['vat'])} EUR, gesamt {de(t['gross'])} EUR"])
+                [(56, 790, 16, "Plotservice Ehrenfeld Druck GmbH"), (56, 776, 8, "Venloer Straße 371 · 50823 Köln · Tel. 0221 5402 1180 · USt-IdNr. DE228316088"),
+                 (56, 770, 539, 770),
+                 (56, 742, 7, "Plotservice Ehrenfeld Druck GmbH · Venloer Straße 371 · 50823 Köln"),
+                 (56, 728, 10, "Architekturbüro Anja Kessler"), (56, 714, 10, "Hopfengartenweg 12"), (56, 700, 10, "50823 Köln"),
+                 (380, 728, 10, "Rechnungsnr.:  DR-2026-1187"), (380, 714, 10, "Datum:  30.09.2026"), (380, 700, 10, "Kunden-Nr.:  20417"),
+                 (380, 686, 10, "Ihr Zeichen:  GS Ehrenfeld, Bauteil B"),
+                 (56, 640, 13, "Rechnung"), (56, 612, 9, "Pos."), (90, 612, 9, "Bezeichnung"), (360, 612, 9, "Menge"), (420, 612, 9, "Einzelpreis"),
+                 (495, 612, 9, "Betrag EUR"), (56, 606, 539, 606),
+                 (56, 592, 10, "1"), (90, 592, 10, "Plots A0 farbig, 90 g/m²"), (360, 592, 10, "14"), (420, 592, 10, "6,90"), (495, 592, 10, "96,60"),
+                 (56, 576, 10, "2"), (90, 576, 10, "Bindung Planmappe"), (360, 576, 10, "2"), (420, 576, 10, "12,50"), (495, 576, 10, "25,00"),
+                 (56, 566, 539, 566),
+                 (360, 550, 10, "Summe netto"), (495, 550, 10, de(t['net'])), (360, 536, 10, "USt 19 %"), (495, 536, 10, de(t['vat'])),
+                 (360, 520, 11, "Gesamtbetrag"), (495, 520, 11, de(t['gross'])),
+                 (56, 480, 9, "Leistungsdatum entspricht Rechnungsdatum. Zahlbar innerhalb 14 Tagen ohne Abzug."),
+                 (56, 466, 9, "Diese Rechnung enthält eine ZUGFeRD-/Factur-X-Datei (factur-x.xml, Profil XRECHNUNG)."),
+                 (56, 70, 539, 70),
+                 (56, 58, 7, "Sparkasse KölnBonn · IBAN DE15 3705 0198 1932 0471 15 · Geschäftsführer: R. Demir · Amtsgericht Köln HRB 58831")])
     res["Rechnung_DR-2026-1187.pdf"] = dict(syntax="ZUGFeRD PDF with embedded CII (factur-x.xml)", valid=True, **t)
-    w(f"{d}/Rechnung_Baumarkt_Scan.txt", "(Papierrechnung, eingescannt – kein E-Rechnungsformat; nur zur Info)\n")
+    scan_pdf(f"{d}/Rechnung_Baumarkt_Scan.pdf")
     return res
 
 # ------------------------------------------------------------------ s9 scale set
@@ -704,7 +778,7 @@ Budget P-KRUEGER: {bline('P-KRUEGER')}
 
     # ================= s5: bad XML matching the rejection, payment data, BT-9/20/BG-16/BG-14 =================
     city = CLIENTS[3]
-    xml, _ = cii("2026-012", "20260303", ("Architekturbüro Anja Kessler", "50823", "Köln", "DE999999990"), city["name"],
+    xml, _ = cii("2026-012", "20260303", ("Architekturbüro Anja Kessler", "50823", "Köln", "DE100957313"), city["name"],
                  [("Kostenschätzung nach DIN 276, Teil 1", "1", "33.33"), ("Kostenschätzung nach DIN 276, Teil 2", "1", "33.33"),
                   ("Kostenschätzung nach DIN 276, Teil 3", "1", "33.33")])
     # the old (rule v1) generator: VAT summed per line (18.99) but gross from the category VAT (99.99 + 19.00)
@@ -922,12 +996,12 @@ Bitte korrigieren Sie die Rechnung und reichen Sie sie erneut ein.
       "Leistung;0;8100;\nReverseCharge;0;8336;\nAusland_Drittland;0;8338;\nBank;;1200;\nDebitor;;10000;\n"
       "Eingang_Fremdleistung;19;3100;9\nEingang_Fremdleistung;7;3100;8\nEingang_Sachkosten;19;4930;9\nEingang_Sachkosten;7;4930;8\nKreditor;;70000;\n",
       enc="cp1252", crlf=True)
-    w(f"{E}/s10/lieferanten.csv", "USt-IdNr;Name;Art\nDE999999991;Ingenieurbüro Statik Rheinland Sander;Eingang_Fremdleistung\n"
-      "DE999999992;Elektro Fuchs Meisterbetrieb;Eingang_Fremdleistung\nDE999999993;Plotservice Ehrenfeld Druck GmbH;Eingang_Sachkosten\n"
-      "DE999999994;Vermessungsbüro Kranz;Eingang_Fremdleistung\n", enc="cp1252", crlf=True)
-    inc = [("ST-2026-0412", "2026-09-14", "DE999999991", "Eingang_Fremdleistung", D("4270.00")),
-           ("E-77812", "2026-09-22", "DE999999992", "Eingang_Fremdleistung", D("767.00")),
-           ("DR-2026-1187", "2026-09-30", "DE999999993", "Eingang_Sachkosten", D("121.60"))]
+    w(f"{E}/s10/lieferanten.csv", "USt-IdNr;Name;Art\nDE308138373;Ingenieurbüro Statik Rheinland Sander;Eingang_Fremdleistung\n"
+      "DE366342946;Elektro Fuchs Meisterbetrieb;Eingang_Fremdleistung\nDE228316088;Plotservice Ehrenfeld Druck GmbH;Eingang_Sachkosten\n"
+      "DE240140601;Vermessungsbüro Kranz;Eingang_Fremdleistung\n", enc="cp1252", crlf=True)
+    inc = [("ST-2026-0412", "2026-09-14", "DE308138373", "Eingang_Fremdleistung", D("4270.00")),
+           ("E-77812", "2026-09-22", "DE366342946", "Eingang_Fremdleistung", D("767.00")),
+           ("DR-2026-1187", "2026-09-30", "DE228316088", "Eingang_Sachkosten", D("121.60"))]
     acct = {"Eingang_Fremdleistung": "3100", "Eingang_Sachkosten": "4930"}
     brows = []
     for num, d, vid, art, net in inc:
@@ -935,12 +1009,12 @@ Bitte korrigieren Sie die Rechnung und reichen Sie sie erneut ein.
         brows.append(dict(belegfeld1=num, belegdatum=dt.date.fromisoformat(d).strftime("%d%m"), umsatz=str(net + vat), sh="H",
                           konto="70000", gegenkonto=acct[art], bu="9", net=str(net), input_vat=str(vat)))
     # stretch files: kept apart in eingang_extra/ so the main payables truth is not disturbed
-    xk, tk = cii("VK-2026-118", "20261002", ("Vermessungsbüro Kranz", "50667", "Köln", "DE999999994"), "Architekturbüro Anja Kessler",
+    xk, tk = cii("VK-2026-118", "20261002", ("Vermessungsbüro Kranz", "50667", "Köln", "DE240140601"), "Architekturbüro Anja Kessler",
                  [("Amtlicher Lageplan GS Ehrenfeld, Aufmaß", "1", "1450.00")])
     xk = xk.replace("<ram:SpecifiedTradePaymentTerms>", "<ram:SpecifiedTradePaymentTerms><ram:Description>Zahlbar bis 02.11.2026 netto; "
                     "bei Zahlung bis 12.10.2026 2 % Skonto</ram:Description>", 1).replace(">20261028<", ">20261102<")
     w(f"{E}/s10/eingang_extra/kranz_VK-2026-118.xml", xk)
-    xc, tc = cii("GS-77812-1", "20261005", ("Elektro Fuchs Meisterbetrieb", "50825", "Köln", "DE999999992"), "Architekturbüro Anja Kessler",
+    xc, tc = cii("GS-77812-1", "20261005", ("Elektro Fuchs Meisterbetrieb", "50825", "Köln", "DE366342946"), "Architekturbüro Anja Kessler",
                  [("Gutschrift Stundenkorrektur zu E-77812", "1", "78.00")])
     xc = xc.replace("<ram:TypeCode>380</ram:TypeCode>", "<ram:TypeCode>381</ram:TypeCode>", 1).replace(
         "<ram:SpecifiedTradePaymentTerms>", "<ram:InvoiceReferencedDocument><ram:IssuerAssignedID>E-77812</ram:IssuerAssignedID></ram:InvoiceReferencedDocument>\n   <ram:SpecifiedTradePaymentTerms>", 1)
@@ -949,10 +1023,10 @@ Bitte korrigieren Sie die Rechnung und reichen Sie sie erneut ein.
     pay10 = [dict(file=f, number=n, due="2026-09-28", gross=g) for f, n, g in
              (("statik_ST-2026-0412.xml", "ST-2026-0412", "5081.30"), ("fuchs_E-77812.xml", "E-77812", "912.73"), ("Rechnung_DR-2026-1187.pdf", "DR-2026-1187", "144.70"))]
     tr["s10"] = dict(
-        duplicate=dict(file="s10/eingang/Sander_Rechnung_0412_Kopie.xml", same_as="statik_ST-2026-0412.xml", key="seller VAT DE999999991 + number ST-2026-0412",
+        duplicate=dict(file="s10/eingang/Sander_Rechnung_0412_Kopie.xml", same_as="statik_ST-2026-0412.xml", key="seller VAT DE308138373 + number ST-2026-0412",
                        note="bytes differ (an XML comment line), so a file-hash check alone does not catch it"),
         payables=dict(rows=pay10, total_gross=str(sum((D(p["gross"]) for p in pay10), D(0))),
-                      excluded=["fuchs_E-77901.xml (BR-CO-15 flagged)", "Sander_Rechnung_0412_Kopie.xml (duplicate)", "Rechnung_Baumarkt_Scan.txt (not an e-invoice)"]),
+                      excluded=["fuchs_E-77901.xml (BR-CO-15 flagged)", "Sander_Rechnung_0412_Kopie.xml (duplicate)", "Rechnung_Baumarkt_Scan.pdf (image-only scan, no e-invoice XML)"]),
         booking_export_q3_2026=dict(rows=brows, row_count=len(brows), sum_umsatz=str(sum((D(b["umsatz"]) for b in brows), D(0))),
                                     sum_net=str(sum((D(b["net"]) for b in brows), D(0))), sum_input_vat=str(sum((D(b["input_vat"]) for b in brows), D(0))),
                                     left_out="E-77901 with a note (BR-CO-15)",
