@@ -1,9 +1,9 @@
 {
   "project": "ranked-hermeticity-trace-report",
-  "about": "My role is release engineer. I need to build twice on controlled environments and trace unexpected external file reads to the exact target that used them.",
-  "persona": "Release engineer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Make the commands and logs deterministic and exercise them with local sample files.",
-  "marker": "pyproject.toml",
+  "about": "Two identical CI builds of our firmware gave different binaries because a vendor compiler wrapper quietly reads a config file on the runner. I am writing an offline Go tool that reads strace logs of the build, works out which Ninja target read each file, and reports every read the build graph does not declare, with the process chain as evidence.",
+  "persona": "Release engineer for a C firmware SDK built with CMake and Ninja who writes Go for the team's CI helpers",
+  "empty": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+  "marker": "go.mod",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Read a local access trace",
-      "goals": "Read a local access trace. Exercise the workflow with this concrete starting case: One build target reading three paths.",
+      "theme": "Parse strace",
+      "goals": "List every open in the strace of building one object, with pid, syscall, flags and result.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Associate child processes",
-      "goals": "Associate child processes. Exercise the workflow with this concrete starting case: Compilation fork with inherited cwd.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Read a local access trace.",
+      "theme": "Process tree",
+      "goals": "Rebuild the process tree (clone3, vfork, execve, cwd) and map every read to the ninja target that spawned it.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare declared inputs",
-      "goals": "Compare declared inputs. Exercise the workflow with this concrete starting case: One undeclared local config read.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Associate child processes.",
+      "theme": "Declared inputs",
+      "goals": "Compare reads with build.ninja inputs and depfiles; report only undeclared reads.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Normalize path variants",
-      "goals": "Normalize path variants. Exercise the workflow with this concrete starting case: Relative and absolute aliases.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare declared inputs.",
+      "theme": "Path aliases",
+      "goals": "Relative, absolute, ./ and .. spellings of one file collapse to one identity.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Resolve symlink witnesses",
-      "goals": "Resolve symlink witnesses. Exercise the workflow with this concrete starting case: Link inside tree to fixture outside.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Normalize path variants.",
+      "theme": "Symlinks",
+      "goals": "Show the resolved real path read; the toolchain reached through a workspace link is still the toolchain.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Separate cache and inputs",
-      "goals": "Separate cache and inputs. Exercise the workflow with this concrete starting case: One output-cache access and one source read.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Resolve symlink witnesses.",
+      "theme": "Cache vs input",
+      "goals": "With ccache in front, classify cache traffic separately from real source reads.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare environment runs",
-      "goals": "Compare environment runs. Exercise the workflow with this concrete starting case: Different temp paths with same content.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Separate cache and inputs.",
+      "theme": "Two environments",
+      "goals": "Diff the same build on two runners without false positives from workspace roots and TMPDIR.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Handle truncated trace",
-      "goals": "Handle truncated trace. Exercise the workflow with this concrete starting case: Missing end marker for one process.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare environment runs.",
+      "theme": "Truncated traces",
+      "goals": "CI killed strace mid-build; report partial coverage per target instead of guessing.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Index longer traces",
-      "goals": "Index longer traces. Exercise the workflow with this concrete starting case: Seeded trace with sparse external reads.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle truncated trace.",
+      "theme": "Big traces",
+      "goals": "Index the full SDK trace so per-target queries are quick and match a direct scan exactly.",
       "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export the offending read chain",
-      "goals": "Export the offending read chain. Exercise the workflow with this concrete starting case: Build step with hidden config.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Index longer traces.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Evidence for the ticket",
+      "goals": "Export the command, path and full parent chain of the defaults.ini read as JSON and text; README on capturing traces.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

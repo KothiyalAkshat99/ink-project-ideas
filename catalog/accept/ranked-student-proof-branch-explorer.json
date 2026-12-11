@@ -2,150 +2,98 @@
   "version": 1,
   "id": "ranked-student-proof-branch-explorer",
   "collection": "shortlist",
-  "title": "Student proof branch explorer",
+  "title": "fitchmark: natural-deduction proof checker and marker",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is mathematics instructor. I need to load a student proof example, explain the first unjustified step, and compare a corrected branch against the original.",
-  "persona": "Mathematics instructor who can test new behavior with saved examples and report what actually happened.",
+  "about": "I teach the first-year logic course from forall x: Calgary. Students hand in Fitch-style proofs as text files through Moodle and my three TAs mark the same proof differently, so I am writing an offline Rust checker that never calls a correct proof wrong, explains each bad line, compares resubmissions and fills the Moodle gradebook.",
+  "persona": "Philosophy lecturer who runs a 180-student first-year logic course on Moodle and builds her own proof checker in Rust",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a cargo binary crate whose main prints the project name, vendored crates under vendor/ with .cargo/config.toml, and one passing unit test.",
+    "dependencies": {
+      "1": [
+        "clap 4.5.23 (derive)",
+        "serde 1.0.215 (derive)",
+        "serde_json 1.0.133"
+      ],
+      "9": [
+        "csv 1.3.1",
+        "zip 0.6.6 (default-features = false, features: deflate)"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load an original proof tree",
+      "theme": "Parse proofs",
+      "kind": "add",
+      "intent": "Read last year's PS2 proofs in the course notation (bars, Fitch bars, two-space justifications) and print each back as a structure listing in proper symbols, refusing unreadable lines with their number.",
+      "fixtures": "logic/notation.txt; logic/ps2/",
+      "check": "Nested subproofs 2–6 and 3–5; sibling cases 4–5 and 6–7 never merged; A → B → C refused naming line 7/15; tight bars read; canonical A → (B ∧ C)."
+    },
+    {
+      "theme": "Check rules",
+      "kind": "add",
+      "intent": "Check every line against the basic rules in her rule summary and report the first bad line, never calling a correct proof wrong; exit code 1 when not right.",
+      "fixtures": "logic/rules_ch15.txt; logic/ps2_batch2/",
+      "check": "Six correct proofs (reversed citations, ∨I on the left, IP, X) stay correct; bad lines 8, 4, 3, 6; an open subproof and a missing conclusion are caught; four hidden variants."
+    },
+    {
+      "theme": "Explain",
+      "kind": "add",
+      "intent": "A student-facing explanation of a bad line (rule, cited lines with formulas, what the rule needed), and which premises and open assumptions a line rests on.",
+      "fixtures": "logic/ta_feedback_ps2.txt",
+      "check": "Theo's line 4 shows A ↔ B and →E; correct proofs get no error words; line 5 rests on 1, 2, 3, line 6 on 1, 2, line 7 on 1."
+    },
+    {
+      "theme": "Scope errors",
+      "kind": "reliability",
+      "intent": "Catch citations of lines in closed subproofs, later lines, the line itself, ranges that are not whole subproofs and late premises, each at the right line with its category.",
+      "fixtures": "logic/ps3_scope/",
+      "check": "Twelve scope proofs at the right line and category (incl. the sibling case and a range inside a closed subproof); two hidden; correct proofs stay correct."
+    },
+    {
+      "theme": "Rule sets by week",
+      "kind": "add",
+      "intent": "Check against the teaching week's rule set from the course plan and implement the derived rules DS, MT, DNE, LEM and DeM.",
+      "fixtures": "logic/course_plan.txt; logic/ps4/",
+      "check": "MT and DeM proofs refused under week 3 at lines 3, 3, 2 and accepted under week 5; the no-premise LEM proof works; MT on the antecedent refused."
+    },
+    {
+      "theme": "Resubmissions",
+      "kind": "add",
+      "intent": "Compare first and second attempts with one status (FIXED, STILL WRONG, NEW ERROR, BROKE EARLIER, UNCHANGED, NOW WRONG) and line numbers, matching lines by content.",
+      "fixtures": "logic/ps4_resub/",
+      "check": "Six pairs get the right status and line; a proof with two bad lines lists both."
+    },
+    {
+      "theme": "First-order logic",
+      "kind": "add",
+      "intent": "Predicates, names, variables, ∀/∃ and identity with ∀E, ∃I, ∀I, ∃E, =I, =E and the fresh-name conditions, propositional checks unchanged.",
+      "fixtures": "logic/ps6/",
+      "check": "Five correct proofs pass; ∀I on a premise name, ∃E with the name in the conclusion or a premise, and a mixed ∀E are refused at the right line; two hidden proofs."
+    },
+    {
+      "theme": "Messy input",
       "kind": "support",
-      "intent": "Load an original proof tree. Exercise the workflow with this concrete starting case: Four steps and a stated assumption.",
-      "fixtures": "Four steps and a stated assumption.",
-      "check": "Dependencies are preserved."
+      "intent": "Accept ASCII symbols, MP, lower-case rule names, tabs, CRLF, a BOM and a Notepad ANSI file, but always report in proper symbols.",
+      "fixtures": "logic/ps5_messy/",
+      "check": "Eight messy correct proofs pass; the ASCII proof with a wrong →E fails at line 5; the listing shows → and ∨."
     },
     {
-      "theme": "Mark an unjustified step",
+      "theme": "Moodle batch",
       "kind": "add",
-      "intent": "Mark an unjustified step. Exercise the workflow with this concrete starting case: Known missing inference.",
-      "fixtures": "Known missing inference.",
-      "check": "First invalid step is identified.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load an original proof tree.",
-          "check": "Earlier sample: Four steps and a stated assumption. Expected: Dependencies are preserved."
-        }
-      ]
+      "intent": "Mark the Moodle submissions zip by the problem sheet's rules, fill the grading worksheet and write one feedback file per student; no submission or an unreadable file stays ungraded.",
+      "fixtures": "logic/moodle/PHIL1-VT26-Problem set 5-submissions.zip; logic/moodle/Grades-PHIL1-VT26-Problem set 5.csv; logic/moodle/problems_ps5.txt",
+      "check": "Grades 10, 8.5 and 4 for three picked students; no submission and the .docx left blank; 31 feedback files; feedback names 5.4 line 4."
     },
     {
-      "theme": "Explain dependency chain",
-      "kind": "add",
-      "intent": "Explain dependency chain. Exercise the workflow with this concrete starting case: Two facts needed by later step.",
-      "fixtures": "Two facts needed by later step.",
-      "check": "Both stated antecedents appear.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Mark an unjustified step.",
-          "check": "Earlier sample: Known missing inference. Expected: First invalid step is identified."
-        }
-      ]
-    },
-    {
-      "theme": "Insert a corrected branch",
-      "kind": "add",
-      "intent": "Insert a corrected branch. Exercise the workflow with this concrete starting case: Alternative lemma for same conclusion.",
-      "fixtures": "Alternative lemma for same conclusion.",
-      "check": "Proof validates under chosen rules.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Explain dependency chain.",
-          "check": "Earlier sample: Two facts needed by later step. Expected: Both stated antecedents appear."
-        }
-      ]
-    },
-    {
-      "theme": "Preserve the first attempt",
-      "kind": "add",
-      "intent": "Preserve the first attempt. Exercise the workflow with this concrete starting case: Later correction after earlier unrevised proof.",
-      "fixtures": "Later correction after earlier unrevised proof.",
-      "check": "Original branch remains readable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Insert a corrected branch.",
-          "check": "Earlier sample: Alternative lemma for same conclusion. Expected: Proof validates under chosen rules."
-        }
-      ]
-    },
-    {
-      "theme": "Compare alternative assumptions",
-      "kind": "add",
-      "intent": "Compare alternative assumptions. Exercise the workflow with this concrete starting case: Two axiom sets with one disagreement.",
-      "fixtures": "Two axiom sets with one disagreement.",
-      "check": "Only dependent steps differ.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Preserve the first attempt.",
-          "check": "Earlier sample: Later correction after earlier unrevised proof. Expected: Original branch remains readable."
-        }
-      ]
-    },
-    {
-      "theme": "Find circular reasoning",
-      "kind": "add",
-      "intent": "Find circular reasoning. Exercise the workflow with this concrete starting case: A step depends on its own conclusion.",
-      "fixtures": "A step depends on its own conclusion.",
-      "check": "Cycle is reported with relevant nodes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare alternative assumptions.",
-          "check": "Earlier sample: Two axiom sets with one disagreement. Expected: Only dependent steps differ."
-        }
-      ]
-    },
-    {
-      "theme": "Filter by exercise level",
-      "kind": "add",
-      "intent": "Filter by exercise level. Exercise the workflow with this concrete starting case: Two proof styles with different allowed rules.",
-      "fixtures": "Two proof styles with different allowed rules.",
-      "check": "Report matches selected educational scope.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Find circular reasoning.",
-          "check": "Earlier sample: A step depends on its own conclusion. Expected: Cycle is reported with relevant nodes."
-        }
-      ]
-    },
-    {
-      "theme": "Track annotated feedback",
-      "kind": "add",
-      "intent": "Track annotated feedback. Exercise the workflow with this concrete starting case: One reviewed and one new observation.",
-      "fixtures": "One reviewed and one new observation.",
-      "check": "Feedback follows correct version.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Filter by exercise level.",
-          "check": "Earlier sample: Two proof styles with different allowed rules. Expected: Report matches selected educational scope."
-        }
-      ]
-    },
-    {
-      "theme": "Export a reasoning comparison",
-      "kind": "add",
-      "intent": "Export a reasoning comparison. Exercise the workflow with this concrete starting case: Successful and failed branches.",
-      "fixtures": "Successful and failed branches.",
-      "check": "Independent checker obtains same validity statuses.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track annotated feedback.",
-          "check": "Earlier sample: One reviewed and one new observation. Expected: Feedback follows correct version."
-        }
-      ]
+      "theme": "Speed and handover",
+      "kind": "optimise",
+      "intent": "Mark the 400-student PS7 download in a few seconds and the TA's 5,000-line stress proof in under two, same results and bytes, then the TA guide.",
+      "fixtures": "logic/moodle/PHIL1-HT26-Problem set 7-submissions.zip; logic/moodle/Grades-PHIL1-HT26-Problem set 7.csv; logic/moodle/problems_ps7.txt; logic/stress/ta_generated_5000.txt",
+      "check": "400 submissions in ≤ 5 s with sampled grades matching; same bytes twice; the stress proof's line 5,002 in ≤ 2 s; scope and ∃E regressions hold."
     }
   ]
 }

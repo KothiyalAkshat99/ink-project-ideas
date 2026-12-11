@@ -1,0 +1,121 @@
+# One-page card for ranked-halftone-alignment-simulator (product: screenlab), shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths relative to catalog/accept/inputs/greenfield/.
+# Idea: ideas/ranked-halftone-alignment-simulator.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: screenlab-i1
+idea: ranked-halftone-alignment-simulator
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: screenlab-i1
+ses_prefix: gfsl
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'screenlab: a Rust CLI (clap, image/tiff, rustfft, rayon) for a flexo prepress technician: renders AM halftone
+  screens to TIFF, overlays them, predicts and measures moire, applies the plate supplier''s dot gain, measures each
+  colour''s registration against black from flatbed scans of register marks (rotation, units from TIFF tags, damaged
+  marks left out), compares screen settings and writes a reproducible proof. Offline, no web.'
+stack:
+  language: Rust stable (1.83+), cargo, crates vendored with cargo vendor, cargo test
+  deps_by_session:
+    s1: [clap 4.5.21, image 0.25.5, tiff 0.9.1, serde 1.0.215, serde_json 1.0.133]
+    s3: [rustfft 6.2.0]
+    s9: [rayon 1.10.0]
+    s10: [toml 0.8.19]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a prepress and colour
+    technician at a flexographic packaging printer who writes Rust for her own image-checking tools'
+roadmap:
+- n: 1
+  theme: Render a screen
+  kind: add
+  turn1_intent: Render a 150 lpi round-dot screen at 15 deg for a 50 per cent tint at 2400 dpi to TIFF and print the dot spacing.
+  fixtures: [prepress/README_sunita.txt, prepress/job_8812_ticket.txt]
+  hidden_checks: Spacing 0.1693 mm; coverage 50 +/- 1.5 per cent re-read from the TIFF; 2400 dpi resolution tags.
+- n: 2
+  theme: Two screens overlaid
+  kind: add
+  turn1_intent: Overlay cyan 15 deg on magenta 75 deg, and again with magenta shifted 0.1 mm; report the shift seen.
+  fixtures: []
+  hidden_checks: Measured shift 0.100 +/- 0.005 mm.
+- n: 3
+  theme: Moire
+  kind: add
+  turn1_intent: Predict the moire period for any two rulings and angles and measure it from the overlay; agree for 15/45/75/0 and the bad 7.5 deg.
+  fixtures: [prepress/job_8812_ticket.txt]
+  hidden_checks: Five periods to 0.002 mm; three hidden pairs including the 90 deg wrap; 7.5 deg measured within 10 per cent.
+- n: 4
+  theme: Dot gain
+  kind: add
+  turn1_intent: Apply the plate supplier's dot-gain curve and report tone before and after per tint.
+  fixtures: [prepress/dotgain-flexo.csv]
+  hidden_checks: Seven tints to 0.05; the file lists gain not tone, descending, with decimal commas.
+- n: 5
+  theme: Which colour moved
+  kind: add
+  turn1_intent: From a scan of the register marks, find each colour's offset from black and say which is off.
+  fixtures: [prepress/scans/sheet_0412_straight.tif, prepress/marks_layout.json]
+  hidden_checks: Magenta 0.118 / -0.052 mm off, others ok; a hidden scan with cyan out.
+- n: 6
+  theme: Rotated scans
+  kind: support
+  turn1_intent: Scans are never straight; fit the scan's rotation and scale from the black crosses first, then registration.
+  fixtures: [prepress/scans/sheet_0418_skewed.tif]
+  hidden_checks: Scan rotation 1.30 deg; yellow off by its 0.035 deg plate rotation; cyan and magenta ok.
+- n: 7
+  theme: Millimetres
+  kind: support
+  turn1_intent: Everything in mm at the sheet from the TIFF resolution tags; refuse scans without them.
+  fixtures: [prepress/scans/sheet_0420_cm.tif, prepress/scans/sheet_0421_notag.tif]
+  hidden_checks: The centimetre-unit scan reads 1200 dpi with cyan -0.071 off; the untagged scan is refused.
+- n: 8
+  theme: Compare settings
+  kind: add
+  turn1_intent: 120 lpi elliptical vs 133 lpi round vs 150 round; show what actually differs on the plate.
+  fixtures: [prepress/plate_spec.txt]
+  hidden_checks: Grey levels 401/326/257; 1 per cent dot 20.0/21.5/19.1 um; smallest tint held 2.0/1.5/2.0 per cent.
+- n: 9
+  theme: Damaged marks, big scans
+  kind: reliability
+  turn1_intent: Flag smudged or cut-off marks as uncertain and leave them out; the full-width scan in under 30 s.
+  fixtures: [prepress/scans/sheet_0425_damaged.tif, prepress/scans/big/]
+  hidden_checks: T2 magenta smudge and T2/T4 yellow cut named; magenta 0.061 / 0.044 right; the 217 MB scan right in under 30 s.
+- n: 10
+  theme: Proof sheet for the press crew
+  kind: support
+  turn1_intent: Proof TIFF and CSV reproducible from the settings file, a guide for the night shift; remove the JPEG input path.
+  fixtures: [prepress/settings_job_8812.toml, prepress/proof_request.txt]
+  hidden_checks: Same bytes twice; magenta off with 0.118 in the CSV; no JPEG option left.
+assets:
+  manifest: assets/ranked-halftone-alignment-simulator/ASSETS.md
+  file_manifest: assets/ranked-halftone-alignment-simulator/MANIFEST.json
+  samples: assets/ranked-halftone-alignment-simulator/samples/
+  check_inputs: assets/ranked-halftone-alignment-simulator/check_inputs/
+  generators: assets/ranked-halftone-alignment-simulator/gen/
+  truth: assets/ranked-halftone-alignment-simulator/truth/
+checks:
+  dir: checks/ranked-halftone-alignment-simulator/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust stable 1.83+ with cargo; crates vendored into vendor/ (cargo vendor on the asset machine), offline build
+  system_libs: none (pure-Rust crates)
+  system_packages: []
+  qa_tools: python3 (stdlib) to regenerate the prepress folder and re-read TIFFs in checks
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 7, s9: 225, s10: 7}
+  build_dirs_mb:
+    vendor: 60
+    target: 450
+  deps_by_session:
+    s1: {cargo: [clap@4.5.21, image@0.25.5, tiff@0.9.1, serde@1.0.215, serde_json@1.0.133]}
+    s2: {cargo: []}
+    s3: {cargo: [rustfft@6.2.0]}
+    s4-s8: {cargo: []}
+    s9: {cargo: [rayon@1.10.0]}
+    s10: {cargo: [toml@0.8.19]}
+  difficulty: 4
+  asset_tier: generated

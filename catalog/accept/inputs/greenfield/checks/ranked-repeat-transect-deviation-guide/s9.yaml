@@ -1,0 +1,27 @@
+# transectkit s9 -- Whole season (optimise). Hand-written 2026-12-11 (phase 2). Truth: truth/checks.json + CSVs (gen/transectgen.py, UTM 30N).
+session: 9
+specs:
+- id: s9.season_table
+  severity: unmissable
+  action: {name: season, args: {transects: '{in:tr}', folder: '{in:s}'}}
+  inputs: {tr: samples/survey/transects.csv, s: 'project:survey/season'}
+  expected: {compare: csv-equal, truth: truth/season_coverage.csv, columns: [transect, year, coverage_pct], tol: 0.5}
+  how_they_know: the season coverage table disagrees with the per-file runs
+- id: s9.season_fast
+  action: {name: season, args: {transects: '{in:tr}', folder: '{in:s}'}}
+  inputs: {tr: samples/survey/transects.csv, s: 'project:survey/season'}
+  expected: {compare: timing, max_seconds: 8}
+  how_they_know: the whole season (180 one-second tracks, 120 MB) takes longer than a few seconds
+- id: s9.season_deterministic
+  action: {name: season, args: {transects: '{in:tr}', folder: '{in:s}'}}
+  inputs: {tr: samples/survey/transects.csv, s: 'project:survey/season'}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs over the same season give rows in a different order
+- id: s9.coverage_regression
+  severity: major
+  action: {name: coverage, args: {transects: '{in:tr}', transect: T09, track: '{in:g}'}}
+  inputs: {tr: samples/survey/transects.csv, g: samples/survey/tracks/2026/T09_2026-06-26.gpx}
+  expected:
+  - {compare: regex, value: '(?m)^coverage: [\d.,]+\s*$'}
+  - {compare: numeric, value: 49.24, tol: 0.5}
+  how_they_know: single-file coverage changed after the speed-up

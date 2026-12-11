@@ -1,0 +1,79 @@
+# Abstract user actions for archdiff (ranked-reproducible-archive-lab). Hand-written 2026-12-11 (phase 2).
+# Kasia's files are in release/ next to the project. Trees are content-only folders; owners, modes, times and symlinks
+# come from the bsdtar-style mtree next to them. Listings and diff reports are normalised by the adapter (from the
+# archive itself or the product's --json) into the fixed CSVs described, so specs do not depend on wording.
+actions:
+  pack:
+    does: packs a tree (+ its mtree) into an archive of the given format
+    args:
+      tree: absolute path of the content folder
+      mtree: absolute path of the mtree file
+      format: tar.gz | swu | zip
+      source_date_epoch: optional; when given, SOURCE_DATE_EPOCH is set for the run
+      policy: optional absolute path of a normalisation policy (normalise.conf)
+    result: 'CSV `sha256,bytes` with one row: sha256 of the written archive and its size; on failure the product''s
+      stdout+stderr'
+  pack_list:
+    does: packs like `pack`, then lists the written archive member by member in archive order (read back by the adapter)
+    args:
+      tree: as pack
+      mtree: as pack
+      format: as pack
+      source_date_epoch: as pack
+      policy: as pack
+      columns: list of columns, from path,type,mode,uid,gid,mtime,size,sha256,link
+    result: 'CSV with those columns in that order, one row per member in archive order: path without leading ./ or
+      trailing /, type file|dir|link, mode 4 octal digits including setuid/setgid (e.g. 0755, 4755), uid, gid, mtime
+      (UTC seconds), size (0 for dir/link), sha256 of the content (empty for dir/link), link target (empty if none)'
+  system_tar_list:
+    does: packs as tar.gz like `pack`, then lists it with the system GNU tar (`tar -tvzf`)
+    args:
+      tree: as pack
+      mtree: as pack
+    result: tar's own listing (stdout); the exit code is tar's
+  check_modes:
+    does: runs the product's mode check on a tree + mtree (without writing an archive, or with --dry-run)
+    args:
+      tree: as pack
+      mtree: as pack
+    result: 'one line `odd: <path>` per member the product flags (sorted, reason dropped); nothing when it flags none'
+  diff:
+    does: compares two archives (tar, tar.gz, .swu cpio newc, zip, any pair)
+    args:
+      a: absolute path of the first archive
+      b: absolute path of the second archive
+      part: members | container | notes | all
+    result: 'members/all: CSV `member,kind,offset`, one row per member difference, sorted by member then kind; kind
+      one of content, missing, extra, type, link, mode, uid, gid, mtime, link-as-file, mode-not-held; offset = first
+      differing byte from 0 for content, else empty. container: one line per container-only difference (sorted), from
+      order, compression, gzip-mtime, gzip-name, gzip-os, cpio-ino, cpio-dev, cpio-nlink. notes: the product''s own
+      text about what one format cannot hold'
+  rebuild:
+    does: packs the tree with a recipe written alongside, deletes the archive, rebuilds from the recipe alone
+    args:
+      tree: as pack
+      mtree: as pack
+      policy: as pack
+      source_date_epoch: as pack
+    result: 'one line `<sha256 of first pack>,<sha256 of rebuild>`'
+  evidence:
+    does: exports the reproducibility evidence folder for a normalised tar.gz pack, then verifies its SHA256SUMS
+      with `sha256sum -c` inside it
+    args:
+      tree: as pack
+      mtree: as pack
+      policy: as pack
+      source_date_epoch: as pack
+    result: 'line `verified: OK/TOTAL` (lines of SHA256SUMS that verify), then one line `file: <name>` per file in the
+      folder'
+  pack_flag:
+    does: packs with one extra command-line flag
+    args:
+      tree: as pack
+      mtree: as pack
+      flag: the flag, e.g. --no-sort
+    result: stdout+stderr; the exit code is the product's
+  run_tests:
+    does: builds and runs ctest in a fresh build dir
+    args: {}
+    result: the ctest output

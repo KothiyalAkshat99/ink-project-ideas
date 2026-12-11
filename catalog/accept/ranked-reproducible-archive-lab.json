@@ -2,150 +2,93 @@
   "version": 1,
   "id": "ranked-reproducible-archive-lab",
   "collection": "shortlist",
-  "title": "Reproducible archive lab",
+  "title": "archdiff: reproducible release archives and archive diff",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is packaging engineer. I need to generate repeated archives for one release, locate a byte-level difference, and verify the corrected build can be reproduced.",
-  "persona": "Packaging engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I ship gateway firmware as tar.gz, SWUpdate .swu and zip archives, and two CI builds of the same tag do not match. I am writing a small C tool that packs our release trees reproducibly, tells me exactly which member, field or byte differs (or that only the container does), and exports evidence for a customer audit.",
+  "persona": "Release engineer for embedded Linux gateways who must prove firmware archives rebuild bit for bit and writes C for the device",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Make the commands and logs deterministic and exercise them with local sample files."
+    "language": "C",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build && cmake --build build -j",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake C17 project and an executable that prints the project name, plus a ctest smoke test.",
+    "dependencies": {
+      "1": [
+        "miniz 3.0.2 (third_party/miniz",
+        "setup tree)"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Create a baseline archive",
+      "theme": "Build a tar",
       "kind": "add",
-      "intent": "Create a baseline archive. Exercise the workflow with this concrete starting case: Three directories and a symbolic link.",
-      "fixtures": "Three directories and a symbolic link.",
-      "check": "Extraction matches file tree."
+      "intent": "Pack CI build 7781 (content tree plus its mtree with owners, modes, times and symlinks) into a tar.gz that tar -x turns back into the same tree.",
+      "fixtures": "release/build-7781/; release/README_kasia.txt",
+      "check": "The archive's listing matches the mtree for all 29 entries, including symlinks, a name with a space and an empty file; GNU tar lists it."
     },
     {
-      "theme": "Control entry ordering",
+      "theme": "Entry order",
       "kind": "add",
-      "intent": "Control entry ordering. Exercise the workflow with this concrete starting case: Same tree built in reversed order.",
-      "fixtures": "Same tree built in reversed order.",
-      "check": "Canonical entry sequence matches.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Create a baseline archive.",
-          "check": "Earlier sample: Three directories and a symbolic link. Expected: Extraction matches file tree."
-        }
-      ]
+      "intent": "The same build with mtree entries in another order must give a byte-identical archive; sort canonically.",
+      "fixtures": "release/build-7781/rootfs.rerun.mtree",
+      "check": "The rerun mtree and a hidden mtree without /set lines give the same bytes; entries are in byte order."
     },
     {
-      "theme": "Normalize timestamps",
+      "theme": "Timestamps and owners",
       "kind": "add",
-      "intent": "Normalize timestamps. Exercise the workflow with this concrete starting case: Two builds with different generation dates.",
-      "fixtures": "Two builds with different generation dates.",
-      "check": "Declared metadata only is normalized.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Control entry ordering.",
-          "check": "Earlier sample: Same tree built in reversed order. Expected: Canonical entry sequence matches."
-        }
-      ]
+      "intent": "Clamp times to SOURCE_DATE_EPOCH and set owners as normalise.conf says, nothing else, so builds 7781 and 7782 give one archive.",
+      "fixtures": "release/build-7782/; release/normalise.conf",
+      "check": "Both builds converge byte for byte; the older vendor file keeps its time; var/lib/gateway keeps gw."
     },
     {
-      "theme": "Preserve required modes",
-      "kind": "add",
-      "intent": "Preserve required modes. Exercise the workflow with this concrete starting case: Executable and ordinary sample files.",
-      "fixtures": "Executable and ordinary sample files.",
-      "check": "Required bits survive unpacking.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Normalize timestamps.",
-          "check": "Earlier sample: Two builds with different generation dates. Expected: Declared metadata only is normalized."
-        }
-      ]
+      "theme": "Modes",
+      "kind": "reliability",
+      "intent": "Executables stay executable, setuid never gets into a release, anything else odd is reported without false alarms.",
+      "fixtures": "release/build-7790/",
+      "check": "Exactly the four odd entries of build 7790; setuid refused; hidden setgid and script cases caught; the clean build is quiet."
     },
     {
-      "theme": "Classify byte offsets",
+      "theme": "Diff two archives",
       "kind": "add",
-      "intent": "Classify byte offsets. Exercise the workflow with this concrete starting case: One archive with changed file content.",
-      "fixtures": "One archive with changed file content.",
-      "check": "Diff names affected member and offset.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Preserve required modes.",
-          "check": "Earlier sample: Executable and ordinary sample files. Expected: Required bits survive unpacking."
-        }
-      ]
+      "intent": "Say which members differ between the CI tarballs of 7781 and 7782 and how (content with first byte, or metadata, missing, extra).",
+      "fixtures": "release/ci/",
+      "check": "Six member rows with offsets 1702 and 65; order and gzip header only as container differences."
     },
     {
-      "theme": "Compare compressor settings",
+      "theme": "Compression vs payload",
       "kind": "add",
-      "intent": "Compare compressor settings. Exercise the workflow with this concrete starting case: Two deterministic compression levels.",
-      "fixtures": "Two deterministic compression levels.",
-      "check": "Payload identity is distinguishable from archive bytes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Classify byte offsets.",
-          "check": "Earlier sample: One archive with changed file content. Expected: Diff names affected member and offset."
-        }
-      ]
+      "intent": "When two tarballs differ only in gzip level or header, say the payload is identical and name the container difference.",
+      "fixtures": "release/ci/pairs/",
+      "check": "Level, header and hidden OS-byte pairs are container-only; a one-second member mtime is still a member difference."
     },
     {
-      "theme": "Handle cross-format metadata",
+      "theme": "cpio for .swu",
       "kind": "support",
-      "intent": "Handle cross-format metadata. Exercise the workflow with this concrete starting case: Equivalent tar and zip samples.",
-      "fixtures": "Equivalent tar and zip samples.",
-      "check": "Unsupported fields are reported.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare compressor settings.",
-          "check": "Earlier sample: Two deterministic compression levels. Expected: Payload identity is distinguishable from archive bytes."
-        }
-      ]
+      "intent": "Read, diff and write SWUpdate .swu bundles (cpio newc) with the same rules, sw-description first.",
+      "fixtures": "release/swu/",
+      "check": "The flipped byte in rootfs.ext4.gz at 20481 and the sw-description change are found; inode and device numbers are container-only; packed .swu starts with sw-description."
     },
     {
-      "theme": "Rebuild from declared recipe",
-      "kind": "add",
-      "intent": "Rebuild from declared recipe. Exercise the workflow with this concrete starting case: Pinned enumeration and timestamps.",
-      "fixtures": "Pinned enumeration and timestamps.",
-      "check": "Repeated runs produce equal bytes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle cross-format metadata.",
-          "check": "Earlier sample: Equivalent tar and zip samples. Expected: Unsupported fields are reported."
-        }
-      ]
+      "theme": "Zip and cross-format",
+      "kind": "support",
+      "intent": "Compare the Windows service-tool zip with the tar of the same build, report only real differences and what zip cannot hold; write zip too.",
+      "fixtures": "release/service-tool/",
+      "check": "Four member rows (CRLF file, two links stored as files, an entry without Unix mode) and no DOS-time false alarms; zip packs reproducibly."
     },
     {
-      "theme": "Audit a large package",
-      "kind": "add",
-      "intent": "Audit a large package. Exercise the workflow with this concrete starting case: A seeded fixture with an extra archive member.",
-      "fixtures": "A seeded fixture with an extra archive member.",
-      "check": "Only the extra member is reported.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Rebuild from declared recipe.",
-          "check": "Earlier sample: Pinned enumeration and timestamps. Expected: Repeated runs produce equal bytes."
-        }
-      ]
+      "theme": "Recipe and big bundle",
+      "kind": "optimise",
+      "intent": "Rebuild from a recipe written with each pack, and diff the two rootfs bundles in seconds within the gateway's memory.",
+      "fixtures": "release/bundles/",
+      "check": "Rebuild gives the same bytes; the bundle diff finds only the extra plugin in 6 s or less and 128 MB."
     },
     {
-      "theme": "Export reproducibility evidence",
-      "kind": "add",
-      "intent": "Export reproducibility evidence. Exercise the workflow with this concrete starting case: Review containing changed compression and permissions.",
-      "fixtures": "Review containing changed compression and permissions.",
-      "check": "Independent run recreates both outcomes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Audit a large package.",
-          "check": "Earlier sample: A seeded fixture with an extra archive member. Expected: Only the extra member is reported."
-        }
-      ]
+      "theme": "Evidence for the customer",
+      "kind": "support",
+      "intent": "Export recipe, SHA256SUMS and diff report into one evidence folder, remove the old --no-sort switch, and write the README.",
+      "fixtures": "none new",
+      "check": "SHA256SUMS verifies and the recipe is present; --no-sort is rejected; packing is unchanged."
     }
   ]
 }

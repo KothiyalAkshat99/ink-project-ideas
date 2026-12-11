@@ -2,150 +2,102 @@
   "version": 1,
   "id": "ranked-community-monitoring-coverage",
   "collection": "shortlist",
-  "title": "Community monitoring coverage",
+  "title": "rivercover: volunteer river-monitoring coverage and release",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is citizen monitoring coordinator. I need to coordinate community monitors, check how gaps affect overall conclusions, and review the audit trail for the released dataset.",
-  "persona": "Citizen monitoring coordinator who can test new behavior with saved examples and report what actually happened.",
+  "about": "Eighty volunteers sample our rivers with phosphate checkers and submit through Epicollect5. I am writing a Python tool that checks every sample against the plan, windows, calibration log and consent register, measures coverage per reach, and builds the partnership's quarterly release with an audit of every exclusion.",
+  "persona": "Data and evidence officer at a rivers trust who writes Python and publishes the volunteers' water-quality data",
   "stack": {
     "language": "Python",
     "marker": "pyproject.toml",
     "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "test": "python3 -m pytest -q",
+    "starter": "Start with a Python package with a command-line entry point that prints the project name, and a pytest smoke test.",
+    "dependencies": {
+      "1": [
+        "pytest==8.3.3"
+      ],
+      "4": [
+        "openpyxl==3.1.5"
+      ],
+      "6": [
+        "shapely==2.0.6",
+        "numpy==2.1.3"
+      ],
+      "10": [
+        "matplotlib==3.9.2"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load approved observation windows",
+      "theme": "Plan",
+      "kind": "add",
+      "intent": "From the sites and windows files, list per reach which sites should be sampled in each fortnightly window of the quarter.",
+      "fixtures": "monitoring/plan/sites.csv; monitoring/plan/windows_2026Q1.csv; monitoring/plan/reaches.geojson; monitoring/README_programme.txt",
+      "check": "All 72 reach-windows right; monthly sites only in odd windows; retired and proposed sites out; a reach id with a trailing space still works."
+    },
+    {
+      "theme": "Submissions",
+      "kind": "add",
+      "intent": "Attach the April Epicollect download to the plan; samples outside their window do not count but are listed with the reason.",
+      "fixtures": "monitoring/epicollect/form-1__river-sample_2026-04-01.csv",
+      "check": "Every one of 201 decisions right across mixed date formats and typed site codes; a late-entered sample still counts."
+    },
+    {
+      "theme": "Coverage gaps",
+      "kind": "add",
+      "intent": "Coverage per reach and window, two volunteers at one site counting once, and the reach-windows nobody sampled with who was assigned.",
+      "fixtures": "monitoring/plan/assignments.csv",
+      "check": "Coverage table right; exactly six reach-windows have no sample."
+    },
+    {
+      "theme": "Calibration",
+      "kind": "add",
+      "intent": "A sample counts only if the checker had an in-spec CAL Check on the day or in the 30 days before, from the logbook spreadsheet.",
+      "fixtures": "monitoring/logbook/calibration_log.xlsx",
+      "check": "Ten samples excluded for calibration; day 30 counts and day 31 does not; typed serials and text dates handled."
+    },
+    {
+      "theme": "Consent",
+      "kind": "add",
+      "intent": "Publish names only for volunteers who returned a form saying Yes; everyone else appears as their code, matched on login email.",
+      "fixtures": "monitoring/consent_register.csv",
+      "check": "Published names follow the register; none of the 22 withheld names appears."
+    },
+    {
+      "theme": "Wrong place",
+      "kind": "add",
+      "intent": "Flag points far from their site or next to another reach, and keep them.",
+      "fixtures": "monitoring/plan/reaches.geojson",
+      "check": "Thirteen samples flagged correctly (far, wrong reach, swapped coordinates, no fix) and none dropped."
+    },
+    {
+      "theme": "Schedule changes",
       "kind": "support",
-      "intent": "Load approved observation windows. Exercise the workflow with this concrete starting case: Three zones with different times.",
-      "fixtures": "Three zones with different times.",
-      "check": "Planned coverage map matches source."
+      "intent": "The plan changed from W04 after the floods; report coverage per reach under both plans.",
+      "fixtures": "monitoring/plan/plan_changes_2026-02-16.csv; monitoring/plan/closures_note.txt",
+      "check": "Planned, covered and percent per reach under both plans match."
     },
     {
-      "theme": "Attach actual observations",
-      "kind": "add",
-      "intent": "Attach actual observations. Exercise the workflow with this concrete starting case: Two valid and one off-window report.",
-      "fixtures": "Two valid and one off-window report.",
-      "check": "Only eligible observations count.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load approved observation windows.",
-          "check": "Earlier sample: Three zones with different times. Expected: Planned coverage map matches source."
-        }
-      ]
+      "theme": "Edited submissions",
+      "kind": "reliability",
+      "intent": "Combine the monthly downloads keeping the current version of each entry, dropping deleted ones and merging offline resends, never double counting.",
+      "fixtures": "monitoring/epicollect/monthly/",
+      "check": "204 entries resolve to 181 counted with 3 deleted and 5 duplicates, whatever the file order."
     },
     {
-      "theme": "Compare volunteers' coverage gaps",
-      "kind": "add",
-      "intent": "Compare volunteers' coverage gaps. Exercise the workflow with this concrete starting case: Two overlapping observations and one missing area.",
-      "fixtures": "Two overlapping observations and one missing area.",
-      "check": "Overlap is counted once.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Attach actual observations.",
-          "check": "Earlier sample: Two valid and one off-window report. Expected: Only eligible observations count."
-        }
-      ]
+      "theme": "Three years",
+      "kind": "optimise",
+      "intent": "Per-month totals for the partnership's three-year archive in seconds, the same every run.",
+      "fixtures": "monitoring/archive/",
+      "check": "36 monthly rows match; runs in 10 s or less; identical output twice."
     },
     {
-      "theme": "Separate consent states",
-      "kind": "add",
-      "intent": "Separate consent states. Exercise the workflow with this concrete starting case: Synthetic authorized and withheld notes.",
-      "fixtures": "Synthetic authorized and withheld notes.",
-      "check": "Released view uses authorized records.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare volunteers' coverage gaps.",
-          "check": "Earlier sample: Two overlapping observations and one missing area. Expected: Overlap is counted once."
-        }
-      ]
-    },
-    {
-      "theme": "Add calibration metadata",
-      "kind": "add",
-      "intent": "Add calibration metadata. Exercise the workflow with this concrete starting case: One observation lacks a valid instrument check.",
-      "fixtures": "One observation lacks a valid instrument check.",
-      "check": "Eligibility status explains exclusion.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Separate consent states.",
-          "check": "Earlier sample: Synthetic authorized and withheld notes. Expected: Released view uses authorized records."
-        }
-      ]
-    },
-    {
-      "theme": "Review geography mismatches",
-      "kind": "add",
-      "intent": "Review geography mismatches. Exercise the workflow with this concrete starting case: A point outside its assigned area.",
-      "fixtures": "A point outside its assigned area.",
-      "check": "Observation remains visible for correction.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Add calibration metadata.",
-          "check": "Earlier sample: One observation lacks a valid instrument check. Expected: Eligibility status explains exclusion."
-        }
-      ]
-    },
-    {
-      "theme": "Compare alternate area schedules",
-      "kind": "add",
-      "intent": "Compare alternate area schedules. Exercise the workflow with this concrete starting case: Two planning versions and weather disruptions.",
-      "fixtures": "Two planning versions and weather disruptions.",
-      "check": "Coverage changes link to affected region.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review geography mismatches.",
-          "check": "Earlier sample: A point outside its assigned area. Expected: Observation remains visible for correction."
-        }
-      ]
-    },
-    {
-      "theme": "Resolve repeated submissions",
-      "kind": "add",
-      "intent": "Resolve repeated submissions. Exercise the workflow with this concrete starting case: Two versions of one visit.",
-      "fixtures": "Two versions of one visit.",
-      "check": "Approved record appears once.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare alternate area schedules.",
-          "check": "Earlier sample: Two planning versions and weather disruptions. Expected: Coverage changes link to affected region."
-        }
-      ]
-    },
-    {
-      "theme": "Aggregate a month",
-      "kind": "add",
-      "intent": "Aggregate a month. Exercise the workflow with this concrete starting case: Fixed seeded check-ins.",
-      "fixtures": "Fixed seeded check-ins.",
-      "check": "Totals match direct enumeration.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Resolve repeated submissions.",
-          "check": "Earlier sample: Two versions of one visit. Expected: Approved record appears once."
-        }
-      ]
-    },
-    {
-      "theme": "Export review evidence",
-      "kind": "add",
-      "intent": "Export review evidence. Exercise the workflow with this concrete starting case: Published subset and gap report.",
-      "fixtures": "Published subset and gap report.",
-      "check": "Area counts and time windows reconcile.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Aggregate a month.",
-          "check": "Earlier sample: Fixed seeded check-ins. Expected: Totals match direct enumeration."
-        }
-      ]
+      "theme": "Release pack",
+      "kind": "support",
+      "intent": "Build the quarterly release (records in the partnership template, exclusion audit, gap report, coverage chart) and a README for the successor.",
+      "fixtures": "monitoring/partnership_release_template.csv",
+      "check": "Records, exclusions and gaps match; README and a PNG chart are in the folder."
     }
   ]
 }
