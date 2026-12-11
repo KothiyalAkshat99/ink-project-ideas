@@ -2,148 +2,280 @@
   "version": 1,
   "id": "ranked-modular-digital-twin-reconciliation",
   "collection": "shortlist",
-  "title": "Modular digital twin reconciliation",
+  "title": "linetwin - calibrating a learning-factory line model against its station event logs",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is simulation calibration engineer. I need to reconcile a teaching factory model with sample observations, adjust one component, and inspect which deviations are left unexplained.",
-  "persona": "Simulation calibration engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I run the learning factory at a university of applied sciences: a six-station CP Lab line whose PLCs log every carrier event through our OPC UA logger. I want my own C# command-line tool that rebuilds each part's path from the logs and the MES orders, simulates the same orders through a line model I describe in JSON, shows per station where the model and the real line disagree, aligns the PLC clocks, fits the stations from a week of logs, predicts a held-out day, and keeps model revisions reproducible, so the students' digital-twin exercise rests on numbers I can explain.",
+  "persona": "Lab engineer running a university learning factory (a six-station CP Lab line with an MES); writes the lab's C# OPC UA logger and tooling",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C# 12 / .NET 8 (xUnit); CsvHelper from s1, MathNet.Numerics from s6",
+    "marker": "LineTwin.sln",
+    "build": "dotnet build -c Release --nologo",
+    "test": "dotnet test --nologo",
+    "starter": "Empty project folder with Jonas's logs/, mes/ and (from s2) line/ folders and a local NuGet folder (packages/) holding CsvHelper, xunit and the test SDK; the model creates LineTwin.sln with a console app, a core library and an xUnit test project; MathNet.Numerics is added to the local folder before s6. No network.",
+    "dependencies": {
+      "1": [
+        "CsvHelper 33.0.1",
+        "xunit 2.9.2",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "6": [
+        "MathNet.Numerics 5.0.0"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load a toy two-stage machine",
+      "theme": "Read the logs",
+      "kind": "add",
+      "intent": "Read yesterday's station event log (OPC UA logger CSV, PLC local time, semicolons) and the MES order export (Windows-1252, German headers and dates), and rebuild each part's path through the six stations with its times and flow time; grey covers pass the drilling station without being drilled.",
+      "fixtures": "`logs/events_2026-10-14.csv`, `logs/README_logger.txt`, `mes/orders_2026-10-14.csv`",
+      "check": "Part 261014-0058 ends at ST60 at 08:45:43 with its press times and a 163.6 s flow; 392 parts on 30 orders, 20 NOK; the cp1252 MES file reads; on request order 40003 shows 2 NOK and ST20 shows 290 drilled vs 102 passed through.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the MES dates come out in the wrong month (14.10 read as 10/14)",
+          "check": "German date parsing"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "per order, parts out and NOK at the camera",
+          "check": "order summary"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "per station, processed versus passed through",
+          "check": "pass-through"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README for the logger columns",
+          "check": "docs"
+        }
+      ]
+    },
+    {
+      "theme": "Simulate the line",
+      "kind": "add",
+      "intent": "Simulate the same MES orders through his line JSON with fixed cycle times (one carrier per station, FIFO, blocking after service when the conveyor segment is full, 4.0 s transport, parts released at the MES release time); parts in must equal parts out plus parts still in the line or waiting in the magazine; same input, same output.",
+      "fixtures": "`line/cp-lab-line.json`",
+      "check": "392 parts out; last part leaves at 11:01:53.5; mean flow 224.112 s; identical runs; on request the 10:36:40 snapshot 340 released / 327 out / 11 in the line / 2 waiting, press 38.1 % busy, magazine wait 94.5 s.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the model lets a finished part move on while the next segment is full",
+          "check": "blocking"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a snapshot at a given time that adds up",
+          "check": "conservation"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "utilisation over the 08:00-12:00 run and mean waits per station",
+          "check": "station table"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why the magazine queue is so long when an order of 20 arrives; explanation only",
+          "check": "queueing"
+        }
+      ]
+    },
+    {
+      "theme": "Real line against the model",
+      "kind": "add",
+      "intent": "Put the simulated day and the real log side by side per station (utilisation over the run, mean processing, mean waiting) and name the station where the model is most wrong (largest utilisation difference).",
+      "fixtures": "no new files",
+      "check": "The press (ST40) named, real 46.1 % against 38.1 %; real press mean 16.95 s; real drilling mean 10.99 s over the 290 drilled parts only; on request real vs model flow 307.2 s vs 224.1 s and a residual CSV.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback C))",
+          "intent": "the drilling mean includes the grey covers that were never drilled",
+          "check": "pass-through"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "mean flow time real versus model",
+          "check": "flow"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "is utilisation or waiting the better measure for the students; explanation only",
+          "check": "measures"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "residual table as CSV for the lab report",
+          "check": "CSV"
+        }
+      ]
+    },
+    {
+      "theme": "PLC clocks",
       "kind": "support",
-      "intent": "Load a toy two-stage machine. Exercise the workflow with this concrete starting case: Fixed transition times and sensor samples.",
-      "fixtures": "Fixed transition times and sensor samples.",
-      "check": "Events and timeline align."
-    },
-    {
-      "theme": "Simulate an original baseline",
-      "kind": "add",
-      "intent": "Simulate an original baseline. Exercise the workflow with this concrete starting case: Known input demand and throughput.",
-      "fixtures": "Known input demand and throughput.",
-      "check": "Material counts are conserved.",
+      "intent": "On 20 October the press PLC clock was ahead by a few seconds and the camera PLC drifts; estimate each clock's offset (and the camera's drift) from the transport times between stations and align the events before comparing; the 14 October log must stay as it is.",
+      "fixtures": "`logs/s4/events_2026-10-20.csv`, `logs/s4/note_clocks.txt`, `mes/orders_2026-10-20.csv`",
+      "check": "Press offset 5.3 s (+-0.15); camera 40 ppm (+-12) or 0.86 s at noon; aligned press wait 25.2 s and utilisation 40.2 %; the 14 October log gets no press correction; on request 348 rows arriving before leaving.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load a toy two-stage machine.",
-          "check": "Earlier sample: Fixed transition times and sensor samples. Expected: Events and timeline align."
+          "when": "turn 2 (B?)",
+          "intent": "after alignment the camera shows negative transport times in the morning",
+          "check": "drift vs offset"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why transport times and not the MES timestamps; explanation only",
+          "check": "method"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "count the rows where a part arrives before it left the previous station",
+          "check": "violations"
         }
       ]
     },
     {
-      "theme": "Compare synthetic measurements",
+      "theme": "Change one station",
       "kind": "add",
-      "intent": "Compare synthetic measurements. Exercise the workflow with this concrete starting case: One known capacity mismatch.",
-      "fixtures": "One known capacity mismatch.",
-      "check": "Residual report locates the stage.",
+      "intent": "Change only the drilling cycle time (10.0 to 12.5 s) without touching his line file, show which outputs move and which stay exactly the same, and prove it by comparing the two runs output by output.",
+      "fixtures": "no new files",
+      "check": "Buffer and output stations named unchanged; magazine wait moves to 104.0 s (blocking upstream); drilling 25.2 % busy; mean flow 226.3 s; the line file and the normal run unchanged; an override flag agrees.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Simulate an original baseline.",
-          "check": "Earlier sample: Known input demand and throughput. Expected: Material counts are conserved."
+          "when": "turn 2 (C?)",
+          "intent": "it says only downstream stations change, but the magazine moved",
+          "check": "blocking upstream"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why the magazine moves at all; explanation only",
+          "check": "explanation"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "the same change as a one-off override on simulate",
+          "check": "override"
         }
       ]
     },
     {
-      "theme": "Adjust a single component",
+      "theme": "Fit the stations",
       "kind": "add",
-      "intent": "Adjust a single component. Exercise the workflow with this concrete starting case: Known changed service duration.",
-      "fixtures": "Known changed service duration.",
-      "check": "Only dependent outputs change.",
+      "intent": "Fit each station's processing-time distribution from week 44's five logs (MathNet.Numerics is in the local package folder now), comparing normal and lognormal by log-likelihood, instead of his stopwatch guesses.",
+      "fixtures": "`logs/week44/events_2026-10-26.csv` ... `events_2026-10-30.csv`, `mes/week44/orders_2026-10-26.csv` ... `orders_2026-10-30.csv`",
+      "check": "Press mean 16.911 s, sd 3.364 s, lognormal; camera lognormal; drilling mean 11.010 s over drilled parts; on request a seeded simulation with the fits repeats exactly.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare synthetic measurements.",
-          "check": "Earlier sample: One known capacity mismatch. Expected: Residual report locates the stage."
+          "when": "turn 2 (B?)",
+          "intent": "the press sd is about 40 % too small (only the first day was read)",
+          "check": "all files"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "is the lognormal really better or just more flexible; explanation only",
+          "check": "likelihood"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "simulate with the fits and a seed",
+          "check": "seeded runs"
         }
       ]
     },
     {
-      "theme": "Align separate virtual clocks",
-      "kind": "add",
-      "intent": "Align separate virtual clocks. Exercise the workflow with this concrete starting case: Moderate known clock offsets.",
-      "fixtures": "Moderate known clock offsets.",
-      "check": "Comparable events match correctly.",
+      "theme": "The camera logger dropout",
+      "kind": "reliability",
+      "intent": "On 4 November the camera station's logger dropped out for about 40 minutes while parts kept flowing; report the gap, keep those camera times unknown instead of fitting to half-logged parts, and do not stop on parts with missing events.",
+      "fixtures": "`logs/s7/events_2026-11-04.csv`, `mes/orders_2026-11-04.csv`",
+      "check": "Gap 10:12 to 10:52 reported; camera fit from the 262 complete inspections (mean 7.477 s); part 261104-0254 still shown; week fits unchanged; on request 62 parts listed with missing camera events.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Adjust a single component.",
-          "check": "Earlier sample: Known changed service duration. Expected: Only dependent outputs change."
+          "when": "turn 2 (B?)",
+          "intent": "the camera fit has a 0 s inspection in it",
+          "check": "half-logged parts"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "list of parts with missing camera events",
+          "check": "gap list"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "the press fit of week 44 moved after the change",
+          "check": "regression"
         }
       ]
     },
     {
-      "theme": "Handle missing measurements",
+      "theme": "A held-out double shift",
+      "kind": "add",
+      "intent": "Fit on Monday to Wednesday of week 44 only, predict Thursday 12 November's double shift (06:00-14:00, 70 orders) from its MES export, compare with what the line really did, and say whether the bottleneck was predicted.",
+      "fixtures": "`logs/s8/events_2026-11-12.csv`, `logs/s8/README_thursday.txt`, `mes/orders_2026-11-12.csv`",
+      "check": "Press named bottleneck; actual mean flow 288.8 s; predicted about 295 s (+-15 %); 834 parts; parts released before 08:00 kept; on request press utilisation 48.7 % actual.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the 06:00-08:00 parts are missing (the tool assumed an 08:00 start)",
+          "check": "shift window"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "predicted versus actual press utilisation",
+          "check": "utilisation"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how many replications are enough for the comparison; explanation only",
+          "check": "replications"
+        }
+      ]
+    },
+    {
+      "theme": "Model revisions",
+      "kind": "refactor",
+      "intent": "Keep model revisions with where each parameter came from (data sheet, stopwatch, fit on which logs) and split the simulator into its own project; replaying the first revision must give exactly the October numbers.",
+      "fixtures": "no new files",
+      "check": "Revision 1 replays to mean flow 224.112 s and identical bytes twice; revisions list; on request provenance names the line file; plain simulation unchanged; tests pass after the split.",
+      "followups": [
+        {
+          "when": "turn 2 (O?)",
+          "intent": "after the split the fixed-time run is 0.5 s different (rounding moved)",
+          "check": "regression"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "provenance per parameter",
+          "check": "provenance"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what belongs in the simulator project and what in the CLI; explanation only",
+          "check": "layering"
+        }
+      ]
+    },
+    {
+      "theme": "The students' pack",
       "kind": "support",
-      "intent": "Handle missing measurements. Exercise the workflow with this concrete starting case: One dropped sensor span.",
-      "fixtures": "One dropped sensor span.",
-      "check": "Unknowns remain explicit.",
+      "intent": "Export the reconciliation report (Markdown and CSV) and a student exercise folder for next semester's digital-twin lab, and write the README for the other lab engineer.",
+      "fixtures": "no new files",
+      "check": "Report names the press and carries the same real press time as the comparison; exercise folder present on request; comparison unchanged; tests pass.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Align separate virtual clocks.",
-          "check": "Earlier sample: Moderate known clock offsets. Expected: Comparable events match correctly."
-        }
-      ]
-    },
-    {
-      "theme": "Compare alternative calibrations",
-      "kind": "add",
-      "intent": "Compare alternative calibrations. Exercise the workflow with this concrete starting case: Two fits with similar totals.",
-      "fixtures": "Two fits with similar totals.",
-      "check": "Residual profiles remain separately inspectable.",
-      "followups": [
+          "when": "turn 2 (B?)",
+          "intent": "the report rounds the press time differently from the CLI",
+          "check": "one number everywhere"
+        },
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle missing measurements.",
-          "check": "Earlier sample: One dropped sensor span. Expected: Unknowns remain explicit."
-        }
-      ]
-    },
-    {
-      "theme": "Test held-out conditions",
-      "kind": "add",
-      "intent": "Test held-out conditions. Exercise the workflow with this concrete starting case: A larger fabricated input count.",
-      "fixtures": "A larger fabricated input count.",
-      "check": "Model reproduces expected limits.",
-      "followups": [
+          "when": "turn 3 (add)",
+          "intent": "exercise folder without the answers",
+          "check": "exercise"
+        },
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare alternative calibrations.",
-          "check": "Earlier sample: Two fits with similar totals. Expected: Residual profiles remain separately inspectable."
-        }
-      ]
-    },
-    {
-      "theme": "Persist a revised component model",
-      "kind": "add",
-      "intent": "Persist a revised component model. Exercise the workflow with this concrete starting case: Two revisions and provenance.",
-      "fixtures": "Two revisions and provenance.",
-      "check": "Earlier scenario still reproduces baseline.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Test held-out conditions.",
-          "check": "Earlier sample: A larger fabricated input count. Expected: Model reproduces expected limits."
-        }
-      ]
-    },
-    {
-      "theme": "Export reconciliation evidence",
-      "kind": "add",
-      "intent": "Export reconciliation evidence. Exercise the workflow with this concrete starting case: Approved correction and unresolved deviations.",
-      "fixtures": "Approved correction and unresolved deviations.",
-      "check": "Independent replay matches residuals.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Persist a revised component model.",
-          "check": "Earlier sample: Two revisions and provenance. Expected: Earlier scenario still reproduces baseline."
+          "when": "turn 4 (wrap)",
+          "intent": "README for the other lab engineer",
+          "check": "docs"
         }
       ]
     }

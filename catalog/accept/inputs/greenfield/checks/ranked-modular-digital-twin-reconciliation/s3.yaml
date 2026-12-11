@@ -1,0 +1,51 @@
+# linetwin s3 -- Real vs model (add). Truth: truth/linetwin.json (s3). "Most wrong" = largest utilisation difference
+# over the 08:00-12:00 run (stated in the ask).
+session: 3
+rules:
+  R_flow_compare: 'Turn 3: mean flow time real versus model for the whole day.'
+  R_csv_out: 'Turn 5: the residual table as CSV for the lab report.'
+specs:
+- id: s3.worst_station
+  severity: unmissable
+  action: {name: compare_day, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected: {compare: regex, value: '(?i)(worst|most wrong|largest|biggest)[^\n]*(ST40|Presse)|(ST40|Presse)[^\n]*(worst|most wrong|largest|biggest)'}
+  how_they_know: the press is the obvious misfit (real 46 % busy, model 38 %) and the tool names another station
+- id: s3.press_real_util
+  severity: unmissable
+  action: {name: compare_day, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected:
+    any_of:
+    - {compare: numeric, truth: truth/linetwin.json, key: s3.residuals.ST40.util_real, tol: 0.002}
+    - {compare: numeric, value: 46.1, tol: 0.2}
+  how_they_know: the press was really busy about 46 % of the run (sum of START-END in the log) and the tool shows another figure
+- id: s3.press_real_proc
+  action: {name: compare_day, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s3.residuals.ST40.proc_real, tol: 0.01}
+  how_they_know: the real mean press time (16.95 s) is not what the log says
+- id: s3.drill_real_proc
+  action: {name: compare_day, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s3.residuals.ST20.proc_real, tol: 0.01}
+  how_they_know: the drilling mean includes the grey covers that were never drilled (it should be 10.99 s over 290 parts)
+- id: s3.flow
+  rule_id: R_flow_compare
+  action: {name: compare_day, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected:
+  - {compare: numeric, truth: truth/linetwin.json, key: s3.flow_real_s, tol: 0.05}
+  - {compare: numeric, truth: truth/linetwin.json, key: s3.flow_model_s, tol: 0.05}
+  how_they_know: real mean flow 307.2 s against the model's 224.1 s is not shown
+- id: s3.csv
+  rule_id: R_csv_out
+  action: {name: compare_day, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected: {compare: file-exists, value: '*.csv', nonempty: true}
+  how_they_know: there is no CSV of the residuals to paste into the lab report
+- id: s3.sim_regression
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: contains, value: '11:01:53'}
+  how_they_know: the plain simulation changed while the comparison was added

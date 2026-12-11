@@ -1,0 +1,54 @@
+# linetwin s2 -- Simulate the line (add). Truth: truth/linetwin.json (s2). Deterministic: fixed cycle times, FIFO,
+# blocking after service, 4.0 s transport, parts released at the MES release time (rules stated in the turn-1 ask).
+session: 2
+rules:
+  R_snapshot: 'Turn 3: a snapshot at a given clock time: released, out, in the line, still waiting in the magazine (must add up).'
+  R_station_table: 'Turn 4: per-station utilisation over the 08:00-12:00 run and mean waiting time.'
+specs:
+- id: s2.parts_out
+  severity: unmissable
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s2.sim_metrics.line.parts_out}
+  how_they_know: all 392 released parts should come out of the model; the count differs
+- id: s2.last_out
+  severity: unmissable
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: contains, value: '11:01:53'}
+  how_they_know: by hand the last part leaves the model at 11:01:53.5; the tool shows another time
+- id: s2.mean_flow
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s2.sim_metrics.line.mean_flow_s, tol: 0.05}
+  how_they_know: the mean flow time is not the 224.1 s his spreadsheet run of the same rules gives
+- id: s2.deterministic
+  severity: unmissable
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs of the fixed-time model give different numbers
+- id: s2.snapshot_conserved
+  rule_id: R_snapshot
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}', at: '10:36:40'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected:
+  - {compare: numeric, truth: truth/linetwin.json, key: s2.snapshots.10:36:40.released}
+  - {compare: numeric, truth: truth/linetwin.json, key: s2.snapshots.10:36:40.out}
+  - {compare: numeric, truth: truth/linetwin.json, key: s2.snapshots.10:36:40.wip_in_line}
+  how_they_know: at 10:36:40 the model should show 340 released, 327 out, 11 in the line and 2 waiting; the numbers do not add up
+- id: s2.press_util
+  rule_id: R_station_table
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected:
+    any_of:
+    - {compare: numeric, truth: truth/linetwin.json, key: s2.sim_metrics.stations.ST40.utilisation, tol: 0.002}
+    - {compare: numeric, value: 38.1, tol: 0.2}
+  how_they_know: the press is busy 392 x 14 s = 1.52 h of the 4 h run (38 %); the table says otherwise
+- id: s2.mag_wait
+  rule_id: R_station_table
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s2.sim_metrics.stations.ST10.mean_wait_s, tol: 0.05}
+  how_they_know: the magazine wait (parts queue there when an order of 20 is released at once) is not the 94.5 s he expects

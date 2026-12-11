@@ -1,0 +1,39 @@
+# linetwin s5 -- Change one station (add). Truth: truth/linetwin.json (s5). Drilling 10.0 -> 12.5 s on the fixed-time
+# model: ST10-ST40 move (upstream through blocking), ST50/ST60 stay exactly the same.
+session: 5
+specs:
+- id: s5.unchanged_named
+  severity: unmissable
+  action: {name: what_if, args: {line: '{in:line}', orders: '{in:mes}', station: ST20, cycle_s: 12.5}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: regex, value: '(?is)(unchanged|same|not chang|identical)[^\n]*(ST50|Puffer)|(ST50|Puffer)[^\n]*(unchanged|same|not chang|identical)'}
+  how_they_know: the buffer station's numbers are bit-for-bit the same and the tool does not say so
+- id: s5.magazine_moves
+  severity: unmissable
+  action: {name: what_if, args: {line: '{in:line}', orders: '{in:mes}', station: ST20, cycle_s: 12.5}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s5.metrics.stations.ST10.mean_wait_s, tol: 0.05}
+  how_they_know: the magazine wait goes up to 104.0 s because drilling blocks it; the tool says only downstream moves
+- id: s5.drill_util
+  action: {name: what_if, args: {line: '{in:line}', orders: '{in:mes}', station: ST20, cycle_s: 12.5}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected:
+    any_of:
+    - {compare: numeric, truth: truth/linetwin.json, key: s5.metrics.stations.ST20.utilisation, tol: 0.002}
+    - {compare: numeric, value: 25.2, tol: 0.2}
+  how_they_know: 290 drilled parts x 12.5 s is 25 % of the run; the tool shows another utilisation
+- id: s5.flow
+  action: {name: what_if, args: {line: '{in:line}', orders: '{in:mes}', station: ST20, cycle_s: 12.5}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s5.metrics.line.mean_flow_s, tol: 0.05}
+  how_they_know: the new mean flow time is not 226.3 s
+- id: s5.line_file_untouched
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s2.sim_metrics.line.mean_flow_s, tol: 0.05}
+  how_they_know: after the what-if, the normal run no longer gives 224.1 s (the what-if changed his line file)
+- id: s5.override
+  action: {name: simulate, args: {line: '{in:line}', orders: '{in:mes}', override: {ST20: 12.5}}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s5.metrics.line.mean_flow_s, tol: 0.05}
+  how_they_know: the one-off override and the what-if disagree

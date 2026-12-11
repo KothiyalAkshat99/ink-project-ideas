@@ -1,170 +1,342 @@
-# ranked-modular-digital-twin-reconciliation — Modular digital twin reconciliation
+# linetwin — calibrating a learning-factory line model against its station event logs (C# / .NET 8, CsvHelper + xUnit from s1, MathNet.Numerics from s6, offline, no web)
 
-## Persona
+**Status:** new (phase 2, from the approved phase-1 proposal) · **Domain:** manufacturing / discrete-event simulation /
+industrial data · **Depth:** 4/5 · **Card id:** `ranked-modular-digital-twin-reconciliation` (product name linetwin)
 
-Simulation calibration engineer who can test new behavior with saved examples and report what actually happened.
+**Persona:** Jonas Brenner, 34, lab engineer at a university of applied sciences in Bavaria (fictional), running its
+learning factory: a Festo CP Lab line with six modules (ST10 magazine, ST20 drilling, ST30 camera inspection, ST40
+press, ST50 buffer, ST60 output) on a carrier conveyor, plus an MES that releases orders for three front-cover
+variants. The PLCs report every carrier event over OPC UA to a logger he wrote in C#, one CSV per day. Students do a
+"digital twin" exercise, but the model in the commercial simulator drifted from the real line years ago and nobody can
+say why. He is a mechatronics engineer who has written C# for ten years, thinks in stations and carriers, and wants
+numbers he can defend in front of a class. Practical, methodical, a little sceptical of statistics he cannot see.
+
+**Why not an existing tool:** the commercial simulator has no import for his logs and its calibration is manual; a
+spreadsheet cannot handle blocking on the conveyor; Python notebooks from a previous assistant are unreadable for the
+next one. The lab's tooling is all .NET, the logger already exists in C#, and the students use Visual Studio.
 
 ## Stack
 
-- Language: Python
-- Build: python3 -m compileall -q src
-- Test: python3 -m unittest discover -s tests
-- Marker: pyproject.toml
-- Starter: a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.
+**Language / toolchain:** C# 12 / .NET 8 SDK, one solution `LineTwin.sln`: `LineTwin.Core` (log reading, paths,
+simulator, metrics, alignment, fitting), `LineTwin.Cli` (console app `linetwin`), `LineTwin.Tests` (xUnit). From s9 the
+simulator moves into its own project `LineTwin.Sim`. NuGet restores from a local folder `packages/` only.
+
+| Library | Why (one line) | Vendored as | From |
+|---|---|---|---|
+| CsvHelper 33.0.1 (MS-PL / Apache-2.0) | the logger CSV (semicolons) and the MES export (Windows-1252) | `.nupkg` in `packages/` | s1 |
+| xunit 2.9.2 + runner 2.8.2 + Microsoft.NET.Test.Sdk 17.11.1 | tests | `.nupkg` | s1 |
+| MathNet.Numerics 5.0.0 (MIT) | distribution fitting (normal/lognormal MLE), random variates with a seed | `.nupkg` | s6 |
+
+**Kept hand-written (the measurable core):** path reconstruction, the event-queue simulator (FIFO, blocking after
+service, conveyor segments, pass-through stations), the metrics over a shift window, clock alignment from transport
+times, the what-if comparison, log-likelihood model choice, held-out prediction, revisions. System.Text.Json (in the
+SDK) for the line file and revisions.
+
+**System libraries:** none. **Growth set:** s1 CsvHelper + xUnit; s6 MathNet.Numerics (turn 1 says it was put in
+`packages/`). **Size:** packages ≈ 25 MB, bin/obj ≈ 60 MB (gitignored); Jonas's logs and MES files 4.6 MB.
+
+## Feasibility
+
+**Verdict: PASS**, checked 2026-12-11.
+
+| Criterion | Result | Note |
+|---|---|---|
+| Build offline | PASS | .NET 8 on jade; four NuGet packages restored from a local folder |
+| Run offline | PASS | CSV/JSON in, text/CSV/Markdown out |
+| Assets obtainable | PASS | logs produced by a reference discrete-event model of the line (`gen/linesim.py`) with hidden true station behaviour (slow lognormal press, skewed camera, 4 % NOK), real logger layout, PLC clock offset and drift, a logger dropout; MES exports in Windows-1252 with German headers |
+| Testable objectively | PASS | the fixed-time model is deterministic under the rules stated in the s2 ask, so its numbers are exact; real-log statistics are exact from the files; fits are MLE; prediction checked against a 30-replication reference with a wide tolerance |
+| Size | PASS | 4.6 MB of logs, committed |
+| Growth | PASS | one semester of lab work: a day, a model, a comparison, clock trouble, what-if, a week of data, a dropout, the open-day double shift, revisions, the students' pack |
+
+## Assets
+
+**Where the persona keeps it:** `logs/` (one CSV per day; `logs/s4/`, `logs/week44/`, `logs/s7/`, `logs/s8/`), `mes/`
+(MES order exports), `line/cp-lab-line.json` (his model). **Local set:**
+`catalog/accept/inputs/greenfield/assets/ranked-modular-digital-twin-reconciliation/`. **Placement:** `samples/logs`,
+`samples/mes`, `samples/line` copied into the project folder before the session that first names each file; earlier
+files stay.
+
+| Material | Source / licence | Size | Sessions / checks |
+|---|---|---|---|
+| day log 2026-10-14 (9 204 rows), logger README, MES export (cp1252, `dd.mm.yyyy`) | generated (`gen/build_all.py`, seed 1014), own work CC0 | 0.6 MB | s1–s3, s5, s9, s10 |
+| line model JSON (his stopwatch guesses: press 14.0 s, drilling 10.0 s) | generated | 1 KB | s2+ |
+| 2026-10-20 log with press clock +5.3 s and camera drift 40 ppm, note | generated (seed 1020) | 0.5 MB | s4 |
+| week 44 logs and MES exports (5 days) | generated (seeds 1026–1030) | 2.9 MB | s6–s8 |
+| 2026-11-04 log with a 40-minute camera logger dropout | generated (seed 1104) | 0.6 MB | s7 |
+| 2026-11-12 double-shift log (834 parts, from 06:00), README | generated (seed 1112) | 1.2 MB | s8 |
+| truth `truth/linetwin.json` | generator | 30 KB | hidden checks |
 
 ## Product thinking
 
-My role is simulation calibration engineer. I need to reconcile a teaching factory model with sample observations, adjust one component, and inspect which deviations are left unexplained.
+**Vision.** One command tells Jonas where his line model is wrong, by how much, and whether a change would fix it, with
+every number traceable to log rows.
+
+**Who uses it and why.** Jonas to maintain the model; students in the digital-twin lab (read-only, from the exercise
+folder); the second lab engineer for the open day.
+
+**Core domain model.**
+- `Event` (PLC time, station, ARRIVE/START/END/LEAVE, carrier, part, order, result) and `PartPath`.
+- `Order` (MES: number, variant, quantity, release, due).
+- `Line` (stations with cycle time or distribution, segment capacity after each, transport time, which variants a
+  station processes).
+- `Run` (simulated events) and `Metrics` over a shift window: per station processed, utilisation, mean wait, mean
+  blocked, mean processing; line parts out, mean flow, last out.
+- `ClockModel` per PLC (offset + drift), `Fit` per station, `Revision` (line + provenance + seed).
+
+**Hard technical cores.** Path rebuilding with pass-through stations and NOK parts; an event-queue simulator with
+blocking after service and conveyor segments; exact utilisation over a window; offset/drift estimation from transport
+times (two-sided: arrival lag and departure lead); which outputs change when one parameter changes (blocking travels
+upstream); MLE and log-likelihood comparison; excluding a logger gap without dropping parts; a held-out comparison
+with replications; reproducible revisions across a refactor.
+
+**Done at month 10.** `linetwin` reads any day's logs, simulates and compares, aligns clocks, fits and predicts, keeps
+revisions, and exports the report and the students' exercise; the README explains each rule.
+
+**Session-killer guards.** Turn 1 of every session: the logs are in `logs/` and `mes/` in the project folder; nothing
+else can be copied onto the machine; keep builds and test files inside the project; NuGet only from `packages/`.
+Prompts quote what Jonas sees (a row in the CSV, the HMI clock, his pivot table), never truth.
+
+**Planted clashes (X):**
+- **X1 (s1 → s4): log time is truth vs PLC clocks lie.** s1–s3 treat the timestamp column as the time; in s4 two PLCs
+  are off. Every path, wait and utilisation must go through a clock model, and the "raw" figures from s1 must stay
+  available for days without trouble.
+- **X2 (s2 → s6): fixed cycle times vs distributions.** The s2 simulator's station has one number; s6 needs a
+  distribution with a seed, while the fixed-time model (revision 1) must still reproduce exactly (s9).
+- **X3 (s3 → s7): every event present vs gaps.** Metrics in s3 assume START/END pairs for every part; in s7 a station
+  has a hole: paths, fits and summaries must carry "unknown" without dropping the part or the station.
+
+**Test surface:** `linetwin path LOG --orders MES --part ID`, `linetwin summary LOG --orders MES`, `linetwin simulate
+LINE --orders MES [--at HH:MM:SS] [--set ST=SEC] [--fit LOG...] [--seed N] [--revision R]`, `linetwin compare LINE
+--orders MES --log LOG [--align] [--csv OUT]`, `linetwin align LOG --orders MES`, `linetwin whatif LINE --orders MES
+--station ST --cycle S`, `linetwin fit LOG...`, `linetwin predict --fit LOG... --orders MES --actual LOG --line LINE`,
+`linetwin rev list|show|replay`, `linetwin export ... --out DIR` (GUESSES until built); `dotnet test` offline.
 
 ## Roadmap
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Load a toy two-stage machine** (support) | Load a toy two-stage machine. Exercise the workflow with this concrete starting case: Fixed transition times and sensor samples. | Events and timeline align. | Fixed transition times and sensor samples. | From observed results | None new |
-| 2 | **Simulate an original baseline** (add) | Simulate an original baseline. Exercise the workflow with this concrete starting case: Known input demand and throughput. | Material counts are conserved. | Known input demand and throughput. | See S2 | None new |
-| 3 | **Compare synthetic measurements** (add) | Compare synthetic measurements. Exercise the workflow with this concrete starting case: One known capacity mismatch. | Residual report locates the stage. | One known capacity mismatch. | See S3 | None new |
-| 4 | **Adjust a single component** (add) | Adjust a single component. Exercise the workflow with this concrete starting case: Known changed service duration. | Only dependent outputs change. | Known changed service duration. | See S4 | None new |
-| 5 | **Align separate virtual clocks** (add) | Align separate virtual clocks. Exercise the workflow with this concrete starting case: Moderate known clock offsets. | Comparable events match correctly. | Moderate known clock offsets. | See S5 | None new |
-| 6 | **Handle missing measurements** (support) | Handle missing measurements. Exercise the workflow with this concrete starting case: One dropped sensor span. | Unknowns remain explicit. | One dropped sensor span. | See S6 | None new |
-| 7 | **Compare alternative calibrations** (add) | Compare alternative calibrations. Exercise the workflow with this concrete starting case: Two fits with similar totals. | Residual profiles remain separately inspectable. | Two fits with similar totals. | See S7 | None new |
-| 8 | **Test held-out conditions** (add) | Test held-out conditions. Exercise the workflow with this concrete starting case: A larger fabricated input count. | Model reproduces expected limits. | A larger fabricated input count. | See S8 | None new |
-| 9 | **Persist a revised component model** (add) | Persist a revised component model. Exercise the workflow with this concrete starting case: Two revisions and provenance. | Earlier scenario still reproduces baseline. | Two revisions and provenance. | See S9 | None new |
-| 10 | **Export reconciliation evidence** (add) | Export reconciliation evidence. Exercise the workflow with this concrete starting case: Approved correction and unresolved deviations. | Independent replay matches residuals. | Approved correction and unresolved deviations. | See S10 | None new |
+|---|---|---|---|---|---|---|
+| 1 | **Read the logs** (add) | part paths and flow times from the log and the MES export | part 261014-0058 path and 163.6 s flow; 392 parts, 20 NOK; cp1252 + German dates; NOK per order; pass-through | `logs/events_2026-10-14.csv`, README, `mes/orders_2026-10-14.csv` | B dates, order summary, pass-through | CsvHelper, xUnit |
+| 2 | **Simulate the line** (add) | fixed-time simulation with blocking, transport, release times | 392 out, last 11:01:53.5, flow 224.112 s, deterministic; snapshot 340/327/11/2 | `line/cp-lab-line.json` | B blocking, snapshot, station table, Q queue | none new |
+| 3 | **Real line against the model** (add) | residuals per station, worst named | press 46.1 % vs 38.1 %; drilling over drilled parts; flow 307.2 vs 224.1; CSV | no new files | B pass-through mean, flow, Q measure, CSV | none new |
+| 4 | **PLC clocks** (support, X1) | offsets and drift from transport times | press +5.3 s; camera 40 ppm; aligned press wait 25.2 s; 348 violations | `logs/s4/events_2026-10-20.csv`, note, MES | B drift, Q method, violations | none new |
+| 5 | **Change one station** (add) | what-if with changed/unchanged list | ST50/ST60 unchanged; magazine wait 104.0 s; flow 226.3 s; file untouched | no new files | C upstream, Q why, override | none new |
+| 6 | **Fit the stations** (add, X2) | MLE fits, normal vs lognormal | press 16.911 / 3.364 s lognormal; camera lognormal; drilling 11.010 s; seeded runs | `logs/week44/*` (5), `mes/week44/*` (5) | B one file, Q likelihood, seeded | MathNet.Numerics |
+| 7 | **The camera logger dropout** (reliability, X3) | report the gap, exclude it from fits, keep parts | 10:12–10:52; camera from 262 inspections, 7.477 s; 62 parts | `logs/s7/events_2026-11-04.csv`, MES | B 0 s inspection, gap list, O week fit | none new |
+| 8 | **A held-out double shift** (add) | fit Mon–Wed, predict Thursday, compare | press bottleneck; actual flow 288.8 s; predicted ≈ 295 s ± 15 %; 834 parts from 06:00 | `logs/s8/events_2026-11-12.csv`, README, MES | B 08:00 start, utilisation, Q replications | none new |
+| 9 | **Model revisions** (refactor) | revisions with provenance; simulator project split | rev 1 replays 224.112 s and same bytes; provenance; tests | no new files | O rounding, provenance, Q layering | none new |
+| 10 | **The students' pack** (support) | report + exercise folder + README | report names the press with the same numbers; exercise folder | no new files | B rounding, exercise, README | none new |
 
 ## Session plans
+> Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts
+> for the prompt writer, never wording.
 
-### S1 — Load a toy two-stage machine (support)
+Turn-type legend: B bug · L limit · Q design question · M change of mind · O old thing broke · T two features
+together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?` are expected traps; fallbacks in brackets.
 
-**Turn-1 intent:** Load a toy two-stage machine. Exercise the workflow with this concrete starting case: Fixed transition times and sensor samples.
+**Turn size:** each turn is a 10–15 minute job (feature + output + edge cases + xUnit test); merge small neighbours.
 
-**Fixtures:** Fixed transition times and sensor samples.
+### S1 — Read the logs (add)
+**Turn-1 intent:** wants a C# tool `linetwin` for the learning factory. First: read yesterday's logger CSV (semicolons,
+PLC local time with milliseconds; README in `logs/`) and the MES export (`mes/`, Windows-1252, German headers, dates
+`14.10.2026 08:06`), and rebuild each part's path through ST10–ST60 with times and its flow time from MES release to
+leaving ST60; grey covers (FC-110-GR) pass ST20 without START/END; ST30 writes OK/NOK. CsvHelper and xUnit are in
+`packages/`.
 
-**Hidden checks:** Events and timeline align.
+**Deps before this session:** CsvHelper 33.0.1, xunit 2.9.2 (+ runner, test SDK).
 
-### S2 — Simulate an original baseline (add)
+**Hidden checks:** part 261014-0058 ends at ST60 at 08:45:43.550, press 08:45:07.867–08:45:28.795, flow 163.55 s;
+392 parts, 20 NOK; the cp1252 export reads (exit 0); (R_order_summary) order 40003 with 2 NOK; (R_passthrough) ST20
+290 processed, 102 passed through; tests pass.
 
-**Turn-1 intent:** Simulate an original baseline. Exercise the workflow with this concrete starting case: Known input demand and throughput.
+**Stretch:** parts still in the line at the end of the log listed [none on 14 October]; carrier reuse per hour.
 
-**Fixtures:** Known input demand and throughput.
+**Fixtures:** `logs/events_2026-10-14.csv`, `logs/README_logger.txt`, `mes/orders_2026-10-14.csv`.
 
-**Hidden checks:** Material counts are conserved.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | parsing, paths |
+| 2 | B? (fallback Q) | the MES dates come out in the wrong month | German dates |
+| 3 | add | per order, parts out and NOK | order summary |
+| 4 | add | per station, processed versus passed through | pass-through |
+| 5 | wrap | README for the logger columns | — |
 
-Candidate turns
+### S2 — Simulate the line (add)
+**Turn-1 intent:** simulate the same MES orders through `line/cp-lab-line.json` with its fixed cycle times. Rules, as
+the line works: one carrier per station; FIFO; a station starts as soon as it is free and the part has arrived; after
+END the carrier leaves only when the conveyor segment to the next station has room (capacity in the JSON counts
+carriers travelling and waiting there); transport 4.0 s; grey covers pass ST20 without processing; parts released
+into the magazine at the MES release time in order; ST60 never blocks. Parts released = out + in the line + waiting in
+the magazine. Same input, same output.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Load a toy two-stage machine. | Earlier sample: Fixed transition times and sensor samples. Expected: Events and timeline align. |
+**Deps before this session:** none new.
 
-### S3 — Compare synthetic measurements (add)
+**Hidden checks:** 392 out; last part leaves 11:01:53.5; mean flow 224.112 s (±0.05); same bytes twice;
+(R_snapshot) at 10:36:40: 340 released, 327 out, 11 in the line, 2 waiting; (R_station_table) press 38.1 %, magazine
+wait 94.495 s.
 
-**Turn-1 intent:** Compare synthetic measurements. Exercise the workflow with this concrete starting case: One known capacity mismatch.
+**Stretch:** an event trace for one part from the model, same format as S1 [261014-0058 leaves ST60 at 08:45:13.5].
 
-**Fixtures:** One known capacity mismatch.
+**Fixtures:** `line/cp-lab-line.json`.
 
-**Hidden checks:** Residual report locates the stage.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | simulator |
+| 2 | B? | a finished part moves on while the next segment is full | blocking |
+| 3 | add | snapshot at a given time that adds up | conservation |
+| 4 | add | utilisation over 08:00–12:00 and mean waits | station table |
+| 5 | Q | why the magazine queue is so long; explanation only | queueing |
 
-Candidate turns
+### S3 — Real line against the model (add)
+**Turn-1 intent:** per station, real against model: utilisation over the 08:00–12:00 run, mean processing (START→END)
+and mean waiting (ARRIVE→START); name the station where the model is most wrong by utilisation difference.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Simulate an original baseline. | Earlier sample: Known input demand and throughput. Expected: Material counts are conserved. |
+**Deps before this session:** none new.
 
-### S4 — Adjust a single component (add)
+**Hidden checks:** ST40 named; real 46.1 % vs 38.1 %; real press mean 16.949 s; drilling mean 10.991 s over the 290
+drilled parts; (R_flow_compare) 307.229 s vs 224.112 s; (R_csv_out) a residual CSV; plain simulation unchanged.
 
-**Turn-1 intent:** Adjust a single component. Exercise the workflow with this concrete starting case: Known changed service duration.
+**Fixtures:** no new files.
 
-**Fixtures:** Known changed service duration.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | residuals |
+| 2 | B? (fallback C) | drilling mean includes grey covers | pass-through |
+| 3 | add | mean flow real vs model | flow |
+| 4 | Q | utilisation or waiting for the students; explanation only | measures |
+| 5 | add | residuals as CSV | CSV |
 
-**Hidden checks:** Only dependent outputs change.
+### S4 — PLC clocks (support, X1)
+**Turn-1 intent:** on 20 October the press PLC was ahead (Kai saw about 5 s on its HMI) and the camera PLC drifts
+since its 06:00 power-on (note in `logs/s4/`); estimate each PLC's offset, and the camera's drift, from the transport
+times between modules (physically 4.0–4.4 s), align the events, then compare; days without trouble stay as they are.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare synthetic measurements. | Earlier sample: One known capacity mismatch. Expected: Residual report locates the stage. |
+**Hidden checks:** press offset 5.3 s (±0.15); camera 40 ppm (±12) or 0.86 s by noon; aligned press wait 25.233 s
+(±0.3) and utilisation 40.2 %; 14 October gets no press correction; (R_violations) 348 rows arrive before they left.
 
-### S5 — Align separate virtual clocks (add)
+**Fixtures:** `logs/s4/events_2026-10-20.csv`, `logs/s4/note_clocks.txt`, `mes/orders_2026-10-20.csv`.
 
-**Turn-1 intent:** Align separate virtual clocks. Exercise the workflow with this concrete starting case: Moderate known clock offsets.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 intent | alignment |
+| 2 | B? | negative camera transport times in the morning after alignment | drift vs offset |
+| 3 | Q | why transport times and not the MES; explanation only | method |
+| 4 | add | rows that arrive before they left | violations |
 
-**Fixtures:** Moderate known clock offsets.
+### S5 — Change one station (add)
+**Turn-1 intent:** change only the drilling cycle (10.0 → 12.5 s) without editing the line file; list the outputs that
+moved and the ones that stayed exactly the same, comparing the two runs output by output.
 
-**Hidden checks:** Comparable events match correctly.
+**Deps before this session:** none new.
 
-Candidate turns
+**Hidden checks:** ST50/ST60 named unchanged; magazine wait 103.989 s (it moves: blocking travels upstream); drilling
+25.2 %; flow 226.281 s; line file untouched (normal run still 224.112 s); `--set ST20=12.5` agrees.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Adjust a single component. | Earlier sample: Known changed service duration. Expected: Only dependent outputs change. |
+**Fixtures:** no new files.
 
-### S6 — Handle missing measurements (support)
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | what-if |
+| 2 | C? | "only downstream changes", but the magazine moved | upstream blocking |
+| 3 | Q | why the magazine moves; explanation only | explanation |
+| 4 | T | the same change as a one-off override | override |
 
-**Turn-1 intent:** Handle missing measurements. Exercise the workflow with this concrete starting case: One dropped sensor span.
+### S6 — Fit the stations (add, X2)
+**Turn-1 intent:** fit each station's processing time from the five week-44 logs (MathNet.Numerics now in `packages/`):
+mean, standard deviation, and normal versus lognormal by log-likelihood; drilling only over drilled parts.
 
-**Fixtures:** One dropped sensor span.
+**Deps before this session:** MathNet.Numerics 5.0.0.
 
-**Hidden checks:** Unknowns remain explicit.
+**Hidden checks:** press mean 16.911 s, sd 3.364 s (MLE; the n−1 value 3.365 is inside the tolerance), lognormal;
+camera lognormal; drilling 11.010 s; (R_use_fit) seeded run repeats byte for byte.
 
-Candidate turns
+**Fixtures:** `logs/week44/events_2026-10-26.csv` … `events_2026-10-30.csv`, `mes/week44/orders_2026-10-26.csv` …
+`orders_2026-10-30.csv`.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Align separate virtual clocks. | Earlier sample: Moderate known clock offsets. Expected: Comparable events match correctly. |
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | fitting |
+| 2 | B? | the press sd is too small (only one file read) | all files |
+| 3 | Q | lognormal really better or just more flexible; explanation only | likelihood |
+| 4 | add | simulate with the fits and a seed | seeded runs |
 
-### S7 — Compare alternative calibrations (add)
+### S7 — The camera logger dropout (reliability, X3)
+**Turn-1 intent:** on 4 November the camera's logger dropped out for about 40 minutes while parts kept flowing; report
+the gap, keep those camera times unknown, fit only on complete inspections, and never stop on a part with missing
+events.
 
-**Turn-1 intent:** Compare alternative calibrations. Exercise the workflow with this concrete starting case: Two fits with similar totals.
+**Deps before this session:** none new.
 
-**Fixtures:** Two fits with similar totals.
+**Hidden checks:** gap 10:12:05–10:52:41 reported; camera fit n 262, mean 7.477 s; part 261104-0254 still shown;
+week fits unchanged; (R_gap_list) 62 parts with missing camera events.
 
-**Hidden checks:** Residual profiles remain separately inspectable.
+**Fixtures:** `logs/s7/events_2026-11-04.csv`, `mes/orders_2026-11-04.csv`.
 
-Candidate turns
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (reliability) | turn-1 intent | gaps |
+| 2 | B? | a 0 s inspection appears in the camera fit | half-logged parts |
+| 3 | add | list the parts with missing camera events | gap list |
+| 4 | O? | the week-44 press fit moved | regression |
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Handle missing measurements. | Earlier sample: One dropped sensor span. Expected: Unknowns remain explicit. |
+### S8 — A held-out double shift (add)
+**Turn-1 intent:** fit on Monday–Wednesday of week 44 only, predict Thursday 12 November's double shift (06:00–14:00,
+70 orders; README in `logs/s8/`) from its MES export, compare with the real log, and say whether the bottleneck was
+predicted.
 
-### S8 — Test held-out conditions (add)
+**Deps before this session:** none new.
 
-**Turn-1 intent:** Test held-out conditions. Exercise the workflow with this concrete starting case: A larger fabricated input count.
+**Hidden checks:** press named bottleneck; actual mean flow 288.827 s; predicted 294.6 s ±15 % (30-replication
+reference); 834 parts including those released before 08:00; (R_press_util) actual press 48.7 %.
 
-**Fixtures:** A larger fabricated input count.
+**Fixtures:** `logs/s8/events_2026-11-12.csv`, `logs/s8/README_thursday.txt`, `mes/orders_2026-11-12.csv`.
 
-**Hidden checks:** Model reproduces expected limits.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | prediction |
+| 2 | B? | the 06:00–08:00 parts are missing | shift window |
+| 3 | add | predicted vs actual press utilisation | utilisation |
+| 4 | Q | how many replications; explanation only | replications |
 
-Candidate turns
+### S9 — Model revisions (refactor)
+**Turn-1 intent:** keep model revisions, each parameter with where it came from (data sheet, stopwatch, fit on which
+logs), and move the simulator into its own project; replaying revision 1 must give exactly the October numbers.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare alternative calibrations. | Earlier sample: Two fits with similar totals. Expected: Residual profiles remain separately inspectable. |
+**Hidden checks:** revision 1 replays to 224.112 s, same bytes twice; `rev list` works; (R_provenance) revision 1 names
+the line file / data sheets; plain simulation unchanged; tests pass after the split.
 
-### S9 — Persist a revised component model (add)
+**Fixtures:** no new files.
 
-**Turn-1 intent:** Persist a revised component model. Exercise the workflow with this concrete starting case: Two revisions and provenance.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (refactor) | turn-1 intent | revisions |
+| 2 | O? | after the split the fixed-time run is 0.5 s different | regression |
+| 3 | add | provenance per parameter | provenance |
+| 4 | Q | what goes in the simulator project; explanation only | layering |
 
-**Fixtures:** Two revisions and provenance.
+### S10 — The students' pack (support)
+**Turn-1 intent:** export the reconciliation report (Markdown + CSV) and a student exercise folder for next semester;
+write the README for the other lab engineer.
 
-**Hidden checks:** Earlier scenario still reproduces baseline.
+**Hidden checks:** report names ST40 with the same real press time (16.949 s); (R_exercise) an exercise folder;
+comparison unchanged; tests pass.
 
-Candidate turns
+**Fixtures:** no new files.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Test held-out conditions. | Earlier sample: A larger fabricated input count. Expected: Model reproduces expected limits. |
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 intent | export |
+| 2 | B? | the report rounds the press time differently | one number everywhere |
+| 3 | add | exercise folder without answers | exercise |
+| 4 | wrap | README | — |
 
-### S10 — Export reconciliation evidence (add)
+## Concerns
 
-**Turn-1 intent:** Export reconciliation evidence. Exercise the workflow with this concrete starting case: Approved correction and unresolved deviations.
-
-**Fixtures:** Approved correction and unresolved deviations.
-
-**Hidden checks:** Independent replay matches residuals.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Persist a revised component model. | Earlier sample: Two revisions and provenance. Expected: Earlier scenario still reproduces baseline. |
-
-[Source idea](https://product-idea-shortlist.parichaymago.chatgpt.site/)
+- The s2 numbers are exact only under the rules in the s2 ask (blocking after service, segment capacity counts
+  travelling and waiting carriers, release order). A model that implements blocking before service fails s2 and
+  must be steered by the persona's B turn.
+- s8 prediction is stochastic; ±15 % on mean flow covers the 30-replication spread of a correct model.
+- s6 family checks only for the press and camera (log-likelihood margins 48 and 21); the other stations are too close
+  to call and are not checked.
+- Festo and CP Lab are named as the line Jonas runs; the university, people and part numbers are fictional.

@@ -1,0 +1,32 @@
+# linetwin s10 -- Students' pack (support). Truth: truth/linetwin.json (s3, s10).
+session: 10
+rules:
+  R_exercise: 'Turn 3: the exercise folder has the line file without the press fix, the logs and an empty answer sheet.'
+specs:
+- id: s10.report_worst
+  severity: unmissable
+  action: {name: export_pack, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected: {compare: regex, value: '(ST40|Presse)'}
+  how_they_know: the reconciliation report does not mention the press, the station the whole exercise is about
+- id: s10.report_numbers
+  action: {name: export_pack, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s3.residuals.ST40.proc_real, tol: 0.01}
+  how_they_know: the report's real press time differs from the one the tool printed in October
+- id: s10.no_answers_in_exercise
+  rule_id: R_exercise
+  action: {name: export_pack, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected: {compare: regex, value: '(?i)(exercise|aufgabe|uebung|übung)'}
+  how_they_know: there is no exercise folder for the students in the pack
+- id: s10.compare_regression
+  action: {name: compare_day, args: {line: '{in:line}', orders: '{in:mes}', log: '{in:log}'}}
+  inputs: {line: samples/line/cp-lab-line.json, mes: samples/mes/orders_2026-10-14.csv, log: samples/logs/events_2026-10-14.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s3.residuals.ST40.proc_real, tol: 0.01}
+  how_they_know: the comparison changed during the clean-up
+- id: s10.tests
+  severity: unmissable
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: dotnet test fails on the handover build
