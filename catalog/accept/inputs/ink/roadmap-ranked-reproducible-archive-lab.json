@@ -1,9 +1,9 @@
 {
   "project": "ranked-reproducible-archive-lab",
-  "about": "My role is packaging engineer. I need to generate repeated archives for one release, locate a byte-level difference, and verify the corrected build can be reproduced.",
-  "persona": "Packaging engineer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Make the commands and logs deterministic and exercise them with local sample files.",
-  "marker": "pyproject.toml",
+  "about": "I ship gateway firmware as tar.gz, SWUpdate .swu and zip archives, and two CI builds of the same tag do not match. I am writing a small C tool that packs our release trees reproducibly, tells me exactly which member, field or byte differs (or that only the container does), and exports evidence for a customer audit.",
+  "persona": "Release engineer for embedded Linux gateways who must prove firmware archives rebuild bit for bit and writes C for the device",
+  "empty": "Start with a CMake C17 project and an executable that prints the project name, plus a ctest smoke test.",
+  "marker": "CMakeLists.txt",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Create a baseline archive",
-      "goals": "Create a baseline archive. Exercise the workflow with this concrete starting case: Three directories and a symbolic link.",
+      "theme": "Build a tar",
+      "goals": "Pack CI build 7781 (content tree plus its mtree with owners, modes, times and symlinks) into a tar.gz that tar -x turns back into the same tree.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Control entry ordering",
-      "goals": "Control entry ordering. Exercise the workflow with this concrete starting case: Same tree built in reversed order.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Create a baseline archive.",
+      "theme": "Entry order",
+      "goals": "The same build with mtree entries in another order must give a byte-identical archive; sort canonically.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Normalize timestamps",
-      "goals": "Normalize timestamps. Exercise the workflow with this concrete starting case: Two builds with different generation dates.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Control entry ordering.",
+      "theme": "Timestamps and owners",
+      "goals": "Clamp times to SOURCE_DATE_EPOCH and set owners as normalise.conf says, nothing else, so builds 7781 and 7782 give one archive.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Preserve required modes",
-      "goals": "Preserve required modes. Exercise the workflow with this concrete starting case: Executable and ordinary sample files.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Normalize timestamps.",
+      "theme": "Modes",
+      "goals": "Executables stay executable, setuid never gets into a release, anything else odd is reported without false alarms.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Diff two archives",
+      "goals": "Say which members differ between the CI tarballs of 7781 and 7782 and how (content with first byte, or metadata, missing, extra).",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Classify byte offsets",
-      "goals": "Classify byte offsets. Exercise the workflow with this concrete starting case: One archive with changed file content.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Preserve required modes.",
+      "theme": "Compression vs payload",
+      "goals": "When two tarballs differ only in gzip level or header, say the payload is identical and name the container difference.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare compressor settings",
-      "goals": "Compare compressor settings. Exercise the workflow with this concrete starting case: Two deterministic compression levels.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Classify byte offsets.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Handle cross-format metadata",
-      "goals": "Handle cross-format metadata. Exercise the workflow with this concrete starting case: Equivalent tar and zip samples.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare compressor settings.",
+      "theme": "cpio for .swu",
+      "goals": "Read, diff and write SWUpdate .swu bundles (cpio newc) with the same rules, sw-description first.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Rebuild from declared recipe",
-      "goals": "Rebuild from declared recipe. Exercise the workflow with this concrete starting case: Pinned enumeration and timestamps.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle cross-format metadata.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Zip and cross-format",
+      "goals": "Compare the Windows service-tool zip with the tar of the same build, report only real differences and what zip cannot hold; write zip too.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Audit a large package",
-      "goals": "Audit a large package. Exercise the workflow with this concrete starting case: A seeded fixture with an extra archive member.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Rebuild from declared recipe.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Recipe and big bundle",
+      "goals": "Rebuild from a recipe written with each pack, and diff the two rootfs bundles in seconds within the gateway's memory.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export reproducibility evidence",
-      "goals": "Export reproducibility evidence. Exercise the workflow with this concrete starting case: Review containing changed compression and permissions.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Audit a large package.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Evidence for the customer",
+      "goals": "Export recipe, SHA256SUMS and diff report into one evidence folder, remove the old --no-sort switch, and write the README.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

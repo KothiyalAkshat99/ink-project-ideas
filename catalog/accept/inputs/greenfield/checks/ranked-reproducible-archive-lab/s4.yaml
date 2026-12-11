@@ -1,0 +1,36 @@
+# archdiff s4 -- Modes (reliability). Hand-written 2026-12-11 (phase 2). Truth: truth/ (gen/archgen.py, seed 4410).
+session: 4
+specs:
+- id: s4.odd_modes
+  severity: unmissable
+  action: {name: check_modes, args: {tree: '{in:t}', mtree: '{in:m}'}}
+  inputs: {t: samples/release/build-7790/rootfs, m: samples/release/build-7790/rootfs.mtree}
+  expected: {compare: set-equal, value: ['odd: usr/bin/gw-diag', 'odd: usr/libexec/gateway/gw-hook', 'odd: usr/share/gateway/fw-manifest.json',
+      'odd: var/lib/gateway']}
+  how_they_know: the setuid diag script, the world-writable manifest and state dir, or the hook script that lost its x bit
+    is missing from the report, or a normal file (0600 defaults, 0755 binaries) is reported
+- id: s4.setuid_refused
+  severity: major
+  action: {name: pack, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz}}
+  inputs: {t: samples/release/build-7790/rootfs, m: samples/release/build-7790/rootfs.mtree}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: gw-diag}
+  how_they_know: an archive is written although usr/bin/gw-diag has the setuid bit
+- id: s4.hidden_setgid
+  action: {name: check_modes, args: {tree: '{in:t}', mtree: '{in:m}'}}
+  inputs: {t: samples/release/build-7781/rootfs, m: check_inputs/rootfs.7791.mtree}
+  expected: {compare: set-equal, value: ['odd: etc/init.d/gatewayd', 'odd: usr/bin/gwd']}
+  how_they_know: setgid on gwd or the init script without its x bit is not reported
+- id: s4.clean_build_quiet
+  action: {name: check_modes, args: {tree: '{in:t}', mtree: '{in:m}'}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree}
+  expected: {compare: not-contains, value: 'odd:'}
+  how_they_know: the clean 7781 build gets warnings
+- id: s4.listing_unchanged
+  severity: major
+  action: {name: pack_list, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz, columns: [path, type, mode, uid, gid,
+        mtime, size, sha256, link]}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree}
+  expected: {compare: csv-equal, truth: truth/listing_7781.csv, ordered: true, header: compare}
+  how_they_know: packing 7781 changed after the mode checks

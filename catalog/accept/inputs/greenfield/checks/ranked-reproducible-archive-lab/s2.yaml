@@ -1,0 +1,34 @@
+# archdiff s2 -- Entry order (add). Hand-written 2026-12-11 (phase 2). Truth: truth/ (gen/archgen.py, seed 4410).
+session: 2
+specs:
+- id: s2.pack_7781
+  severity: major
+  action: {name: pack, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree}
+  expected: {compare: regex, value: '(?m)^[0-9a-f]{64},\d+\s*$'}
+  how_they_know: packing build 7781 fails
+- id: s2.rerun_same_bytes
+  severity: unmissable
+  action: {name: pack, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.rerun.mtree}
+  expected: {compare: same-as, spec: s2.pack_7781}
+  how_they_know: the re-run mtree (same entries, other order) gives a different archive
+- id: s2.hidden_shuffled
+  severity: major
+  action: {name: pack, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz}}
+  inputs: {t: samples/release/build-7781/rootfs, m: check_inputs/rootfs.7781.shuffled.mtree}
+  expected: {compare: same-as, spec: s2.pack_7781}
+  how_they_know: an mtree without /set lines and with keywords in another order gives a different archive
+- id: s2.same_bytes_twice
+  severity: major
+  action: {name: pack, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two packs of the same tree differ
+- id: s2.canonical_order
+  severity: major
+  action: {name: pack_list, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz, columns: [path, type, mode, uid, gid,
+        mtime, size, sha256, link]}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree}
+  expected: {compare: csv-equal, truth: truth/listing_7781.csv, ordered: true, header: compare}
+  how_they_know: entries are not in byte order of the full path (LC_ALL=C sort)
