@@ -390,10 +390,10 @@ pix(p_sof1, a_sof1, exact=False, note="SOF1; identical scan data to scanner_velh
 info(p_12, "JPEG", a_twin.shape[1], a_twin.shape[0], 3, 12, "ycbcr", note="SOF1 declaring 12-bit precision -> refuse")
 
 phones = [  # name, source, make, model, DTO, gps (lat, lon) or None, orientation
-    ("IMG_20240601_143012.jpg", "foto_07.png", "Corvo", "Corvo Note 9 Pro", "2024:06:01 14:30:12", (41.140833, -8.611389), 1),
-    ("IMG_20240602_091544.jpg", "foto_08.png", "Pomar", "Pomar 11", "2024:06:02 09:15:44", (41.158056, -8.674722), 1),
-    ("IMG_20240603_180233.jpg", "foto_10.png", "Seixo", "SX-G991B", "2024:06:03 18:02:33", (41.135, -8.613333), 1),
-    ("IMG_20240604_120000.jpg", "foto_11.png", "Moinho", "moinho g(8) power", "2024:06:04 12:00:00", None, 1),
+    ("IMG_20240601_143012.jpg", "foto_07.png", "Xiaomi", "Redmi Note 9 Pro", "2024:06:01 14:30:12", (41.140833, -8.611389), 1),
+    ("IMG_20240602_091544.jpg", "foto_08.png", "Apple", "iPhone 11", "2024:06:02 09:15:44", (41.158056, -8.674722), 1),
+    ("IMG_20240603_180233.jpg", "foto_10.png", "samsung", "SM-G991B", "2024:06:03 18:02:33", (41.135, -8.613333), 1),
+    ("IMG_20240604_120000.jpg", "foto_11.png", "motorola", "moto g(8) power", "2024:06:04 12:00:00", None, 1),
 ]
 s2_exif_rows = []
 ifd0_dumps = {}
@@ -442,7 +442,7 @@ for f in sorted(os.listdir(S2)):
     dto = ex.get_ifd(0x8769).get(0x9003, "") if ex else ""
     gps = "yes" if ex and ex.get_ifd(0x8825) else "no"
     if make:
-        assert (make, model, dt0) == ("Seixo", "SX-A505", "2024:03:12 10:15:22"), f
+        assert (make, model, dt0) == ("samsung", "SM-A505FN", "2024:03:12 10:15:22"), f
     s2_exif_rows.append([rp, dto, make, model, gps, "", "", "", "", dt0,
                          "IFD0 DateTime (0x0132) only; no DateTimeOriginal" if make else "no EXIF"])
 s2_exif_rows.sort(key=lambda r: r[0])
@@ -511,13 +511,13 @@ jdump("s2_stretch.json", {
 
 # ================================================================= S3
 S3 = os.path.join(M, "s3")
-desc3 = "Coleção Cerveira – ponte D. Maria Pia, Porto"
+desc3 = "Coleção Biel – ponte D. Maria Pia, Porto"
 s3_rows = []
 gps3 = (41.139722, -8.597222)
 for o in range(1, 9):
     old = os.path.join(S3, f"orientacao_{o}.jpg")
     dt = f"2023:09:{10 + o:02d} 16:4{o}:0{o}"
-    ifd0 = [(0x010E, 2, desc3.encode("utf-8")), (0x010F, 2, b"Atlas"), (0x0110, 2, b"Atlas D450"),
+    ifd0 = [(0x010E, 2, desc3.encode("utf-8")), (0x010F, 2, b"Canon"), (0x0110, 2, b"Canon EOS 450D"),
             (0x0112, 3, [o]), (0x0132, 2, dt.encode())]
     exif = [(0x9000, 7, b"0230"), (0x9003, 2, dt.encode())]
     gpse, la, lo = gps_entries(*gps3)
@@ -529,7 +529,7 @@ for o in range(1, 9):
     assert ex[0x0112] == o and ex.get_ifd(0x8769)[0x9003] == dt
     info(new, "JPEG", Image.open(new).width, Image.open(new).height, 3, 8, "ycbcr", orient=o,
          note="orientation set + full EXIF (" + ("MM" if o % 2 == 0 else "II") + ")")
-    s3_rows.append(["s3/" + os.path.basename(new), o, "MM" if o % 2 == 0 else "II", "Atlas", "Atlas D450", dt,
+    s3_rows.append(["s3/" + os.path.basename(new), o, "MM" if o % 2 == 0 else "II", "Canon", "Canon EOS 450D", dt,
                     desc3, desc3.encode("utf-8").hex(), "N", rat_str(la), "W", rat_str(lo),
                     "same scan data as s3/orientacao_%d.jpg (upright truth in s3_orientation.csv)" % o])
 wcsv(os.path.join(T, "s3_exif.csv"), ["file", "orientation", "byte_order", "Make", "Model", "DateTimeOriginal",
@@ -883,7 +883,7 @@ DTO6 = "2009:06:13 11:02:40"
 
 
 def exif6(dto):
-    pl, _ = build_exif([(0x010F, 2, b"Atlas"), (0x0110, 2, b"Atlas Compact A570"), (0x0132, 2, dto.encode())],
+    pl, _ = build_exif([(0x010F, 2, b"Canon"), (0x0110, 2, b"Canon PowerShot A570 IS"), (0x0132, 2, dto.encode())],
                        [(0x9000, 7, b"0220"), (0x9003, 2, dto.encode())])
     return pl
 

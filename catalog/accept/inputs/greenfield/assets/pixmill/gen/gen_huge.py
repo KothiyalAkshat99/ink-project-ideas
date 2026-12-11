@@ -1,17 +1,24 @@
-"""s7 'the 1890 newspaper page': a huge 16-bit grayscale TIFF, written strip by strip (never in memory).
+"""s7 'the 1890 newspaper': a huge 16-bit grayscale TIFF of a two-page spread, written strip by strip.
 
-Usage: <python> -I gen_huge.py --out jornal_1890.tif [--width 10000 --height 7200 --seed 1890 --order MM]
-Default 10000x7200, 144 MB (uncompressed, MM, 64-row strips; a broadsheet page at about 600 dpi). Generated into the
-assets folder (gitignored, committed:false in MANIFEST) and staged as the project's bulk/ folder.
+Usage: <python> -I gen_huge.py --src samples/_sources/jornal --out jornal_1890.tif [--width 10000 --height 7200 --seed 1890 --order MM]
+Default 10000x7200, 144 MB (uncompressed, MM, 64-row strips). The picture is the real spread of pages 3-4 of
+"A Estação, Jornal Illustrado para a Familia", 31 July 1890 (public domain; gen/make_sources.py extracts the two page
+scans from the PDF), laid on a flatbed lid as a 16-bit re-scan would be: each page resampled (bicubic, float) to 95 %
+of the height, a soft gutter shadow, sensor noise per strip (seeded). Generated into the assets folder (gitignored,
+committed:false in MANIFEST) and staged as the project's bulk/ folder.
 Prints the per-strip mean table path as truth (mean of each 1000x1000 block, 16-bit).
 """
 import argparse
 import struct
 
+import os
+
 import numpy as np
+from PIL import Image
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True)
+ap.add_argument("--src", required=True, help="folder with pagina_3.jpg and pagina_4.jpg (from make_sources.py)")
 ap.add_argument("--width", type=int, default=10000)
 ap.add_argument("--height", type=int, default=7200)
 ap.add_argument("--rps", type=int, default=64)
@@ -66,31 +73,31 @@ with open(a.out, "wb") as f:
     f.write(b"".join(struct.pack(E + "I", s) for s in sbytes))
     f.write(struct.pack(E + "IIII", 400, 1, 400, 1))
     assert f.tell() == data_start
-    # page layout: 8 columns of text-like line art, a masthead, a halftone engraving block, foxing gradient
-    cols = 8
-    margin = W // 40
-    colw = (W - 2 * margin) // cols
+    # the spread: two real page scans side by side on the scanner lid, resampled in float to keep 16-bit tones
+    pages = [Image.open(os.path.join(a.src, f"pagina_{k}.jpg")).convert("L") for k in (3, 4)]
+    ph = int(round(H * 0.95))
+    pws = [int(round(pg.width * ph / pg.height)) for pg in pages]
+    x0 = (W - sum(pws)) // 2
+    y0 = (H - ph) // 2
+    base = np.empty((H, W), np.float32)
+    yy_all = np.arange(H, dtype=np.float32)[:, None] / H
+    xx_all = np.arange(W, dtype=np.float32)[None, :] / W
+    base[:] = 61000 - 2500 * (xx_all - 0.5) ** 2 - 1500 * yy_all            # lid, slightly uneven light
+    x = x0
+    for pg, pw in zip(pages, pws):
+        pf = np.asarray(Image.fromarray(np.asarray(pg, np.float32), "F").resize((pw, ph), Image.BICUBIC), np.float32)
+        base[y0:y0 + ph, x:x + pw] = np.clip(pf, 0, 255) * 257.0
+        x += pw
+    gut = x0 + pws[0]
+    base *= (1.0 - 0.28 * np.exp(-((np.arange(W, dtype=np.float32) - gut) / (W * 0.01)) ** 2))[None, :]
+    del pages
     block_sums = {}
     for si in range(nstrips):
-        y0 = si * R
-        y1 = min(H, y0 + R)
+        y0s = si * R
+        y1 = min(H, y0s + R)
         rng = np.random.default_rng(a.seed * 100003 + si)
-        yy = np.arange(y0, y1)[:, None]
-        xx = np.arange(W)[None, :]
-        paper = 52000 - 9000 * ((xx / W - 0.5) ** 2 + (yy / H - 0.5) ** 2) - 6000 * (yy / H)
-        img = paper + rng.normal(0, 600, (y1 - y0, W))
-        mast = yy < H // 12
-        line = ((yy // 90) % 2 == 0) & ((yy % 90) < 55)
-        incol = ((xx - margin) % colw) < (colw - 140)
-        inpage = (xx > margin) & (xx < W - margin) & (yy > H // 10) & (yy < H - H // 30)
-        words = (np.sin(xx * 0.37 + (yy // 90) * 1.7) + np.sin(xx * 0.051 + yy // 90)) > -0.6
-        ink = line & incol & inpage & words & ~mast
-        img = np.where(ink, 9000 + rng.normal(0, 900, img.shape), img)
-        mrow = mast & (yy > H // 40) & (((xx // 400) % 3) != 2) & (xx > margin) & (xx < W - margin)
-        img = np.where(mrow & ((yy // 300) % 2 == 0), 6000, img)
-        en = (xx > W * 0.38) & (xx < W * 0.62) & (yy > H * 0.3) & (yy < H * 0.55)
-        dots = (np.sin(xx * 0.6) * np.sin(yy * 0.6) + np.cos(xx * 0.0011 + yy * 0.0007)) > 0.1
-        img = np.where(en, np.where(dots, 12000, 47000), img)
+        img = base[y0s:y1] + rng.normal(0, 300, (y1 - y0s, W))
+        y0 = y0s
         img = np.clip(img, 0, 65535).astype(np.uint16)
         f.write(img.astype(E + "u2").tobytes())
         if a.truth:

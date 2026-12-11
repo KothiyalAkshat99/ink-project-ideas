@@ -1,8 +1,9 @@
 """s7 'the 30k run' (scaled): N small masters in mixed formats for throughput/resume checks.
 
-Usage: <python> -I gen_bulk.py --out samples/bulk/ --truth truth/s7_bulk [--n 1500 --per-lote 125 --seed 30000 --corrupt 12]
-Default 1,500 files (~105 MB), mixed JPEG/PNG/TIFF(LZW via Pillow), 240-720 px, 125 per lote_NNN folder (12 folders),
-like the society's boxes. Generated into the assets folder (gitignored, committed:false in MANIFEST) and staged as the
+Usage: <python> -I gen_bulk.py --src samples/_sources --out samples/bulk/ --truth truth/s7_bulk [--n 1500 --per-lote 125 --seed 30000 --corrupt 12]
+Default 1,500 files, mixed JPEG/PNG/TIFF(LZW via Pillow), 240-720 px, 125 per lote_NNN folder (12 folders), like the
+society's boxes. Every picture is a random crop of the real source pictures (Biel album cards and prints, the CC0
+colour photographs; see gen/make_sources.py): JPEGs in colour (q85), PNG/TIFF masters as 64-level greyscale scans. Generated into the assets folder (gitignored, committed:false in MANIFEST) and staged as the
 project's bulk/ folder. The answer tables go ONLY to --truth (never next to the images): _expected.csv (file, size,
 format) and, with --corrupt 12, _expected_failures.csv and _expected_lotes.csv.
 --corrupt 12 (s7): AFTER the normal set is written, overwrites 12 files at known names, each in its own lote_NNN
@@ -16,6 +17,7 @@ import numpy as np
 from PIL import Image
 
 ap = argparse.ArgumentParser()
+ap.add_argument("--src", required=True, help="samples/_sources (from make_sources.py)")
 ap.add_argument("--out", required=True)
 ap.add_argument("--truth", required=True, help="folder for the _expected*.csv answer tables (never under --out)")
 ap.add_argument("--n", type=int, default=1500)
@@ -27,28 +29,38 @@ rng = np.random.default_rng(a.seed)
 os.makedirs(a.out, exist_ok=True)
 os.makedirs(a.truth, exist_ok=True)
 assert not os.path.abspath(a.truth).startswith(os.path.abspath(a.out) + os.sep), "--truth must not be inside --out"
+pool = []
+for sub in ("scans", "photos"):
+    for fn in sorted(os.listdir(os.path.join(a.src, sub))):
+        im = Image.open(os.path.join(a.src, sub, fn)).convert("RGB")
+        im.thumbnail((1600, 1600), Image.LANCZOS)
+        pool.append(im)
+rc = np.random.default_rng(a.seed + 1)      # content stream (crop choice); names/sizes/kinds use rng as before
 rows = []
 for i in range(a.n):
     batch = f"lote_{i // a.per_lote + 1:03d}"
     os.makedirs(os.path.join(a.out, batch), exist_ok=True)
     w = int(rng.integers(240, 721))
     h = int(rng.integers(240, 721))
-    yy, xx = np.mgrid[0:h, 0:w]
-    base = rng.uniform(40, 220, 3)
-    g = np.stack([base[c] + 30 * np.sin(xx / rng.uniform(20, 200) + c) * np.cos(yy / rng.uniform(20, 200))
-                  for c in range(3)], -1)
+    base = rng.uniform(40, 220, 3)             # kept: these draws fix the names, sizes and kinds of the set
+    _ = [(rng.uniform(20, 200), rng.uniform(20, 200)) for c in range(3)]
     kind = rng.choice(["jpg", "jpg", "jpg", "jpg", "png", "tif"])
     if kind == "jpg":
-        g += rng.normal(0, 4, g.shape)
-    else:
-        g = np.round(g / 4) * 4  # posterised: compresses like scanned line art
-    im = Image.fromarray(np.clip(g, 0, 255).astype(np.uint8), "RGB")
+        rng.normal(0, 4, (h, w, 3))
+    src = pool[int(rc.integers(0, len(pool)))]
+    sw, sh = src.size
+    s = min(sw / w, sh / h) * float(rc.uniform(0.35, 1.0))
+    cw, ch = max(1, int(w * s)), max(1, int(h * s))
+    cx, cy = int(rc.integers(0, sw - cw + 1)), int(rc.integers(0, sh - ch + 1))
+    im = src.crop((cx, cy, cx + cw, cy + ch)).resize((w, h), Image.LANCZOS)
+    if kind != "jpg":   # PNG/TIFF masters: greyscale scans, 64 grey levels (the old flatbed's output)
+        im = Image.fromarray((np.asarray(im.convert("L")) // 4 * 4).astype(np.uint8), "L")
     name = os.path.join(batch, f"AHLB_{i + 1:05d}.{kind}")
     p = os.path.join(a.out, name)
     if kind == "jpg":
-        im.save(p, "JPEG", quality=90)
+        im.save(p, "JPEG", quality=85)
     elif kind == "png":
-        im.save(p, "PNG", compress_level=1)
+        im.save(p, "PNG", compress_level=6)
     else:
         im.save(p, "TIFF", compression="tiff_lzw")
     rows.append((name, w, h, kind))

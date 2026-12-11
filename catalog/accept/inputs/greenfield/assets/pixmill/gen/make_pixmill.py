@@ -147,9 +147,9 @@ for p, arr, ct, bd, col in pngs:
 
 tifs = []
 a = np.asarray(photo(albums[0], 1024)); p = f"{S1}/BHL-0101_douro_II.tif"
-write_tiff(p, a, order="II", dpi=600, software="ScanStudio 3"); tifs.append((p, a, "II none"))
+write_tiff(p, a, order="II", dpi=600, software="EPSON Scan"); tifs.append((p, a, "II none"))
 a = np.asarray(photo(albums[2], 1024)); p = f"{S1}/BHL-0102_passeio_MM.tif"
-write_tiff(p, a, order="MM", dpi=600, software="ScanStudio 3"); tifs.append((p, a, "MM none"))
+write_tiff(p, a, order="MM", dpi=600, software="EPSON Scan"); tifs.append((p, a, "MM none"))
 a = np.asarray(photo(albums[3], 960)); p = f"{S1}/BHL-0103_jardim_packbits.tif"
 write_tiff(p, a, order="II", compression=32773, rows_per_strip=8); tifs.append((p, a, "II PackBits"))
 a = np.asarray(photo(albums[10], 960)); p = f"{S1}/BHL-0104_massarelos_packbits_MM.tif"
@@ -169,7 +169,7 @@ write_tiff(p, g, order="II", compression=32773, rows_per_strip=64, dpi=400); tif
 for p, arr, note in tifs:
     hh, ww = arr.shape[:2]
     ch = 1 if arr.ndim == 2 else arr.shape[2]
-    info(p, "TIFF", ww, hh, ch, 8, {1: "gray", 3: "rgb", 4: "rgba"}[ch], dpi="600" if "ScanStudio" in note or "_II." in p or "_MM." in p else "", note=note)
+    info(p, "TIFF", ww, hh, ch, 8, {1: "gray", 3: "rgb", 4: "rgba"}[ch], dpi="600" if "EPSON" in note or "_II." in p or "_MM." in p else "", note=note)
     pix(p, arr, note=note)
 NOTES["s1"] = f"{len(pngs)} PNG + {len(tifs)} TIFF masters"
 
@@ -186,7 +186,7 @@ with open(f"{TRUTH}/s1_fit_inside.csv", "w", newline="") as f:
 S2 = d("s2")
 
 
-def exif_bytes(orientation=1, make="Seixo", model="SX-A505", dt="2024:03:12 10:15:22", big_endian=False,
+def exif_bytes(orientation=1, make="samsung", model="SM-A505FN", dt="2024:03:12 10:15:22", big_endian=False,
                thumb=None):
     E = ">" if big_endian else "<"
     ents0 = []
@@ -313,7 +313,7 @@ with open(f"{TRUTH}/s3_orientation.csv", "w", newline="") as f:
         b = io.BytesIO(); chk.save(b, "PNG", exif=ex); b.seek(0)
         assert np.array_equal(np.asarray(ImageOps.exif_transpose(Image.open(b)).convert("RGB")), up_arr), o
         p = f"{S3}/orientacao_{o}.jpg"
-        save_jpeg(p, stored, quality=92, exif=exif_bytes(orientation=o, make="Atlas", model="Atlas D450"))
+        save_jpeg(p, stored, quality=92, exif=exif_bytes(orientation=o, make="Canon", model="Canon EOS 450D"))
         tw = f"{S3}/orientacao_{o}_sem_perdas.png"   # lossless twin with the same EXIF so exact pixels can be compared
         ex = stored.getexif(); ex[0x0112] = o
         stored.save(tw, "PNG", exif=ex)
@@ -391,7 +391,7 @@ for i in range(10):
     p = f"{S5}/VID-{1890 + i}_placa_16bit_adobergb.tif"
     arr = to16(rgb ** (1.0 / 1.0))
     write_tiff(p, arr, bits=16, order="MM", compression=5, predictor=2, rows_per_strip=16, icc=adobe_icc, dpi=1200,
-               software="ScanStudio 8 (old Mac station)")
+               software="SilverFast 8 (old Mac station)")
     info(p, "TIFF", arr.shape[1], arr.shape[0], 3, 16, "rgb", icc="Adobe RGB (1998) compatible", dpi="1200",
          note="MM LZW predictor 2")
     pix(p, arr)
@@ -470,7 +470,7 @@ for i in range(40):
             f.write(bytes(data))
         kind = "SOF9 arithmetic marker (must be refused clearly)"
     elif i in (10, 11):
-        save_jpeg(name, im, quality=82, exif=exif_bytes(orientation=1, make="LUMORA OPTICS", model="LUMORA P100",
+        save_jpeg(name, im, quality=82, exif=exif_bytes(orientation=1, make="NIKON CORPORATION", model="COOLPIX P100",
                                                          big_endian=True)); kind = "EXIF big-endian"
     elif i in (12, 13):
         tb = io.BytesIO(); t = im.copy(); t.thumbnail((160, 160)); t.save(tb, "JPEG", quality=70)
@@ -595,7 +595,7 @@ with open(f"{TRUTH}/s9_crop_deskew.csv", "w", newline="") as f:
 for i in range(1, 13):
     im = src(f"album_{i:02d}.jpg").convert("RGB")
     im.thumbnail((1800, 1800), Image.LANCZOS)
-    p = f"{S9}/album_cartao_{i:02d}.jpg"
+    p = f"{S9}/album_biel_cartao_{i:02d}.jpg"
     save_jpeg(p, im, quality=90, dpi=(300, 300))
 NOTES["s9"] = "30 planted scans + 5 decoys + 12 real album mount scans (no truth)"
 
