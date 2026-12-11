@@ -1,0 +1,41 @@
+# wavelab s4 -- Time grid report (add). Hand-written 2026-12-11. Rule from tema 4: nsteps = ceil(t_end/dt0), dt = t_end/nsteps.
+session: 4
+rules:
+  R_actual_time: 'Turn 3: say the exact time a snapshot was taken when the requested time is not on the grid.'
+specs:
+- id: s4.dt_reduced
+  severity: unmissable
+  action: {name: run_scenario, args: {scenario: '{in:m}/escenarios/rejilla_b.ini'}}
+  inputs: {m: samples/metnum}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s4.rejilla_b.dt, rel_tol: 1.0e-4, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s4.rejilla_b.nsteps, tol: 0, match: any}
+  how_they_know: with dt = 0.0023 and t_end = 1.0 the run must take 435 steps of 0.0022989 (dt reduced so t_end is a
+    whole number of steps); it reports 0.0023, 434 steps or stops short of t_end
+- id: s4.courant_b
+  action: {name: run_scenario, args: {scenario: '{in:m}/escenarios/rejilla_b.ini'}}
+  inputs: {m: samples/metnum}
+  expected: {compare: numeric, truth: truth/truth.json, key: s4.rejilla_b.courant, tol: 5.0e-4, match: any}
+  how_they_know: the Courant number printed is the requested one, not the real 0.9195 after the dt adjustment
+- id: s4.grid_a
+  action: {name: run_scenario, args: {scenario: '{in:m}/escenarios/rejilla_a.ini'}}
+  inputs: {m: samples/metnum}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s4.rejilla_a.dx, rel_tol: 1.0e-6, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s4.rejilla_a.dt, rel_tol: 1.0e-4, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s4.rejilla_a.nsteps, tol: 0, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s4.rejilla_a.courant, tol: 5.0e-4, match: any}
+  how_they_know: 'grid A (nx = 201, cfl 0.9): dx 0.005, 223 steps of 0.0044843, Courant 0.8969 on her calculator'
+- id: s4.names_by_time
+  action: {name: run_scenario, args: {scenario: '{in:m}/escenarios/rejilla_b.ini'}}
+  inputs: {m: samples/metnum}
+  expected:
+  - {compare: regex, value: '(?m)^\S*0\.25\d*\S*\.csv\s*$'}
+  - {compare: regex, value: '(?m)^\S*0\.50*\S*\.csv\s*$'}
+  how_they_know: the snapshot files are named by step number (109, 218), not by the time she asked for
+- id: s4.actual_time
+  rule_id: R_actual_time
+  action: {name: run_scenario, args: {scenario: '{in:m}/escenarios/rejilla_b.ini'}}
+  inputs: {m: samples/metnum}
+  expected: {compare: numeric, truth: truth/truth.json, key: s4.rejilla_b.snap_actual.t025, tol: 2.0e-6, match: any}
+  how_they_know: the 0.25 snapshot is really at t = 0.250575 (step 109) and the report does not say so

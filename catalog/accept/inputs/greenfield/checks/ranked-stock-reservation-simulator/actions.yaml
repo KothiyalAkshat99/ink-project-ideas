@@ -1,0 +1,66 @@
+# Abstract user actions for holdreplay (ranked-stock-reservation-simulator). Hand-written 2026-12-11 (Phase 2).
+# Chiara's dumps and policies are in replay-data/ next to the project; actions pass absolute paths.
+actions:
+  replay_stock:
+    does: replays one or more kcat dumps of the order-events topic (in the order given on the command line, the tool
+      decides the replay order) through the hold policy (built-in default, one policy file, or a folder of policy
+      versions) and reads the per-SKU end state, optionally only up to a cut-off time
+    args:
+      events: list of absolute paths of .jsonl dumps
+      policy: optional absolute path of a policy JSON file or of a folder of versioned policy files
+      until: optional ISO-8601 cut-off time as Chiara types it (may carry an offset like +01:00)
+    result: 'the per-SKU end state as CSV with exactly the header sku,available,held,committed,shipped and one row
+      per SKU that ever received stock, sorted by sku; held = reserved and unpaid, committed = paid and not yet
+      shipped (incl. units left on cancelled orders, if the policy leaves any), as the product prints or writes it
+      (its CSV export); the adapter never computes numbers'
+  replay_report:
+    does: replays the dumps like replay_stock but reads the full human report the product prints (summary, skipped
+      lines, invalid events with partition/offset, rejected orders, refund flags, duplicates, refused adjustments,
+      stranded holds)
+    args:
+      events: list of absolute paths of .jsonl dumps
+      policy: optional absolute path of a policy JSON file or a folder of versioned policy files
+    result: stdout and stderr as printed; the exit code is the product's
+  order_status:
+    does: replays the dumps and asks the product about one order (its final state, why, when the hold was made and
+      when it ran out)
+    args:
+      events: list of absolute paths of .jsonl dumps
+      policy: optional absolute path of a policy JSON file or a folder of versioned policy files
+      order_id: the order id, e.g. ORD-2611-003302
+    result: what the product printed about that order (stdout and stderr)
+  compare_policies:
+    does: replays the same dump under two policies and reads the side-by-side comparison
+    args:
+      events: absolute path of the dump
+      policy_a: absolute path of the first policy file
+      policy_b: absolute path of the second policy file
+    result: the comparison report as printed (stdout and stderr)
+  generate_spike:
+    does: generates a seeded demand-spike stream with replenishment lag (the product's own generator) and either
+      reads the generated file or replays it straight away with the per-event invariant check on
+    args:
+      seed: integer seed
+      orders: number of orders in the spike
+      lag_minutes: replenishment lag in minutes
+      then_replay: optional true = replay the generated file with the invariant check and return that report
+    result: 'without then_replay: the text of the generated .jsonl file; with then_replay: the replay report as printed
+      (stdout and stderr, exit code the product''s)'
+  policy_at:
+    does: asks which policy version was live at a moment, from a folder of versioned policy files
+    args:
+      policies: absolute path of the policy folder
+      at: ISO-8601 time as Chiara types it
+    result: what the product printed (stdout and stderr)
+  shrink_scenario:
+    does: shrinks a failing dump to a minimal event file that still shows the failure (a cancelled order that keeps
+      units on hold, under the given policy) and exports it as a regression fixture with its expected end state
+    args:
+      events: absolute path of the dump
+      policy: absolute path of the policy file the failure shows under
+    result: the minimal event file text exactly as written (one JSON object per line); the expected end-state file
+      it exports next to it is checked by replaying
+  run_tests:
+    does: runs the project's own test suite offline (npm test / node --test)
+    args: {}
+    result: the full test output; the exit code is the product's

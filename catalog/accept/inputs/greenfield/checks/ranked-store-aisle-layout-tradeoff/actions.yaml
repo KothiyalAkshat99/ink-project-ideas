@@ -1,0 +1,111 @@
+# Abstract user actions for aislesim (store aisle layout trade-offs). Hand-written 2026-12-11 (Phase 2 enrichment).
+# Priya's files are in store112/ next to the project (cad/, routes/, pos/, notes/). Paths given are absolute.
+actions:
+  plan_summary:
+    does: loads a store floor plan DXF and prints what Priya asks of it first - the walkable floor area and each
+      aisle's clear width (at its label and the narrowest point), in metres
+    args:
+      plan: absolute path of the DXF
+    result: everything the tool printed (stdout + stderr); exit code is the tool's
+  walk_route:
+    does: measures the shortest walk through a list of named points on a plan, for a shopper (300 mm off fixtures)
+      or a replenishment roll cage (500 mm off fixtures), optionally with the parked cages of a cages file in the way
+    args:
+      plan: absolute path of the DXF
+      waypoints: absolute path of waypoints.toml (or a departments file)
+      via: list of point names in walking order
+      mover: optional shopper | cage (default shopper)
+      cages: optional absolute path of a parked-cages CSV
+    result: everything the tool printed for that route (total length in metres, legs if it prints them, or why
+      the route cannot be walked)
+  blocked_sections:
+    does: lists the aisle sections a set of parked cages blocks for shoppers with trolleys
+    args:
+      plan: absolute path of the DXF
+      cages: absolute path of the parked-cages CSV
+    result: everything the tool printed (one line per blocked section, with how much width is left if it says so)
+  render_plan:
+    does: renders the plan to a PNG (optionally with the cages and blocked sections drawn) and looks at the file with
+      `file`
+    args:
+      plan: absolute path of the DXF
+      cages: optional absolute path of the parked-cages CSV
+    result: the tool's output, then the `file` line of the PNG it wrote
+  simulate_queues:
+    does: runs the checkout queue simulation for an arrivals file and a tills file (optionally with the POS till
+      events, or with calibrated per-till rates the tool saved earlier) and prints the summary
+    args:
+      arrivals: absolute path of the arrivals CSV
+      tills: absolute path of the tills TOML
+      events: optional absolute path of the till events CSV
+      rates: 'optional "fitted": calibrate first from the given POS and counts files (same as the calibrate action),
+        then simulate with the rates that step saved'
+      pos: optional absolute path of the POS transactions CSV (used only with rates)
+      counts: optional absolute path of the observed counts CSV (used only with rates)
+    result: everything printed - customers, mean and 90th-percentile wait, max wait, per till served / mean wait /
+      longest queue / spill into the aisle
+  compare_layouts:
+    does: compares layout A and layout B on the same demand - mean and 90th-percentile walk over the basket sample
+      and the queue numbers for each layout's tills
+    args:
+      plan_a: absolute path of layout A's DXF
+      plan_b: absolute path of layout B's DXF
+      departments_a: absolute path
+      departments_b: absolute path
+      waypoints: absolute path of waypoints.toml (entrance and checkout points)
+      baskets: absolute path of the basket sample CSV
+      arrivals: absolute path of the arrivals CSV
+      tills_a: absolute path
+      tills_b: absolute path
+    result: everything printed (the side-by-side table)
+  check_clearance:
+    does: checks one named accessible route of a routes file against the clearance rules note and prints the
+      verdict, the narrowest clear width and any pinch points
+    args:
+      plan: absolute path of the DXF
+      routes: absolute path of accessible_routes.toml
+      waypoints: absolute path of waypoints.toml
+      rules: absolute path of clearance-rules.md
+      route: route name (e.g. R1_bakery_from_door)
+    result: everything printed for that route
+  scenario_rerun:
+    does: saves a scenario (plan, tills, arrivals, events, waypoints) under a name, then reopens and reruns it in a
+      fresh process; optionally the plan file on disk is replaced by another drawing between save and rerun
+    args:
+      plan: absolute path of the DXF
+      tills: absolute path
+      arrivals: absolute path
+      events: optional absolute path
+      replace_plan_with: optional absolute path of a different DXF copied over the saved plan before the rerun
+    result: everything the rerun printed (its metrics, or its warning); exit code is the rerun's
+  calibrate:
+    does: fits per-till service rates from the POS transaction export and compares a re-simulation with the
+      observed queue counts
+    args:
+      pos: absolute path of the POS transactions CSV
+      counts: absolute path of the observed queue counts CSV
+      arrivals: absolute path of the arrivals CSV
+      tills: absolute path of the tills TOML
+      events: absolute path of the till events CSV
+    result: everything printed (fitted start and per-item seconds per till, tender offsets, rows used, residuals
+      per till)
+  decision_pack:
+    does: builds the ops director's decision pack for layouts A and B into an empty folder (metrics CSV + before /
+      after PNGs) and reads it back
+    args:
+      plan_a: absolute path
+      plan_b: absolute path
+      departments_a: absolute path
+      departments_b: absolute path
+      waypoints: absolute path
+      baskets: absolute path
+      arrivals: absolute path
+      tills_a: absolute path
+      tills_b: absolute path
+      routes: absolute path of accessible_routes.toml
+      rules: absolute path of clearance-rules.md
+    result: the metrics CSV text, then one `file` line per PNG in the folder
+  run_tests:
+    does: runs the project's pytest suite offline
+    args: {}
+    result: the full pytest output

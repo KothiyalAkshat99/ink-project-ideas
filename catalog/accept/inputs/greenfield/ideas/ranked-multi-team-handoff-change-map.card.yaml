@@ -1,0 +1,201 @@
+# handoffdiff: one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs). Idea: ideas/ranked-multi-team-handoff-change-map.md.
+# Paths are relative to catalog/accept/inputs/greenfield/. Written 2026-12-11 by the Phase 2 enrichment pass.
+project: handoffdiff-i1
+idea: ranked-multi-team-handoff-change-map
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: handoffdiff-i1
+ses_prefix: gfhd
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: 'handoffdiff: field-level change map for multi-team handoff documents'
+about: 'handoffdiff: a TypeScript (Node 20) CLI over a git repo of Markdown handoff documents (hardware -> firmware -> compliance
+  test lab at a wallbox maker): commitment blocks with stable ids, per-team acks, field-level diffs that ignore rewraps, transitive
+  assumption impact, Jira questions, audience filtering, three-way field merges with persistent conflicts, versioned evidence
+  links and per-team Markdown/JSON reports. No web output.'
+stack:
+  language: TypeScript 5.6 on Node.js 20 LTS (ESM, tsc to dist/), node:test; git via child_process
+  deps_by_session:
+    s1:
+    - typescript@5.6.3
+    - '@types/node@20.17.6'
+    - yaml@2.6.1
+    s2:
+    - unified@11.0.5
+    - remark-parse@11.0.0
+  not_used:
+  - simple-git
+  - isomorphic-git
+  - any diff or CSV library
+  - any web framework
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a technical programme manager (ex-firmware
+    engineer) at a wallbox and DC charger maker who writes the release scripts in TypeScript'
+  persona: Daniel Osei, 39, TPM in Leeds; eight years of STM32/OCPP firmware before programme work; wants every change tied
+    to a commitment id and field, never to a line. Fictional.
+roadmap:
+- n: 1
+  theme: Commitments with ids
+  kind: add
+  turn1_intent: Clone the handoff bundle and list every commitment and assumption with id, title, owner, team, due, status,
+    depends_on and a file:line link, as a table and JSON.
+  fixtures:
+  - charger-handoffs/handoff-docs-2026-03-30.bundle
+  hidden_checks: 24 commitments + 4 assumptions; the C-000 example in a code fence ignored; fw_version 3.10 kept as text;
+    C-012 at board-rev-c.md:177; the lab's old revision lists 13 board commitments and no F- items.
+  check_specs: checks/ranked-multi-team-handoff-change-map/s1.yaml
+- n: 2
+  theme: Last-read pointers
+  kind: add
+  turn1_intent: Store each team's acknowledged commit independently (firmware b917b17, lab 3a69cfcf0, hardware at the tag)
+    and list them.
+  fixtures:
+  - charger-handoffs/acks-from-leads-2026-03-30.txt
+  - charger-handoffs/handoff-docs-2026-03-30.bundle
+  hidden_checks: Acks stored as full commit ids; re-acking firmware leaves the lab's pointer; main/tag resolved to an id;
+    a mistyped id refused.
+  check_specs: checks/ranked-multi-team-handoff-change-map/s2.yaml
+- n: 3
+  theme: Field-level diff
+  kind: add
+  turn1_intent: Show a team what changed since its ack, per commitment and field (old -> new), plus added and removed commitments;
+    rewraps and moved blocks are not changes.
+  fixtures:
+  - charger-handoffs/handoff-docs-2026-04-07.bundle
+  hidden_checks: Firmware sees C-009 due 2026-03-27 -> 2026-04-03, C-007 scope, C-004 removed, C-015 added; C-003, C-006,
+    C-011, A-001 not listed; the lab sees the firmware handoff as new.
+  check_specs: checks/ranked-multi-team-handoff-change-map/s3.yaml
+- n: 4
+  theme: Assumption impact
+  kind: add
+  turn1_intent: Flag every commitment a team receives that rests, directly or transitively and across handoff files, on an
+    assumption changed since its ack.
+  fixtures:
+  - charger-handoffs/handoff-docs-2026-04-07.bundle
+  hidden_checks: 'Firmware: C-012, C-013 via A-002; lab: also F-104; firmware never sees F-104; a slipped prerequisite date
+    impacts C-010 and C-015; a dependency cycle terminates.'
+  check_specs: checks/ranked-multi-team-handoff-change-map/s4.yaml
+- n: 5
+  theme: Follow-up questions
+  kind: add
+  turn1_intent: Attach questions to commitments from the Jira CSV export and by hand, open or resolved, surviving retitles
+    and rewraps of the handoff.
+  fixtures:
+  - charger-handoffs/jira/HWFW-handoff-questions-2026-04-07.csv
+  - charger-handoffs/handoff-docs-2026-04-07.bundle
+  - charger-handoffs/handoff-docs-2026-04-14.bundle
+  hidden_checks: 'Open: HWFW-219, 221, 224, 227; the C-004 question kept as orphaned; HWFW-224 on both A-002 and C-012; a
+    C-009 question survives the retitle.'
+  check_specs: checks/ranked-multi-team-handoff-change-map/s5.yaml
+- n: 6
+  theme: Audiences
+  kind: add
+  turn1_intent: Notes and items marked audience hw-internal never reach the lab's or firmware's list, diff or impact views;
+    hardware sees everything.
+  fixtures:
+  - charger-handoffs/handoff-docs-2026-04-07.bundle
+  hidden_checks: The lab never sees C-014 or the rework note; firmware sees C-010 as unchanged; the public C-005 note is shown.
+  check_specs: checks/ranked-multi-team-handoff-change-map/s6.yaml
+- n: 7
+  theme: Parallel edits
+  kind: support
+  turn1_intent: Merge Ruth's dates branch and Daniel's meter-wording branch field by field per his merge rules, where plain
+    git merge conflicts on reformatting.
+  fixtures:
+  - charger-handoffs/handoff-docs-2026-04-14.bundle
+  - charger-handoffs/merge-rules-daniel.md
+  hidden_checks: C-010 17 Apr, C-015 24 Apr, C-009 done and the new C-007 wording all merged, in either order, with no conflicts.
+  check_specs: checks/ranked-multi-team-handoff-change-map/s7.yaml
+- n: 8
+  theme: Conflicts
+  kind: reliability
+  turn1_intent: 'Two branches changed the J4 date differently and one deleted C-006 the other edited: keep the conflicts listed
+    until resolved, never pick one.'
+  fixtures:
+  - charger-handoffs/handoff-docs-2026-04-14.bundle
+  hidden_checks: C-012 17 vs 24 Apr and C-006 delete/modify listed; identical C-013 change is no conflict; resolving C-012
+    leaves C-006 listed across runs.
+  check_specs: checks/ranked-multi-team-handoff-change-map/s8.yaml
+- n: 9
+  theme: Versioned evidence links
+  kind: add
+  turn1_intent: Per team, which linked evidence files changed since its ack, and extract the exact file the team saw at its
+    ack.
+  fixtures:
+  - charger-handoffs/handoff-docs-2026-04-28.bundle
+  hidden_checks: Firmware's sheet 4 is reported changed and extracts as the v1 PDF byte for byte; a re-ack gives v2; the renamed
+    meter map is reported as renamed.
+  check_specs: checks/ranked-multi-team-handoff-change-map/s9.yaml
+- n: 10
+  theme: Comparison report and handover
+  kind: support
+  turn1_intent: Per-team report against each team's own baseline in Markdown and JSON with who/when per change, fast on the
+    2023-2026 archive, plus a README for the team leads.
+  fixtures:
+  - charger-handoffs/handoff-docs-2026-04-28.bundle
+  - charger-handoffs/archive/charger-handoffs-2023-2026.bundle
+  - charger-handoffs/jira/HWFW-handoff-questions-2026-04-07.csv
+  hidden_checks: Reports carry the right items without hw-internal content, the same bytes twice, Ruth's 20 Apr J4 change,
+    and the archive report runs under 20 s.
+  check_specs: checks/ranked-multi-team-handoff-change-map/s10.yaml
+assets:
+  manifest: assets/ranked-multi-team-handoff-change-map/ASSETS.md
+  file_manifest: assets/ranked-multi-team-handoff-change-map/MANIFEST.json
+  samples: assets/ranked-multi-team-handoff-change-map/samples/
+  generators: assets/ranked-multi-team-handoff-change-map/gen/
+  truth: assets/ranked-multi-team-handoff-change-map/truth/
+  check_inputs: assets/ranked-multi-team-handoff-change-map/check_inputs/ (check stage only, never staged)
+  placement: samples/charger-handoffs/ -> charger-handoffs/ next to the project; each session's bundle placed before its turn
+    1, earlier files stay
+checks:
+  dir: checks/ranked-multi-team-handoff-change-map/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: 'Node.js 20 LTS or newer (jade: 22) with npm; TypeScript compiled by the project''s own typescript devDependency'
+  system_libs: none (pure JS packages, no native modules)
+  system_packages:
+  - git (>= 2.30, base image)
+  jade_ok: true
+  deps_by_session:
+    s1:
+      npm:
+      - typescript@5.6.3
+      - '@types/node@20.17.6'
+      - yaml@2.6.1
+    s2:
+      npm:
+      - unified@11.0.5
+      - remark-parse@11.0.0
+    s3-s10: none new
+  dependency_pack_note: npm cache filled from package-lock.json (remark-parse pulls ~40 mdast/micromark packages; pin them
+    from the lock); npm ci --offline
+  qa_tools:
+  - git
+  - sha256sum
+  - sh
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 0.02
+    s2: 0.01
+    s3: 0.02
+    s4: 0
+    s5: 0.03
+    s6: 0
+    s7: 0.01
+    s8: 0
+    s9: 0.03
+    s10: 3.9
+  build_dirs_mb:
+    node_modules: 25
+    dist: 1
+  peak_ram_mb: 512
+  difficulty: 3
+  asset_tier: generated

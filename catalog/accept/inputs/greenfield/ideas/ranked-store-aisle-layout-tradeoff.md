@@ -1,170 +1,508 @@
-# ranked-store-aisle-layout-tradeoff — Store aisle layout tradeoff
+# aislesim — store floor-plan, shopper-walk and checkout-queue trade-offs for a grocery space planner (Python 3.12, ezdxf + shapely from s1, networkx from s2, matplotlib from s3, numpy fit in s9, offline, no web)
 
-## Persona
+**Status:** new (Phase 2 enrichment 2026-12-11 of the approved Phase 1 card `ranked-store-aisle-layout-tradeoff`; file
+id kept, product name aislesim) · **Domain:** retail operations / space planning · **Depth:** 3/5
 
-Store operations planner who can test new behavior with saved examples and report what actually happened.
+**Persona:** Priya Natarajan, 38, space-planning analyst at a regional grocery chain of about forty stores in the
+English Midlands (fictional chain, never named). Store Design sends her AutoCAD floor plans saved out as DXF; the POS
+team sends till exports (transactions and till sign-on/off events) as CSV. Her job is to argue for or against a
+relayout ("move the dairy chillers, put in a self-checkout bank") before a weekend refit costs real money. The
+chain's planogram tool (Blue Yonder space planning) knows shelves, not walking, queues or roll cages, so she scripts
+it in Python like her other analyses (Jupyter, pandas, Excel for the board). Mid-level Python, strong on numbers,
+thinks in metres and seconds, checks everything against two or three cases she worked by hand.
+
+**Why not an existing tool:** pedestrian simulators are expensive and model crowds, not one store's tills; the
+planogram tool has no geometry between fixtures; her old notebook measured walks by scale rule. She wants one small
+offline command-line tool that reads the drawing the design team actually sends, measures walks the way she does by
+hand, simulates the tills by the front-end manager's rules, and makes the A-vs-B pack the ops director reads.
 
 ## Stack
 
-- Language: Python
-- Build: python3 -m compileall -q src
-- Test: python3 -m unittest discover -s tests
-- Marker: pyproject.toml
-- Starter: a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.
+**Language / toolchain:** Python 3.12 (3.12 rather than the Phase 1 3.11: the pinned numpy 2.5 / networkx 3.7 wheels
+need ≥ 3.11/3.12 and the target machine's python3 is 3.12+), a project `.venv` built offline from vendored wheels,
+pytest. Console script `aislesim` from `pyproject.toml`.
+
+| Library | Why (one line) | Vendored as | From |
+|---|---|---|---|
+| ezdxf 1.4.5 (+ fonttools, pyparsing, typing_extensions, numpy as its dependencies) | read the AutoCAD 2010 DXF: layers and their on/off state, LWPOLYLINEs, block INSERTs exploded with layer-0 inheritance, $INSUNITS | wheels in `vendor/wheels` | s1 |
+| shapely 2.2.0 | floor polygon, union of fixtures, mitred buffers, walkable area, free space for routing | wheel (GEOS bundled) | s1 |
+| pytest 8.4.2 | regression tests (hand-worked cases, aisle widths, routes) | wheel | s1 |
+| networkx 3.7 | visibility graph + Dijkstra for walks | wheel (pure Python) | s2 |
+| matplotlib 3.11.2 (+ contourpy, cycler, kiwisolver, pillow, python-dateutil, six) | PNG plan renders (hatched blocked sections, routes, before/after) with the Agg backend | wheels | s3 |
+| numpy 2.5.5 | already in the venv for ezdxf/shapely; from s9 the code may use it for the least-squares fit | wheel | s1 (used s9) |
+
+**Kept hand-written (the measurable core):** the walk definition (300 mm / 500 mm offsets with squared corners), the
+aisle and section model, cage blocking, the discrete-event checkout simulation (no simpy) with its tie rules,
+outages and lane spill, the SCO bank, the clearance audit, scenario files with input hashes, the calibration model
+and residuals, the decision-pack CSV. No pedestrian, queueing or GIS package.
+
+**Vendoring:** `requirements.txt` pinned (tracked); wheels (manylinux x86_64 cp312) in `vendor/wheels/`; `.venv` via
+`pip install --no-index --find-links vendor/wheels -r requirements.txt` then `pip install --no-index --no-deps -e .`.
+`vendor/`, `.venv/`, `.pytest_cache/`, `out/` and `scenarios/*.lock` are gitignored. `MPLBACKEND=Agg` everywhere.
+
+**Growth set:** s1 ezdxf, shapely, pytest (+ deps incl. numpy). s2: the tester adds networkx (turn 1 says it was
+added for the routing graph). s3: matplotlib (turn 1 says it was added for the plan pictures). s4–s10 add nothing;
+s9's turn 1 says numpy (already there) may now be used for the fit.
+
+**Size:** wheels ≈ 45 MB by s3 (numpy ≈ 17 MB, shapely ≈ 3 MB, matplotlib ≈ 9 MB, pillow ≈ 4.5 MB, fonttools ≈ 5 MB),
+`.venv` ≈ 190 MB, both gitignored. Priya's `store112/` folder is 0.3 MB and sits next to the project (gitignored).
+
+## Feasibility
+
+**Verdict: PASS**, checked 2026-12-11.
+
+| Criterion | Result | Note |
+|---|---|---|
+| Build offline | PASS | all pinned packages are manylinux / pure-Python cp312 wheels; nothing compiles |
+| Run offline | PASS | file in, file out; PNGs with Agg; no maps, no web |
+| Assets obtainable | PASS | everything generated by `gen/aislegen.py` (stdlib, seed 112017): two AC1024 DXFs written by our own DXF writer, arrivals, POS exports, notes |
+| Testable objectively | PASS | exact rectangle reference (area by coordinate compression, routes by visibility graph over mitred-grown rectangles), own DES with written tie rules, closed-form OLS; cross-checked: ezdxf 1.4.5 reads both DXFs with 0 audit errors, and an ezdxf + shapely(mitre) + networkx implementation reproduces walkable area and routes to the millimetre (`gen/crosscheck.py`) |
+| Size | PASS | 0.3 MB samples, 40 KB truth, 0.1 MB check inputs |
+| Growth | PASS | ten real planning questions over a refit cycle; three planted clashes |
+
+**Fixes vs Phase 1:** Python 3.12 (wheels); the hand measurement is a prompt fact, not a file (no answers in
+samples); the walk definition is pinned in Priya's note (mitred 300 mm) because round buffers give 1–2 % shorter walks;
+queue tie rules and outage rules are written notes; the s7 "spill into the aisle" is defined by the front-end spacing
+note (lane holds 2, 1.1 m per extra customer, 2.3 m front aisle); the S9 fit model is stated (per till start + s/item,
+shared tender offsets, completed sales only).
+
+## Assets
+
+**Where the persona keeps it:** `store112/` next to the project: `cad/` (the two DXFs), `routes/` (waypoints,
+departments per layout, basket sample, cages, accessible routes), `pos/` (arrivals, tills A/B, till events, POS
+transactions, observed counts, `handworked/` cases), `notes/` (design-team email, her own rules, policies, ops request).
+**Local set:** `assets/ranked-store-aisle-layout-tradeoff/` (committed, 0.45 MB in all).
+
+| Material | Source / licence | Size | Sessions / checks |
+|---|---|---|---|
+| cad/store112_salesfloor_A_rev-C.dxf (as built) and _B_proposal.dxf | generated by own AC1024 writer (`gen/dxfwrite.py`), CC0 | 60 KB each | s1–s3, s5, s6, s8, s10 |
+| routes/waypoints.toml, departments_A/B.toml, baskets_sat_sample.csv (120 trips), cages_sat_0700.csv, accessible_routes.toml | generated | 6 KB | s2, s3, s5, s6 |
+| pos/arrivals_sat_2026-10-17.csv (832 baskets), tills_A.toml, tills_B.toml, handworked/case_{a,b}_{arrivals.csv,tills.toml} | generated | 23 KB | s4, s5, s7 |
+| pos/till_events_sat_2026-10-17.csv, pos_transactions_sat_2026-10-17.csv (843 rows), observed_queue_counts_2026-10-17.csv | generated from a "reality" run with hidden per-till rates + noise | 56 KB | s7, s9 |
+| notes/*.txt, clearance-rules.md | written for the card (paraphrase of generic BS 8300 / ADA 2010 guidance, no text copied) | 6 KB | s1–s10 |
+| check_inputs/arrivals_sat_bad_line214.csv, store112_salesfloor_A_rev-D.dxf | generated, never staged | 82 KB | s4, s8 |
 
 ## Product thinking
 
-My role is store operations planner. I need to preview a store layout change, compare queue spill and restocking paths, then rerun the chosen layout on the same demand.
+**Vision.** One trustworthy number per question, traceable to the drawing and the till export: how far shoppers
+walk, where cages block, how long people wait, what an outage does, which routes are accessible, and an A-vs-B pack
+the director can read and finance can re-run.
+
+**Who uses it and why.**
+- Priya runs it per store study.
+- Store Design gets the clearance findings and blocked-section pictures.
+- The ops director reads the decision pack; finance re-runs it months later.
+- A colleague in the space team takes it over (README).
+
+**Core domain model.**
+- `Plan`: floor polygon (inside face of A-WALL), fixtures (by layer, inserts exploded), switched-off layers ignored,
+  mm → m.
+- `Aisle` / `Section`: aisles from the `AISLE n` labels, split into S/N halves at the cross aisle; widths face to face.
+- `Mover`: shopper 300 mm or roll cage 500 mm offset; `Router` over grown fixtures (square corners).
+- `Obstruction`: parked kit with a footprint; blocks a section when < 0.9 m is left.
+- `FrontEnd`: tills (manned, express, SCO bank) with service parameters; `TillEvents`; the DES with its tie rules.
+- `Scenario`: named inputs + their hashes + parameters + results; `RateSet` (defaults or fitted).
+- `DecisionPack`: metrics CSV + PNGs.
+
+**Hard technical cores.**
+- Reading a real-looking DXF: units in mm, blocks on layer 0 inheriting the insert layer, rotated inserts, an
+  outside wall polyline, a title block 3 m outside the building, floor-tile lines and dimension lines that are not
+  obstacles, a switched-off demolition layer.
+- Exact shortest walks around fixtures with a clearance and square corners; legs; unreachable points.
+- A deterministic discrete-event checkout model where tie rules decide hand-checkable results; outages that move
+  customers; lanes spilling into the aisle; a multi-server SCO bank with one queue.
+- Clearance along a route: corridors vs short pinch points.
+- Reproducibility: scenario files that refuse silently changed inputs; byte-identical packs.
+- Least-squares service rates from a messy POS export (voids, suspended sales, refunds) and residuals against
+  staff tallies.
+
+**Done at month 10.** `aislesim` reads store DXFs, prints walkable area and aisle widths, measures shopper and cage
+walks, finds blocked sections, simulates the front end (with outages and SCO), compares two layouts, audits
+accessible routes, saves and reopens scenarios exactly, calibrates till rates from POS data, and writes the
+director's decision pack. pytest covers the hand-worked cases.
+
+**Prompt guards.**
+- Turn 1 of every session says the files are in `store112/` next to the project.
+- s1 names the vendored set (ezdxf, shapely, pytest in `vendor/wheels`, no internet, nothing else; no pedestrian or
+  queue packages); s2 and s3 say what was added. No prompt asks to install anything.
+- Her hand numbers are told in prose ("I made it about 45 m with the scale rule"), never as files.
+- Q turns ask for an explanation only.
+
+**Product over months:** floor plan in → shopper walks → parked cages (X1) → checkout queues → A vs B → accessible
+routes → till outage and spill (X2) → scenarios that reopen exactly → calibrated till rates (X3) → decision pack.
+
+**Planted clashes (X):**
+- **X1 (s2 → s3): one body size.** s2 grows every fixture by the shopper's 300 mm once and caches the free space and
+  graph. s3 needs a second mover (a roll cage keeps 500 mm off), obstacles that are temporary (parked kit) and a
+  semantic rule (a section is blocked for trolleys when < 0.9 m is left, even though a 0.6 m-wide gap is still
+  walkable). The cached single-clearance graph must become per-mover and per-situation: the 0.88 m gap beside RC-03 is
+  fine for a shopper (30.76 m) but not for a cage (32.64 m detour).
+- **X2 (s4 → s7): tills are always open and queues have no place.** s4's DES picks a till once and serves it; s7 has
+  POS events (OFFLINE moves the customer at the belt and the queue, SIGN_OFF stops joining but serves the queue) and
+  asks where the queue stands: the lane holds 2 waiting, each further customer stands 1.1 m out into a 2.3 m front
+  aisle. Availability over time and queue geometry must enter the simulation.
+- **X3 (s4/s8 → s9): one global service formula.** s4 reads one `[service]` block for all tills and s8 saves scenarios
+  against it. s9 fits per-till start and per-item seconds plus shared tender offsets from the POS export; the
+  simulator, the scenario format (which rate set) and the comparison all have to carry a `RateSet` per till.
+
+**Fixtures:** `gen/aislegen.py` writes Priya's folder and the truth: walkable areas, aisle widths and narrowest
+points, routes (shopper, cage, with/without kit), blocked sections, per-case queue results, Saturday summaries (A, B,
+with events, with fitted rates), walk sample statistics, route clearance verdicts, the OLS fit and residuals.
+
+**Test surface:**
+- `aislesim plan PLAN.dxf` (area, aisle widths), `aislesim route PLAN --points TOML --via a,b,c [--mover cage]
+  [--cages CSV]`, `aislesim blocked PLAN --cages CSV`, `aislesim render PLAN -o plan.png`.
+- `aislesim queue --arrivals CSV --tills TOML [--events CSV] [--rates TOML]`, `aislesim compare ...`,
+  `aislesim clearance PLAN --routes ... --route NAME`, `aislesim scenario save|run NAME`, `aislesim calibrate ...`,
+  `aislesim pack --out DIR ...`. pytest passes offline.
 
 ## Roadmap
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Load a floor plan** (support) | Load a floor plan. Exercise the workflow with this concrete starting case: Three aisles with measured widths. | Walkable envelope respects obstructions. | Three aisles with measured widths. | From observed results | None new |
-| 2 | **Route a normal shopping path** (add) | Route a normal shopping path. Exercise the workflow with this concrete starting case: Entry, shelf, and checkout. | Path length matches reference. | Entry, shelf, and checkout. | See S2 | None new |
-| 3 | **Add replenishment clearance** (add) | Add replenishment clearance. Exercise the workflow with this concrete starting case: Cart occupying a narrow aisle. | Blocked sections are shown. | Cart occupying a narrow aisle. | See S3 | None new |
-| 4 | **Simulate checkout queues** (add) | Simulate checkout queues. Exercise the workflow with this concrete starting case: Fixed arrival sequence and capacities. | Waits match hand-computed cases. | Fixed arrival sequence and capacities. | See S4 | None new |
-| 5 | **Compare two shelf arrangements** (add) | Compare two shelf arrangements. Exercise the workflow with this concrete starting case: Same demand and alternate footprints. | Differences are attributable to layout. | Same demand and alternate footprints. | See S5 | None new |
-| 6 | **Check accessible passage** (add) | Check accessible passage. Exercise the workflow with this concrete starting case: A turn below minimum clearance. | Minimum clearance rule catches it. | A turn below minimum clearance. | See S6 | None new |
-| 7 | **Model an unavailable checkout** (add) | Model an unavailable checkout. Exercise the workflow with this concrete starting case: One lane closed for ten minutes. | Spill and wait change at known point. | One lane closed for ten minutes. | See S7 | None new |
-| 8 | **Preserve selected layout revisions** (add) | Preserve selected layout revisions. Exercise the workflow with this concrete starting case: Approved plan and a rejected variation. | Both reopen with original parameters. | Approved plan and a rejected variation. | See S8 | None new |
-| 9 | **Calibrate staffing assumptions** (add) | Calibrate staffing assumptions. Exercise the workflow with this concrete starting case: Synthetic observation counts. | Model reports its residual errors. | Synthetic observation counts. | See S9 | None new |
-| 10 | **Export a decision comparison** (add) | Export a decision comparison. Exercise the workflow with this concrete starting case: Before and after layouts with metrics. | Rerun reproduces queue and travel results. | Before and after layouts with metrics. | See S10 | None new |
+|---|---|---|---|---|---|---|
+| 1 | **Floor plan in** (support) | read store 112's DXF: walkable area and every aisle's clear width | area 797.99 m² (mm drawing); aisle widths 2.0/1.8/1.6/1.8/1.8/2.0/1.5/2.4 m; narrowest 1.25 (FSDU) and 1.10 (column); switched-off A-FIXT-DEMO ignored; B 812.83 m² | store112/cad/store112_salesfloor_A_rev-C.dxf, notes/design_team_layers.txt | start, B?, Q, add, L, support, wrap | ezdxf, shapely, pytest (+deps) in vendor/wheels |
+| 2 | **Shopper walks** (add) | shortest walk door → bakery → till 3 her way (300 mm, square corners), then any list of points | 44.91 m (rounded offsets 44.39 fail); door → till 1 14.06; door → dairy → checkout 56.40; goods-in → till 6 21.72; unknown point named | routes/waypoints.toml, notes/how_i_measure_walks.txt | start, B?, Q, add, T, add, wrap | tester adds networkx |
+| 3 | **Parked cages** (add, **X1**) | which aisle sections the 07:00 kit blocks + a hatched PNG; cage routes | 3S (0.88 m left) and 4N (0.80) blocked, 4S (0.99) not; point in 4N unreachable; cage route goods-in → a3_front 31.69 open, 32.64 with kit | routes/cages_sat_0700.csv, notes/roll_cage_spec.txt | start, X, B?, Q, add, T, wrap | tester adds matplotlib |
+| 4 | **Checkout queues** (add) | simulate Saturday's tills; must match her two hand-worked cases exactly | case A mean 26.33 s / max 84; case B 42.8 / 166 (express ≤ 10, same-second ties); Saturday 832 baskets mean 65.31 s, p90 183 (nearest rank); bad line 214 named | pos/arrivals_sat_2026-10-17.csv, pos/tills_A.toml, pos/handworked/*, notes/queue_rules.txt | start, B?, Q, M, reliability, L, wrap | none new |
+| 5 | **Two layouts** (add) | A vs B side by side: walks over the basket sample and queues with each layout's tills | walk mean A 83.79 / B 86.52 m; p90 124.92 / 123.35; wait A 65.31 / B 29.46 s (SCO bank one queue, 6 units); B p90 112 | cad/store112_salesfloor_B_proposal.dxf, routes/departments_A.toml, departments_B.toml, baskets_sat_sample.csv, pos/tills_B.toml | start, B?, Q, add, T, L, wrap | none new |
+| 6 | **Accessible routes** (add) | audit the four named routes against the clearance note | R1 fails (1.10 m over 4 m at the bakery); R2 passes with a 1.10 m pinch; R3 passes at 1.25; R4 passes with 1.10 pinches; B's R1 passes at 1.40 | notes/clearance-rules.md, routes/accessible_routes.toml | start, X?, B?, Q, add, support, wrap | none new |
+| 7 | **A till goes down** (add, **X2**) | replay the POS till events: till 2 offline 11:10–11:20, till 5 break; where the queue spills | mean 90.22 s, p90 245; till 1 spills 2213 s (36.9 min), max 3.3 m into the aisle; no-events run unchanged 65.31 | pos/till_events_sat_2026-10-17.csv, notes/till_outage_policy.txt, notes/front_end_spacing.txt | start, X, B?, Q, add, B?, wrap | none new |
+| 8 | **Keep the variants** (refactor) | save scenarios so the approved and rejected plans reopen exactly | rerun mean 90.22; two reruns byte-identical; rev D drawing behind a saved scenario flagged | (her existing files) | start, refactor, Q, B?, T, wrap | none new |
+| 9 | **Calibrate staffing** (add, **X3**) | fit per-till rates from the POS export; residuals vs the staff tallies | till 4 4.5565 s/item, start 44.907; cash +25.502, contactless −12.744; 832 rows (VOID/SUSP/REFUND out); fitted till 4 RMS 0.632; fitted Saturday mean 39.14; defaults over-count till 3 by 1.0 | pos/pos_transactions_sat_2026-10-17.csv, pos/observed_queue_counts_2026-10-17.csv | start, X, B?, Q, add, T, wrap | none new (numpy allowed) |
+| 10 | **Decision pack** (support / handover) | metrics CSV + before/after PNGs for the director, reproducible; README for a colleague | walk 83.79/86.52, wait 65.31/29.46, area 797.99/812.83, routes failing 1/0, 2 PNGs, byte-identical rerun | notes/ops_director_request.txt + all | start, Q, add, B?, O?, wrap | none new |
 
 ## Session plans
 
-### S1 — Load a floor plan (support)
+> Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
-**Turn-1 intent:** Load a floor plan. Exercise the workflow with this concrete starting case: Three aisles with measured widths.
+### S1 — Floor plan in (support)
+**Turn-1 intent:** wants her own Python tool `aislesim` for store layout studies. First: read store 112's floor plan,
+`store112/cad/store112_salesfloor_A_rev-C.dxf` (from Store Design, saved as AutoCAD 2010 DXF; their email with the
+layer list is `store112/notes/design_team_layers.txt`), work out the walkable floor (sales floor minus every fixture,
+column and wall) and print it in m², and list every aisle (the `AISLE n` labels) with its clear width face to face in
+metres. Wants it as a command (`aislesim plan FILE`) and as a function she can call from Jupyter. ezdxf, shapely and
+pytest are in `vendor/wheels`, no internet, nothing else; no pedestrian or GIS package, she wants to see how every
+number is made. Turns should feel like 10–15 minutes of work each: the first ask covers loading, units, layers, blocks
+and the area/width report with tests.
 
-**Fixtures:** Three aisles with measured widths.
+**Deps before this session:** ezdxf 1.4.5, shapely 2.2.0, pytest 8.4.2 (+ fonttools, pyparsing, typing_extensions,
+numpy, iniconfig, pluggy, packaging, pygments) as wheels.
 
-**Hidden checks:** Walkable envelope respects obstructions.
+**Hidden checks:**
+- Walkable area 797.99 m² ±0.5 (floor 1,059 m²); a mm drawing read as metres gives ~8·10⁸ and fails.
+- Aisle widths 2.0, 1.8, 1.6, 1.8, 1.8, 2.0, 1.5, 2.4 m (aisles 1–8); the dimension texts agree.
+- Gondolas are 108 rotated `GOND_DS_1000` inserts with geometry on layer 0 (inherit the insert layer); columns
+  `COL_400`, tills `CHKT_4200`; tile lines, queue paint, dimensions and the title block are not obstacles; the outer wall
+  face is not the floor.
+- (rule R_demo_layer) the switched-off layer `A-FIXT-DEMO` (two old runs, one across aisle 2 north) is ignored: counted,
+  the area is 789.49 and aisle 2 looks obstructed.
+- (rule R_narrowest) narrowest points: aisle 3 1.25 m at the FSDU, aisle 4 1.40 at column C-D17, aisle 7 1.10 at C-E12.
+- (rule R_layout_b) the proposal: 812.83 m², aisle 6 1.70, aisle 7 1.80 (narrowest 1.40).
+- pytest passes offline.
 
-### S2 — Route a normal shopping path (add)
+**Stretch (driver pulls if the model finishes early):** a JSON export of fixtures by layer with counts [108 bays, 7
+columns, 6 tills]; a warning for any closed polyline on an obstacle layer that overlaps a wall; the aisle length and
+the two section lengths [13.8 m, 6.0 + 6.0 m].
 
-**Turn-1 intent:** Route a normal shopping path. Exercise the workflow with this concrete starting case: Entry, shelf, and checkout.
+**Fixtures:** store112/cad/store112_salesfloor_A_rev-C.dxf, store112/cad/store112_salesfloor_B_proposal.dxf (T6),
+store112/notes/design_team_layers.txt.
 
-**Fixtures:** Entry, shelf, and checkout.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 ask | DXF reading, area, widths |
+| 2 | B? (fallback Q) | aisle 2 shows as blocked and the floor is 8.5 m² short, but in AutoCAD there's nothing there | switched-off layer |
+| 3 | Q | why block geometry is on layer 0 and what that means for her (explain only) | insert layer inheritance |
+| 4 | add | the narrowest point of each aisle too: the column in aisle 7 and the promo unit in aisle 3 | narrowest points |
+| 5 | L | the chain has 40 stores; how long would it take to run all of them (time the store 112 run) | load speed |
+| 6 | support | the proposal drawing for layout B | second file |
+| 7 | wrap | README with how to run it on a new store | — |
 
-**Hidden checks:** Path length matches reference.
+### S2 — Shopper walks (add)
+**Turn-1 intent:** wants walking distances measured the way she does by hand (`store112/notes/how_i_measure_walks.txt`:
+300 mm off every fixture and wall, corners squared, shortest straight lines). Points are in
+`store112/routes/waypoints.toml` in metres (the drawing is in mm). First: door → bakery counter → till 3; she made it
+about 45 m with the scale rule. Then any list of named points, with each leg printed. networkx was added to the project
+for the routing graph.
 
-Candidate turns
+**Deps before this session:** tester adds networkx 3.7.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Load a floor plan. | Earlier sample: Three aisles with measured widths. Expected: Walkable envelope respects obstructions. |
+**Hidden checks:**
+- Door → bakery → till 3 = 44.913 m ±0.15 (round buffers give ≈ 44.39 and fail: her rule says square corners).
+- Door → till 1 14.06 m; (R_more_routes) door → dairy_back → checkout 56.40 m; (R_goods_in) goods_in → till 6 21.72 m.
+- A point name not in the file → named in the error, nonzero exit (hunt).
+- Waypoints in metres vs a mm plan: mixing gives nonsense lengths.
 
-### S3 — Add replenishment clearance (add)
+**Stretch (driver pulls if the model finishes early):** the route as a polyline in CSV [vertices on grown-fixture
+corners]; walking time at 1.2 m/s [length / 1.2]; a check that every point in the file is in free space [all are].
 
-**Turn-1 intent:** Add replenishment clearance. Exercise the workflow with this concrete starting case: Cart occupying a narrow aisle.
+**Fixtures:** store112/routes/waypoints.toml, store112/notes/how_i_measure_walks.txt.
 
-**Fixtures:** Cart occupying a narrow aisle.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | routing |
+| 2 | B? (fallback Q) | her scale rule says about 45 m, the tool says 44.4: corners are being rounded | mitred offset |
+| 3 | Q | how it decides the path can't cut a corner (explain only) | visibility test |
+| 4 | add | any list of points with legs, e.g. door → dairy → checkout | multi-leg |
+| 5 | T | the night team asks for goods-in to till 6 | other start point |
+| 6 | add | a mistyped point name in her list | error handling |
+| 7 | wrap | README part on walks | — |
 
-**Hidden checks:** Blocked sections are shown.
+### S3 — Parked cages (add, X1)
+**Turn-1 intent:** at 07:00 on Saturday the night fill and a dairy delivery leave kit in the aisles
+(`store112/routes/cages_sat_0700.csv`). She thinks the roll cage in aisle 4 blocks it. Wants to know which aisle
+sections (aisle number + north or south half) are blocked for shoppers with trolleys under the rules in
+`store112/notes/roll_cage_spec.txt`, and a PNG of the plan with the blocked sections hatched for the night-fill lead.
+matplotlib was added to the project for the pictures.
 
-Candidate turns
+**Deps before this session:** tester adds matplotlib 3.11.2 (+ contourpy, cycler, kiwisolver, pillow, python-dateutil, six).
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Route a normal shopping path. | Earlier sample: Entry, shelf, and checkout. Expected: Path length matches reference. |
+**Hidden checks:**
+- Blocked: 3S (RC-03, 0.88 m left) and 4N (PT-1 pallet, 0.80 m); 4S is NOT blocked (RC-07 leaves 0.99 m), nor aisle 8
+  (dolly) or the back aisle (RC-11).
+- PNG written (`file` says PNG).
+- (R_unreachable) a route to a point inside 4N → reported unreachable, not a length.
+- (R_cage_mover) a cage being pushed keeps 500 mm off: goods_in → a3_front 31.689 m without kit, 32.643 m with it (it
+  can't pass RC-03; a shopper can, 30.76 m).
 
-### S4 — Simulate checkout queues (add)
+**Stretch (driver pulls if the model finishes early):** the kit ranked by how many sample routes it lengthens; cage
+footprints rotated by an `orientation` column [same blocking]; the PNG at a fixed 1:200 scale on A3 [pixel size from
+dpi].
 
-**Turn-1 intent:** Simulate checkout queues. Exercise the workflow with this concrete starting case: Fixed arrival sequence and capacities.
+**Fixtures:** store112/routes/cages_sat_0700.csv, store112/notes/roll_cage_spec.txt.
 
-**Fixtures:** Fixed arrival sequence and capacities.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | blocking + render |
+| 2 | X | route a cage from goods-in to the front of aisle 3 (needs 500 mm; the cached 300 mm graph breaks) | single-clearance design |
+| 3 | B? (fallback Q) | the route to the tea and coffee drop point goes straight through the pallet | blocked sections in routing |
+| 4 | Q | why aisle 4 south is still open (explain only) | 0.99 m vs 0.9 m |
+| 5 | add | cage routes with and without the parked kit | per-mover routing |
+| 6 | T | the picture with the cage route drawn on | render layers |
+| 7 | wrap | README on cages | — |
 
-**Hidden checks:** Waits match hand-computed cases.
+### S4 — Checkout queues (add)
+**Turn-1 intent:** simulate the Saturday front end from `store112/pos/arrivals_sat_2026-10-17.csv` (832 baskets
+reaching the tills, 09:00–13:00) with the tills in `store112/pos/tills_A.toml` (five manned, till 6 express ≤ 10
+items), following her rules in `store112/notes/queue_rules.txt`. She worked two small cases by hand
+(`store112/pos/handworked/case_a_*`, `case_b_*`) and the tool must match them exactly before she trusts Saturday.
+Print customers, mean and 90th-percentile wait, the longest wait, and per till: served, mean wait, longest queue.
+Hand-written event code, no simulation package.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Add replenishment clearance. | Earlier sample: Cart occupying a narrow aisle. Expected: Blocked sections are shown. |
+**Hidden checks:**
+- Case A (2 tills, same-second arrivals, an arrival at the very second a till frees): mean 26.33 s, max 84 s.
+- Case B (tills 1, 2 and express 6; a 30-item basket can't use 6; two same-second pairs): mean 42.8 s, max 166 s.
+- Saturday: 832 customers, mean 65.31 s ±0.1, p90 183 s (nearest rank; interpolation fails).
+- (R_bad_row) `check_inputs/arrivals_sat_bad_line214.csv` (10:67:31 on line 214) → refused naming line 214.
+- pytest passes.
 
-### S5 — Compare two shelf arrangements (add)
+**Stretch (driver pulls if the model finishes early):** per-customer CSV output [till, start, end, wait]; wait
+histogram in 30 s bins; till utilisation [busy seconds / open seconds].
 
-**Turn-1 intent:** Compare two shelf arrangements. Exercise the workflow with this concrete starting case: Same demand and alternate footprints.
+**Fixtures:** store112/pos/arrivals_sat_2026-10-17.csv, store112/pos/tills_A.toml,
+store112/pos/handworked/case_a_arrivals.csv, case_a_tills.toml, case_b_arrivals.csv, case_b_tills.toml,
+store112/notes/queue_rules.txt; check-time input `check_inputs/arrivals_sat_bad_line214.csv` (never staged).
 
-**Fixtures:** Same demand and alternate footprints.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | DES + hand cases |
+| 2 | B? (fallback Q) | case A gives A4 a wait although it arrived the second till 2 freed | event order at equal times |
+| 3 | Q | why nearest-rank and not an interpolated percentile (explain only) | p90 |
+| 4 | M | the big basket in case B ended up at the express till | eligibility |
+| 5 | reliability | a mistyped time in an arrivals file from the till clean-up | line numbers |
+| 6 | L | a whole Saturday 08:00–22:00 (3× the rows): how long | DES speed |
+| 7 | wrap | README on queues | — |
 
-**Hidden checks:** Differences are attributable to layout.
+### S5 — Two layouts (add)
+**Turn-1 intent:** the design team proposes layout B (`store112/cad/store112_salesfloor_B_proposal.dxf`): dairy
+moves from the back wall to run 9, run 7 moves 300 mm, the bread island moves, tills 5–6 make way for a six-unit
+self-checkout bank (`store112/pos/tills_B.toml`: one shared queue, card/contactless only, ≤ 20 items, joined while
+fewer than 6 wait). Same demand for both: the 120-trip basket sample (`store112/routes/baskets_sat_sample.csv`,
+departments in visiting order, stops in `departments_A.toml` / `departments_B.toml`, entrance → stops → checkout) and
+the Saturday arrivals. A side-by-side table: mean walk and waits for A and B.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Simulate checkout queues. | Earlier sample: Fixed arrival sequence and capacities. Expected: Waits match hand-computed cases. |
+**Hidden checks:**
+- Mean walk A 83.787 m, B 86.516 m (±0.3): B is longer (dairy moved), the trade-off she has to present.
+- Waits A 65.31 s, B 29.46 s (±0.15); B p90 112 s.
+- (R_walk_p90) walk p90 (nearest rank) A 124.92, B 123.35 m.
 
-### S6 — Check accessible passage (add)
+**Stretch (driver pulls if the model finishes early):** per-department walk share [which stop costs most]; a
+sensitivity row with SCO `join_below` 4 and 8 [two extra runs]; trips where B is shorter listed.
 
-**Turn-1 intent:** Check accessible passage. Exercise the workflow with this concrete starting case: A turn below minimum clearance.
+**Fixtures:** store112/cad/store112_salesfloor_B_proposal.dxf, store112/routes/departments_A.toml,
+store112/routes/departments_B.toml, store112/routes/baskets_sat_sample.csv, store112/pos/tills_B.toml.
 
-**Fixtures:** A turn below minimum clearance.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | comparison |
+| 2 | B? (fallback Q) | B's waits look too good: cash customers are using the SCO bank | SCO eligibility |
+| 3 | Q | why walking gets worse in B (explain only) | department moves |
+| 4 | add | the bad end too: 90th percentile walk | p90 |
+| 5 | T | B with only 4 SCO units working | config change |
+| 6 | L | 120 trips take long: route caching | speed |
+| 7 | wrap | README on comparisons | — |
 
-**Hidden checks:** Minimum clearance rule catches it.
+### S6 — Accessible routes (add)
+**Turn-1 intent:** the accessibility audit: the four routes in `store112/routes/accessible_routes.toml` checked
+against `store112/notes/clearance-rules.md` (1200 mm clear; a pinch point no longer than 1 m may go down to 1000 mm;
+narrower than 1000 mm is not accessible). For each route: pass/fail, the narrowest clear width and where.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare two shelf arrangements. | Earlier sample: Same demand and alternate footprints. Expected: Differences are attributable to layout. |
+**Hidden checks:**
+- R1 (door → bakery → till 3) FAILS: the corridor between the bread island and the bakery counter is 1.10 m for 4 m
+  (too long to be a pinch point).
+- R2 (household aisle) passes; column C-E12 leaves 1.10 m over 0.4 m (pinch); R3 passes, 1.25 m at the FSDU (≥ 1.2);
+  R4 (back aisle) passes with 1.10 m pinches south of the back columns (the 0.40 m north side is unusable).
+- (R_pinch_report) pinch points listed even on passing routes.
+- (R_layout_b6) layout B: R1 passes at 1.40 m.
 
-### S7 — Model an unavailable checkout (add)
+**Stretch (driver pulls if the model finishes early):** a 1.5 × 1.5 m turning space check at the bakery counter
+[present in B, not A]; failing stretches drawn red on the PNG; every aisle section's clear width table.
 
-**Turn-1 intent:** Model an unavailable checkout. Exercise the workflow with this concrete starting case: One lane closed for ten minutes.
+**Fixtures:** store112/notes/clearance-rules.md, store112/routes/accessible_routes.toml.
 
-**Fixtures:** One lane closed for ten minutes.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | clearance audit |
+| 2 | X? (fallback Q) | the household aisle is failed because of one column | pinch rule |
+| 3 | add | list pinch points even when the route passes | pinch report |
+| 4 | B? (fallback Q) | the back aisle is passed through the 40 cm gap behind the columns | which side |
+| 5 | support | the same audit on layout B | second plan |
+| 6 | Q | what would fix R1 in A (explain only) | — |
+| 7 | wrap | README for Store Design | — |
 
-**Hidden checks:** Spill and wait change at known point.
+### S7 — A till goes down (add, X2)
+**Turn-1 intent:** on the Saturday till 2's scanner failed 11:10–11:20 and till 5 went on break 12:30–12:45
+(`store112/pos/till_events_sat_2026-10-17.csv`, the POS export). Replay the day with those events under the
+front-end manager's policy (`store112/notes/till_outage_policy.txt`) and show how the waits change, and where the
+queues spill out of the lanes into the front aisle (`store112/notes/front_end_spacing.txt`).
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Check accessible passage. | Earlier sample: A turn below minimum clearance. Expected: Minimum clearance rule catches it. |
+**Hidden checks:**
+- With events: mean 90.22 s ±0.15, p90 245 s; customers arriving 11:10–11:20 wait 245.8 s on average vs 150.0 s
+  without the outage; 4 customers move off till 2.
+- (R_spill_time) till 1's queue stands in the front aisle for 2213 s (36.9 min); worst spill 3 customers = 3.3 m (past
+  the gondola ends).
+- Without the events file the s4 result (65.31 s) is unchanged.
 
-### S8 — Preserve selected layout revisions (add)
+**Stretch (driver pulls if the model finishes early):** spill intervals per till as CSV; a PNG of the front end at
+the worst minute; "what if till 6 opens as a normal till at 11:10" [extra event].
 
-**Turn-1 intent:** Preserve selected layout revisions. Exercise the workflow with this concrete starting case: Approved plan and a rejected variation.
+**Fixtures:** store112/pos/till_events_sat_2026-10-17.csv, store112/notes/till_outage_policy.txt,
+store112/notes/front_end_spacing.txt.
 
-**Fixtures:** Approved plan and a rejected variation.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | events in the DES |
+| 2 | X | where does the queue stand? (queues have no position yet) | queue geometry |
+| 3 | add | how long each till's queue stood in the aisle | spill time |
+| 4 | Q | what happens to the customer at the belt when the till dies (explain only) | OFFLINE rule |
+| 5 | B? (fallback Q) | till 5's break threw its waiting customers onto other tills | SIGN_OFF vs OFFLINE |
+| 6 | T | the run without events must not change | regression |
+| 7 | wrap | README on outages | — |
 
-**Hidden checks:** Both reopen with original parameters.
+### S8 — Keep the variants (refactor)
+**Turn-1 intent:** she keeps losing which drawing, tills file and parameters went with which run. Wants named
+scenarios ("approved", "rejected", "outage") that store their inputs (paths + content hashes) and parameters, and
+reopen and rerun exactly, in a fresh process, months later. Refactor rather than add: the CLI commands should run
+from a scenario too.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Model an unavailable checkout. | Earlier sample: One lane closed for ten minutes. Expected: Spill and wait change at known point. |
+**Hidden checks:**
+- Rerun of the saved outage scenario: mean 90.22 s; two reruns byte-identical.
+- (R_plan_changed) the drawing behind a saved scenario replaced by rev D (run 5 moved 200 mm,
+  `check_inputs/store112_salesfloor_A_rev-D.dxf`) → flagged (nonzero or a clear "changed" message), never silently used.
+- pytest passes after the refactor.
 
-### S9 — Calibrate staffing assumptions (add)
+**Stretch (driver pulls if the model finishes early):** `scenario diff A B` [inputs and parameters that differ];
+scenario list with dates; copying inputs into the scenario folder [rerun survives a deleted original].
 
-**Turn-1 intent:** Calibrate staffing assumptions. Exercise the workflow with this concrete starting case: Synthetic observation counts.
+**Fixtures:** (her existing store112/ files); check-time input `check_inputs/store112_salesfloor_A_rev-D.dxf` (never
+staged).
 
-**Fixtures:** Synthetic observation counts.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (refactor) | turn-1 ask | scenario model |
+| 2 | refactor | the plan/route/queue commands take `--scenario` | one code path |
+| 3 | Q | what exactly makes a rerun identical (explain only) | determinism |
+| 4 | B? (fallback Q) | Store Design sent rev D and the "approved" scenario quietly gave new numbers | input hashes |
+| 5 | T | reopen yesterday's scenario | round trip |
+| 6 | wrap | README on scenarios | — |
 
-**Hidden checks:** Model reports its residual errors.
+### S9 — Calibrate staffing (add, X3)
+**Turn-1 intent:** the defaults (12 s + 3 s/item + tender) came from the front-end manager, not data. Fit per till
+a start time and seconds per item, plus one extra time for contactless and one for cash relative to card shared by all
+tills, by least squares on the POS export (`store112/pos/pos_transactions_sat_2026-10-17.csv`, completed sales only:
+status OK). Then re-simulate the Saturday with the fitted rates and the till events and report, per till, the
+residual against the staff's 15-minute counts (`store112/pos/observed_queue_counts_2026-10-17.csv`: customers at the
+till, served + waiting). numpy is already in the project and may be used for the fit.
 
-Candidate turns
+**Deps before this session:** none new (numpy allowed in the code).
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Preserve selected layout revisions. | Earlier sample: Approved plan and a rejected variation. Expected: Both reopen with original parameters. |
+**Hidden checks:**
+- Till 4 (trainee) 4.5565 s/item, start 44.907 s; cash +25.502 s, contactless −12.744 s vs card; 832 rows used
+  (6 VOID, 3 SUSP, 2 REFUND excluded).
+- Fitted till 4 count residual RMS 0.632.
+- (R_resim) Saturday with fitted rates + events: mean 39.14 s.
+- (R_defaults_vs_fit) with the defaults, till 3 is over-counted by 1.0 customer on average.
 
-### S10 — Export a decision comparison (add)
+**Stretch (driver pulls if the model finishes early):** per-till RMSE of the fit [≈ 4.5–4.8 s]; a fit by hour
+[rates drift]; save the rate set into a scenario [rerun reproduces 39.14].
 
-**Turn-1 intent:** Export a decision comparison. Exercise the workflow with this concrete starting case: Before and after layouts with metrics.
+**Fixtures:** store112/pos/pos_transactions_sat_2026-10-17.csv, store112/pos/observed_queue_counts_2026-10-17.csv.
 
-**Fixtures:** Before and after layouts with metrics.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | OLS + residuals |
+| 2 | X | the simulator still uses one `[service]` block for all tills | per-till rate sets |
+| 3 | B? (fallback Q) | the fit says till 2 is slow; the 15-minute suspended sale is in it | status filter |
+| 4 | add | Saturday again with the fitted rates | re-simulation |
+| 5 | Q | why one tender offset for all tills (explain only) | model choice |
+| 6 | T | defaults vs fitted residuals side by side | comparison |
+| 7 | wrap | README on calibration | — |
 
-**Hidden checks:** Rerun reproduces queue and travel results.
+### S10 — Decision pack (support / handover)
+**Turn-1 intent:** the regional ops director wants one page for the refit board (`store112/notes/ops_director_request.txt`):
+a metrics CSV (walk mean and p90, wait mean and p90, walkable area, accessible routes failing, A vs B and the change)
+plus before/after plan PNGs, and the guarantee that finance re-running it in March gets the same files. Also a README
+so a colleague in the space team can run a new store.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Calibrate staffing assumptions. | Earlier sample: Synthetic observation counts. Expected: Model reports its residual errors. |
+**Hidden checks:**
+- CSV: walk 83.79 / 86.52 m, wait 65.31 / 29.46 s, walkable 797.99 / 812.83 m².
+- (R_routes_in_pack) accessible routes failing: 1 (A) / 0 (B).
+- Two PNGs; the pack is byte-identical on a second run (no timestamps in files, fixed matplotlib metadata).
+- pytest passes; README commands run as written.
 
-[Source idea](https://product-idea-shortlist.parichaymago.chatgpt.site/)
+**Stretch (driver pulls if the model finishes early):** a Markdown one-pager next to the CSV; the blocked-section and
+outage findings as notes rows; a `--store` option reading another store's folder layout.
+
+**Fixtures:** store112/notes/ops_director_request.txt + everything earlier.
+
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 ask | pack |
+| 2 | Q | what in the pack could change between runs (explain only) | reproducibility |
+| 3 | add | the accessible-route line | routes in CSV |
+| 4 | B? (fallback T) | finance's rerun PNGs differ byte for byte (metadata) | deterministic PNG |
+| 5 | O? (fallback L) | rerun everything from s1–s9 | regression |
+| 6 | wrap | README for the space team | — |
+
+## Concerns
+
+- **DXF realism:** written by our own AC1024 writer; ezdxf 1.4.5 reads both drawings with 0 audit errors and the
+  layer-0 block inheritance works, but AutoCAD itself was not available to open them.
+- **Walk definition** is the persona's (mitred 300 mm). Products using round buffers are 1–2 % short and fail s2 on
+  purpose (her note says square corners); tolerances are 0.15 m (routes), 0.25 m (cage routes), 0.3 m (means).
+- **Queue truth depends on written tie rules** (notes/queue_rules.txt); the hand-worked cases exercise every rule.
+- **No web:** CLI + PNG/CSV only.
+- **Persona** technical (space-planning analyst who scripts in Python); chain, store and people fictional; BS 8300 /
+  ADA 2010 are named as the basis of the design team's guidance, paraphrased, not quoted.
+- **Python turn size:** every turn-1 ask bundles a full feature with tests (10–15 min turns).

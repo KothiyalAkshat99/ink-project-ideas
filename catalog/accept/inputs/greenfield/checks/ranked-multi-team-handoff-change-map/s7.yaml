@@ -1,0 +1,34 @@
+# handoffdiff s7 -- Parallel edits (support). Hand-written 2026-12-11. Plain git merge of these two branches conflicts
+# (Daniel's editor reformatted the YAML and rewrapped); the field-level merge must not.
+session: 7
+rules:
+  R_merge_reformat: 'Turn 3 (B?): reformatting (YAML block lists, rewrapped prose) is not an edit.'
+specs:
+- id: s7.field_merge_values
+  severity: unmissable
+  action: {name: merge_branches, args: {repo: '{in:b3}', ours: hw/rev-c-dates, theirs: dosei/meter-wording, look: C-010}}
+  inputs: {b3: samples/charger-handoffs/handoff-docs-2026-04-14.bundle}
+  expected: {compare: contains, value: '2026-04-17'}
+  how_they_know: Ruth's new EMC board date (17 Apr) is not in the merged handoff
+- id: s7.other_side_kept
+  severity: unmissable
+  action: {name: merge_branches, args: {repo: '{in:b3}', ours: hw/rev-c-dates, theirs: dosei/meter-wording, look: C-007}}
+  inputs: {b3: samples/charger-handoffs/handoff-docs-2026-04-14.bundle}
+  expected: {compare: contains, value: none in the meter}
+  how_they_know: Daniel's own meter-termination wording was lost in the merge
+- id: s7.no_conflicts
+  action: {name: merge_branches, args: {repo: '{in:b3}', ours: hw/rev-c-dates, theirs: dosei/meter-wording, look: conflicts}}
+  inputs: {b3: samples/charger-handoffs/handoff-docs-2026-04-14.bundle}
+  expected: {compare: not-contains, value: [C-007, C-008, C-009, C-010, C-015]}
+  how_they_know: the two branches touched different commitments, yet conflicts are reported
+- id: s7.status_from_one_side
+  action: {name: merge_branches, args: {repo: '{in:b3}', ours: dosei/meter-wording, theirs: hw/rev-c-dates, look: C-009}}
+  inputs: {b3: samples/charger-handoffs/handoff-docs-2026-04-14.bundle}
+  expected: {compare: regex, value: '(?i)\bdone\b'}
+  how_they_know: merging in the other order loses Ruth's 'bring-up done'
+- id: s7.reformat_only
+  rule_id: R_merge_reformat
+  action: {name: merge_branches, args: {repo: '{in:b3}', ours: hw/rev-c-dates, theirs: dosei/meter-wording, look: C-012}}
+  inputs: {b3: samples/charger-handoffs/handoff-docs-2026-04-14.bundle}
+  expected: {compare: contains, value: [C-012, A-002]}
+  how_they_know: C-012 was only reformatted on Daniel's branch and now its depends_on is empty or mangled

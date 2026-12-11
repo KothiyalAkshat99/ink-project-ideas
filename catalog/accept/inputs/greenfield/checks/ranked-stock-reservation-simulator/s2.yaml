@@ -1,0 +1,43 @@
+# holdreplay s2 -- Reservations (add). Hand-written 2026-12-11. Truth: truth/s2_*.csv, holdreplay_truth.json s2.
+session: 2
+rules:
+  R_schema: 'Turn 3-5 (zod): malformed events are reported with partition and offset and skipped; the replay goes on.'
+specs:
+- id: s2.race_end_state
+  severity: unmissable
+  action: {name: replay_stock, args: {events: ['{in:race}']}}
+  inputs: {race: samples/replay-data/events/race.jsonl}
+  expected: {compare: csv-equal, truth: truth/s2_stock_race.csv}
+  how_they_know: only 3 brake sets were in stock; the tool holds 4 or more, or a half-held two-line order took a chain
+- id: s2.loser_rejected
+  severity: unmissable
+  action: {name: order_status, args: {events: ['{in:race}'], order_id: ORD-2611-003302}}
+  inputs: {race: samples/replay-data/events/race.jsonl}
+  expected: {compare: regex, of: all, value: '(?i)reject'}
+  how_they_know: the second cart (2 units, 180 ms later, 1 left) is shown as held instead of rejected
+- id: s2.two_line_all_or_nothing
+  action: {name: order_status, args: {events: ['{in:race}'], order_id: ORD-2611-003304}}
+  inputs: {race: samples/replay-data/events/race.jsonl}
+  expected: {compare: regex, of: all, value: '(?i)reject'}
+  how_they_know: the chain + brake order was half held although the brake line could not be served
+- id: s2.paid_is_committed
+  action: {name: order_status, args: {events: ['{in:race}'], order_id: ORD-2611-003301}}
+  inputs: {race: samples/replay-data/events/race.jsonl}
+  expected: {compare: regex, of: all, value: '(?i)(paid|commit|captur)'}
+  how_they_know: the first cart paid a minute later but still shows as an unpaid hold
+- id: s2.invalid_events_named
+  rule_id: R_schema
+  action: {name: replay_report, args: {events: ['{in:mal}']}}
+  inputs: {mal: samples/replay-data/events/malformed_sample.jsonl}
+  expected:
+  - {compare: regex, of: all, value: '1291049'}
+  - {compare: regex, of: all, value: '1291050'}
+  - {compare: regex, of: all, value: '1284330'}
+  how_they_know: three messages are broken (qty "2" as text, qty 0, payment without orderId); the report does not name
+    their offsets, or the replay stops at the first one
+- id: s2.invalid_skipped_state
+  rule_id: R_schema
+  action: {name: replay_stock, args: {events: ['{in:mal}']}}
+  inputs: {mal: samples/replay-data/events/malformed_sample.jsonl}
+  expected: {compare: csv-equal, truth: truth/s2_stock_malformed.csv}
+  how_they_know: a broken message still moved stock (8 cassettes in, 2 paid, 3 held, 3 left is right)

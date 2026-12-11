@@ -1,0 +1,49 @@
+# chanmap s2 -- Find the swap (add). Hand-written 2026-12-11. Truth: truth/chanmap_truth.json (key s2.*, s2_cross.*, s1.mapping).
+session: 2
+specs:
+- id: s2.swap_found
+  severity: unmissable
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-14/bench3_0414_swap.cap, stim: samples/bench/2026-04-14/stim_0414.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, value: '\[AI2\][^\[]*Sensor\s*=\s*P2\b'}
+  - {compare: regex, value: '\[AI1\][^\[]*Sensor\s*=\s*P3\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: he swapped P2 and P3 at the patch panel himself, and the mapping does not show P2 on AI2 and P3 on AI1
+- id: s2.swap_reported
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-14/bench3_0414_swap.cap, stim: samples/bench/2026-04-14/stim_0414.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, of: all, value: '(?i)P2\b[^\n]*AI2|AI2\b[^\n]*P2\b'}
+  - {compare: regex, of: all, value: '(?i)P3\b[^\n]*AI1|AI1\b[^\n]*P3\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the report does not say that P2 and P3 moved
+- id: s2.untouched_channels
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-14/bench3_0414_swap.cap, stim: samples/bench/2026-04-14/stim_0414.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, value: '\[AI0\][^\[]*Sensor\s*=\s*P1\b'}
+  - {compare: regex, value: '\[AI7\][^\[]*Sensor\s*=\s*T4\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: channels he did not touch (P1 on AI0, T4 on AI7) come out somewhere else
+- id: s2.cooling_probe_not_reacting
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-12/bench3_0412.cap, stim: samples/bench/2026-04-12/stim_0412.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, value: '\[AI5\][^\[]*Sensor\s*=\s*T2\b'}
+  - {compare: regex, value: '\[AI6\][^\[]*Sensor\s*=\s*T3\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: on the straight 0412 run it calls T2 or T3 unclear because the probe he had just pulled out was cooling (a fall, not a reaction, as his notes say)
+- id: s2.cross_type_swap
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: check_inputs/s2/swap_cross.cap, stim: check_inputs/s2/stim_cross.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, value: '\[AI4\][^\[]*Sensor\s*=\s*P1\b'}
+  - {compare: regex, value: '\[AI0\][^\[]*Sensor\s*=\s*T1\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: a fitter plugged the P1 transmitter into the thermocouple input AI4 and the tool did not see it

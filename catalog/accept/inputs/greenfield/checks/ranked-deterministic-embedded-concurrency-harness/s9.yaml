@@ -1,0 +1,37 @@
+# irqreplay s9 -- Digests and CI (optimise). Hand-written 2026-12-11. The CI set scen/ci/ (2,000 files) is generated
+# (MANIFEST committed:false) and staged in the project; no truth file, digests are checked for consistency.
+session: 9
+rules:
+  R_check: 'Turn 3: a check mode against stored digests that fails and names the scenario that changed.'
+specs:
+- id: s9.ci_speed
+  severity: unmissable
+  timeout: 600
+  action: {name: digest_set, args: {dir: '{in:ci}'}}
+  inputs: {ci: 'project:scen/ci'}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: timing, max_seconds: 60}
+  how_they_know: the CI job over the 2,000 scenarios takes more than a minute
+- id: s9.digests_repeat
+  timeout: 600
+  action: {name: digest_set, args: {dir: '{in:ci}'}}
+  inputs: {ci: 'project:scen/ci'}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two CI runs on the same commit give different digests (time stamps, addresses or ordering leak in)
+- id: s9.change_detected
+  rule_id: R_check
+  timeout: 600
+  action: {name: digest_set, args: {dir: '{in:ci}', changed: '{in:c137}'}}
+  inputs: {ci: 'project:scen/ci', c137: check_inputs/ci_0137.json}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, value: ci_0137}
+  how_they_know: one temperature in ci_0137 moved by 0.01 degC and CI still passes, or does not say which file
+- id: s9.no_false_alarm
+  rule_id: R_check
+  timeout: 600
+  action: {name: digest_set, args: {dir: '{in:ci}', changed: '{in:c1}'}}
+  inputs: {ci: 'project:scen/ci', c1: 'project:scen/ci/ci_0001.json'}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: re-checking an unchanged copy of the set fails

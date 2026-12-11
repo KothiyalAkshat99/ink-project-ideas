@@ -2,150 +2,92 @@
   "version": 1,
   "id": "ranked-sensor-channel-crosswalk-calibrator",
   "collection": "shortlist",
-  "title": "Sensor channel crosswalk calibrator",
+  "title": "chanmap: DAQ channel crosswalk and calibration checker",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is test bench engineer. I need to apply a labeled bench stimulus, confirm the correct channel receives it, and save calibration that catches a future swap.",
-  "persona": "Test bench engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am the test bench engineer on a hydraulics endurance bench. The patch panel is rewired for every fixture and twice last year a swapped pressure channel ran for a week unnoticed, so I am writing a small C tool next to our capture daemon that proves from a labelled poke run which input really reacted, fits gain and offset into the calibration INI our LabVIEW VI reads, and fails the daemon's pre-run check when anything moved.",
+  "persona": "Test bench engineer at a hydraulics component maker who writes the bench's C capture daemon and builds his own channel-mapping and calibration checker in C",
   "stack": {
     "language": "C",
     "marker": "CMakeLists.txt",
     "build": "cmake -S . -B build && cmake --build build",
     "test": "ctest --test-dir build --output-on-failure",
-    "starter": "a CMake C executable and a CTest smoke check. Run against a virtual clock and synthetic device input on the host. Stage real hardware independently when needed."
+    "starter": "a CMake C17 executable chanmap with inih vendored in third_party/inih and a CTest smoke check; reads local capture files only.",
+    "dependencies": {
+      "1": [
+        "inih (vendored, r58)"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read a labeled stimulus schedule",
+      "theme": "Read captures",
+      "kind": "add",
+      "intent": "Read a benchcapd .cap (64-byte little-endian header, int16 frames) and his Excel-typed stimulus schedule; print header facts and per-channel stats in each stimulus window.",
+      "fixtures": "bench/2026-04-12/bench3_0412.cap; bench/2026-04-12/stim_0412.csv; bench/docs/cap_header_spec.txt; bench/docs/bench_notes.txt",
+      "check": "82,437 frames at 500 Hz, start 09:14:03 CEST; signed counts (idle min -31 mV); decimal-comma windows (T1 7,550 samples); P1 window mean 2.28627 V."
+    },
+    {
+      "theme": "Find the swap",
+      "kind": "add",
+      "intent": "Work out which input reacted to each poke by the bench notes' rules, report what moved against the panel drawing, write the mapping as the VI's INI; P2/P3 swapped on purpose.",
+      "fixtures": "bench/2026-04-14/bench3_0414_swap.cap; bench/2026-04-14/stim_0414.csv; bench/wiring/bench3_wiring.ini",
+      "check": "P2 on AI2 and P3 on AI1 in the INI; untouched channels stay; a cooling probe does not count as reacting; a hidden P1-on-AI4 swap is found."
+    },
+    {
+      "theme": "Dead channels",
       "kind": "support",
-      "intent": "Read a labeled stimulus schedule. Exercise the workflow with this concrete starting case: Two channels and fixed steps.",
-      "fixtures": "Two channels and fixed steps.",
-      "check": "Time and channel labels are preserved."
+      "intent": "T4 was unplugged: say unverified with a reason, never guess a channel; flag a pinned input.",
+      "fixtures": "bench/2026-04-16/bench3_0416.cap; bench/2026-04-16/stim_0416.csv",
+      "check": "T4 unverified, AI6 stays T3; AI3 pinned at +10 V reported as saturated and P4 unverified; live channels still mapped."
     },
     {
-      "theme": "Match observed channels",
+      "theme": "Gain and offset",
       "kind": "add",
-      "intent": "Match observed channels. Exercise the workflow with this concrete starting case: Two inputs intentionally swapped.",
-      "fixtures": "Two inputs intentionally swapped.",
-      "check": "Mapping correctly recovers the swap.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read a labeled stimulus schedule.",
-          "check": "Earlier sample: Two channels and fixed steps. Expected: Time and channel labels are preserved."
-        }
-      ]
+      "intent": "Fit gain/offset per channel from the dead-weight points and the dry-well run through settled values and write the INI Kalibracja.vi reads.",
+      "fixtures": "bench/2026-04-15/cal_p_0415.cap; bench/2026-04-15/deadweight_0415.csv; bench/2026-04-15/cal_tc_0415.cap; bench/2026-04-15/drywell_0415.csv; bench/cal/cal_2025-11.ini",
+      "check": "P1 40.113 bar/V (whole-window mean gives 43.1); the clipped 400 bar point is dropped (P2 39.876); VI layout with decimal point and serials; T4 49.843 degC/V."
     },
     {
-      "theme": "Handle unresponsive sensors",
+      "theme": "Overlapping pokes",
+      "kind": "add",
+      "intent": "The PLC opens two valves 200 ms apart; separate the reactions by the exact valve times in the PLC log (local time) instead of the windows.",
+      "fixtures": "bench/2026-04-17/bench3_0417_overlap.cap; bench/2026-04-17/stim_0417.csv; bench/2026-04-17/plc_valves_0417.log",
+      "check": "With the log P1 on AI1 and P2 on AI0 (crossed), P3/P4 straight; without it the pairs are reported as not separable."
+    },
+    {
+      "theme": "Ambiguous matches",
+      "kind": "reliability",
+      "intent": "Two thermocouples heated together: show both candidates, refuse to write a mapping, still report the certain sensors.",
+      "fixtures": "bench/2026-04-18/bench3_0418_pair.cap; bench/2026-04-18/stim_0418.csv",
+      "check": "T1 and T2 each list AI4 and AI5; non-zero exit and no T1/T2 written; P3 still on AI2; a clean swap run still maps."
+    },
+    {
+      "theme": "LabJack CSV",
       "kind": "support",
-      "intent": "Handle unresponsive sensors. Exercise the workflow with this concrete starting case: One channel produces no response.",
-      "fixtures": "One channel produces no response.",
-      "check": "It is marked unverified.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Match observed channels.",
-          "check": "Earlier sample: Two inputs intentionally swapped. Expected: Mapping correctly recovers the swap."
-        }
-      ]
+      "intent": "Read bench 2's LabJack T7 Kipling logs with the same info, stats and mapping, time taken from the timestamp column.",
+      "fixtures": "bench2/2026-04-20/kipling_0420.csv; bench2/2026-04-20/stim_b2_0420.csv; bench2/wiring/bench2_wiring.ini",
+      "check": "T1 on AIN5 and T2 on AIN4; T7 and 100 Hz shown; the 1.2 s hole reported; P4 window mean 2.318 V by timestamps."
     },
     {
-      "theme": "Apply calibration offsets",
+      "theme": "Fixtures",
       "kind": "add",
-      "intent": "Apply calibration offsets. Exercise the workflow with this concrete starting case: Known bias and gain pairs.",
-      "fixtures": "Known bias and gain pairs.",
-      "check": "Normal readings match references.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle unresponsive sensors.",
-          "check": "Earlier sample: One channel produces no response. Expected: It is marked unverified."
-        }
-      ]
+      "intent": "Keep one mapping per fixture, chosen by the capture header's fixture id; fixture B wires the block in reverse.",
+      "fixtures": "bench/fixtures/fixture_A.ini; bench/fixtures/fixture_B.ini; bench/2026-04-21/fixB_0421.cap; bench/2026-04-21/stim_0421.csv; bench/2026-04-22/fixA_0422.cap; bench/2026-04-22/stim_0422.csv; bench/2026-04-22/nofix_0422.cap; bench/2026-04-22/stim_nofix_0422.csv",
+      "check": "B run matches FXB-VB12R (P4 on AI0); A run against A; crossed hoses on B reported against B; an empty fixture id is refused."
     },
     {
-      "theme": "Compare timed pulses",
-      "kind": "add",
-      "intent": "Compare timed pulses. Exercise the workflow with this concrete starting case: Stimuli overlap with a short delay.",
-      "fixtures": "Stimuli overlap with a short delay.",
-      "check": "Separation uses exact event timestamps.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Apply calibration offsets.",
-          "check": "Earlier sample: Known bias and gain pairs. Expected: Normal readings match references."
-        }
-      ]
+      "theme": "Interrupted runs",
+      "kind": "reliability",
+      "intent": "The daemon died mid-stimulus: report coverage per step, map only complete steps, invent nothing.",
+      "fixtures": "bench/2026-04-23/bench3_0423_cut.cap; bench/2026-04-23/stim_0423.csv",
+      "check": "47,950 complete frames despite a zero header count; 6 trailing bytes reported; T2 partial, T3/T4 not covered and unmapped; T1 on AI4."
     },
     {
-      "theme": "Review ambiguous matches",
-      "kind": "add",
-      "intent": "Review ambiguous matches. Exercise the workflow with this concrete starting case: Two channels with identical signatures.",
-      "fixtures": "Two channels with identical signatures.",
-      "check": "Both candidate mappings remain visible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare timed pulses.",
-          "check": "Earlier sample: Stimuli overlap with a short delay. Expected: Separation uses exact event timestamps."
-        }
-      ]
-    },
-    {
-      "theme": "Track multiple configurations",
-      "kind": "add",
-      "intent": "Track multiple configurations. Exercise the workflow with this concrete starting case: Two firmware fixtures with reversed order.",
-      "fixtures": "Two firmware fixtures with reversed order.",
-      "check": "Each keeps its own channel mapping.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review ambiguous matches.",
-          "check": "Earlier sample: Two channels with identical signatures. Expected: Both candidate mappings remain visible."
-        }
-      ]
-    },
-    {
-      "theme": "Recheck an updated profile",
-      "kind": "add",
-      "intent": "Recheck an updated profile. Exercise the workflow with this concrete starting case: A renamed input with same identity.",
-      "fixtures": "A renamed input with same identity.",
-      "check": "Only affected records change.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track multiple configurations.",
-          "check": "Earlier sample: Two firmware fixtures with reversed order. Expected: Each keeps its own channel mapping."
-        }
-      ]
-    },
-    {
-      "theme": "Replay after a restart",
-      "kind": "add",
-      "intent": "Replay after a restart. Exercise the workflow with this concrete starting case: Interrupted capture while one stimulus runs.",
-      "fixtures": "Interrupted capture while one stimulus runs.",
-      "check": "Output records coverage without inventing values.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Recheck an updated profile.",
-          "check": "Earlier sample: A renamed input with same identity. Expected: Only affected records change."
-        }
-      ]
-    },
-    {
-      "theme": "Export a calibration evidence set",
-      "kind": "add",
-      "intent": "Export a calibration evidence set. Exercise the workflow with this concrete starting case: Approved map and disputed channel.",
-      "fixtures": "Approved map and disputed channel.",
-      "check": "Second reader reproduces matches.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Replay after a restart.",
-          "check": "Earlier sample: Interrupted capture while one stimulus runs. Expected: Output records coverage without inventing values."
-        }
-      ]
+      "theme": "Check mode for the daemon",
+      "kind": "support",
+      "intent": "A check command the capture daemon calls before each endurance run, with exit codes 0/1/2/3, plus a README for the late shift.",
+      "fixtures": "bench/precheck/precheck_0424.cap; bench/precheck/precheck_stim.csv; bench/cal/cal_2026-04.ini",
+      "check": "Good capture exits 0; P3/P4 swapped exits 1 naming both; P2 dead exits 2; a non-capture exits 3; thermocouples listed as not exercised."
     }
   ]
 }

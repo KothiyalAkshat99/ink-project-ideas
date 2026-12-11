@@ -1,8 +1,8 @@
 {
   "project": "ranked-sensor-channel-crosswalk-calibrator",
-  "about": "My role is test bench engineer. I need to apply a labeled bench stimulus, confirm the correct channel receives it, and save calibration that catches a future swap.",
-  "persona": "Test bench engineer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a CMake C executable and a CTest smoke check. Run against a virtual clock and synthetic device input on the host. Stage real hardware independently when needed.",
+  "about": "I am the test bench engineer on a hydraulics endurance bench. The patch panel is rewired for every fixture and twice last year a swapped pressure channel ran for a week unnoticed, so I am writing a small C tool next to our capture daemon that proves from a labelled poke run which input really reacted, fits gain and offset into the calibration INI our LabVIEW VI reads, and fails the daemon's pre-run check when anything moved.",
+  "persona": "Test bench engineer at a hydraulics component maker who writes the bench's C capture daemon and builds his own channel-mapping and calibration checker in C",
+  "empty": "a CMake C17 executable chanmap with inih vendored in third_party/inih and a CTest smoke check; reads local capture files only.",
   "marker": "CMakeLists.txt",
   "total": 10,
   "min_turns": 4,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Read a labeled stimulus schedule",
-      "goals": "Read a labeled stimulus schedule. Exercise the workflow with this concrete starting case: Two channels and fixed steps.",
+      "theme": "Read captures",
+      "goals": "Read a benchcapd .cap (64-byte little-endian header, int16 frames) and his Excel-typed stimulus schedule; print header facts and per-channel stats in each stimulus window.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Find the swap",
+      "goals": "Work out which input reacted to each poke by the bench notes' rules, report what moved against the panel drawing, write the mapping as the VI's INI; P2/P3 swapped on purpose.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Dead channels",
+      "goals": "T4 was unplugged: say unverified with a reason, never guess a channel; flag a pinned input.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Match observed channels",
-      "goals": "Match observed channels. Exercise the workflow with this concrete starting case: Two inputs intentionally swapped.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Read a labeled stimulus schedule.",
+      "theme": "Gain and offset",
+      "goals": "Fit gain/offset per channel from the dead-weight points and the dry-well run through settled values and write the INI Kalibracja.vi reads.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Handle unresponsive sensors",
-      "goals": "Handle unresponsive sensors. Exercise the workflow with this concrete starting case: One channel produces no response.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Match observed channels.",
+      "theme": "Overlapping pokes",
+      "goals": "The PLC opens two valves 200 ms apart; separate the reactions by the exact valve times in the PLC log (local time) instead of the windows.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Ambiguous matches",
+      "goals": "Two thermocouples heated together: show both candidates, refuse to write a mapping, still report the certain sensors.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "LabJack CSV",
+      "goals": "Read bench 2's LabJack T7 Kipling logs with the same info, stats and mapping, time taken from the timestamp column.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Apply calibration offsets",
-      "goals": "Apply calibration offsets. Exercise the workflow with this concrete starting case: Known bias and gain pairs.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle unresponsive sensors.",
+      "theme": "Fixtures",
+      "goals": "Keep one mapping per fixture, chosen by the capture header's fixture id; fixture B wires the block in reverse.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare timed pulses",
-      "goals": "Compare timed pulses. Exercise the workflow with this concrete starting case: Stimuli overlap with a short delay.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Apply calibration offsets.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Interrupted runs",
+      "goals": "The daemon died mid-stimulus: report coverage per step, map only complete steps, invent nothing.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Review ambiguous matches",
-      "goals": "Review ambiguous matches. Exercise the workflow with this concrete starting case: Two channels with identical signatures.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare timed pulses.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Track multiple configurations",
-      "goals": "Track multiple configurations. Exercise the workflow with this concrete starting case: Two firmware fixtures with reversed order.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Review ambiguous matches.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Recheck an updated profile",
-      "goals": "Recheck an updated profile. Exercise the workflow with this concrete starting case: A renamed input with same identity.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Track multiple configurations.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Replay after a restart",
-      "goals": "Replay after a restart. Exercise the workflow with this concrete starting case: Interrupted capture while one stimulus runs.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Recheck an updated profile.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Export a calibration evidence set",
-      "goals": "Export a calibration evidence set. Exercise the workflow with this concrete starting case: Approved map and disputed channel.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Replay after a restart.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Check mode for the daemon",
+      "goals": "A check command the capture daemon calls before each endurance run, with exit codes 0/1/2/3, plus a README for the late shift.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

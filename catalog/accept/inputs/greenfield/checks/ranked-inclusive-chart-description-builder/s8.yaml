@@ -1,0 +1,46 @@
+# chartsay s8 -- draft vs approved (add, X2). Hand-written 2026-12-11. Truth: truth/checks.json (s8.*).
+session: 8
+rules:
+  R_held_reasons: 'Turn 3: the package run says which charts were held back and why.'
+  R_approved_must_pass: 'Turn 5 (B?): an approved text that fails the data check is held back too.'
+specs:
+- id: s8.package_contents
+  severity: unmissable
+  action: {name: build_package, args: {desk: '{in:desk}', show: files}}
+  inputs: {desk: samples/desk}
+  expected: {compare: contains, truth: truth/checks.json, key: s8.package_in}
+  how_they_know: the Wales monthly and UK annual charts are fully approved in both languages but are not in the package
+- id: s8.drafts_left_out
+  severity: unmissable
+  action: {name: build_package, args: {desk: '{in:desk}', show: files}}
+  inputs: {desk: samples/desk}
+  expected: {compare: not-contains, value: [unemployment-nations-2025, unemployment-nations-quarterly]}
+  how_they_know: a chart whose Welsh text is still a draft (nations 2025) or whose texts are drafts (quarterly) went
+    into the package
+- id: s8.both_languages
+  action: {name: build_package, args: {desk: '{in:desk}', show: files}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: regex, value: 'unemployment-wales-monthly[^\n]*\b(en|eng)\b[^\n]*\.svg|unemployment-wales-monthly[^\n]*\.en\.svg|en/[^\n]*unemployment-wales-monthly[^\n]*\.svg'}
+  - {compare: regex, value: 'unemployment-wales-monthly[^\n]*\b(cy)\b[^\n]*\.svg|unemployment-wales-monthly[^\n]*\.cy\.svg|cy/[^\n]*unemployment-wales-monthly[^\n]*\.svg'}
+  how_they_know: the package has only one language of the Wales chart
+- id: s8.held_reasons
+  rule_id: R_held_reasons
+  action: {name: build_package, args: {desk: '{in:desk}', show: report}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: regex, value: '(?i)unemployment-nations-2025[^\n]*(draft|cy|welsh)'}
+  - {compare: regex, value: '(?i)unemployment-nations-quarterly[^\n]*draft'}
+  how_they_know: the night editor cannot tell why the nations chart is missing from the package
+- id: s8.approved_must_pass
+  rule_id: R_approved_must_pass
+  action: {name: build_package, args: {desk: '{in:desk}', show: files}}
+  inputs: {desk: samples/desk}
+  expected: {compare: not-contains, value: [rail-strike-cancellations]}
+  how_they_know: the approved Welsh rail text says June 2025 for the worst month (it was May) and it was packaged anyway
+- id: s8.approved_must_pass_reason
+  rule_id: R_approved_must_pass
+  action: {name: build_package, args: {desk: '{in:desk}', show: report}}
+  inputs: {desk: samples/desk}
+  expected: {compare: regex, value: '(?i)rail-strike-cancellations[^\n]*(check|fail|wrong|mai|may|mehefin|june)'}
+  how_they_know: the rail chart is held back with no reason, so nobody fixes the Welsh text

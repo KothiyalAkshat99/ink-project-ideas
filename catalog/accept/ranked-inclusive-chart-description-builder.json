@@ -2,150 +2,100 @@
   "version": 1,
   "id": "ranked-inclusive-chart-description-builder",
   "collection": "shortlist",
-  "title": "Inclusive chart description builder",
+  "title": "chartsay: chart description checker (English and Welsh)",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is data accessibility editor. I need to open a chart, choose one question its data should answer, and write accessible wording linked to the actual values.",
-  "persona": "Data accessibility editor who can test new behavior with saved examples and report what actually happened.",
+  "about": "I build the charts on a bilingual news data desk in Cardiff. A screen-reader user told us an alt text named the wrong peak, so I am writing an offline TypeScript tool that drafts chart descriptions from the data, checks every number, period and 'rose/fell' in our English and Welsh texts, flags texts an ONS revision made stale, and puts approved descriptions into the SVGs.",
+  "persona": "Graphics developer on a bilingual news data desk who builds his own chart-description checker in TypeScript",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "language": "TypeScript",
+    "marker": "package.json",
+    "build": "npm ci --offline && npm run build",
+    "test": "npm test",
+    "starter": "Start with a Node 22 TypeScript package (tsc to dist/, a chartsay bin entry) and a vitest smoke test, built offline from the npm cache.",
+    "dependencies": {
+      "1": [
+        "commander",
+        "csv-parse",
+        "typescript",
+        "@types/node",
+        "vitest"
+      ],
+      "7": [
+        "vega",
+        "vega-lite"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read a local chart dataset",
+      "theme": "Read chart + data",
+      "kind": "add",
+      "intent": "Load a Vega-Lite spec and its CSV and print mark, fields, axis titles, unit, rows and period; read the raw ONS download with its metadata lines and mixed annual/quarterly/monthly rows.",
+      "fixtures": "desk/charts/unemployment-wales-monthly.vl.json; desk/charts/unemployment-nations-2025.vl.json; desk/charts/uk-unemployment-annual.vl.json; desk/charts/unemployment-nations-quarterly.vl.json; desk/data/wales_unemployment_monthly.csv; desk/data/unemployment_nations_annual.csv; desk/data/unemployment_nations_quarterly.csv; desk/data/ons/ycnm-lms.csv; desk/notes/style-notes.md",
+      "check": "Wales chart 44 rows with its fields and axis titles; ONS file 34 annual, 138 quarterly, 413 monthly rows; quarterly chart 5 series, 155 rows; the 2025 bar chart counts 5 bars after its filter; a misspelt field is named."
+    },
+    {
+      "theme": "Draft a description",
+      "kind": "add",
+      "intent": "Draft the short alt text for the Wales chart: type, period, highest and lowest with full three-month periods, latest, and the reporter's latest-vs-year-earlier question.",
+      "fixtures": "desk/notes/question-wales-unemployment.txt; desk/notes/question-nations-2025.txt",
+      "check": "High 5.8% Aug-Oct 2025, low 2.8% Aug-Oct 2023; latest 3.4% Jul-Sep 2026 vs 5.3%, down 1.9 percentage points (never 1.9%); periods from ONS middle-month labels; row order does not matter; Wales 0.1 pp below the UK in 2025."
+    },
+    {
+      "theme": "Gaps vs zeros",
       "kind": "support",
-      "intent": "Read a local chart dataset. Exercise the workflow with this concrete starting case: Two annotated series with original values.",
-      "fixtures": "Two annotated series with original values.",
-      "check": "Units and labels are preserved."
+      "intent": "A chart with real zeros and unpublished months: zeros read as none, gaps as not published, never compared or totalled as zero.",
+      "fixtures": "desk/charts/rail-strike-cancellations.vl.json; desk/data/rail_strike_cancellations.csv; desk/notes/question-rail-cancellations.txt",
+      "check": "April and July 2025 not published; worst May 2025 (388); six zero months in 2025; no November comparison (Nov 2024 gap); 4 gaps counted; 785 over 10 published months."
     },
     {
-      "theme": "Choose an audience question",
+      "theme": "Check human text",
       "kind": "add",
-      "intent": "Choose an audience question. Exercise the workflow with this concrete starting case: One requested trend comparison.",
-      "fixtures": "One requested trend comparison.",
-      "check": "Description cites relevant selected points.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read a local chart dataset.",
-          "check": "Earlier sample: Two annotated series with original values. Expected: Units and labels are preserved."
-        }
-      ]
+      "intent": "Check reporters' alt texts claim by claim against the data, point at rows, give the right value, exit non-zero on a wrong claim.",
+      "fixtures": "desk/alt/en/alt_01.txt; desk/alt/en/alt_02.txt; desk/alt/en/alt_03.txt; desk/alt/en/alt_04.txt; desk/alt/en/alt_05.txt; desk/alt/en/alt_06.txt; desk/alt/en/alt_07.txt; desk/alt/en/alt_08.txt; desk/alt/en/alt_09.txt; desk/alt/en/alt_10.txt; desk/notes/reader-complaint-2026-10.txt",
+      "check": "The complaint text is flagged with Aug-Oct 2025; 3.7 vs 3.4, rose vs fell, % vs percentage points, 3.1 not the lowest and a bare month are flagged; vague 'around 6%' is not checked; the right texts pass."
     },
     {
-      "theme": "Clarify missing observations",
-      "kind": "add",
-      "intent": "Clarify missing observations. Exercise the workflow with this concrete starting case: A gap and a recorded zero.",
-      "fixtures": "A gap and a recorded zero.",
-      "check": "They receive different descriptions.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Choose an audience question.",
-          "check": "Earlier sample: One requested trend comparison. Expected: Description cites relevant selected points."
-        }
-      ]
-    },
-    {
-      "theme": "Link wording to values",
-      "kind": "add",
-      "intent": "Link wording to values. Exercise the workflow with this concrete starting case: One claim about maximum.",
-      "fixtures": "One claim about maximum.",
-      "check": "Evidence resolves to exact row.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Clarify missing observations.",
-          "check": "Earlier sample: A gap and a recorded zero. Expected: They receive different descriptions."
-        }
-      ]
-    },
-    {
-      "theme": "Track edited wording",
-      "kind": "add",
-      "intent": "Track edited wording. Exercise the workflow with this concrete starting case: Change the claim near two observations.",
-      "fixtures": "Change the claim near two observations.",
-      "check": "Derived links remain reviewable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Link wording to values.",
-          "check": "Earlier sample: One claim about maximum. Expected: Evidence resolves to exact row."
-        }
-      ]
-    },
-    {
-      "theme": "Handle chart revisions",
-      "kind": "support",
-      "intent": "Handle chart revisions. Exercise the workflow with this concrete starting case: New time point changes maximum.",
-      "fixtures": "New time point changes maximum.",
-      "check": "Prior description is marked stale.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track edited wording.",
-          "check": "Earlier sample: Change the claim near two observations. Expected: Derived links remain reviewable."
-        }
-      ]
-    },
-    {
-      "theme": "Support alternate language reading",
-      "kind": "support",
-      "intent": "Support alternate language reading. Exercise the workflow with this concrete starting case: Two label translations and units.",
-      "fixtures": "Two label translations and units.",
-      "check": "Numbers correspond across versions.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle chart revisions.",
-          "check": "Earlier sample: New time point changes maximum. Expected: Prior description is marked stale."
-        }
-      ]
-    },
-    {
-      "theme": "Compare approved and draft text",
-      "kind": "add",
-      "intent": "Compare approved and draft text. Exercise the workflow with this concrete starting case: One unapproved status and new statement.",
-      "fixtures": "One unapproved status and new statement.",
-      "check": "Only approved text enters finalized package.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Support alternate language reading.",
-          "check": "Earlier sample: Two label translations and units. Expected: Numbers correspond across versions."
-        }
-      ]
-    },
-    {
-      "theme": "Validate screen reader sequence",
+      "theme": "Data revised",
       "kind": "reliability",
-      "intent": "Validate screen reader sequence. Exercise the workflow with this concrete starting case: Heading, text, and cited list.",
-      "fixtures": "Heading, text, and cited list.",
-      "check": "Reading order matches chart purpose.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare approved and draft text.",
-          "check": "Earlier sample: One unapproved status and new statement. Expected: Only approved text enters finalized package."
-        }
-      ]
+      "intent": "After the ONS revision, list only the published descriptions that no longer match the data, with reasons.",
+      "fixtures": "desk/descriptions/published/index.csv; desk/data/revised/wales_unemployment_monthly.csv; desk/notes/revision-note-2026-12.txt",
+      "check": "Stale p01 (latest now 3.9%), p03 (4.3 revised to 4.2), p04 (3.5 not 3.4); p02, p05, p08 and other charts are not listed; a single text can be re-checked."
     },
     {
-      "theme": "Export an accessible chart companion",
+      "theme": "Welsh version",
+      "kind": "support",
+      "intent": "Check English/Welsh pairs carry the same numbers, periods and directions, with Welsh month mutations, and check a Welsh text alone.",
+      "fixtures": "desk/alt/pairs/pair_01.en.txt; desk/alt/pairs/pair_01.cy.txt; desk/alt/pairs/pair_02.cy.txt; desk/alt/pairs/pair_03.cy.txt; desk/alt/pairs/pair_04.cy.txt; desk/alt/pairs/pair_05.cy.txt; desk/alt/pairs/pair_06.cy.txt; desk/terms/termau.csv",
+      "check": "Pairs 01, 05, 06 pass (Ragfyr, Orffennaf, Fedi, Fehefin, Fai); 02 (5.6 vs 5.8), 03 (period) and 04 (cododd vs fell) fail; Welsh text alone resolves against the data."
+    },
+    {
+      "theme": "Render SVG with title and desc",
       "kind": "add",
-      "intent": "Export an accessible chart companion. Exercise the workflow with this concrete starting case: Approved descriptions and dataset references.",
-      "fixtures": "Approved descriptions and dataset references.",
-      "check": "All numerical claims can be validated.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Validate screen reader sequence.",
-          "check": "Earlier sample: Heading, text, and cited list. Expected: Reading order matches chart purpose."
-        }
-      ]
+      "intent": "Render charts to SVG with the title and approved description embedded for screen readers, English and Welsh; vega and vega-lite were added.",
+      "fixtures": "desk/descriptions/drafts/unemployment-wales-monthly.en.txt; desk/descriptions/drafts/unemployment-wales-monthly.cy.txt",
+      "check": "Title and desc are the first children; role img and aria-labelledby; Welsh title and lang cy; & and < escaped; same bytes twice."
+    },
+    {
+      "theme": "Draft vs approved",
+      "kind": "add",
+      "intent": "Build the publishing package from the status file: approved English and Welsh texts with SVGs and a manifest; hold back the rest with reasons.",
+      "fixtures": "desk/descriptions/status.csv; desk/descriptions/drafts/",
+      "check": "Wales monthly and UK annual packaged in both languages; nations 2025 and quarterly held as drafts; rail held because its approved Welsh text names the wrong month."
+    },
+    {
+      "theme": "Long descriptions",
+      "kind": "add",
+      "intent": "Long description for the five-nation quarterly chart: heading, summary, then the data list in legend order.",
+      "fixtures": "desk/charts/unemployment-nations-quarterly.vl.json; desk/notes/long-description-request.txt",
+      "check": "Heading first, summary before data; UK, England, Wales, Scotland, Northern Ireland order; extremes with every tied quarter named."
+    },
+    {
+      "theme": "Build step over the archive",
+      "kind": "optimise",
+      "intent": "Run the check over the 600-chart 2026 archive in CI fast with a summary and exit code, drop the facts sidecar, write the desk guide.",
+      "fixtures": "desk/archive2026/; desk/notes/desk-guide-outline.md",
+      "check": "Exactly 37 charts flagged, exit non-zero, under 30 s; clean charts not failed; the sidecar gives a removal message; tests pass."
     }
   ]
 }

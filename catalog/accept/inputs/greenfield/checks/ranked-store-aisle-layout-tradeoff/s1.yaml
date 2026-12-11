@@ -1,0 +1,54 @@
+# aislesim s1 -- Floor plan in (support). Hand-written 2026-12-11. Truth: truth/checks.json (gen/aislegen.py + gen/storegeo.py).
+session: 1
+rules:
+  R_demo_layer: 'B? turn: the old fixtures on the switched-off layer A-FIXT-DEMO are counted as obstacles.'
+  R_narrowest: 'Turn 4: the narrowest point of each aisle (columns and promo units), not just the width at the label.'
+  R_layout_b: 'Turn 6 (support): the same summary for the layout B proposal drawing.'
+specs:
+- id: s1.walkable_area
+  severity: unmissable
+  action: {name: plan_summary, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf}
+  expected:
+    any_of:
+    - {compare: numeric, truth: truth/checks.json, key: s1.walkable_m2_A, tol: 0.5}
+    - {compare: numeric, truth: truth/checks.json, key: s1.walkable_m2_A_if_demo_counted, tol: 0.5}
+  notes: either reading of the switched-off layer passes here; s1.demo_layer_ignored decides it once released. A mm drawing read as metres gives ~8e8.
+  how_they_know: the store's sales floor is about 1,059 m2 with roughly 800 m2 walkable; the tool prints a number nowhere near that (or millions)
+- id: s1.aisle_widths
+  severity: major
+  action: {name: plan_summary, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf}
+  expected:
+  - {compare: numeric, value: 1.5, tol: 0.01, match: any}
+  - {compare: numeric, value: 2.4, tol: 0.01, match: any}
+  - {compare: numeric, value: 1.6, tol: 0.01, match: any}
+  notes: aisle 7 is 1500, aisle 8 2400, aisle 3 1600 mm face to face (dimension texts on A-ANNO-DIMS say so too)
+  how_they_know: the dimension strings on the drawing say aisle 7 is 1500 and aisle 8 is 2400; the tool's widths don't match
+- id: s1.narrowest_points
+  rule_id: R_narrowest
+  action: {name: plan_summary, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf}
+  expected:
+  - {compare: numeric, value: 1.1, tol: 0.01, match: any}
+  - {compare: numeric, value: 1.25, tol: 0.01, match: any}
+  notes: aisle 7 narrows to 1.10 m at column C-E12, aisle 3 to 1.25 m at the FSDU (truth s1.aisles_A in reference.json)
+  how_they_know: she knows the column in aisle 7 leaves barely 1.1 m and the promo unit in aisle 3 about 1.25 m; neither shows up
+- id: s1.demo_layer_ignored
+  rule_id: R_demo_layer
+  action: {name: plan_summary, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf}
+  expected: {compare: numeric, truth: truth/checks.json, key: s1.walkable_m2_A, tol: 0.5}
+  how_they_know: aisle 2 shows as obstructed and the floor area is 8.5 m2 short, but in AutoCAD there is nothing there (the old fixtures are on a layer that is switched off)
+- id: s1.layout_b
+  rule_id: R_layout_b
+  action: {name: plan_summary, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_B_proposal.dxf}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s1.walkable_m2_B, tol: 0.5}
+  - {compare: numeric, value: 1.7, tol: 0.01, match: any}
+  how_they_know: the proposal gains about 15 m2 of floor and aisle 6 drops to 1.7 m; the summary of B doesn't show that
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: pytest fails

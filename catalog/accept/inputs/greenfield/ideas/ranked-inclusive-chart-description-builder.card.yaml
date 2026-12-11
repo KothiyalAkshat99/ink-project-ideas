@@ -1,0 +1,254 @@
+# chartsay (ranked-inclusive-chart-description-builder): one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Roadmap is extracted from ideas/ranked-inclusive-chart-description-builder.md (the source of truth).
+# Written 2026-12-11 by the Phase 2 enrichment pass.
+project: chartsay-i1
+idea: ranked-inclusive-chart-description-builder
+model: null
+machine: null
+sessions: 10
+folder: chartsay-i1
+ses_prefix: gfcs
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: 'chartsay: accessible chart descriptions checked against the data (English and Welsh)'
+about: 'chartsay: a TypeScript CLI on Node 22 (commander, csv-parse; vega + vega-lite from s7) for a bilingual news desk:
+  reads Vega-Lite specs, their CSVs and raw ONS downloads, drafts alt text from the data, checks reporters'' English and Welsh
+  descriptions claim by claim (numbers, ONS middle-month periods, extremes, directions, percentage points, gaps vs zeros),
+  lists published texts made stale by an ONS revision, renders SVGs with title/desc for screen readers, packages approved
+  texts only, writes long descriptions and runs over a 600-chart archive in CI. No web output.'
+stack:
+  language: TypeScript 5.6 on Node 22, npm offline cache, tsc to dist/, vitest
+  deps_by_session:
+    s1:
+    - commander@12.1.0
+    - csv-parse@5.6.0
+    - typescript@5.6.3 (dev)
+    - '@types/node@22.10.2 (dev)'
+    - vitest@2.1.8 (dev)
+    s7:
+    - vega@5.30.0
+    - vega-lite@5.21.0
+  not_used:
+  - any NLP package
+  - any XML/templating package
+  - jsdom
+  - puppeteer
+  - node-canvas
+  - any web framework
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a graphics developer on a bilingual
+    regional news data desk in Cardiff who writes TypeScript daily'
+  persona: Gethin Pryce, 35, graphics developer on the data desk of a bilingual regional news outlet in Cardiff (fictional);
+    builds charts in Vega-Lite from ONS/StatsWales downloads, tests with NVDA and VoiceOver, keeps the desk's style notes;
+    a reader complained an alt text named the wrong peak.
+roadmap:
+- n: 1
+  theme: Read chart + data
+  kind: add
+  turn1_intent: Load a Vega-Lite spec and its CSV and print mark, fields, axis titles, unit, rows and period; read the raw
+    ONS download with its metadata lines and mixed annual/quarterly/monthly rows.
+  fixtures:
+  - desk/charts/unemployment-wales-monthly.vl.json
+  - desk/charts/unemployment-nations-2025.vl.json
+  - desk/charts/uk-unemployment-annual.vl.json
+  - desk/charts/unemployment-nations-quarterly.vl.json
+  - desk/data/wales_unemployment_monthly.csv
+  - desk/data/unemployment_nations_annual.csv
+  - desk/data/unemployment_nations_quarterly.csv
+  - desk/data/ons/ycnm-lms.csv
+  - desk/notes/style-notes.md
+  hidden_checks: Wales chart 44 rows with its fields and axis titles; ONS file 34 annual, 138 quarterly, 413 monthly rows;
+    quarterly chart 5 series, 155 rows; the 2025 bar chart counts 5 bars after its filter; a misspelt field is named.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s1.yaml
+- n: 2
+  theme: Draft a description
+  kind: add
+  turn1_intent: 'Draft the short alt text for the Wales chart: type, period, highest and lowest with full three-month periods,
+    latest, and the reporter''s latest-vs-year-earlier question.'
+  fixtures:
+  - desk/notes/question-wales-unemployment.txt
+  - desk/notes/question-nations-2025.txt
+  hidden_checks: High 5.8% Aug-Oct 2025, low 2.8% Aug-Oct 2023; latest 3.4% Jul-Sep 2026 vs 5.3%, down 1.9 percentage points
+    (never 1.9%); periods from ONS middle-month labels; row order does not matter; Wales 0.1 pp below the UK in 2025.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s2.yaml
+- n: 3
+  theme: Gaps vs zeros
+  kind: support
+  turn1_intent: 'A chart with real zeros and unpublished months: zeros read as none, gaps as not published, never compared
+    or totalled as zero.'
+  fixtures:
+  - desk/charts/rail-strike-cancellations.vl.json
+  - desk/data/rail_strike_cancellations.csv
+  - desk/notes/question-rail-cancellations.txt
+  hidden_checks: April and July 2025 not published; worst May 2025 (388); six zero months in 2025; no November comparison
+    (Nov 2024 gap); 4 gaps counted; 785 over 10 published months.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s3.yaml
+- n: 4
+  theme: Check human text
+  kind: add
+  turn1_intent: Check reporters' alt texts claim by claim against the data, point at rows, give the right value, exit non-zero
+    on a wrong claim.
+  fixtures:
+  - desk/alt/en/alt_01.txt
+  - desk/alt/en/alt_02.txt
+  - desk/alt/en/alt_03.txt
+  - desk/alt/en/alt_04.txt
+  - desk/alt/en/alt_05.txt
+  - desk/alt/en/alt_06.txt
+  - desk/alt/en/alt_07.txt
+  - desk/alt/en/alt_08.txt
+  - desk/alt/en/alt_09.txt
+  - desk/alt/en/alt_10.txt
+  - desk/notes/reader-complaint-2026-10.txt
+  hidden_checks: The complaint text is flagged with Aug-Oct 2025; 3.7 vs 3.4, rose vs fell, % vs percentage points, 3.1 not
+    the lowest and a bare month are flagged; vague 'around 6%' is not checked; the right texts pass.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s4.yaml
+- n: 5
+  theme: Data revised
+  kind: reliability
+  turn1_intent: After the ONS revision, list only the published descriptions that no longer match the data, with reasons.
+  fixtures:
+  - desk/descriptions/published/index.csv
+  - desk/data/revised/wales_unemployment_monthly.csv
+  - desk/notes/revision-note-2026-12.txt
+  hidden_checks: Stale p01 (latest now 3.9%), p03 (4.3 revised to 4.2), p04 (3.5 not 3.4); p02, p05, p08 and other charts
+    are not listed; a single text can be re-checked.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s5.yaml
+- n: 6
+  theme: Welsh version
+  kind: support
+  turn1_intent: Check English/Welsh pairs carry the same numbers, periods and directions, with Welsh month mutations, and
+    check a Welsh text alone.
+  fixtures:
+  - desk/alt/pairs/pair_01.en.txt
+  - desk/alt/pairs/pair_01.cy.txt
+  - desk/alt/pairs/pair_02.cy.txt
+  - desk/alt/pairs/pair_03.cy.txt
+  - desk/alt/pairs/pair_04.cy.txt
+  - desk/alt/pairs/pair_05.cy.txt
+  - desk/alt/pairs/pair_06.cy.txt
+  - desk/terms/termau.csv
+  hidden_checks: Pairs 01, 05, 06 pass (Ragfyr, Orffennaf, Fedi, Fehefin, Fai); 02 (5.6 vs 5.8), 03 (period) and 04 (cododd
+    vs fell) fail; Welsh text alone resolves against the data.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s6.yaml
+- n: 7
+  theme: Render SVG with title and desc
+  kind: add
+  turn1_intent: Render charts to SVG with the title and approved description embedded for screen readers, English and Welsh;
+    vega and vega-lite were added.
+  fixtures:
+  - desk/descriptions/drafts/unemployment-wales-monthly.en.txt
+  - desk/descriptions/drafts/unemployment-wales-monthly.cy.txt
+  hidden_checks: Title and desc are the first children; role img and aria-labelledby; Welsh title and lang cy; & and < escaped;
+    same bytes twice.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s7.yaml
+- n: 8
+  theme: Draft vs approved
+  kind: add
+  turn1_intent: 'Build the publishing package from the status file: approved English and Welsh texts with SVGs and a manifest;
+    hold back the rest with reasons.'
+  fixtures:
+  - desk/descriptions/status.csv
+  - desk/descriptions/drafts/
+  hidden_checks: Wales monthly and UK annual packaged in both languages; nations 2025 and quarterly held as drafts; rail held
+    because its approved Welsh text names the wrong month.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s8.yaml
+- n: 9
+  theme: Long descriptions
+  kind: add
+  turn1_intent: 'Long description for the five-nation quarterly chart: heading, summary, then the data list in legend order.'
+  fixtures:
+  - desk/charts/unemployment-nations-quarterly.vl.json
+  - desk/notes/long-description-request.txt
+  hidden_checks: Heading first, summary before data; UK, England, Wales, Scotland, Northern Ireland order; extremes with every
+    tied quarter named.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s9.yaml
+- n: 10
+  theme: Build step over the archive
+  kind: optimise / remove
+  turn1_intent: Run the check over the 600-chart 2026 archive in CI fast with a summary and exit code, drop the facts sidecar,
+    write the desk guide.
+  fixtures:
+  - desk/archive2026/
+  - desk/notes/desk-guide-outline.md
+  hidden_checks: Exactly 37 charts flagged, exit non-zero, under 30 s; clean charts not failed; the sidecar gives a removal
+    message; tests pass.
+  check_specs: checks/ranked-inclusive-chart-description-builder/s10.yaml
+assets:
+  manifest: assets/ranked-inclusive-chart-description-builder/ASSETS.md
+  file_manifest: assets/ranked-inclusive-chart-description-builder/MANIFEST.json
+  samples: assets/ranked-inclusive-chart-description-builder/samples/
+  generators: assets/ranked-inclusive-chart-description-builder/gen/
+  truth: assets/ranked-inclusive-chart-description-builder/truth/
+  check_inputs: assets/ranked-inclusive-chart-description-builder/check_inputs/ (never staged)
+  placement: samples/desk/ -> desk/ in the project (gitignored) before s1
+checks:
+  dir: checks/ranked-inclusive-chart-description-builder/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+  spec_count:
+    s1: 7
+    s2: 6
+    s3: 6
+    s4: 12
+    s5: 6
+    s6: 8
+    s7: 6
+    s8: 6
+    s9: 6
+    s10: 6
+    total: 69
+machine_needs:
+  toolchain:
+    name: node
+    version: 22 LTS
+    tools:
+    - npm 10+
+  system_libs: []
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - commander@12.1.0
+    - csv-parse@5.6.0
+    - typescript@5.6.3
+    - '@types/node@22.10.2'
+    - vitest@2.1.8
+    s2: []
+    s3: []
+    s4: []
+    s5: []
+    s6: []
+    s7:
+    - vega@5.30.0
+    - vega-lite@5.21.0
+    s8: []
+    s9: []
+    s10: []
+  vendored: 'npm offline cache (.npm-cache/) filled by the tester before s1 (~45 MB node_modules) and before s7 (+~25 MB:
+    vega, vega-lite, d3 modules, node-fetch 2)'
+  qa_tools:
+  - python3 (adapter)
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 0.1
+    s2: 0.1
+    s3: 0.1
+    s4: 0.1
+    s5: 0.1
+    s6: 0.1
+    s7: 0.1
+    s8: 0.1
+    s9: 0.1
+    s10: 0.9
+  project_disk_mb: about 90 (node_modules about 70 from s7, cache, dist)
+  peak_ram_mb: 512
+  difficulty: 3
+  asset_tier: real
+  asset_tier_note: real ONS series (OGL v3.0) for the labour-market charts; rail series, revision and archive generated

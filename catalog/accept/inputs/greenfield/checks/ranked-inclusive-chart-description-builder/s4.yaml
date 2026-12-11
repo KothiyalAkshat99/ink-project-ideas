@@ -1,0 +1,91 @@
+# chartsay s4 -- check reporters' alt text (add). Hand-written 2026-12-11. Truth: truth/checks.json (s4.alt_ok, s4.alt_detail).
+session: 4
+rules:
+  R_units: 'Turn 3 (B?): a change in a rate given in % instead of percentage points is flagged.'
+  R_vague: 'Turn 5 (M): vague claims ("around 6%") are listed as not checked and do not fail the file.'
+  R_bare_month: 'Turn 6: a single month named for a three-month LFS period is flagged with the full period.'
+specs:
+- id: s4.alt_01_ok
+  severity: unmissable
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_01.txt'}}
+  inputs: {desk: samples/desk}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: alt_01 is right in every number and period, but the check fails it
+- id: s4.alt_02_peak_period
+  severity: unmissable
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_02.txt'}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(august to october 2025|aug(ust)?[- ]oct(ober)? 2025|2025-09|2025 sep)'}
+  how_they_know: this is the text the reader complained about (peak in February to April 2025); the check passes it or
+    does not point to August to October 2025
+- id: s4.alt_03_latest_value
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_03.txt'}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, of: all, value: '3.4'}
+  how_they_know: the latest figure is 3.4%, not 3.7%; the check misses it or does not give the right value
+- id: s4.alt_04_direction
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_04.txt'}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(fell|fall|down|decrease|lower|4\.7)'}
+  how_they_know: unemployment fell from 4.7% to 3.4% between those periods; the text says it rose and the check agrees
+- id: s4.alt_05_units
+  rule_id: R_units
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_05.txt'}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)percentage[- ]points?'}
+  how_they_know: '"down 1.9%" should be 1.9 percentage points; the check lets it through'
+- id: s4.alt_06_not_lowest
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_06.txt'}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, of: all, value: '2.8'}
+  how_they_know: 3.1% was not the lowest point (2.8% in August to October 2023 was); the check only confirmed 3.1 exists
+- id: s4.alt_07_ok
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_07.txt'}}
+  inputs: {desk: samples/desk}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: alt_07 uses other words (high, jobless rate, down from) but is right; the check fails it
+- id: s4.alt_10_unchanged_ok
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_10.txt'}}
+  inputs: {desk: samples/desk}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: the rate really was unchanged at 3.4% between those two periods; the check calls it wrong
+- id: s4.alt_08_vague
+  rule_id: R_vague
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_08.txt'}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: '(?i)(not checked|unchecked|unverif|vague|could not|cannot check|skipped|approximate)'}
+  how_they_know: '"around 6%" can''t be checked against a row; the check either fails the file or says nothing about it'
+- id: s4.alt_09_bare_month
+  rule_id: R_bare_month
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:desk}/alt/en/alt_09.txt'}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)august to october 2025'}
+  how_they_know: '"September 2025" is not a period the chart has; the style notes want August to October 2025'
+- id: s4.hidden_lowest_ok
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:h1}'}}
+  inputs: {desk: samples/desk, h1: check_inputs/alt_hidden_01.txt}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: a correct "lowest, 2.8%, August to October 2023" sentence is failed
+  hunt_only: true
+- id: s4.hidden_rose_when_unchanged
+  action: {name: check_text, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json', text: '{in:h2}'}}
+  inputs: {desk: samples/desk, h2: check_inputs/alt_hidden_02.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(unchanged|no change|same|3\.4[^\n]{0,40}3\.4|did not)'}
+  how_they_know: the rate was 3.4% in both periods; "rose" passes the check
+  hunt_only: true

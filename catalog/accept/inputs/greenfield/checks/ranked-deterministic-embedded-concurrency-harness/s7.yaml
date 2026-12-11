@@ -1,0 +1,40 @@
+# irqreplay s7 -- Shrink a failure (add). Hand-written 2026-12-11. Truth: truth/reference.json key s7.
+session: 7
+rules:
+  R_v2_replay: 'Turn 5: the same field replay against the 2.4 draft.'
+specs:
+- id: s7.replay_fails
+  severity: unmissable
+  action: {name: run_scenario, args: {scenario: '{in:fr}'}}
+  inputs: {fr: 'project:scen/field_0172.json'}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, truth: truth/reference.json, key: s7.field_rules}
+  how_they_know: the field replay of SN0172 must break R3 and R6 like the unit did; the host run passes
+- id: s7.replay_shows_rtt_garbage
+  action: {name: run_scenario, args: {scenario: '{in:fr}'}}
+  inputs: {fr: 'project:scen/field_0172.json'}
+  expected: {compare: contains, truth: truth/reference.json, key: s7.garbage_record_line}
+  how_they_know: the RTT log has "R 4294967295 4294967295 407 02" after the CLR; the host run does not reproduce it
+- id: s7.shrunk_small
+  timeout: 900
+  action: {name: shrink, args: {scenario: '{in:fr}'}}
+  inputs: {fr: 'project:scen/field_0172.json'}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, value: '^(?![\s\S]*"type"[\s\S]*"type"[\s\S]*"type")'}
+  - {compare: contains, value: ['CLR', 'SET PERIOD 30']}
+  notes: ddmin from the reference keeps 2 of 300 events (SET PERIOD 30 at 1.2 s and CLR at 10:29.998); no single event fails
+  how_they_know: the shrunk file still has more than two events, lost the CLR or the period change, or no longer fails
+- id: s7.shrink_time
+  timeout: 900
+  action: {name: shrink, args: {scenario: '{in:fr}'}}
+  inputs: {fr: 'project:scen/field_0172.json'}
+  expected: {compare: timing, max_seconds: 300}
+  how_they_know: shrinking the 300-event replay takes longer than her coffee break (5 minutes)
+- id: s7.replay_v2_passes
+  rule_id: R_v2_replay
+  action: {name: run_scenario, args: {scenario: '{in:fr}', firmware: field_v2}}
+  inputs: {fr: 'project:scen/field_0172.json'}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: the 2.4 draft drops the half-written record on CLR, so the replay must pass
