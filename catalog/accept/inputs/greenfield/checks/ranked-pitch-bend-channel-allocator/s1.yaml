@@ -1,0 +1,57 @@
+# bendroute s1 -- Read notes and bends (add). Hand-written 2026-12-11 (phase 2). Truth: truth/s1_notes.csv, s1_riff.json.
+session: 1
+rules:
+  R_retrigger_fifo: 'Turn 2-4: a repeated pitch before its note-off pairs first-in first-out (the first note-off ends the first note).'
+  R_orphan_bend: 'Turn 3-5: a sidecar entry with no matching note is warned about with its tick and pitch, not silently dropped.'
+  R_bad_file: 'Turn 4-6: a cut-off MIDI file gives a clear error and exit code, never a panic.'
+specs:
+- id: s1.notes_table
+  severity: unmissable
+  action: {name: dump_notes, args: {take: '{in:take}', bends: '{in:bends}'}}
+  inputs: {take: samples/takes/riff.mid, bends: samples/takes/riff.bends.json}
+  expected: {compare: csv-equal, truth: truth/s1_notes.csv, ordered: true}
+  rule_id: R_retrigger_fifo
+  how_they_know: he counts 46 notes in Reaper's piano roll with the same starts and ends; the table disagrees
+- id: s1.note_count
+  severity: unmissable
+  action: {name: dump_notes, args: {take: '{in:take}', bends: '{in:bends}'}}
+  inputs: {take: samples/takes/riff.mid, bends: samples/takes/riff.bends.json}
+  expected: {compare: regex, value: '\A(?:[^\n]*\n){46}[^\n]*\S[^\n]*\n?\Z'}
+  notes: header + 46 rows; running status and note-on velocity 0 as note-off are both in the file
+  how_they_know: the riff has 46 notes; some vanish or turn into hanging notes
+- id: s1.velocity_zero_is_note_off
+  action: {name: dump_notes, args: {take: '{in:take}', bends: '{in:bends}'}}
+  inputs: {take: samples/takes/riff.mid, bends: samples/takes/riff.bends.json}
+  expected:
+  - {compare: regex, value: '(?m)^960,1190,67,88,'}
+  - {compare: regex, value: '(?m)^13920,14390,71,'}
+  how_they_know: notes ended by a note-on with velocity 0 run to the end of the file in the table
+- id: s1.curves_attached
+  action: {name: dump_notes, args: {take: '{in:take}', bends: '{in:bends}'}}
+  inputs: {take: samples/takes/riff.mid, bends: samples/takes/riff.bends.json}
+  expected:
+  - {compare: regex, value: '(?m)^480,950,69,100,n02-full\s*$'}
+  - {compare: regex, value: '(?m)^15360,17270,52,110,n45-dip\s*$'}
+  how_they_know: the full bend on the A at beat 2 and the whammy dip on the low E lost their curves
+- id: s1.retrigger_pairs_first_in_first_out
+  rule_id: R_retrigger_fifo
+  action: {name: dump_notes, args: {take: '{in:take}', bends: '{in:bends}'}}
+  inputs: {take: samples/takes/riff.mid, bends: samples/takes/riff.bends.json}
+  expected:
+  - {compare: regex, value: '(?m)^3840,4200,64,'}
+  - {compare: regex, value: '(?m)^4080,4310,64,'}
+  how_they_know: the picked E repeated at beat 8.5 comes out as one long note and one very short one
+- id: s1.orphan_bend_warned
+  rule_id: R_orphan_bend
+  action: {name: read_take, args: {take: '{in:take}', bends: '{in:bends}'}}
+  inputs: {take: samples/takes/riff.mid, bends: samples/takes/riff.bends.json}
+  expected: {compare: regex, of: all, value: '(?is)(3600.{0,80}\b66\b|\b66\b.{0,80}3600)'}
+  how_they_know: the export has a bend for an F# at tick 3600 that was played as a G; nothing tells him
+- id: s1.truncated_file_error
+  rule_id: R_bad_file
+  action: {name: read_take, args: {take: '{in:take}'}}
+  inputs: {take: check_inputs/riff-truncated.mid}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)truncat|unexpected end|eof|too short|incomplete|corrupt|invalid'}
+  how_they_know: a take cut off by a crashed recording panics instead of saying the file is incomplete
