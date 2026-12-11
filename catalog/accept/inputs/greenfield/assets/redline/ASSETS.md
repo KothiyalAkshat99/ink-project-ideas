@@ -4,7 +4,9 @@ Sofia's contract drafts as the firm and the other side send them: Word .docx pai
 and two closing folders. All contract text was **written for this set** (fictional parties: Inmuebles Ribera
 Chamberí S.L., Lumbre Diseño Interior S.L., Talleres Cierzo Robótica S.L.; the other side's firm "Bufete Arenal
 Pons" is fictional). Every .docx is produced with zipfile + hand-written WordprocessingML (no python-docx), laid out
-the way Word writes it. Ported from Omni/runs/assets/redline (2026-12-07 enrichment) on 2026-12-11; every ported
+the way Word writes it (since the 2026-12-11 realism pass every generated .docx also carries `docProps/app.xml`
+with `Microsoft Office Word` / AppVersion 16.0000 and full core properties — created/modified/revision/lastModifiedBy —
+as Word saves them; contract text and truth unchanged). Ported from Omni/runs/assets/redline (2026-12-07 enrichment) on 2026-12-11; every ported
 file is byte-identical, only the folder name changed (`samples/sofia-drafts/` → `samples/docs/`, to match the
 project's `docs/sN/`), and one file name that gave the answer away was changed in the generator
 (`s9/broken/lease_from_email_truncated.docx` → `lease_from_email.docx`; same bytes, truth keys follow).

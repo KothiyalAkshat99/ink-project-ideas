@@ -238,7 +238,8 @@ def save(path, d, rng, fragment=0.35, extra_parts=None, writer_cls=Writer, hook=
           '<Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>',
           '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>',
           '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>',
-          '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>']
+          '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>',
+          '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>']
     parts = {"word/document.xml": doc, "word/styles.xml": STYLES, "word/settings.xml": SETTINGS,
              "word/fontTable.xml": FONTS, "word/theme/theme1.xml": THEME}
     hdr = d.header or "Draft"
@@ -279,11 +280,27 @@ def save(path, d, rng, fragment=0.35, extra_parts=None, writer_cls=Writer, hook=
                             'openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.'
                             'openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
                             '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/'
-                            'metadata/core-properties" Target="docProps/core.xml"/></Relationships>')
+                            'metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.'
+                            'openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
+                            '</Relationships>')
     parts["docProps/core.xml"] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<cp:coreProperties xmlns:cp='
                                   '"http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://'
-                                  'purl.org/dc/elements/1.1/"><dc:title>' + escape(d.title) + '</dc:title><dc:creator>'
-                                  'Despacho</dc:creator></cp:coreProperties>')
+                                  'purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/'
+                                  'dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + escape(d.title) +
+                                  '</dc:title><dc:creator>Despacho</dc:creator><cp:lastModifiedBy>Despacho</cp:lastModifiedBy>'
+                                  '<cp:revision>%d</cp:revision><dcterms:created xsi:type="dcterms:W3CDTF">2026-04-27T08:41:00Z'
+                                  '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">%04d-%02d-%02dT%02d:%02d:00Z'
+                                  '</dcterms:modified></cp:coreProperties>' % ((2 + sum(map(ord, d.title)) % 17,) + DT[:5]))
+    nwords = sum(len(x.split()) for x in para_texts(d))
+    parts["docProps/app.xml"] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<Properties xmlns="http://schemas.'
+                                 'openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.'
+                                 'openxmlformats.org/officeDocument/2006/docPropsVTypes"><Template>Normal.dotm</Template>'
+                                 '<TotalTime>%d</TotalTime><Pages>%d</Pages><Words>%d</Words><Application>Microsoft Office Word'
+                                 '</Application><DocSecurity>0</DocSecurity><Lines>%d</Lines><Paragraphs>%d</Paragraphs>'
+                                 '<ScaleCrop>false</ScaleCrop><Company></Company><LinksUpToDate>false</LinksUpToDate>'
+                                 '<SharedDoc>false</SharedDoc><HyperlinksChanged>false</HyperlinksChanged><AppVersion>16.0000'
+                                 '</AppVersion></Properties>' % (nwords // 9 + 3, max(1, nwords // 420 + 1), nwords,
+                                                                 max(1, nwords // 11), len(d.blocks)))
     parts.update(extra_parts or {})
     order = ["[Content_Types].xml", "_rels/.rels", "word/document.xml"] + sorted(k for k in parts if k not in
                                                                               ("[Content_Types].xml", "_rels/.rels", "word/document.xml"))
