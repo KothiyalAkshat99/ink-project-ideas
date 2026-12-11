@@ -2,150 +2,105 @@
   "version": 1,
   "id": "ranked-halftone-alignment-simulator",
   "collection": "shortlist",
-  "title": "Halftone alignment simulator",
+  "title": "screenlab: halftone screens, moire and press-sheet registration",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is prepress technician. I need to open a collection of sample impressions, compare halftone settings, and export a proof showing where registration faults appear.",
-  "persona": "Prepress technician who can test new behavior with saved examples and report what actually happened.",
+  "about": "A moire complaint on a carton job turned into an argument between us and the plate supplier. I am writing an offline Rust tool that renders our halftone screens to TIFF, predicts and measures moire between them, applies the supplier's dot-gain curve, measures which colour moved from flatbed scans of the register marks, compares screen settings for the plate and writes a reproducible proof for the night shift.",
+  "persona": "prepress and colour technician at a flexographic packaging printer who writes Rust for her own image-checking tools",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a cargo binary crate that prints the project name and one unit test, building offline from the vendored crates.",
+    "dependencies": {
+      "1": [
+        "clap 4.5.21",
+        "image 0.25.5",
+        "tiff 0.9.1",
+        "serde 1.0.215",
+        "serde_json 1.0.133"
+      ],
+      "3": [
+        "rustfft 6.2.0"
+      ],
+      "9": [
+        "rayon 1.10.0"
+      ],
+      "10": [
+        "toml 0.8.19"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Generate a dot grid",
+      "theme": "Render a screen",
       "kind": "add",
-      "intent": "Generate a dot grid. Exercise the workflow with this concrete starting case: Two original calibration patches.",
-      "fixtures": "Two original calibration patches.",
-      "check": "Dot centers match nominal spacing."
+      "intent": "Render a 150 lpi round-dot screen at 15 deg for a 50 per cent tint at 2400 dpi to TIFF and print the dot spacing.",
+      "fixtures": "prepress/README_sunita.txt; prepress/job_8812_ticket.txt",
+      "check": "Spacing 0.1693 mm; coverage 50 +/- 1.5 per cent re-read from the TIFF; 2400 dpi resolution tags."
     },
     {
-      "theme": "Overlay two color screens",
+      "theme": "Two screens overlaid",
       "kind": "add",
-      "intent": "Overlay two color screens. Exercise the workflow with this concrete starting case: Aligned and shifted patterns.",
-      "fixtures": "Aligned and shifted patterns.",
-      "check": "Known offset is visible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Generate a dot grid.",
-          "check": "Earlier sample: Two original calibration patches. Expected: Dot centers match nominal spacing."
-        }
-      ]
+      "intent": "Overlay cyan 15 deg on magenta 75 deg, and again with magenta shifted 0.1 mm; report the shift seen.",
+      "fixtures": "none new",
+      "check": "Measured shift 0.100 +/- 0.005 mm."
     },
     {
-      "theme": "Compare screen angles",
+      "theme": "Moire",
       "kind": "add",
-      "intent": "Compare screen angles. Exercise the workflow with this concrete starting case: Two simple angle settings.",
-      "fixtures": "Two simple angle settings.",
-      "check": "Moiré period follows reference case.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Overlay two color screens.",
-          "check": "Earlier sample: Aligned and shifted patterns. Expected: Known offset is visible."
-        }
-      ]
+      "intent": "Predict the moire period for any two rulings and angles and measure it from the overlay; agree for 15/45/75/0 and the bad 7.5 deg.",
+      "fixtures": "prepress/job_8812_ticket.txt",
+      "check": "Five periods to 0.002 mm; three hidden pairs including the 90 deg wrap; 7.5 deg measured within 10 per cent."
     },
     {
-      "theme": "Model dot gain",
+      "theme": "Dot gain",
       "kind": "add",
-      "intent": "Model dot gain. Exercise the workflow with this concrete starting case: Darkened synthetic printed sample.",
-      "fixtures": "Darkened synthetic printed sample.",
-      "check": "Area difference matches configured expansion.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare screen angles.",
-          "check": "Earlier sample: Two simple angle settings. Expected: Moiré period follows reference case."
-        }
-      ]
+      "intent": "Apply the plate supplier's dot-gain curve and report tone before and after per tint.",
+      "fixtures": "prepress/dotgain-flexo.csv",
+      "check": "Seven tints to 0.05; the file lists gain not tone, descending, with decimal commas."
     },
     {
-      "theme": "Assess registration errors",
+      "theme": "Which colour moved",
       "kind": "add",
-      "intent": "Assess registration errors. Exercise the workflow with this concrete starting case: Three color layers with a shifted one.",
-      "fixtures": "Three color layers with a shifted one.",
-      "check": "Correct layer is isolated.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Model dot gain.",
-          "check": "Earlier sample: Darkened synthetic printed sample. Expected: Area difference matches configured expansion."
-        }
-      ]
+      "intent": "From a scan of the register marks, find each colour's offset from black and say which is off.",
+      "fixtures": "prepress/scans/sheet_0412_straight.tif; prepress/marks_layout.json",
+      "check": "Magenta 0.118 / -0.052 mm off, others ok; a hidden scan with cyan out."
     },
     {
-      "theme": "Match a reference scan",
-      "kind": "add",
-      "intent": "Match a reference scan. Exercise the workflow with this concrete starting case: Generated target with slight rotation.",
-      "fixtures": "Generated target with slight rotation.",
-      "check": "Estimated transformation matches marker positions.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Assess registration errors.",
-          "check": "Earlier sample: Three color layers with a shifted one. Expected: Correct layer is isolated."
-        }
-      ]
-    },
-    {
-      "theme": "Set physical scale",
-      "kind": "add",
-      "intent": "Set physical scale. Exercise the workflow with this concrete starting case: Pixels and printed units.",
-      "fixtures": "Pixels and printed units.",
-      "check": "Reported millimeters match measured reference.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Match a reference scan.",
-          "check": "Earlier sample: Generated target with slight rotation. Expected: Estimated transformation matches marker positions."
-        }
-      ]
-    },
-    {
-      "theme": "Compare printing scenarios",
-      "kind": "add",
-      "intent": "Compare printing scenarios. Exercise the workflow with this concrete starting case: Two spot settings with equal resolution.",
-      "fixtures": "Two spot settings with equal resolution.",
-      "check": "Export distinguishes actual output differences.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Set physical scale.",
-          "check": "Earlier sample: Pixels and printed units. Expected: Reported millimeters match measured reference."
-        }
-      ]
-    },
-    {
-      "theme": "Handle incomplete scan regions",
+      "theme": "Rotated scans",
       "kind": "support",
-      "intent": "Handle incomplete scan regions. Exercise the workflow with this concrete starting case: Occluded reference marks.",
-      "fixtures": "Occluded reference marks.",
-      "check": "Uncertain sections are clearly flagged.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare printing scenarios.",
-          "check": "Earlier sample: Two spot settings with equal resolution. Expected: Export distinguishes actual output differences."
-        }
-      ]
+      "intent": "Scans are never straight; fit the scan's rotation and scale from the black crosses first, then registration.",
+      "fixtures": "prepress/scans/sheet_0418_skewed.tif",
+      "check": "Scan rotation 1.30 deg; yellow off by its 0.035 deg plate rotation; cyan and magenta ok."
     },
     {
-      "theme": "Build a proof sheet",
+      "theme": "Millimetres",
+      "kind": "support",
+      "intent": "Everything in mm at the sheet from the TIFF resolution tags; refuse scans without them.",
+      "fixtures": "prepress/scans/sheet_0420_cm.tif; prepress/scans/sheet_0421_notag.tif",
+      "check": "The centimetre-unit scan reads 1200 dpi with cyan -0.071 off; the untagged scan is refused."
+    },
+    {
+      "theme": "Compare settings",
       "kind": "add",
-      "intent": "Build a proof sheet. Exercise the workflow with this concrete starting case: Approved settings and marked differences.",
-      "fixtures": "Approved settings and marked differences.",
-      "check": "Regeneration reproduces alignment.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle incomplete scan regions.",
-          "check": "Earlier sample: Occluded reference marks. Expected: Uncertain sections are clearly flagged."
-        }
-      ]
+      "intent": "120 lpi elliptical vs 133 lpi round vs 150 round; show what actually differs on the plate.",
+      "fixtures": "prepress/plate_spec.txt",
+      "check": "Grey levels 401/326/257; 1 per cent dot 20.0/21.5/19.1 um; smallest tint held 2.0/1.5/2.0 per cent."
+    },
+    {
+      "theme": "Damaged marks, big scans",
+      "kind": "reliability",
+      "intent": "Flag smudged or cut-off marks as uncertain and leave them out; the full-width scan in under 30 s.",
+      "fixtures": "prepress/scans/sheet_0425_damaged.tif; prepress/scans/big/",
+      "check": "T2 magenta smudge and T2/T4 yellow cut named; magenta 0.061 / 0.044 right; the 217 MB scan right in under 30 s."
+    },
+    {
+      "theme": "Proof sheet for the press crew",
+      "kind": "support",
+      "intent": "Proof TIFF and CSV reproducible from the settings file, a guide for the night shift; remove the JPEG input path.",
+      "fixtures": "prepress/settings_job_8812.toml; prepress/proof_request.txt",
+      "check": "Same bytes twice; magenta off with 0.118 in the CSV; no JPEG option left."
     }
   ]
 }
