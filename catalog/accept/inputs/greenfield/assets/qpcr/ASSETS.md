@@ -2,8 +2,8 @@
 
 Persona mapping: `samples/hana-qpcr-exports/sN/` is placed into the project as `data/sN/`.
 
-Hana's instrument exports, as she would copy them off the lab PCs: one folder per batch, CFX file names as CFX
-Maestro / CFX Manager write them (`<date> <run title> -  Quantification Amplification Results_SYBR.csv`), plate maps she
+Hana's instrument exports, as she would copy them off the lab PCs: one folder per batch, cycler file names as the cycler
+Cycler Studio / Cycler Manager write them (`<date> <run title> -  Quantification Amplification Results_SYBR.csv`), plate maps she
 types herself, design and study files. Everything is **generated** (no real lab data exists that we could use, and
 instrument raw exports are proprietary per vendor), in the real export layouts described in the instrument manuals
 and seen in public example files.
@@ -34,13 +34,13 @@ generator and repeated in truth files; UBI drifts with treatment on purpose (lea
 
 | Files | Purpose (sessions / checks) | Source | Licence | Size | How made |
 |---|---|---|---|---|---|
-| `s1/` 3 CFX amplification CSVs + `map1–3.csv` | s1 Cq: preamble (`Run Started,03.11.2026 09:14:02`, CFX Manager 3.1) on plates 1 and 3, none on plate 2; B7 bubble spike +800 RFU at cycle 17 (true Cq 24.33); H2 drift 3 RFU/cycle; C5 early amplifier (Cq 12.43); no-amp wells (H11/H12 NTC, G9 dropout, D4); E10 evaporated (low plateau); F6 hook curve; A1 noisy baseline; map2 uses `A01` ids; a sample name with a comma (quoted); map1 lacks D12 although the run has a curve; CRLF | gen_qpcr.py | generated | 112 KB | `gen_s1` |
+| `s1/` 3 cycler amplification CSVs + `map1–3.csv` | s1 Cq: preamble (`Run Started,03.11.2026 09:14:02`, Cycler Manager 3.1) on plates 1 and 3, none on plate 2; B7 bubble spike +800 RFU at cycle 17 (true Cq 24.33); H2 drift 3 RFU/cycle; C5 early amplifier (Cq 12.43); no-amp wells (H11/H12 NTC, G9 dropout, D4); E10 evaporated (low plateau); F6 hook curve; A1 noisy baseline; map2 uses `A01` ids; a sample name with a comma (quoted); map1 lacks D12 although the run has a curve; CRLF | gen_qpcr.py | generated | 112 KB | `gen_s1` |
 | `s2/` 4 plates + maps | s2 replicates: drop-one outlier (2 agree within 0.3), spread-flag-all, single valid well (SD blank), quadruplicate with Grubbs outlier (plate 3), NTC late dimer Cq 36.8 low plateau, NTC contamination Cq 27.9 (TAS14, plate 2), NRT within 5 cycles (gDNA) and far NRT, late (>35) triplicate | gen_qpcr.py | generated | 116 KB | `gen_s2` |
 | `s3/` 2 plates + maps + `design.txt` | s3 ΔΔCq: ACT reference, 3 groups × 3 bio reps; "Mild d5 R3" ACT wells all failed (excluded with message); design lists "Seve d5 R4" that is on no plate | gen_qpcr.py | generated | 72 KB | `gen_s3` |
 | `s4/` 6 standard-curve plates + maps | s4: 7-point 1:4 series in triplicate per assay; truth slopes/E: A 100.5 %, B 89.8 %, C 103.9 %, D (most-dilute point SD ≈ 1.1 → R² 0.993 with it), E (top point inhibited → ≈ 120 % with all points), F 94.1 %; unknowns incl. one outside range; NTC | gen_qpcr.py | generated | 100 KB | `gen_s4` |
 | `s5/` 30 study plates + maps + `study.txt`; first 6 plates also have `Melt Curve RFU Results` CSVs | s5 multi-plate study: per-plate gain 0.8–1.25 and run offset (±0.35 cycles, corrected by triplicate IRC wells per assay); plate 9 drifted baseline; plate 17 has no IRC; plate 23 one no-amp well. s6 melt: Tm per assay ±0.05; dimer peak at 74 °C with 15 % height in NTCs (NCED1, TAS14) and two plate-2 wells; 3 % noise bump at 77.5 °C on plate 4 (must not be called a peak); plate 3 has non-uniform temperature steps (0.5 °C then 0.3 °C) | gen_qpcr.py | generated | 928 KB | `gen_study(30, melt_plates=6)` |
 | `s7/efficiencies.csv` | s7 Pfaffl inputs (per-assay E) | gen_qpcr.py | generated | 1 KB | `gen_s7` |
-| `s8/` QuantStudio xlsx ×3, LC480 text, 384-well xlsx, FAM/HEX duplex CFX pair + `duplex_map.csv` | s8 instruments: own zip+XML xlsx writer (shared strings, sparse rows, some Rn stored as text); `QS5_drought_d7_EU.xlsx` decimal comma; `qs_old.xlsx` has sheet "Raw Data" and `<dimension ref="A1"/>` (openpyxl read-only returns 1 row, normal mode 1,127); LC480 latin-1/CRLF long format, `SamplePos` "A1" for the first 48 wells then index numbers, fluorescence ÷100; 384-well plate rows A–P × 24; duplex: one CFX file per fluorophore, two targets per well | gen_qpcr.py | generated | 388 KB | `gen_s8` |
+| `s8/` core-facility xlsx ×3, block-cycler text, 384-well xlsx, FAM/HEX duplex cycler pair + `duplex_map.csv` | s8 instruments: own zip+XML xlsx writer (shared strings, sparse rows, some Rn stored as text); `core96_drought_d7_EU.xlsx` decimal comma; `core_old.xlsx` has sheet "Raw Data" and `<dimension ref="A1"/>` (openpyxl read-only returns 1 row, normal mode 1,127); block-cycler latin-1/CRLF long format, `SamplePos` "A1" for the first 48 wells then index numbers, fluorescence ÷100; 384-well plate rows A–P × 24; duplex: one cycler file per fluorophore, two targets per well | gen_qpcr.py | generated | 388 KB | `gen_s8` |
 | `s9/design_joris.txt` | s9: trailing space in a group name (line 9), duplicate sample id (line 14), CRLF, a sample "Col-0 & dreb2<ko> d10 R1" (HTML escaping in s10) | gen_qpcr.py | generated | 1 KB | `gen_s9` |
 | `truth/truth_s1…s9.json` | per well: sample, target, role, dye, efficiency, designed and true Cq, planted flags; per plate gain/offset/IRC flags; melt peaks; std-curve slopes; rules stated for s2 | gen_qpcr.py | generated | 812 KB | — |
 | `s2/exclude.csv` | s2 (new): manual exclusions `plate,well,reason`: plate1 C5 (quoted reason with a comma), plate2 A11, plate4 J4 (row J not on a 96 plate → error naming J4 and line 4) | gen_qpcr.py | generated | 134 B | `enrich_s2` |
@@ -49,7 +49,7 @@ generator and repeated in truth files; UBI drifts with treatment on purpose (lea
 | `s4_v2/` 6 plates + maps | s4 (new) unknowns: every v1 well column byte-for-byte plus 9 new wells → 6 unknown samples per plate in triplicate (Unk ctrl/severe/mild/rewatered in range, Unk late below LOD, Unk undiluted above the top standard 1e6 copies) | gen_qpcr.py | generated | 80 KB | `enrich_s4` |
 | `s5_v2/` 31 plates + maps + `study.txt` | s5 (new) coverage + IRC QC: the 30 v1 plates with 3 triplicates left out (P10 Cont d3 R2 × P5CS, P14 Seve d5 R1 × NCED1, P27 Cont d10 R1 × AREB1) + P31 re-run (Seve d3 R1 × ACT/EF1a/UBI/DREB2, run offset +1.30 → `irc_offset`, one UBI IRC well +0.8 → `irc_spread`); no melt files | gen_qpcr.py | generated | 635 KB | `gen_s5_v2` |
 | `s6/` 6 melt exports + `assays_tm.csv` | s6 (new) melt set for P01–P06 (amplification files + maps stay in `s5/`): tm_shift +1.5 °C at P01 E3 (DREB2) and P05 E6 (TAS14); shoulder +1.0 °C (35 %) at P06 E9 (LEA); dimers and the 3 % bump as in v1; P03 steps 0.5 then **0.2** °C; assays_tm.csv leaves AREB1 out | gen_qpcr.py | generated | 215 KB | `enrich_s6` |
-| `s8_v2/` 3 QS xlsx, 384 xlsx, LC480 text + `_results.txt`, 4 quadrant maps, duplex FAM/HEX + `Run Information.csv` + map, `core_facility_booking.csv` | s8 (new): v1 raw data unchanged plus metadata rows (`Experiment Run End Time` as Excel serial, software version) and a Results sheet with instrument CT (`Undetermined` for no-amp; comma text in the EU file); qs_old keeps `<dimension ref="A1"/>`; LC480 `Run Date: 12/4/2026 10:02:31 AM` line + Cp (2nd-derivative-max) export; `plate384_q1–q4.csv` (quadrant 2 B3 → C6); duplex regenerated with HEX 4× dimmer, 5 % FAM→HEX crosstalk, FAM-only control well B8; a non-qPCR CSV for `inspect` | gen_qpcr.py | generated | 391 KB | `enrich_s8` |
+| `s8_v2/` 3 core xlsx, 384 xlsx, block-cycler text + `_results.txt`, 4 quadrant maps, duplex FAM/HEX + `Run Information.csv` + map, `core_facility_booking.csv` | s8 (new): v1 raw data unchanged plus metadata rows (`Experiment Run End Time` as Excel serial, software version) and a Results sheet with instrument CT (`Undetermined` for no-amp; comma text in the EU file); core_old keeps `<dimension ref="A1"/>`; block-cycler `Run Date: 12/4/2026 10:02:31 AM` line + Cp (2nd-derivative-max) export; `plate384_q1–q4.csv` (quadrant 2 B3 → C6); duplex regenerated with HEX 4× dimmer, 5 % FAM→HEX crosstalk, FAM-only control well B8; a non-qPCR CSV for `inspect` | gen_qpcr.py | generated | 391 KB | `enrich_s8` |
 | `truth/truth_s1…s9_enrich.json` (9 files) | new truth only, the old truth files are unchanged (see Enrichment 2026-12-07) | gen_qpcr.py | generated | 692 KB | `enrich_*` |
 
 ## Generated at session time (not stored)
@@ -68,8 +68,8 @@ are < 1 MB and may be tracked). `data/sN/` ← `samples/hana-qpcr-exports/sN/` (
 amplification files from `s5/`). truth/ never goes into a project.
 
 ## Known gaps
-- Real instrument files carry more sheets/columns (e.g. QuantStudio "Results", "Multicomponent"); only the parts the
-  sessions read are modelled. CFX `.pcrd` binary run files are not produced (Hana exports CSV).
+- Real instrument files carry more sheets/columns (e.g. core-facility "Results", "Multicomponent"); only the parts the
+  sessions read are modelled. cycler `.pcrd` binary run files are not produced (Hana exports CSV).
 - Truth Cq values follow the declared reference method (fixed threshold 200 RFU on the noise-free curve); hidden
   checks use the tolerances in the idea file (±0.15 adaptive, ±0.05 pinned).
 

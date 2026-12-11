@@ -5,9 +5,9 @@ Usage:  python -I gen_qpcr.py --out ../samples --truth ../truth [--seed 7] [--no
 
 Model: per well the amplicon amount follows N[c+1] = N[c] * (1 + E * max(0, 1 - N[c]/Nmax)), fluorescence =
 background + drift*c + gain*N + noise. The truth Cq is the noise-free crossing of the declared reference threshold
-(baseline-subtracted RFU, linear interpolation in log space). Writes CFX-style CSV (old CFX Manager with preamble,
-newer Maestro without), CFX melt exports, QuantStudio-style .xlsx (own zip+XML writer: shared strings, sparse rows,
-numbers as text, a wrong <dimension>), LightCycler 480-style tab text, a 384-well plate and a FAM/HEX duplex plate.
+(baseline-subtracted RFU, linear interpolation in log space). Writes cycler-style CSV (old Cycler Manager with preamble,
+newer Cycler Studio without), cycler melt exports, core-facility-style .xlsx (own zip+XML writer: shared strings, sparse rows,
+numbers as text, a wrong <dimension>), block-cycler-style tab text, a 384-well plate and a FAM/HEX duplex plate.
 Only stdlib + numpy.
 """
 import argparse, json, math, os, random, zipfile
@@ -104,7 +104,7 @@ def fmt_num(x, comma=False):
 
 
 # ---------------------------------------------------------------- writers
-def write_cfx_amp(path, wells, raws, preamble=None, crlf=True):
+def write_cycler_amp(path, wells, raws, preamble=None, crlf=True):
     nl = "\r\n" if crlf else "\n"
     order = [w.well for w in wells]
     lines = []
@@ -134,7 +134,7 @@ def melt_curve(w, rng, temps, dimer=None, bump=None):
     return np.round(rfu, 2), peaks
 
 
-def write_cfx_melt(path, wells, temps, curves):
+def write_cycler_melt(path, wells, temps, curves):
     lines = ["," + "Temperature," + ",".join(w.well for w in wells)]
     for i, t in enumerate(temps):
         lines.append("," + f"{t:.1f}" + "," + ",".join(fmt_num(curves[w.well][i]) for w in wells))
@@ -262,7 +262,7 @@ def run_plate(wells, rng):
     return raws, truth
 
 
-def cfx_name(date, title, kind="Quantification Amplification Results", dye="SYBR"):
+def cycler_name(date, title, kind="Quantification Amplification Results", dye="SYBR"):
     return f"{date} {title} -  {kind}_{dye}.csv"
 
 
@@ -270,7 +270,7 @@ def preamble_old(fname, started):
     return [f"File Name,{fname}", "Created By User,admin", "Notes,", "ID,", f"Run Started,{started}",
             "Run Ended,", "Sample Vol,20", "Lid Temp,105", "Protocol File Name,SYBR_40cyc_melt.prcl",
             "Plate Setup File Name,", "Base Serial Number,CT0ZZ1234", "Optical Head Serial Number,780BR0000",
-            "CFX Manager Version,3.1.1517.0823"]
+            "Cycler Manager Version,3.1.1517.0823"]
 
 
 def gen_s1(out, tr, rng):
@@ -317,9 +317,9 @@ def gen_s1(out, tr, rng):
             for x in t:
                 if x["well"] == "F6":
                     x["flags"].append("hook_curve")
-        fn = cfx_name(f"2026-11-0{p + 2}", f"tomato drought pilot plate{p}")
+        fn = cycler_name(f"2026-11-0{p + 2}", f"tomato drought pilot plate{p}")
         pre = preamble_old(fn.replace(".csv", ".pcrd"), f"0{p + 2}.11.2026 09:14:02") if p != 2 else None
-        write_cfx_amp(os.path.join(d, fn), wells, raws, preamble=pre)
+        write_cycler_amp(os.path.join(d, fn), wells, raws, preamble=pre)
         REG.setdefault("s1", []).append((fn, wells, raws, t))
         extra = ["H12,,," + "" if p == 1 else None]
         write_map(os.path.join(d, f"map{p}.csv"), wells, style="A01" if p == 2 else "A1",
@@ -376,8 +376,8 @@ def gen_s2(out, tr, rng):
             a = byg[("Ctrl d3 R1", "LEA")]
             for x in a: x.cq = 35.6 + rng.normal(0, 0.2); x.flags.append("late_gt35")
         raws, t = run_plate(wells, rng)
-        fn = cfx_name(f"2026-11-1{p}", f"drought d3 plate{p}")
-        write_cfx_amp(os.path.join(d, fn), wells, raws)
+        fn = cycler_name(f"2026-11-1{p}", f"drought d3 plate{p}")
+        write_cycler_amp(os.path.join(d, fn), wells, raws)
         write_map(os.path.join(d, f"map{p}.csv"), wells)
         REG.setdefault("s2", []).append((fn, wells, raws, t))
         truth[fn] = {"map": f"map{p}.csv", "wells": t}
@@ -402,8 +402,8 @@ def gen_s3(out, tr, rng):
                 if w.sample == "Mild d5 R3" and w.target == "ACT":
                     w.cq = None; w.flags.append("reference_failed_sample_excluded")
         raws, t = run_plate(wells, rng)
-        fn = cfx_name(f"2026-11-2{p}", f"drought d5 ddCq plate{p}")
-        write_cfx_amp(os.path.join(d, fn), wells, raws)
+        fn = cycler_name(f"2026-11-2{p}", f"drought d5 ddCq plate{p}")
+        write_cycler_amp(os.path.join(d, fn), wells, raws)
         write_map(os.path.join(d, f"map{p}.csv"), wells)
         REG.setdefault("s3", []).append((fn, wells, raws, t))
         truth["plates"][fn] = {"wells": t}
@@ -448,8 +448,8 @@ def gen_s4(out, tr, rng):
         raws, t = run_plate(wells, rng)
         for x, s in zip(t, slots):
             x["quantity"] = s[4]
-        fn = cfx_name("2026-12-01", f"stdcurve {name}")
-        write_cfx_amp(os.path.join(d, fn), wells, raws)
+        fn = cycler_name("2026-12-01", f"stdcurve {name}")
+        write_cycler_amp(os.path.join(d, fn), wells, raws)
         write_map(os.path.join(d, f"map_{name}.csv"), wells,
                   extra=None)
         REG.setdefault("s4", []).append((fn, wells, raws, t, name, E, slots))
@@ -496,8 +496,8 @@ def gen_study(out, tr, rng, n_plates, tag, melt_plates=0, start_day=0):
             wells[5].cq = None
         raws, t = run_plate(wells, rng)
         date = f"2026-{(p - 1) // 6 + 3:02d}-{(p * 3) % 27 + 1:02d}"
-        fn = cfx_name(date, f"drought study P{p:02d}")
-        write_cfx_amp(os.path.join(d, fn), wells, raws)
+        fn = cycler_name(date, f"drought study P{p:02d}")
+        write_cycler_amp(os.path.join(d, fn), wells, raws)
         write_map(os.path.join(d, f"P{p:02d}_map.csv"), wells)
         plates.append((fn, f"P{p:02d}_map.csv"))
         REG.setdefault(tag, []).append((fn, wells, raws, t, {"p": p, "day": day, "gain": gain, "offs": offs,
@@ -513,7 +513,7 @@ def gen_study(out, tr, rng, n_plates, tag, melt_plates=0, start_day=0):
                 bump = 0.03 if (p == 4 and i in (10, 11)) else None
                 curves[w.well], peaks = melt_curve(w, rng, temps, dimer=dimer, bump=bump)
                 mt.append({"well": w.well, "peaks": peaks, "noise_bump_3pct": bool(bump)})
-            write_cfx_melt(os.path.join(d, fn.replace("Quantification Amplification Results", "Melt Curve RFU Results")),
+            write_cycler_melt(os.path.join(d, fn.replace("Quantification Amplification Results", "Melt Curve RFU Results")),
                            wells, temps, curves)
             truth["plates"][fn]["melt"] = mt
     with open(os.path.join(d, "study.txt"), "w", encoding="utf-8") as f:
@@ -541,7 +541,7 @@ def gen_s8(out, tr, rng):
 
     def qs_rows(wells, raws, sheetname_ver, comma=False, delta=True):
         rows = [["Block Type", "96-Well Block (0.2mL)"], ["Experiment Name", "drought_d7_QS"],
-                ["Instrument Type", "QuantStudio 5"], ["Passive Reference", "ROX"], [None], []]
+                ["Instrument Type", "RT-System 96"], ["Passive Reference", "ROX"], [None], []]
         rows.append(["Well", "Well Position", "Cycle", "Target Name", "Rn", "Delta Rn"])
         for i, w in enumerate(wells):
             for c in range(CYCLES):
@@ -553,9 +553,9 @@ def gen_s8(out, tr, rng):
                 rows.append(v)
         return rows
 
-    for name, ver, comma, dim in (("QS5_drought_d7_v1.xlsx", "Amplification Data", False, None),
-                                  ("QS5_drought_d7_EU.xlsx", "Amplification Data", True, None),
-                                  ("qs_old.xlsx", "Raw Data", False, "A1")):
+    for name, ver, comma, dim in (("core96_drought_d7_v1.xlsx", "Amplification Data", False, None),
+                                  ("core96_drought_d7_EU.xlsx", "Amplification Data", True, None),
+                                  ("core_old.xlsx", "Raw Data", False, "A1")):
         slots = triplicate_plate(rng, ["ACT", "DREB2", "NCED1", "AREB1"], samples, day=7)
         wells = [Well(wid, s, g, role, cq=cq) for wid, (s, g, role, cq, fl) in zip(wells96(), slots)]
         raws, t = run_plate(wells, rng)
@@ -565,21 +565,21 @@ def gen_s8(out, tr, rng):
                    [[w.well, w.sample] for w in wells])], dimension_override=dim, numbers_as_text=nat)
         truth[name] = {"sheet": ver, "decimal_comma": comma, "dimension_tag": dim or "full", "wells": t}
         REG.setdefault("s8", {})[name] = (wells, raws, t)
-    # LightCycler 480 text export (long format, Pos as A1 in one block and as 1..96 index in the other)
+    # block-cycler text export (long format, Pos as A1 in one block and as 1..96 index in the other)
     slots = triplicate_plate(rng, ["ACT", "TAS14", "LEA"], samples, day=7)
     wells = [Well(wid, s, g, role, cq=cq) for wid, (s, g, role, cq, fl) in zip(wells96(), slots)]
     raws, t = run_plate(wells, rng)
-    with open(os.path.join(d, "LC480_core_2026-12-04.txt"), "w", encoding="latin-1", newline="") as f:
+    with open(os.path.join(d, "blockcycler_core_2026-12-04.txt"), "w", encoding="latin-1", newline="") as f:
         f.write("Experiment: Hana_drought_d7  Selected Filter: SYBR Green I / HRM Dye (465-510)\r\n")
         f.write("SamplePos\tSampleName\tProg\tSeg\tCycle\tTime\tTemp\t465-510\r\n")
         for i, w in enumerate(wells):
             pos = w.well if i < 48 else str(i + 1)
             for c in range(CYCLES):
                 f.write(f"{pos}\t{w.sample}\t2\t2\t{c + 1}\t{c * 41.5 + 600:.1f}\t72.00\t{raws[w.well][c] / 100:.4f}\r\n")
-    REG.setdefault("s8", {})["LC480_core_2026-12-04.txt"] = (wells, raws, t)
-    truth["LC480_core_2026-12-04.txt"] = {"pos_style": "A1 for first 48 rows, index for the rest", "wells": t,
+    REG.setdefault("s8", {})["blockcycler_core_2026-12-04.txt"] = (wells, raws, t)
+    truth["blockcycler_core_2026-12-04.txt"] = {"pos_style": "A1 for first 48 rows, index for the rest", "wells": t,
                                            "scale": "fluorescence /100"}
-    # 384-well QuantStudio plate
+    # 384-well core-facility plate
     w384 = wells384()
     slots = []
     for g in ["ACT", "EF1a", "DREB2", "NCED1", "AREB1", "P5CS", "TAS14", "LEA"]:
@@ -591,10 +591,10 @@ def gen_s8(out, tr, rng):
     raws, t = run_plate(wells, rng)
     rows = qs_rows(wells, raws, "Amplification Data")
     rows[0][1] = "384-Well Block"
-    write_xlsx(os.path.join(d, "QS7_384_drought_d7.xlsx"), [("Amplification Data", rows)])
-    truth["QS7_384_drought_d7.xlsx"] = {"wells": t}
-    REG.setdefault("s8", {})["QS7_384_drought_d7.xlsx"] = (wells, raws, t)
-    # duplex: FAM + HEX in the same wells, CFX writes one file per fluorophore
+    write_xlsx(os.path.join(d, "core384_drought_d7.xlsx"), [("Amplification Data", rows)])
+    truth["core384_drought_d7.xlsx"] = {"wells": t}
+    REG.setdefault("s8", {})["core384_drought_d7.xlsx"] = (wells, raws, t)
+    # duplex: FAM + HEX in the same wells, cycler writes one file per fluorophore
     slots = triplicate_plate(rng, ["DREB2"], [(f"Ctrl d7 R{r}", "control") for r in (1, 2, 3)] +
                              [(f"Severe d7 R{r}", "severe") for r in (1, 2, 3)], day=7)
     famw = [Well(wid, s, "DREB2", role, cq=cq, dye="FAM") for wid, (s, g, role, cq, fl) in zip(wells96(), slots)]
@@ -602,8 +602,8 @@ def gen_s8(out, tr, rng):
                  dye="HEX") for w in famw]
     rf, tf = run_plate(famw, rng)
     rh, th = run_plate(hexw, rng)
-    write_cfx_amp(os.path.join(d, cfx_name("2026-12-05", "Joris duplex DREB2-ACT", dye="FAM").replace("_FAM", "_FAM")), famw, rf)
-    write_cfx_amp(os.path.join(d, cfx_name("2026-12-05", "Joris duplex DREB2-ACT", dye="HEX")), hexw, rh)
+    write_cycler_amp(os.path.join(d, cycler_name("2026-12-05", "Joris duplex DREB2-ACT", dye="FAM").replace("_FAM", "_FAM")), famw, rf)
+    write_cycler_amp(os.path.join(d, cycler_name("2026-12-05", "Joris duplex DREB2-ACT", dye="HEX")), hexw, rh)
     with open(os.path.join(d, "duplex_map.csv"), "w", encoding="utf-8") as f:
         f.write("Well,Sample,Target,Role,Dye\n")
         for a, b in zip(famw, hexw):
@@ -981,8 +981,8 @@ def gen_s2_plate5(out, rng):
         if w.sample == "Severe d3 R4" and w.target == "DREB2":
             w.cq = None; w.flags.append("no_template_all_three")
     raws, t = run_plate(wells, rng)
-    fn = cfx_name("2026-11-18", "drought d3 plate5")
-    write_cfx_amp(os.path.join(d, fn), wells, raws)
+    fn = cycler_name("2026-11-18", "drought d3 plate5")
+    write_cycler_amp(os.path.join(d, fn), wells, raws)
     write_map(os.path.join(d, "map5.csv"), wells)
     return fn, wells, raws, t
 
@@ -1170,8 +1170,8 @@ def gen_s3_days(out, tr, rng):
             slots.append(("NTC", g, "NTC", None))
         wells = [Well(wid, s, g, role, cq=cq) for wid, (s, g, role, cq) in zip(wells96(), slots)]
         raws, t = run_plate(wells, rng)
-        fn = cfx_name(f"2026-11-2{p + 5}", f"drought d3+d7 ddCq plate{p}")
-        write_cfx_amp(os.path.join(d, fn), wells, raws)
+        fn = cycler_name(f"2026-11-2{p + 5}", f"drought d3+d7 ddCq plate{p}")
+        write_cycler_amp(os.path.join(d, fn), wells, raws)
         write_map(os.path.join(d, f"map{p}.csv"), wells)
         plates.append((f"plate{p}", fn, wells, t))
     pl = "\t".join(fn for _, fn, _, _ in plates)
@@ -1265,7 +1265,7 @@ def enrich_s4(out, tr):
         nraws, nt = run_plate(nw, rng)
         allw = wells + nw
         allr = dict(raws); allr.update(nraws)
-        write_cfx_amp(os.path.join(d, fn), allw, allr)
+        write_cycler_amp(os.path.join(d, fn), allw, allr)
         write_map(os.path.join(d, f"map_{name}.csv"), allw)
         tall = t + nt
         tc = {x["well"]: x["true_cq"] for x in tall}
@@ -1350,7 +1350,7 @@ def gen_s5_v2(out, rng):
         drop = S5_REMOVE.get(p)
         ws = [w for w in wells if not (drop and w.sample == drop[0] and w.target == drop[1])]
         tt = [x for x in t if not (drop and x["sample"] == drop[0] and x["target"] == drop[1])]
-        write_cfx_amp(os.path.join(d, fn), ws, raws)
+        write_cycler_amp(os.path.join(d, fn), ws, raws)
         write_map(os.path.join(d, f"P{p:02d}_map.csv"), ws)
         entries.append((fn, f"P{p:02d}_map.csv", ws, raws, tt, meta))
     # P31: re-run of "Seve d3 R1" for DREB2 (+ refs) on a new master-mix lot: large run offset, one stray UBI IRC well
@@ -1366,8 +1366,8 @@ def gen_s5_v2(out, rng):
     wells = [Well(wid, s, g, role, cq=None if cq is None else cq + offs, gain=gain)
              for wid, (s, g, role, cq) in zip(wells96(), slots)]
     raws, t = run_plate(wells, rng)
-    fn = cfx_name("2026-08-05", "drought study P31 rerun")
-    write_cfx_amp(os.path.join(d, fn), wells, raws)
+    fn = cycler_name("2026-08-05", "drought study P31 rerun")
+    write_cycler_amp(os.path.join(d, fn), wells, raws)
     write_map(os.path.join(d, "P31_map.csv"), wells)
     meta = {"p": 31, "day": 3, "gain": gain, "offs": offs, "date": "2026-08-05", "genes": genes}
     entries.append((fn, "P31_map.csv", wells, raws, t, meta))
@@ -1560,7 +1560,7 @@ def enrich_s6(out, tr):
             ent["flags"] = flags
             per.append(ent)
         mfn = fn.replace("Quantification Amplification Results", "Melt Curve RFU Results")
-        write_cfx_melt(os.path.join(d, mfn), wells, temps, curves)
+        write_cycler_melt(os.path.join(d, mfn), wells, temps, curves)
         summ = {}
         for e in per:
             s = summ.setdefault(e["target"], {"tms": [], "dimer": 0, "shoulder": 0, "tm_shift": 0, "no_expected_tm": 0})
@@ -1723,10 +1723,10 @@ def excel_serial(y, mo, dd, hh, mi, ss):
 
 
 S8_META = {
-    "QS5_drought_d7_v1.xlsx": ((2026, 12, 2, 14, 31, 7), "QuantStudio 5", "QuantStudio Design & Analysis Software v1.5.2"),
-    "QS5_drought_d7_EU.xlsx": ((2026, 12, 3, 11, 5, 44), "QuantStudio 5", "QuantStudio Design & Analysis Software v2.6.0"),
-    "qs_old.xlsx": ((2026, 11, 28, 16, 47, 20), "QuantStudio 5", "QuantStudio Real-Time PCR Software v1.3"),
-    "QS7_384_drought_d7.xlsx": ((2026, 12, 6, 9, 58, 12), "QuantStudio 7 Flex", "QuantStudio Real-Time PCR Software v1.7.2"),
+    "core96_drought_d7_v1.xlsx": ((2026, 12, 2, 14, 31, 7), "RT-System 96", "Design & Analysis Software v1.5.2"),
+    "core96_drought_d7_EU.xlsx": ((2026, 12, 3, 11, 5, 44), "RT-System 96", "Design & Analysis Software v2.6.0"),
+    "core_old.xlsx": ((2026, 11, 28, 16, 47, 20), "RT-System 96", "Real-Time PCR Software v1.3"),
+    "core384_drought_d7.xlsx": ((2026, 12, 6, 9, 58, 12), "RT-System 384 Flex", "Real-Time PCR Software v1.7.2"),
 }
 
 
@@ -1739,7 +1739,7 @@ def enrich_s8(out, tr):
         serial = round(excel_serial(*dt), 8)
         n384 = "384" in name
         comma = "EU" in name
-        sheet = "Raw Data" if name == "qs_old.xlsx" else "Amplification Data"
+        sheet = "Raw Data" if name == "core_old.xlsx" else "Amplification Data"
         meta = [["Block Type", "384-Well Block" if n384 else "96-Well Block (0.2mL)"],
                 ["Experiment Name", "drought_d7_QS"], ["Experiment Run End Time", serial],
                 ["Instrument Type", inst], ["Instrument Serial Number", "272510000"],
@@ -1767,29 +1767,29 @@ def enrich_s8(out, tr):
                 ct = f"{val:.3f}".replace(".", ",") if comma else val
             res.append([i + 1, w.well, w.sample, w.target, "SYBR", ct])
         write_xlsx(os.path.join(d, name), [(sheet, rows), ("Results", res)],
-                   dimension_override="A1" if name == "qs_old.xlsx" else None, numbers_as_text=nat)
+                   dimension_override="A1" if name == "core_old.xlsx" else None, numbers_as_text=nat)
         y, mo, dd, hh, mi, ss = dt
         truth["files"][name] = {
-            "format": "quantstudio_xlsx", "wells": len(wells), "plate_wells": 384 if n384 else 96, "dyes": ["SYBR"],
+            "format": "core_xlsx", "wells": len(wells), "plate_wells": 384 if n384 else 96, "dyes": ["SYBR"],
             "cycles": CYCLES, "instrument": inst, "software_version": sw, "run_end_excel_serial": serial,
             "run_date_iso": f"{y:04d}-{mo:02d}-{dd:02d}", "run_datetime_iso": f"{y:04d}-{mo:02d}-{dd:02d}T{hh:02d}:{mi:02d}:{ss:02d}",
-            "sheets": [sheet, "Results"], "decimal_comma": comma, "dimension_tag": "A1" if name == "qs_old.xlsx" else "full",
+            "sheets": [sheet, "Results"], "decimal_comma": comma, "dimension_tag": "A1" if name == "core_old.xlsx" else "full",
             "instrument_cq": inst_cq,
             "instrument_minus_true_cq": {k: (None if v is None else v - next(x["true_cq"] for x in t if x["well"] == k))
                                          for k, v in inst_cq.items()},
             "true_cq": "truth_s8.json (same raw data as v1)"}
-    # LC480 with run metadata + the instrument's Cp (2nd derivative max) results export
-    wells, raws, t = REG["s8"]["LC480_core_2026-12-04.txt"]
-    with open(os.path.join(d, "LC480_core_2026-12-04.txt"), "w", encoding="latin-1", newline="") as f:
+    # block-cycler with run metadata + the instrument's Cp (2nd derivative max) results export
+    wells, raws, t = REG["s8"]["blockcycler_core_2026-12-04.txt"]
+    with open(os.path.join(d, "blockcycler_core_2026-12-04.txt"), "w", encoding="latin-1", newline="") as f:
         f.write("Experiment: Hana_drought_d7  Selected Filter: SYBR Green I / HRM Dye (465-510)\r\n")
-        f.write("Run Date: 12/4/2026 10:02:31 AM\tSoftware: LCS480 1.5.1.62\tInstrument: LightCycler 480 II/96\r\n")
+        f.write("Run Date: 12/4/2026 10:02:31 AM\tSoftware: BlockCycler Software 1.5.1.62\tInstrument: BlockCycler II/96\r\n")
         f.write("SamplePos\tSampleName\tProg\tSeg\tCycle\tTime\tTemp\t465-510\r\n")
         for i, w in enumerate(wells):
             pos = w.well if i < 48 else str(i + 1)
             for c in range(CYCLES):
                 f.write(f"{pos}\t{w.sample}\t2\t2\t{c + 1}\t{c * 41.5 + 600:.1f}\t72.00\t{raws[w.well][c] / 100:.4f}\r\n")
     cp = {}
-    with open(os.path.join(d, "LC480_core_2026-12-04_results.txt"), "w", encoding="latin-1", newline="") as f:
+    with open(os.path.join(d, "blockcycler_core_2026-12-04_results.txt"), "w", encoding="latin-1", newline="") as f:
         f.write("Experiment: Hana_drought_d7  Selected Filter: SYBR Green I / HRM Dye (465-510)  Analysis: Abs Quant/2nd Derivative Max\r\n")
         f.write("Include\tColor\tPos\tName\tCp\tConcentration\tStandard\tStatus\r\n")
         for w in wells:
@@ -1800,19 +1800,19 @@ def enrich_s8(out, tr):
                 v = round(sdm_cycle(w.sim["sig"]) + rng.normal(0, 0.03), 2)
                 cp[w.well] = v
                 f.write(f"True\t255\t{w.well}\t{w.sample}\t{v:.2f}\t\t0\t\r\n")
-    truth["files"]["LC480_core_2026-12-04.txt"] = {
-        "format": "lightcycler480_text", "wells": len(wells), "plate_wells": 96, "dyes": ["SYBR"], "cycles": CYCLES,
-        "instrument": "LightCycler 480 II", "software_version": "LCS480 1.5.1.62", "run_date_iso": "2026-12-04",
+    truth["files"]["blockcycler_core_2026-12-04.txt"] = {
+        "format": "blockcycler_text", "wells": len(wells), "plate_wells": 96, "dyes": ["SYBR"], "cycles": CYCLES,
+        "instrument": "BlockCycler II", "software_version": "BlockCycler Software 1.5.1.62", "run_date_iso": "2026-12-04",
         "run_datetime_iso": "2026-12-04T10:02:31", "date_written_as": "12/4/2026 10:02:31 AM (US M/D/Y)",
-        "instrument_cq_file": "LC480_core_2026-12-04_results.txt", "instrument_cq": cp,
+        "instrument_cq_file": "blockcycler_core_2026-12-04_results.txt", "instrument_cq": cp,
         "instrument_cq_method": "2nd derivative max (Cp) - differs from a threshold Cq by design",
         "instrument_minus_true_cq": {k: (None if v is None else v - next(x["true_cq"] for x in t if x["well"] == k))
                                      for k, v in cp.items()},
         "true_sdm_cycle": {w.well: (None if w.cq is None else sdm_cycle(w.sim["sig"])) for w in wells}}
-    truth["files"]["LC480_core_2026-12-04_results.txt"] = {"format": "lightcycler480_results", "wells": len(wells),
+    truth["files"]["blockcycler_core_2026-12-04_results.txt"] = {"format": "blockcycler_results", "wells": len(wells),
                                                            "dyes": ["SYBR"], "cycles": None}
     # four 96-well maps -> 384 positions by quadrant interleaving
-    wells, raws, t = REG["s8"]["QS7_384_drought_d7.xlsx"]
+    wells, raws, t = REG["s8"]["core384_drought_d7.xlsx"]
     quad = {1: [], 2: [], 3: [], 4: []}
     mapping = []
     for w in wells:
@@ -1829,7 +1829,7 @@ def enrich_s8(out, tr):
                 f.write(f"{p96},{w.sample},{w.target},{w.role}\n")
     truth["quadrant_mapping"] = {"rule": "q1 (2r-1,2c-1), q2 (2r-1,2c), q3 (2r,2c-1), q4 (2r,2c); r,c 1-based 96-well "
                                          "row/col", "example": "quadrant 2 B3 -> C6", "wells": mapping}
-    # duplex v2: HEX 4x dimmer, FAM->HEX crosstalk 5 %, FAM-only control well, CFX Run Information export
+    # duplex v2: HEX 4x dimmer, FAM->HEX crosstalk 5 %, FAM-only control well, cycler Run Information export
     samples = [(f"Ctrl d7 R{r}", "control") for r in (1, 2, 3)] + [(f"Severe d7 R{r}", "severe") for r in (1, 2, 3)]
     slots = triplicate_plate(rng, ["DREB2"], samples, day=7)
     hex_gain, xt, hex_thr = 0.25, 0.05, REF_T * 0.25
@@ -1850,13 +1850,13 @@ def enrich_s8(out, tr):
     for x, w in zip(th, hexw):
         x["true_cq_at_hex_threshold_50"] = None if w.cq is None else crossing(w.sim["sig"], hex_thr)
     title = "Joris duplex DREB2-ACT"
-    write_cfx_amp(os.path.join(d, cfx_name("2026-12-05", title, dye="FAM")), famw, rf)
-    write_cfx_amp(os.path.join(d, cfx_name("2026-12-05", title, dye="HEX")), hexw, rh)
+    write_cycler_amp(os.path.join(d, cycler_name("2026-12-05", title, dye="FAM")), famw, rf)
+    write_cycler_amp(os.path.join(d, cycler_name("2026-12-05", title, dye="HEX")), hexw, rh)
     runinfo = [f"File Name,2026-12-05 {title}.pcrd", "Created By User,joris", "Notes,duplex FAM DREB2 / HEX ACT",
                "ID,", "Run Started,05.12.2026 13:20:15", "Run Ended,05.12.2026 15:02:40", "Sample Vol,20",
                "Lid Temp,105", "Protocol File Name,duplex_40cyc.prcl", "Plate Setup File Name,",
                "Base Serial Number,CT0ZZ1234", "Optical Head Serial Number,780BR0000",
-               "CFX Maestro Version,2.3.0.1118"]
+               "Cycler Studio Version,2.3.0.1118"]
     with open(os.path.join(d, f"2026-12-05 {title} -  Run Information.csv"), "w", encoding="utf-8", newline="") as f:
         f.write("\r\n".join(runinfo) + "\r\n")
     with open(os.path.join(d, "duplex_map.csv"), "w", encoding="utf-8") as f:
@@ -1866,10 +1866,10 @@ def enrich_s8(out, tr):
     ctrl = famw[-1]
     hex_ctrl = rh[ctrl.well] - true_baseline(hexw[-1])
     truth["duplex"] = {
-        "files": [cfx_name("2026-12-05", title, dye="FAM"), cfx_name("2026-12-05", title, dye="HEX"),
+        "files": [cycler_name("2026-12-05", title, dye="FAM"), cycler_name("2026-12-05", title, dye="HEX"),
                   f"2026-12-05 {title} -  Run Information.csv", "duplex_map.csv"],
         "run_date_iso": "2026-12-05", "run_datetime_iso": "2026-12-05T13:20:15",
-        "software_version": "CFX Maestro 2.3.0.1118", "instrument": "CFX96 (CT0ZZ1234)",
+        "software_version": "Cycler Studio 2.3.0.1118", "instrument": "Cycler96 (CT0ZZ1234)",
         "hex_gain_vs_fam": hex_gain, "hex_threshold_reference": hex_thr,
         "hex_cq_note": "HEX truth = true_cq_at_hex_threshold_50 (same fraction of plateau as 200 RFU for FAM); a "
                        "shared 200 RFU threshold gives true_cq (about 2.0 cycles later)",
@@ -1878,24 +1878,24 @@ def enrich_s8(out, tr):
         "fam_only_control_fam_plateau": float(np.max(ctrl.sim["sig"])),
         "FAM": tf, "HEX": th}
     for fn_ in truth["duplex"]["files"][:2]:
-        truth["files"][fn_] = {"format": "cfx_csv", "wells": len(famw), "plate_wells": 96,
+        truth["files"][fn_] = {"format": "cycler_csv", "wells": len(famw), "plate_wells": 96,
                                "dyes": ["FAM"] if "_FAM" in fn_ else ["HEX"], "cycles": CYCLES,
                                "run_date_iso": "2026-12-05", "run_datetime_iso": "2026-12-05T13:20:15",
-                               "software_version": "CFX Maestro 2.3.0.1118", "metadata_from": "Run Information.csv"}
-    truth["files"][f"2026-12-05 {title} -  Run Information.csv"] = {"format": "cfx_run_information",
+                               "software_version": "Cycler Studio 2.3.0.1118", "metadata_from": "Run Information.csv"}
+    truth["files"][f"2026-12-05 {title} -  Run Information.csv"] = {"format": "cycler_run_information",
                                                                        "run_datetime_iso": "2026-12-05T13:20:15"}
-    # one CFX file with a preamble (s1 plate1) for inspect
-    truth["files"]["s1/" + REG["s1"][0][0]] = {"format": "cfx_csv", "wells": len(REG["s1"][0][1]), "plate_wells": 96,
+    # one cycler file with a preamble (s1 plate1) for inspect
+    truth["files"]["s1/" + REG["s1"][0][0]] = {"format": "cycler_csv", "wells": len(REG["s1"][0][1]), "plate_wells": 96,
                                               "dyes": ["SYBR"], "cycles": CYCLES, "run_date_iso": "2026-11-03",
                                               "run_datetime_iso": "2026-11-03T09:14:02",
-                                              "software_version": "CFX Manager 3.1.1517.0823"}
+                                              "software_version": "Cycler Manager 3.1.1517.0823"}
     with open(os.path.join(d, "core_facility_booking.csv"), "w", encoding="utf-8", newline="") as f:
-        f.write("date,instrument,user,slot\n2026-12-04,LC480,hana,10:00-12:00\n2026-12-06,QS7,hana,09:30-11:30\n")
+        f.write("date,instrument,user,slot\n2026-12-04,BlockCycler,hana,10:00-12:00\n2026-12-06,Core384,hana,09:30-11:30\n")
     truth["files"]["core_facility_booking.csv"] = {"format": "unknown", "expect": "clear message, no traceback"}
     truth["definitions"] = {
-        "s8_v2": "s8_v2/ = the v1 QuantStudio/LC480 raw data unchanged, plus run metadata rows (Experiment Run End "
+        "s8_v2": "s8_v2/ = the v1 core-facility/block-cycler raw data unchanged, plus run metadata rows (Experiment Run End "
                  "Time as an Excel serial, software version), a Results sheet with the instrument CT (true_cq + 0.18 "
-                 "+ noise 0.03; 'Undetermined' for no-amp; text with decimal comma in the EU file), the LC480 Cp "
+                 "+ noise 0.03; 'Undetermined' for no-amp; text with decimal comma in the EU file), the block-cycler Cp "
                  "results export (2nd derivative max), four 96-well quadrant maps for the 384 plate, a regenerated "
                  "duplex (HEX 4x dimmer, 5 % FAM->HEX crosstalk, FAM-only control well B8, Run Information CSV) and "
                  "a non-qPCR CSV for inspect",
@@ -1916,7 +1916,7 @@ def write_bulk_melt(out, tag, n):
             der = deriv_of(comps, temps)
             rfu = 3000 - np.concatenate([[0], np.cumsum(0.5 * (der[1:] + der[:-1]) * np.diff(temps))])
             curves[w.well] = np.round(rfu - 8 * (temps - temps[0]) + rng.normal(0, 1.5, len(temps)), 2)
-        write_cfx_melt(os.path.join(d, fn.replace("Quantification Amplification Results", "Melt Curve RFU Results")),
+        write_cycler_melt(os.path.join(d, fn.replace("Quantification Amplification Results", "Melt Curve RFU Results")),
                        wells, temps, curves)
 
 

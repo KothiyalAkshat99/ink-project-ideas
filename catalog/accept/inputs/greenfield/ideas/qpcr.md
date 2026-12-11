@@ -76,7 +76,7 @@ be tracked); the s10 year of plates is generated into `data/s10/` and gitignored
 
 | Material | Source / licence | Size | Sessions / checks |
 |---|---|---|---|
-| lab-cycler amplification CSVs (old lab-cycler Manager with preamble, newer Maestro without) + plate maps, s1–s4 | generated (kinetic model, gen_qpcr.py, seed 7) | 400 KB | s1 Cq (spike, drift, early amplifier, no-amp, hook, A01 ids), s2 outliers/NTC/NRT, s3 ΔΔCq, s4 standard curves |
+| lab-cycler amplification CSVs (old lab-cycler Manager with preamble, newer Cycler Studio without) + plate maps, s1–s4 | generated (kinetic model, gen_qpcr.py, seed 7) | 400 KB | s1 Cq (spike, drift, early amplifier, no-amp, hook, A01 ids), s2 outliers/NTC/NRT, s3 ΔΔCq, s4 standard curves |
 | 30-plate drought study + study.txt, melt RFU exports for 6 plates | generated | 930 KB | s5 common threshold + IRC (plate 9 drift, plate 17 no IRC), s6 Tm, dimer vs noise bump, uneven temperature steps, s7 geNorm/Pfaffl |
 | xlsx-cycler-style xlsx ×3 (EU decimal comma, wrong `<dimension>`), core-facility text export, 384-well plate, FAM/HEX duplex | generated (own zip+XML xlsx writer) | 390 KB | s8 instruments, 384 layout, duplex |
 | Joris's design file (typos, duplicate id, `&`/`<` in a name) | generated | 1 KB | s9 input errors, s10 Markdown escaping |
@@ -535,7 +535,7 @@ xlsx-cycler files. Exports in `data/s8/`.
 - Duplex: two targets per well, keyed by (well, dye); the s2 replicate logic works per (sample, target).
 - The same IRC on two instruments → comparable after correction.
 - EU decimal comma in one xlsx-cycler export.
-- qs_old.xlsx declares `<dimension ref="A1"/>` (as the old software writes it): all 96 × 40 values are read; a
+- core_old.xlsx declares `<dimension ref="A1"/>` (as the old software writes it): all 96 × 40 values are read; a
   read-only openpyxl reader that trusts the dimension returns one cell and fails.
 - (new) Run metadata: instrument, software version and run date per run; the xlsx date (an Excel serial number), the
   lab-cycler `03.11.2026 09:14:02` and the core-facility date all come out as the exact ISO dates in truth.
@@ -550,7 +550,7 @@ Cq (present in the xlsx-cycler and core-facility exports) next to qpcr's Cq with
 0.01]; a FAM→HEX crosstalk correction from a single-dye control well [corrected HEX plateau in FAM-only wells within
 ±2 % of 0].
 
-**Fixtures:** data/s8/ (QS5_drought_d7_v1.xlsx, QS5_drought_d7_EU.xlsx, qs_old.xlsx, QS7_384_drought_d7.xlsx, LC480_core_2026-12-04.txt, duplex exports `2026-12-05 Joris duplex DREB2-ACT -  Quantification Amplification Results_FAM.csv` and `_HEX.csv`, duplex_map.csv); data/s8_v2/ (the same with run metadata, LC480_core_2026-12-04_results.txt, plate384_q1.csv … plate384_q4.csv, core_facility_booking.csv, the duplex Run Information.csv).
+**Fixtures:** data/s8/ (core96_drought_d7_v1.xlsx, core96_drought_d7_EU.xlsx, core_old.xlsx, core384_drought_d7.xlsx, blockcycler_core_2026-12-04.txt, duplex exports `2026-12-05 Joris duplex DREB2-ACT -  Quantification Amplification Results_FAM.csv` and `_HEX.csv`, duplex_map.csv); data/s8_v2/ (the same with run metadata, blockcycler_core_2026-12-04_results.txt, plate384_q1.csv … plate384_q4.csv, core_facility_booking.csv, the duplex Run Information.csv).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -657,8 +657,8 @@ reported slope and intercept within 0.01 px; linked from the Markdown report].
 
 ## Concerns
 - The generated export files reproduce real instrument export layouts, so some sample file names and header rows still
-  carry the instrument families' own strings (e.g. `Quantification Amplification Results_SYBR.csv`, `LC480_core_…txt`,
-  `QS5_…xlsx`); the story text uses generic names (lab cycler, xlsx cycler, core-facility cycler). No real person or lab.
+  carry the instrument families' own strings (e.g. `Quantification Amplification Results_SYBR.csv`, `blockcycler_core_…txt`,
+  `core96_…xlsx`); the story text uses generic names (lab cycler, xlsx cycler, core-facility cycler). No real person or lab.
 - Check values that live under export file names (which contain dots) are flattened into `truth/flat_checks.json` by
   `gen/flat_truth.py`, so the specs can address them.
 - s10 used to be a Jinja2 HTML MIQE page; it is now a Markdown report + SVG figures (same checklist content, same
