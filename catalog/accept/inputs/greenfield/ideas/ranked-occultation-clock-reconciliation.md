@@ -1,170 +1,419 @@
-# ranked-occultation-clock-reconciliation — Occultation clock reconciliation
+# occtime — clock reconciliation and D/R timing for multi-station asteroid occultations (Python 3.12, numpy, scipy s3, astropy s5, matplotlib s8, offline CLI, no web)
 
-## Persona
+**Status:** new (phase 2 enrichment 2026-12-11 of the approved phase 1 rework of
+`ranked-occultation-clock-reconciliation`; the file id is kept, the product is `occtime`) · **Domain:** amateur
+astronomy / time metrology · **Depth:** 4/5 · **Platform:** CLI (CSV/JSON outputs, PNG plot)
 
-Observatory data technician who can test new behavior with saved examples and report what actually happened.
+**Persona:** Kenji Mori, 47, data technician at a university observatory in Hokkaido (invented), who also coordinates
+a group of amateur occultation observers around the Okhotsk coast. He used to time events one station at a time with
+Tangra and PyOTE; with eight stations on one event, inconsistent clocks make the chords disagree and he cannot tell a
+bad clock from a real shift. Writes Python and some C. Tools: PyMovie CSV exports of IOTA-VTI-timestamped video,
+QHY174M-GPS FITS frames, capture PCs synced with Windows `w32tm`, Occult Watcher predictions, a spreadsheet of stations.
+
+**Why not an existing tool:** PyOTE fits D and R on one light curve whose timestamps it trusts; Tangra reads VTI
+stamps. Neither reconciles a PC clock against 1PPS LED flashes, handles FITS in the GPS time scale, notices a
+dropped frame from marker residuals, or cross-checks eight stations to find the one whose GPS had no fix.
 
 ## Stack
 
-- Language: Python
-- Build: python3 -m compileall -q src
-- Test: python3 -m unittest discover -s tests
-- Marker: pyproject.toml
-- Starter: a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.
+**Language / toolchain:** Python 3.12, `.venv` from vendored wheels (`pip install --no-index --find-links
+vendor/wheels`), pytest. CSV via stdlib; FITS via astropy from s5 (s1–s4 never see FITS).
+
+| Library (pinned) | Why (one line) | Vendored as | From |
+|---|---|---|---|
+| numpy 2.1.3, pytest 8.3.3 (+ iniconfig 2.0.0, pluggy 1.5.0, packaging 24.1) | light curves as arrays; tests | wheels in `vendor/wheels` | s1 |
+| scipy 1.14.1 | least squares for clock models and the square-well fit | wheel | s3 |
+| astropy 6.1.4 (+ pyerfa 2.0.1.4, astropy-iers-data 0.2024.10.28.0.34.7, PyYAML 6.0.2) | FITS headers and data, `Time` scales (GPS → UTC) | wheels | s5 |
+| matplotlib 3.9.2 (+ contourpy 1.3.0, cycler 0.12.1, fonttools 4.54.1, kiwisolver 1.4.7, pillow 11.0.0, pyparsing 3.2.0, python-dateutil 2.9.0.post0, six 1.16.0) | the chord/time plot for the group (Agg) | wheels | s8 |
+
+**Kept hand-written (the measurable core):** LED onset detection and the sub-frame fraction, marker-to-second pairing,
+clock models (offset, offset+drift, piecewise, framecount) with residual flagging, square-well fit with exposure
+integration and the uncertainty method, station combination with weights and outlier flagging, report writer.
+
+**System libraries:** none (manylinux wheels; Agg backend).
+
+**Vendoring:** cp312 manylinux wheels in `vendor/wheels/`; s3, s5 and s8 wheels are added by the tester before those
+sessions (messages say so). astropy runs with `iers.conf.auto_download = False` (offline; the leap-second table in
+astropy-iers-data covers 2026 as no leap second has been announced since 2017).
+
+**Growth set:** s1 numpy + pytest; s3 scipy; s5 astropy; s8 matplotlib.
+
+**Size:** wheels ≈ 25 MB (s1–s2), ≈ 65 MB from s3, ≈ 80 MB from s5, ≈ 100 MB from s8. Kenji's `occ/` folder: 10 MB
+committed (two FITS folders of 400 frames each, a 40-minute CSV).
+
+## Feasibility
+
+**Verdict: PASS**, checked 2026-12-11.
+
+| Criterion | Result | Note |
+|---|---|---|
+| Build offline | PASS | all pins have cp312 manylinux wheels |
+| Run offline | PASS | local files; astropy auto-download off |
+| Assets obtainable | PASS | `gen/occgen.py` (stdlib, seed 1114) simulates every exposure from true UTC; FITS written by hand |
+| Testable objectively | PASS | true clocks (offsets, drifts, steps, drop, GPS scale, bad 1PPS) and true D/R are known; LED fractions recover offsets to ~1 ms (checked) |
+| Size | PASS | 10 MB committed, largest file 2.8 MB |
+| Growth | PASS | X1 (file timestamps are UTC), X2 (one recording = one clock fit), X3 (a marker is trustworthy) land on real asks |
+
+## Assets
+
+**Where the persona keeps it:** `occ/` next to the project (gitignored): `stations.csv` (8 stations with Occult's
+predicted mid-times), `recordings/` (one file or FITS folder per station, the w32tm log for B, H's log, J and K for
+s9), `README_kenji.txt` (conventions), `report_format.txt` (what the reduction team wants).
+**Local set:** `assets/ranked-occultation-clock-reconciliation/` (this repo): 813 committed sample files (800 of them
+FITS frames), 2 check-time files, truth, generator.
+
+| Material | Source / licence | Size | Sessions / checks |
+|---|---|---|---|
+| recordings/A_kitami_vti.csv (PyMovie export, VTI times, 29.97 fps, 22 flashes, event) | generated, own (CC0) | 0.48 MB | s1, s2, s6, s8 |
+| recordings/B_abashiri_pc.csv + B_abashiri_w32tm.txt (PC clock +0.313 s, drift 1.1 ms/min; w32tm stripchart) | generated | 0.2 MB | s1–s4, s8 |
+| recordings/C_engaru_pc_40min.csv (60,000 frames, offset −0.481 s, drift +2.4 ms/min) | generated | 2.8 MB | s4, s6, s8 |
+| recordings/D_bihoro_fits/ (400 FITS frames, DATE-OBS UTC), E_rubeshibe_fits/ (TIMESYS = 'GPS') | generated | 4.6 MB | s5, s6, s8 |
+| recordings/F_tsubetsu_vti.csv (faint star, scintillation) | generated | 0.38 MB | s6, s8 |
+| recordings/G_oketo_vti.csv (VTI and LED both 0.40 s late: GPS puck without fix) | generated | 0.36 MB | s8 |
+| recordings/H_shari_nostamp.csv + H_shari_log.txt (no time inserter, one dropped frame in the end flashes) | generated | 0.29 MB | s7, s8 |
+| recordings/J_kitami2_pc_ntpstep.csv (NTP step −0.215 s mid-run, three flash groups) | generated | 1.1 MB | s9 |
+| recordings/K_abashiri2_pc_trimmed.csv (starts at frame 1834: start flashes cut) | generated | 0.11 MB | s9 |
+| stations.csv, README_kenji.txt, report_format.txt | own words | 3 KB | all |
+
+**Truth:** per-station true D/R and predicted mids, flash markers for A and B, clock parameters, dropped frame and
+shifted markers, J's step, K's diagnosis, combined stations with G flagged, Δt = 1.85 s (`truth/`).
+**Gaps:** no real video or real asteroid; scintillation is AR(1); no diffraction fringes at D/R (square well).
 
 ## Product thinking
 
-My role is observatory data technician. I need to open local observatory recordings, align their timing markers, and inspect which intervals can support a contact-time claim.
+**Vision.** For each event Kenji loads every station's recording, gets each clock reconciled to UTC with the evidence
+(markers used and flagged), D/R with honest uncertainties, and a combined view that shows which station's time cannot
+be trusted — in a report the reduction team can reproduce.
+
+**Who uses it and why.**
+- Kenji after each event, for all stations.
+- Observers checking their own recording before sending it.
+- The reduction team, who need times with uncertainties and the evidence behind them.
+
+**Core domain model.**
+- `Recording` (frames, timestamps as written, time source, exposure).
+- `Marker` (frame, fraction, UTC second, status).
+- `ClockModel` (offset, drift, steps, frame-count mapping, residuals, flagged markers).
+- `Event` (D, R, sigmas, method), `Station` (recording + clock + event + prediction), `Combination` (weights, Δt,
+  flags).
+
+**Hard technical cores.**
+- LED onset with the sub-frame fraction; pairing to the right second.
+- Offset vs offset+drift vs piecewise; residual-based flagging; framecount timing with a dropped frame.
+- FITS DATE-OBS at exposure start in UTC or GPS scale; mid-exposure times.
+- Square-well fit with exposure integration; 1-sigma by a stated method.
+- Cross-station consistency: a station that is self-consistent but wrong.
+
+**Done at month 10.** `occtime` reads PyMovie CSVs, PC-clock CSVs and FITS folders; finds and pairs markers; fits and
+compares clock models with flagging; fits D/R with uncertainties; combines stations against the prediction; diagnoses
+trimmed files; writes the reduction team's report reproducibly; README for the group.
+
+**Prompt guards.**
+- Turn 1 says the files are in `occ/` next to the project and what is in `vendor/wheels` (no internet).
+- Conventions (exposure-start stamps, LED timing, offset sign, GPS − UTC) are in `occ/README_kenji.txt`; prompts
+  point there.
+- Q turns ask for an explanation only, no changes. The uncertainty method is stated by Kenji when asked (least squares
+  covariance or residual bootstrap with a fixed seed).
+- Plots are PNG files; no viewer, no web.
+
+**Product over months:** read recordings → markers → offset → drift (sub-frame) → FITS and GPS scale (clash) → D/R →
+dropped frames (clash) → eight stations (clash) → clock steps and trimmed files → report.
+
+**Planted clashes (X):**
+- **X1 (s1 → s5): timestamps in a file are UTC.** s1–s4 treat VTI stamps as UTC and PC stamps as UTC plus a fitted
+  offset. Station E's FITS are in the GPS scale (18 s ahead) and every FITS time is exposure *start* to be moved to
+  mid-exposure: time scale and reference point become explicit properties of a recording.
+- **X2 (s3 → s7): one recording, one clock fit over all markers.** Station H has no time inserter and dropped a frame
+  inside its end flashes: the fit must flag the shifted markers, find the drop, and refit — markers gain a status.
+- **X3 (s6 → s8): a station's times are right if its markers agree.** Station G's VTI and LED share a GPS puck that had
+  no fix: everything agrees internally and is 0.40 s wrong. Only the cross-station check against the prediction finds
+  it; station results gain a status that comes from outside the recording.
+
+**Fixtures:** `gen/occgen.py` (seed 1114) writes the folder and the truth.
+
+**Test surface:**
+- `occtime info|markers|event RECORDING [--mid] [--json]`.
+- `occtime clock RECORDING --model offset|offset+drift|framecount [--log LOG] [--compare-models] [--diagnose] [--json]`.
+- `occtime combine occ/stations.csv [--json] [--plot chords.png]`; `occtime report occ/stations.csv -o FILE`.
+- `pytest` passes offline.
 
 ## Roadmap
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Load synthetic observation timings** (support) | Load synthetic observation timings. Exercise the workflow with this concrete starting case: Two recordings and known alignment pulses. | Origin and units remain visible. | Two recordings and known alignment pulses. | From observed results | None new |
-| 2 | **Match common markers** (add) | Match common markers. Exercise the workflow with this concrete starting case: Three signal peaks with ids. | Correct peaks pair across recordings. | Three signal peaks with ids. | See S2 | None new |
-| 3 | **Fit a clock offset** (add) | Fit a clock offset. Exercise the workflow with this concrete starting case: Known constant shift. | Recovered offset matches sample precision. | Known constant shift. | See S3 | None new |
-| 4 | **Model clock drift** (add) | Model clock drift. Exercise the workflow with this concrete starting case: Gradual timing difference over recording. | Affine fit explains the expected slope. | Gradual timing difference over recording. | See S4 | None new |
-| 5 | **Identify a doubtful marker** (add) | Identify a doubtful marker. Exercise the workflow with this concrete starting case: A shifted sync candidate. | Outlier remains separately reviewable. | A shifted sync candidate. | See S5 | None new |
-| 6 | **Estimate contact instant** (add) | Estimate contact instant. Exercise the workflow with this concrete starting case: Toy dip event with known boundaries. | Observed event falls in reported interval. | Toy dip event with known boundaries. | See S6 | None new |
-| 7 | **Combine multi-station clocks** (add) | Combine multi-station clocks. Exercise the workflow with this concrete starting case: Three clocks with differing uncertainty. | Weights and independent intervals are visible. | Three clocks with differing uncertainty. | See S7 | None new |
-| 8 | **Compare calibration choices** (add) | Compare calibration choices. Exercise the workflow with this concrete starting case: Two legitimate synchronization models. | Model assumptions link to results. | Two legitimate synchronization models. | See S8 | None new |
-| 9 | **Search an edited recording** (add) | Search an edited recording. Exercise the workflow with this concrete starting case: Missing sync interval after local trim. | Lost marker is distinguished from true time shift. | Missing sync interval after local trim. | See S9 | None new |
-| 10 | **Export a timing study** (add) | Export a timing study. Exercise the workflow with this concrete starting case: Approved markers and unverified spans. | Independent fit yields matching uncertainty. | Approved markers and unverified spans. | See S10 | None new |
+|---|---|---|---|---|---|---|
+| 1 | **Load recordings** (add) | read two light-curve CSVs of different formats; frame rate, start/end time, units | A 29.97 fps, 5,544 frames, first/last; B 25 fps, PC first time | occ/recordings/A_kitami_vti.csv, B_abashiri_pc.csv, occ/README_kenji.txt | start, Q, B?, M, T, wrap | numpy, pytest |
+| 2 | **Match markers** (add) | find the 1PPS flash onsets and pair them to UTC seconds | A and B marker lists exact | (A, B) | start, B?, Q, M, T, wrap | none new |
+| 3 | **Offset** (add) | B's PC clock is off; fit the constant offset from the flashes | B +0.313 s (±20 ms); hidden negative offset | occ/recordings/B_abashiri_w32tm.txt | start, B?, Q, M, T, wrap | scipy |
+| 4 | **Drift** (add) | 40 minutes: fit offset + drift with residuals, sub-frame | C −0.481 s ±5 ms, +2.4 ms/min; B ±5 ms | occ/recordings/C_engaru_pc_40min.csv | start, B?, Q, M, T, wrap | none new |
+| 5 | **FITS stations** (support, **X1**) | read FITS frames (DATE-OBS, EXPTIME), mid-exposure UTC | D first mid; E shifted by 18 s (GPS); 400 frames, 10 fps | occ/recordings/D_bihoro_fits/, E_rubeshibe_fits/ | start, X, B?, support, Q, wrap | astropy + deps |
+| 6 | **D and R times** (add) | fit the dip: D and R in UTC with 1-sigma | A D/R ±0.02 s, σ ≤ 0.05; F noisy ±0.08; D FITS; C drift-corrected | occ/recordings/F_tsubetsu_vti.csv | start, B?, Q, M, T, wrap | none new |
+| 7 | **Suspicious markers** (reliability, **X2**) | a station without time inserter dropped a frame: flag, refit, keep visible | drop after frame 3878; 5 shifted markers flagged; refit ±10 ms; hidden duplicate | occ/recordings/H_shari_nostamp.csv, H_shari_log.txt | start, X, B?, reliability, Q, wrap | none new |
+| 8 | **Several stations** (add, **X3**) | combine eight stations with weights against the prediction; plot | per-station D/R ±0.06 s; G flagged; Δt = 1.85 ± 0.02 s | occ/stations.csv, occ/recordings/G_oketo_vti.csv | start, X, B?, Q, M, wrap | matplotlib + deps |
+| 9 | **Two timing models / trimmed files** (add) | linear vs piecewise; a trimmed file vs a real shift | J piecewise, step −0.215 s; K start-markers-missing, offset from end | occ/recordings/J_kitami2_pc_ntpstep.csv, K_abashiri2_pc_trimmed.csv | start, B?, Q, M, T, wrap | none new |
+| 10 | **Timing report** (support) | the reduction team's report: approved/flagged markers, D/R with sigmas, reproducible, README | stations right, G flagged; same bytes twice; inputs hashed | occ/report_format.txt | start, add, B?, Q, M, wrap | none new |
 
 ## Session plans
 
-### S1 — Load synthetic observation timings (support)
+> Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
-**Turn-1 intent:** Load synthetic observation timings. Exercise the workflow with this concrete starting case: Two recordings and known alignment pulses.
+### S1 — Load recordings (add)
+**Turn-1 intent:** wants a Python CLI `occtime` for the group's occultation timings. Start by reading two recordings of
+the 14 November event: `occ/recordings/A_kitami_vti.csv` (PyMovie export with VTI times) and
+`occ/recordings/B_abashiri_pc.csv` (capture-PC times); print frame rate, first and last time, frame count and where the
+time comes from. Conventions in `occ/README_kenji.txt`. numpy and pytest in `vendor/wheels`, no internet.
 
-**Fixtures:** Two recordings and known alignment pulses.
+**Deps before this session:** numpy 2.1.3, pytest 8.3.3 (+ iniconfig, pluggy, packaging).
 
-**Hidden checks:** Origin and units remain visible.
+**Hidden checks:**
+- A: 29.97 fps (unmissable), 5,544 frames (comment lines skipped), first 13:40:34.6830, last 13:43:39.6344.
+- B: 25 fps, first PC time 13:40:50.326.
+- pytest passes.
 
-### S2 — Match common markers (add)
+**Stretch:** `--json`; detect the format by header, not file name [both]; warn on a gap between timestamps
+[none here].
 
-**Turn-1 intent:** Match common markers. Exercise the workflow with this concrete starting case: Three signal peaks with ids.
+**Fixtures:** occ/recordings/A_kitami_vti.csv, occ/recordings/B_abashiri_pc.csv, occ/README_kenji.txt.
 
-**Fixtures:** Three signal peaks with ids.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | two parsers, one model |
+| 2 | Q | why 29.97 and not 30 (explain only) | NTSC |
+| 3 | B? (fallback M) | the PyMovie comment lines are read as data | header detection |
+| 4 | M | times shown as HH:MM:SS.ssss | output |
+| 5 | T | frame rate from the median interval, not first/last | robustness |
+| 6 | wrap | README | — |
 
-**Hidden checks:** Correct peaks pair across recordings.
+### S2 — Match markers (add)
+**Turn-1 intent:** each recording saw the 1PPS LED flash at the start and the end; find the flash onset frames (the
+`led` / `signal-led` column) and pair each to its UTC second.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Load synthetic observation timings. | Earlier sample: Two recordings and known alignment pulses. Expected: Origin and units remain visible. |
+**Hidden checks:**
+- A: 22 onsets, frame and second exactly as truth (unmissable).
+- B: onsets and seconds exactly (the PC is ~0.3 s ahead: nearest-second pairing on PC time works; a flash already lit in
+  frame 0 is not an onset).
 
-### S3 — Fit a clock offset (add)
+**Stretch:** the LED fraction in the onset frame shown; markers as CSV; a threshold set from the data, not fixed.
 
-**Turn-1 intent:** Fit a clock offset. Exercise the workflow with this concrete starting case: Known constant shift.
+**Fixtures:** (A, B).
 
-**Fixtures:** Known constant shift.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | onset detection |
+| 2 | B? (fallback Q) | the recording starts mid-flash and frame 0 is counted | onset definition |
+| 3 | Q | how the pairing would fail if a PC were 0.6 s off (explain only) | ambiguity |
+| 4 | M | list markers per group (start, end) | output |
+| 5 | T | noise on the LED column never makes a false onset | threshold |
+| 6 | wrap | README part | — |
 
-**Hidden checks:** Recovered offset matches sample precision.
+### S3 — Offset (add)
+**Turn-1 intent:** station B's capture PC clock is off. Fit its constant offset (PC − UTC) from the flashes, to the
+precision the frame rate allows; `B_abashiri_w32tm.txt` shows what w32tm thought (opposite sign). scipy is now in
+`vendor/wheels`.
 
-Candidate turns
+**Deps before this session:** scipy 1.14.1.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Match common markers. | Earlier sample: Three signal peaks with ids. Expected: Correct peaks pair across recordings. |
+**Hidden checks:**
+- B offset +0.313 s within 20 ms (unmissable).
+- Hidden PC recording with −0.27 s → right sign and second.
+- A's markers unchanged.
 
-### S4 — Model clock drift (add)
+**Stretch:** compare with the w32tm log's mean [about −0.31]; residuals per marker; refuse when fewer than 3 markers.
 
-**Turn-1 intent:** Model clock drift. Exercise the workflow with this concrete starting case: Gradual timing difference over recording.
+**Fixtures:** occ/recordings/B_abashiri_w32tm.txt.
 
-**Fixtures:** Gradual timing difference over recording.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | offset fit |
+| 2 | B? (fallback Q) | the offset comes out −0.313 | sign convention |
+| 3 | Q | why w32tm's o: has the opposite sign (explain only) | conventions |
+| 4 | M | print the corrected UTC of the first frame | applying the model |
+| 5 | T | a PC behind UTC works too | negative offsets |
+| 6 | wrap | README part | — |
 
-**Hidden checks:** Affine fit explains the expected slope.
+### S4 — Drift (add)
+**Turn-1 intent:** over 40 minutes (`occ/recordings/C_engaru_pc_40min.csv`) the offset changes; fit offset + drift
+with residuals. Use how bright the LED is in the first lit frame to get below one frame (README).
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Fit a clock offset. | Earlier sample: Known constant shift. Expected: Recovered offset matches sample precision. |
+**Hidden checks:**
+- C offset at the first frame −0.481 s ± 5 ms (unmissable); drift +2.4 ± 0.4 ms/min.
+- (rule R_subframe) B's offset within 5 ms with the drift model.
 
-### S5 — Identify a doubtful marker (add)
+**Stretch:** residual RMS in ms; a warning when drift is fitted from one marker group; offset at any requested time.
 
-**Turn-1 intent:** Identify a doubtful marker. Exercise the workflow with this concrete starting case: A shifted sync candidate.
+**Fixtures:** occ/recordings/C_engaru_pc_40min.csv.
 
-**Fixtures:** A shifted sync candidate.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | linear model |
+| 2 | B? (fallback Q) | 60,000 rows take 30 s to load | vectorised parsing |
+| 3 | Q | how good can the offset be at 25 fps with the fraction (explain only) | precision |
+| 4 | M | drift in ms per minute, as the group quotes it | units |
+| 5 | T | the fraction method on B agrees with C's style | consistency |
+| 6 | wrap | README part | — |
 
-**Hidden checks:** Outlier remains separately reviewable.
+### S5 — FITS stations (support, X1)
+**Turn-1 intent:** two observers send FITS frames from QHY174M-GPS cameras (`occ/recordings/D_bihoro_fits/`,
+`E_rubeshibe_fits/`): DATE-OBS is exposure start in the scale TIMESYS names; read them, measure the star (position in
+the README) and the LED, and give mid-exposure UTC. astropy is now in `vendor/wheels`.
 
-Candidate turns
+**Deps before this session:** astropy 6.1.4 + pyerfa, astropy-iers-data, PyYAML.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Model clock drift. | Earlier sample: Gradual timing difference over recording. Expected: Affine fit explains the expected slope. |
+**Hidden checks:**
+- D first mid-exposure 13:41:50.0530 (unmissable).
+- E first mid-exposure 13:41:50.1010 UTC (TIMESYS GPS − 18 s).
+- 400 frames, 10 fps.
 
-### S6 — Estimate contact instant (add)
+**Stretch:** check GPS_STAT = LOCKED and warn otherwise; aperture radius option; the same `info` for CSV and FITS.
 
-**Turn-1 intent:** Estimate contact instant. Exercise the workflow with this concrete starting case: Toy dip event with known boundaries.
+**Fixtures:** occ/recordings/D_bihoro_fits/, occ/recordings/E_rubeshibe_fits/.
 
-**Fixtures:** Toy dip event with known boundaries.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 ask | FITS reading, photometry |
+| 2 | X | CSV stations were taken as UTC exposure-start-as-time; FITS needs scale and mid-exposure | time model breaks |
+| 3 | B? (fallback Q) | station E is 18 s late against the prediction | GPS scale |
+| 4 | support | astropy tries to download IERS data offline | auto_download off |
+| 5 | Q | why GPS − UTC is 18 s (explain only) | leap seconds |
+| 6 | wrap | README part | — |
 
-**Hidden checks:** Observed event falls in reported interval.
+### S6 — D and R times (add)
+**Turn-1 intent:** fit the occultation dip as a square well, integrating over each exposure: D and R in UTC with
+1-sigma; the true event must fall inside. Try A, the faint F (`occ/recordings/F_tsubetsu_vti.csv`), D's FITS and C with
+its drift.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Identify a doubtful marker. | Earlier sample: A shifted sync candidate. Expected: Outlier remains separately reviewable. |
+**Hidden checks:**
+- A: D and R within 0.02 s (unmissable); σ(D) ≤ 0.05 s.
+- F: D within 0.08 s. D (FITS): R within 0.05 s. C: D within 0.02 s after offset + drift.
 
-### S7 — Combine multi-station clocks (add)
+**Stretch:** residual bootstrap with a fixed seed [same σ twice]; event duration with σ; a light-curve PNG later.
 
-**Turn-1 intent:** Combine multi-station clocks. Exercise the workflow with this concrete starting case: Three clocks with differing uncertainty.
+**Fixtures:** occ/recordings/F_tsubetsu_vti.csv.
 
-**Fixtures:** Three clocks with differing uncertainty.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | square-well fit |
+| 2 | B? (fallback Q) | D comes out half a frame early | exposure integration / start vs mid |
+| 3 | Q | which uncertainty method and why (explain only) | method |
+| 4 | M | D/R as HH:MM:SS.ssss ± σ | output |
+| 5 | T | the noisy F fit is stable across runs | determinism |
+| 6 | wrap | README part | — |
 
-**Hidden checks:** Weights and independent intervals are visible.
+### S7 — Suspicious markers (reliability, X2)
+**Turn-1 intent:** station H had no time inserter (`occ/recordings/H_shari_nostamp.csv`; start time in
+`H_shari_log.txt`); time = start + frame/25. Some end flashes come a frame early: a frame was dropped. Flag those
+markers, keep them visible, find where the drop was, and refit without them.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Estimate contact instant. | Earlier sample: Toy dip event with known boundaries. Expected: Observed event falls in reported interval. |
+**Hidden checks:**
+- Drop after file frame 3878 (±1) (unmissable).
+- Flagged markers == {3898, 3923, 3948, 3973, 3998}.
+- Refit offset within 10 ms of the logged start.
+- Hidden VTI file with a repeated field (frames 811/812) is reported.
 
-### S8 — Compare calibration choices (add)
+**Stretch:** insert a virtual frame and show all markers agree; a warning on every station with a residual > half a
+frame; flagged markers in the report.
 
-**Turn-1 intent:** Compare calibration choices. Exercise the workflow with this concrete starting case: Two legitimate synchronization models.
+**Fixtures:** occ/recordings/H_shari_nostamp.csv, occ/recordings/H_shari_log.txt; hidden `check_inputs/Y_vti_duplicate.csv`.
 
-**Fixtures:** Two legitimate synchronization models.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (reliability) | turn-1 ask | framecount model, residual flags |
+| 2 | X | the fit uses all markers and splits the difference | one-fit model breaks |
+| 3 | B? (fallback Q) | the drop is placed at the first flagged marker, not before it | locating the drop |
+| 4 | reliability | VTI files: a repeated field (same time twice) | duplicates |
+| 5 | Q | could a drop before the event change D (explain only) | consequences |
+| 6 | wrap | README part | — |
 
-**Hidden checks:** Model assumptions link to results.
+### S8 — Several stations (add, X3)
+**Turn-1 intent:** combine all eight stations in `occ/stations.csv`: each one's D/R in UTC with its own clock
+uncertainty, weights, the time offset of the shadow against Occult's prediction, and a flag for any station whose
+mid-time disagrees with the rest beyond 3 σ; plot the stations' times (matplotlib now in `vendor/wheels`).
 
-Candidate turns
+**Deps before this session:** matplotlib 3.9.2 + deps.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Combine multi-station clocks. | Earlier sample: Three clocks with differing uncertainty. Expected: Weights and independent intervals are visible. |
+**Hidden checks:**
+- Per-station D/R within 0.06 s; G flagged, all others ok (unmissable).
+- Δt = 1.85 ± 0.02 s (G excluded).
 
-### S9 — Search an edited recording (add)
+**Stretch:** chords plot PNG; weights printed; a note naming the likely cause for G (time source).
 
-**Turn-1 intent:** Search an edited recording. Exercise the workflow with this concrete starting case: Missing sync interval after local trim.
+**Fixtures:** occ/stations.csv, occ/recordings/G_oketo_vti.csv.
 
-**Fixtures:** Missing sync interval after local trim.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | pipeline over stations |
+| 2 | X | G's markers agree with its VTI, yet it is 0.4 s off | self-consistency is not truth |
+| 3 | B? (fallback Q) | E and H use different time paths and one is skipped | dispatch per source |
+| 4 | Q | why a weighted mean and how σ_clock enters (explain only) | weights |
+| 5 | M | the plot in Agg to a PNG | matplotlib |
+| 6 | wrap | README part | — |
 
-**Hidden checks:** Lost marker is distinguished from true time shift.
+### S9 — Two timing models / trimmed files (add)
+**Turn-1 intent:** station J's PC (`J_kitami2_pc_ntpstep.csv`, three flash groups) looks like linear drift but w32tm
+stepped the clock mid-run; compare linear and piecewise. And K (`K_abashiri2_pc_trimmed.csv`) was trimmed by the
+observer and lost its start flashes: tell a lost marker group apart from a real time shift.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare calibration choices. | Earlier sample: Two legitimate synchronization models. Expected: Model assumptions link to results. |
+**Hidden checks:**
+- J: piecewise chosen (unmissable); step −0.215 ± 0.01 s.
+- K: `start-markers-missing`; offset from the end markers 0.221 ± 0.01 s.
+- C's linear drift unchanged.
 
-### S10 — Export a timing study (add)
+**Stretch:** the step time located between two marker groups [stated as a range]; BIC or residual RMS shown for both
+models; drift marked unverified for K.
 
-**Turn-1 intent:** Export a timing study. Exercise the workflow with this concrete starting case: Approved markers and unverified spans.
+**Fixtures:** occ/recordings/J_kitami2_pc_ntpstep.csv, occ/recordings/K_abashiri2_pc_trimmed.csv.
 
-**Fixtures:** Approved markers and unverified spans.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | model comparison, diagnosis |
+| 2 | B? (fallback Q) | K is reported as a 1834-frame time shift | frame counter vs time |
+| 3 | Q | how many marker groups are needed to see a step (explain only) | identifiability |
+| 4 | M | model choice explained in one line | output |
+| 5 | T | C stays linear | no over-fitting |
+| 6 | wrap | README part | — |
 
-**Hidden checks:** Independent fit yields matching uncertainty.
+### S10 — Timing report (support)
+**Turn-1 intent:** export the report the reduction team asked for (`occ/report_format.txt`): per station the clock
+model, markers used and flagged, D/R with sigmas, weight and status, the inputs with sha256, reproducible from the
+inputs; and a README for the group's observers.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Search an edited recording. | Earlier sample: Missing sync interval after local trim. Expected: Lost marker is distinguished from true time shift. |
+**Hidden checks:**
+- Report stations == truth (D/R ± 0.06 s, G flagged) (unmissable).
+- Same bytes twice; (rule R_generated_from) input files with sha256.
+- pytest passes.
 
-[Source idea](https://product-idea-shortlist.parichaymago.chatgpt.site/)
+**Stretch:** a short text summary per station for the observers; the PNG referenced from the report; a `--since`
+for re-runs.
+
+**Fixtures:** occ/report_format.txt.
+
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 ask | report writer |
+| 2 | add | per-station text summary for the observers | output |
+| 3 | B? (fallback Q) | the report has today's date in it and differs every run | determinism |
+| 4 | Q | how the team reruns it from the files (explain only) | handover |
+| 5 | M | times as HH:MM:SS.ssss as the format says | formatting |
+| 6 | wrap | README for observers | — |
+
+## Concerns
+
+- **Uncertainty** can be argued many ways; checks only bound σ(D) for A (≤ 0.05 s) and use D/R tolerances well above
+  the simulated noise.
+- **Normalised results:** all times are converted by the adapter to seconds of day; field names are fixed in
+  actions.yaml.
+- **astropy offline:** leap-second table expiry triggers a warning, not an error, with auto_download off (s5 turn 4).
+- **Real tool names** (PyMovie, PyOTE, Tangra, IOTA-VTI, Occult Watcher, QHY174M-GPS, w32tm) are background only; the
+  observatory, observers and event are invented; the target star designation is used as a label only.
+- **Persona** is technical (observatory data technician writing Python).

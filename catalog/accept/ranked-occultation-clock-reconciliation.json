@@ -2,150 +2,102 @@
   "version": 1,
   "id": "ranked-occultation-clock-reconciliation",
   "collection": "shortlist",
-  "title": "Occultation clock reconciliation",
+  "title": "occtime: occultation clock reconciliation and D/R timing",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is observatory data technician. I need to open local observatory recordings, align their timing markers, and inspect which intervals can support a contact-time claim.",
-  "persona": "Observatory data technician who can test new behavior with saved examples and report what actually happened.",
+  "about": "Eight stations recorded the same asteroid occultation with VTI video, PC clocks and GPS FITS cameras, and their clocks disagree. I am writing a Python tool that reconciles each recording's clock to UTC from 1PPS LED flashes, fits disappearance and reappearance times with uncertainties, finds the station whose time cannot be trusted, and writes the report for the reduction team.",
+  "persona": "Observatory data technician who coordinates amateur asteroid-occultation observers and writes Python",
   "stack": {
     "language": "Python",
     "marker": "pyproject.toml",
     "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "test": "python3 -m pytest -q",
+    "starter": "Start with a Python package with a command-line entry point that prints the project name, and a pytest smoke test.",
+    "dependencies": {
+      "1": [
+        "numpy==2.1.3",
+        "pytest==8.3.3"
+      ],
+      "3": [
+        "scipy==1.14.1"
+      ],
+      "5": [
+        "astropy==6.1.4"
+      ],
+      "8": [
+        "matplotlib==3.9.2"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load synthetic observation timings",
+      "theme": "Load recordings",
+      "kind": "add",
+      "intent": "Read two light-curve CSVs in different formats and print frame rate, first and last time, frame count and time source.",
+      "fixtures": "occ/recordings/A_kitami_vti.csv; occ/recordings/B_abashiri_pc.csv; occ/README_kenji.txt",
+      "check": "Frame rates, frame counts and first/last times exact for both files."
+    },
+    {
+      "theme": "Match markers",
+      "kind": "add",
+      "intent": "Find the 1PPS LED flash onsets and pair each with its UTC second.",
+      "fixtures": "none new",
+      "check": "Every flash onset in both recordings found and paired exactly."
+    },
+    {
+      "theme": "Offset",
+      "kind": "add",
+      "intent": "Fit the constant offset of station B's PC clock from the flashes.",
+      "fixtures": "occ/recordings/B_abashiri_w32tm.txt",
+      "check": "B's offset within 20 ms; a hidden PC clock that is behind gets the right sign."
+    },
+    {
+      "theme": "Drift",
+      "kind": "add",
+      "intent": "Fit offset plus drift over a 40-minute recording with residuals, using the LED brightness for sub-frame precision.",
+      "fixtures": "occ/recordings/C_engaru_pc_40min.csv",
+      "check": "Offset within 5 ms and drift within 0.4 ms/min; B's offset within 5 ms."
+    },
+    {
+      "theme": "FITS stations",
       "kind": "support",
-      "intent": "Load synthetic observation timings. Exercise the workflow with this concrete starting case: Two recordings and known alignment pulses.",
-      "fixtures": "Two recordings and known alignment pulses.",
-      "check": "Origin and units remain visible."
+      "intent": "Read FITS frames with DATE-OBS and EXPTIME in the header's time scale and give mid-exposure UTC.",
+      "fixtures": "occ/recordings/D_bihoro_fits/; occ/recordings/E_rubeshibe_fits/",
+      "check": "Mid-exposure UTC right for both, including the GPS-scale station shifted by 18 s."
     },
     {
-      "theme": "Match common markers",
+      "theme": "D and R times",
       "kind": "add",
-      "intent": "Match common markers. Exercise the workflow with this concrete starting case: Three signal peaks with ids.",
-      "fixtures": "Three signal peaks with ids.",
-      "check": "Correct peaks pair across recordings.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load synthetic observation timings.",
-          "check": "Earlier sample: Two recordings and known alignment pulses. Expected: Origin and units remain visible."
-        }
-      ]
+      "intent": "Fit the occultation as a square well over each exposure and give D and R in UTC with 1-sigma.",
+      "fixtures": "occ/recordings/F_tsubetsu_vti.csv",
+      "check": "D and R within 0.02 s on the bright station, 0.08 s on the faint one; sigmas sensible."
     },
     {
-      "theme": "Fit a clock offset",
-      "kind": "add",
-      "intent": "Fit a clock offset. Exercise the workflow with this concrete starting case: Known constant shift.",
-      "fixtures": "Known constant shift.",
-      "check": "Recovered offset matches sample precision.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Match common markers.",
-          "check": "Earlier sample: Three signal peaks with ids. Expected: Correct peaks pair across recordings."
-        }
-      ]
+      "theme": "Suspicious markers",
+      "kind": "reliability",
+      "intent": "A station without time inserter dropped a frame; flag the shifted markers, find the drop, refit without them.",
+      "fixtures": "occ/recordings/H_shari_nostamp.csv; occ/recordings/H_shari_log.txt",
+      "check": "The drop is found, exactly the five shifted markers are flagged, the refit matches the log; a repeated frame elsewhere is reported."
     },
     {
-      "theme": "Model clock drift",
+      "theme": "Several stations",
       "kind": "add",
-      "intent": "Model clock drift. Exercise the workflow with this concrete starting case: Gradual timing difference over recording.",
-      "fixtures": "Gradual timing difference over recording.",
-      "check": "Affine fit explains the expected slope.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Fit a clock offset.",
-          "check": "Earlier sample: Known constant shift. Expected: Recovered offset matches sample precision."
-        }
-      ]
+      "intent": "Combine eight stations with weights against the prediction and flag a station that disagrees; plot the times.",
+      "fixtures": "occ/stations.csv; occ/recordings/G_oketo_vti.csv",
+      "check": "Every station's D/R within 0.06 s; only the station with the unlocked GPS is flagged; shadow offset 1.85 s."
     },
     {
-      "theme": "Identify a doubtful marker",
+      "theme": "Two timing models / trimmed files",
       "kind": "add",
-      "intent": "Identify a doubtful marker. Exercise the workflow with this concrete starting case: A shifted sync candidate.",
-      "fixtures": "A shifted sync candidate.",
-      "check": "Outlier remains separately reviewable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Model clock drift.",
-          "check": "Earlier sample: Gradual timing difference over recording. Expected: Affine fit explains the expected slope."
-        }
-      ]
+      "intent": "Compare linear and piecewise clock models where NTP stepped the clock, and tell a trimmed file from a real time shift.",
+      "fixtures": "occ/recordings/J_kitami2_pc_ntpstep.csv; occ/recordings/K_abashiri2_pc_trimmed.csv",
+      "check": "Piecewise chosen with the right step; the trimmed file diagnosed as missing start markers with the right offset."
     },
     {
-      "theme": "Estimate contact instant",
-      "kind": "add",
-      "intent": "Estimate contact instant. Exercise the workflow with this concrete starting case: Toy dip event with known boundaries.",
-      "fixtures": "Toy dip event with known boundaries.",
-      "check": "Observed event falls in reported interval.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Identify a doubtful marker.",
-          "check": "Earlier sample: A shifted sync candidate. Expected: Outlier remains separately reviewable."
-        }
-      ]
-    },
-    {
-      "theme": "Combine multi-station clocks",
-      "kind": "add",
-      "intent": "Combine multi-station clocks. Exercise the workflow with this concrete starting case: Three clocks with differing uncertainty.",
-      "fixtures": "Three clocks with differing uncertainty.",
-      "check": "Weights and independent intervals are visible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Estimate contact instant.",
-          "check": "Earlier sample: Toy dip event with known boundaries. Expected: Observed event falls in reported interval."
-        }
-      ]
-    },
-    {
-      "theme": "Compare calibration choices",
-      "kind": "add",
-      "intent": "Compare calibration choices. Exercise the workflow with this concrete starting case: Two legitimate synchronization models.",
-      "fixtures": "Two legitimate synchronization models.",
-      "check": "Model assumptions link to results.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Combine multi-station clocks.",
-          "check": "Earlier sample: Three clocks with differing uncertainty. Expected: Weights and independent intervals are visible."
-        }
-      ]
-    },
-    {
-      "theme": "Search an edited recording",
-      "kind": "add",
-      "intent": "Search an edited recording. Exercise the workflow with this concrete starting case: Missing sync interval after local trim.",
-      "fixtures": "Missing sync interval after local trim.",
-      "check": "Lost marker is distinguished from true time shift.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare calibration choices.",
-          "check": "Earlier sample: Two legitimate synchronization models. Expected: Model assumptions link to results."
-        }
-      ]
-    },
-    {
-      "theme": "Export a timing study",
-      "kind": "add",
-      "intent": "Export a timing study. Exercise the workflow with this concrete starting case: Approved markers and unverified spans.",
-      "fixtures": "Approved markers and unverified spans.",
-      "check": "Independent fit yields matching uncertainty.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Search an edited recording.",
-          "check": "Earlier sample: Missing sync interval after local trim. Expected: Lost marker is distinguished from true time shift."
-        }
-      ]
+      "theme": "Timing report",
+      "kind": "support",
+      "intent": "Write the reduction team's timing report (markers, D/R with sigmas, status, hashed inputs) reproducibly, and a README for observers.",
+      "fixtures": "occ/report_format.txt",
+      "check": "Report stations match with the bad station flagged; identical bytes twice; inputs hashed."
     }
   ]
 }

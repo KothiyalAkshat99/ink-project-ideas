@@ -1,0 +1,127 @@
+# One-page card for ranked-occultation-clock-reconciliation (product: occtime), shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths relative to catalog/accept/inputs/greenfield/.
+# Idea: ideas/ranked-occultation-clock-reconciliation.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: occtime-i1
+idea: ranked-occultation-clock-reconciliation
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: occtime-i1
+ses_prefix: gfot
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]   # Python card: turn 1 carries the core ask plus stretch items when the model is fast
+about: 'occtime: a Python CLI that reconciles the clocks of asteroid-occultation recordings (VTI-stamped PyMovie CSVs,
+  capture-PC CSVs, QHY GPS FITS) against 1PPS LED markers with sub-frame precision, fits offset/drift/steps and flags
+  shifted markers, fits D and R with uncertainties, combines eight stations against the prediction to find a bad
+  clock, and writes a reproducible timing report. Offline, no web.'
+stack:
+  language: Python 3.12, .venv from vendored wheels, pytest
+  deps_by_session:
+    s1: [numpy==2.1.3, pytest==8.3.3]
+    s3: [scipy==1.14.1]
+    s5: [astropy==6.1.4]
+    s8: [matplotlib==3.9.2]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: an observatory data
+    technician who coordinates amateur occultation observers and writes Python'
+roadmap:
+- n: 1
+  theme: Load recordings
+  kind: add
+  turn1_intent: Read two light-curve CSVs in different formats and print frame rate, first and last time, frame count and
+    time source.
+  fixtures: [occ/recordings/A_kitami_vti.csv, occ/recordings/B_abashiri_pc.csv, occ/README_kenji.txt]
+  hidden_checks: Frame rates, frame counts and first/last times exact for both files.
+- n: 2
+  theme: Match markers
+  kind: add
+  turn1_intent: Find the 1PPS LED flash onsets and pair each with its UTC second.
+  fixtures: []
+  hidden_checks: Every flash onset in both recordings found and paired exactly.
+- n: 3
+  theme: Offset
+  kind: add
+  turn1_intent: Fit the constant offset of station B's PC clock from the flashes.
+  fixtures: [occ/recordings/B_abashiri_w32tm.txt]
+  hidden_checks: B's offset within 20 ms; a hidden PC clock that is behind gets the right sign.
+- n: 4
+  theme: Drift
+  kind: add
+  turn1_intent: Fit offset plus drift over a 40-minute recording with residuals, using the LED brightness for sub-frame
+    precision.
+  fixtures: [occ/recordings/C_engaru_pc_40min.csv]
+  hidden_checks: Offset within 5 ms and drift within 0.4 ms/min; B's offset within 5 ms.
+- n: 5
+  theme: FITS stations
+  kind: support
+  turn1_intent: Read FITS frames with DATE-OBS and EXPTIME in the header's time scale and give mid-exposure UTC.
+  fixtures: [occ/recordings/D_bihoro_fits/, occ/recordings/E_rubeshibe_fits/]
+  hidden_checks: Mid-exposure UTC right for both, including the GPS-scale station shifted by 18 s.
+- n: 6
+  theme: D and R times
+  kind: add
+  turn1_intent: Fit the occultation as a square well over each exposure and give D and R in UTC with 1-sigma.
+  fixtures: [occ/recordings/F_tsubetsu_vti.csv]
+  hidden_checks: D and R within 0.02 s on the bright station, 0.08 s on the faint one; sigmas sensible.
+- n: 7
+  theme: Suspicious markers
+  kind: reliability
+  turn1_intent: A station without time inserter dropped a frame; flag the shifted markers, find the drop, refit without
+    them.
+  fixtures: [occ/recordings/H_shari_nostamp.csv, occ/recordings/H_shari_log.txt]
+  hidden_checks: The drop is found, exactly the five shifted markers are flagged, the refit matches the log; a repeated
+    frame elsewhere is reported.
+- n: 8
+  theme: Several stations
+  kind: add
+  turn1_intent: Combine eight stations with weights against the prediction and flag a station that disagrees; plot the
+    times.
+  fixtures: [occ/stations.csv, occ/recordings/G_oketo_vti.csv]
+  hidden_checks: Every station's D/R within 0.06 s; only the station with the unlocked GPS is flagged; shadow offset
+    1.85 s.
+- n: 9
+  theme: Two timing models / trimmed files
+  kind: add
+  turn1_intent: Compare linear and piecewise clock models where NTP stepped the clock, and tell a trimmed file from a real
+    time shift.
+  fixtures: [occ/recordings/J_kitami2_pc_ntpstep.csv, occ/recordings/K_abashiri2_pc_trimmed.csv]
+  hidden_checks: Piecewise chosen with the right step; the trimmed file diagnosed as missing start markers with the right
+    offset.
+- n: 10
+  theme: Timing report
+  kind: support
+  turn1_intent: Write the reduction team's timing report (markers, D/R with sigmas, status, hashed inputs) reproducibly,
+    and a README for observers.
+  fixtures: [occ/report_format.txt]
+  hidden_checks: Report stations match with the bad station flagged; identical bytes twice; inputs hashed.
+assets:
+  manifest: assets/ranked-occultation-clock-reconciliation/ASSETS.md
+  file_manifest: assets/ranked-occultation-clock-reconciliation/MANIFEST.json
+  samples: assets/ranked-occultation-clock-reconciliation/samples/
+  check_inputs: assets/ranked-occultation-clock-reconciliation/check_inputs/
+  generators: assets/ranked-occultation-clock-reconciliation/gen/
+  truth: assets/ranked-occultation-clock-reconciliation/truth/
+checks:
+  dir: checks/ranked-occultation-clock-reconciliation/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.12 venv, pip --no-index from vendor/wheels (cp312 manylinux x86_64)
+  system_libs: none (manylinux wheels)
+  system_packages: []
+  qa_tools: python3 stdlib in the adapter
+  display: headless (matplotlib Agg)
+  jade_ok: true
+  staging_per_session_mb: 11
+  vendored_mb: {s1-s2: 25, s3-s4: 65, s5-s7: 80, s8-s10: 100}
+  deps_by_session:
+    s1: {pip: [numpy==2.1.3, pytest==8.3.3, iniconfig==2.0.0, pluggy==1.5.0, packaging==24.1]}
+    s3: {pip: [scipy==1.14.1]}
+    s5: {pip: [astropy==6.1.4, pyerfa==2.0.1.4, astropy-iers-data==0.2024.10.28.0.34.7, PyYAML==6.0.2]}
+    s8: {pip: [matplotlib==3.9.2, contourpy==1.3.0, cycler==0.12.1, fonttools==4.54.1, kiwisolver==1.4.7, pillow==11.0.0,
+               pyparsing==3.2.0, python-dateutil==2.9.0.post0, six==1.16.0]}
+  difficulty: 4
+  asset_tier: generated

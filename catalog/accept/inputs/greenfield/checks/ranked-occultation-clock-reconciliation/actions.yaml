@@ -1,0 +1,71 @@
+# Abstract user actions for occtime (ranked-occultation-clock-reconciliation). Hand-written 2026-12-11 (phase 2).
+# Kenji's files are in occ/ next to the project. All times in results are UTC seconds after 00:00 on 2026-11-14
+# (the adapter converts the product's HH:MM:SS.ssss), offsets in seconds (PC - UTC), drift in ms per minute.
+actions:
+  info:
+    does: summary of one recording (CSV light curve or a folder of FITS frames)
+    args:
+      recording: absolute path (file or folder)
+      field: one of fps, frames, first_utc_s, last_utc_s
+      mid: optional; true = frame times at mid-exposure
+    result: the one number the product reports for that field (times as seconds of day, as the file states them)
+  markers:
+    does: finds the 1PPS LED flash onsets and pairs each with its UTC second
+    args:
+      recording: absolute path
+    result: 'CSV `frame,utc_second` (frame = 0-based row index of the onset frame in the file, utc_second = whole
+      seconds of day), sorted by frame'
+  clock:
+    does: fits a clock model for a recording and reads one fitted value
+    args:
+      recording: absolute path
+      model: offset | offset+drift | framecount
+      field: offset_s (at the recording's first frame) | drift_ms_per_min | dropped_after_frame
+      log: optional absolute path of the observer's log (framecount stations)
+    result: the one number
+  flagged_markers:
+    does: the markers the product flags as inconsistent with the clock fit
+    args:
+      recording: absolute path
+      log: optional observer log
+    result: one line per flagged marker, its file frame number (0-based row index)
+  duplicates:
+    does: reports repeated frames in a recording
+    args:
+      recording: absolute path
+    result: the product's text about duplicated frames (frame numbers as in the file's FrameNum)
+  event:
+    does: fits the occultation (square well) and reads D or R in UTC or its 1-sigma
+    args:
+      recording: absolute path
+      field: D_utc_s | R_utc_s | D_sigma_s | R_sigma_s
+    result: the one number
+  combine:
+    does: times every station in stations.csv and combines them against the prediction
+    args:
+      stations: absolute path of stations.csv (recording paths in it are relative to its folder)
+      part: stations | dt
+    result: 'stations: CSV `station,D_utc_s,R_utc_s,status` (status ok | flagged), sorted by station; dt: the one
+      number, shadow time minus predicted (s)'
+  models:
+    does: compares clock models for a recording
+    args:
+      recording: absolute path
+      field: best (linear | piecewise) | step_s
+    result: the one word or number
+  diagnose:
+    does: the product's diagnosis of a recording's timing coverage
+    args:
+      recording: absolute path
+    result: 'line `diagnosis: <word>` with word one of ok, start-markers-missing, end-markers-missing, clock-step,
+      dropped-frame'
+  report:
+    does: writes the timing report for the reduction team (report_format.txt)
+    args:
+      stations: absolute path of stations.csv
+      part: stations | raw
+    result: 'stations: CSV `station,D_utc_s,R_utc_s,status` from the report, sorted; raw: the report file bytes as text'
+  run_tests:
+    does: runs pytest offline
+    args: {}
+    result: pytest output
