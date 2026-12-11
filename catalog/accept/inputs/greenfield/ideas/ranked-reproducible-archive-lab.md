@@ -342,7 +342,7 @@ SWUpdate requires.
 **Stretch:** check each image's `sha256` in sw-description against the payload [all match]; accept the crc format
 (070702); refuse members over 4 GiB [newc limit].
 
-**Fixtures:** release/swu/edge-gw-4_4.2.0_build7781.swu, …build7782.swu, release/swu/staging-7782/.
+**Fixtures:** release/swu/edge-gw-4_4.2.0_build7781.swu, release/swu/edge-gw-4_4.2.0_build7782.swu, release/swu/staging-7782/.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
