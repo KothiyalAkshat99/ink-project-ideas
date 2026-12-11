@@ -1,9 +1,9 @@
 {
   "project": "ranked-incremental-build-drift-watcher",
-  "about": "My role is build systems engineer. I need to compare clean and warm builds for a change, identify where outputs first differ, and save the divergence as a regression.",
-  "persona": "Build systems engineer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Use a simulated clock and loopback or fixture input. Keep reports reproducible from recordings.",
-  "marker": "pyproject.toml",
+  "about": "I am a build engineer at a robot-controller maker. Our firmware CI builds every commit twice, a clean build and a fast warm build that keeps its build directory, and the warm one ships. Twice this year it shipped something a clean build would not have. I am writing an offline Go tool that pairs the two CI artefacts, ignores only the noise we approved, walks the ninja graph to the first target where they differ and why, watches the pipelines in commit order, and hands on-call a bundle they can replay.",
+  "persona": "Build engineer at a robot-controller maker who writes his own clean-vs-warm build drift watcher in Go for the firmware CI",
+  "empty": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+  "marker": "go.mod",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Record clean and warm pairs",
-      "goals": "Record clean and warm pairs. Exercise the workflow with this concrete starting case: A deterministic two-target build.",
+      "theme": "Pair two builds",
+      "goals": "Read two CI artefact tarballs, check from build-info.json that they are the same commit, and list the artefacts present in only one and how many are in both.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Hash declared artifacts",
-      "goals": "Hash declared artifacts. Exercise the workflow with this concrete starting case: One normalized and one unnormalized output.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Record clean and warm pairs.",
+      "theme": "Hash with normalisation",
+      "goals": "Hash every artefact present in both builds after ignoring ar member header dates, owners and modes and the ELF build-id, one status line per artefact.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Detect a stale dependency",
-      "goals": "Detect a stale dependency. Exercise the workflow with this concrete starting case: Warm build omits a regenerated input.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Hash declared artifacts.",
+      "theme": "The stale input",
+      "goals": "Walk the ninja graph plus ninja -t deps to the first divergent target, say whether the warm build ran it according to .ninja_log, and list what follows from it.",
       "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Align build stages",
-      "goals": "Align build stages. Exercise the workflow with this concrete starting case: Reordered independent compilation steps.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Detect a stale dependency.",
+      "theme": "Steps by output",
+      "goals": "Align two builds' .ninja_log steps by output instead of log position and show only command changes and steps in one build.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Track allowed nondeterminism",
-      "goals": "Track allowed nondeterminism. Exercise the workflow with this concrete starting case: One approved timestamp field.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Align build stages.",
+      "theme": "The allow-list",
+      "goals": "Mask exactly the approved rc_build_stamp symbol listed in allow.yaml in objects and executables, and nothing else.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Watch successive builds",
-      "goals": "Watch successive builds. Exercise the workflow with this concrete starting case: Three commits and one drift event.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Track allowed nondeterminism.",
+      "theme": "Watch the inbox",
+      "goals": "Process every build in the CI inbox into a bbolt history, pair by commit, and print one DRIFT line per new drift group on the first commit in git order.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Record missing run pairs",
-      "goals": "Record missing run pairs. Exercise the workflow with this concrete starting case: One absent clean build.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Watch successive builds.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Missing pairs",
+      "goals": "Name commits that have no clean or no warm build and never compare a build with another commit's build; compare each warm retry.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Resume after interruption",
-      "goals": "Resume after interruption. Exercise the workflow with this concrete starting case: Stopped watcher after first stage.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Record missing run pairs.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Resume",
+      "goals": "Restart after Ctrl-C or a crash without processing any build twice, and let half-uploaded build folders wait until complete.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Scale a build history",
-      "goals": "Scale a build history. Exercise the workflow with this concrete starting case: Hundred synthetic comparisons with three drifts.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Resume after interruption.",
+      "theme": "A month in seconds",
+      "goals": "Process October's 604 build folders in under 30 seconds with stable output and drift groups filterable by target.",
       "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export an independent reproducer",
-      "goals": "Export an independent reproducer. Exercise the workflow with this concrete starting case: One stale artifact and recorded input.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Scale a build history.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Reproducer and on-call handover",
+      "goals": "Export a minimal bundle for ticket RC-2318 that replays without CI or the original trees, and write the on-call section of the README.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

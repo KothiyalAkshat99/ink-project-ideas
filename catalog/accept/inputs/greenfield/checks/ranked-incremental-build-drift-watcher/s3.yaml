@@ -1,0 +1,37 @@
+# s3 -- The stale input (reliability). Truth: truth/truth.json (s3). Pair 48240 ("motion: S-curve duration rounding").
+session: 3
+rules:
+  R_ran_this_build: 'Turn 3 (add): list the steps the warm build actually ran this time (log mtime after started_at).'
+  R_why_target: 'Turn 4 (M): explain one target: which of its inputs differ.'
+specs:
+- id: s3.first_divergent
+  severity: unmissable
+  action: {name: locate, args: {clean: '{in:c}', warm: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48240-build-clean, w: samples/drift/ci/48240-build-warm}
+  expected:
+  - {compare: regex, value: '(?i)(first|root|origin|starts?|source of)[^\n]{0,160}version_gen\.h|version_gen\.h[^\n]{0,160}(first|root|origin)'}
+  how_they_know: the warm generated/version_gen.h still names commit 48b81a6ad2 while the clean one has the current commit; everything else follows from it
+- id: s3.not_rebuilt
+  action: {name: locate, args: {clean: '{in:c}', warm: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48240-build-clean, w: samples/drift/ci/48240-build-warm}
+  expected:
+  - {compare: regex, value: '(?i)not (re)?built|n.t (been )?(re)?built|did ?n.t (re)?run|not (re)?run|stale|skipped|no (\.ninja_log |log )?(entry|line)'}
+  how_they_know: the warm .ninja_log's last line for version_gen.h is from 27 November, before this build started; the report does not say it never ran
+- id: s3.ran_in_warm
+  rule_id: R_ran_this_build
+  action: {name: locate, args: {clean: '{in:c}', warm: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48240-build-clean, w: samples/drift/ci/48240-build-warm}
+  expected:
+  - {compare: contains, value: trajectory.c.o}
+  how_they_know: the commit only touched trajectory.c, so the warm build ran trajectory.c.o, libmotion.a and rcd; the list is missing or wrong
+- id: s3.why_modbus
+  rule_id: R_why_target
+  action: {name: why, args: {clean: '{in:c}', warm: '{in:w}', target: CMakeFiles/comm.dir/src/comm/modbus.c.o}}
+  inputs: {c: samples/drift/ci/48240-build-clean, w: samples/drift/ci/48240-build-warm}
+  expected:
+  - {compare: contains, value: version_gen.h}
+  how_they_know: ninja -t deps shows modbus.c.o includes version_gen.h (an absolute path under the build dir), but the tool says none of its inputs differ
+- id: s3.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

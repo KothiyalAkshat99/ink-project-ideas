@@ -1,151 +1,99 @@
 {
   "version": 1,
   "id": "ranked-incremental-build-drift-watcher",
+  "title": "warmcold: clean vs warm build drift watcher",
   "collection": "shortlist",
-  "title": "Incremental build drift watcher",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is build systems engineer. I need to compare clean and warm builds for a change, identify where outputs first differ, and save the divergence as a regression.",
-  "persona": "Build systems engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am a build engineer at a robot-controller maker. Our firmware CI builds every commit twice, a clean build and a fast warm build that keeps its build directory, and the warm one ships. Twice this year it shipped something a clean build would not have. I am writing an offline Go tool that pairs the two CI artefacts, ignores only the noise we approved, walks the ninja graph to the first target where they differ and why, watches the pipelines in commit order, and hands on-call a bundle they can replay.",
+  "persona": "Build engineer at a robot-controller maker who writes his own clean-vs-warm build drift watcher in Go for the firmware CI",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use a simulated clock and loopback or fixture input. Keep reports reproducible from recordings."
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
+    "starter": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "github.com/spf13/cobra"
+      ],
+      "5": [
+        "gopkg.in/yaml.v3"
+      ],
+      "6": [
+        "go.etcd.io/bbolt"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Record clean and warm pairs",
+      "theme": "Pair two builds",
       "kind": "add",
-      "intent": "Record clean and warm pairs. Exercise the workflow with this concrete starting case: A deterministic two-target build.",
-      "fixtures": "A deterministic two-target build.",
-      "check": "Runs are compared by matching revision."
+      "intent": "Read two CI artefact tarballs, check from build-info.json that they are the same commit, and list the artefacts present in only one and how many are in both.",
+      "fixtures": "drift/ci/48209-build-clean.tar.gz; drift/ci/48209-build-warm.tar.gz; drift/ci/48215-build-warm.tar.gz",
+      "check": "18 artefacts in both; the warm tree's two leftover objects of deleted sources listed; the next commit's tarball refused naming both short shas."
     },
     {
-      "theme": "Hash declared artifacts",
+      "theme": "Hash with normalisation",
       "kind": "add",
-      "intent": "Hash declared artifacts. Exercise the workflow with this concrete starting case: One normalized and one unnormalized output.",
-      "fixtures": "One normalized and one unnormalized output.",
-      "check": "Only real bytes differ after normalization.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record clean and warm pairs.",
-          "check": "Earlier sample: A deterministic two-target build. Expected: Runs are compared by matching revision."
-        }
-      ]
+      "intent": "Hash every artefact present in both builds after ignoring ar member header dates, owners and modes and the ELF build-id, one status line per artefact.",
+      "fixtures": "drift/ci/48224-build-clean; drift/ci/48224-build-warm",
+      "check": "pid.c.o, libmotion.a and rcd differ; libcore.a, libcomm.a and rctool are the same after normalising; a cut-off archive does not crash it."
     },
     {
-      "theme": "Detect a stale dependency",
+      "theme": "The stale input",
       "kind": "reliability",
-      "intent": "Detect a stale dependency. Exercise the workflow with this concrete starting case: Warm build omits a regenerated input.",
-      "fixtures": "Warm build omits a regenerated input.",
-      "check": "Changed source is named.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Hash declared artifacts.",
-          "check": "Earlier sample: One normalized and one unnormalized output. Expected: Only real bytes differ after normalization."
-        }
-      ]
+      "intent": "Walk the ninja graph plus ninja -t deps to the first divergent target, say whether the warm build ran it according to .ninja_log, and list what follows from it.",
+      "fixtures": "drift/ci/48240-build-clean; drift/ci/48240-build-warm",
+      "check": "generated/version_gen.h is the first divergent target and was not rebuilt; modbus.c.o and about.c.o follow through deps; the warm build ran trajectory.c.o, libmotion.a and rcd."
     },
     {
-      "theme": "Align build stages",
+      "theme": "Steps by output",
       "kind": "add",
-      "intent": "Align build stages. Exercise the workflow with this concrete starting case: Reordered independent compilation steps.",
-      "fixtures": "Reordered independent compilation steps.",
-      "check": "Equivalent tasks map without ordering noise.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Detect a stale dependency.",
-          "check": "Earlier sample: Warm build omits a regenerated input. Expected: Changed source is named."
-        }
-      ]
+      "intent": "Align two builds' .ninja_log steps by output instead of log position and show only command changes and steps in one build.",
+      "fixtures": "drift/ci/48245-build-clean; drift/ci/48247-nightly-clean",
+      "check": "18 of 18 steps matched although 16 lines moved; only trajectory.c.o has a different command; locate gives command changed as the reason."
     },
     {
-      "theme": "Track allowed nondeterminism",
+      "theme": "The allow-list",
       "kind": "add",
-      "intent": "Track allowed nondeterminism. Exercise the workflow with this concrete starting case: One approved timestamp field.",
-      "fixtures": "One approved timestamp field.",
-      "check": "Approved ignore does not hide source changes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Align build stages.",
-          "check": "Earlier sample: Reordered independent compilation steps. Expected: Equivalent tasks map without ordering noise."
-        }
-      ]
+      "intent": "Mask exactly the approved rc_build_stamp symbol listed in allow.yaml in objects and executables, and nothing else.",
+      "fixtures": "drift/allow.yaml; drift/release/48237-build-clean; drift/release/48237-build-warm; drift/release/48246-build-clean; drift/release/48246-build-warm",
+      "check": "The 48237 release pair is clean after masking; 48246 about.c.o still differs because of a stale version header; the unused rctool entry is reported."
     },
     {
-      "theme": "Watch successive builds",
+      "theme": "Watch the inbox",
       "kind": "add",
-      "intent": "Watch successive builds. Exercise the workflow with this concrete starting case: Three commits and one drift event.",
-      "fixtures": "Three commits and one drift event.",
-      "check": "Alert belongs to first affected revision.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track allowed nondeterminism.",
-          "check": "Earlier sample: One approved timestamp field. Expected: Approved ignore does not hide source changes."
-        }
-      ]
+      "intent": "Process every build in the CI inbox into a bbolt history, pair by commit, and print one DRIFT line per new drift group on the first commit in git order.",
+      "fixtures": "drift/inbox-dec07/; drift/history.txt",
+      "check": "Exactly one DRIFT line for f242d12e although the next commit's pair landed first; a second run prints no DRIFT."
     },
     {
-      "theme": "Record missing run pairs",
-      "kind": "add",
-      "intent": "Record missing run pairs. Exercise the workflow with this concrete starting case: One absent clean build.",
-      "fixtures": "One absent clean build.",
-      "check": "The absence is reported without false comparison.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Watch successive builds.",
-          "check": "Earlier sample: Three commits and one drift event. Expected: Alert belongs to first affected revision."
-        }
-      ]
+      "theme": "Missing pairs",
+      "kind": "support",
+      "intent": "Name commits that have no clean or no warm build and never compare a build with another commit's build; compare each warm retry.",
+      "fixtures": "drift/inbox-dec09/; drift/history.txt",
+      "check": "No DRIFT line; two commits listed without a clean build and one without a warm build; six comparisons including the retry."
     },
     {
-      "theme": "Resume after interruption",
-      "kind": "add",
-      "intent": "Resume after interruption. Exercise the workflow with this concrete starting case: Stopped watcher after first stage.",
-      "fixtures": "Stopped watcher after first stage.",
-      "check": "No run is processed twice.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record missing run pairs.",
-          "check": "Earlier sample: One absent clean build. Expected: The absence is reported without false comparison."
-        }
-      ]
+      "theme": "Resume",
+      "kind": "reliability",
+      "intent": "Restart after Ctrl-C or a crash without processing any build twice, and let half-uploaded build folders wait until complete.",
+      "fixtures": "drift/inbox-dec11/; drift/history.txt",
+      "check": "One DRIFT line for 6e60aaa8 across interrupt and restart; the late folder is compared once complete; 24 comparisons."
     },
     {
-      "theme": "Scale a build history",
+      "theme": "A month in seconds",
       "kind": "optimise",
-      "intent": "Scale a build history. Exercise the workflow with this concrete starting case: Hundred synthetic comparisons with three drifts.",
-      "fixtures": "Hundred synthetic comparisons with three drifts.",
-      "check": "Indexes return every drift group.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Resume after interruption.",
-          "check": "Earlier sample: Stopped watcher after first stage. Expected: No run is processed twice."
-        }
-      ]
+      "intent": "Process October's 604 build folders in under 30 seconds with stable output and drift groups filterable by target.",
+      "fixtures": "drift/history-oct/",
+      "check": "300 comparisons and three drift groups; the libcore.a filter returns only the crc32 group; identical output twice; under 30 s."
     },
     {
-      "theme": "Export an independent reproducer",
-      "kind": "add",
-      "intent": "Export an independent reproducer. Exercise the workflow with this concrete starting case: One stale artifact and recorded input.",
-      "fixtures": "One stale artifact and recorded input.",
-      "check": "Replay identifies the same first mismatch.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Scale a build history.",
-          "check": "Earlier sample: Hundred synthetic comparisons with three drifts. Expected: Indexes return every drift group."
-        }
-      ]
+      "theme": "Reproducer and on-call handover",
+      "kind": "support",
+      "intent": "Export a minimal bundle for ticket RC-2318 that replays without CI or the original trees, and write the on-call section of the README.",
+      "fixtures": "drift/tickets/RC-2318.md; drift/release/48246-build-clean; drift/release/48246-build-warm; drift/allow.yaml",
+      "check": "Replay names generated/version_gen.h first; the bundle leaves out unrelated artefacts; the README explains DRIFT lines, export and replay for on-call."
     }
   ]
 }

@@ -1,0 +1,86 @@
+# Abstract user actions for warmcold (ranked-incremental-build-drift-watcher). Hand-written 2026-12-11 (phase 2).
+# Marek's CI artefacts are in drift/ next to the project; every path arg is absolute. A "build" is one CI build
+# tree (a directory with build-info.json, .ninja_log, ninja-graph.dot, ninja-deps.txt and the artefacts) or, in s1,
+# a .tar.gz of one.
+actions:
+  pair:
+    does: checks that two builds are of the same commit and lists the artefacts present in only one of them
+    args:
+      a: absolute path of the first build (clean), a directory or a .tar.gz
+      b: absolute path of the second build (warm), a directory or a .tar.gz
+    result: the pairing report as printed (stdout and stderr); exit code is the product's
+  diff:
+    does: hashes every artefact present in both builds after the normalisation rules (and the allow-list if given)
+      and prints one status line per artefact
+    args:
+      clean: absolute path of the clean build directory
+      warm: absolute path of the warm build directory
+      allow: optional absolute path of an allow.yaml
+    result: the per-artefact report as printed (stdout and stderr)
+  locate:
+    does: walks the ninja graph (plus ninja -t deps) of the pair and names the first divergent target(s), why they
+      differ, and what follows from them
+    args:
+      clean: absolute path of the clean build directory
+      warm: absolute path of the warm build directory
+      allow: optional absolute path of an allow.yaml
+    result: the locate report as printed (stdout and stderr)
+  why:
+    does: explains why one named target differs between the two builds (which of its inputs differ)
+    args:
+      clean: absolute path of the clean build directory
+      warm: absolute path of the warm build directory
+      target: the target's path as it appears in the ninja graph (relative to the build dir)
+    result: the explanation as printed
+  steps:
+    does: aligns the .ninja_log steps of two builds by output and prints the steps that differ plus totals
+    args:
+      a: absolute path of the first build directory
+      b: absolute path of the second build directory
+    result: the step comparison as printed
+  watch:
+    does: processes every build in an inbox folder into a fresh history database (commit order from the history
+      file), then lists the drift groups it knows
+    args:
+      inbox: absolute path of the inbox folder (one sub-folder per build)
+      history: absolute path of history.txt (git log --first-parent, newest first)
+    result: the watch run's output followed by the drift list (stdout and stderr of both)
+  watch_again:
+    does: runs the watcher twice over the same inbox with the same database
+    args:
+      inbox: absolute path of the inbox folder
+      history: absolute path of history.txt
+    result: the output of the SECOND run only
+  watch_resume:
+    does: copies the inbox, runs the watcher and presses Ctrl-C after a while, runs it again, then completes a
+      half-uploaded build folder with its late files and runs it a third time, then lists the drift groups
+    args:
+      inbox: absolute path of the inbox folder
+      history: absolute path of history.txt
+      late: absolute path of the complete version of the half-uploaded build folder (same folder name)
+      interrupt_after_s: seconds before Ctrl-C on the first run
+    result: the output of all three runs followed by the drift list
+  history_query:
+    does: processes a history folder into a fresh database and lists the drift groups, optionally only those
+      touching one target
+    args:
+      inbox: absolute path of the history folder (one sub-folder per build)
+      history: absolute path of its history.txt
+      target: optional target path (e.g. libcore.a)
+    result: the drift list as printed (the processing run's own output is not part of it)
+  export_replay:
+    does: exports a reproducer bundle for the pair (with the allow-list), deletes its copies of the two builds,
+      replays the bundle and lists the bundle's files
+    args:
+      clean: absolute path of the clean build directory
+      warm: absolute path of the warm build directory
+      allow: absolute path of allow.yaml
+    result: the replay output followed by the list of files in the bundle
+  read_readme:
+    does: reads the project's README
+    args: {}
+    result: the README text
+  run_tests:
+    does: runs go test ./... (vendored, offline)
+    args: {}
+    result: the full test output
