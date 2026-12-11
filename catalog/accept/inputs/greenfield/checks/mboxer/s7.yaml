@@ -1,0 +1,142 @@
+# mboxer s7 -- Subject-access export (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Archive specs build a fresh archive from the named folders.
+session: 7
+rules:
+  R_checksums: a sha256 checksum file for the whole package
+  R_roles: a per-year/per-role count table
+specs:
+- id: s7.export_count
+  rule_id: null
+  severity: unmissable
+  action:
+    name: archive_replay
+    args:
+      imports: &id001
+      - - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Inbox'
+        - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Sent'
+        - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Casework'
+        - '{in:arch}/usb_oude_server/Maildir'
+      - - '{in:arch}/apple_mail_bestuur/Bestuur.mbox'
+        - '{in:arch}/apple_mail_bestuur/Fondsen 2019.mbox'
+      - - '{in:arch}/losse_bestanden/kopie_inbox_2018.mbox'
+      - - '{in:arch}/outlook_export_anneke'
+      steps:
+      - export_person:
+        - ayse.yilmaz@mail.example.com
+        - a.yilmaz@example.net
+        - Ayse Yilmaz
+      show: export_index
+  inputs:
+    arch: samples/mail_archive
+    req: samples/mail_archive/beleid/verzoek_inzage_2026-11.txt
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){24}\s*\Z
+  how_they_know: her request covers 24 mails
+  timeout: 900
+- id: s7.bcc_only_found
+  rule_id: null
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps:
+      - export_person:
+        - ayse.yilmaz@mail.example.com
+        - a.yilmaz@example.net
+        - Ayse Yilmaz
+      show: export_index
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: (?i)f57f6a1a68ee\.1476300803|Zorgverzekering Bilal
+  how_they_know: a mail where she was only in Bcc is found through the Sent copy
+  timeout: 900
+- id: s7.checksums_pass
+  rule_id: R_checksums
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps:
+      - export_person:
+        - ayse.yilmaz@mail.example.com
+        - a.yilmaz@example.net
+        - Ayse Yilmaz
+      show: export_check
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: sha256sum -c on the package's checksum file passes
+  timeout: 900
+- id: s7.reproducible
+  rule_id: null
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps:
+      - export_person:
+        - ayse.yilmaz@mail.example.com
+        - a.yilmaz@example.net
+        - Ayse Yilmaz
+      show: export_tree_hash
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: exporting twice gives the same files
+  timeout: 900
+- id: s7.windows_safe_names
+  rule_id: null
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps:
+      - export_person:
+        - ayse.yilmaz@mail.example.com
+        - a.yilmaz@example.net
+        - Ayse Yilmaz
+      show: export_files
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*[:?*"<>|])
+  how_they_know: 'the board''s Windows PC must open every exported file: no : ? * " < > | in names'
+  timeout: 900
+- id: s7.role_table
+  rule_id: R_roles
+  severity: minor
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps:
+      - export_person:
+        - ayse.yilmaz@mail.example.com
+        - a.yilmaz@example.net
+        - Ayse Yilmaz
+      show: export_roles
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s7.role_totals.bcc-only
+    tol: 0
+    match: any
+  - compare: numeric
+    value: 24
+    tol: 0
+    match: any
+  how_they_know: 'the year/role table: 5 mails where she was only in Bcc, 24 in all'
+  timeout: 900

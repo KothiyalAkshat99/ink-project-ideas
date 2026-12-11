@@ -1,0 +1,26 @@
+# mboxer rule ids used by the check specs
+
+Written from the `rules:` maps of s<N>.yaml (hand-written specs, 2026-12-11; same layout as `gf.checks author`).
+A spec carrying a rule id is skipped until the planner releases that rule.
+
+| rule_id | session | the detail it stands for | specs waiting on it |
+|---|---|---|---|
+| R_charset_report | s3 | a charset report: claimed charset vs what was used to decode, with counts | s3.charset_report, s3.receptie_no_label_counted |
+| R_attachments | s3 | an attachment listing (mail, decoded file name, size, sha256, type); files stored once by hash | s3.attachment_listing, s3.attachment_store_unique, s3.top_form |
+| R_outline | s3 | show prints the MIME outline of a mail | s3.outline_missing_boundary |
+| R_skipped | s4 | non-mail files in the export are skipped and listed with a reason | s4.skipped_files |
+| R_labels | s4 | Outlook folder names map to the existing labels; project sub-folders keep their own | s4.labels |
+| R_identity_explained | s4 | every doubles group names the rule that joined it | s4.rule_named |
+| R_count | s5 | a count-only mode whose count equals the listed rows | s5.count_01, s5.count_02, s5.count_03, s5.count_04, s5.count_05, s5.count_06, s5.count_07, s5.count_08, s5.count_09, s5.count_10, s5.listing_matches_count |
+| R_waiting | s6 | a waiting-for-reply list as of a reference date | s6.waiting_list |
+| R_person_filter | s6 | the conversation overview filtered by a person's address | s6.person_filter_ayse |
+| R_checksums | s7 | a sha256 checksum file for the whole package | s7.checksums_pass |
+| R_roles | s7 | a per-year/per-role count table | s7.role_table |
+| R_paging | s8 | result paging (--limit/--offset) in a stable order | s8.paging |
+| R_index_status | s8 | an index status command | s8.index_status |
+| R_retention_summary | s9 | a dry-run summary per year and per folder label | s9.retention_by_year |
+| R_erase_preview | s9 | an erase preview with held mails listed as kept | s9.erase_preview |
+| R_hold_report | s9 | a hold report per held person | s9.hold_report |
+| R_person_view | s10 | a terminal person viewer (and its scriptable twin) with a summary at the top | s10.person_summary, s10.viewer_scripted, s10.viewer_bad_pick, s10.control_chars_escaped |
+
+Specs per session: s1 9, s2 8, s3 7, s4 6, s5 12, s6 4, s7 6, s8 7, s9 7, s10 7 (total 73).
