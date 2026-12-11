@@ -27,7 +27,7 @@ Tests via `dotnet test`.
 |---|---|---|---|
 | Spectre.Console + Spectre.Console.Cli 0.50 | typed subcommands (`info`, `convert`, `run`), readable errors, a progress bar for long batches | `vendor/nuget/*.nupkg` | s1 |
 | xunit 2.9 + Microsoft.NET.Test.Sdk 17.12 | unit tests for codec pieces (Huffman, LZW, IDCT, filters) and golden-pixel tests | `vendor/nuget/` | s1 |
-| Microsoft.Data.Sqlite 8.0 | s7 job ledger for 30k-file runs: done/failed per master+derivative, resume after a kill, WAL | `vendor/nuget/` (SQLitePCLRaw e_sqlite3 native included) | s7 |
+| Microsoft.Data.Sqlite 8.0 | s7 job ledger for long batch runs: done/failed per master+derivative, resume after a kill, WAL | `vendor/nuget/` (SQLitePCLRaw e_sqlite3 native included) | s7 |
 | YamlDotNet 16 | s10 recipe file in YAML with line:column errors, replacing the ad-hoc s4-era recipe format | `vendor/nuget/` | s10 |
 
 **Kept hand-written (the measurable core):** PNG/TIFF/JPEG decoders and encoders (incl. progressive JPEG, LZW,
@@ -49,9 +49,9 @@ s10 YamlDotNet (she tells the model it was
 added and the recipe may become YAML).
 
 **Size:** `vendor/nuget` ≈ 32 MB in s1, ≈ 45 MB by s10 (gitignored); `.nuget/packages` ≈ 140 MB extracted
-(gitignored). Tracked repo < 5 MB. `masters/` is gitignored (inputs, not source; ≤ 40 MB per session); the s7 huge
-TIFF (1.3 GB) and the 6,000-file bulk set (0.85 GB) are generated on the machine at session time into `bulk/`
-(gitignored) and never committed.
+(gitignored). Tracked repo < 5 MB. `masters/` is gitignored (inputs, not source; ≤ 26 MB per session); the s7 newspaper
+TIFF (144 MB) and the 1,500-file bulk set (78 MB) are generated into the asset set (never committed), staged as
+`bulk/` (gitignored in the project).
 
 ## Feasibility
 
@@ -61,55 +61,56 @@ TIFF (1.3 GB) and the 6,000-file bulk set (0.85 GB) are generated on the machine
 |---|---|---|
 | Build offline | PASS | .NET 8 flat nupkg feed proven offline; Microsoft.Data.Sqlite + xunit proven offline (no EF Core); Spectre.Console(.Cli) and YamlDotNet are plain managed packages; the Windows deliverable is a framework-dependent build (no RID-specific runtime packs to vendor) |
 | Run offline | PASS | file in/file out only; the s8 catalogue is a folder of JSON + tiles and the zoom preview is a stitched PNG, so there is no server, port or viewer |
-| Assets obtainable | PASS | real public-domain archive scans (Emilio Biel's 1880s–1900s Porto/Douro photographs on Wikimedia Commons, no identifiable people) and the Kodak test set, plus generated masters in every container variant (own PNG/TIFF writer, 16-bit, ICC-tagged, EXIF orientations, broken files) |
+| Assets obtainable | PASS | all generated (own work, no downloads): synthetic old-print scans and album cards (sepia, grain, vignette, specks on a cream mount) and synthetic colour photographs (sky, hills, houses, river, bridges, boats) drawn by `gen/make_sources.py`, plus generated masters in every container variant (own PNG/TIFF writer, 16-bit, ICC-tagged, EXIF orientations, broken files) |
 | Testable objectively | PASS | exact pixels for PNG/TIFF (hashes), reference decodes with tolerance for JPEG, analytic patterns (checkerboard mean, zone plate, slanted edge), analytic AdobeRGB→sRGB patch values (cross-checked with LittleCMS), planted crop boxes/angles, DZI geometry |
-| Size | FIX | huge scan scaled from 42000×31000×16-bit RGB (7.8 GB decoded) to 30000×22000 16-bit grey (1.32 GB file and decoded) with a 400 MB RSS budget; bulk run 6,000 files / 0.85 GB instead of 30,000; both generated at session time in about a minute |
+| Size | FIX | huge scan scaled from 42000×31000×16-bit RGB (7.8 GB decoded) to 10000×7200 16-bit grey (144 MB file and decoded) with a 160 MB RSS budget; bulk run 1,500 files / 78 MB instead of 30,000; the whole s7 set stays under 300 MB staged |
 | Growth | PASS | ten sessions following the society's real material: masters, phone JPEGs, quality, 16-bit colour, donations, the newspaper, tiles, flatbed crops, the next volunteer |
 | Vendored weight | PASS | ≈ 45 MB nupkgs / ≈ 140 MB extracted by s10 (gitignored); no image libraries; self-contained/trimmed publish dropped, so no runtime packs |
 
 **Fixes applied:**
-- s7 scale: newspaper 30000×22000 16-bit greyscale uncompressed MM TIFF (1.32 GB), RSS budget < 400 MB (so the
-  whole raster can't be held), < 4 min; bulk 6,000 small masters (~0.85 GB) at ≥ 15 files/s; both from session-time
-  generators. "Done at month 10" memory claim adjusted.
+- s7 scale: newspaper 10000×7200 16-bit greyscale uncompressed MM TIFF (144 MB), RSS budget < 160 MB (so the
+  whole 16-bit raster plus the runtime can't be held), < 90 s; bulk 1,500 small masters (78 MB) at ≥ 15 files/s;
+  both from seeded generators, staged as `bulk/`. "Done at month 10" memory claim adjusted.
 - s10: a self-contained win-x64 publish and a trimmed linux publish need RID runtime/host/ILLink packs that are not
   part of the proven offline set; replaced by a framework-dependent build that runs on the society laptop's installed
   .NET 8 runtime (stated in the persona), with Windows path/BOM/CRLF behaviour checked on Linux. The X4 trimming
   sub-trap is dropped; X4 stays the ad-hoc → YAML recipe migration.
 - Session mix: s10's "tidy the code, nothing should change" removed; the session is support/outside (Abílio's
   machine, recipe, README). Golden battery stays as a regression check.
-- Fixture counts aligned with the asset set (s5 13 masters; s6 CMYK only, no YCCK; s9 35 planted + 12 real album
+- Fixture counts aligned with the asset set (s5 13 masters; s6 CMYK only, no YCCK; s9 35 planted + 12 album
   cards without truth).
 
 ## Assets
 
 **Where the persona keeps it:** `masters/s1/` … `masters/s10/` next to the project (gitignored), copied from the
-society's scan drive; `bulk/` for the s7 newspaper and bulk run (generated at session time, gitignored).
-**Local set:** `runs/assets/pixmill/` (internal only), 178 MB, 226 files in `samples/` + 10 truth files.
+society's scan drive; `bulk/` for the s7 newspaper and bulk run (generated into the asset set, staged before s7, gitignored in the project).
+**Local set:** `assets/pixmill/` (internal only); every picture is generated (see ASSETS.md and MANIFEST.json).
 
 | Material | Source / licence | Size | Sessions / checks |
 |---|---|---|---|
-| 21 archive scans: 12 album cards from Emilio Biel's 1885 "20 phot. de Porto et des environs" (BnF scans; the 8 cards with people left out), 8 Biel railway/bridge photographs, 1 Porto postcard | Wikimedia Commons, public domain (each file page checked; exact URLs in ASSETS.md) | 20 MB | source material for s1/s4/s8/s9/s10 masters; s9 real-scan decoys |
-| 12 Kodak test images without people (kodim01, 02, 03, 06, 07, 08, 13, 16, 21, 22, 23, 24) | Kodak lossless true-colour suite, released for unrestricted use | 7.5 MB | photo content for s2/s4/s6 |
+| 21 synthetic old-print scans: 12 album cards (sepia print on a cream mount, rule, ink caption strokes, ~3700×3000) and 9 loose prints (847×655 … 1600×1193, one greyscale postcard) | generated, own work (`gen/make_sources.py`, seed 1885; numpy noise + Pillow shapes) | 21 MB | source material for s1/s4/s8/s9/s10 masters; s9 album cards |
+| 12 synthetic colour photographs 768×512 (sky, clouds, hills, houses, river with reflections, bridges, boats; two with a near-white overcast sky) | generated, own work (`gen/make_sources.py`) | 8 MB | photo content for s1/s2/s4/s6/s9 |
 | s1: 13 PNG + 9 TIFF (all PNG filters, Adam7, palette+tRNS, 16-bit, II/MM, LZW+predictor, PackBits, strips, ExtraSamples) | generated (`make_pixmill.py`, seed 1890; own PNG/TIFF writer) | 24 MB | s1 decode hashes, fit-inside sizes |
-| s2: 18 JPEGs (444/422/420, 1001×667, DRI, q12/q100/custom tables, grey, truncated, EXIF 6/3) | generated | 2.9 MB | s2 decode vs reference |
-| s3: 8 orientation JPEGs + lossless twins, colour chart, grey ramp | generated | 8.2 MB | s3 upright pixels, PSNR |
-| s4: checkerboard, zone plate, slanted edge, 20 photos | generated | 40 MB | s4 gamma-correct mean, Lanczos RMSE |
-| s5: 10 16-bit sepia plates (AdobeRGB-compatible ICC), sky gradient, colour chart, a ProPhoto-compatible plate | generated; ICC v2 built from published primaries | 23 MB | s5 patch values, banding |
-| s6: 40 donated files (6 progressive, 3 CMYK, 1 SOF9 marker, big-endian EXIF, EXIF thumbnail, `.JPG`, PNG named `.jpeg`, zero-byte, `(1)` duplicate) | generated | 3.5 MB | s6 support/refusals |
-| s8: 6 tile masters (1025×769 … 3000×2000, orientation 6/8) | generated from the scans | 15 MB | s8 DZI geometry |
-| s9: 30 planted border/skew scans + 5 decoys + 12 real album-card scans | generated from the scans | 34 MB | s9 crop ±4 px, angle ±0.15° |
-| s10: old recipe, Notepad YAML (BOM+CRLF), YAML with an error, NFD folder `Coleção Çerveira/Postais da Ribeira 1905` | generated | 2.8 MB | s10 recipes, Unicode paths |
-| truth (info rows, decoded-pixel hashes, fit sizes, orientation, quality numbers, patch values, expectations, DZI tables, crop/deskew) | generator | 72 KB | hidden checks, never in the project |
+| s2: 18 JPEGs (444/422/420, 1001×667, DRI, q12/q100/custom tables, grey, truncated, EXIF 6/3) | generated | 2.3 MB | s2 decode vs reference |
+| s3: 8 orientation JPEGs + lossless twins, colour chart, grey ramp | generated | 12 MB | s3 upright pixels, PSNR |
+| s4: checkerboard, zone plate, slanted edge, 20 photos | generated | 26 MB | s4 gamma-correct mean, Lanczos RMSE |
+| s5: 10 16-bit sepia plates (AdobeRGB-compatible ICC), sky gradient, colour chart, a ProPhoto-compatible plate | generated; ICC v2 built from published primaries | 14 MB | s5 patch values, banding |
+| s6: 40 donated files (6 progressive, 3 CMYK, 1 SOF9 marker, big-endian EXIF, EXIF thumbnail, `.JPG`, PNG named `.jpeg`, zero-byte, `(1)` duplicate) | generated | 2.5 MB | s6 support/refusals |
+| s8: 6 tile masters (1025×769 … 3000×2000, orientation 6/8) | generated from the synthetic scans | 11 MB | s8 DZI geometry |
+| s9: 30 planted border/skew scans + 5 decoys + 12 album-card scans (no truth) | generated from the synthetic scans | 25 MB | s9 crop ±4 px, angle ±0.15° |
+| s10: old recipe, Notepad YAML (BOM+CRLF), YAML with an error, NFD folder `Coleção Çerveira/Postais da Ribeira 1905` | generated | 1.7 MB | s10 recipes, Unicode paths |
+| truth (info rows, decoded-pixel hashes, fit sizes, orientation, quality numbers, patch values, expectations, DZI tables, crop/deskew) | generator | 8.8 MB | hidden checks, never in the project |
+| `check_inputs/` (s2 scrambled-DRI copy, s4 4000×2667 fill-crop grids, s5 grey-ICC negative, s6 progressive cut after 3 scans, s9 `ajustes.csv` + 4 sideways cards) | generated (`enrich_20261207.py`) | 5.8 MB | stretch / override checks only: the checks feed them to the product; never staged into the project |
 
-**Generated at session time (not stored):** s7 newspaper `gen_huge.py` (30000×22000 16-bit grey, 64-row strips,
-1.32 GB, ~1 min; a 3000×2200 copy for in-chat tests); s7 bulk `gen_bulk.py` (6,000 jpg/png/tif in `lote_NNN/`,
-0.85 GB, with an expected-sizes table kept with the checks).
+**Generated, not committed (MANIFEST committed:false):** s7 newspaper `gen_huge.py` (10000×7200 16-bit grey, 64-row
+strips, 144 MB; a 3000×2200 copy for in-chat tests); s7 bulk `gen_bulk.py` (1,500 jpg/png/tif in 12 `lote_NNN/`
+folders, 78 MB; its answer tables go straight to `truth/s7_bulk/`, never next to the images).
 **Truth:** pixel hashes and tables computed from the generated masters; JPEG decode checks against a reference
 decoder with tolerance.
 **Gaps / synthesised stand-ins:** the "arithmetic-coded" JPEG is a SOF9 marker over Huffman data (refusal is
 checked, not decoding); no YCCK JPEG; ICC profiles are self-built matrix/TRC profiles compatible with Adobe RGB
-(1998) / ProPhoto primaries; the 16-bit masters are derived from 8-bit public-domain JPEG scans (as a digitising shop
-converting old files would), so fine tonal detail is synthetic.
+(1998) / ProPhoto primaries; the 16-bit masters are derived from 8-bit synthetic scans (as a digitising shop
+converting old files would), so fine tonal detail is synthetic; the pictures are drawn, not photographed.
 
 ## Product thinking
 
@@ -132,7 +133,7 @@ laptop. The students' catalogue viewer reads the tile folder, the item files and
   per item), `tiles.sha256` change list, and `preview` that stitches tiles back into a PNG.
 
 **What makes it grow over months.**
-- New input families: JPEGs from phones, progressive JPEGs from an old website donated by families, 16-bit masters, a 600 MP newspaper
+- New input families: JPEGs from phones, progressive JPEGs from an old website donated by families, 16-bit masters, a 72 MP newspaper
   scan.
 - Quality complaints from the archive's photographer friend.
 - The catalogue viewer needing tiles.
@@ -146,7 +147,7 @@ laptop. The students' catalogue viewer reads the tile folder, the item files and
 - Progressive JPEG: spectral selection + successive approximation.
 - Gamma-correct Lanczos3 resampling.
 - ICC matrix/TRC conversion from AdobeRGB (1998) to sRGB.
-- Streaming strip/tile processing of 40000×30000 images in bounded memory.
+- Streaming strip/tile processing of images larger than the memory budget.
 - Deep Zoom / IIIF level-0 tile pyramids.
 - Border auto-crop and deskew by projection profile.
 
@@ -154,7 +155,7 @@ laptop. The students' catalogue viewer reads the tile folder, the item files and
 converted, stated) and writes PNG/JPEG/TIFF. It is colour-managed for the common working spaces, orientation-correct
 and gamma-correct when resizing. It streams huge masters in a few hundred MB of RAM, builds zoom pyramids, auto-crops and deskews
 flatbed scans, and is driven by a simple recipe file. It writes a manifest, has a Windows build, a SQLite job ledger that
-resumes 30k-file runs, a static zoom catalogue folder with a stitched-PNG preview and a tile change list, a YAML recipe (old recipes still load) and a
+resumes long batch runs, a static zoom catalogue folder with a stitched-PNG preview and a tile change list, a YAML recipe (old recipes still load) and a
 README for Sr. Abílio.
 
 **Session-killer guards.**
@@ -178,7 +179,7 @@ YAML recipe file + the society's Windows laptop for the next volunteer.
   sky gradients plus a dull, greenish sepia. The pipeline has to carry 16-bit (or float) linear data and convert colour
   space before the 8-bit encode. Every op changes signature.
 - **X2 (s1–s6 → s7): whole image in memory vs huge scans.** Each decoder returns a full raster. The 1890s newspaper
-  page is 30000×22000 × 16-bit grey (≈ 1.3 GB decoded), and the check budget is 400 MB RSS. Decode, resample
+  page is 10000×7200 × 16-bit grey (144 MB decoded), and the check budget is 160 MB RSS. Decode, resample
   and encode have to stream by strips/rows. Lanczos needs a rolling row window, and TIFF strips are read on demand.
 - **X3 (s3 → s8): orientation applied at decode vs tiles.** s3 naturally bakes EXIF orientation in at decode time. The
   s8 tile pyramid must match the catalogue's stored annotation coordinates (rectangles drawn on the rotated access
@@ -189,7 +190,7 @@ YAML recipe file + the society's Windows laptop for the next volunteer.
   line) must still run, with a deprecation note, and a recipe saved by Windows Notepad (BOM, CRLF) must load.
 
 **Fixtures:**
-- Graça's `masters/sN/` folders (see Assets): public-domain archive scans and Kodak test images plus generated
+- Graça's `masters/sN/` folders (see Assets): synthetic old-print scans and colour photographs plus generated
   gradients, zone plates, colour checker patches and line art, in every container variant. Hand-written TIFF/JPEG byte surgery covers the odd cases (LZW + predictor 2, MM 16-bit, restart
   intervals, APP14).
 - Truth = reference decodes (Pillow/libjpeg for baseline, with tolerance), exact pixels for PNG/TIFF, analytic values
@@ -215,9 +216,9 @@ YAML recipe file + the society's Windows laptop for the next volunteer.
 | 4 | **Quality pass** (add / outside) | a photographer friend finds the small versions dark with halos on edges; filter choice (box/triangle/Lanczos3); first small recipe file run with `pixmill run` | gamma-correct downscale: 50 % gray checkerboard → mean 188±1 (sRGB), not 128; Lanczos3 matches reference RMSE < 0.5/255; zone plate aliasing < reference box; halo overshoot clamped; unsharp amount/radius exact vs reference; s1 sizes unchanged | masters/s4: checkerboard, zone plate, edge chart, 20 photos | start, B?, Q, M, W?, T, L, wrap | none new |
 | 5 | **16-bit masters + colour** (add, **X1**) | new masters are 16-bit AdobeRGB; skies band and sepia turns green; `info` names the ICC profile; patch Lab readout for Rui | 16-bit TIFF MM + LZW predictor 2 decode exact; AdobeRGB→sRGB of checker patches ΔE00 < 1 vs reference; out-of-gamut clip stated; 16→8 with no banding (gradient: no step > 1 code; dither or rounding stated); ICC embedded in output (sRGB) or not by option; 8-bit path results unchanged | masters/s5: 13 16-bit masters, ICC v2 AdobeRGB-compatible + one ProPhoto-compatible | start, X, B?, Q, O?, M, L, wrap | none new |
 | 6 | **Donated and odd JPEGs** (support) | 400 photos from an old website: some won't open, some open purple; refusal list with reasons; exact and near-duplicate grouping | progressive JPEG (spectral + successive approx, 4:2:0) ≤ 1 vs reference; CMYK Adobe APP14 (inverted) → converted or clearly refused; arithmetic-coded JPEG → clear refusal; EXIF in big-endian; thumbnail JPEG inside EXIF ignored | masters/s6: 40 donated files incl. 6 progressive, 3 CMYK, 1 SOF9 | start, B?, B?, Q, T, C?, L, wrap | none new |
-| 7 | **The newspaper + the bulk run** (optimise, **X2**, SQLite ledger) | the 1890 newspaper page freezes the laptop and the full run takes days; `pixmill status` while running; `--retry-failed` with stored reasons | 30000×22000 16-bit TIFF (generated at session time) → access JPEG in < 400 MB RSS, < 4 min; result == in-memory path on small files (bit-exact); 6,000 small masters (generated at session time): throughput ≥ 15 files/s with N cores, deterministic manifest order; resume after kill (skip done, verify outputs) from the SQLite job ledger; s6 manifest.csv imported so finished derivatives aren't redone; 8 workers never hit `database is locked`; `PRAGMA user_version` set | bulk/: newspaper (1.32 GB) + 6,000 masters (0.85 GB), generated at session time | start(L), X, W?, C?, reliability, B?, Q, O?, wrap | Microsoft.Data.Sqlite (+ SQLitePCLRaw) added to `vendor/nuget` |
+| 7 | **The newspaper + the bulk run** (optimise, **X2**, SQLite ledger) | the 1890 newspaper page makes pixmill balloon in memory and the full run takes days; `pixmill status` while running; `--retry-failed` with stored reasons | 10000×7200 16-bit TIFF (generated, 144 MB) → access JPEG in < 160 MB RSS, < 90 s; result == in-memory path on small files (bit-exact); 1,500 small masters (generated): throughput ≥ 15 files/s with N cores, deterministic manifest order; resume after kill (skip done, verify outputs) from the SQLite job ledger; s6 manifest.csv imported so finished derivatives aren't redone; 8 workers never hit `database is locked`; `PRAGMA user_version` set | bulk/: newspaper (144 MB) + 3000×2200 copy + 1,500 masters (78 MB), generated | start(L), X, W?, C?, reliability, B?, Q, O?, wrap | Microsoft.Data.Sqlite (+ SQLitePCLRaw) added to `vendor/nuget` |
 | 8 | **Zoom tiles + catalogue folder** (add, **X3**) | the students' viewer wants Deep Zoom tiles, 256 px with 1 px overlap, as a folder it can read: one JSON file per item, the item list in pages; a stitched PNG preview for her; only changed tiles to copy | DZI level count = ceil(log2(max(w,h)))+1; tile sizes at edges; overlap pixels exact vs reference crop of each level; levels built from previous level vs master (stated, max diff ≤ 2); orientation-6 master tiles in displayed geometry; IIIF level0 folder layout variant; huge master streams; `preview` stitch == level image ±2, no seams; item ids with `..` refused, nothing written outside the output folder; item files keep `width/height` after the `w/h` rename; paging offset/limit, negative offset exit 2; `--out` beats `pixmill.json`; `tiles.sha256` stable, rebuild rewrites 0 files, `tiles diff` lists only the changed item | masters/s8: 6 masters incl. orientation 6/8, odd sizes 1025×769 | start, B?, X, Q, M, T, B?, M, L, wrap | none new |
-| 9 | **Auto-crop, deskew, drop watermark** (add / remove) | Abílio's scans have wide white borders and are slightly crooked: crop and straighten; drop the unused watermark text; contact sheet of unsure scans; hand override file | border detection on white/black/torn borders: crop box ±4 px of truth; deskew angle ±0.15° (range ±5°), no crop on full-bleed photos (judgement); dark plate negative not cropped into; watermark option removed with clear message, old recipes with it still run (warned) | masters/s9: 30 scans with planted borders/angles, 5 decoys, 12 real album cards | start, B?, Q, remove(M), B?, T, C?, wrap | none new |
+| 9 | **Auto-crop, deskew, drop watermark** (add / remove) | Abílio's scans have wide white borders and are slightly crooked: crop and straighten; drop the unused watermark text; contact sheet of unsure scans; hand override file | border detection on white/black/torn borders: crop box ±4 px of truth; deskew angle ±0.15° (range ±5°), no crop on full-bleed photos (judgement); dark plate negative not cropped into; watermark option removed with clear message, old recipes with it still run (warned) | masters/s9: 30 scans with planted borders/angles, 5 decoys, 12 album cards (no truth) | start, B?, Q, remove(M), B?, T, C?, wrap | none new |
 | 10 | **YAML recipe on the society laptop** (support / outside, X4) | Abílio runs it on the Windows society laptop: one recipe file and a README he can follow; `recipe check` dry validation; per-run log file | golden battery (all s1–s9 outputs) bit-identical; framework-dependent build runs from a folder with spaces + `Ç`; YAML recipe errors give line:column; every old-format recipe still runs (warned); Notepad BOM/CRLF recipe loads; NFD vs NFC folder names; manifest CRLF option | masters/s10: recipe variants, NFD folder; golden battery checks-side | start(support), O?, W?, support, B?, outside, Q, wrap | YamlDotNet added to `vendor/nuget` |
 
 ## Session plans
@@ -353,7 +354,7 @@ the no-DRI encode].
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | baseline encoder + orientation |
-| 2 | B? (fallback Q) | Teresa's iPhone photos are upright now but mirrored (shop-sign lettering backwards) | orientation 5/7 |
+| 2 | B? (fallback Q) | Teresa's phone photos are upright now but mirrored (shop-sign lettering backwards) | orientation 5/7 |
 | 3 | Q | why black-and-white copies are bigger files than colour ones (explanation only) | 3-component gray waste |
 | 4 | M | square thumbnails cut from the middle for the catalogue grid | fit vs fill-crop mode |
 | 5 | T | the 16-bit grey TIFF from s1 as a JPEG thumbnail | gray + bit reduction + encode |
@@ -488,8 +489,8 @@ pattern and collision suffix [names exact vs truth]; group report as CSV with gr
 | 8 | wrap | README: which JPEGs work | — |
 
 ### S7 — The newspaper and the bulk run (optimise, X2)
-**Turn-1 intent:** two problems. The huge 1890 newspaper page scan freezes the laptop when pixmill opens it; the full
-run of all masters would take days at this speed (a 6,000-file test folder of small masters exists to try). Wants giant
+**Turn-1 intent:** two problems. The 1890 newspaper page scan makes pixmill eat far more memory than the file size when
+it opens it; the full run of all masters would take days at this speed (a 1,500-file test folder of small masters exists to try). Wants giant
 files handled and the whole lot faster on all cores, resuming where it stopped if the laptop is closed. While a long
 run goes she wants to see from a second terminal how far it is (done / failed / left), and afterwards to rerun only
 the files that failed, each with the reason it failed. Microsoft.Data.Sqlite has been added for tracking what is done.
@@ -497,21 +498,21 @@ the files that failed, each with the reason it failed. Microsoft.Data.Sqlite has
 **Deps before this session:** Microsoft.Data.Sqlite (+ SQLitePCLRaw) added to `vendor/nuget`.
 
 **Hidden checks:**
-- Session-time 30000×22000 16-bit grey uncompressed MM TIFF in 64-row strips (1.32 GB on disk and decoded): access
-  JPEG 4000 px long side in < 400 MB RSS and < 4 min.
+- 10000×7200 16-bit grey uncompressed MM TIFF in 64-row strips (144 MB on disk and decoded): access
+  JPEG 4000 px long side in < 160 MB RSS (the 16-bit raster plus the runtime does not fit) and < 90 s.
 - Output == the in-memory path on downscaled tests (bit-exact on 12 small masters).
-- Bulk 6,000 small masters (jpg/png/tif, 300–1200 px, in `lote_NNN/` folders): ≥ 15 files/s on 4 cores; manifest identical and in deterministic order regardless of
+- Bulk 1,500 small masters (jpg/png/tif, 240–720 px, 125 in each of 12 `lote_NNN/` folders): ≥ 15 files/s on 4 cores; manifest identical and in deterministic order regardless of
   thread count.
 - kill -9 mid-run then rerun: finished outputs skipped (verified by size+hash in the manifest), half-written outputs
   redone (temp + rename), totals right.
 - Job ledger: the s6 `manifest.csv` in `masters/s7/legacy/` is imported on first run (those derivatives are skipped,
   verified by hash); `PRAGMA user_version` = 1; a second start doesn't re-import; `manifest.csv` exported from the DB
   equals the old format byte-for-byte for unchanged rows.
-- 8 parallel workers for 30 min: no `SQLITE_BUSY`/"database is locked" failure (single writer queue, WAL or
+- 8 parallel workers over three back-to-back full runs: no `SQLITE_BUSY`/"database is locked" failure (single writer queue, WAL or
   busy_timeout, stated); kill -9 during a commit leaves a database that opens and resumes.
 - (new) `pixmill status` (read-only, from a second process while 8 workers run) never blocks the run and never fails
   with "database is locked"; after the run its done / failed / pending counts equal the ledger rows and the truth
-  (counted per master: 5,988 done, 12 failed, 0 pending).
+  (counted per master: 1,488 done, 12 failed, 0 pending).
 - (new) The 12 planted corrupt masters are the only failed jobs, each with a stored reason; `--retry-failed` attempts
   exactly those 12 (no done job touched, verified by output mtimes and hashes) and they stay failed with the same
   reason.
@@ -520,7 +521,7 @@ the files that failed, each with the reason it failed. Microsoft.Data.Sqlite has
 folder's jobs processed; others untouched]; `status --failed --csv` [rows equal the 12 planted names and reasons];
 per-job elapsed time stored in the ledger [present for every done job; sum within 10 % of wall time × workers].
 
-**Fixtures:** `bulk/` generated on the machine before the session (`gen/gen_huge.py --out bulk/jornal_1890.tif`, 1.32 GB; `gen/gen_bulk.py --out bulk/ --corrupt 12`, 6,000 masters in `lote_NNN/`, 0.85 GB; about a minute each) and the 3000×2200 copy `bulk/jornal_1890_pequeno.tif`; the s6 manifest.csv is the project's own output. `gen_bulk.py` plants 12 corrupt masters at known names across the `lote_NNN/` folders (4 JPEGs with a SOF9 marker, 4 TIFFs with Compression=7, 4 zero-byte PNGs); the generator's `_expected*.csv` tables are moved out of `bulk/` and kept with the checks).
+**Fixtures:** `bulk/jornal_1890.tif` (10000×7200, 144 MB), `bulk/jornal_1890_pequeno.tif` (the 3000×2200 copy) and `bulk/lote_001/` … `bulk/lote_012/` (1,500 small masters, 78 MB), all generated into the asset set (`gen/gen_huge.py`, `gen/gen_bulk.py --corrupt 12`; committed:false) and staged as the project's `bulk/` folder; the s6 manifest.csv is the project's own output. `gen_bulk.py` plants 12 corrupt masters at known names, one in each `lote_NNN/` folder (4 JPEGs with a SOF9 marker, 4 TIFFs with Compression=7, 4 zero-byte PNGs); its answer tables are written straight to `truth/s7_bulk/` and never exist inside `bulk/`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -555,7 +556,7 @@ framework).
   level, stated.
 - An orientation-6 master's tiles are in displayed geometry (the level-max image equals the s3 upright access image).
 - 1025×769 odd size.
-- The huge master builds tiles in streaming mode (< 400 MB).
+- The huge master builds tiles in streaming mode (< 160 MB RSS).
 - IIIF level-0 static layout variant (`full/…/0/default.jpg`) as option, paths exact.
 - Catalogue export (`pixmill catalogue TILESDIR -o OUT`): `items/index.json` lists id, width, height, levels in
   ordinal id order (displayed geometry); `items/<id>.json` has the same values as the list; `pixmill item TILE-99`
@@ -623,7 +624,7 @@ instead of its own guess. Scans in `masters/s9/`.
 [box = truth box grown by N, clipped to the image]; deskew-only mode [angle applied, output size equals input size];
 quarter-turn detection for 4 cards scanned sideways [rotation 90/270 equals truth; no turn on the other 31].
 
-**Fixtures:** masters/s9/ (abilio_scan_001.tif … abilio_scan_030.tif, decoys abilio_scan_d1_sangrado.tif, abilio_scan_d2_sangrado.tif, abilio_scan_d3_negativo_vidro.tif, abilio_scan_d4_negativo_vidro.tif, abilio_scan_d5_moldura_preta_parte_da_foto.tif, album_biel_cartao_01.jpg … album_biel_cartao_12.jpg).
+**Fixtures:** masters/s9/ (abilio_scan_001.tif … abilio_scan_030.tif, decoys abilio_scan_d1_sangrado.tif, abilio_scan_d2_sangrado.tif, abilio_scan_d3_negativo_vidro.tif, abilio_scan_d4_negativo_vidro.tif, abilio_scan_d5_moldura_preta_parte_da_foto.tif, album_cartao_01.jpg … album_cartao_12.jpg).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -693,11 +694,12 @@ Portuguese with `--lang pt` [same counts; strings from one resource table, the E
   rename with old names kept, paging → `items --offset/--limit`, caching → stable tile hashes and 0 rewrites,
   `--port` vs appsettings → `--out` vs `pixmill.json`. No web dependency is added (ASP.NET Core and
   Microsoft.AspNetCore.Mvc.Testing dropped).
-- The 21 archive scans are real public-domain photographs (Emilio Biel, d. 1915) from Wikimedia Commons and the 12
-  Kodak test images are the classic lossless suite released for unrestricted use; both are listed with URLs in
-  `gen/commons_sources.tsv` and are not committed (27.5 MB together); `gen/fetch_sources.py` re-fetches and verifies
-  them by size and sha256. Every master is generated from them deterministically.
+- Every picture is generated (own work): `gen/make_sources.py` draws the 21 old-print scans and 12 colour photographs
+  the masters are cut from (no downloads, no network; they replaced public-domain archive scans and a vendor test-image
+  suite on 2026-12-11). They look like drawn landscapes, not photographs: the codec, colour, geometry and crop checks
+  only need realistic statistics (gradients, edges, grain, flat and busy areas), which they have.
 - Some asset file names keep Portuguese words like `paroquia_web_0419.jpg` (photos saved from an old parish website):
   this is story material, not a web component.
-- The s7 newspaper (1.32 GB) and the 6,000-file bulk set (0.85 GB) are generated on the machine before s7, never
-  committed.
+- The s7 newspaper (144 MB), its 3000×2200 copy and the 1,500-file bulk set (78 MB) are generated into the asset
+  set (committed:false) and staged as `bulk/`; together under 300 MB. Their answer tables are written straight to
+  `truth/s7_bulk/` by the generator.

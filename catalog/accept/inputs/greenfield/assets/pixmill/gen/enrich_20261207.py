@@ -1,9 +1,10 @@
 """Enrichment 2026-12-07: new inputs + truth for the `(new)` and stretch checks of pixmill s1-s10.
 
-Usage: <python> -I gen/enrich_20261207.py --masters samples/masters --src samples/_sources --truth truth --qa samples/qa
+Usage: <python> -I gen/enrich_20261207.py --masters samples/masters --src samples/_sources --truth truth --qa check_inputs
 Runs AFTER make_pixmill.py and only READS what it made (masters + truth); it never rewrites an existing file.
 New inputs go to new names in masters/sN/ (where the idea file puts them) or, when they are stretch-only or would
-change a main check's file count, to samples/qa/sN/ (QA copies them in when the stretch is pulled).
+change a main check's file count, to check_inputs/sN/ (outside samples/: the checks feed them to the product when the stretch is pulled; never staged
+into the project).
 All randomness comes from numpy default_rng(20261207 + k) streams private to this script. Deterministic.
 """
 import argparse
@@ -62,7 +63,7 @@ def fsha(p):
 
 
 def src(name):
-    for sub in ("commons", "kodak"):
+    for sub in ("scans", "photos"):
         p = os.path.join(SRC, sub, name)
         if os.path.exists(p):
             return Image.open(p)
@@ -98,6 +99,8 @@ PIX_NEW = []    # same columns as truth/pixels.csv
 
 
 def rel(p):
+    if os.path.abspath(p).startswith(os.path.abspath(QA) + os.sep):   # check-only inputs: path from the assets folder
+        return "check_inputs/" + os.path.relpath(p, QA).replace(os.sep, "/")
     return os.path.relpath(p, M).replace(os.sep, "/")
 
 
@@ -303,7 +306,7 @@ for f in s1_files:
 DD = md(S1, "diff")
 rng = R(1)
 yy, xx = np.mgrid[0:512, 0:512]
-base = np.asarray(photo("kodim21.png", 512).resize((512, 512), Image.LANCZOS), np.int64)
+base = np.asarray(photo("foto_09.png", 512).resize((512, 512), Image.LANCZOS), np.int64)
 noise = rng.integers(-3, 4, (512, 512, 3))
 a_img = np.clip(base + noise, 0, 255)
 BX, BY, BW = 200, 160, 100
@@ -387,10 +390,10 @@ pix(p_sof1, a_sof1, exact=False, note="SOF1; identical scan data to scanner_velh
 info(p_12, "JPEG", a_twin.shape[1], a_twin.shape[0], 3, 12, "ycbcr", note="SOF1 declaring 12-bit precision -> refuse")
 
 phones = [  # name, source, make, model, DTO, gps (lat, lon) or None, orientation
-    ("IMG_20240601_143012.jpg", "kodim13.png", "Xiaomi", "Redmi Note 9 Pro", "2024:06:01 14:30:12", (41.140833, -8.611389), 1),
-    ("IMG_20240602_091544.jpg", "kodim16.png", "Apple", "iPhone 11", "2024:06:02 09:15:44", (41.158056, -8.674722), 1),
-    ("IMG_20240603_180233.jpg", "kodim22.png", "samsung", "SM-G991B", "2024:06:03 18:02:33", (41.135, -8.613333), 1),
-    ("IMG_20240604_120000.jpg", "kodim23.png", "motorola", "moto g(8) power", "2024:06:04 12:00:00", None, 1),
+    ("IMG_20240601_143012.jpg", "foto_07.png", "Corvo", "Corvo Note 9 Pro", "2024:06:01 14:30:12", (41.140833, -8.611389), 1),
+    ("IMG_20240602_091544.jpg", "foto_08.png", "Pomar", "Pomar 11", "2024:06:02 09:15:44", (41.158056, -8.674722), 1),
+    ("IMG_20240603_180233.jpg", "foto_10.png", "Seixo", "SX-G991B", "2024:06:03 18:02:33", (41.135, -8.613333), 1),
+    ("IMG_20240604_120000.jpg", "foto_11.png", "Moinho", "moinho g(8) power", "2024:06:04 12:00:00", None, 1),
 ]
 s2_exif_rows = []
 ifd0_dumps = {}
@@ -439,7 +442,7 @@ for f in sorted(os.listdir(S2)):
     dto = ex.get_ifd(0x8769).get(0x9003, "") if ex else ""
     gps = "yes" if ex and ex.get_ifd(0x8825) else "no"
     if make:
-        assert (make, model, dt0) == ("samsung", "SM-A505FN", "2024:03:12 10:15:22"), f
+        assert (make, model, dt0) == ("Seixo", "SX-A505", "2024:03:12 10:15:22"), f
     s2_exif_rows.append([rp, dto, make, model, gps, "", "", "", "", dt0,
                          "IFD0 DateTime (0x0132) only; no DateTimeOriginal" if make else "no EXIF"])
 s2_exif_rows.sort(key=lambda r: r[0])
@@ -492,7 +495,7 @@ x0 = min(b[0] for b in boxes); y0 = min(b[1] for b in boxes)
 x1 = min(im.width, max(b[0] for b in boxes) + mcu_w); y1 = min(im.height, max(b[1] for b in boxes) + mcu_h)
 assert len({b[1] for b in boxes}) == 1
 jdump("s2_stretch.json", {
-    "dri_scrambled": {"file": "qa/s2/IMG_20240402_181102_dri4_intervalo_estragado.jpg",
+    "dri_scrambled": {"file": "check_inputs/s2/IMG_20240402_181102_dri4_intervalo_estragado.jpg",
                       "intact_twin": "s2/IMG_20240402_181102_dri4.jpg", "restart_interval_mcus": 4,
                       "mcu_px": [mcu_w, mcu_h], "mcus_per_row": mcux, "scrambled_interval_index": K,
                       "scrambled_mcus": [m0, m0 + 3], "scrambled_bytes": [s0, s1_],
@@ -508,13 +511,13 @@ jdump("s2_stretch.json", {
 
 # ================================================================= S3
 S3 = os.path.join(M, "s3")
-desc3 = "Coleção Biel – ponte D. Maria Pia, Porto"
+desc3 = "Coleção Cerveira – ponte D. Maria Pia, Porto"
 s3_rows = []
 gps3 = (41.139722, -8.597222)
 for o in range(1, 9):
     old = os.path.join(S3, f"orientacao_{o}.jpg")
     dt = f"2023:09:{10 + o:02d} 16:4{o}:0{o}"
-    ifd0 = [(0x010E, 2, desc3.encode("utf-8")), (0x010F, 2, b"Canon"), (0x0110, 2, b"Canon EOS 450D"),
+    ifd0 = [(0x010E, 2, desc3.encode("utf-8")), (0x010F, 2, b"Atlas"), (0x0110, 2, b"Atlas D450"),
             (0x0112, 3, [o]), (0x0132, 2, dt.encode())]
     exif = [(0x9000, 7, b"0230"), (0x9003, 2, dt.encode())]
     gpse, la, lo = gps_entries(*gps3)
@@ -526,17 +529,17 @@ for o in range(1, 9):
     assert ex[0x0112] == o and ex.get_ifd(0x8769)[0x9003] == dt
     info(new, "JPEG", Image.open(new).width, Image.open(new).height, 3, 8, "ycbcr", orient=o,
          note="orientation set + full EXIF (" + ("MM" if o % 2 == 0 else "II") + ")")
-    s3_rows.append(["s3/" + os.path.basename(new), o, "MM" if o % 2 == 0 else "II", "Canon", "Canon EOS 450D", dt,
+    s3_rows.append(["s3/" + os.path.basename(new), o, "MM" if o % 2 == 0 else "II", "Atlas", "Atlas D450", dt,
                     desc3, desc3.encode("utf-8").hex(), "N", rat_str(la), "W", rat_str(lo),
                     "same scan data as s3/orientacao_%d.jpg (upright truth in s3_orientation.csv)" % o])
 wcsv(os.path.join(T, "s3_exif.csv"), ["file", "orientation", "byte_order", "Make", "Model", "DateTimeOriginal",
                                       "ImageDescription_utf8", "ImageDescription_hex", "GPSLatitudeRef", "GPSLatitude",
                                       "GPSLongitudeRef", "GPSLongitude", "note"], s3_rows)
-photos3 = ["cachao_station_and_meireles_bridge_emilio_biel.jpg", "emilio_biel_rio_tua_caminho_de_ferro_de_mirandela.jpg",
-           "fragas_mas_bridge_and_tunnels_emilio_biel.jpg", "ponte_p_nsil_e_lu_s_i_c_1883_em_lio_biel.jpg",
-           "postalportopmariapia.jpg", "presas_bridge_emilio_biel.jpg", "presas_tunnel_emilio_biel.jpg",
-           "sao_lourenco_railway_station_emilio_biel.jpg", "tralhariz_halt_and_alvela_tunnel_emilio_biel.jpg",
-           "kodim13.png"]
+photos3 = ["vista_01.jpg", "vista_02.jpg",
+           "vista_03.jpg", "vista_04.jpg",
+           "vista_05.jpg", "vista_06.jpg", "vista_07.jpg",
+           "vista_08.jpg", "vista_09.jpg",
+           "foto_07.png"]
 ph_rows = []
 for i, n in enumerate(photos3):
     p = os.path.join(S3, f"foto_{i + 1:02d}.jpg")
@@ -646,7 +649,7 @@ jdump("s4_reference.json", {
                               "bg": [255, 255, 255], "rule": "linear light: c*a + bg*(1-a), then sRGB, half up"},
     "logo_lanczos3_300": {"reference_png": f"s4_ref/logotipo_ahlb_alfa_lanczos3_{lo300[0]}x{lo300[1]}.png",
                           "sha256": h(logo_l3), "rule": "premultiplied alpha"},
-    "fill_crop": {"qa_inputs": ["qa/s4/grelha_4000x2667.png", "qa/s4/grelha_2667x4000.png"],
+    "fill_crop": {"qa_inputs": ["check_inputs/s4/grelha_4000x2667.png", "check_inputs/s4/grelha_2667x4000.png"],
                   "rule": "scale=max(bw/w,bh/h); resized dims floor(dim*scale+0.5); crop x centred; y centred or 0 (top)",
                   "4000x2667_to_300x300_centre": fill_geom(4000, 2667, 300, 300, "centre"),
                   "4000x2667_to_300x300_top": fill_geom(4000, 2667, 300, 300, "top"),
@@ -836,7 +839,7 @@ def gray_icc(desc, gamma):
 
 QA5 = md(QA, "s5")
 gicc = gray_icc("Gray Gamma 2.2 compatible", 2.2)
-g8 = 255 - np.asarray(photo("presas_tunnel_emilio_biel.jpg", 1000, "L"), np.int64)
+g8 = 255 - np.asarray(photo("vista_07.jpg", 1000, "L"), np.int64)
 rng = R(5)
 g16 = np.clip(g8 * 257 + rng.integers(-128, 129, g8.shape), 0, 65535).astype(np.uint16)
 p_g = os.path.join(QA5, "negativo_gray_icc.tif")
@@ -851,7 +854,7 @@ try:
     lcms_note = f"LittleCMS from the 8-bit-truncated plate: max |diff| vs reference = {int(np.abs(lc8.astype(int) - gref.astype(int)).max())}"
 except Exception as e:  # informational only
     lcms_note = f"LittleCMS cross-check unavailable: {type(e).__name__}"
-jdump("s5_gray_icc.json", {"file": "qa/s5/negativo_gray_icc.tif", "size": [g16.shape[1], g16.shape[0]],
+jdump("s5_gray_icc.json", {"file": "check_inputs/s5/negativo_gray_icc.tif", "size": [g16.shape[1], g16.shape[0]],
                            "icc_desc": gp["desc"], "icc_model": gp["model"], "trc_gamma_exact": str(gp["gamma"]),
                            "pixels_sha256_u16le": h(g16),
                            "reference_srgb_png": "s5_negativo_gray_srgb_ref.png", "reference_sha256": h(gref),
@@ -880,7 +883,7 @@ DTO6 = "2009:06:13 11:02:40"
 
 
 def exif6(dto):
-    pl, _ = build_exif([(0x010F, 2, b"Canon"), (0x0110, 2, b"Canon PowerShot A570 IS"), (0x0132, 2, dto.encode())],
+    pl, _ = build_exif([(0x010F, 2, b"Atlas"), (0x0110, 2, b"Atlas Compact A570"), (0x0132, 2, dto.encode())],
                        [(0x9000, 7, b"0220"), (0x9003, 2, dto.encode())])
     return pl
 
@@ -1005,7 +1008,7 @@ jdump("s6_truth.json", {
     "dto_names_stretch": {"rows": dto_rows, "collision": ["s6/paroquia_web_0419.jpg", "s6/paroquia_web_0420.jpg"],
                           "note": "only the new paroquia files carry DateTimeOriginal; 0419 and 0420 share it "
                                   "(collision suffix); every other file falls back to its stated rule"},
-    "progressive_partial": {"file": "qa/s6/familia_sousa_002_cortada_3_scans.jpg", "cut_before_scan": 4,
+    "progressive_partial": {"file": "check_inputs/s6/familia_sousa_002_cortada_3_scans.jpg", "cut_before_scan": 4,
                             "scans_in_full_file": len(sos), "reference_png": "s6_partial_ref.png",
                             "reference_sha256": h(part), "rule": "<= 8 vs reference partial decode (libjpeg-turbo via Pillow)"},
 })
@@ -1074,7 +1077,7 @@ wcsv(os.path.join(QA9, "ajustes.csv"), ["ficheiro", "x", "y", "largura", "altura
 QA9d = md(QA9, "deitadas")
 rng = R(9)
 qt_rows = []
-for k, (n, turn) in enumerate((("kodim01.png", 90), ("kodim03.png", 270), ("kodim07.png", 90), ("kodim08.png", 270))):
+for k, (n, turn) in enumerate((("foto_01.png", 90), ("foto_03.png", 270), ("foto_05.png", 90), ("foto_06.png", 270))):
     content = photo(n, 800)
     cw, ch_ = content.size
     pad = int(rng.integers(70, 150))
@@ -1092,12 +1095,12 @@ for k, (n, turn) in enumerate((("kodim01.png", 90), ("kodim03.png", 270), ("kodi
         bx = (canvas.height - pad - ch_, pad, canvas.height - pad, pad + cw)
     else:               # stored = canvas rotated 90 ccw: canvas (x,y) -> stored (y, W-1-x)
         bx = (pad, canvas.width - pad - cw, pad + ch_, canvas.width - pad)
-    qt_rows.append(["qa/s9/deitadas/" + os.path.basename(p), turn, sw, sh, *bx, cw, ch_])
+    qt_rows.append(["check_inputs/s9/deitadas/" + os.path.basename(p), turn, sw, sh, *bx, cw, ch_])
 wcsv(os.path.join(T, "s9_quarter_turns.csv"), ["file", "rotate_ccw_deg_to_upright", "stored_w", "stored_h",
                                                "bbox_x0", "bbox_y0", "bbox_x1", "bbox_y1", "upright_content_w",
                                                "upright_content_h"], qt_rows)
 jdump("s9_ajustes.json", {
-    "file": "qa/s9/ajustes.csv", "rows": ref9,
+    "file": "check_inputs/s9/ajustes.csv", "rows": ref9,
     "missing_row": "abilio_scan_099.tif (no such scan): warned and skipped",
     "conventions": "x,y,largura,altura in the frame AFTER the angle is applied; angulo = degrees counter-clockwise "
                    "applied as PIL rotate(angulo, BICUBIC, expand=True, fill = border colour) about the image centre; "
@@ -1105,7 +1108,7 @@ jdump("s9_ajustes.json", {
                    "references depend on the interpolator; compare rotated rows with the idea's +-1 only if the "
                    "builder states bicubic, else use size +-1 and a mean-abs tolerance.",
     "pad_rule": "--pad N: box = truth bbox grown by N on every side, clipped to the image",
-    "quarter_turns": "truth/s9_quarter_turns.csv (QA-side files qa/s9/deitadas/; the 35 planted + 12 album scans in "
+    "quarter_turns": "truth/s9_quarter_turns.csv (QA-side files check_inputs/s9/deitadas/; the 35 planted + 12 album scans in "
                      "masters/s9 need no turn)",
 })
 

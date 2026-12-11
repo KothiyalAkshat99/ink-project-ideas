@@ -35,7 +35,7 @@ NOTES = {}
 
 
 def src(name):
-    for sub in ("commons", "kodak"):
+    for sub in ("scans", "photos"):
         p = os.path.join(SRC, sub, name)
         if os.path.exists(p):
             return Image.open(p)
@@ -90,16 +90,16 @@ def fit_inside(w, hh, box):
 
 # ------------------------------------------------------------------ s1: TIFF + PNG masters (8-bit sRGB-ish)
 S1 = d("s1")
-biel = [f"biel_1885_album_{i:02d}.jpg" for i in range(1, 13)]
-kod = ["kodim01.png", "kodim02.png", "kodim03.png", "kodim06.png", "kodim07.png", "kodim08.png", "kodim13.png",
-       "kodim16.png", "kodim21.png", "kodim22.png", "kodim23.png", "kodim24.png"]
+albums = [f"album_{i:02d}.jpg" for i in range(1, 13)]
+kod = ["foto_01.png", "foto_02.png", "foto_03.png", "foto_04.png", "foto_05.png", "foto_06.png", "foto_07.png",
+       "foto_08.png", "foto_09.png", "foto_10.png", "foto_11.png", "foto_12.png"]
 
 pngs = []
-a = np.asarray(photo(biel[1], 1024))
+a = np.asarray(photo(albums[1], 1024))
 p = f"{S1}/BHL-0001_postal_ribeira.png"; write_png(p, a, 2, 8, filters=(0, 1, 2, 3, 4)); pngs.append((p, a, 2, 8, "rgb"))
 a = np.asarray(photo(kod[0], 768))
 p = f"{S1}/BHL-0002_porta_vermelha.png"; write_png(p, a, 2, 8, filters=(4, 3, 2, 1, 0, 4, 4)); pngs.append((p, a, 2, 8, "rgb"))
-a = np.asarray(photo(biel[4], 900))
+a = np.asarray(photo(albums[4], 900))
 p = f"{S1}/BHL-0003_ponte_entrelacado.png"; write_png(p, a, 2, 8, interlace=True); pngs.append((p, a, 2, 8, "rgb"))
 a = np.asarray(photo(kod[8], 768, "L"))
 p = f"{S1}/BHL-0004_farol_cinza_entrelacado.png"; write_png(p, a, 0, 8, interlace=True, filters=(1, 4)); pngs.append((p, a, 0, 8, "gray"))
@@ -113,24 +113,24 @@ p = f"{S1}/BHL-0005_carimbo_paleta.png"; write_png(p, idx[:, :, None], 3, 8, pal
 rgba = np.concatenate([pal[idx], np.array(trns, np.uint8)[idx][:, :, None]], -1)
 pngs.append((p, rgba, 3, 8, "palette+tRNS"))
 # 4-bit palette
-pim = photo(biel[6], 700).convert("L").quantize(16)
+pim = photo(albums[6], 700).convert("L").quantize(16)
 idx = np.asarray(pim)
 pal = np.array(pim.getpalette()[:16 * 3], np.uint8).reshape(16, 3)
 p = f"{S1}/BHL-0006_igreja_16cores.png"; write_png(p, idx[:, :, None], 3, 4, palette=pal)
 pngs.append((p, pal[idx], 3, 4, "palette"))
 # gray + alpha
-g = np.asarray(photo(biel[5], 800, "L"))
+g = np.asarray(photo(albums[5], 800, "L"))
 al = np.full_like(g, 255); al[:, :30] = 0; al[:, 30:60] = 128
 p = f"{S1}/BHL-0007_bolsa_cinza_alfa.png"; write_png(p, np.stack([g, al], -1), 4, 8); pngs.append((p, np.stack([g, al], -1), 4, 8, "gray+alpha"))
 # 16-bit gray / rgb read
-g16 = (np.asarray(photo(biel[7], 900, "L"), np.uint16) * 257 + rng.integers(0, 200, (1,)).astype(np.uint16)) \
+g16 = (np.asarray(photo(albums[7], 900, "L"), np.uint16) * 257 + rng.integers(0, 200, (1,)).astype(np.uint16)) \
     .clip(0, 65535).astype(np.uint16)
 p = f"{S1}/BHL-0008_hospital_16bit.png"; write_png(p, g16, 0, 16); pngs.append((p, g16, 0, 16, "gray"))
 c16 = (np.asarray(photo(kod[5], 768), np.uint16) * 257).astype(np.uint16)
 p = f"{S1}/BHL-0009_janelas_16bit.png"; write_png(p, c16, 2, 16, filters=(2, 4)); pngs.append((p, c16, 2, 16, "rgb"))
 a = np.asarray(photo(kod[11], 768).convert("RGBA")).copy(); a[..., 3] = np.linspace(255, 64, a.shape[1]).astype(np.uint8)[None, :]
 p = f"{S1}/BHL-0010_mural_rgba.png"; write_png(p, a, 6, 8); pngs.append((p, a, 6, 8, "rgba"))
-a = np.asarray(photo(biel[9], 1000))
+a = np.asarray(photo(albums[9], 1000))
 p = f"{S1}/BHL-0011_arrabaldes_idat_partido.png"; write_png(p, a, 2, 8, idat_split=8192); pngs.append((p, a, 2, 8, "rgb"))
 a = np.asarray(photo(kod[9], 768))
 phys = struct.pack(">IIB", 11811, 11811, 1)
@@ -146,13 +146,13 @@ for p, arr, ct, bd, col in pngs:
     pix(p, arr, note="palette expanded to RGB(A)" if ct == 3 else "")
 
 tifs = []
-a = np.asarray(photo(biel[0], 1024)); p = f"{S1}/BHL-0101_douro_II.tif"
-write_tiff(p, a, order="II", dpi=600, software="EPSON Scan"); tifs.append((p, a, "II none"))
-a = np.asarray(photo(biel[2], 1024)); p = f"{S1}/BHL-0102_passeio_MM.tif"
-write_tiff(p, a, order="MM", dpi=600, software="EPSON Scan"); tifs.append((p, a, "MM none"))
-a = np.asarray(photo(biel[3], 960)); p = f"{S1}/BHL-0103_jardim_packbits.tif"
+a = np.asarray(photo(albums[0], 1024)); p = f"{S1}/BHL-0101_douro_II.tif"
+write_tiff(p, a, order="II", dpi=600, software="ScanStudio 3"); tifs.append((p, a, "II none"))
+a = np.asarray(photo(albums[2], 1024)); p = f"{S1}/BHL-0102_passeio_MM.tif"
+write_tiff(p, a, order="MM", dpi=600, software="ScanStudio 3"); tifs.append((p, a, "MM none"))
+a = np.asarray(photo(albums[3], 960)); p = f"{S1}/BHL-0103_jardim_packbits.tif"
 write_tiff(p, a, order="II", compression=32773, rows_per_strip=8); tifs.append((p, a, "II PackBits"))
-a = np.asarray(photo(biel[10], 960)); p = f"{S1}/BHL-0104_massarelos_packbits_MM.tif"
+a = np.asarray(photo(albums[10], 960)); p = f"{S1}/BHL-0104_massarelos_packbits_MM.tif"
 write_tiff(p, a, order="MM", compression=32773, rows_per_strip=1); tifs.append((p, a, "MM PackBits rps1"))
 a = np.asarray(photo(kod[6], 768)); p = f"{S1}/BHL-0105_tiras_16.tif"
 write_tiff(p, a, order="II", rows_per_strip=16); tifs.append((p, a, "II strips16"))
@@ -164,12 +164,12 @@ pre = a.astype(np.uint16); pre[..., :3] = (pre[..., :3] * pre[..., 3:4] + 127) /
 write_tiff(p, pre.astype(np.uint8), order="II", extra_alpha=1); tifs.append((p, pre.astype(np.uint8), "II ExtraSamples=1 associated"))
 a = np.asarray(photo(kod[4], 768).convert("RGBA")).copy(); a[..., 3] = np.linspace(0, 255, a.shape[0]).astype(np.uint8)[:, None]
 p = f"{S1}/BHL-0108_janela_alfa.tif"; write_tiff(p, a, order="MM", extra_alpha=2); tifs.append((p, a, "MM ExtraSamples=2 unassociated"))
-g = np.asarray(photo(biel[11], 1024, "L")); p = f"{S1}/BHL-0109_praia_cinza.tif"
+g = np.asarray(photo(albums[11], 1024, "L")); p = f"{S1}/BHL-0109_praia_cinza.tif"
 write_tiff(p, g, order="II", compression=32773, rows_per_strip=64, dpi=400); tifs.append((p, g, "II gray PackBits"))
 for p, arr, note in tifs:
     hh, ww = arr.shape[:2]
     ch = 1 if arr.ndim == 2 else arr.shape[2]
-    info(p, "TIFF", ww, hh, ch, 8, {1: "gray", 3: "rgb", 4: "rgba"}[ch], dpi="600" if "EPSON" in note or "_II." in p or "_MM." in p else "", note=note)
+    info(p, "TIFF", ww, hh, ch, 8, {1: "gray", 3: "rgb", 4: "rgba"}[ch], dpi="600" if "ScanStudio" in note or "_II." in p or "_MM." in p else "", note=note)
     pix(p, arr, note=note)
 NOTES["s1"] = f"{len(pngs)} PNG + {len(tifs)} TIFF masters"
 
@@ -186,7 +186,7 @@ with open(f"{TRUTH}/s1_fit_inside.csv", "w", newline="") as f:
 S2 = d("s2")
 
 
-def exif_bytes(orientation=1, make="samsung", model="SM-A505FN", dt="2024:03:12 10:15:22", big_endian=False,
+def exif_bytes(orientation=1, make="Seixo", model="SX-A505", dt="2024:03:12 10:15:22", big_endian=False,
                thumb=None):
     E = ">" if big_endian else "<"
     ents0 = []
@@ -243,7 +243,7 @@ def ref_decode(path):
 
 
 jp = []
-crop_src = [photo(n, 1400) for n in (kod[0], kod[3], kod[9], kod[11], kod[6], biel[4], biel[8], kod[10])]
+crop_src = [photo(n, 1400) for n in (kod[0], kod[3], kod[9], kod[11], kod[6], albums[4], albums[8], kod[10])]
 for i, (sub, tag) in enumerate([(0, "444"), (1, "422"), (2, "420"), (0, "444"), (1, "422"), (2, "420")]):
     im = crop_src[i]
     p = f"{S2}/IMG_2024031{i}_10{i}522_{tag}.jpg"
@@ -259,8 +259,8 @@ p = f"{S2}/scanner_velho_q12.jpg"; save_jpeg(p, crop_src[6], quality=12); jp.app
 p = f"{S2}/scanner_velho_q100.jpg"; save_jpeg(p, crop_src[7], quality=100, subsampling=0); jp.append((p, "q100 all-ones tables", 1))
 qt = [list(range(1, 65)), [max(1, 64 - i) for i in range(64)]]
 p = f"{S2}/scanner_velho_tabelas_proprias.jpg"; save_jpeg(p, crop_src[1], qtables=qt, subsampling=2); jp.append((p, "custom quant tables", 1))
-p = f"{S2}/postal_cinzento.jpg"; save_jpeg(p, photo(biel[7], 1200, "L"), quality=85); jp.append((p, "grayscale", 1))
-p = f"{S2}/postal_cinzento_2.jpg"; save_jpeg(p, photo(biel[10], 1100, "L"), quality=70, restart_marker_blocks=7); jp.append((p, "grayscale DRI 7", 1))
+p = f"{S2}/postal_cinzento.jpg"; save_jpeg(p, photo(albums[7], 1200, "L"), quality=85); jp.append((p, "grayscale", 1))
+p = f"{S2}/postal_cinzento_2.jpg"; save_jpeg(p, photo(albums[10], 1100, "L"), quality=70, restart_marker_blocks=7); jp.append((p, "grayscale DRI 7", 1))
 full = save_jpeg(f"{S2}/_tmp.jpg", crop_src[2], quality=85)
 os.remove(f"{S2}/_tmp.jpg")
 p = f"{S2}/IMG_20240415_090001_cortada.jpg"
@@ -313,7 +313,7 @@ with open(f"{TRUTH}/s3_orientation.csv", "w", newline="") as f:
         b = io.BytesIO(); chk.save(b, "PNG", exif=ex); b.seek(0)
         assert np.array_equal(np.asarray(ImageOps.exif_transpose(Image.open(b)).convert("RGB")), up_arr), o
         p = f"{S3}/orientacao_{o}.jpg"
-        save_jpeg(p, stored, quality=92, exif=exif_bytes(orientation=o, make="Canon", model="Canon EOS 450D"))
+        save_jpeg(p, stored, quality=92, exif=exif_bytes(orientation=o, make="Atlas", model="Atlas D450"))
         tw = f"{S3}/orientacao_{o}_sem_perdas.png"   # lossless twin with the same EXIF so exact pixels can be compared
         ex = stored.getexif(); ex[0x0112] = o
         stored.save(tw, "PNG", exif=ex)
@@ -355,7 +355,7 @@ with open(f"{TRUTH}/s4_quality.json", "w") as f:
         "placa_zonas.png": {"note": "aliasing energy outside the passband must be below a box-filter reference at 4x down"},
         "aresta_inclinada.png": {"note": "overshoot/undershoot after sharpen must stay within [0,255] clamp; halo width"},
     }, f, indent=1)
-names4 = [biel[i] for i in range(12)] + kod[:8]
+names4 = [albums[i] for i in range(12)] + kod[:8]
 for i, n in enumerate(names4):
     im = photo(n, 1600)
     p = f"{S4}/foto_{i + 1:02d}.tif" if i % 2 else f"{S4}/foto_{i + 1:02d}.png"
@@ -384,14 +384,14 @@ def to16(x):
 
 s5rows = []
 for i in range(10):
-    n = biel[i]
+    n = albums[i]
     rgb = sepia(photo(n, 1200), tone=(1.06, 0.97, 0.78) if i % 2 else (1.04, 1.0, 0.86))
     # encode as AdobeRGB values: sepia defined in sRGB -> linear -> XYZ -> AdobeRGB (approximation used only to make
     # plausible masters; the truth for the colour check comes from the patch chart below)
     p = f"{S5}/VID-{1890 + i}_placa_16bit_adobergb.tif"
     arr = to16(rgb ** (1.0 / 1.0))
     write_tiff(p, arr, bits=16, order="MM", compression=5, predictor=2, rows_per_strip=16, icc=adobe_icc, dpi=1200,
-               software="SilverFast 8 (old Mac station)")
+               software="ScanStudio 8 (old Mac station)")
     info(p, "TIFF", arr.shape[1], arr.shape[0], 3, 16, "rgb", icc="Adobe RGB (1998) compatible", dpi="1200",
          note="MM LZW predictor 2")
     pix(p, arr)
@@ -441,7 +441,7 @@ with open(f"{TRUTH}/s5_patches_adobergb_to_srgb.csv", "w", newline="") as f:
             s8 = np.round(srgb[yy, xx] * 255).astype(int)
             w.writerow([yy, xx, *a16.tolist(), *s8.tolist(), *lcms[yy, xx].tolist(), int(clip[yy, xx].any())])
 # ProPhoto one + an 8-bit control that must stay unchanged
-rgb = sepia(photo(biel[11], 1100))
+rgb = sepia(photo(albums[11], 1100))
 arr = to16(rgb)
 p = f"{S5}/VID-1911_prophoto.tif"
 write_tiff(p, arr, bits=16, order="II", compression=5, predictor=2, rows_per_strip=24, icc=pro_icc)
@@ -452,7 +452,7 @@ NOTES["s5"] = "10 16-bit AdobeRGB plates, sky gradient, colour chart, ProPhoto p
 # ------------------------------------------------------------------ s6: donated web/odd JPEGs (40)
 S6 = d("s6")
 web = []
-pool = biel + kod
+pool = albums + kod
 for i in range(40):
     n = pool[i % len(pool)]
     im = photo(n, int(rng.choice([640, 800, 1024])))
@@ -470,7 +470,7 @@ for i in range(40):
             f.write(bytes(data))
         kind = "SOF9 arithmetic marker (must be refused clearly)"
     elif i in (10, 11):
-        save_jpeg(name, im, quality=82, exif=exif_bytes(orientation=1, make="NIKON CORPORATION", model="COOLPIX P100",
+        save_jpeg(name, im, quality=82, exif=exif_bytes(orientation=1, make="LUMORA OPTICS", model="LUMORA P100",
                                                          big_endian=True)); kind = "EXIF big-endian"
     elif i in (12, 13):
         tb = io.BytesIO(); t = im.copy(); t.thumbnail((160, 160)); t.save(tb, "JPEG", quality=70)
@@ -510,8 +510,8 @@ NOTES["s6"] = "40 donated files incl 6 progressive, 3 CMYK, 1 SOF9, odd containe
 
 # ------------------------------------------------------------------ s8: tile masters with orientation tags
 S8 = d("s8")
-specs = [(1025, 769, 1, kod[0]), (769, 1025, 1, biel[3]), (2049, 1537, 6, biel[0]), (1600, 1200, 8, biel[1]),
-         (513, 257, 1, kod[9]), (3000, 2000, 1, biel[5])]
+specs = [(1025, 769, 1, kod[0]), (769, 1025, 1, albums[3]), (2049, 1537, 6, albums[0]), (1600, 1200, 8, albums[1]),
+         (513, 257, 1, kod[9]), (3000, 2000, 1, albums[5])]
 with open(f"{TRUTH}/s8_dzi.csv", "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["file", "stored_w", "stored_h", "orientation", "displayed_w", "displayed_h", "dzi_levels",
@@ -576,12 +576,12 @@ for i in range(2):
     write_tiff(p, np.asarray(im), order="II", compression=5, predictor=2)
     rows9.append([rel(p), "none (full bleed)", 0.0, 0, 0, im.width, im.height, im.width, im.height, "", "DECOY: do not crop"])
 for i in range(2):
-    g = 255 - np.asarray(photo(biel[i + 6], 1000, "L"))
+    g = 255 - np.asarray(photo(albums[i + 6], 1000, "L"))
     g = (g * 0.35).astype(np.uint8)
     p = f"{S9}/abilio_scan_d{i + 3}_negativo_vidro.tif"
     write_tiff(p, g, order="II", compression=5, predictor=2)
     rows9.append([rel(p), "dark plate negative", 0.0, 0, 0, g.shape[1], g.shape[0], g.shape[1], g.shape[0], "", "DECOY: dark image, do not crop into it"])
-im = photo(biel[2], 1000)
+im = photo(albums[2], 1000)
 a = np.asarray(im).copy(); a[:, :12] = 0; a[:, -12:] = 0
 p = f"{S9}/abilio_scan_d5_moldura_preta_parte_da_foto.tif"
 write_tiff(p, a, order="II", compression=5, predictor=2)
@@ -593,9 +593,9 @@ with open(f"{TRUTH}/s9_crop_deskew.csv", "w", newline="") as f:
     w.writerows(rows9)
 # real album mounts (no truth; judged by eye) - full scans of 1885 album cards
 for i in range(1, 13):
-    im = src(f"biel_1885_album_{i:02d}.jpg").convert("RGB")
+    im = src(f"album_{i:02d}.jpg").convert("RGB")
     im.thumbnail((1800, 1800), Image.LANCZOS)
-    p = f"{S9}/album_biel_cartao_{i:02d}.jpg"
+    p = f"{S9}/album_cartao_{i:02d}.jpg"
     save_jpeg(p, im, quality=90, dpi=(300, 300))
 NOTES["s9"] = "30 planted scans + 5 decoys + 12 real album mount scans (no truth)"
 
@@ -643,7 +643,7 @@ with open(f"{TRUTH}/s10_recipes.json", "w") as f:
 nfd_dir = os.path.join(S10, unicodedata.normalize("NFD", "Coleção Çerveira"), "Postais da Ribeira 1905")
 os.makedirs(nfd_dir, exist_ok=True)
 for i in range(3):
-    im = photo(biel[i], 900)
+    im = photo(albums[i], 900)
     write_png(os.path.join(nfd_dir, unicodedata.normalize("NFD", f"Ribeira nº{i + 1} – São João.png")), np.asarray(im), 2, 8)
 NOTES["s10"] = "old recipe, BOM+CRLF YAML, YAML with error, NFD-named folder with spaces/Ç"
 

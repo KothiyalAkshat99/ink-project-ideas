@@ -1,7 +1,8 @@
 """s7 'the 1890 newspaper page': a huge 16-bit grayscale TIFF, written strip by strip (never in memory).
 
-Usage: <python> -I gen_huge.py --out jornal_1890.tif [--width 30000 --height 22000 --seed 1890 --order MM]
-Default ~1.32 GB (uncompressed, MM, 64-row strips). Generated on the machine at session time, never stored, gitignored.
+Usage: <python> -I gen_huge.py --out jornal_1890.tif [--width 10000 --height 7200 --seed 1890 --order MM]
+Default 10000x7200, 144 MB (uncompressed, MM, 64-row strips; a broadsheet page at about 600 dpi). Generated into the
+assets folder (gitignored, committed:false in MANIFEST) and staged as the project's bulk/ folder.
 Prints the per-strip mean table path as truth (mean of each 1000x1000 block, 16-bit).
 """
 import argparse
@@ -11,8 +12,8 @@ import numpy as np
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True)
-ap.add_argument("--width", type=int, default=30000)
-ap.add_argument("--height", type=int, default=22000)
+ap.add_argument("--width", type=int, default=10000)
+ap.add_argument("--height", type=int, default=7200)
 ap.add_argument("--rps", type=int, default=64)
 ap.add_argument("--order", default="MM", choices=["MM", "II"])
 ap.add_argument("--seed", type=int, default=1890)
