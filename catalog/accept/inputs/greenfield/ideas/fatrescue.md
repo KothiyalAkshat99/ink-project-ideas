@@ -315,7 +315,7 @@ should occupy are now used by live files.
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- 45 deleted JPEGs plus the deleted DCIM/100CANON dir.
+- 45 deleted JPEGs plus the deleted DCIM/100NIKON dir.
 - First char restored from the LFN, or "_" + note for 8.3-only.
 - 40 complete (MD5 exact).
 - 3 partially overwritten by later files → validation fails partway → "partial", with the valid bytes count.
@@ -641,5 +641,7 @@ the product's own s9 output before the session.
 - **Timing budgets** (ls < 1 s and carve < 15 s on the 240 MiB card, RSS < 128 MB) assume a quiet host; the check host
   should not run them in parallel with other heavy jobs.
 - **Persona** is a technical person (former C firmware engineer running a repair shop); customers and the colleague
-  are fictional, no real brands (camera makes in EXIF are invented).
+  are fictional. EXIF Make/Model name the real cameras such cards come from (Canon EOS 250D / 2000D / R6 / PowerShot
+  SX620 HS, NIKON D3500, Sony ILCE-6400, DJI FC3582, a Samsung SM-A525F phone), matching the card labels and DCF
+  folder names (100CANON, 100NIKON, 100MSDCF, 100MEDIA); the photos themselves are generated.
 

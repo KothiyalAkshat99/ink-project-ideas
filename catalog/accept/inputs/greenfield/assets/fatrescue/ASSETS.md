@@ -11,14 +11,16 @@ table, allocation bitmap, 0x85/0xC0/0xC1 entry sets with SetChecksum, NoFatChain
 delete; GPT with CRC32 and backup header; 4Kn sector size). `gen/make_images.py` builds the customer media and the
 truth; `gen/readback.py` is a separate read-only FAT/exFAT reader, and the generator asserts that it agrees with every
 planted value (runs, folder count, free clusters, label, VDL, cross-links, lost chains, attributes). Photo content:
-procedural landscapes (Pillow, no people) with a hand-built EXIF APP1 (camera make/model strings are fictional,
+procedural landscapes (Pillow, no people) with a hand-built EXIF APP1 (real camera Make/Model per card: Canon EOS 250D on
+`sd-wedding.img` with DCF folders 100CANON–102CANON, NIKON D3500, Sony ILCE-6400, Canon EOS 2000D on `sd-formatted.img`,
+DJI FC3582 on the drone card, Canon EOS R6 on `big-dense.img` (100CANON–107CANON), a Samsung SM-A525F phone on sticks;
 DateTimeOriginal, embedded thumbnail); video: H.264 MP4 from ffmpeg's `testsrc2` pattern + a sine tone.
 
 Every file is our own work (generated); no third-party material. No network is needed to regenerate.
 
 | Folder / files | Purpose (sessions / checks) | Source | Licence | On disk / apparent | How made |
 |---|---|---|---|---|---|
-| `s1/sd-wedding.img`: MBR, FAT32 at LBA 8192, 512-byte clusters, label CANON_DC; 2,124 files in 30 folders: ~1,900 camera JPEGs (8.3 only) in DCIM/100KAMER + 101KAMER, a PC-made LFN folder, an MP4, a planted cluster-chain loop (IMG_9999.JPG), a laptop backup (`Kopia z laptopa`: invoices, WAVs, album folders) and 10 photos in DCIM/102KAMER split into 2–4 non-adjacent cluster runs whose gaps hold live invoice files | s1 listing / stat / per-folder totals / loop / slack / find; s2 subtree extract; s5 `check` exit code; s10 regression | generated | own work | 30 MB / 48 MiB | `make_images.py` step `s1` (seed 5; backup content seed 7101) |
+| `s1/sd-wedding.img`: MBR, FAT32 at LBA 8192, 512-byte clusters, label CANON_DC; 2,124 files in 30 folders: ~1,900 camera JPEGs (8.3 only) in DCIM/100CANON + 101CANON, a PC-made LFN folder, an MP4, a planted cluster-chain loop (IMG_9999.JPG), a laptop backup (`Kopia z laptopa`: invoices, WAVs, album folders) and 10 photos in DCIM/102CANON split into 2–4 non-adjacent cluster runs whose gaps hold live invoice files | s1 listing / stat / per-folder totals / loop / slack / find; s2 subtree extract; s5 `check` exit code; s10 regression | generated | own work | 30 MB / 48 MiB | `make_images.py` step `s1` (seed 5; backup content seed 7101) |
 | `s1/stick-nombr.img`: superfloppy FAT16 (no MBR) | s1 superfloppy, s5 `check` clean | generated | own | 0.1 MB / 16 MiB | step `s1` |
 | `s2/stick-polish.img`: FAT16 at LBA 63, CP852 8.3-only names, Polish LFNs, an emoji LFN (surrogate pair), an orphan LFN (bad checksum), `raport.txt`/`Raport.txt` | s2 X3 names, collisions, dry run | generated | own | 0.3 MB / 64 MiB | step `s2` |
 | `s2/stick-attrs.img`: FAT16, read-only / hidden / system / none attributes and a hidden folder | s2 stretch (attribute column) | generated | own | 0.1 MB / 32 MiB | step `s2x` (seed 7102) |
@@ -67,10 +69,12 @@ the other 18 images, 1.1 GiB apparent, ≈ 330 MB on disk.
 ## Regenerate
 
 Needs python3 + Pillow + numpy, and for the steps with MP4 content (`s1`, `s4`, `s6`, `s7`, `s8`) the pinned ffmpeg:
-the static `ffmpeg-linux-x86_64-v9.0.2` binary shipped in the imageio-ffmpeg wheel (ffmpeg n9.0.2-17-g2a571b6068,
-sha256 `0d709a0bed1a43f24cd2c420878c63afea4580671b6949ad19ed124572f3bc3d`; already in the local Python
-environments, nothing is downloaded). A different ffmpeg build may change the MP4 bytes; then regenerate truth with the
-images, never mix.
+the static `ffmpeg-linux-x86_64-v9.0.2` build as shipped in the imageio-ffmpeg wheel. **Requirement: ffmpeg version
+`n9.0.2-17-g2a571b6068-20260930`, binary sha256 `0d709a0bed1a43f24cd2c420878c63afea4580671b6949ad19ed124572f3bc3d`.**
+The team keeps one copy of exactly this binary (file name `ffmpeg-n9.0.2`) in the enrichment tools folder outside the
+repo; set `FFMPEG` to it and check `sha256sum "$FFMPEG"` and `"$FFMPEG" -version` against the values above before running.
+Nothing is downloaded at generation time. A different ffmpeg build may change the MP4 bytes; then regenerate truth with
+the images, never mix.
 
 ```
 python3 -I gen/make_images.py --out samples/images --truth truth --ffmpeg "$FFMPEG"          # s1-s8, s10 (~2 min)
@@ -91,11 +95,11 @@ that size is discussed by extrapolation only.
 
 ## Hand-checked values (2026-12-11 sizes)
 
-- s1 `DCIM/102KAMER/IMG_1919.JPG`: 87,504 B → 171 clusters × 512 = 87,552 → slack 48 (truth 48); runs
-  [[50873,119],[50995,52]] (119 + 52 = 171). `IMG_1921.JPG` runs read back from the image = [[51226,88],[51316,23],
-  [51340,10],[51351,41]].
-- s3 `DSC_4105.JPG` (partial): first cluster 787, 140 clusters; 49 of them are allocated to live files now (truth 49);
-  valid prefix 70 × 512 = 35,840 B, valid bytes 46,488.
+- s1 `DCIM/102CANON/IMG_1919.JPG`: 87,512 B → 171 clusters × 512 = 87,552 → slack 40 (truth 40); runs
+  [[50908,119],[51030,52]] (119 + 52 = 171). `IMG_1921.JPG` runs read back from the image = [[51261,88],[51351,23],
+  [51375,10],[51386,41]].
+- s3 `DSC_4105.JPG` (partial): first cluster 788, 140 clusters; 49 of them are allocated to live files now (truth 49);
+  valid prefix 70 × 512 = 35,840 B, valid bytes 46,504.
 - s4 free clusters 1,483 of 2,557 (32 KiB) = 48,594,944 B; DSC00041 runs start at 897 / 904 / 909;
   C0004.MP4 DataLength 5,767,168 = 176 clusters; `Łąka.jpg` create 10 ms = 145.
 - s5 mismatch stick: `dane_06.bin`'s FAT entry of cluster 834 points into `dane_08.bin` at 1096; orphaned tails at

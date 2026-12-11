@@ -32,10 +32,10 @@ def main():
         wedding_folder_names=[k.rsplit("/", 1)[-1] for k in w["folders"]],
         wedding_file_count=w["file_count"], wedding_folder_count=w["folder_count"],
         wedding_grand_total_bytes=w["grand_total"]["bytes"],
-        wedding_folder_bytes=[str(w["folders"][k]["bytes"]) for k in ("DCIM/100KAMER", "DCIM/101KAMER", "DCIM/102KAMER")],
-        img1919_runs=[str(r[0]) for r in w["file_runs"]["DCIM/102KAMER/IMG_1919.JPG"]["runs"]],
-        img1921_runs=[str(r[0]) for r in w["file_runs"]["DCIM/102KAMER/IMG_1921.JPG"]["runs"]],
-        img1921_fragments=w["file_runs"]["DCIM/102KAMER/IMG_1921.JPG"]["fragments"],
+        wedding_folder_bytes=[str(w["folders"][k]["bytes"]) for k in ("DCIM/100CANON", "DCIM/101CANON", "DCIM/102CANON")],
+        img1919_runs=[str(r[0]) for r in w["file_runs"]["DCIM/102CANON/IMG_1919.JPG"]["runs"]],
+        img1921_runs=[str(r[0]) for r in w["file_runs"]["DCIM/102CANON/IMG_1921.JPG"]["runs"]],
+        img1921_fragments=w["file_runs"]["DCIM/102CANON/IMG_1921.JPG"]["fragments"],
         slack_total_bytes=w["slack_total_bytes"],
         find_img01=w["find"]["IMG_01*.JPG"],
         loop_file=base(w["loop_file"]),
@@ -43,8 +43,8 @@ def main():
         wedding_sha256=sha256(img("s1/sd-wedding.img")),
     )
     p = T("s2-stick-polish.json")
-    sub = [f for f in w["files"] if f["path"].startswith("DCIM/102KAMER/")]
-    other = [f for f in w["files"] if f["path"].startswith("DCIM/100KAMER/")][:5]
+    sub = [f for f in w["files"] if f["path"].startswith("DCIM/102CANON/")]
+    other = [f for f in w["files"] if f["path"].startswith("DCIM/100CANON/")][:5]
     s2 = dict(
         polish_md5s=md5s(p["files"]),
         polish_utf8_names=[base(f.get("utf8") or f["path"]) for f in p["files"] if not f["path"].isascii()],

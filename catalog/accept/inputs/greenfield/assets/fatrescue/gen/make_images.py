@@ -24,7 +24,12 @@ GiB = 1 << 30
 
 
 # ------------------------------------------------------------------ content
-def exif_block(when, make=b"Kamera\0", model=b"K-200\0", thumb=None):
+# Camera that "took" the photos of the image being built: set per step (real makes/models, as the cards would carry).
+CAM = [b"samsung\0", b"SM-A525F\0"]
+
+
+def exif_block(when, make=None, model=None, thumb=None):
+    make = make or CAM[0]; model = model or CAM[1]
     ents0, ents_exif, ents1 = [], [], []
     dto = when.strftime("%Y:%m:%d %H:%M:%S").encode() + b"\0"
     # layout: header(8) IFD0 | ExifIFD | IFD1 | data area
@@ -131,6 +136,7 @@ def t_local(base, rng, span_h=10):
 
 # ------------------------------------------------------------------ s1
 def s1(out, T, rng, ff):
+    CAM[:] = [b"Canon\0", b"Canon EOS 250D\0"]
     """The wedding card: two camera folders, a PC-made LFN folder, an MP4, a planted chain loop, plus the laptop
     backup folders (26 more folders, ~200 files, 10 photos split into 2-4 cluster runs; own RNG, seed 7101) written
     before the FAT. Then the superfloppy stick."""
@@ -144,18 +150,18 @@ def s1(out, T, rng, ff):
     fs.add(["DCIM"], is_dir=True, lfn=False)
     base = dt.datetime(2024, 8, 17, 13, 0, 0)
     n = 0
-    for folder in ("100KAMER", "101KAMER"):
+    for folder in ("100CANON", "101CANON"):
         fs.add(["DCIM", folder], is_dir=True, lfn=False)
         # FAT32 dirs grow: give each camera folder enough clusters (1000 entries x 32 B)
     for d in fs.dirs:
         pass
-    for key in [("DCIM", "100KAMER"), ("DCIM", "101KAMER")]:
+    for key in [("DCIM", "100CANON"), ("DCIM", "101CANON")]:
         fs.dirs[key]["clusters"] = fs.dirs[key]["clusters"] + fs.alloc(8 * 4096 // fs.csize())
         ch = fs.dirs[key]["clusters"]
         for a, b in zip(ch, ch[1:]):
             fs.fat[a] = b
         fs.fat[ch[-1]] = fs.eoc
-    for folder, count in (("100KAMER", 999), ("101KAMER", 901)):
+    for folder, count in (("100CANON", 999), ("101CANON", 901)):
         for i in range(count):
             n += 1
             when = base + dt.timedelta(seconds=n * 11 + int(rng.integers(0, 9)))
@@ -171,20 +177,20 @@ def s1(out, T, rng, ff):
         fs.add(["Ulubione (Ania i Tomek)", name], data, t=when)
         tr.add(path=f"Ulubione (Ania i Tomek)/{name}", size=len(data), md5=md5(data), mtime_local=when.isoformat())
     v = mp4(ff, 12, seed=1)
-    fs.add(["DCIM", "100KAMER", "MVI_0420.MP4"], v, t=base + dt.timedelta(hours=2), lfn=False)
-    tr.add(path="DCIM/100KAMER/MVI_0420.MP4", size=len(v), md5=md5(v))
+    fs.add(["DCIM", "100CANON", "MVI_0420.MP4"], v, t=base + dt.timedelta(hours=2), lfn=False)
+    tr.add(path="DCIM/100CANON/MVI_0420.MP4", size=len(v), md5=md5(v))
     # a file whose cluster chain loops back on itself
     loop = jpeg(rng, base, 640, 427)
-    ch = fs.add(["DCIM", "101KAMER", "IMG_9999.JPG"], loop, t=base, lfn=False)
+    ch = fs.add(["DCIM", "101CANON", "IMG_9999.JPG"], loop, t=base, lfn=False)
     wedding_backup_content(fs, tr)
     fs.flush()
     fs.fat[ch[-1]] = ch[1]  # loop: last -> second
     img.write(fs.base + fs.reserved * SECTOR, fs.fat_bytes())
     img.write(fs.base + (fs.reserved + fs.fatsz) * SECTOR, fs.fat_bytes())
     tr.extra = {"partition_lba": part, "fs": "FAT32", "cluster_bytes": fs.csize(), "label": "CANON_DC",
-                "loop_file": "DCIM/101KAMER/IMG_9999.JPG", "file_count": len(tr.rows) + 1,
+                "loop_file": "DCIM/101CANON/IMG_9999.JPG", "file_count": len(tr.rows) + 1,
                 "dates": "FAT local time, 2 s resolution (+10 ms create field)"}
-    lay = wedding_layout(fs, "DCIM/101KAMER/IMG_9999.JPG", v)
+    lay = wedding_layout(fs, "DCIM/101CANON/IMG_9999.JPG", v)
     tr.extra.update(lay)
     tr.save(); img.close()
     wedding_crosscheck(os.path.join(out, "sd-wedding.img"), part, lay)
@@ -201,6 +207,7 @@ def s1(out, T, rng, ff):
 
 # ------------------------------------------------------------------ s2
 def s2(out, T, rng, ff):
+    CAM[:] = [b"samsung\0", b"SM-A525F\0"]
     os.makedirs(out, exist_ok=True)
     size = 64 * MiB
     img = Img(os.path.join(out, "stick-polish.img"), size)
@@ -233,6 +240,7 @@ def s2(out, T, rng, ff):
 
 # ------------------------------------------------------------------ s3
 def s3(out, T, rng, ff):
+    CAM[:] = [b"NIKON CORPORATION\0", b"NIKON D3500\0"]
     os.makedirs(out, exist_ok=True)
     size = 40 * MiB
     img = Img(os.path.join(out, "sd-deleted.img"), size)
@@ -291,6 +299,7 @@ def s3(out, T, rng, ff):
 
 # ------------------------------------------------------------------ s4 (exFAT)
 def s4(out, T, rng, ff):
+    CAM[:] = [b"SONY\0", b"ILCE-6400\0"]
     """The exFAT camera card, including the content from seed 7104: a third fragmented file, the non-ASCII
     "Łąka.jpg", a ValidDataLength < DataLength video, VolumeDirty set."""
     os.makedirs(out, exist_ok=True)
@@ -362,6 +371,7 @@ def mapfile(path, size, bad):
 
 
 def s5(out, T, rng, ff):
+    CAM[:] = [b"samsung\0", b"SM-A525F\0"]
     os.makedirs(out, exist_ok=True)
     size = 40 * MiB
     for variant in ("damaged", "fat-mismatch"):
@@ -411,6 +421,7 @@ def s5(out, T, rng, ff):
 
 # ------------------------------------------------------------------ s6
 def s6(out, T, rng, ff):
+    CAM[:] = [b"Canon\0", b"Canon EOS 2000D\0"]
     os.makedirs(out, exist_ok=True)
     size = 40 * MiB
     img = Img(os.path.join(out, "sd-formatted.img"), size)
@@ -455,6 +466,7 @@ def s6(out, T, rng, ff):
 
 # ------------------------------------------------------------------ s7
 def s7(out, T, rng, ff):
+    CAM[:] = [b"DJI\0", b"FC3582\0"]
     os.makedirs(out, exist_ok=True)
     size = 96 * MiB
     img = Img(os.path.join(out, "drone.img"), size)
@@ -507,6 +519,7 @@ def s7(out, T, rng, ff):
 
 # ------------------------------------------------------------------ s8
 def s8(out, T, rng, ff):
+    CAM[:] = [b"samsung\0", b"SM-A525F\0"]
     os.makedirs(out, exist_ok=True)
     size = 32 * MiB
     img = Img(os.path.join(out, "dashcam-fat16.img"), size)
@@ -578,6 +591,7 @@ def s8(out, T, rng, ff):
 
 # ------------------------------------------------------------------ s10 (Paweł's first jobs)
 def s10(out, T, rng, ff):
+    CAM[:] = [b"Canon\0", b"Canon PowerShot SX620 HS\0"]
     import fsimg
     os.makedirs(out, exist_ok=True)
     tr = Truth(os.path.join(T, "s10-pawel.json"))
@@ -624,6 +638,7 @@ def s10(out, T, rng, ff):
 
 # ------------------------------------------------------------------ s9 scale (session time)
 def s9_scale(out, T, rng, ff):
+    CAM[:] = [b"Canon\0", b"Canon EOS R6\0"]
     os.makedirs(out, exist_ok=True)
     size = 240 * MiB
     img = Img(os.path.join(out, "big-dense.img"), size)
@@ -634,7 +649,7 @@ def s9_scale(out, T, rng, ff):
     k = 0
     pool = [jpeg(rng, dt.datetime(2025, 1, 1) + dt.timedelta(hours=i), 1600, 1066, q=88) for i in range(40)]
     for folder in range(8):
-        fn = f"{100 + folder}CAMER"
+        fn = f"{100 + folder}CANON"
         fs.add(["DCIM", fn], is_dir=True, lfn=False)
         key = ("DCIM", fn)
         fs.dirs[key]["clusters"] += fs.alloc(10 * 4096 // fs.csize())
@@ -703,8 +718,8 @@ def wedding_backup_content(fs, tr):
         tr.add(path="/".join(path), size=len(data), md5=md5(data), mtime_local=when.isoformat(), added="2026-12-07")
         return ch
 
-    # 102KAMER: 5 ordinary photos + 10 fragmented ones (runs separated by invoice files in Faktury 2024/2024-12)
-    fs.add(["DCIM", "102KAMER"], is_dir=True, lfn=False)
+    # 102CANON: 5 ordinary photos + 10 fragmented ones (runs separated by invoice files in Faktury 2024/2024-12)
+    fs.add(["DCIM", "102CANON"], is_dir=True, lfn=False)
     fs.add(["Kopia z laptopa"], is_dir=True)
     fs.add(["Kopia z laptopa", "Dokumenty"], is_dir=True)
     fs.add(["Kopia z laptopa", "Dokumenty", "Faktury 2024"], is_dir=True)
@@ -714,7 +729,7 @@ def wedding_backup_content(fs, tr):
     for i in range(5):
         n += 1
         when = base + dt.timedelta(seconds=i * 13)
-        put(["DCIM", "102KAMER", f"IMG_{n:04d}.JPG"], jpeg(r, when, 480, 320, q=75), when, lfn=False)
+        put(["DCIM", "102CANON", f"IMG_{n:04d}.JPG"], jpeg(r, when, 480, 320, q=75), when, lfn=False)
     gap_fill = []  # (gap clusters) -> filled by invoices in 2024-12
     for i in range(10):
         n += 1
@@ -729,7 +744,7 @@ def wedding_backup_content(fs, tr):
             chain += fs.alloc(p)
             if j < len(parts) - 1:
                 gap_fill.append(fs.alloc(int(r.integers(1, 4))))
-        put(["DCIM", "102KAMER", f"IMG_{n:04d}.JPG"], data, when, lfn=False, at=chain)
+        put(["DCIM", "102CANON", f"IMG_{n:04d}.JPG"], data, when, lfn=False, at=chain)
     for g, gap in enumerate(gap_fill):
         size = (len(gap) - 1) * cs + int(r.integers(200, cs))
         when = dt.datetime(2024, 12, 1 + g % 28, 10, 0, 0) + dt.timedelta(minutes=g)
@@ -806,7 +821,7 @@ def wedding_layout(fs, loop_path, mp4_bytes):
         "slack_total_bytes_excluding_loop_file": sum(v["slack"] for p, v in files.items() if p != loop_path),
         "find": {"IMG_01*.JPG": sum(1 for n in names if fnmatchcase(n, "IMG_01*.JPG")),
                  "*.jpg (case-insensitive)": sum(1 for n in names if fnmatchcase(n.lower(), "*.jpg"))},
-        "mp4_verify": {"DCIM/100KAMER/MVI_0420.MP4": mp4_info(mp4_bytes)["verify"]},
+        "mp4_verify": {"DCIM/100CANON/MVI_0420.MP4": mp4_info(mp4_bytes)["verify"]},
         "notes": "folders = every directory except the root; per-folder totals count direct files (and recursive); "
                  "all totals include the loop file at its directory-entry size; slack = allocated clusters x "
                  f"{cs} - size, allocated clusters = ceil(size/{cs})",
@@ -832,6 +847,7 @@ def wedding_crosscheck(path, part, lay):
 
 # ------------------------------------------------------------------ s2 extras
 def s2x(out, T, rng, ff):
+    CAM[:] = [b"samsung\0", b"SM-A525F\0"]
     """s2 stretch: a small stick with read-only / hidden / system attributes; dry-run totals of stick-polish."""
     r = np.random.default_rng(7102)
     os.makedirs(out, exist_ok=True)
@@ -1040,6 +1056,7 @@ def s5_damaged_extra(out, T, fs, chains, rows, bad, size):
 
 
 def s5x(out, T, rng, ff):
+    CAM[:] = [b"samsung\0", b"SM-A525F\0"]
     """stick-fat-mismatch.img: the s5 base stick (scratch file) plus 2 cross-linked file pairs and 3 lost chains
     (2 orphaned file tails + 1 lost directory cluster pair), planted in both FAT copies; the 12 FAT1/FAT2
     disagreements of the original stay as they are. Plus unreadable.img for the check exit-code stretch."""
@@ -1126,7 +1143,7 @@ def s5x(out, T, rng, ff):
         "check_exit_codes": {"s1/stick-nombr.img": 0, "s1/sd-wedding.img": 1, "s5/stick-fat-mismatch.img": 1,
                              "s5/unreadable.img": 2},
         "check_notes": {"s1/sd-wedding.img": "no cross-links, no lost chains; only the planted loop in "
-                                             "DCIM/101KAMER/IMG_9999.JPG",
+                                             "DCIM/101CANON/IMG_9999.JPG",
                         "s1/stick-nombr.img": "clean (no cross-links, lost chains, loops)",
                         "s5/unreadable.img": "MBR ok, partition at LBA 2048: boot sector and backup boot sector "
                                              "(sector 6) are random bytes -> unreadable"}})
@@ -1145,7 +1162,7 @@ def s6_extra(T, fs, rows):
     inside = sorted(p for p, v in info.items() if v["start"] >= lo and v["end"] <= hi)
     save_json(T, "s6-sd-formatted-extra.json", {
         "image": "s6/sd-formatted.img",
-        "exif": {row["path"]: {"Make": "Kamera", "Model": "K-200", "DateTimeOriginal": row["exif_datetime"]}
+        "exif": {row["path"]: {"Make": "Canon", "Model": "Canon EOS 2000D", "DateTimeOriginal": row["exif_datetime"]}
                  for row in rows},
         "exif_note": "IFD0 Make/Model (ASCII) and ExifIFD DateTimeOriginal as written by the generator; same "
                      "camera for all 120",
@@ -1290,6 +1307,7 @@ def s8_extra(T, total, p1, p2, hid):
 
 
 def s8x(out, T, rng, ff):
+    CAM[:] = [b"samsung\0", b"SM-A525F\0"]
     """mbr-extended.img: 1 primary + 2 logical FAT16 volumes in an EBR chain; logical 2 at EBR+63 (not 1 MiB
     aligned, the planted warning)."""
     r = np.random.default_rng(7108)
