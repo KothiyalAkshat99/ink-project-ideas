@@ -1,0 +1,120 @@
+# pixmill s3 -- Write JPEGs, keep them upright (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 3
+rules:
+  R_orient: all eight EXIF orientations come out upright
+  R_encode: JPEG encode quality and size
+specs:
+- id: s3.orientation_6_upright
+  severity: unmissable
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  rule_id: R_orient
+  inputs:
+    m: samples/masters/s3/orientacao_6_sem_perdas.png
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: upright_s3_orientacao_6
+  how_they_know: the orientation-6 twin comes out upright, pixel for pixel
+- id: s3.orientation_5_transpose
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  rule_id: R_orient
+  inputs:
+    m: samples/masters/s3/orientacao_5_sem_perdas.png
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: upright_s3_orientacao_5
+  how_they_know: orientation 5 (transpose) comes out upright
+- id: s3.orientation_7_transverse
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  rule_id: R_orient
+  inputs:
+    m: samples/masters/s3/orientacao_7_sem_perdas.png
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: upright_s3_orientacao_7
+  how_they_know: orientation 7 (transverse) comes out upright
+- id: s3.jpeg_sideways_dims
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        format: jpg
+        quality: 85
+      check_flags: []
+  rule_id: R_orient
+  inputs:
+    m: samples/masters/s3/orientacao_8.jpg
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^width=900$
+  - compare: regex
+    of: result
+    value: (?m)^height=600$
+  how_they_know: 'the sideways JPEG is written upright: 900×600'
+- id: s3.q85_psnr
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        format: jpg
+        quality: 85
+      check_flags:
+      - --diff
+      - '{in:x1}'
+  rule_id: R_encode
+  inputs:
+    m: samples/masters/s3/carta_cores.png
+    x1: samples/masters/s3/carta_cores.png
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^psnr_db=(?:inf|[4-9]\d\.\d+|\d{3,}\.\d+)$
+  how_they_know: the colour chart at quality 85 decodes back within 40 dB
+- id: s3.thumb_budget
+  severity: minor
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 300x300
+        fit: inside
+        format: jpg
+        quality: 85
+      check_flags: []
+  rule_id: R_encode
+  inputs:
+    m: samples/masters/s3/foto_01.jpg
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^width=300$|^height=300$
+  - compare: regex
+    of: result
+    value: (?m)^bytes=(?:[1-9]\d{0,3}|[12]\d{4}|30000)$
+  how_they_know: a 300 px thumbnail at q85 stays ≤ 30 KB

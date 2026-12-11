@@ -1,0 +1,107 @@
+# pixmill s7 -- The newspaper and the bulk run (optimise, X2)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 7
+rules:
+  R_stream: huge masters stream in bounded memory
+  R_ledger: the SQLite job ledger counts done/failed/pending and resumes
+specs:
+- id: s7.newspaper_rss
+  severity: unmissable
+  action:
+    name: command
+    args:
+      verb: convert
+      inputs:
+      - '{in:f0}'
+      options:
+        size: 4000x4000
+        fit: inside
+        format: jpg
+  rule_id: R_stream
+  inputs:
+    f0: project:bulk/jornal_1890.tif
+  expected:
+  - compare: max-rss
+    max_mb: 400
+  how_they_know: the 30000×22000 newspaper converts in under 400 MB
+  timeout: 900
+- id: s7.newspaper_time
+  severity: major
+  action:
+    name: command
+    args:
+      verb: convert
+      inputs:
+      - '{in:f0}'
+      options:
+        size: 4000x4000
+        fit: inside
+        format: jpg
+  rule_id: R_stream
+  inputs:
+    f0: project:bulk/jornal_1890.tif
+  expected:
+  - compare: timing
+    max_seconds: 240
+  how_they_know: and in under four minutes
+  timeout: 900
+- id: s7.small_same_as_memory
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 800x800
+        fit: inside
+      check_flags: []
+  inputs:
+    m: samples/masters/s1/BHL-0001_postal_ribeira.png
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^width=800$
+  - compare: regex
+    of: result
+    value: (?m)^height=644$
+  how_they_know: the streaming path gives the same small results as before
+- id: s7.bulk_counts
+  severity: major
+  action:
+    name: command
+    args:
+      verb: run
+      inputs:
+      - '{in:f0}'
+      options:
+        recipe: access + thumbnail
+        workers: 8
+  rule_id: R_ledger
+  inputs:
+    f0: project:bulk/
+  expected:
+  - compare: regex
+    of: result
+    value: \b5,?988\b
+  - compare: regex
+    of: result
+    value: (?<![\d,])12(?![\d,])
+  how_they_know: '6,000 masters: 5,988 done and 12 failed with reasons'
+  timeout: 1800
+- id: s7.status_after
+  severity: minor
+  action:
+    name: command
+    args:
+      verb: status
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_ledger
+  inputs:
+    f0: project:bulk/
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)pending\D{0,20}0\b|0\s+pending
+  how_they_know: after the run nothing is pending in the ledger

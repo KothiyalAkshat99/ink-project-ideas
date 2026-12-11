@@ -1,0 +1,116 @@
+# pixmill s10 -- YAML recipe on the society laptop (support / outside, X4)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 10
+rules:
+  R_yaml: YAML recipes with line:column errors; BOM/CRLF accepted
+  R_old: old-format recipes run with a warning
+  R_paths: Unicode/NFD and spaced paths work
+specs:
+- id: s10.yaml_error_position
+  severity: unmissable
+  action:
+    name: command
+    args:
+      verb: recipe_check
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_yaml
+  inputs:
+    f0: samples/masters/s10/receita_com_erro.yaml
+  expected:
+  - compare: regex
+    of: result
+    value: \b8:4\b|line 8,? col(?:umn)? 4
+  - compare: regex
+    of: result
+    value: (?m)^exit=[1-9]
+  how_they_know: the broken recipe reports line 8 column 4 and fails
+- id: s10.notepad_bom_crlf
+  severity: major
+  action:
+    name: command
+    args:
+      verb: recipe_check
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_yaml
+  inputs:
+    f0: samples/masters/s10/receita.yaml
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^exit=0$
+  how_they_know: the Notepad-saved recipe (BOM, CRLF) loads
+- id: s10.old_recipe_warned
+  severity: major
+  action:
+    name: command
+    args:
+      verb: recipe_check
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_old
+  inputs:
+    f0: samples/masters/s10/receita_antiga.txt
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)deprecat|old format|antig
+  - compare: regex
+    of: result
+    value: (?m)^exit=0$
+  how_they_know: the old recipe still runs with a deprecation note
+- id: s10.unicode_folder
+  severity: major
+  action:
+    name: command
+    args:
+      verb: run
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_paths
+  inputs:
+    f0: samples/masters/s10/receita.yaml
+    f1: samples/masters/s10/Coleção Çerveira/
+  expected:
+  - compare: regex
+    of: result
+    value: Ribeira nº3
+  - compare: not-contains
+    value: not found
+  how_they_know: the folder with spaces, ç and NFD names is processed
+- id: s10.golden_s3
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  inputs:
+    m: samples/masters/s3/orientacao_6_sem_perdas.png
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: upright_s3_orientacao_6
+  how_they_know: 'regression: s3 orientation still pixel-exact'
+- id: s10.golden_s1
+  severity: minor
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  inputs:
+    m: samples/masters/s1/BHL-0003_ponte_entrelacado.png
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: px_s1_BHL_0003_ponte_entrelacado
+  how_they_know: 'regression: s1 decode still pixel-exact'

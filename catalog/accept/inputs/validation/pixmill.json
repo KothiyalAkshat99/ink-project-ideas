@@ -2,66 +2,75 @@
   "idea": "pixmill",
   "starter": {
     "language": "C# / .NET 8",
-    "marker": "pixmill.csproj",
-    "build": "dotnet build --no-restore",
-    "test": "dotnet run --project tests --no-restore",
-    "starter": "Start with a .NET console project and a separate console-based test project restored from the local feed that prints the project name and a local smoke check.",
+    "marker": "pixmill.sln",
+    "build": "dotnet build --no-restore --disable-build-servers -p:UseSharedCompilation=false",
+    "test": "dotnet test --no-restore --no-build",
+    "starter": "Start with a pixmill.sln holding a src/pixmill console project and a tests/pixmill.Tests xunit project restored from the local vendor/nuget feed (nuget.config with <clear/>).",
     "dependencies": {
+      "1": [
+        "Spectre.Console",
+        "Spectre.Console.Cli",
+        "xunit",
+        "Microsoft.NET.Test.Sdk"
+      ],
       "7": [
         "Microsoft.Data.Sqlite"
+      ],
+      "10": [
+        "YamlDotNet"
       ]
     }
   },
   "sessions": [
     {
       "n": 1,
-      "fixtures": "A small image with distinct corner colors.",
-      "expected": "The pixel map and dimensions agree with the reference grid."
+      "fixtures": "masters/s1/: 22 PNG/TIFF masters (BHL-0001_postal_ribeira.png … BHL-0109_praia_cinza.tif) and diff/a.png, diff/b.png.",
+      "expected": "Interlaced, palette+tRNS, big-endian PackBits and 37-row-strip masters decode pixel-exact; 800 box gives 800×644; no upscaling; diff RMSE 1.953125, PSNR 42.316 dB."
     },
     {
       "n": 2,
-      "fixtures": "Equivalent RGB images in PNG, TIFF and JPEG plus a truncated copy.",
-      "expected": "Decoding produces the correct orientation and reports the bad file cleanly."
+      "fixtures": "masters/s2/: 24 JPEGs (4:4:4/4:2:2/4:2:0 phone photos, 1001×667 scan, restart intervals, grey postcards, a truncated and a 12-bit file).",
+      "expected": "Decoded channel means within 0.5 of the reference for 4:2:0, DRI 4 and grey files; 1001×667 kept; truncated and 12-bit files reported with reasons."
     },
     {
       "n": 3,
-      "fixtures": "A high-contrast chart with an odd aspect ratio.",
-      "expected": "Output size and crop origin agree with the configured framing."
+      "fixtures": "masters/s3/: orientacao_1–8 JPEGs with lossless twins and _gps variants, carta_cores.png, rampa_cinzentos.png, foto_01–10.jpg.",
+      "expected": "Orientation 5, 6 and 7 twins come out pixel-identical to the upright image; the sideways JPEG is 900×600; colour chart q85 ≥ 40 dB; 300 px thumbnail ≤ 30 KB."
     },
     {
       "n": 4,
-      "fixtures": "Identical content stored with two orientation representations.",
-      "expected": "Their exported previews align pixel-for-pixel after normalization."
+      "fixtures": "masters/s4/: xadrez_1px.png, placa_zonas.png, aresta_inclinada.png, logotipo_ahlb_alfa.png and 20 photos.",
+      "expected": "Checkerboard at 512 has mean 188±1; Lanczos3 and box thumbnails match the reference means within 0.5; alpha kept; s1 sizes unchanged."
     },
     {
       "n": 5,
-      "fixtures": "An RGBA chart with a known source/destination color pair.",
-      "expected": "Transparent edges remain transparent and sample colors match tolerance."
+      "fixtures": "masters/s5/: 10 VID-189x 16-bit AdobeRGB plates, VID-1900_ceu_gradiente.tif, carta_cor_adobergb.tif, VID-1911_prophoto.tif.",
+      "expected": "16-bit LZW predictor-2 plate exact; neutral patch 129±1 and clipped green 218±2 in sRGB; sky gradient steps ≤ 1; info names the profile."
     },
     {
       "n": 6,
-      "fixtures": "An image whose dimensions are not multiples of tile size.",
-      "expected": "Stitching each level reconstructs its resized reference."
+      "fixtures": "masters/s6/: familia_sousa_001–040 (incl. .JPG, (1) and - Copia names) and paroquia_web_0419–0421 photos.",
+      "expected": "Progressive files decode within 0.5 of the reference means; SOF9 and zero-byte files refused with reasons; CMYK comes out RGB; the Copia and EXIF-stripped copies are grouped."
     },
     {
       "n": 7,
-      "fixtures": "Two jobs with same output name and one intentional failure.",
-      "expected": "Each job has a unique record and source bytes are unchanged."
+      "fixtures": "bulk/jornal_1890.tif and bulk/lote_NNN/ (6,000 masters with 12 planted corrupt files), generated on the machine before the session.",
+      "expected": "Newspaper converts under 400 MB RSS and 4 minutes; small results unchanged; 5,988 done and 12 failed with reasons; nothing pending after the run."
     },
     {
       "n": 8,
-      "fixtures": "A large synthetic scan with markers across strip boundaries.",
-      "expected": "Output markers align and peak memory stays under the configured budget."
+      "fixtures": "masters/s8/: TILE-01 … TILE-06 masters, including orientation 6 and 8 and odd sizes.",
+      "expected": "DZI XML exact; 3000×2000 has 13 levels and 96 top tiles; orientation-6 master tiled 1537×2049; preview sizes per level; paging 3–5 of 6; negative offset exit 2; ../ ids refused; tile list identical on rebuild."
     },
     {
       "n": 9,
-      "fixtures": "An orientation change, a color transform and an unreadable scan.",
-      "expected": "Each successful preview uses the right orientation and failure is distinguished."
+      "fixtures": "masters/s9/: abilio_scan_001–030, five decoy scans, album_biel_cartao_01–12.jpg.",
+      "expected": "Scan 001 content width within 8 px and skew within 0.15°; the full-bleed decoy keeps its width; the real album cards run without errors."
     },
     {
       "n": 10,
-      "fixtures": "A job with custom tile size and a color profile.",
-      "expected": "The second run yields checksums matching the approved derivatives."
+      "fixtures": "masters/s10/: receita_antiga.txt, receita.yaml (BOM+CRLF), receita_com_erro.yaml, the Coleção Çerveira NFD folder.",
+      "expected": "Broken recipe reports 8:4 and fails; Notepad recipe loads; old recipe warns and runs; the NFD folder is processed; s1 and s3 results unchanged."
     }
   ]
 }

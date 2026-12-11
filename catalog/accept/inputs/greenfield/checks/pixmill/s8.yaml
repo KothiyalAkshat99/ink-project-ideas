@@ -1,0 +1,236 @@
+# pixmill s8 -- Zoom tiles for the catalogue (add, X3)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 8
+rules:
+  R_dzi: 'Deep Zoom geometry: level count, level sizes, tile counts, overlap 1'
+  R_orient_tiles: tiles in displayed geometry for rotated masters
+  R_catalogue: 'static catalogue folder: item index, item files, pages, tile change list'
+  R_safety: ids with .. or / never read or write outside the output folder
+specs:
+- id: s8.dzi_xml
+  severity: unmissable
+  action:
+    name: tiles
+    args:
+      input: '{in:m}'
+      layout: dzi
+  rule_id: R_dzi
+  inputs:
+    m: samples/masters/s8/TILE-01_1025x769_o1.tif
+  expected:
+  - compare: regex
+    of: result
+    value: TileSize="256"
+  - compare: regex
+    of: result
+    value: Overlap="1"
+  - compare: regex
+    of: result
+    value: Format="jpg"
+  - compare: regex
+    of: result
+    value: Width="1025"
+  - compare: regex
+    of: result
+    value: Height="769"
+  how_they_know: DZI descriptor exact for the odd-sized master
+- id: s8.levels_tiles
+  severity: major
+  action:
+    name: tiles
+    args:
+      input: '{in:m}'
+      layout: dzi
+  rule_id: R_dzi
+  inputs:
+    m: samples/masters/s8/TILE-06_3000x2000_o1.tif
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^levels=13$
+  - compare: regex
+    of: result
+    value: (?m)^tiles_top=96$
+  how_they_know: '3000×2000: 13 levels, 12×8 tiles at full size'
+- id: s8.orient6_geometry
+  severity: major
+  action:
+    name: tiles
+    args:
+      input: '{in:m}'
+      layout: dzi
+  rule_id: R_orient_tiles
+  inputs:
+    m: samples/masters/s8/TILE-03_2049x1537_o6.tif
+  expected:
+  - compare: regex
+    of: result
+    value: Width="1537"
+  - compare: regex
+    of: result
+    value: Height="2049"
+  - compare: regex
+    of: result
+    value: (?m)^tiles_top=63$
+  how_they_know: the orientation-6 master is tiled in displayed geometry (X3)
+- id: s8.preview_full
+  severity: major
+  action:
+    name: preview
+    args:
+      input: '{in:m}'
+      level: max
+      region: ''
+      check_flags: []
+  rule_id: R_orient_tiles
+  inputs:
+    m: samples/masters/s8/TILE-04_1600x1200_o8.tif
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^width=1200$
+  - compare: regex
+    of: result
+    value: (?m)^height=1600$
+  how_they_know: the stitched full level of the orientation-8 master is 1200×1600, upright
+- id: s8.preview_level_size
+  severity: major
+  action:
+    name: preview
+    args:
+      input: '{in:m}'
+      level: 10
+      region: ''
+      check_flags: []
+  rule_id: R_dzi
+  inputs:
+    m: samples/masters/s8/TILE-01_1025x769_o1.tif
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^width=513$
+  - compare: regex
+    of: result
+    value: (?m)^height=385$
+  how_they_know: level 10 of 1025×769 is ceil(w/2)×ceil(h/2) = 513×385
+- id: s8.items_index
+  severity: major
+  action:
+    name: catalogue
+    args:
+      input: '{in:d}'
+      part: index
+      options: {}
+  rule_id: R_catalogue
+  inputs:
+    d: samples/masters/s8/
+  expected:
+  - compare: regex
+    of: result
+    value: TILE-01_1025x769_o1
+  - compare: regex
+    of: result
+    value: TILE-06_3000x2000_o1
+  - compare: regex
+    of: result
+    value: '"levels"\s*:\s*13'
+  how_they_know: the item list has all six items with their levels
+- id: s8.item_file
+  severity: major
+  action:
+    name: catalogue
+    args:
+      input: '{in:d}'
+      part: item:TILE-03_2049x1537_o6
+      options: {}
+  rule_id: R_catalogue
+  inputs:
+    d: samples/masters/s8/
+  expected:
+  - compare: regex
+    of: result
+    value: '"(?:width|w)"\s*:\s*1537'
+  - compare: regex
+    of: result
+    value: '"(?:height|h)"\s*:\s*2049'
+  how_they_know: one item file per item, displayed size
+- id: s8.paging
+  severity: major
+  action:
+    name: command
+    args:
+      verb: items
+      inputs:
+      - '{in:f0}'
+      options:
+        offset: 2
+        limit: 3
+  rule_id: R_catalogue
+  inputs:
+    f0: samples/masters/s8/
+  expected:
+  - compare: regex
+    of: result
+    value: TILE-03_2049x1537_o6
+  - compare: regex
+    of: result
+    value: TILE-05_513x257_o1
+  - compare: not-contains
+    value: TILE-01_1025x769_o1
+  - compare: regex
+    of: result
+    value: \b6\b
+  how_they_know: offset 2 limit 3 → items 3–5 of 6
+- id: s8.negative_offset
+  severity: minor
+  action:
+    name: command
+    args:
+      verb: items
+      inputs:
+      - '{in:f0}'
+      options:
+        offset: -1
+        limit: 3
+  rule_id: R_catalogue
+  inputs:
+    f0: samples/masters/s8/
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^exit=2$
+  how_they_know: a negative offset is a usage error (exit 2)
+- id: s8.traversal_refused
+  severity: major
+  action:
+    name: command
+    args:
+      verb: item
+      inputs:
+      - '{in:f0}'
+      options:
+        id: ../masters/TILE-01_1025x769_o1
+  rule_id: R_safety
+  inputs:
+    f0: samples/masters/s8/
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^exit=[1-9]\d*$
+  - compare: not-contains
+    value: Traceback
+  how_they_know: an item id with ../ is refused, never resolved outside the tiles folder
+- id: s8.sha_list_stable
+  severity: minor
+  action:
+    name: catalogue
+    args:
+      input: '{in:d}'
+      part: sha256
+      options: {}
+  rule_id: R_catalogue
+  inputs:
+    d: samples/masters/s8/
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: the tile change list is identical on a rebuild of unchanged masters
