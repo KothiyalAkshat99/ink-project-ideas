@@ -5,58 +5,58 @@
     "marker": "Cargo.toml",
     "build": "cargo build --offline",
     "test": "cargo test --offline",
-    "starter": "Start with a Cargo binary with src/main.rs that prints the project name and a local smoke check."
+    "starter": "Start with a Cargo package holding a library crate (src/lib.rs) and a shell binary (src/bin/ledgerdb.rs) that prints the project name and a local smoke check."
   },
   "sessions": [
     {
       "n": 1,
-      "fixtures": "Join two fixture tables with duplicate keys on the many side and a missing customer.",
-      "expected": "Compare counts, totals, and NULL behavior by hand. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — both rows appear, the other row stays unchanged, and the original duplicate remains."
+      "fixtures": "data/s1/customers.csv, data/s1/orders.csv (generated: customers without orders, orders of a missing customer, NULL paid amounts).",
+      "expected": "Unpaid balances, LEFT JOIN counts, orphan orders and COUNT(*)/COUNT(col)/SUM with NULLs equal SQLite on the same CSV; reopening gives the same rows; with two equal values under different keys, update and delete by key leave the other row alone."
     },
     {
       "n": 2,
-      "fixtures": "Add a nullable column to a populated table and read older rows.",
-      "expected": "Confirm pre-existing row IDs and balances survive and the newly nullable field is empty for those rows. Final exercise: Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — old rows read the migration’s intended value, it receives the default, and null handling follows the declared constraint."
+      "fixtures": "data/s2/orders_v1.csv (400 rows), data/s2/orders_v1_dupes.csv (two identical orders).",
+      "expected": "Migrated rows 1, 2, 400, 401 and totals equal SQLite (empty note, SEK default for old and new rows) also after reopening; the UNIQUE index over the duplicates is refused with 402 rows kept; an explicit NULL currency is refused; a rolled-back ALTER leaves the old four columns."
     },
     {
       "n": 3,
-      "fixtures": "Build an index, compare plans and returned rows, then update an indexed value and rerun both scan and index paths.",
-      "expected": "Build an index, compare plans and returned rows, then update an indexed value and rerun both scan and index paths. Final exercise: Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — all matching row IDs are returned once, other matching rows remain, and index and scan return the same ID set."
+      "fixtures": "data/s3/ledger_100k.csv; data/big/ledger_3m.csv generated on the machine.",
+      "expected": "Indexed lookups, the lookup after moving an indexed key, a range with duplicate boundary keys and a composite prefix query all equal SQLite; EXPLAIN names the index; importing and querying 3 M rows stays within minutes."
     },
     {
       "n": 4,
-      "fixtures": "Pause a writer between two updates and query from a reader.",
-      "expected": "Read both balances during the pause and verify their total reflects a consistent snapshot. Final exercise: Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — the old reader keeps its snapshot, it sees the committed row, and later reads see the new value."
+      "fixtures": "data/s4/accounts.csv (three accounts, total 2 000 000).",
+      "expected": "A reader between the debit and the credit sees total 2 000 000 and never 1 925 000; the writer sees its own debit; after commit a new read shows 425000/375000 while an older snapshot keeps 300000; a second writer gets a busy/locked message."
     },
     {
       "n": 5,
-      "fixtures": "Interrupt a two-row transfer at controlled write boundaries.",
-      "expected": "Reopen and verify either complete transaction state, total balance, and committed rows. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — the old key finds the row, the constraint failure leaves counts unchanged, and table and index agree on surviving rows."
+      "fixtures": "data/s5/accounts_1000.csv, data/s5/transfers_500.csv.",
+      "expected": "After crashes at writes 1, 2, 3, 7, 40 and 333 the total stays 999 770 740; all 500 transfers without a crash equal SQLite's balances; after a crash the label index finds all 1000 accounts and the integrity check passes; a crash during ALTER keeps all rows and money."
     },
     {
       "n": 6,
-      "fixtures": "Group a tiny ledger with duplicate keys.",
-      "expected": "Totals match a handwritten result. Final exercise: Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — row count and non-null count differ as expected, non-null count becomes zero, and each aggregate uses only its own rows."
+      "fixtures": "data/s6/ledger_small.csv, data/s6/ledger_120k.csv; data/big/ledger_3m.csv generated on the machine.",
+      "expected": "Per-account (with an all-NULL account), per-category (with a NULL group), HAVING, by-kind and by-month results equal SQLite; grouping 3 M rows finishes within minutes."
     },
     {
       "n": 7,
-      "fixtures": "Delete most records from a large fixture.",
-      "expected": "Live and reclaimable space are reported separately. Final exercise: Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — the record remains absent, the new payload reads back intact, and remaining keys and payloads match the pre-compaction snapshot."
+      "fixtures": "data/s7/events_60k.csv (delete every id not divisible by 10).",
+      "expected": "Stats name live and free space; compaction reports before and after sizes; 6000 rows remain; the sample of kept ids and devices equals the truth, also through the device index; a row inserted after compaction reads back after reopening."
     },
     {
       "n": 8,
-      "fixtures": "Roll back an inner edit.",
-      "expected": "Earlier uncommitted changes remain visible to the writer. Final exercise: Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — both edits are initially visible, the outer value returns, and reopening shows the outer value."
+      "fixtures": "data/s8/stock.csv (three items).",
+      "expected": "Both edits visible inside the transaction; ROLLBACK TO undoes only the buns; after commit and reopen rye 35 and buns 120; rolling back an outer savepoint undoes both inner edits; RELEASE keeps its edit; a full rollback drops all."
     },
     {
       "n": 9,
-      "fixtures": "Back up amid two-row transfers.",
-      "expected": "Restored account totals are consistent. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — the restored copy has one consistent snapshot, restored data excludes later commits, and source and restored databases can be queried independently."
+      "fixtures": "data/s5/accounts_1000.csv, data/s5/transfers_500.csv.",
+      "expected": "Restored copy and source both total 999 770 740; account 3 shows 1814753 in the copy (after 200 transfers) and 1835435 in the source; changing the source after the backup leaves the copy unchanged."
     },
     {
       "n": 10,
-      "fixtures": "Run a known join.",
-      "expected": "Measured versus estimated row counts appear per stage. Final exercise: Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — operator row counts differ, changes in access path are visible, and logical rows match their pre-index results."
+      "fixtures": "data/s10/customers_5k.csv, data/s10/orders_120k.csv.",
+      "expected": "City totals and the Visby join count equal SQLite; EXPLAIN ANALYZE reports 833 actual rows for the Visby customers step and shows estimates and actuals; with an index on orders.customer_id the plan names it and the answer is unchanged."
     }
   ]
 }
