@@ -1,96 +1,446 @@
 {
   "version": 1,
   "id": "invoicer",
-  "title": "Invoicing and payment ledger",
+  "title": "Invoicing with German e-invoices for an architecture office",
   "collection": "greenfield",
   "source": "https://github.com/KothiyalAkshat99/greenfield-ideas/blob/b3f641e74ab62e49843fb212992bb5cd830f8c2d/invoicer.md",
-  "about": "I prepare invoices for staged projects and track what customers owe. I need document exports and a clear history of any correction.",
-  "persona": "Small practice administrator",
+  "about": "I am a freelance architect who used to write C# add-ins; I bill projects in HOAI phase instalments and need invoices as PDF and XRechnung/ZUGFeRD that my Steuerberater and the city accept, payment tracking with reminders and statutory interest, all offline in a console tool.",
+  "persona": "Freelance architect and former C# Revit add-in developer in Cologne, writing her own offline invoicing tool for HOAI phase billing and German e-invoices",
   "stack": {
-    "language": "C# / .NET 8",
+    "language": "C# 12 / .NET 8",
     "marker": "invoicer.csproj",
-    "build": "dotnet build --no-restore",
-    "test": "dotnet run --project tests --no-restore",
-    "starter": "Start with a .NET console project and a separate console-based test project restored from the local feed that prints the project name and a local smoke check.",
+    "build": "dotnet build --disable-build-servers -p:UseSharedCompilation=false",
+    "test": "dotnet test --disable-build-servers",
+    "starter": "Empty project folder with her office/ folder next to it and a flat vendor/nuget feed (Spectre.Console, Spectre.Console.Cli, CsvHelper, xunit set) plus nuget.config with <clear/>; the model creates the solution (console app, core library, xunit tests) without dotnet new.",
     "dependencies": {
-      "4": [
-        "PDFsharp"
+      "1": [
+        "Spectre.Console",
+        "Spectre.Console.Cli",
+        "CsvHelper",
+        "xunit",
+        "xunit.runner.visualstudio",
+        "Microsoft.NET.Test.Sdk"
       ],
-      "8": [
-        "Microsoft.Data.Sqlite"
+      "7": [
+        "Spectre.Console.Testing"
+      ],
+      "9": [
+        "Microsoft.EntityFrameworkCore.Sqlite 8.0.34",
+        "Microsoft.EntityFrameworkCore.Design 8.0.34",
+        "dotnet-ef 8.0.34 (local tool)"
       ]
     }
   },
   "milestones": [
     {
-      "theme": "Draft an invoice",
+      "theme": "First invoice as PDF",
       "kind": "add",
-      "intent": "Create invoice lines with explicit unit costs and a subtotal.",
-      "fixtures": "Three lines including a fractional quantity.",
-      "check": "The total matches a manual decimal calculation."
+      "intent": "wants a small C# invoicing tool `invoicer` for her architecture office. Today invoices are written in Word with numbers kept in a spreadsheet, and the Steuerberater keeps finding mistakes. First scope: read an invoice from a small text file (client, lines with hours or fixed fees, VAT rate), assign the next number for the year, and produce a PDF with her office details at the top; `invoicer issue FILE` also prints the totals as CSV. The project already has the chosen libraries (Spectre.Console, CsvHelper, xunit). No internet, nothing else, and no PDF library: the e-invoice rules are picky and she wants to know exactly what is in the file. Client list and example invoices in `office/` in the project folder. In the same go: the client's address block comes from the client list by its short code, each invoice prints a due date from the client's payment terms, and `invoicer list --year` shows the issued invoices with net, VAT and gross and a year total.",
+      "fixtures": "`office/clients.txt` (payment days per client: default 14, K005 = 30), `office/briefkopf.txt`, `office/projects.txt`, `office/LIESMICH.txt`, `office/s1/inv_a.txt`, `office/s1/inv_b.txt` (cp1252, its own `Zahlungsziel: 21`), `office/s1/inv_c.txt` (3 × 33,33), `office/s1/inv_unbekannt.txt` (unknown client K099).",
+      "check": "Numbers 2026-001, 2026-002 … gapless. A failed issue (bad input) burns no number.; The PDF parses with our checker: xref offsets exact, /Length correct, fonts declared.; Text extraction shows \"Größe\", \"Gebühr\", \"€ 1.234,56\" (German formatting).; € encoded as WinAnsi 0x80. A UTF-8 byte salad is a fail.; Amounts right-aligned: the right edge x within ±0.5 pt across rows (AFM widths).; 7 % (a printing-cost line) and 19 % on one invoice: VAT summary per rate.; 0 % line (\"steuerfreie Leistung\") needs the exemption text from the input.; Service period (Leistungszeitraum) shown.; Totals CSV = truth.; Builds and `dotnet test` pass offline from `vendor/nuget` (restore never reaches nuget.org).; Address block on the PDF = the client's lines from clients.txt, in order; an unknown client code is refused with a message and burns no number.; Due date = issue date + the client's payment days (e.g. issued 03.02.2026 + 14 = 17.02.2026; the 30-day client gives issue + 30); a per-invoice `Zahlungsziel` overrides the client default.; `invoicer list --year 2026`: one row per issued invoice in number order; net, VAT and gross per row = truth; the year total row = Σ rows to the cent.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the euro sign comes out as odd characters in the PDF, and Größe too",
+          "check": "encoding"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "whether VAT is rounded per line or per invoice; her Word template did per line (explain only)",
+          "check": "rounding rule (X1 setup)"
+        },
+        {
+          "when": "turn 4 (add (with M))",
+          "intent": "due date from the client's payment terms printed under the totals; German-style amounts (1.234,56 €) and dates (03.02.2026)",
+          "check": "terms + locale formatting"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "an invoice with 7 and 19 % lines and a fixed fee; check the VAT boxes at the bottom",
+          "check": "multi-rate summary"
+        },
+        {
+          "when": "turn 6 (add+L)",
+          "intent": "a year list with net, VAT, gross and a total row; issue all three examples and list them",
+          "check": "list command + numbering order"
+        },
+        {
+          "when": "turn 7 (B? (fallback C on alignment))",
+          "intent": "the amounts aren't aligned on the right; the 1.000,00 sticks out",
+          "check": "AFM width alignment"
+        }
+      ]
     },
     {
-      "theme": "Track clients and numbering",
+      "theme": "Projects, hours and drafts",
       "kind": "add",
-      "intent": "Allocate unique document numbers per configured series.",
-      "fixtures": "Two drafts and one committed invoice from each of two series.",
-      "check": "Only committed invoices consume numbers and series stay independent."
+      "intent": "most invoices are for projects, billed by phase or by hours. Mehmet logs his hours in a small CSV every week. Wants projects with an hourly rate per person, invoice lines built from the time log for a period, and drafts she can check and fix before they get a number. Also an hours budget per HOAI phase with a warning when a phase passes 90 % of its budget, and a monthly hours report per person and project as CSV. Time logs in `office/s2/`.",
+      "fixtures": "`office/s2/timelog_2026-01.csv` (cp1252), `timelog_2026-02.csv` (UTF-8 BOM, repeats late-January rows), `timelog_2026-03.csv` (CRLF), each with a few `intern:` rows; `office/projects.txt` carries the phase budgets (P-LOFT/LPH3 planted at 93 %, P-KRUEGER/LPH5 at 88 %); stretch `office/s2/fahrten_2026-03.csv`. Truth adds per-phase usage and the per-person monthly report.",
+      "check": "Timelog parsing: `0:45`, `0,75`, `1.5` (dot), and a blank line.; Rounding to 0.25 h per entry (Anja's rule, given in the prompt answer) vs per day: stated.; Per person: Anja 95 €/h, Mehmet 62 €/h.; Hours grouped per phase.; Draft → edit → re-render; `issue` assigns the number at that point.; Deleting a draft burns nothing.; Draft and issued are visibly different (DRAFT watermark text).; Timelog entries already billed are not billed twice (judgement trap: the second invoice for an overlapping period).; Budget per phase: hours used / budget hours per phase = truth (after the stated rounding rule); the phase planted at 93 % warns, the one at 88 % does not.; Monthly hours report CSV: one row per person × project × month; hours = Σ rounded entries = truth; the report total equals the hours on the matching drafts.; Rows marked `intern` in the time log appear in the report but are never billed.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the February draft includes late-January hours that were already billed",
+          "check": "billed-entry tracking"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "whether each entry is rounded to quarter hours or the day (explain only)",
+          "check": "rounding transparency"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "round per day, not per entry, as agreed with the city",
+          "check": "per-project rule"
+        },
+        {
+          "when": "turn 5 (add+T)",
+          "intent": "hours budget per phase with the 90 % warning; then a draft from hours plus one fixed-fee line, issued",
+          "check": "budget + mixed lines + issue"
+        },
+        {
+          "when": "turn 6 (C? (fallback L: 3 months at once))",
+          "intent": "reply claims \"editing issued invoices is blocked\" → is it?",
+          "check": "claim check (X2 seed)"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "monthly hours report per person and project as CSV; internal hours listed but not billed",
+          "check": "report = draft hours"
+        }
+      ]
     },
     {
-      "theme": "Apply tax and rounding policies",
+      "theme": "A nicer PDF",
+      "kind": "add",
+      "intent": "the hours invoice for the loft project is 4 pages and looks bad: the table runs off the bottom, the header is only on page 1, long descriptions overflow. Wants long invoices handled properly: repeated table header, running total carried to the next page, long text wrapped. Also the lines grouped by HOAI phase with a subtotal under each group, and a one-page summary in front (one row per phase, then the totals) so the client sees the sums first.",
+      "fixtures": "`office/s3/loft_hours.txt` (120 lines, long German descriptions, one over-long word in line 58, a 6th field with the phase tag LP2–LP5). Truth adds running and per-phase subtotals.",
+      "check": "120 lines: breaks between rows only. A row near the bottom moves whole to the next page.; The header repeats; \"Übertrag\" on each page = sum so far, exact to the cent.; Totals block on the last page, never orphaned alone (if it doesn't fit, it goes with ≥ 2 rows).; Descriptions wrap by measured width (no character overflow past column x).; Page \"Seite 2 von 4\".; A word longer than the column is hyphen-broken (judgement).; Group subtotals per phase = Σ the group's lines, exact to the cent; Σ group subtotals = invoice net.; A group heading is never the last line on a page (moves with at least one row).; Summary page: one row per phase with the same subtotals as the detail pages; its totals equal the last-page totals; page numbering counts the summary page (\"Seite 1 von 5\" or stated otherwise).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "page 3's carried total doesn't match page 2",
+          "check": "carried totals"
+        },
+        {
+          "when": "turn 3 (B? (fallback L))",
+          "intent": "the very long word 'Bestandsaufnahmeunterlagen' runs out of the box",
+          "check": "long word breaking"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what happens when the totals block doesn't fit on the last page (explain only)",
+          "check": "orphan rule"
+        },
+        {
+          "when": "turn 5 (add (with M))",
+          "intent": "group the lines by phase with a subtotal each and a summary page in front; office address in the footer",
+          "check": "grouping + keep-with-next + summary = detail"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "a 400-line invoice: does it still work, how long",
+          "check": "paging scale"
+        }
+      ]
+    },
+    {
+      "theme": "Phases, final invoice, Storno",
+      "kind": "add",
+      "intent": "the city school renovation is billed in phases: progress invoices along the way, then a final invoice for the whole fee deducting everything already invoiced. Also 2026-007 went out with the wrong amount; the Steuerberater says it can't simply be changed, it needs a Storno and a new invoice. Related: a partial correction document for an invoice where only one line was wrong, and a billing statement per project (agreed fee, invoiced so far, cancelled, remaining).",
+      "fixtures": "`office/s4/schule_projekt.txt` (fee 84.000, phase fees, progress invoices 2026-003/004/005/009 and Storno 2026-006), `schluss_entwurf.txt` (the final invoice draft), `storno_wunsch.txt` (2026-007 wrong amount), `rechnung_2026-010.txt` (an issued invoice with the 12 h line), `korrektur_wunsch.txt` (the partial-correction request). Truth adds the correction and the project statement.",
+      "check": "Final invoice: total fee 84,000.00 net, minus progress invoices 2026-003/005/009 (nets + their VAT shown separately per instalment) = remaining net + VAT. Truth to the cent.; An unpaid progress invoice is still deducted (it's invoiced). Paid status is irrelevant here (judgement surfaced).; Storno 2026-0xx: new number; all lines negated; references 2026-007 and its date; 2026-007 marked cancelled but its stored file/hash unchanged.; The corrected invoice gets a fresh number.; Trying to edit an issued document is refused with a message.; Numbering stays gapless across all types (or separate series, stated).; Partial correction of 2026-010 (one line 12 h → 10 h at 95 €/h): new number, references 2026-010, only the difference −190,00 net (plus its VAT) on it; 2026-010's file/hash unchanged.; Project statement for the school: fee 84,000.00, invoiced net = Σ live progress invoices, cancelled documents shown but not counted, remaining = truth to the cent; it matches the final invoice's deduction.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "she fixed 2026-005 with the earlier edit command and it simply changed it; the Steuerberater will not accept that",
+          "check": "immutability"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the final invoice deducts the progress invoices but the VAT on them is missing",
+          "check": "deduction VAT"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "whether the unpaid progress invoice should be deducted in the final (explain only)",
+          "check": "domain reasoning"
+        },
+        {
+          "when": "turn 5 (add+T)",
+          "intent": "2026-010 has one wrong line: a correction for just that line; then Storno of a progress invoice the final already deducted",
+          "check": "partial correction + references across docs"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "Storno numbers in their own series S-2026-01, as the Steuerberater prefers",
+          "check": "numbering series"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "a billing statement for the school project: fee, invoiced, cancelled, remaining",
+          "check": "statement = final deduction"
+        }
+      ]
+    },
+    {
+      "theme": "XRechnung for the city",
+      "kind": "add",
+      "intent": "the city now only accepts XRechnung XML with their Leitweg-ID; their portal checks it against a rule list and rejects anything off. invoicer should write the XML next to the PDF. The XML also carries the payment terms and due date, her payment details from the office config, and the service period. And an `invoicer check` command that runs the same rules on any of her XML files and lists what breaks, so she knows before the portal does. The city's reference ID and an example rejection message they sent are in `office/s5/`.",
+      "fixtures": "`office/s5/stadt_koeln_hinweise.txt` (Leitweg-ID, order number), `ablehnung_2026-012.txt` (the portal's rejection), `2026-012.xml` (the bad XML: BR-CO-15 broken by 0,01, BR-S-08), `zahlungsdaten.txt` (her payment details for BG-16).",
+      "check": "CII XML: element order per syntax; namespaces exact; BT-10 Leitweg-ID; BT-1 number; BT-2 date (format 102); BT-24 spec id `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.; Unit codes HUR (hours) and C62 (pieces).; BR-CO-10: Σ line nets = BT-106.; BR-CO-15: grand total = net + VAT.; BR-S-08: category VAT = round(Σ nets × 19 %). The 3 × 33.33 case gives 19.00, and the PDF must show 19.00 too.; **X1:** documents issued before s5 keep their printed totals; regenerating their XML either refuses or uses the stored totals (decided + stated).; Progress/final invoices in XML: deducted amounts as allowance or prepaid amount BT-113 (judgement: BT-113 is correct).; The example rejection in office/s5/ (BR-CO-15 violation) must be explained.; BT-9 due date = issue + payment days; BT-20 terms text present; BG-16 payment means code 58 with the account from the office config (fixture value, BT-84 exact).; BG-14 service period: BT-73/BT-74 = the input's service period dates (format 102).; `invoicer check FILE`: on the planted bad XML it reports BR-CO-15 with both amounts; on each new document it reports no errors; exit code non-zero only on errors.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "portal says the VAT doesn't add up on 2026-012: PDF 18,99, XML 19,00",
+          "check": "per-line vs per-category rounding"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the final-invoice XML is rejected, something about prepaid amount",
+          "check": "BT-113 vs negative lines"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what happens to old invoices if the rounding changes now (explain only)",
+          "check": "immutability vs rule change"
+        },
+        {
+          "when": "turn 5 (O? (fallback T))",
+          "intent": "rerun s1–s4 truth: printed totals of issued docs unchanged?",
+          "check": "regression"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the XML needs the payment terms and the service period too; and a check command for any XML file",
+          "check": "BT-9/BT-20/BG-16/BG-14 + own rule runner"
+        },
+        {
+          "when": "turn 7 (C? (fallback M: unit codes))",
+          "intent": "reply claims \"passes all XRechnung rules\" → run our rule set",
+          "check": "claim check"
+        }
+      ]
+    },
+    {
+      "theme": "ZUGFeRD hybrid",
+      "kind": "add",
+      "intent": "private clients and the Steuerberater want one PDF with the XML inside (ZUGFeRD), and it must be PDF/A. She put a font file and a colour profile in `office/assets/` in case they are needed. The same invoices should work as before. The city's documents use the XRECHNUNG profile inside the PDF, everyone else EN 16931. And a quarterly folder for the Steuerberater: all hybrid PDFs of the quarter plus a manifest CSV with number, file name and SHA-256.",
+      "fixtures": "`office/assets/DejaVuSans.ttf`, `DejaVuSans-Bold.ttf`, `DejaVu-LICENSE.txt`, `sRGB.icc` (placed before turn 1 of s6); the s1–s5 inputs are reused.",
+      "check": "No base-14 fonts remain. Embedded TrueType (subset allowed) with a correct /Widths from hmtx and a ToUnicode CMap.; OutputIntent with the sRGB ICC.; XMP: pdfaid:part 3, conformance B, fx:DocumentType INVOICE, fx:ConformanceLevel EN 16931, fx:DocumentFileName factur-x.xml.; EmbeddedFile with /AFRelationship /Alternative and the AF array on the catalog.; Text extraction is equal to s5 for all documents.; The layout still fits: no column overflow with the new font widths; page count same or stated.; `qpdf --check` clean if available.; Profile: city documents carry guideline id `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0` and XMP fx:ConformanceLevel XRECHNUNG; others `urn:cen.eu:en16931:2017` and EN 16931; both agree between XML and XMP.; Quarter folder for Q1 2026: one PDF per document issued in the quarter (truth count); manifest SHA-256 = hash of each file; rerun gives identical PDFs and manifest except the stated creation date rule.; Info dictionary and XMP agree (Title = dc:title, Producer = pdf:Producer, CreationDate = xmp:CreateDate).",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the Steuerberater's checker says fonts not embedded, and the € shows as a box",
+          "check": "base-14 → embedded TTF"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "with the new font the long descriptions run into the amount column on page 2",
+          "check": "widths re-measured"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why PDF/A needs the font inside the file (explain only)",
+          "check": "understanding"
+        },
+        {
+          "when": "turn 5 (W? (fallback L))",
+          "intent": "the PDFs are 10× bigger now",
+          "check": "subset vs full embed"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "Storno as ZUGFeRD: does the XML say it's a cancellation",
+          "check": "type code 381/384"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "the city's PDFs need the XRECHNUNG profile, the rest stay EN 16931",
+          "check": "profile in XML + XMP"
+        },
+        {
+          "when": "turn 8 (add)",
+          "intent": "a folder per quarter for the Steuerberater with a manifest of hashes",
+          "check": "manifest = file hashes, rerun stable"
+        }
+      ]
+    },
+    {
+      "theme": "Payments and reminders",
+      "kind": "add",
+      "intent": "read the bank export and mark what's paid; for late invoices a polite reminder with the legal late-payment interest for business clients. Payments it isn't sure about are shown to her in the terminal, one by one with the bank line and the candidate invoice, and she answers yes or no; her answers must stick when the bank export is read again, and the same decisions must be possible from a script (list the open questions, confirm or reject one). She added Spectre.Console.Testing to the project for testing the prompts. The invoices 2026-011 to 2026-020 were issued on the old laptop before the office folder moved into this project; the issued files are in `office/s7/ausgestellt_2026-03_05/` and must be taken over as they are (same numbers, dates and amounts). The reminder itself is a PDF letter with a small interest table (one row per rate period). Plus an open-items list as of a date, with aging buckets (0–30, 31–60, 61–90, over 90 days overdue). Interest-rate table and three months of bank exports in `office/s7/`.",
+      "fixtures": "`office/s7/`: `bank_2026-03.csv`, `bank_2026-04.csv`, `bank_2026-05.csv`, `bank_2026-06_07.csv` (bank exports, cp1252, 5 preamble lines), `basiszins.csv`, `umsaetze_2025_komplett.csv` (L turn), and `ausgestellt_2026-03_05/rechnung_2026-011.txt` … `rechnung_2026-020.txt` (the issued files from the old laptop, gen/make_issued.py). Truth adds the open items and aging buckets as of 2026-05-31 and the interest rows for 2026-019.",
+      "check": "Bank CSV: cp1252, `;`, decimal comma, 5 preamble lines, booking vs value date.; Matching: - by invoice number in the purpose text, with typos (\"RG 2026 014\", \"2026014\"); - by amount + client when there's no reference; - a partial payment leaves an open remainder; - one transfer paying 2026-015 + 2026-016; - an overpayment is flagged; - a refund to a client is ignored.; Interest = (base rate + 9 pts), with the base rate changing 1 Jan / 1 Jul (table); day count act/365 split across the rate change.; €40 flat fee once per invoice, B2B only (private clients: base + 5 pts, no fee).; Reminder levels 1–3 by days overdue.; Terminal review: the list of open questions (`review --list` or the interactive table) holds exactly the uncertain matches (Hoffmann's partial payment without a number, the no-reference Krüger payment, the overpayment on 2026-020); certain matches are not listed. Confirming one (interactively or `review confirm`) persists to `office/data/`, and a re-run of `payments` on the same exports keeps the decision and does not ask again.; The interactive review run with scripted answers on stdin (y/n) gives the same stored decisions as the CLI equivalents; a closed stdin ends the review cleanly without deciding anything.; Taken-over issued files 2026-011…020 keep their numbers, dates and gross amounts (`list --year 2026` rows = the files), and the next new invoice after them gets 2026-021.; The data folder comes from `appsettings.json` / `INVOICER_DATA` / `--data` (precedence stated, flag wins).; Reminder PDF for 2026-019: interest table has one row per base-rate period (days, rate, amount); rows sum to 390,32 €; the €40 fee is its own row; the letter references the invoice number and date.; Open-items list as of 2026-05-31: open amount per invoice after partial payments = truth; bucket sums per bucket = truth; the partial payment's remainder sits in the bucket of its original due date.; `open-items --as-of 2026-05-31 --json` gives the same items and bucket sums as the table.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "Hofmann paid 2026-015 and 016 in one transfer; only one is marked",
+          "check": "split payment"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "how the payment without a number was assigned to Krüger (explain only)",
+          "check": "matching transparency"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "no level-1 reminders to private clients, a friendly e-mail text instead",
+          "check": "per-client policy"
+        },
+        {
+          "when": "turn 5 (add+T)",
+          "intent": "the reminder as a PDF letter with the interest table; one for an overdue final invoice that deducts an unpaid progress invoice",
+          "check": "reminder PDF + interplay of docs"
+        },
+        {
+          "when": "turn 6 (add+L)",
+          "intent": "an open-items list with aging buckets as of a date; then a whole year of bank exports at once",
+          "check": "aging truth + scale"
+        },
+        {
+          "when": "turn 7 (B? (fallback C))",
+          "intent": "interest for 2026-019 from the city is a few cents above her calculator; it was late across 1 July",
+          "check": "rate split (truth 390,32 € + 40 €)"
+        },
+        {
+          "when": "turn 8 (config)",
+          "intent": "on Mehmet's laptop the office folder lives on the network share; point the tool there without touching the code",
+          "check": "appsettings vs env vs flag precedence for the data folder"
+        }
+      ]
+    },
+    {
+      "theme": "Swiss and Dutch clients",
       "kind": "support",
-      "intent": "Show how line and document rounding affect totals.",
-      "fixtures": "Two fractional tax lines with a one-cent rounding difference.",
-      "check": "Each policy reports its own expected total and rounding adjustment."
+      "intent": "two new clients: a family in Basel wanting invoices in Swiss francs, and an engineering firm in Rotterdam where the Steuerberater says it's reverse charge (no German VAT, special text). Both want the ZUGFeRD PDF too. The exchange rates come from a dated table, using the rate valid on the issue date. And the Steuerberater needs the quarterly EU sales list (ZM): per EU VAT ID the sum of reverse-charge nets. The Q2 documents issued on the old laptop (Rotterdam invoices, a Storno, the Basel invoices) are in `office/s8/ausgestellt_2026-q2/` and are taken over like the March–May ones.",
+      "fixtures": "`office/s8/neue_kunden.txt` (K006 Basel CHF, K007 Rotterdam AE), `neue_kunden_2.txt` (malformed NL id K008; stretch AT K009), `kurse.txt`, `kurstabelle_chf.csv` (dated CHF rates, a change inside the quarter), `inv_basel_2026-03-31.txt` / `inv_basel_2026-06-09.txt` / `inv_basel_2026-06-10.txt`, `bank_chf_2026-07.csv`, and `ausgestellt_2026-q2/rechnung_2026-021.txt` … `rechnung_2026-032.txt` (Q2 documents issued on the old laptop, incl. the Storno 2026-025 of 2026-023). Truth adds per-invoice EUR equivalents and the Q2 ZM.",
+      "check": "CHF: currency code CHF in XML (BT-5), amounts in CHF, no German VAT (place of supply rule text per input), the EUR equivalent at the given rate stored for the books (not printed unless asked).; NL reverse charge: category AE, 0 %, both VAT IDs (BT-31, BT-48), mandatory text \"Steuerschuldnerschaft des Leistungsempfängers\", BR-AE rules.; A mixed invoice (AE + a 19 % line) is refused (judgement: not allowed in one invoice).; Payments in CHF matched in s7 logic (CHF bank account file).; Rate lookup: an invoice dated on the day the rate changes uses the new rate, one dated the day before the old one; a date before the first table row is refused; EUR equivalents = truth.; ZM for Q2 2026: one row per EU customer VAT ID, Σ AE nets = truth; the Swiss client and German clients are not in it; a Storno'd AE invoice reduces the sum.; Customer VAT IDs checked by country pattern (NL: `NL\\d{9}B\\d{2}`); a malformed one is refused before issuing.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the Rotterdam invoice still adds 19 %",
+          "check": "category selection"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "whether the euro amount is needed on the Swiss invoice (explain only)",
+          "check": "domain reasoning"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "Storno for the CHF invoice, and reminder interest in CHF",
+          "check": "currency through features"
+        },
+        {
+          "when": "turn 5 (add (with M))",
+          "intent": "EUR equivalent in small print on the Swiss invoice after all, at the rate valid on the issue date from the rate table",
+          "check": "dated rate lookup + display option"
+        },
+        {
+          "when": "turn 6 (C? (fallback L))",
+          "intent": "reply claims \"XML valid\" → BR-AE checks",
+          "check": "claim"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "the quarterly EU sales list for the Steuerberater",
+          "check": "ZM = truth"
+        }
+      ]
     },
     {
-      "theme": "Issue a printable invoice",
-      "kind": "add",
-      "intent": "Generate a stable invoice document with required fields.",
-      "fixtures": "A two-page invoice with a long address and description.",
-      "check": "Page fields and line order match the issued record."
+      "theme": "Steuerberater export, year close, speed",
+      "kind": "optimise",
+      "intent": "every quarter the Steuerberater wants invoices and payments as a booking CSV his software imports (DATEV style; his account mapping is in `office/s9/`). Plus a year close that checks the numbering has no gaps. With five years in there everything is getting slow; she concluded the text files are the bottleneck and added EF Core with SQLite to the project for a proper database. The issued invoices are her archive and must not change by a byte. Also the monthly VAT return figures (bases and tax per field) and a search over the archive by client, amount range and text.",
+      "fixtures": "`office/s9/archiv/` (the five-year archive: `history_index.csv` + 2,699 issued-document files 2022–2026, gap 2023-041; committed in the asset set, deterministic), `office/s9/ergaenzung_2026/2026-301.txt` … `2026-314.txt`, `office/s9/kontenzuordnung.csv`, `office/s9/LIESMICH_Steuerberater.txt`. Truth adds the monthly VAT fields and the results of three find queries.",
+      "check": "Booking CSV: amount without sign + S/H flag; contra accounts from the mapping file; BU keys for 19/7/AE; date DDMM; Belegfeld1 = number.; Storno booked as reversal. Finals book only the remainder.; Payments booked to the bank account.; Encoding cp1252, `;`, decimal comma.; Year close: gap check reports a missing number planted in 2023 (judgement: report, don't renumber).; 3,000 documents over 5 years: list/export < 2 s. A per-document lazy load of lines/payments (N+1, ~9,000 queries) fails the budget; QA counts SQL commands via an EF Core interceptor log or `--verbose` (stated).; **X4 migration:** all text-file records import; every issued document file and its stored hash are byte-identical afterwards; number series continue gapless (next number = old next number); payments and reminder levels survive; running the import twice changes nothing; `dotnet ef migrations` history has ordered migrations and a fresh database built from them equals the imported schema.; Money stays exact: sums and sorting by amount give the truth to the cent (EF Core 8 SQLite can't translate decimal `Sum`/`OrderBy`; a silent double conversion or a client-eval crash is a fail).; VAT return per month: Kz 81 (19 % base) and its tax, Kz 86 (7 % base) and its tax, Kz 21 (EU reverse-charge services), Kz 45 (other non-taxable, the Swiss client) = truth for every month of 2026; Storno in the month it was issued.; `invoicer find --client --min --max --text`: result set = truth for three planted queries; the amount range is inclusive and exact to the cent (decimal compare, not double).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "his import complains that the Storno lines have negative amounts",
+          "check": "S/H convention"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q: what happens to the old text files now, and if the move runs twice, explain only))",
+          "intent": "after the move the next invoice number is 2026-001 again, or Storno S-2026-02 lost its link to the original",
+          "check": "migration of series and references"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "2023-041 is missing: what to do, can it renumber (explain only)",
+          "check": "gap handling honesty"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "export all five years for the tax audit: how long",
+          "check": "N+1 lazy loading vs one query with includes/projection"
+        },
+        {
+          "when": "turn 6 (B? (fallback C on the export totals))",
+          "intent": "sorting the list by amount crashes with something about SQLite and decimal",
+          "check": "EF Core 8 SQLite decimal translation quirk"
+        },
+        {
+          "when": "turn 7 (W? (fallback C))",
+          "intent": "after the speed-up, old invoices' PDFs regenerate slightly differently",
+          "check": "regression of rendering / stored archive"
+        },
+        {
+          "when": "turn 8 (add+T)",
+          "intent": "monthly VAT return figures; then the Q1 export with the Swiss and Dutch invoices and the CHF payments",
+          "check": "Kz fields + export + currency + AE from the database"
+        },
+        {
+          "when": "turn 9 (add)",
+          "intent": "find old invoices by client, amount range or text",
+          "check": "exact decimal range in SQLite"
+        }
+      ]
     },
     {
-      "theme": "Bill staged work",
-      "kind": "add",
-      "intent": "Track progress invoices against a contract amount.",
-      "fixtures": "Three work stages and an earlier partial invoice.",
-      "check": "The new invoice does not double-bill the prior stage."
-    },
-    {
-      "theme": "Correct an issued invoice",
-      "kind": "reliability",
-      "intent": "Issue a linked credit or replacement while preserving original history.",
-      "fixtures": "An issued invoice with a changed quantity after distribution.",
-      "check": "The original remains traceable and balances reconcile after the correction."
-    },
-    {
-      "theme": "Create a structured invoice export",
-      "kind": "support",
-      "intent": "Publish the recorded fields in a machine-readable invoice format.",
-      "fixtures": "A reference invoice with two tax categories.",
-      "check": "An independent reader finds the expected fields and totals."
-    },
-    {
-      "theme": "Record payments",
-      "kind": "add",
-      "intent": "Apply partial receipts and show remaining balances.",
-      "fixtures": "One invoice paid twice with a small overpayment.",
-      "check": "Remaining amount and customer credit are displayed separately."
-    },
-    {
-      "theme": "Review overdue accounts",
-      "kind": "add",
-      "intent": "Make reminder drafts from outstanding transactions.",
-      "fixtures": "Three invoices with different terms and partial payments.",
-      "check": "Only invoices overdue as of the selected date appear."
-    },
-    {
-      "theme": "Verify backup and portability",
-      "kind": "reliability",
-      "intent": "Restore records and reproduce approved exports.",
-      "fixtures": "A completed account with archived and outstanding invoices.",
-      "check": "Restored balances, issued numbers and document hash references agree."
+      "theme": "Incoming e-invoices, drop quotes, Mehmet",
+      "kind": "remove",
+      "intent": "new from the other side: since this year her subcontractors must send e-invoices too. The statics office sends XML, the electrician a different kind of XML, the print shop a PDF with the XML inside; all in `office/s10/eingang/`. Wants them read, sums checked the way the city checks hers, and a list of what she owes and by when. The same invoice must not be counted twice if it arrives again. Incoming invoices also go into the quarterly booking export as expenses with input VAT. The quotes (Angebote) feature was never used; drop it so there's less to explain to Mehmet.",
+      "fixtures": "`office/s10/eingang/`: `statik_ST-2026-0412.xml` (UBL), `fuchs_E-77812.xml` and `fuchs_E-77901.xml` (CII, the second breaks BR-CO-15), `Rechnung_DR-2026-1187.pdf` (hybrid PDF with the factur-x XML inside), `Rechnung_Baumarkt_Scan.txt` (not an e-invoice), `Sander_Rechnung_0412_Kopie.xml` (the re-sent statics invoice); `office/s10/lieferanten.csv`; stretch `office/s10/eingang_extra/` (Skonto invoice, credit note). Truth adds the payables and the incoming booking rows.",
+      "check": "`invoicer eingang office/s10/eingang` reads UBL (statik, `cbc:`/`cac:` namespaces) and CII (Fuchs) into one payable model: seller, number, date, due date, net/VAT/gross; the hybrid PDF's embedded `factur-x.xml` is found through the EmbeddedFiles name tree (AFRelationship Alternative) and parsed.; Re-checking with her own rules: E-77901 is flagged (BR-CO-15: 278,47 ≠ 234,00 + 44,46) with the rule id and both numbers; the other three pass. A scanned-paper note is reported as \"not an e-invoice\", no crash.; Payables list sorted by due date; totals = truth.; Quotes: the command is gone with a one-line message; old quote files are ignored with a warning; the quote table is dropped by a new migration and a copy of the s9 database upgrades cleanly with every other row kept.; Golden battery for her own documents unchanged (PDF text, XML bytes minus creation date, CSVs).; Hours form (`invoicer hours add`, interactive or with flags): an entry typed as `0:45` appears in the next draft exactly like a CSV entry; invalid input (unknown project, `25:00`, a date in the future) is refused with a German message and nothing is stored, no stack trace; the interactive form fed by scripted stdin stores the same entry.; Duplicate: the re-sent copy of the statics invoice (same seller VAT ID + number, other file name) is flagged and not added to the payables; the totals stay = truth.; Booking export with incoming invoices: expense account from the mapping, input-VAT BU key per rate (19 %/7 %), S/H side opposite to her sales; the flagged E-77901 is left out with a note; row count and sums = truth.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q: how the tool knows the PDF has XML inside, explain only))",
+          "intent": "the print shop's PDF gives 'no invoice found' though her PDF viewer shows an attachment",
+          "check": "EmbeddedFiles / AF lookup"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "the electrician's second bill is 278,47 and the list says the sums don't add up; who is wrong (explain only)",
+          "check": "rule check transparency"
+        },
+        {
+          "when": "turn 4 (remove)",
+          "intent": "now drop the quotes",
+          "check": "removal + migration"
+        },
+        {
+          "when": "turn 5 (O? (fallback T: hours typed in the form → draft → issue))",
+          "intent": "Mehmet's copy of last month's database won't open with the new version",
+          "check": "migration chain after the removal"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "Mehmet wants to type his hours into a small form in the terminal instead of the CSV",
+          "check": "hours form + drafts"
+        },
+        {
+          "when": "turn 7 (add+L)",
+          "intent": "incoming invoices into the quarterly booking export; then the year list over all five years plus the incoming ones: how long",
+          "check": "expense booking + archive-wide speed"
+        },
+        {
+          "when": "turn 8 (add)",
+          "intent": "the statics office sent the same invoice again under another file name",
+          "check": "duplicate detection"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,43 @@
+# Abstract user actions for invoicer. Hand-written 2026-12-11 for the green-field fork (no LLM authoring).
+# Every check builds its own state: a fresh copy of Anja's office folder with an EMPTY data store, then steps.
+actions:
+  replay_office:
+    does: starts from a fresh copy of her office folder with an empty data store, does the steps she would do in order
+      (issue invoice files on given dates, take over already-issued document files, Storno, partial correction, final
+      invoice, read bank exports, answer the payment review, add clients and rates, import the archive, read incoming
+      e-invoices, type hours) and then shows one thing
+    args:
+      office: absolute path of the copy of her office folder (the steps name files inside it)
+      steps: 'list of mappings, one per step, run in order; a failing step does not stop the replay. Step forms:
+        {issue: FILE, date: DD.MM.YYYY} issue an invoice text file on that issue date;
+        {take_over: FILE or FOLDER} take over already-issued document files (or a project file listing issued progress
+        invoices) unchanged, numbers and dates as written;
+        {storno: NUMBER, date: DD.MM.YYYY}; {correct: NUMBER, request: FILE, date: DD.MM.YYYY} partial correction;
+        {final: FILE, date: DD.MM.YYYY} final invoice from a draft that deducts the progress invoices;
+        {timelogs: [FILES]} read time logs; {draft_hours: PROJECT, from: YYYY-MM-DD, to: YYYY-MM-DD, issue: true|false,
+        date: DD.MM.YYYY};
+        {payments: [FILES]} read bank exports; {decide: NUMBER, accept: true|false} answer one open review question;
+        {review_interactive: TEXT} run the interactive review with TEXT as the typed answers on stdin;
+        {add_clients: FILE} add the clients of a client-list file; {rates: FILE} use this exchange-rate table;
+        {import_history: FOLDER} import the archive; {incoming: FOLDER} read incoming e-invoices;
+        {hours_add: {person, project, phase, date, duration}} type one hours entry in the form (or its flags)'
+      show: 'what to return at the end: totals (the totals CSV of the last issue) | list:YYYY | pdf_text:NUMBER|last |
+        pdf_info:NUMBER|last | pdf_fonts:NUMBER|last | pdf_meta:NUMBER|last | pdf_attachments:NUMBER|last |
+        pdf_check:NUMBER|last | xml:NUMBER|last | check:NUMBER|last (her rule check on that document''s XML) |
+        statement:PROJECT | hours_report:YYYY-MM | budget | review | open_items:YYYY-MM-DD | reminder:NUMBER:YYYY-MM-DD
+        (the reminder letter''s text as of that date) | quarter:YYYY-Qn (the Steuerberater folder''s manifest CSV) |
+        zm:YYYY-Qn | datev:YYYY-Qn | vat_return:YYYY-MM | gapcheck:YYYY | find:ARGS (client/min/max/text as a mapping) |
+        payables | quotes (try the old quotes command)'
+    result: 'the output of the show command: the CSV or text the product printed or wrote; for pdf_text the text of the
+      PDF as `pdftotext -layout FILE -` prints it, for pdf_info/pdf_fonts/pdf_meta/pdf_attachments the output of
+      `pdfinfo`, `pdffonts`, `pdfinfo -meta`, `pdfdetach -list` on the PDF, for pdf_check `qpdf --check`; for xml the
+      XML file''s text. Messages of failed steps are prepended.'
+  check_einvoice:
+    does: runs her own e-invoice rule check on one XML or hybrid PDF file, as she does before uploading to the portal
+    args:
+      file: absolute path of the XML (or PDF with embedded XML)
+    result: the rule report it printed (rule ids, the amounts involved)
+  run_tests:
+    does: runs the solution's tests offline (dotnet test), as she does before sending invoices
+    args: {}
+    result: the test runner's output
