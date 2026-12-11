@@ -1,0 +1,35 @@
+# objmove s7 -- Two orders compared (add). Truth: truth/s7_compare.json, truth/s7_plan_*.csv. Orders: the next task is
+# the eligible one with the smallest key -- big-first (plinths, cases, moves by weight desc, lighting; id), by-gallery
+# (plinths, cases, moves by gallery then case; id).
+session: 7
+rules:
+  R_dwell: 'Turn 2-4: per textile, the hours between arriving in TS-1 and going into its case.'
+specs:
+- id: s7.big_first_plan
+  action: {name: make_plan, args: {export: '{in:export}', tasks: '{in:tasks}', crews: '{in:crews}', building: '{in:building}', order: big-first}}
+  inputs: {export: samples/install/cms-export.csv, tasks: samples/install/install-tasks.toml, crews: samples/install/crews.toml,
+    building: samples/install/building.toml}
+  expected: {compare: csv-equal, truth: truth/s7_plan_big-first.csv}
+  how_they_know: she follows the big-first rule for Monday by hand and the cauldron is not first
+- id: s7.by_gallery_plan
+  action: {name: make_plan, args: {export: '{in:export}', tasks: '{in:tasks}', crews: '{in:crews}', building: '{in:building}', order: by-gallery}}
+  inputs: {export: samples/install/cms-export.csv, tasks: samples/install/install-tasks.toml, crews: samples/install/crews.toml,
+    building: samples/install/building.toml}
+  expected: {compare: csv-equal, truth: truth/s7_plan_by-gallery.csv}
+  how_they_know: gallery 1 objects are not grouped together in the by-gallery plan
+- id: s7.longest_dwell
+  rule_id: R_dwell
+  action: {name: compare_orders, args: {export: '{in:export}', tasks: '{in:tasks}', crews: '{in:crews}', building: '{in:building}'}}
+  inputs: {export: samples/install/cms-export.csv, tasks: samples/install/install-tasks.toml, crews: samples/install/crews.toml,
+    building: samples/install/building.toml}
+  expected:
+  - {compare: contains, value: ['1959.19', '1996.57']}
+  - {compare: regex, value: '167[.,]5'}
+  - {compare: regex, value: '72[.,]5'}
+  how_they_know: in the by-gallery order a textile sits a week in TS-1; the comparison does not show it
+- id: s7.same_finish
+  action: {name: compare_orders, args: {export: '{in:export}', tasks: '{in:tasks}', crews: '{in:crews}', building: '{in:building}'}}
+  inputs: {export: samples/install/cms-export.csv, tasks: samples/install/install-tasks.toml, crews: samples/install/crews.toml,
+    building: samples/install/building.toml}
+  expected: {compare: regex, value: '(?s)2027-10-14 14:00.*2027-10-14 14:00|14[./]10[./]2027 14:00.*14[./]10[./]2027 14:00'}
+  how_they_know: both orders finish Thursday 14 October at 14:00; the comparison shows different finishes

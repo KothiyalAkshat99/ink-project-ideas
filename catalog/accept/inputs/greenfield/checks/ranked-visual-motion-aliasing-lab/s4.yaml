@@ -1,0 +1,36 @@
+# strobekit s4 -- Shutter (add). Truth: truth/s4_shutter.json. Box shutter, open at the frame time.
+session: 4
+rules:
+  R_field_shutter: 'Turn 3-5: for 50i the shutter angle applies per field (180 deg = 1/100 s).'
+specs:
+- id: s4.smear_25p_180
+  action: {name: blur_report, args: {timeline: '{in:t}', delivery: 25p, shutter: 180}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: numeric, value: 21.6, tol: 0.05}
+  how_they_know: 3 rev/s for 1/50 s is 21.6 degrees of smear; the camera cheat sheet gives the exposure
+- id: s4.smear_25p_360
+  action: {name: blur_report, args: {timeline: '{in:t}', delivery: 25p, shutter: 360}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: numeric, value: 43.2, tol: 0.05}
+  how_they_know: a 360 degree shutter is open the whole 1/25 s, 43.2 degrees
+- id: s4.smear_50i_per_field
+  rule_id: R_field_shutter
+  action: {name: blur_report, args: {timeline: '{in:t}', delivery: 50i, shutter: 180}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: numeric, value: 10.8, tol: 0.05}
+  how_they_know: per field at 50i a 180 degree shutter is 1/100 s, 10.8 degrees, not the 25p value
+- id: s4.measure_reference_frame
+  action: {name: measure_smear, args: {png: '{in:png}', timeline: '{in:t}'}}
+  inputs: {png: check_inputs/smear30.png, t: samples/motion/wheel.yaml}
+  expected: {compare: numeric, value: 30, tol: 2}
+  how_they_know: a frame rendered in Nuke with a 30 degree smear measures as something else
+- id: s4.own_render_smear
+  action: {name: render_and_measure, args: {timeline: '{in:t}', delivery: 25p, shutter: 180, frame: 5}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: numeric, value: 21.6, tol: 2}
+  how_they_know: the rendered blur is shorter than the 21.6 degrees the exposure gives, so the sub-frames are wrong
+- id: s4.shutter_render_repeatable
+  action: {name: render, args: {timeline: '{in:t}', delivery: 25p, shutter: 180}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two renders with blur differ in the last bits, so the frame diff is never clean

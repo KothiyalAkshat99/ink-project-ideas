@@ -1,0 +1,33 @@
+# migdry s3 -- Loss report (add). Truth: truth/s3_losses.json, truth/showcase_v3.json.
+session: 3
+rules:
+  R_line1_60: 'Turn 3-5: address line1 is at most 60 characters in the new schema; truncation is a loss too.'
+specs:
+- id: s3.excess_decimals_listed
+  action: {name: loss_report, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: contains, truth: truth/s3_losses.json, key: excess_ids}
+  how_they_know: every policy with an excess like 250.5 loses pence going to whole pounds; the report misses some
+- id: s3.subpenny_premium_listed
+  action: {name: loss_report, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected:
+  - {compare: contains, value: ['pol:HB-20-900118']}
+  - {compare: regex, value: '45\.995'}
+  how_they_know: the 2020 renewal with a premium of £45.995 is rounded to 4600 pence without a word
+- id: s3.no_false_losses
+  action: {name: loss_report, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: not-contains, value: ['pol:HB-16-900108', 'pol:HB-16-900104', 'pol:HB-16-900105']}
+  how_they_know: an excess of "250.00" and a premium of 312.45 lose nothing, yet they are listed as losses
+- id: s3.excess_rounds_half_up
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-16-900107'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: contains, value: '"excess_gbp":251'}
+  how_they_know: underwriting's rule is round half up; 250.5 must become 251, not 250
+- id: s3.line1_truncation_listed
+  rule_id: R_line1_60
+  action: {name: loss_report, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: contains, value: ['pol:HB-18-900113']}
+  how_they_know: the Hollybank House address is 79 characters; the new column holds 60 and the cut is not reported

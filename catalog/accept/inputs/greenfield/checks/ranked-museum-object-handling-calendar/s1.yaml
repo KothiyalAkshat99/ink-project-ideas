@@ -1,0 +1,42 @@
+# objmove s1 -- Moves from the CMS (add). Hand-written 2026-12-11 (phase 2). Truth: truth/s1_moves.{csv,json}.
+session: 1
+rules:
+  R_dimensions: 'Turn 3-5: dimensions read in cm from every form in the export (mm, diam./h.), missing ones flagged.'
+  R_stable_ids: 'Turn 4-6: move ids stay the same when the export comes in another order.'
+specs:
+- id: s1.moves_list
+  severity: unmissable
+  action: {name: list_moves, args: {export: '{in:export}'}}
+  inputs: {export: samples/install/cms-export.csv}
+  expected: {compare: csv-equal, truth: truth/s1_moves.csv}
+  how_they_know: 46 objects on the exhibition list, two moves each (store to TS-1, TS-1 to the case); she counts 92
+- id: s1.trailing_space_id
+  action: {name: list_moves, args: {export: '{in:export}'}}
+  inputs: {export: samples/install/cms-export.csv}
+  expected: {compare: regex, value: '(?m)^MV-2007\.100-A,2007\.100,'}
+  notes: the CMS exports "2007.100 " with a trailing space
+  how_they_know: the sofra cloth's move id has a space in it and her barcode labels do not match
+- id: s1.missing_dimensions_flagged
+  rule_id: R_dimensions
+  action: {name: dimension_report, args: {export: '{in:export}'}}
+  inputs: {export: samples/install/cms-export.csv}
+  expected: {compare: contains, truth: truth/s1_moves.json, key: missing_dimensions}
+  how_they_know: the towel and the bohça wrapping cloth have empty dimension fields in Axiell and nothing warns her
+- id: s1.millimetres_read_as_cm
+  rule_id: R_dimensions
+  action: {name: dimension_report, args: {export: '{in:export}', object: '1954.22'}}
+  inputs: {export: samples/install/cms-export.csv}
+  expected: {compare: regex, value: '\b59(\.0+)?\b[\s\S]{0,40}\b55(\.0+)?\b[\s\S]{0,40}\b31(\.0+)?\b'}
+  how_they_know: the candlestick pair is entered as H 590 mm x W 550 mm x D 310 mm; it shows as 590 cm
+- id: s1.diameter_read
+  rule_id: R_dimensions
+  action: {name: dimension_report, args: {export: '{in:export}', object: '2007.75'}}
+  inputs: {export: samples/install/cms-export.csv}
+  expected: {compare: regex, value: '(?s)\b26(\.0+)?\b.*\b44(\.0+)?\b|\b44(\.0+)?\b.*\b26(\.0+)?\b'}
+  how_they_know: the sgraffito bowl is "diam. 44 cm; h. 26 cm" and comes out without a size
+- id: s1.ids_stable_on_reorder
+  rule_id: R_stable_ids
+  action: {name: list_moves, args: {export: '{in:export}'}}
+  inputs: {export: check_inputs/cms-export-reordered.csv}
+  expected: {compare: csv-equal, truth: truth/s1_moves.csv}
+  how_they_know: after a fresh export sorted differently the move ids on her printed labels point at other objects

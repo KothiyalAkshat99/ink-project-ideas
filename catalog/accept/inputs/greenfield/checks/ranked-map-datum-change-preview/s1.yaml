@@ -1,0 +1,84 @@
+# datumshift s1 -- What's in the layers (add). Truth: truth/datumshift_truth.json (s1).
+# numeric checks also accept the value as printed text (any_of regex): the shared comparator splits
+# space-separated decimals such as '472022.307 6516927.774' into pieces.
+session: 1
+rules:
+  R_assume_gda94: 'Turn 3-5: a layer that declares no CRS is assumed GDA94 / MGA zone 56 for now, and the info says it assumed.'
+specs:
+- id: s1.mains_info
+  severity: unmissable
+  action:
+    name: layer_info
+    args:
+      layer: '{in:mains}'
+  inputs:
+    mains: samples/gis/water_mains.geojson
+  expected:
+  - compare: regex
+    value: \b900\b
+  - compare: regex
+    value: '28356'
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s1.water_mains.bbox.0
+      tol: 0.0011
+    - compare: regex
+      value: (?<![\d.])(471456\.350|471456\.351|471456\.352)
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s1.water_mains.bbox.3
+      tol: 0.0011
+    - compare: regex
+      value: (?<![\d.])(6517082\.672|6517082\.673|6517082\.674)
+  how_they_know: the GIS export log says 900 mains; the westernmost main starts at E 471456.351
+- id: s1.valves_short_crs
+  action:
+    name: layer_info
+    args:
+      layer: '{in:valves}'
+  inputs:
+    valves: samples/gis/valves.geojson
+  expected:
+  - compare: regex
+    value: \b596\b
+  - compare: regex
+    value: '28356'
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s1.valves.bbox.0
+      tol: 0.0011
+    - compare: regex
+      value: (?<![\d.])(435396\.089|435396\.090|435396\.091)
+  notes: the valves layer writes its CRS as "EPSG:28356" instead of the urn form; bbox includes the raw-water intake valve
+  how_they_know: the valves layer comes out with no CRS because it uses the short EPSG:28356 form
+- id: s1.hydrants_precision
+  action:
+    name: layer_info
+    args:
+      layer: '{in:hy}'
+  inputs:
+    hy: samples/gis/hydrants.geojson
+  expected:
+  - compare: regex
+    value: \b353\b
+  - compare: regex
+    value: (?i)(decimal|precision|dp|places)[^\n]{0,40}\b2\b|\b2\b[^\n]{0,20}(decimal|dp|places)|0\.01\b
+  how_they_know: the hydrants were exported to the centimetre (2 decimals), the mains and valves to the millimetre
+- id: s1.no_crs_assumed
+  rule_id: R_assume_gda94
+  action:
+    name: layer_info
+    args:
+      layer: '{in:meters}'
+  inputs:
+    meters: samples/gis/incoming/meters_import.geojson
+  expected:
+  - compare: regex
+    value: \b120\b
+  - compare: regex
+    of: all
+    value: (?i)assum|no crs|not declared|undeclared|missing
+  how_they_know: the meters import has no crs member and the info just shows MGA56 as if the file said so

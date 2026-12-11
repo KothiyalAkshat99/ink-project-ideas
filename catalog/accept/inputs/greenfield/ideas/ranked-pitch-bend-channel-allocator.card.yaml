@@ -1,0 +1,161 @@
+# One-page card for ranked-pitch-bend-channel-allocator (bendroute) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-pitch-bend-channel-allocator.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: bendroute-i1
+idea: ranked-pitch-bend-channel-allocator
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: bendroute-i1
+ses_prefix: gfbr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'bendroute: an offline Rust library + CLI (midly, clap, serde; insta and proptest for tests) that reads guitar-tracker
+  MIDI takes with bend-lane sidecars and routes each bent note to an MPE member channel by a stated deterministic rule: sharing
+  by curve identity, zone order, overflow fallback, release tails, bend-range changes with RPN resend and clamping, pins,
+  block-size invariance, a 10k-notes/s real-time path, and a regression pack with replay. No web output.'
+stack:
+  language: Rust stable, cargo --offline with vendored crates, cargo test
+  deps_by_session:
+    s1:
+    - midly 0.5.3
+    - clap 4.5.23
+    - serde 1.0.215
+    - serde_json 1.0.133
+    s2:
+    - insta 1.41.1 (dev)
+    s5:
+    - proptest 1.5.0 (dev)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Tobias Lindqvist, 35, Rust plugin
+    developer at a three-person music-software company, MPE and Standard MIDI File details'
+roadmap:
+- n: 1
+  theme: Read notes and bends
+  kind: add
+  turn1_intent: Read a MIDI take and its bend-lane sidecar; print every note with its curve as CSV.
+  fixtures:
+  - takes/riff.mid
+  - takes/riff.bends.json
+  hidden_checks: 46 notes; vel-0 offs; curves; FIFO retrigger; orphan warned; truncated file error.
+- n: 2
+  theme: Separate channels
+  kind: add
+  turn1_intent: One idle member channel per note; MPE MIDI file and an assignment CSV.
+  fixtures:
+  - takes/duo.mid
+  - takes/duo.bends.json
+  hidden_checks: Duo assignment; lowest idle channel; bend values; MCM + RPN 0.
+- n: 3
+  theme: Share when equal
+  kind: add
+  turn1_intent: Notes with the same curve (or none) share a channel.
+  fixtures:
+  - takes/strums.mid
+  - takes/strums.bends.json
+  hidden_checks: Strums in 4 channels; flat and whammy chords share; bent string apart; duo unchanged.
+- n: 4
+  theme: Running out
+  kind: add
+  turn1_intent: 'Limited zones: report overflow at its tick; flat fallback, else drop.'
+  fixtures:
+  - synths/zone-lower-3.json
+  - synths/zone-lower-15.json
+  - synths/zone-upper-2.json
+  hidden_checks: Zone-3 assignment; overflow at 3892 flat and reported; upper zone order; bad zone refused.
+- n: 5
+  theme: Release tails
+  kind: reliability
+  turn1_intent: Channels stay busy until note-off plus the patch's release; property tests.
+  fixtures:
+  - synths/patches.json
+  - takes/pad-swells.mid
+  - takes/pad-swells.bends.json
+  hidden_checks: Glass Pad assignment; glide waits for the tail; organ none; flat tails share.
+- n: 6
+  theme: Bend range changes
+  kind: add
+  turn1_intent: 'Program change to a +-2 patch: resend RPN 0, rescale and clamp bends.'
+  fixtures:
+  - takes/song-patch-change.mid
+  - takes/song-patch-change.bends.json
+  hidden_checks: RPN resent at 15360; rescaled values; clamping; clamps listed; assignment unchanged.
+- n: 7
+  theme: Host blocks
+  kind: support
+  turn1_intent: Block-by-block processing at 48 kHz gives the same output as the whole file.
+  fixtures:
+  - host/host-session.json
+  hidden_checks: 64/512 equal whole file; 441 through the tempo change; repeatable.
+- n: 8
+  theme: Pins
+  kind: add
+  turn1_intent: Pin the Lead track to channel 2; others route around it; report pin conflicts.
+  fixtures:
+  - takes/band-take.mid
+  - takes/band-take.bends.json
+  - pins/lead-on-2.json
+  hidden_checks: Pinned assignment; channel 2 exclusive; conflict at 6720 reported.
+- n: 9
+  theme: Real-time path
+  kind: optimise
+  turn1_intent: Allocation-free process(); the 10k-notes/s stress take routes fast; totals in the report.
+  fixtures:
+  - takes/stress-dense-10k.mid
+  - takes/stress-dense-10k.bends.json
+  hidden_checks: Stress under 20 s / 400 MB; totals; small takes unchanged.
+- n: 10
+  theme: Regression pack
+  kind: handover
+  turn1_intent: A regression pack per support ticket with replay, and the rules written down.
+  fixtures:
+  - tickets/support-tickets.md
+  hidden_checks: Six ticket cases; replay passes and names them; stable export.
+assets:
+  manifest: assets/ranked-pitch-bend-channel-allocator/ASSETS.md
+  file_manifest: assets/ranked-pitch-bend-channel-allocator/MANIFEST.json
+  samples: assets/ranked-pitch-bend-channel-allocator/samples/
+  generators: assets/ranked-pitch-bend-channel-allocator/gen/
+  truth: assets/ranked-pitch-bend-channel-allocator/truth/
+  check_inputs: assets/ranked-pitch-bend-channel-allocator/check_inputs/
+checks:
+  dir: checks/ranked-pitch-bend-channel-allocator/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: rust
+    version: stable >= 1.80 (edition 2021)
+    tools:
+    - cargo (offline, vendored)
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      cargo:
+      - midly@0.5.3
+      - clap@4.5.23 (features derive)
+      - serde@1.0.215 (features derive)
+      - serde_json@1.0.133
+    s2:
+      cargo:
+      - insta@1.41.1 (dev-dependency)
+    s5:
+      cargo:
+      - proptest@1.5.0 (dev-dependency)
+    s3-s4, s6-s10:
+      cargo: []
+  check_host_tools:
+  - cargo / rustc (build the snapshot)
+  display: headless
+  staging_per_session_mb: 3
+  build_dirs_mb:
+    vendor: 35
+    target: 400
+  difficulty: 4
+  asset_tier: generated

@@ -2,148 +2,224 @@
   "version": 1,
   "id": "ranked-pitch-bend-channel-allocator",
   "collection": "shortlist",
-  "title": "Pitch bend channel allocator",
+  "title": "bendroute: per-note pitch-bend channel allocator for a guitar-to-synth plugin",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is music plugin developer. I need to run a changed score against MIDI note events, assign simultaneous bends, and see which note allocations cannot fit.",
-  "persona": "Music plugin developer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I develop a guitar-to-synth plugin at a three-person music-software company; I want an offline Rust library and CLI that reads our tracker's MIDI takes and bend-lane exports and routes every bent note to its own MPE member channel: sharing channels only for identical curves, respecting zone sizes, release tails, bend-range changes and pinned channels, identical at every host buffer size, fast enough for the audio thread, with a regression pack built from our support tickets.",
+  "persona": "Plugin developer at a small Gothenburg music-software company who writes Rust (nih-plug), tests in Reaper and Bitwig and reads the MPE specification line by line",
   "stack": {
-    "language": "TypeScript / Node.js",
-    "marker": "package.json",
-    "build": "node --check src/main.ts",
-    "test": "node --test",
-    "starter": "a Node.js package with a TypeScript entry point and a node:test smoke check. Run shared logic against recorded and synthetic host events. Stage integration with the real host when it is available."
+    "language": "Rust stable (edition 2021)",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline --frozen",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder next to Tobias's takes/, synths/, host/, pins/ and tickets/ folders; vendor/ holds midly 0.5.3, clap 4.5.23, serde 1.0.215 and serde_json 1.0.133 with .cargo/config.toml pointing at it (insta 1.41.1 added before s2, proptest 1.5.0 before s5). The model creates Cargo.toml for a library + `bendroute` binary. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "midly 0.5.3",
+        "clap 4.5.23",
+        "serde 1.0.215",
+        "serde_json 1.0.133"
+      ],
+      "2": [
+        "insta 1.41.1 (dev)"
+      ],
+      "5": [
+        "proptest 1.5.0 (dev)"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read note and bend events",
+      "theme": "Read notes and bends",
+      "kind": "add",
+      "intent": "wants a Rust library + CLI `bendroute` for the plugin's channel routing. First: read a take (takes/riff.mid, a Standard MIDI File from the tracker) with its bend-lane export (takes/riff.bends.json: curves in cents at absolute ticks, matched to notes by track, tick and pitch) and print every note with on/off ticks, pitch, velocity and curve as CSV. midly, clap, serde and serde_json are vendored; nothing else, no internet.",
+      "fixtures": "`takes/riff.mid`, `takes/riff.bends.json`",
+      "check": "The 46-note table equals truth; velocity-0 note-offs end their notes (960-1190, 13920-14390); curves n02-full and n45-dip attached; the repeated E pairs first-in first-out (3840-4200, 4080-4310); the orphan curve at tick 3600 / pitch 66 is warned; a truncated file gives an error and nonzero exit, no panic.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "the repeated E at beat 8.5 shows as one long note and one tiny one",
+          "check": "FIFO pairing"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "warn about bend entries that match no note, with tick and pitch",
+          "check": "orphan at 3600 / 66"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a take cut off by a crashed recording gives a clear error",
+          "check": "nonzero exit, no panic"
+        }
+      ]
+    },
+    {
+      "theme": "Separate channels",
+      "kind": "add",
+      "intent": "two notes bending differently at the same time must be on different member channels: route each note to the lowest idle member channel of a lower zone (manager 1, members 2-16), write an MPE MIDI file with each note's bends on its channel, and print the assignment CSV (tick, pitch, channel, status). insta is vendored for snapshot tests.",
+      "fixtures": "`takes/duo.mid`, `takes/duo.bends.json`",
+      "check": "The duo assignment equals truth (0/64 on 2, 30/67 on 3, 990/66 on 4); 100 and 200 cents at range 48 are 8363 and 8533 on channel 2; the MPE configuration message (RPN 6 = 15 on channel 1) and RPN 0 = 48 on every member channel start the file.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "tell the synth it is in MPE mode and the bend range",
+          "check": "MCM and RPN 0 = 48"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "how 100 cents becomes a 14-bit value at 48 semitones (explain only)",
+          "check": "8363"
+        }
+      ]
+    },
+    {
+      "theme": "Share when equal",
+      "kind": "add",
+      "intent": "strummed chords use far too many channels: notes with the same curve (or no bend) may share; a note joins the lowest busy channel whose notes all have its curve, else the lowest idle one.",
+      "fixtures": "`takes/strums.mid`, `takes/strums.bends.json`",
+      "check": "The strums assignment equals truth (4 channels instead of 11); the open E chord all on 2; the whammy chord all on 3; a string bent alone inside a whammy chord gets its own channel; the duo still never shares.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the bent B inside chord 4 drags the whole chord",
+          "check": "own channel for the bent string"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why two equal-looking bends at different ticks cannot share (explain only)",
+          "check": "curve identity"
+        }
+      ]
+    },
+    {
+      "theme": "Running out",
+      "kind": "add",
+      "intent": "SUP-412: a customer's synth has only 3 member channels (synths/zone-lower-3.json); when a note cannot get a channel, report the tick and note, then play it without its bend on a flat channel if there is one, otherwise drop it and say so.",
+      "fixtures": "`synths/zone-lower-3.json`, `synths/zone-lower-15.json`, `synths/zone-upper-2.json`",
+      "check": "The 3-member assignment equals truth; the B3 at 3892 falls back flat on channel 2 and the report names tick 3892 and the note; an upper zone of 2 (manager 16) uses 15 then 14 with two flats and two drops; a zone with zero member channels is refused.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the split-keyboard synth's upper zone, manager channel 16",
+          "check": "channels 15, 14"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a broken zone file routes everything to nothing",
+          "check": "zero-member zone refused"
+        }
+      ]
+    },
+    {
+      "theme": "Release tails",
+      "kind": "reliability",
+      "intent": "SUP-431: never reuse a channel until the note's release has finished after its note-off; release times per patch are in synths/patches.json (ms, converted at the file tempo, rounded up); property tests for it with proptest, now vendored.",
+      "fixtures": "`synths/patches.json`, `takes/pad-swells.mid`, `takes/pad-swells.bends.json`",
+      "check": "The Glass Pad assignment equals truth (1383-tick release at 96 bpm); the second glide goes to channel 4, not 3; with the Organ (0 ms) it reuses 3; unbent pad tails share channel 2 with the next chord.",
+      "followups": [
+        {
+          "when": "turn 2 (T)",
+          "intent": "a property test that no channel carries two curves while both sound",
+          "check": "proptest"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the organ holds channels as if it had a pad release",
+          "check": "organ assignment"
+        }
+      ]
+    },
+    {
+      "theme": "Bend range changes",
+      "kind": "add",
+      "intent": "SUP-437: mid-song the patch switches to program 25, Pluck (+-2), bend range 2 semitones; from that tick bends are rescaled to 14-bit for +-2 and RPN 0 is resent on the member channels.",
+      "fixtures": "`takes/song-patch-change.mid`, `takes/song-patch-change.bends.json`",
+      "check": "RPN 0 = 2 at tick 15360 on member channels 2 and 16; 75 cents gives 11264 and 150 gives 14336 after the change, 150 gives 8448 before; 300 cents clamps to 16383 at tick 18000 (never wraps); the clamped points 18000 and 25680 are listed; the channel assignment is unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the 3-semitone bend dives instead of stopping at the top",
+          "check": "16383"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "list the bends the pluck cannot play",
+          "check": "18000, 25680"
+        }
+      ]
+    },
+    {
+      "theme": "Host blocks",
       "kind": "support",
-      "intent": "Read note and bend events. Exercise the workflow with this concrete starting case: Three notes with explicit ticks.",
-      "fixtures": "Three notes with explicit ticks.",
-      "check": "Samples preserve event timing."
-    },
-    {
-      "theme": "Allocate distinct bends",
-      "kind": "add",
-      "intent": "Allocate distinct bends. Exercise the workflow with this concrete starting case: Two simultaneous unequal bends.",
-      "fixtures": "Two simultaneous unequal bends.",
-      "check": "Incompatible notes use separate channels.",
+      "intent": "SUP-440: in the plugin, events arrive in host blocks (64 or 512 samples at 48 kHz, host/host-session.json); processing the song block by block must give exactly the same output as the whole file.",
+      "fixtures": "`host/host-session.json`",
+      "check": "The event dumps at 64 and 512 samples equal the whole-file render; 441-sample blocks through the tempo change at bar 5 give the s6 assignment; the same block size twice gives identical bytes.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read note and bend events.",
-          "check": "Earlier sample: Three notes with explicit ticks. Expected: Samples preserve event timing."
+          "when": "turn 2 (B?)",
+          "intent": "at 512 samples a few notes end on other channels",
+          "check": "pending note-offs across blocks"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "441-sample buffers and the tempo change at bar 5",
+          "check": "s6 assignment"
         }
       ]
     },
     {
-      "theme": "Reuse equivalent channels",
+      "theme": "Pins",
       "kind": "add",
-      "intent": "Reuse equivalent channels. Exercise the workflow with this concrete starting case: Overlapping notes with same bend.",
-      "fixtures": "Overlapping notes with same bend.",
-      "check": "Compatible notes share safely.",
+      "intent": "SUP-452: the lead patch on the hardware synth listens on channel 2 only: pin the Lead track to channel 2 (pins/lead-on-2.json), keep everything else off it, and report why when a pin cannot hold.",
+      "fixtures": "`takes/band-take.mid`, `takes/band-take.bends.json`, `pins/lead-on-2.json`",
+      "check": "The pinned assignment equals truth; lead on 2, rhythm on 3 and 4, nothing else on 2; the lead note at tick 6720 that would clash with a ringing differently bent lead note goes to channel 3 as unpinned and is reported.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Allocate distinct bends.",
-          "check": "Earlier sample: Two simultaneous unequal bends. Expected: Incompatible notes use separate channels."
+          "when": "turn 2 (B?)",
+          "intent": "rhythm strings still land on channel 2",
+          "check": "exclusion"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "say when a pin cannot hold and where the note went",
+          "check": "6720 / 72 unpinned"
         }
       ]
     },
     {
-      "theme": "Handle limited capacity",
+      "theme": "Real-time path",
+      "kind": "optimise",
+      "intent": "the plugin calls process() on the audio thread: no allocations there (preallocate), and the dense stress take (takes/stress-dense-10k.mid, 10,000 notes a second) must route far faster than real time; the report ends with totals.",
+      "fixtures": "`takes/stress-dense-10k.mid`, `takes/stress-dense-10k.bends.json`",
+      "check": "The stress take routes at 512-sample blocks in under 20 s and 400 MB; the totals read 150000 notes, 140130 ok, 9870 flat, 0 dropped; the small takes route exactly as before.",
+      "followups": [
+        {
+          "when": "turn 3 (add)",
+          "intent": "totals at the end of the report",
+          "check": "150000/140130/9870"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "a test allocator that fails on allocation inside process()",
+          "check": "own tests"
+        }
+      ]
+    },
+    {
+      "theme": "Regression pack",
       "kind": "support",
-      "intent": "Handle limited capacity. Exercise the workflow with this concrete starting case: More active bends than channels.",
-      "fixtures": "More active bends than channels.",
-      "check": "Conflict is explained at event tick.",
+      "intent": "turn each support ticket (tickets/support-tickets.md) into a regression case (take, zone/patch/pins, expected assignment and events), export the pack with a replay command, and write the allocator rules down for his colleague.",
+      "fixtures": "`tickets/support-tickets.md`",
+      "check": "The pack has cases for SUP-412, 418, 431, 437, 440 and 452; replay straight after export exits 0 and names every case with pass/fail; exporting twice gives identical bytes.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reuse equivalent channels.",
-          "check": "Earlier sample: Overlapping notes with same bend. Expected: Compatible notes share safely."
-        }
-      ]
-    },
-    {
-      "theme": "Honor note-off lifetimes",
-      "kind": "add",
-      "intent": "Honor note-off lifetimes. Exercise the workflow with this concrete starting case: One sustained note and a new bend.",
-      "fixtures": "One sustained note and a new bend.",
-      "check": "Active note is not reassigned prematurely.",
-      "followups": [
+          "when": "turn 2 (add)",
+          "intent": "replay lists each ticket with pass or fail",
+          "check": "ticket ids in replay"
+        },
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle limited capacity.",
-          "check": "Earlier sample: More active bends than channels. Expected: Conflict is explained at event tick."
-        }
-      ]
-    },
-    {
-      "theme": "Review controller mode changes",
-      "kind": "add",
-      "intent": "Review controller mode changes. Exercise the workflow with this concrete starting case: A patch alters bend range.",
-      "fixtures": "A patch alters bend range.",
-      "check": "Effective units change explicitly.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Honor note-off lifetimes.",
-          "check": "Earlier sample: One sustained note and a new bend. Expected: Active note is not reassigned prematurely."
-        }
-      ]
-    },
-    {
-      "theme": "Connect host adapter fixtures",
-      "kind": "support",
-      "intent": "Connect host adapter fixtures. Exercise the workflow with this concrete starting case: Mock callback with two processing blocks.",
-      "fixtures": "Mock callback with two processing blocks.",
-      "check": "Output matches continuous rendering.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review controller mode changes.",
-          "check": "Earlier sample: A patch alters bend range. Expected: Effective units change explicitly."
-        }
-      ]
-    },
-    {
-      "theme": "Track user overrides",
-      "kind": "add",
-      "intent": "Track user overrides. Exercise the workflow with this concrete starting case: One pinned channel allocation.",
-      "fixtures": "One pinned channel allocation.",
-      "check": "Other assignments stay feasible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Connect host adapter fixtures.",
-          "check": "Earlier sample: Mock callback with two processing blocks. Expected: Output matches continuous rendering."
-        }
-      ]
-    },
-    {
-      "theme": "Compare timing variations",
-      "kind": "add",
-      "intent": "Compare timing variations. Exercise the workflow with this concrete starting case: Same events in different chunk sizes.",
-      "fixtures": "Same events in different chunk sizes.",
-      "check": "Emission order is stable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track user overrides.",
-          "check": "Earlier sample: One pinned channel allocation. Expected: Other assignments stay feasible."
-        }
-      ]
-    },
-    {
-      "theme": "Export a routing regression",
-      "kind": "add",
-      "intent": "Export a routing regression. Exercise the workflow with this concrete starting case: Channel exhaustion and fallback choice.",
-      "fixtures": "Channel exhaustion and fallback choice.",
-      "check": "Independent replay preserves mapping.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare timing variations.",
-          "check": "Earlier sample: Same events in different chunk sizes. Expected: Emission order is stable."
+          "when": "turn 3 (B?)",
+          "intent": "two exports differ",
+          "check": "same bytes twice"
         }
       ]
     }

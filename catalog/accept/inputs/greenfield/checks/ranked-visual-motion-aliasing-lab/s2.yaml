@@ -1,0 +1,33 @@
+# strobekit s2 -- Several rates (add). Truth: truth/s2_rates.json. Rates are exact rationals (30000/1001 etc.).
+session: 2
+rules:
+  R_fields: 'Turn 3-5: 50i samples motion per field: 50 samples a second, two fields per frame.'
+specs:
+- id: s2.ntsc_2997_last_sample
+  action: {name: frame_table, args: {timeline: '{in:t}', delivery: 29.97p}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: regex, value: '(?m)^59,1\.96863\d*,'}
+  how_they_know: 2 s at 30000/1001 is 60 frames, the last at 59 x 1001/30000 = 1.968633 s
+- id: s2.film_23976_last_sample
+  action: {name: frame_table, args: {timeline: '{in:t}', delivery: 23.976p}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: regex, value: '(?m)^47,1\.96029\d*,'}
+  how_they_know: 23.976 is 24000/1001; frame 47 sits at 1.960292 s, not 47/23.976
+- id: s2.hour_no_drift
+  action: {name: frame_table, args: {timeline: '{in:t}', delivery: 29.97p}}
+  inputs: {t: check_inputs/wheel_hour.yaml}
+  expected: {compare: regex, value: '(?m)^107892,3599\.9964\d*,'}
+  timeout: 600
+  notes: with 29.97 instead of 30000/1001 the last time is 3599.9666 (or 3600.0); exact is 3599.9964
+  how_they_know: the lobby loop's hour-long sample table ends 30 ms early against the playout timecode
+- id: s2.integer_rates_exact
+  action: {name: frame_table, args: {timeline: '{in:t}', delivery: 60p}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: regex, value: '(?m)^119,1\.98333\d*,'}
+  how_they_know: 60p gives 120 samples in 2 s, the last at 1.983333 s
+- id: s2.fifty_i_fields
+  rule_id: R_fields
+  action: {name: frame_table, args: {timeline: '{in:t}', delivery: 50i}}
+  inputs: {t: samples/motion/wheel.yaml}
+  expected: {compare: regex, value: '(?m)^99,1\.98\d*,'}
+  how_they_know: 50i moves 50 times a second (per field); the table only has 50 samples for 2 s

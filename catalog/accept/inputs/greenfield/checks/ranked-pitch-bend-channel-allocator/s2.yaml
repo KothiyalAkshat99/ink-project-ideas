@@ -1,0 +1,38 @@
+# bendroute s2 -- Separate channels (add). Truth: truth/s2_duo_assign.csv (no sharing yet: every note takes the
+# lowest-numbered idle member channel), truth/s2_duo.json.
+session: 2
+rules:
+  R_mcm: 'Turn 2-4: the file starts with the MPE configuration message on the manager channel (RPN 6 = member count) and RPN 0 = 48 on every member channel.'
+specs:
+- id: s2.duo_assignment
+  action: {name: route, args: {take: '{in:take}', bends: '{in:bends}', share: false}}
+  inputs: {take: samples/takes/duo.mid, bends: samples/takes/duo.bends.json}
+  expected: {compare: csv-equal, truth: truth/s2_duo_assign.csv}
+  how_they_know: he reads the channel column against the MIDI monitor; the upper voice's held note shares a channel with a bent one
+- id: s2.lowest_idle_channel
+  action: {name: route, args: {take: '{in:take}', bends: '{in:bends}', share: false}}
+  inputs: {take: samples/takes/duo.mid, bends: samples/takes/duo.bends.json}
+  expected:
+  - {compare: regex, value: '(?m)^0,64,2,'}
+  - {compare: regex, value: '(?m)^30,67,3,'}
+  - {compare: regex, value: '(?m)^990,66,4,'}
+  how_they_know: the third overlapping note should open channel 4, the first two are on 2 and 3
+- id: s2.bend_values_on_member
+  action: {name: route_events, args: {take: '{in:take}', bends: '{in:bends}'}}
+  inputs: {take: samples/takes/duo.mid, bends: samples/takes/duo.bends.json}
+  expected:
+  - {compare: regex, value: '(?m)^120,2,pitch_bend,8363\b'}
+  - {compare: regex, value: '(?m)^240,2,pitch_bend,8533\b'}
+  notes: 100 and 200 cents at +-48 semitones = 8192 + round(cents*8192/4800)
+  how_they_know: a whole-step bend at a 48-semitone range is 8533; the synth plays it a quarter tone flat
+- id: s2.mpe_configuration
+  rule_id: R_mcm
+  action: {name: route_events, args: {take: '{in:take}', bends: '{in:bends}'}}
+  inputs: {take: samples/takes/duo.mid, bends: samples/takes/duo.bends.json}
+  expected:
+  - {compare: regex, value: '(?m)^0,1,cc,101,0\b'}
+  - {compare: regex, value: '(?m)^0,1,cc,100,6\b'}
+  - {compare: regex, value: '(?m)^0,1,cc,6,15\b'}
+  - {compare: regex, value: '(?m)^0,2,cc,6,48\b'}
+  - {compare: regex, value: '(?m)^0,16,cc,6,48\b'}
+  how_they_know: the hardware synth stays out of MPE mode because the configuration message is missing

@@ -1,0 +1,80 @@
+# blindpanel s6 -- Loudness match (add). Truth: truth/s6_levels.csv, truth/s6_gains.csv (BS.1770-4 as pyloudnorm 0.1.1 measures). Hand-written 2026-12-11 (phase 2).
+session: 6
+rules:
+  R_headroom: 'Turn 2-4: if matching to -23 LUFS would push any clip above -1 dBFS sample peak, lower the common target until
+    none does.'
+specs:
+- id: s6.measured_levels
+  action:
+    name: measure_loudness
+    args:
+      clips: &id001
+      - '{in:ref}'
+      - '{in:bass}'
+      - '{in:harman}'
+      - '{in:pres}'
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    config: samples/panel/panel.toml
+  expected:
+  - compare: csv-equal
+    truth: truth/s6_levels.csv
+    tol: 0.1
+  how_they_know: 'she measures the clips in her usual meter: bass+2 is -24.0 LUFS, a full dB above the reference'
+- id: s6.gains_with_headroom
+  rule_id: R_headroom
+  action:
+    name: match_loudness
+    args:
+      clips: *id001
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    config: samples/panel/panel.toml
+  expected:
+  - compare: csv-equal
+    truth: truth/s6_gains.csv
+    tol: 0.1
+  how_they_know: the presence clip's snare hits would clip at -23 LUFS; she expects every clip matched at -23.5
+- id: s6.target_named
+  rule_id: R_headroom
+  action:
+    name: match_loudness
+    args:
+      clips: *id001
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    config: samples/panel/panel.toml
+  expected:
+  - compare: regex
+    of: all
+    value: -23[.,]5\d?
+  how_they_know: the report does not say which common level the clips ended at
+- id: s6.matched_files_written
+  action:
+    name: match_loudness
+    args:
+      clips: *id001
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    config: samples/panel/panel.toml
+  expected:
+  - compare: file-exists
+    value: '*.wav'
+    nonempty: true
+  how_they_know: no matched clips were written for the panel PC

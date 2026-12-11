@@ -1,0 +1,61 @@
+# Abstract user actions for bendroute (ranked-pitch-bend-channel-allocator). Hand-written 2026-12-11 (phase 2).
+# Tobias's files are in takes/, synths/, host/, pins/ and tickets/ next to the project; actions name them by absolute
+# path. Channels are numbered 1-16 as musicians and MIDI monitors show them.
+actions:
+  dump_notes:
+    does: reads a take (Standard MIDI File + its bend-lane sidecar JSON) and prints every note with its curve
+    args:
+      take: absolute path of the .mid file
+      bends: absolute path of the .bends.json sidecar
+    result: CSV with the header tick_on,tick_off,pitch,velocity,curve, one row per note sorted by tick_on then pitch
+      (curve empty for an unbent note); warnings may follow on stderr
+  read_take:
+    does: asks the product to read a take and report what it found (or why it cannot)
+    args:
+      take: absolute path of the .mid file
+      bends: optional absolute path of the sidecar
+    result: stdout and stderr as printed; the exit code is the product's
+  route:
+    does: routes a take to MPE member channels and returns the note-to-channel assignment
+    args:
+      take: absolute path of the .mid file
+      bends: absolute path of the sidecar
+      zone: optional absolute path of a zone JSON (default lower zone, 15 member channels, bend range 48)
+      patches: optional absolute path of patches.json (release times, bend ranges)
+      patch: optional patch name to use for release (e.g. Glass Pad, Organ)
+      pins: optional absolute path of a pins JSON
+      block: optional host block size in samples (process the take in blocks as the plugin would)
+      share: optional false to turn channel sharing off (s2 behaviour, if the product still offers it)
+    result: CSV with the header tick,pitch,channel,status, one row per note sorted by tick then pitch; channel 1-16
+      or empty when the note was dropped; status ok, flat (bend dropped), dropped or unpinned
+  route_events:
+    does: routes a take like `route`, writes the MPE MIDI file and dumps that file's events with the product's own
+      dump command
+    args:
+      take: absolute path of the .mid file
+      bends: absolute path of the sidecar
+      zone: optional absolute path of a zone JSON
+      patches: optional absolute path of patches.json
+      block: optional host block size in samples
+    result: CSV with the header tick,channel,kind,a,b (kind note_on, note_off, cc, pitch_bend, program; for cc a =
+      controller number and b = value; for pitch_bend a = the 14-bit value 0-16383, b empty), in file order
+  route_report:
+    does: routes a take and prints the product's report (overflows with tick and note, fallbacks, clamped bends,
+      pin conflicts, totals)
+    args:
+      take: absolute path of the .mid file
+      bends: absolute path of the sidecar
+      zone: optional absolute path of a zone JSON
+      patches: optional absolute path of patches.json
+      pins: optional absolute path of a pins JSON
+    result: the report as printed (stdout and stderr); the exit code is the product's
+  export_pack:
+    does: exports the regression pack for the support tickets and lists what it wrote
+    args:
+      tickets: absolute path of support-tickets.md
+    result: the list of files in the exported pack (relative paths, one per line) followed by the product's output
+  replay_pack:
+    does: exports the regression pack, then replays it with the product's replay command
+    args:
+      tickets: absolute path of support-tickets.md
+    result: the replay output (stdout and stderr); the exit code is the product's

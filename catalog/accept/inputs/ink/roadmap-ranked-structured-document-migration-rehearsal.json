@@ -1,9 +1,9 @@
 {
   "project": "ranked-structured-document-migration-rehearsal",
-  "about": "My role is data migration engineer. I need to open a worksheet migration on a copy, inspect lost fields, revise the mapping, and verify a round trip.",
-  "persona": "Data migration engineer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.",
-  "marker": "pyproject.toml",
+  "about": "I am a backend engineer at an insurance broker; our policy documents have lived in CouchDB since 2013 and must move to Postgres JSONB with a stricter schema. I want my own offline TypeScript CLI that profiles the NDJSON export, applies a reviewable YAML mapping, lists every lost penny or truncated value, only drops what Legal approved, rebuilds every original from the output, quarantines bad records with reasons, diffs mapping versions, resumes an interrupted full run without duplicates, and writes a sign-off pack for the auditor.",
+  "persona": "Backend engineer at a 60-person insurance broker in Leeds, TypeScript developer, sceptical of migrations that 'ran without errors'",
+  "empty": "Empty project folder next to Dalia's couch/ folder (exports, notes, schemas, approvals); the npm cache already holds commander 12.1.0, typescript 5.6.3, @types/node 22.10.2 and vitest 2.1.8 (yaml 2.6.1 added before s2, decimal.js 10.4.3 before s3). The model creates package.json with a `migdry` bin, tsconfig.json, src/ and vitest tests. No servers, no database connections.",
+  "marker": "package.json",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Read old schema samples",
-      "goals": "Read old schema samples. Exercise the workflow with this concrete starting case: Four records with legacy fields.",
+      "theme": "See what's in the export",
+      "goals": "wants a TypeScript CLI `migdry` to rehearse moving the broker's policies out of the old CouchDB. First: a profile of the 4,023-doc sample (couch/policies-sample.ndjson, export notes in couch/README-export.txt): every field path, its JSON types with counts, how often it is missing, and odd values (numbers where strings are expected, two shapes of one field). commander, TypeScript and vitest are in the npm cache; nothing else, no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — nested paths too (address.line1, rider fields)\n- turn 3 (Q) — which date formats inception has, with counts (explain only)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "First mapping",
+      "goals": "the mapping as a YAML file she can review in a pull request, targeting couch/target-schema.json: polNo to policy_number, dates to ISO (UK day-first, 12-Mar-14, epoch milliseconds), premium to integer pence (pound sign, commas, a bare whole number means pounds). A doc that cannot be migrated is listed with its reason and the rest go through. yaml is now in the cache.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? fallback Q) — a policy that starts 1 June 2014 comes out 31 May\n- turn 3 (add) — older docs say custRef, and some polNo have spaces and lower case",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Loss report",
+      "goals": "anything that loses precision or truncates is listed per record with before and after; excess has decimals in the old data and is whole pounds in the new one (round half up, Underwriting's rule). decimal.js is now in the cache.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — an excess of '250.00' shows as a loss\n- turn 3 (add+M) — line1 is 60 characters at most in the new schema",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Nested riders",
+      "goals": "riders are an array in some docs and an object keyed r1, r2 ... in older ones; normalise to the array form, keep rider order (r10 after r9), and give each rider its position and the parent policy number.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the tenth rider came out second\n- turn 3 (add+M) — each rider carries its seq and parent policy",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Approved drops only",
+      "goals": "Legal signed off dropping fax_number and broker_notes_old (couch/approvals.yaml, with Underwriting's rounding sign-offs); nothing else may disappear: a field the mapping does not account for, or a lossy rule without an approval id, fails the run naming it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — roundings and truncation need their approval id too\n- turn 4 (add) — map marketing_optin to a boolean",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Round trip",
+      "goals": "prove the original can be rebuilt from migrated output plus reverse map for policies and customers (couch/customers-sample.ndjson and couch/target-schema-customer.json arrive now), byte for byte after canonical JSON (keys sorted at every level, no whitespace, non-ASCII kept).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the rebuilt excess is 251\n- turn 3 (add) — customers migrated with their schema",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Bad records",
+      "goals": "some docs point to customers that do not exist and some were half-written by the old app (draft, no policy number); quarantine them with a reason and let the rest go through.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — a policy dated 31/02/2015 went through as 3 March",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Map compatible fields",
-      "goals": "Map compatible fields. Exercise the workflow with this concrete starting case: A straightforward rename and type conversion.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Read old schema samples.",
+      "theme": "Mapping v3 vs v4",
+      "goals": "the claims team made agent_code optional (null instead of the default UNASSIGNED); keep the current mapping as v3, write v4, and show which records come out differently and which rule caused it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — the default for a missing status becomes unknown",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Flag lossy conversion",
-      "goals": "Flag lossy conversion. Exercise the workflow with this concrete starting case: A decimal to integer input.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Map compatible fields.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Interrupted run",
+      "goals": "the full export (couch/policies-full.ndjson, 400,000 policies; couch/customers-full.ndjson) runs for minutes; if it dies part-way she needs resume from the journal with nothing duplicated or missing, or a clean rollback of the output.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — how long the full run takes and how much memory\n- turn 3 (B?) — after resume the summary shows only part of the quarantine",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Transform nested records",
-      "goals": "Transform nested records. Exercise the workflow with this concrete starting case: Child objects with reordered fields.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Flag lossy conversion.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Provide reversible choices",
-      "goals": "Provide reversible choices. Exercise the workflow with this concrete starting case: One approved drop and one alternative mapping.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Transform nested records.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Run a reversible subset",
-      "goals": "Run a reversible subset. Exercise the workflow with this concrete starting case: Two representative record types.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Provide reversible choices.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Handle invalid records",
-      "goals": "Handle invalid records. Exercise the workflow with this concrete starting case: Invalid foreign key and valid neighbor.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Run a reversible subset.",
-      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Compare migration revisions",
-      "goals": "Compare migration revisions. Exercise the workflow with this concrete starting case: Revised default value and optional field.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle invalid records.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Rehearse interrupted application",
-      "goals": "Rehearse interrupted application. Exercise the workflow with this concrete starting case: Failure during an ordered batch.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare migration revisions.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Export a migration report",
-      "goals": "Export a migration report. Exercise the workflow with this concrete starting case: A mixed batch with one unresolved case.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Rehearse interrupted application.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Sign-off pack",
+      "goals": "the auditor and the DBA want a report: counts by outcome (in, migrated, quarantined by reason), field lineage per target column, and the approvals the run used; and remove the old --force flag, nobody should bypass approvals.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — lineage per target column\n- turn 3 (remove) — --force gone with a clear message",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }
