@@ -2,148 +2,218 @@
   "version": 1,
   "id": "ranked-stained-glass-piece-planner",
   "collection": "shortlist",
-  "title": "Stained-glass piece planner",
+  "title": "leadline: cutting patterns from stained-glass cartoons",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is glasswork designer. I need to turn original glass artwork into separate pieces, fix uncuttable edges, and verify the seam and template at full physical scale.",
-  "persona": "Glasswork designer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I make the cutting patterns and run the waterjet at an architectural glass studio; I want my own offline Rust CLI that turns the designers' Inkscape cartoons into pieces, checks them against our cutting limits, shrinks them for the lead by came type, maps colourways to our glass codes, exports R12 DXF and 1:1 tiled A3 patterns, nests on our sheets and offcuts with grain, diffs revisions and builds the workshop cutting pack.",
+  "persona": "Production technician at a twelve-person architectural glass studio in Glasgow, ex-CNC programmer, who runs the waterjet, makes the cutting patterns and writes small Rust tools",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "Rust (stable >= 1.83, edition 2021)",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder next to Callum's glass/ folder; vendor/ with .cargo/config.toml source replacement holds clap 4.5.23, usvg 0.44.0 (no default features), kurbo 0.11.1 and insta 1.41.1 (serde/serde_json added before s2, dxf 0.5.0 before s6). The model creates Cargo.toml with a `leadline` binary and tests. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "clap@4.5.23",
+        "usvg@0.44.0",
+        "kurbo@0.11.1",
+        "insta@1.41.1 (dev)"
+      ],
+      "2": [
+        "serde@1.0.216",
+        "serde_json@1.0.133"
+      ],
+      "4": [
+        "serde_yaml@0.9.34 (only if asked)"
+      ],
+      "6": [
+        "dxf@0.5.0"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Import original stained-glass outlines",
+      "theme": "Pieces from a cartoon",
+      "kind": "add",
+      "intent": "wants a Rust command-line tool `leadline` that reads a designer's Inkscape cartoon (glass/cartoons/east_lancet_cartoon_v3.svg, lead lines on the Lead layer as strokes) and lists the closed pieces between the lead lines with their area in cm2 and position (mm from the top-left), and reports any lead line that doesn't close; ends within 0.1 mm are meant to touch. clap, usvg and kurbo are vendored; nothing else, no internet; piece building is the program's own code.",
+      "fixtures": "`glass/cartoons/east_lancet_cartoon_v3.svg`, `glass/cartoons/designer_note_east_lancet.txt`",
+      "check": "The 18 pieces match (centroid within 0.5 mm, area within 0.5 cm2) despite the px viewBox, a translated group, a duplicated lead and a 0.05 mm gap; the lead 0.8 mm short is reported with its gap; the largest piece is 987.65 cm2 because the open lead does not split it; output identical twice; the same cartoon re-saved in mm user units gives the same pieces.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "areas come out about 14 times too big",
+          "check": "px vs mm"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "the designer re-saved the file in mm; same pieces please",
+          "check": "mm-units copy gives the same list"
+        }
+      ]
+    },
+    {
+      "theme": "Shared edges",
+      "kind": "add",
+      "intent": "two pieces share one lead: give each lead between two joints a stable id (E1, E2...) so he can say E14 to the designer, list which pieces each edge separates, and summarise the lead network for the 40-piece commission (glass/cartoons/river_screen_v1.svg). serde and serde_json are now vendored.",
+      "fixtures": "`glass/cartoons/river_screen_v1.svg`",
+      "check": "40 pieces (thin foil strokes count as leads); the summary has 119 lead edges and 40 pieces; ids stable across runs; metres of lead per came type by stroke width: H6 6.19, H9 2.41, FOIL 1.04, U12 3.00.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the foil seams are ignored and pieces merge",
+          "check": "40 pieces"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "metres of lead per came type, for ordering",
+          "check": "lengths per type"
+        }
+      ]
+    },
+    {
+      "theme": "Cuttability",
+      "kind": "add",
+      "intent": "flag pieces a cutter cannot cut by hand: inside curves tighter than 12 mm radius and necks under 8 mm, with the piece (centroid) and the measured value, per glass/studio/cutting_limits.txt; the test panel is glass/cartoons/north_aisle_tracery_test.svg.",
+      "fixtures": "`glass/cartoons/north_aisle_tracery_test.svg`, `glass/studio/cutting_limits.txt`",
+      "check": "Tracery pieces with arcs within 0.5 cm2; the 10 mm curve flagged, the 40 mm curve not; the 6 mm neck flagged, the 10 mm neck not; the 0.79 cm2 quarter disc flagged by size; the all-straight river screen reports nothing.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the 40 mm curve is flagged: arcs flattened too coarsely",
+          "check": "radius 40 not flagged"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "pieces under 4 cm2 too",
+          "check": "quarter disc flagged"
+        }
+      ]
+    },
+    {
+      "theme": "Came allowance",
+      "kind": "add",
+      "intent": "shrink every piece by the allowance of each edge, by what the edge is made of (glass/studio/came.yaml: U-came border 3.0 mm, 9 mm came 1.0, 6 mm came 0.8, foil 0.5; type from stroke width); check it on the straight-joint test (glass/tests/straight_joint_200x100.svg) he worked by hand.",
+      "fixtures": "`glass/studio/came.yaml`, `glass/tests/straight_joint_200x100.svg`",
+      "check": "Straight joint 90.43 cm2 per piece (96.2 x 94 mm); river-screen cut sizes per piece within 1 cm2 (a flat 0.8 mm everywhere fails); stable output.",
+      "followups": [
+        {
+          "when": "turn 2 (add+M)",
+          "intent": "foil seams get 0.5 mm",
+          "check": "cut sizes"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the border pieces came out 2.2 mm too wide",
+          "check": "U12 3.0 mm"
+        }
+      ]
+    },
+    {
+      "theme": "Colour layouts",
+      "kind": "add",
+      "intent": "the designers send colour versions as fills on a Colour layer (glass/colourways/river_screen_v1_colourway_A.svg and _B.svg); map each fill to a studio glass code (glass/studio/glass_codes.csv) without touching geometry, a piece takes the colour painted under its middle, and total the cut glass per code.",
+      "fixtures": "`glass/colourways/river_screen_v1_colourway_A.svg`, `glass/colourways/river_screen_v1_colourway_B.svg`, `glass/studio/glass_codes.csv`",
+      "check": "Glass order per code for A and B (pieces exact, area within 2 cm2) despite fill attribute vs style and hex case; the fill painted across a lead colours both pieces; the placeholder grey #7F7F7F is reported with its piece (54, 202).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "lower-case colours are not recognised",
+          "check": "order A"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a colour not in the table: say so, don't guess",
+          "check": "#7F7F7F reported"
+        }
+      ]
+    },
+    {
+      "theme": "Waterjet and print",
       "kind": "support",
-      "intent": "Import original stained-glass outlines. Exercise the workflow with this concrete starting case: Four closed shapes and one open seam.",
-      "fixtures": "Four closed shapes and one open seam.",
-      "check": "Invalid seam is reported."
-    },
-    {
-      "theme": "Assign individual pieces",
-      "kind": "add",
-      "intent": "Assign individual pieces. Exercise the workflow with this concrete starting case: Two pieces share a border.",
-      "fixtures": "Two pieces share a border.",
-      "check": "Shared edge has one stable reference.",
+      "intent": "export the cut pieces as DXF the controller accepts (like glass/studio/waterjet_sample_R12.dxf: R12, millimetres, closed polylines) and the full-size pattern as tiled A3 PDF at exactly 1:1 (glass/studio/print_setup.txt: portrait, 10 mm margins, 10 mm overlap, numbered tiles, a 100 mm check square on each). The dxf crate is now vendored.",
+      "fixtures": "`glass/studio/waterjet_sample_R12.dxf`, `glass/studio/print_setup.txt`, `glass/colourways/river_screen_v1_colourway_A2.svg`",
+      "check": "DXF has AC1009, $INSUNITS 4 and 40 polylines; one layer per glass code for the approved colourway; the PDF has 9 A3 pages (841.89 x 1190.55 pt); the 100 mm square is 283.46 pt.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Import original stained-glass outlines.",
-          "check": "Earlier sample: Four closed shapes and one open seam. Expected: Invalid seam is reported."
+          "when": "turn 2 (B?)",
+          "intent": "the controller rejects the file",
+          "check": "AC1009"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the check square measures 97 mm",
+          "check": "1:1"
         }
       ]
     },
     {
-      "theme": "Check cut radii",
+      "theme": "Scale presets",
       "kind": "add",
-      "intent": "Check cut radii. Exercise the workflow with this concrete starting case: One sharp concave corner.",
-      "fixtures": "One sharp concave corner.",
-      "check": "Affected region is isolated.",
+      "intent": "the same design for a 600 mm and a 900 mm opening (glass/studio/presets.yaml); the design scales, the came width and allowance do not.",
+      "fixtures": "`glass/studio/presets.yaml`",
+      "check": "Corridor (900 x 1350) cut sizes within 1.5 cm2 with the allowance unscaled; the waiting-room preset unchanged; came order at corridor size H6 9.28 m = 6 lengths, U12 4.50 m = 3 lengths (2 m lengths, +10 %).",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Assign individual pieces.",
-          "check": "Earlier sample: Two pieces share a border. Expected: Shared edge has one stable reference."
+          "when": "turn 2 (B?)",
+          "intent": "at 900 the 6 mm came is classed as 9 mm",
+          "check": "cut sizes"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "came order in 2 m lengths plus 10 %",
+          "check": "lengths"
         }
       ]
     },
     {
-      "theme": "Add physical seam allowances",
+      "theme": "Nesting on stock",
       "kind": "add",
-      "intent": "Add physical seam allowances. Exercise the workflow with this concrete starting case: A known straight joint.",
-      "fixtures": "A known straight joint.",
-      "check": "Allowance changes dimensions predictably.",
+      "intent": "place the cut pieces on what is on the rack by glass code (glass/stock/stock.csv, offcuts traced in glass/stock/offcuts.svg, one with a broken corner); streaky glass keeps its grain (0 or 180 degrees only); 1 mm kerf; nest written as SVG his way (glass/stock/nest_svg_convention.txt); say what does not fit.",
+      "fixtures": "`glass/stock/stock.csv`, `glass/stock/offcuts.svg`, `glass/stock/nest_svg_convention.txt`",
+      "check": "The big ruby piece (228.64 cm2 cut) is reported unplaced (both ruby offcuts are smaller); the nest is identical twice; checking his hand-edited nest names P12/P17 (overlap), P23 (broken corner) and P31 (grain) and not P05, P06, P40.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Check cut radii.",
-          "check": "Earlier sample: One sharp concave corner. Expected: Affected region is isolated."
+          "when": "turn 2 (B?)",
+          "intent": "a piece sits over the offcut's broken corner",
+          "check": "irregular stock"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "check a nest he moved by hand in Inkscape",
+          "check": "P12/P17/P23/P31"
         }
       ]
     },
     {
-      "theme": "Resolve uncuttable details",
+      "theme": "Revisions",
       "kind": "add",
-      "intent": "Resolve uncuttable details. Exercise the workflow with this concrete starting case: Small isolated piece with thin neck.",
-      "fixtures": "Small isolated piece with thin neck.",
-      "check": "Review flags geometry failure.",
+      "intent": "the designer moved one seam and recoloured a piece (glass/cartoons/river_screen_v2.svg against the approved colourway A2); show what geometry changed separately from colour changes.",
+      "fixtures": "`glass/cartoons/river_screen_v2.svg`",
+      "check": "The two pieces either side of the moved seam with new areas 114.04 and 130.95 cm2; the recolour GLS-A11 to GLS-B07 listed as a colour change; the v2 piece list is right.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Add physical seam allowances.",
-          "check": "Earlier sample: A known straight joint. Expected: Allowance changes dimensions predictably."
+          "when": "turn 2 (B?)",
+          "intent": "the recolour shows as a geometry change",
+          "check": "separate lists"
         }
       ]
     },
     {
-      "theme": "Compare material palettes",
-      "kind": "add",
-      "intent": "Compare material palettes. Exercise the workflow with this concrete starting case: Two original color layouts.",
-      "fixtures": "Two original color layouts.",
-      "check": "Geometry remains unchanged across colors.",
+      "theme": "Workshop pack",
+      "kind": "support",
+      "intent": "one command builds the cutting pack for the approved v2: pattern PDF, DXF, piece list, glass order, came order; and a README for the apprentice.",
+      "fixtures": "no new files (earlier glass/ files)",
+      "check": "Glass order per code and came order (2 m lengths, +10 %) for v2 match; the pack is identical twice; the README tells the apprentice to measure the 100 mm check square.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Resolve uncuttable details.",
-          "check": "Earlier sample: Small isolated piece with thin neck. Expected: Review flags geometry failure."
-        }
-      ]
-    },
-    {
-      "theme": "Adjust original template scale",
-      "kind": "add",
-      "intent": "Adjust original template scale. Exercise the workflow with this concrete starting case: Two size presets and a scale mark.",
-      "fixtures": "Two size presets and a scale mark.",
-      "check": "Print reference matches each size.",
-      "followups": [
+          "when": "turn 2 (B?)",
+          "intent": "the order still counts the old amber piece",
+          "check": "v2 colours"
+        },
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare material palettes.",
-          "check": "Earlier sample: Two original color layouts. Expected: Geometry remains unchanged across colors."
-        }
-      ]
-    },
-    {
-      "theme": "Arrange cut shapes on stock",
-      "kind": "add",
-      "intent": "Arrange cut shapes on stock. Exercise the workflow with this concrete starting case: Scrap sheet with missing corner.",
-      "fixtures": "Scrap sheet with missing corner.",
-      "check": "All shapes lie in known available geometry.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Adjust original template scale.",
-          "check": "Earlier sample: Two size presets and a scale mark. Expected: Print reference matches each size."
-        }
-      ]
-    },
-    {
-      "theme": "Track revision changes",
-      "kind": "add",
-      "intent": "Track revision changes. Exercise the workflow with this concrete starting case: One revised seam and one recolored piece.",
-      "fixtures": "One revised seam and one recolored piece.",
-      "check": "Cut geometry and visual differences are separate.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Arrange cut shapes on stock.",
-          "check": "Earlier sample: Scrap sheet with missing corner. Expected: All shapes lie in known available geometry."
-        }
-      ]
-    },
-    {
-      "theme": "Export a full-scale workshop proof",
-      "kind": "add",
-      "intent": "Export a full-scale workshop proof. Exercise the workflow with this concrete starting case: Approved layout and seam inventory.",
-      "fixtures": "Approved layout and seam inventory.",
-      "check": "Geometry reimports at correct scale.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track revision changes.",
-          "check": "Earlier sample: One revised seam and one recolored piece. Expected: Cut geometry and visual differences are separate."
+          "when": "turn 3 (add)",
+          "intent": "README for the apprentice",
+          "check": "check square"
         }
       ]
     }
