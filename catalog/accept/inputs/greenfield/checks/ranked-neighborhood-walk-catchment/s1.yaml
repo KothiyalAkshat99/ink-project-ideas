@@ -1,0 +1,50 @@
+# s1 -- Build the walking graph (add). Truth: truth/truth.json (s1_real, s1_pentes).
+session: 1
+rules:
+  R_missing_refs: 'Turn 4 (add): ways at the extract edge point to nodes that are not in the file; keep what is there and say how many references were missing.'
+specs:
+- id: s1.pentes_length
+  severity: unmissable
+  action: {name: graph_summary, args: {osm: '{in:o}'}}
+  inputs: {o: samples/walk/osm/quartier_pentes.osm}
+  expected: {compare: numeric, truth: truth/truth.json, key: s1_pentes.length_km, rel_tol: 0.005, match: any}
+  how_they_know: QGIS's field calculator on the footway layer gives 18.76 km for the quartier; the tool says much more,
+    as if it also walked down the middle of the roads whose sidewalks are drawn separately
+- id: s1.pentes_nodes_edges
+  action: {name: graph_summary, args: {osm: '{in:o}'}}
+  inputs: {o: samples/walk/osm/quartier_pentes.osm}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s1_pentes.nodes, tol: 1, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s1_pentes.edges, tol: 1, match: any}
+  how_they_know: with her definition (junctions and way ends are nodes, an edge runs between two of them) she counted
+    158 nodes and 242 edges in JOSM's validator output; the tool's counts are far off
+- id: s1.real_extract
+  severity: unmissable
+  action: {name: graph_summary, args: {osm: '{in:r}'}}
+  inputs: {r: samples/walk/osm/chambery_vieille_ville.osm}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s1_real.length_km, rel_tol: 0.01, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s1_real.nodes, rel_tol: 0.01, match: any}
+  how_they_know: the old-town extract has about 27.4 km of walkable ways in QGIS; the tool crashes on the real export or
+    gives a length that includes the pedestrian squares' outlines and the private courtyards
+- id: s1.skipped_reasons
+  action: {name: graph_summary, args: {osm: '{in:o}'}}
+  inputs: {o: samples/walk/osm/quartier_pentes.osm}
+  expected:
+  - {compare: regex, value: '(?i)(separate|sidewalk)'}
+  - {compare: regex, value: '(?i)(private|access)'}
+  how_they_know: the summary does not say that the roads with separately drawn sidewalks and the private impasse were
+    left out, so she can't tell her rules were applied
+- id: s1.missing_refs
+  rule_id: R_missing_refs
+  action: {name: graph_summary, args: {osm: '{in:o}'}}
+  inputs: {o: samples/walk/osm/quartier_pentes.osm}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(missing|absent|not in the (file|extract)|outside)'}
+  - {compare: numeric, of: all, truth: truth/truth.json, key: s1_pentes.missing_refs, tol: 0, match: any}
+  how_they_know: osmium told her 11 node references point outside the extract (three ways cut at the edge); the tool
+    says nothing about them
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails
