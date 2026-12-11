@@ -2,150 +2,102 @@
   "version": 1,
   "id": "ranked-facility-maintenance-window-planner",
   "collection": "shortlist",
-  "title": "Facility maintenance window planner",
+  "title": "shutdownboard: planned-shutdown planner for a dairy plant",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is facilities operations coordinator. I need to plan a maintenance window, find conflicting room reservations and equipment dependencies, then publish a reviewed change schedule.",
-  "persona": "Facilities operations coordinator who can test new behavior with saved examples and report what actually happened.",
+  "about": "I plan the twice-yearly 48-hour shutdown at a dairy plant. Our CMMS exports the work orders but cannot sequence them around isolations, crews and cure times, and my hand-built MS Project files go stale the moment a job slips. I am writing a .NET tool with a planning board that applies our rules the same way every time.",
+  "persona": "Maintenance planner at a dairy-processing plant who writes C# tools",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "language": "C#",
+    "marker": "*.sln",
+    "build": "dotnet build -c Release --nologo",
+    "test": "dotnet test --nologo",
+    "starter": "Start with a .NET 8 solution with a ShutdownBoard.Cli console project that prints its name and an xUnit test project; packages come from the local NuGet feed.",
+    "dependencies": {
+      "1": [
+        "CsvHelper 33.0.1",
+        "xunit 2.9.2",
+        "xunit.runner.visualstudio 2.8.2",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "4": [
+        "Avalonia 11.2.1",
+        "Avalonia.Desktop 11.2.1",
+        "Avalonia.Themes.Fluent 11.2.1",
+        "Avalonia.Skia 11.2.1",
+        "Avalonia.Headless.XUnit 11.2.1"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Define rooms and resources",
+      "theme": "Areas and isolations",
       "kind": "add",
-      "intent": "Define rooms and resources. Exercise the workflow with this concrete starting case: Three rooms and two shared tools.",
-      "fixtures": "Three rooms and two shared tools.",
-      "check": "Resources resolve to their owners."
+      "intent": "Load the CMMS work-order export and isolation register; show which jobs share each lockout and hours per area.",
+      "fixtures": "cmms/workorders_SD-2026-05.csv; cmms/isolation_register.csv; planning/PLANNING_RULES.md",
+      "check": "Isolation/job pairs match with lower-case ids resolved; area hours exclude cancelled and completed rows."
     },
     {
-      "theme": "Add maintenance prerequisites",
+      "theme": "Prerequisites",
       "kind": "add",
-      "intent": "Add maintenance prerequisites. Exercise the workflow with this concrete starting case: Three tasks in a locked order.",
-      "fixtures": "Three tasks in a locked order.",
-      "check": "Plan respects edges.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Define rooms and resources.",
-          "check": "Earlier sample: Three rooms and two shared tools. Expected: Resources resolve to their owners."
-        }
-      ]
+      "intent": "Earliest starts that respect every predecessor, or name the loop.",
+      "fixtures": "none new",
+      "check": "Earliest starts match for the shutdown and an unseen export; a three-job loop is named."
     },
     {
-      "theme": "Check occupancy calendars",
+      "theme": "Production run-down",
       "kind": "add",
-      "intent": "Check occupancy calendars. Exercise the workflow with this concrete starting case: One room has a late booking.",
-      "fixtures": "One room has a late booking.",
-      "check": "Maintenance avoids the booking.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Add maintenance prerequisites.",
-          "check": "Earlier sample: Three tasks in a locked order. Expected: Plan respects edges."
-        }
-      ]
+      "intent": "Nothing in an area starts before production hands it to maintenance.",
+      "fixtures": "production/production_rundown.csv",
+      "check": "Earliest starts with hand-over times match; the precedence-only view is unchanged."
     },
     {
-      "theme": "Schedule equipment downtime",
+      "theme": "Board window",
       "kind": "add",
-      "intent": "Schedule equipment downtime. Exercise the workflow with this concrete starting case: Tool affects two task groups.",
-      "fixtures": "Tool affects two task groups.",
-      "check": "Planner reports blocked intervals.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Check occupancy calendars.",
-          "check": "Earlier sample: One room has a late booking. Expected: Maintenance avoids the booking."
-        }
-      ]
+      "intent": "A desktop board with areas down the side, time across, job bars and shaded isolation periods, rendering headless.",
+      "fixtures": "none new",
+      "check": "The board's dumped bars and isolation shading match; a PNG renders headless."
     },
     {
-      "theme": "Handle alternate crews",
+      "theme": "Crews",
       "kind": "support",
-      "intent": "Handle alternate crews. Exercise the workflow with this concrete starting case: Two crews with different availability.",
-      "fixtures": "Two crews with different availability.",
-      "check": "Only eligible slots are offered.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Schedule equipment downtime.",
-          "check": "Earlier sample: Tool affects two task groups. Expected: Planner reports blocked intervals."
-        }
-      ]
+      "intent": "Plan with crews: a job needs a crew with its craft free for the whole job inside one shift, in the written planning order.",
+      "fixtures": "crews/crew_roster.csv",
+      "check": "The plan matches job, crew, start and finish; the NDT survey is unresolved with a reason naming NDT."
     },
     {
-      "theme": "Place repair buffers",
+      "theme": "Cooldown and cure",
       "kind": "add",
-      "intent": "Place repair buffers. Exercise the workflow with this concrete starting case: Tasks require cooldown before access.",
-      "fixtures": "Tasks require cooldown before access.",
-      "check": "Buffer blocks rooms for correct duration.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle alternate crews.",
-          "check": "Earlier sample: Two crews with different availability. Expected: Only eligible slots are offered."
-        }
-      ]
+      "intent": "Cooldown before entry jobs after hand-over and cure time after coatings, exactly as listed.",
+      "fixtures": "planning/buffers.csv",
+      "check": "The plan with buffers matches; the filler recommissioning is reported as no longer fitting."
     },
     {
-      "theme": "Compare outage plans",
+      "theme": "Compare sequences",
       "kind": "add",
-      "intent": "Compare outage plans. Exercise the workflow with this concrete starting case: Two valid sequences with different access costs.",
-      "fixtures": "Two valid sequences with different access costs.",
-      "check": "Presented tradeoffs match inputs.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Place repair buffers.",
-          "check": "Earlier sample: Tasks require cooldown before access. Expected: Buffer blocks rooms for correct duration."
-        }
-      ]
+      "intent": "Two plan orders side by side: finish time and how long the steam main stays isolated.",
+      "fixtures": "planning/plan_options_note.txt",
+      "check": "Finish times and steam hold minutes (1860 vs 1380) match."
     },
     {
-      "theme": "Lock an approved booking",
+      "theme": "Lock approved jobs",
       "kind": "add",
-      "intent": "Lock an approved booking. Exercise the workflow with this concrete starting case: Revise surrounding schedule.",
-      "fixtures": "Revise surrounding schedule.",
-      "check": "Approved window stays fixed.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare outage plans.",
-          "check": "Earlier sample: Two valid sequences with different access costs. Expected: Presented tradeoffs match inputs."
-        }
-      ]
+      "intent": "Lock the contractor-confirmed silo reline and plan everything else around it.",
+      "fixtures": "planning/contractor_confirmation.txt",
+      "check": "The locked plan matches (the floor coating moves to Saturday) and only the NDT survey is unresolved."
     },
     {
-      "theme": "Report a late dependency",
-      "kind": "add",
-      "intent": "Report a late dependency. Exercise the workflow with this concrete starting case: One prerequisite pushed by an hour.",
-      "fixtures": "One prerequisite pushed by an hour.",
-      "check": "Affected rooms and personnel are identified.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Lock an approved booking.",
-          "check": "Earlier sample: Revise surrounding schedule. Expected: Approved window stays fixed."
-        }
-      ]
+      "theme": "Late prerequisite",
+      "kind": "reliability",
+      "intent": "A drain job is an hour late: show the knock-on without moving locked jobs or re-planning.",
+      "fixtures": "planning/status_0645.txt",
+      "check": "The ten pushed jobs and two conflicts pushed out of their crews' shifts match; the approved plan is unchanged."
     },
     {
-      "theme": "Export the selected schedule",
+      "theme": "Project export",
       "kind": "add",
-      "intent": "Export the selected schedule. Exercise the workflow with this concrete starting case: Approved slots and an unresolved request.",
-      "fixtures": "Approved slots and an unresolved request.",
-      "check": "Shared report matches resource state.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Report a late dependency.",
-          "check": "Earlier sample: One prerequisite pushed by an hour. Expected: Affected rooms and personnel are identified."
-        }
-      ]
+      "intent": "Export the approved plan as MS Project XML plus unresolved jobs, and a handover note.",
+      "fixtures": "none new",
+      "check": "The XML's tasks carry the right WO numbers, starts and finishes; tests pass."
     }
   ]
 }
