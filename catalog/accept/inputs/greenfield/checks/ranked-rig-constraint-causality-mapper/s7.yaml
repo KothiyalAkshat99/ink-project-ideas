@@ -1,0 +1,36 @@
+# popcheck s7 -- render evidence (add, X3: Kitsu frame numbers start at 1001 for episode 7). Truth: truth/s7_*.csv.
+session: 7
+rules:
+  R_kitsu_frames: 'Turn 3 (B?): for episode 7 shots, frame numbers come from the Kitsu export (Frame In 1001), not the BVH row.'
+specs:
+- id: s7.path_as_is
+  severity: unmissable
+  action: {name: joint_path, args: {rig: '{in:rig}', shot: '{in:shot}', bone: hand.L, first: 200, last: 224}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh040_cupgrab.bvh}
+  expected: {compare: csv-equal, truth: truth/s7_path_sh040_handL.csv, tol: 0.0002}
+  how_they_know: the path numbers for the left hand around 212 do not match Blender's motion path
+- id: s7.path_muted
+  action: {name: joint_path, args: {rig: '{in:rig}', shot: '{in:shot}', bone: hand.L, first: 200, last: 224, mute: forearm.L/Limit Rotation.002}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh040_cupgrab.bvh}
+  expected: {compare: csv-equal, truth: truth/s7_path_sh040_handL_muted.csv, tol: 0.0002}
+  how_they_know: the "after" path still shows the jump at 212, so the mute was not applied
+- id: s7.svg_two_paths
+  action: {name: path_svg, args: {rig: '{in:rig}', shot: '{in:shot}', bone: hand.L, first: 200, last: 224, mute: forearm.L/Limit Rotation.002}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh040_cupgrab.bvh}
+  expected:
+  - {compare: regex, value: '<svg'}
+  - {compare: regex, value: '(?s)(<polyline|<path).*(<polyline|<path)'}
+  - {compare: regex, value: '212'}
+  how_they_know: the picture she pastes into Kitsu has only one line, or the pop frame is not labelled
+- id: s7.kitsu_frames
+  rule_id: R_kitsu_frames
+  action: {name: pops, args: {rig: '{in:rig}', shot: '{in:shot}', factor: 4, floor_m: 0.01, shotlist: '{in:kitsu}'}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, shot: samples/shots/ep07/e07_sq010_sh0030.bvh, kitsu: samples/shotlists/ep07_kitsu_export.csv}
+  expected: {compare: csv-equal, truth: truth/s7_pops_ep07_example.csv}
+  how_they_know: the animators' notes for episode 7 say frame 11xx and popcheck says frame 1xx
+- id: s7.kitsu_path
+  rule_id: R_kitsu_frames
+  action: {name: joint_path, args: {rig: '{in:rig}', shot: '{in:shot}', bone: hand.R, first: 1102, last: 1126, shotlist: '{in:kitsu}'}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, shot: samples/shots/ep07/e07_sq010_sh0030.bvh, kitsu: samples/shotlists/ep07_kitsu_export.csv}
+  expected: {compare: csv-equal, truth: truth/s7_path_ep07_example.csv, tol: 0.0002}
+  how_they_know: the path for the episode-7 shot is shifted by 1000 frames or starts at the wrong frame

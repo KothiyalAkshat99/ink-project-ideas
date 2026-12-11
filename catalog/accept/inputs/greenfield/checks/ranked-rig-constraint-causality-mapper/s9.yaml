@@ -1,0 +1,28 @@
+# popcheck s9 -- rig v12 -> v13 (support). Truth: truth/s9_rig_diff.csv, truth/s9_revision_classes.csv.
+session: 9
+rules:
+  R_review: 'Turn 3: per shot in shotlists/rig_v13_review.csv, say whether the pops changed because of the rig, the animation, both, or not at all.'
+specs:
+- id: s9.rig_diff
+  severity: unmissable
+  action: {name: rig_diff, args: {old: '{in:old}', new: '{in:new}'}}
+  inputs: {old: samples/rigs/pip_full_v12.rig.json, new: samples/rigs/pip_full_v13.rig.json}
+  expected: {compare: csv-equal, truth: truth/s9_rig_diff.csv, columns: [bone, item]}
+  how_they_know: the diff misses the moved knee poles or the widened forearm twist limits, or lists the re-sorted bones as changes
+- id: s9.diff_no_noise
+  action: {name: rig_diff, args: {old: '{in:old}', new: '{in:new}'}}
+  inputs: {old: samples/rigs/pip_full_v12.rig.json, new: samples/rigs/pip_full_v13.rig.json}
+  expected: {compare: not-contains, value: [spine, neck, ear.L]}
+  how_they_know: unchanged bones show up in the diff
+- id: s9.v13_fixes_sh040
+  action: {name: pops, args: {rig: '{in:rig}', shot: '{in:shot}', factor: 4, floor_m: 0.01}}
+  inputs: {rig: samples/rigs/pip_full_v13.rig.json, shot: samples/shots/sh040_cupgrab.bvh}
+  expected: {compare: regex, value: '\A\s*frame\s*,\s*bone\s*\Z'}
+  how_they_know: with v13's wider twist limit the old sh040 animation still pops in popcheck
+- id: s9.review_classes
+  rule_id: R_review
+  timeout: 300
+  action: {name: revision_review, args: {old: '{in:old}', new: '{in:new}', list: '{in:list}'}}
+  inputs: {old: samples/rigs/pip_full_v12.rig.json, new: samples/rigs/pip_full_v13.rig.json, list: project:shotlists/rig_v13_review.csv}
+  expected: {compare: csv-equal, truth: truth/s9_revision_classes.csv}
+  how_they_know: sh040 got both a rig fix and Bram's new keys, the report blames only one; or the clean shots are reported as changed

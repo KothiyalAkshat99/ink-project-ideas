@@ -2,150 +2,97 @@
   "version": 1,
   "id": "ranked-rig-constraint-causality-mapper",
   "collection": "shortlist",
-  "title": "Rig constraint causality mapper",
+  "title": "popcheck: rig evaluator and pop finder",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is animation rig technician. I need to open a character rig with visible popping, isolate a conflicting constraint, and verify a revised control on the same pose sequence.",
-  "persona": "Animation rig technician who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am the rigging TD at a small animation studio. Animators keep sending notes like \"the left hand pops at 212\", and checking each one means scrubbing the .blend and muting constraints by hand, so I am writing a C++ tool that evaluates our rig JSON against the BVH shots, finds the pops and names the constraint behind each one, fast enough to run over a whole episode on the farm.",
+  "persona": "Rigging TD at a 25-person animation studio who builds her own rig evaluator and pop finder in C++",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake project (C++20), a popcheck executable that prints its name, and one doctest test run by ctest; Eigen, nlohmann/json and doctest headers are vendored under third_party/.",
+    "dependencies": {
+      "1": [
+        "eigen 3.4.0",
+        "nlohmann/json 3.11.3",
+        "doctest 2.4.11"
+      ],
+      "8": [
+        "fmt 11.0.2"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read a toy original rig",
+      "theme": "Pose a frame",
+      "kind": "add",
+      "intent": "Load the exporter's JSON for the test arm and the wave shot (BVH) and print every bone's world head and tail for a frame, matching Blender.",
+      "fixtures": "rigs/RIGDUMP_FORMAT.md; rigs/pip_arm.rig.json; shots/sh012_wave.bvh",
+      "check": "Frames 1, 60 and 120 match to 0.2 mm (cm to m, per-joint channel order, root location in rest axes); a reordered BVH poses right; frame 121 is refused with the range."
+    },
+    {
+      "theme": "Constraint stack",
+      "kind": "add",
+      "intent": "Evaluate the v12 upper-body rig's constraint stacks (Copy Rotation, Limit Rotation, Damped Track, Child Of) with influence and mute, matching her Blender table for frame 41.",
+      "fixtures": "rigs/pip_upper_v12.rig.json; shots/sh020_reach.bvh; reference/blender_pose_sh020_f0041.csv; reference/prototype_pose_sh020_f0041.csv",
+      "check": "Frames 12, 41 and 77 match; bones sorted by name are still evaluated after parents and targets; the muted constraint is skipped; --legacy-order reproduces her prototype table."
+    },
+    {
+      "theme": "Find pops",
+      "kind": "add",
+      "intent": "Flag frames where a deform bone moves more than 4 times its usual speed (ignoring under 1 cm per frame); the animator says the left hand pops at 212.",
+      "fixtures": "shots/sh040_cupgrab.bvh; notes/sh040_note.txt; shots/sh051_lookdown.bvh; notes/sh051_note.txt",
+      "check": "212 hand.L is listed (not 211); with the 6-frame local median the deliberate wave at 98-115 is not flagged; the look-down shot gives the ears at 134 and 135; a clean shot gives nothing."
+    },
+    {
+      "theme": "Blame the constraint",
+      "kind": "add",
+      "intent": "For each pop, mute each constraint in turn and name the one that removes it by its Blender name and owner bone.",
+      "fixtures": "shots/sh044_cuptoss.bvh",
+      "check": "sh040 blames forearm.L / Limit Rotation.002, sh051 head / Damped Track; the cup that only follows the hand is blamed on the upstream forearm limit, not its own Child Of."
+    },
+    {
+      "theme": "IK knees",
+      "kind": "add",
+      "intent": "The full rig adds legs with two-bone IK and pole targets; solve it like her notes describe and find the knee flip during the kick.",
+      "fixtures": "rigs/pip_full_v12.rig.json; shots/sh063_run_kick.bvh; notes/sh063_note.txt",
+      "check": "Frames 60 and 131 match (thigh re-posed by the IK, foot on the control); pops at 131 and 138 on shin.L blamed on the IK; upper-body numbers unchanged."
+    },
+    {
+      "theme": "Broken rigs",
+      "kind": "reliability",
+      "intent": "Catch the junior TD's broken rigs (Child Of loops, renamed targets, parent loops) before evaluating, naming the bones, without hanging.",
+      "fixtures": "rigs/junior/pip_upper_jl_cupswap.rig.json; rigs/junior/pip_upper_jl_lookfix.rig.json; rigs/junior/pip_upper_jl_shoulder.rig.json; rigs/junior/pip_upper_jl_neck.rig.json",
+      "check": "The Child Of loop, the missing ctrl_look.001 and the parent loop are named with exit code non-zero; the fine rig passes; posing a looped rig stops instead of hanging."
+    },
+    {
+      "theme": "Evidence for Kitsu",
+      "kind": "add",
+      "intent": "Before/after joint paths as SVG and CSV for a pop, and episode 7 frame numbers from the Kitsu export (Frame In 1001).",
+      "fixtures": "shotlists/ep07_kitsu_export.csv; shots/ep07/",
+      "check": "The sh040 hand path matches as-is and with the limit muted; the SVG has both paths and frame 212; the ep07 example pops at 1114-1116, not 114."
+    },
+    {
+      "theme": "Whole episode on the farm",
+      "kind": "optimise",
+      "intent": "Pops and blame over all 63 episode-7 shots with the Kitsu list in under a minute on a 4-core farm node.",
+      "fixtures": "shots/ep07/; shotlists/ep07_kitsu_export.csv",
+      "check": "The episode summary matches; it runs in under 60 s with 4 jobs and gives the same rows for any job count; the omitted SH0100 is reported, not fatal."
+    },
+    {
+      "theme": "Rig v13 review",
       "kind": "support",
-      "intent": "Read a toy original rig. Exercise the workflow with this concrete starting case: Three bones with explicit parent map.",
-      "fixtures": "Three bones with explicit parent map.",
-      "check": "Transform graph is correct."
+      "intent": "Diff rig v12 against v13 and say per review shot whether its pops changed because of the rig, the animation, both or neither.",
+      "fixtures": "rigs/pip_full_v13.rig.json; shots/sh040_cupgrab_v2.bvh; shotlists/rig_v13_review.csv",
+      "check": "The diff lists only the moved knee poles and the widened forearm limits; sh040 is clean on v13; the per-shot classes match (sh040 both, sh063 rig, clean shots unchanged)."
     },
     {
-      "theme": "Replay original pose keys",
-      "kind": "add",
-      "intent": "Replay original pose keys. Exercise the workflow with this concrete starting case: Five frames with fixed positions.",
-      "fixtures": "Five frames with fixed positions.",
-      "check": "Rendered landmark coordinates match reference.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read a toy original rig.",
-          "check": "Earlier sample: Three bones with explicit parent map. Expected: Transform graph is correct."
-        }
-      ]
-    },
-    {
-      "theme": "Add constraints",
-      "kind": "add",
-      "intent": "Add constraints. Exercise the workflow with this concrete starting case: Two controls acting on same joint.",
-      "fixtures": "Two controls acting on same joint.",
-      "check": "Constraint order is visible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Replay original pose keys.",
-          "check": "Earlier sample: Five frames with fixed positions. Expected: Rendered landmark coordinates match reference."
-        }
-      ]
-    },
-    {
-      "theme": "Locate an observed pop",
-      "kind": "add",
-      "intent": "Locate an observed pop. Exercise the workflow with this concrete starting case: One frame with a position jump.",
-      "fixtures": "One frame with a position jump.",
-      "check": "Jump is linked to active constraints.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Add constraints.",
-          "check": "Earlier sample: Two controls acting on same joint. Expected: Constraint order is visible."
-        }
-      ]
-    },
-    {
-      "theme": "Compare disabled constraints",
-      "kind": "add",
-      "intent": "Compare disabled constraints. Exercise the workflow with this concrete starting case: Same animation with one rule suspended.",
-      "fixtures": "Same animation with one rule suspended.",
-      "check": "Difference isolates the responsible rule.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Locate an observed pop.",
-          "check": "Earlier sample: One frame with a position jump. Expected: Jump is linked to active constraints."
-        }
-      ]
-    },
-    {
-      "theme": "Handle cycle risks",
-      "kind": "support",
-      "intent": "Handle cycle risks. Exercise the workflow with this concrete starting case: A control depends on its own target.",
-      "fixtures": "A control depends on its own target.",
-      "check": "Validation reports a dependency cycle.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare disabled constraints.",
-          "check": "Earlier sample: Same animation with one rule suspended. Expected: Difference isolates the responsible rule."
-        }
-      ]
-    },
-    {
-      "theme": "Preserve animation after fixes",
-      "kind": "add",
-      "intent": "Preserve animation after fixes. Exercise the workflow with this concrete starting case: A pose adjustment near one key.",
-      "fixtures": "A pose adjustment near one key.",
-      "check": "Unchanged frames keep baseline output.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle cycle risks.",
-          "check": "Earlier sample: A control depends on its own target. Expected: Validation reports a dependency cycle."
-        }
-      ]
-    },
-    {
-      "theme": "Test reusable constraints",
-      "kind": "add",
-      "intent": "Test reusable constraints. Exercise the workflow with this concrete starting case: Two rig instances with one preset.",
-      "fixtures": "Two rig instances with one preset.",
-      "check": "Overrides remain independent.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Preserve animation after fixes.",
-          "check": "Earlier sample: A pose adjustment near one key. Expected: Unchanged frames keep baseline output."
-        }
-      ]
-    },
-    {
-      "theme": "Export replay evidence",
-      "kind": "add",
-      "intent": "Export replay evidence. Exercise the workflow with this concrete starting case: Known bad and repaired pose sequences.",
-      "fixtures": "Known bad and repaired pose sequences.",
-      "check": "Both reopen with correct timing.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Test reusable constraints.",
-          "check": "Earlier sample: Two rig instances with one preset. Expected: Overrides remain independent."
-        }
-      ]
-    },
-    {
-      "theme": "Audit changed rig versions",
-      "kind": "add",
-      "intent": "Audit changed rig versions. Exercise the workflow with this concrete starting case: Modified dependency and unchanged keyframes.",
-      "fixtures": "Modified dependency and unchanged keyframes.",
-      "check": "Report attributes difference to rig revision.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Export replay evidence.",
-          "check": "Earlier sample: Known bad and repaired pose sequences. Expected: Both reopen with correct timing."
-        }
-      ]
+      "theme": "Handover",
+      "kind": "refactor",
+      "intent": "Clean the CLI help, write the README the junior TD follows, and drop the old --legacy-order switch without changing any result.",
+      "fixtures": "none new",
+      "check": "--legacy-order is refused with a message; --help lists the commands; every earlier result is unchanged and the tests pass."
     }
   ]
 }

@@ -1,0 +1,38 @@
+# popcheck s5 -- two-bone IK with pole (add, X2: IK re-poses the chain root after it was "finished"). Truth: truth/s5_*.csv, pops/blame_sh063.csv.
+session: 5
+rules:
+  R_ik_blame: 'Turn 4: the knee flip shows up in pops and blame names the IK.'
+specs:
+- id: s5.pose_run_f60
+  severity: unmissable
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 60}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, shot: samples/shots/sh063_run_kick.bvh}
+  expected: {compare: csv-equal, truth: truth/s5_pose_sh063_f0060.csv, tol: 0.0003}
+  how_they_know: mid-run the knees and feet are not where Blender puts them (foot not on the IK target, knee not toward the pole)
+- id: s5.pose_after_flip_f131
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 131}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, shot: samples/shots/sh063_run_kick.bvh}
+  expected: {compare: csv-equal, truth: truth/s5_pose_sh063_f0131.csv, tol: 0.0003}
+  how_they_know: on the flipped frame popcheck shows the knee forward while Blender shows it bent backwards (or the thigh is not re-posed)
+- id: s5.foot_reaches_target
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 60}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, shot: samples/shots/sh063_run_kick.bvh}
+  expected: {compare: numeric, truth: truth/s5_pose_sh063_f0060.csv, where: {bone: foot.L}, column: head_z, tol: 0.0003}
+  how_they_know: the left foot floats above the IK control instead of sitting on it
+- id: s5.pops_knee_flip
+  rule_id: R_ik_blame
+  action: {name: pops, args: {rig: '{in:rig}', shot: '{in:shot}', factor: 4, floor_m: 0.01}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, shot: samples/shots/sh063_run_kick.bvh}
+  expected: {compare: csv-equal, truth: truth/pops_sh063.csv}
+  how_they_know: Bram's knee flips at the kick and back a few frames later; popcheck lists other frames or the whole run cycle
+- id: s5.blame_ik
+  rule_id: R_ik_blame
+  action: {name: blame, args: {rig: '{in:rig}', shot: '{in:shot}'}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, shot: samples/shots/sh063_run_kick.bvh}
+  expected: {compare: csv-equal, truth: truth/blame_sh063.csv}
+  how_they_know: muting the IK on shin.L stops the flip in Blender, popcheck blames something else
+- id: s5.upper_unchanged
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 77}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh020_reach.bvh}
+  expected: {compare: csv-equal, truth: truth/s2_pose_sh020_f0077.csv, tol: 0.0002}
+  how_they_know: after the IK work the upper-body numbers from last week have changed

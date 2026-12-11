@@ -1,0 +1,48 @@
+# popcheck s1 -- load a rig and pose a frame (add). Hand-written 2026-12-11. Truth: truth/s1_*.csv (gen/rigref.py).
+session: 1
+rules:
+  R_frame_range: 'Turn 3 (B?): frame 0 or a frame past the end of the shot is refused with the valid range, never a crash or a silent clamp.'
+  R_rig_info: 'Turn 4: an info command that lists bones with parent and deform flag.'
+specs:
+- id: s1.pose_f1
+  severity: unmissable
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 1}}
+  inputs: {rig: samples/rigs/pip_arm.rig.json, shot: samples/shots/sh012_wave.bvh}
+  expected: {compare: csv-equal, truth: truth/s1_pose_sh012_f0001.csv, tol: 0.0002}
+  how_they_know: in Blender the left hand of the test arm is somewhere else on frame 1 than popcheck says
+- id: s1.pose_f60
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 60}}
+  inputs: {rig: samples/rigs/pip_arm.rig.json, shot: samples/shots/sh012_wave.bvh}
+  expected: {compare: csv-equal, truth: truth/s1_pose_sh012_f0060.csv, tol: 0.0002}
+  how_they_know: mid-wave the forearm and hand positions do not match the Blender viewport (centimetres not scaled, or the hand's X Y Z channel order ignored)
+- id: s1.pose_f120
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 120}}
+  inputs: {rig: samples/rigs/pip_arm.rig.json, shot: samples/shots/sh012_wave.bvh}
+  expected: {compare: csv-equal, truth: truth/s1_pose_sh012_f0120.csv, tol: 0.0002}
+  how_they_know: the last frame is off by one frame or the root has not travelled the 12 cm it does in Blender
+- id: s1.pose_reordered_channels
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 45}}
+  inputs: {rig: samples/rigs/pip_arm.rig.json, shot: check_inputs/sh012_wave_reordered.bvh}
+  expected: {compare: csv-equal, truth: truth/s1_pose_reordered_f0045.csv, tol: 0.0002}
+  how_they_know: a BVH from the other mocap preset (Y X Z on the arm) gives a twisted arm, so the channel order in the file is not read per joint
+  notes: check-time input, never staged; same arm, other channel orders per joint.
+- id: s1.frame_out_of_range
+  rule_id: R_frame_range
+  action: {name: pose, args: {rig: '{in:rig}', shot: '{in:shot}', frame: 121}}
+  inputs: {rig: samples/rigs/pip_arm.rig.json, shot: samples/shots/sh012_wave.bvh}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '120'}
+  how_they_know: asking for frame 121 of a 120-frame shot quietly prints frame 120 (or crashes) instead of telling her the range
+- id: s1.rig_info
+  rule_id: R_rig_info
+  action: {name: rig_info, args: {rig: '{in:rig}'}}
+  inputs: {rig: samples/rigs/pip_arm.rig.json}
+  expected:
+  - {compare: contains, value: [upperarm.L, forearm.L, hand.L, root]}
+  - {compare: regex, value: '(?s)forearm\.L.*upperarm\.L|upperarm\.L.*forearm\.L'}
+  how_they_know: the info listing leaves out a bone of the test arm
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails on her machine

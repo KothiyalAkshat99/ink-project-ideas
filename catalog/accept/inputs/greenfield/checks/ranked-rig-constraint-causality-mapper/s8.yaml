@@ -1,0 +1,39 @@
+# popcheck s8 -- the whole of episode 7 on a farm node (optimise). Truth: truth/s8_ep07_summary.csv.
+session: 8
+rules:
+  R_jobs: 'Turn 3: a --jobs N option for the farm nodes; same output whatever N is.'
+  R_missing_shot: 'Turn 5 (B?): SH0100 is in the Kitsu list but has no BVH (omitted in cut v3): say so and carry on.'
+specs:
+- id: s8.episode_summary
+  severity: unmissable
+  timeout: 600
+  action: {name: episode, args: {rig: '{in:rig}', folder: '{in:ep}', shotlist: '{in:kitsu}'}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, ep: project:shots/ep07, kitsu: project:shotlists/ep07_kitsu_export.csv}
+  expected: {compare: csv-equal, truth: truth/s8_ep07_summary.csv}
+  how_they_know: the episode report misses pops she already knows from single-shot runs, or has different frames
+- id: s8.episode_under_a_minute
+  timeout: 300
+  action: {name: episode, args: {rig: '{in:rig}', folder: '{in:ep}', shotlist: '{in:kitsu}', jobs: 4}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, ep: project:shots/ep07, kitsu: project:shotlists/ep07_kitsu_export.csv}
+  expected: {compare: timing, max_seconds: 60}
+  how_they_know: the overnight farm job for 63 shots still takes minutes, not under one
+- id: s8.jobs_same_result
+  rule_id: R_jobs
+  timeout: 300
+  action: {name: episode, args: {rig: '{in:rig}', folder: '{in:ep}', shotlist: '{in:kitsu}', jobs: 4}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, ep: project:shots/ep07, kitsu: project:shotlists/ep07_kitsu_export.csv}
+  expected: {compare: csv-equal, truth: truth/s8_ep07_summary.csv}
+  how_they_know: with --jobs 4 the report has lines missing, doubled or mixed between shots
+- id: s8.missing_shot_reported
+  rule_id: R_missing_shot
+  timeout: 300
+  action: {name: episode, args: {rig: '{in:rig}', folder: '{in:ep}', shotlist: '{in:kitsu}'}}
+  inputs: {rig: samples/rigs/pip_full_v12.rig.json, ep: project:shots/ep07, kitsu: project:shotlists/ep07_kitsu_export.csv}
+  expected:
+  - {compare: regex, of: all, value: '(?i)sh0?100'}
+  how_they_know: the omitted SH0100 is silently skipped (or the run dies on it), so she cannot tell it was not checked
+- id: s8.single_shot_regression
+  action: {name: blame, args: {rig: '{in:rig}', shot: '{in:shot}'}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh040_cupgrab.bvh}
+  expected: {compare: csv-equal, truth: truth/blame_sh040.csv}
+  how_they_know: after the speed work the single-shot blame for sh040 changed
