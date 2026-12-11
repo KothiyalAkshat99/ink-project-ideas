@@ -1,0 +1,42 @@
+# migdry s7 -- Bad records (support). Truth: truth/s7_quarantine.json.
+session: 7
+rules:
+  R_bad_date_quarantine: 'Turn 3-5: an impossible date (31/02) quarantines the record with reason bad date.'
+specs:
+- id: s7.counts
+  rule_id: R_bad_date_quarantine
+  action: {name: run_migration, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected:
+  - {compare: numeric, value: 3969}
+  - {compare: numeric, value: 54}
+  notes: literals from truth/s7_quarantine.json (3969 migrated, 54 quarantined = 27 orphan + 12 half written + 15 bad date)
+  how_they_know: 4,023 docs in, 3,969 should come out and 54 be held back
+- id: s7.orphan_quarantined
+  severity: unmissable
+  action: {name: quarantine_list, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: regex, value: '(?im)pol:HB-21-900121[^\n]*(customer|orphan)|(customer|orphan)[^\n]*pol:HB-21-900121'}
+  how_they_know: policy HB/21/900121 points at customer 99123, which does not exist
+- id: s7.half_written_quarantined
+  action: {name: quarantine_list, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: regex, value: '(?im)pol:HB-22-900122[^\n]*(draft|half|incomplete|missing|polNo)|(draft|half|incomplete|missing)[^\n]*pol:HB-22-900122'}
+  how_they_know: the 2022 landlord draft has no policy number or premium and must be held back with a reason
+- id: s7.bad_date_quarantined
+  rule_id: R_bad_date_quarantine
+  action: {name: quarantine_list, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: regex, value: '(?im)pol:HB-15-900123[^\n]*(date|31/02)|(date|31/02)[^\n]*pol:HB-15-900123'}
+  how_they_know: 31/02/2015 does not exist; the record is migrated as 3 March or crashes the run
+- id: s7.all_quarantined_ids
+  rule_id: R_bad_date_quarantine
+  action: {name: quarantine_list, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: contains, truth: truth/s7_quarantine.json, key: id_list}
+  how_they_know: she greps the export for draft docs, impossible dates and unknown customers; some are missing from the quarantine
+- id: s7.good_records_still_flow
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-14-900101', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: contains, value: ['"inception_date":"2014-12-03"', '"customer_id":"C00008"']}
+  how_they_know: after the quarantine change the ordinary records stopped coming through

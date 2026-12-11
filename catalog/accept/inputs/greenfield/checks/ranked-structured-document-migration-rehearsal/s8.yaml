@@ -1,0 +1,36 @@
+# migdry s8 -- What changed between mapping v3 and v4 (add). Truth: truth/s8_diff.json. v4: agent_code optional
+# (null instead of the default UNASSIGNED) and a missing status now defaults to "unknown" instead of "live".
+session: 8
+rules:
+  R_status_default: 'Turn 2-4: v4 also changes the default for a missing status from live to unknown.'
+specs:
+- id: s8.agent_code_records_listed
+  action: {name: diff_mappings, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: contains, truth: truth/s8_diff.json, key: agent_code_ids}
+  how_they_know: every policy without an agent changes from UNASSIGNED to null; some are missing from the diff
+- id: s8.rule_named_per_record
+  action: {name: diff_mappings, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: regex, value: '(?im)pol:HB-19-900116[^\n]*agent_code|agent_code[^\n]*pol:HB-19-900116'}
+  how_they_know: the diff lists the record but not which rule changed it
+- id: s8.v4_agent_null
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-19-900116', customers: '{in:customers}', mapping: v4}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: exact, truth: truth/s8_diff.json, key: p16_v4}
+  how_they_know: under v4 a policy with no agent must carry agent_code null, nothing invented
+- id: s8.status_default_changed
+  rule_id: R_status_default
+  action: {name: diff_mappings, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected:
+  - {compare: contains, truth: truth/s8_diff.json, key: status_ids}
+  - {compare: regex, value: '(?im)pol:HB-19-900117[^\n]*status|status[^\n]*pol:HB-19-900117'}
+  how_they_know: the policies with no status should now show unknown; the diff does not mention them
+- id: s8.total_changed
+  rule_id: R_status_default
+  action: {name: diff_mappings, args: {export: '{in:export}', customers: '{in:customers}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, customers: samples/couch/customers-sample.ndjson}
+  expected: {compare: numeric, value: 577}
+  notes: literal from truth/s8_diff.json changed (295 agent_code, 303 status, 21 both)
+  how_they_know: 577 migrated records come out differently under v4; the total disagrees
