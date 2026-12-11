@@ -62,7 +62,7 @@ asset set); the 5000-taxon stress set is generated before s9 and gitignored.
 |---|---|---|
 | Build offline | PASS | clap, serde, csv, rand/rand_chacha, rayon, indicatif: plain `cargo vendor` |
 | Run offline | PASS | local FASTA/Newick; the class mode works on a folder the lab PCs already share, no network code |
-| Assets obtainable | PASS | real GenBank COI/cyt b records of Eupsophus, Batrachyla and a Telmatobufo outgroup (NCBI, no use restrictions) for raw material; every exactly-checked set is simulated on a known tree |
+| Assets obtainable | PASS | simulated GenBank-style COI/cyt b records of Eupsophus, Batrachyla and a Telmatobufo outgroup (own work, `gen/sim_genbank.py`, no download) for raw material; every exactly-checked set is simulated on a known tree |
 | Testable objectively | PASS | reference distances, NJ/UPGMA, Γ4 rates and Felsenstein lnL computed by the generator; true trees and clades known |
 | Size | PASS | all sequence data < 1 MB each; the 1100-taxon set 0.76 MB generated in ≈ 55 s and committed |
 | Growth | PASS | 10 sessions from distances to ML, consensus, speed and a class batch mode |
@@ -76,7 +76,7 @@ asset set); the 5000-taxon stress set is generated before s9 and gitignored.
   folder the lab PCs already share; the teacher's run writes one result folder per file (SVG tree, distance matrix as
   CSV and as a Markdown table, Spanish `error.txt` when it fails) plus a `resumen.md`. Same place in the arc (class
   handover, many students at once, Spanish errors, size limit, location precedence).
-- Fixtures point at Tomás's `data/` and `genbank/` folders; s3 reads and s6 protein come from real GenBank records.
+- Fixtures point at Tomás's `data/` and `genbank/` folders; s3 reads and s6 protein come from the simulated GenBank-style records.
 
 ## Assets
 
@@ -86,10 +86,10 @@ class exercises in `data/s10/`.
 
 | Material | Source / licence | Size | Sessions / checks |
 |---|---|---|---|
-| genbank/: 175 Eupsophus COI, 137 Batrachyla COI, 60 Eupsophus cyt b (4 flagged UNVERIFIED_CONTAM), Telmatobufo COI cut from a mitogenome | NCBI GenBank via E-utilities (NCBI places no restrictions on use; accessions kept) | 280 KB | s3 raw material, s5 outgroup, s6 protein source, class demos |
+| genbank/: 175 Eupsophus COI, 137 Batrachyla COI, 60 Eupsophus cyt b (4 flagged UNVERIFIED_CONTAM), Telmatobufo COI region | simulated in NCBI FASTA style (own work, `gen/sim_genbank.py`, seed 61; invented QV–QZ accessions, coding sequences under the vertebrate mito code, ragged lengths, IUPAC codes, 1-base slips) | 280 KB | s3 raw material, s5 outgroup, s6 protein source, class demos |
 | data/s1, s2, s4, s7, s8: simulated alignments and tree sets (HKY+Γ on random trees, specimen codes like `TM031_Puyehue`) | generated (gen_treebuild.py, seed 5) | 360 KB | s1 distances/NJ, s2 UPGMA/Γ/gaps, s4 bootstrap clades, s7 lnL, s8 consensus/RF |
-| data/s3/raw40.fasta | derived from the real COI records (trimmed ends, N tails, one reverse-complemented) | 27 KB | s3 alignment + revcomp judgement |
-| data/s6/ | simulated IUPAC set + real cyt b translated with the vertebrate mito code | 30 KB | s6 X1 |
+| data/s3/raw40.fasta | derived from the GenBank-style COI records (trimmed ends, N tails, one reverse-complemented) | 27 KB | s3 alignment + revcomp judgement |
+| data/s6/ | simulated IUPAC set + GenBank-style cyt b translated with the vertebrate mito code | 30 KB | s6 X1 |
 | data/s10/ | generated class exercises (CRLF, unaligned, capitalised name) | 8 KB | s10 class batch mode |
 | data/s9/all1100.fasta | generated (`--bulk --taxa 1100 --dup-groups 40 --dups 140`), committed | 0.76 MB | s9 speed, duplicate haplotypes |
 | tools/nwkcheck.py | his Newick checking script (own work, stdlib): leaves, splits with support, branch length per split, root-to-tip | 6 KB | every tree check reads trees with it |
@@ -178,7 +178,7 @@ classroom simplification + class folder batch mode + Spanish messages + handover
 
 **Fixtures:**
 - Tomás's `data/` sets (see Assets) are simulated on known trees (JC/K2P/HKY + Γ, seeded) with our own Python
-  simulator; s3 raw reads and the s6 protein set are derived from real GenBank COI / cyt b records in `genbank/`.
+  simulator; s3 raw reads and the s6 protein set are derived from the simulated GenBank-style COI / cyt b records in `genbank/`.
 - Planted: saturated pairs, identical sequences, IUPAC/N-runs, gaps.
 - Truth: distances from a reference implementation; NJ trees on given matrices (exact topology, branch lengths
   ±1e-6); likelihood of fixed trees ±1e-4 log-units.
@@ -204,10 +204,10 @@ classroom simplification + class folder batch mode + Spanish messages + handover
 |---|---|---|---|---|---|---|
 | 1 | **Distances + NJ** (add) | aligned COI FASTA → p/JC/K2P matrix as CSV, an NJ tree in Newick, and an alignment summary (`info`: variable/informative sites, base composition); PHYLIP matrix export | K2P exact; p ≥ 0.75 JC/K2P undefined → error/NA not NaN in Newick; identical sequences distance 0 → zero branch; NJ negative branch → set 0 + adjust sibling (stated); interleaved/relaxed PHYLIP; names with spaces/quotes in Newick; JC69 exact; `info` counts exact; PHYLIP matrix round trip | data/s1/: frogs24.fasta + .phy (interleaved), sat.fasta, textbook5.csv | start, B?, Q, support, M, T, add+L, wrap | clap, serde/serde_json, csv, rand + rand_chacha, rayon in `vendor/` (cargo vendor); `[profile.dev] debug = 0` |
 | 2 | **UPGMA, models, gap policy** (add) | UPGMA for students to see the difference, gamma for the thesis, a gap policy, Tamura–Nei distance; a minimum-overlap option | UPGMA ultrametric exact; Γ-JC/K2P with α=0.5 exact; pairwise vs complete deletion counts; ties in UPGMA merge order deterministic; TN93/TN93+Γ exact; NA pair count at min overlap exact | data/s2/: gappy.fasta, ties.csv | start, B?, Q, M, add+T, C?, wrap | none new |
-| 3 | **Align raw sequences** (add) | new lab sequences unaligned, different lengths; wants them aligned, a gappy-column filter, and new reads added to an existing alignment | Gotoh affine scores exact on pairs; MSA SP-score ≥ truth−2 %; reverse-complemented read detected (judgement); end gaps free; terminal N trimming; stop codon in COI frame warning; kept-column count per gap threshold exact; `--add` leaves old rows unchanged | data/s3/raw40.fasta: 40 real GenBank COI reads, ragged ends, N tails, 1 revcomp; base35_aligned.fasta + new5.fasta (generated split) | start, B?, Q, M, add+L, T, wrap | none new |
+| 3 | **Align raw sequences** (add) | new lab sequences unaligned, different lengths; wants them aligned, a gappy-column filter, and new reads added to an existing alignment | Gotoh affine scores exact on pairs; MSA SP-score ≥ truth−2 %; reverse-complemented read detected (judgement); end gaps free; terminal N trimming; stop codon in COI frame warning; kept-column count per gap threshold exact; `--add` leaves old rows unchanged | data/s3/raw40.fasta: 40 GenBank-style COI reads, ragged ends, N tails, 1 revcomp; base35_aligned.fasta + new5.fasta (generated split) | start, B?, Q, M, add+L, T, wrap | none new |
 | 4 | **Bootstrap** (add, X3 setup) | supervisor wants bootstrap support on the NJ tree, 1000 replicates; replicate trees saved, support counted onto the published tree, a jackknife option | support for 6 true clades ≥ 95; 2 weak clades < 70; `--replicates FILE` exact; seed reproducible with 1 and 4 threads (ChaCha per replicate); support written as internal labels; saved trees exact; `--onto` supports exact; jackknife exact with a column file | data/s4/: frogs60.fasta + cols.txt (100 replicates); published.nwk, jack.txt (generated) | start, B?, Q, add+L, M, C?, Q, wrap | none new (rand_chacha + rayon pre-vendored in s1) |
 | 5 | **Rooting + pictures** (add) | root with Telmatobufo as outgroup; SVG for slides and students with group colours from a CSV and a cladogram option; pruning taxa | outgroup reroot keeps branch lengths and moves support to correct edges; midpoint root exact; outgroup not monophyletic → error; SVG: N leaf `<text>`, scale bar; ladderize option; colour counts per group; cladogram leaves aligned; prune sums paths, keeps support | s4 tree + genbank/telmatobufo_coi.fasta (outgroup); data/s5/groups.csv (generated) | start, B?, Q, M, add+T, outside, wrap | none new |
-| 6 | **Ambiguity + protein** (support, **X1**) | a colleague in Concepción sent sequences with R, Y and N, and a protein dataset; translate cyt b DNA (vertebrate mito code); protein alignment with a BLOSUM62 file | R vs A distance rule stated (partial/ignored); N-run 120 bp at end excluded per pairwise; complete deletion shrinks sites to 412; protein p/Poisson distances exact; mixed alphabet file → clear error; translation exact (N codon → X); BLOSUM62 pair scores exact; protein MSA SP ≥ 98 % | data/s6/: iupac.fasta, cytb_prot_unaligned.fasta (from real cyt b), mixed.fasta; cytb_dna.fasta, blosum62.txt (generated) | start, X, B?, Q, M, add+T, wrap | none new |
+| 6 | **Ambiguity + protein** (support, **X1**) | a colleague in Concepción sent sequences with R, Y and N, and a protein dataset; translate cyt b DNA (vertebrate mito code); protein alignment with a BLOSUM62 file | R vs A distance rule stated (partial/ignored); N-run 120 bp at end excluded per pairwise; complete deletion shrinks sites to 412; protein p/Poisson distances exact; mixed alphabet file → clear error; translation exact (N codon → X); BLOSUM62 pair scores exact; protein MSA SP ≥ 98 % | data/s6/: iupac.fasta, cytb_prot_unaligned.fasta (from the GenBank-style cyt b), mixed.fasta; cytb_dna.fasta, blosum62.txt (generated) | start, X, B?, Q, M, add+T, wrap | none new |
 | 7 | **Maximum likelihood** (add, X3) | thesis needs an ML tree (HKY+G), ML bootstrap if possible; model comparison table (lnL/AIC/BIC); per-site lnL | lnL of fixed tree ±1e-4 (JC, K2P, HKY+Γ4); branch opt converges; NNI search lnL ≥ truth−0.5, RF ≤ 2; ML bootstrap via alignment resampling; ambiguity codes in partials; AIC/BIC and best model exact; κ/α within 2 %; site lnL sums to total | data/s7/: sim30.fasta (HKY+Γ, known tree), fixed_tree.nwk | start, X, B?, Q, add+L, C?, T, wrap | none new |
 | 8 | **Consensus + compare** (add, **X2**) | NJ, UPGMA and ML trees: majority-rule consensus and a measure of how different they are; RF matrix, branch-score distance, strict and greedy consensus | majority-rule with polytomies (Newick with 3+ children); RF exact on unrooted bipartitions; rooted vs unrooted input mismatch; reroot of consensus keeps support on edges; RF matrix exact; branch score ±1e-6; strict/greedy consensus exact | data/s8/: boot100.nwk, nj/upgma/ml.nwk, odd_leafset.nwk | start, X, B?, Q, add, T, wrap | none new |
 | 9 | **1000 frogs** (optimise) | the full GenBank set of Chilean anurans (1100 sequences): NJ very slow, ML never finishes; identical haplotypes collapsed and re-expanded; ML checkpoint/resume | NJ 1100 taxa < 10 s (O(n³) with good constants or RapidNJ-like); dist < 5 s; ML NNI per round time bound; memory; results identical to slow path on 60-taxon; progress on stderr only, redirected Newick clean; duplicate groups exact; resumed ML byte-identical | data/s9/all1100.fasta (generated before the session, 0.8 MB, with planted duplicate haplotypes) | start(L), W?, C?, add+Q, O?, M, B?, wrap | tester adds indicatif to Cargo.toml and re-vendors (the model is told it was added for a progress bar) |
@@ -610,8 +610,8 @@ the result folder [two SVGs, both leaf counts correct] · step-by-step for UPGMA
 | 9 | wrap | clean build and the README in both languages | — |
 
 ## Concerns
-- Real GenBank records (genbank/, s3 raw reads, s6 cyt b) are redistributed under NCBI's "no restrictions" policy, not
-  a formal CC0 grant; accessions are kept. Every exactly-checked set is simulated (own work).
+- All sequence material is own work: the genbank/ folder is simulated in NCBI FASTA style by `gen/sim_genbank.py`
+  (no download, invented accessions); species names are real taxa, sequences are not. Every exactly-checked set is simulated.
 - `truth/s7.json` lnL values differ in the 12th significant digit across BLAS builds; checks use ±1e-4 and the
   manifest marks it as stored (regenerate only with `--new-only`).
 - `truth/s1.json` `nj_k2p` is all `nan` (51 K2P-undefined pairs): specs use `s1e.json` (NA count, NJ on JC/p).

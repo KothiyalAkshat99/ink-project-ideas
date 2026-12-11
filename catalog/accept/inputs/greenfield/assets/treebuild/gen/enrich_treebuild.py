@@ -1251,10 +1251,10 @@ def s6(out, truth, real, ctx):
     assert code["TGA"] == "W" and code["AGA"] == "*" and code["AGG"] == "*" and code["ATA"] == "M"
     recs = list(G.read_fasta(os.path.join(real, "eupsophus_cytb.fasta")).items())[:25]
     nm = lambda k: k.split()[0] + "_" + k.split()[2][:6]
-    # frame: the offset with no internal stop; ties (short AY389 records) -> the frame whose protein shares
-    # most 4-mers with the in-frame reference record MH301150.1
+    # frame: the offset with no internal stop; ties (short contaminant records) -> the frame whose protein shares
+    # most 4-mers with the in-frame reference record QZ301150.1
     ref = dict(recs)
-    refkey = next(k for k in ref if k.startswith("MH301150.1"))
+    refkey = next(k for k in ref if k.startswith("QZ301150.1"))
     ref_p = translate(ref[refkey][2:], code)
     ref4 = {ref_p[i:i + 4] for i in range(len(ref_p) - 3)}
     frames, dna, prot = {}, {}, {}
@@ -1327,7 +1327,7 @@ def s6(out, truth, real, ctx):
     amb = {k: {ch: v.count(ch) for ch in sorted(set(v) - set(NUC + "-"))} for k, v in iup.items()}
     t = {"translation_rule": "vertebrate mitochondrial code (NCBI table 2): TGA=W, AGA/AGG='*', ATA=M; any codon "
                              "containing N or another IUPAC code -> X; stop symbol '*'",
-         "cytb_dna": "data/s6/cytb_dna.fasta: the 25 GenBank records cytb_prot_unaligned.fasta was made from, cut to "
+         "cytb_dna": "data/s6/cytb_dna.fasta: the 25 GenBank-style records cytb_prot_unaligned.fasta was made from, cut to "
                      "the reading frame (offset below) and to whole codons",
          "frames": frames, "translations": prot, "ambiguous_codons_1based": n_codons,
          "cytb_prot": "data/s6/cytb_prot.fasta = translations without the terminal stop (in-frame protein set)",
