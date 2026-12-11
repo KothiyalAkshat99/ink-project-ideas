@@ -1,0 +1,66 @@
+# stackr s10 -- The club night's bug list (stabilisation / support). Hand-written 2026-12-11. Folders generated
+# (MANIFEST) from the s1 frames.
+session: 10
+rules:
+  R_doctor: 'Turn 1: a stackr doctor command that checks a folder before stacking.'
+  R_float64: 'Turn 6: another member writes 64-bit float FITS.'
+specs:
+- id: s10.nfd_folder
+  severity: unmissable
+  action: {name: stack_night, args: {night: '{in:nfd}'}}
+  inputs: {nfd: 'samples/sky/2027-03-06_club_night/Sternhaufen M13 – Mai'}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: 'NCOMBINE\D{0,25}\b8\b'}
+  how_they_know: Klaus's Mac folder (NFD names) finds no frames
+- id: s10.int32
+  action: {name: stack_night, args: {night: '{in:int32}'}}
+  inputs: {int32: samples/sky/2027-03-06_club_night/Sabine_int32}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: Sabine's 32-bit integer frames are reported as unsupported
+- id: s10.bitpix8_refused
+  action: {name: stack_night, args: {night: '{in:b8}'}}
+  inputs: {b8: samples/sky/2027-03-06_club_night/Sabine_8bit}
+  expected:
+  - {compare: no-crash}
+  - {compare: regex, of: all, value: '(?i)(bitpix|8.?bit)'}
+  how_they_know: the 8-bit preview file crashes the run or is stacked as if it were data
+- id: s10.one_frame
+  action: {name: stack_night, args: {night: '{in:one}'}}
+  inputs: {one: samples/sky/2027-03-06_club_night/Uwe_one_frame}
+  expected:
+  - {compare: no-crash}
+  - {compare: regex, of: all, value: '(?i)(one|single|only 1|1 frame)'}
+  how_they_know: a one-frame folder panics with index out of bounds
+- id: s10.doctor_gain
+  rule_id: R_doctor
+  action: {name: doctor, args: {folder: '{in:pg}'}}
+  inputs: {pg: samples/sky/2027-03-06_club_night/Petra_gain}
+  expected:
+  - {compare: regex, value: '(?i)gain'}
+  - {compare: regex, value: 'Petra_dark_120s_g200_00\d\.fits'}
+  how_they_know: darks at gain 200 for lights at gain 120 are not flagged with file names
+- id: s10.doctor_mixed_sizes
+  rule_id: R_doctor
+  action: {name: doctor, args: {folder: '{in:mx}'}}
+  inputs: {mx: samples/sky/2027-03-06_club_night/Mixed_sizes}
+  expected: {compare: contains, truth: truth/checks.json, key: s10.mixed_odd}
+  how_they_know: the one 512x384 frame in a 1024x768 folder is not named
+- id: s10.doctor_clean_night
+  rule_id: R_doctor
+  action: {name: doctor, args: {folder: '{in:w}'}}
+  inputs: {w: samples/sky/2026-10-24_M31_windy}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: his own good night is reported as broken
+- id: s10.float64
+  rule_id: R_float64
+  action: {name: stack_night, args: {night: '{in:f64}'}}
+  inputs: {f64: samples/sky/2027-03-06_club_night/Klaus_float64}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: 'NCOMBINE\D{0,25}\b5\b'}
+  how_they_know: 64-bit float FITS from another program cannot be read
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

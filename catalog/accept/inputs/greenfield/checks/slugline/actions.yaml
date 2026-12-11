@@ -1,0 +1,103 @@
+# Abstract user actions for slugline. Hand-written 2026-12-11 (enrichment for the green-field pipeline); not LLM-authored.
+# Page-level answers are compared with tolerances against gen/ref_paginator.py (QA reference); see RULES.md.
+actions:
+  render_proof:
+    does: lays a Fountain script out the way it will print and asks for the plain-text page proof she diffs in git (every
+      page as printed lines placed at their columns on the 10-characters-per-inch Courier grid, counted from the left paper
+      edge, pages separated by a form feed or a page marker line), with her switches
+    args:
+      script: absolute path of the .fountain script
+      paper: optional letter or a4 (default the project setting, else letter)
+      options: 'optional mapping of switches: scene_numbers (left/right/both/off), cross_scene_contd (true when the automatic
+        (CONT''D) may cross a scene break), locked (render against the stored lock map), revision (colour name of the revision
+        being issued)'
+    result: the text proof exactly as the product wrote or printed it, every page in order
+  render_pdf:
+    does: renders a Fountain script to a PDF, then reads the PDF back the way any viewer would
+    args:
+      script: absolute path of the .fountain script, or - with stdin_from when she pipes the script in
+      paper: optional letter or a4
+      options: optional mapping of switches as for render_proof, plus revised_only (only the revised pages of a locked draft)
+      output: absolute path of the PDF to write
+    result: 'the PDF''s page count line followed by its text as `pdftotext -layout` extracts it (the adapter runs pdfinfo
+      and pdftotext from poppler-utils on the written file); the PDF file itself stays in the out dir'
+  page_count:
+    does: asks how many pages a script prints to (title page not counted)
+    args:
+      script: absolute path of the .fountain script
+      paper: optional letter or a4
+      options: optional mapping of switches as for render_proof
+    result: the line(s) the product printed that state the page count
+  list_pages:
+    does: asks for the per-page CSV she uses to check breaks without opening the PDF (page label, first and last printed
+      line, scenes on the page, and later the break reason and per-page scene shares)
+    args:
+      script: absolute path of the .fountain script
+      paper: optional letter or a4
+      options: optional mapping of switches as for render_proof, plus shares (per-page scene eighths)
+    result: the pages CSV text with its header row
+  list_scenes:
+    does: asks for the scene CSV (scene number, heading, start page, and from s4 eighths and screen time)
+    args:
+      script: absolute path of the .fountain script
+      paper: optional letter or a4
+      options: 'optional mapping: eighths (fraction or decimal), sort (script or length), locked (use the stored lock map)'
+    result: the scenes CSV text with its header row
+  script_report:
+    does: asks for one of the text reports the product makes from a script for her or for Kasia
+    args:
+      script: absolute path of the .fountain script
+      report: 'which report: outline, notes, lint, breakdown, locations, cast, cast_grid, one_liner, first_appearance'
+      options: 'optional mapping: filter (e.g. location=HARBOUR), with_intros (count non-speaking caps intros)'
+    result: the report text (CSV with a header row where the product writes CSV), plus any warning lines it printed
+  lock_and_revise:
+    does: locks a draft (page and scene numbers frozen), then issues one or more revised drafts against that lock in order,
+      and asks what the crew gets
+    args:
+      locked_script: absolute path of the draft that is locked
+      revisions: ordered list of absolute paths of the revised drafts issued after the lock (may be empty)
+      report: 'what to return: scenes (scene labels incl. A-scenes and OMITTED), revised_pages (the list to hand out), status
+        (lock date, current and next colour, A-page and OMITTED counts), lock_file (the stored lock file text), proof (text
+        proof of the last revision)'
+      lock_twice: optional true to run the lock step twice on the same draft (the lock file must not change)
+      paper: optional letter or a4 (the locked draft rendered on another paper keeps its labels)
+    result: the requested report text as the product printed or wrote it
+  fdx_import:
+    does: reads a Final Draft .fdx file into Fountain
+    args:
+      fdx: absolute path of the .fdx file
+      output: absolute path of the .fountain file to write
+    result: the text of the Fountain file it wrote plus any warning lines it printed
+  fdx_export:
+    does: writes a Fountain script out as a Final Draft .fdx file (optionally without her own notes), or round-trips an .fdx
+      through Fountain and back
+    args:
+      script: absolute path of the .fountain (or .fdx for round_trip) input
+      output: absolute path of the .fdx file to write
+      options: 'optional mapping: without_notes (true), round_trip (true when the input is .fdx), locked (use the lock map)'
+    result: the text of the .fdx file it wrote
+  compare_drafts:
+    does: compares two drafts scene by scene for the notes session and asks for one of its outputs
+    args:
+      old: absolute path of the earlier draft
+      new: absolute path of the later draft
+      output: 'what to return: csv (one row per scene: status new/cut/moved/changed/renamed, eighths delta, words inserted/deleted),
+        summary, cast (per-character scene-count change), report_pdf (the EP report: the adapter returns pdftotext -layout of
+        the written PDF)'
+      options: 'optional mapping: locked (use locked scene numbers)'
+    result: the requested output text
+  make_sides:
+    does: builds the shooting sides for one or more call sheets from the locked draft and asks what was produced
+    args:
+      locked_script: absolute path of the draft that was locked (white)
+      revisions: ordered list of absolute paths of the revised drafts issued after the lock; the sides use the last one
+      callsheets: list of absolute paths of call-sheet text files
+      output: 'what to return: pages (per day: the page labels in the sides, in order, and the crossed-out scenes), cover (the
+        cover sheet text per day), csv (the sides CSV), pdf_text (pdftotext -layout of the day''s PDF)'
+      options: 'optional mapping: two_up (half-page printing), actor (per-actor sides)'
+    result: the requested output text, plus any warning lines the product printed
+  run_tests:
+    does: runs the project's own test suite the way she does before a commit
+    args:
+      env: optional mapping of environment variables (e.g. INSTA_UPDATE=no)
+    result: the full test runner output including the pass/fail summary

@@ -1,0 +1,49 @@
+# labelforge s10 -- Audit week and the staff menu (bug-hunt / outside). Hand-written 2026-12-11. The chi web page of
+# the older plan is a terminal menu driven by typed keys (piped on stdin in the checks).
+session: 10
+rules:
+  R_staff_menu: 'Turn 6 (outside): the staff menu prints the day''s CSV; a double Enter on print prints once.'
+specs:
+- id: s10.audit_flags_quiet_zone
+  severity: unmissable
+  action: {name: audit_zpl, args: {file: '{in:z}'}}
+  inputs: {z: samples/check_inputs/audit_muestra.zpl}
+  expected:
+  - {compare: regex, of: all, value: '\b9(\.0)?\s*X|\b9(\.0)?\b[^\n]*quiet|quiet[^\n]*\b9(\.0)?\b'}
+  - {compare: exit-code, value: nonzero}
+  how_they_know: the 9.0X left quiet zone the verifier graded C is not flagged
+- id: s10.case_label_quiet_zone_fixed
+  action: {name: render_labels, args: {template: '{in:tpl}', data: '{in:cases}', device: '{in:zebra}', to: zpl}}
+  inputs: {tpl: samples/labels/templates/caja_100x50.yaml, cases: samples/labels/retailer/cajas_cadena_semana10.csv, zebra: samples/labels/devices/zebra_gk420d.yaml}
+  expected: {compare: no-crash}
+  how_they_know: the case label cannot be produced after the quiet-zone fix
+- id: s10.dm_gs1_fnc1
+  action: {name: encode_modules, args: {symbology: datamatrix, data: '(01)19524806000104(10)L25-031', options: [--codewords]}}
+  expected: {compare: regex, value: '^\D*232\b'}
+  how_they_know: the audit app says the DataMatrix is not GS1 (FNC1 232 must be the first codeword)
+- id: s10.menu_prints_same_zpl
+  rule_id: R_staff_menu
+  action: {name: staff_menu, args: {run: '{in:r}', keys: ['1', '<path>', 'y', 'q']}}
+  inputs: {r: samples/labels/runs/run-2025-03-13.csv}
+  expected:
+  - {compare: no-crash}
+  - {compare: numeric, truth: truth/checks.json, key: s10.run_0313_labels, match: last}
+  how_they_know: printing the day's CSV from the menu does not produce the 168 labels of that run
+- id: s10.menu_double_enter_once
+  rule_id: R_staff_menu
+  action: {name: staff_menu, args: {run: '{in:r}', keys: ['1', '<path>', 'y', 'y', 'q']}}
+  inputs: {r: samples/labels/runs/run-2025-03-13.csv}
+  expected: {compare: numeric, truth: truth/checks.json, key: s10.run_0313_labels, match: last}
+  how_they_know: Ane pressed Enter twice on print and two sets of pallet numbers came out
+- id: s10.menu_bad_csv_line
+  rule_id: R_staff_menu
+  action: {name: staff_menu, args: {run: '{in:r}', keys: ['1', '<path>', 'y', 'q']}}
+  inputs: {r: samples/labels/runs/run-2025-03-11.csv}
+  expected:
+  - {compare: no-crash}
+  - {compare: regex, of: all, value: '(?i)line\D{0,3}117\b'}
+  how_they_know: a bad row crashes the menu instead of showing the line number
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

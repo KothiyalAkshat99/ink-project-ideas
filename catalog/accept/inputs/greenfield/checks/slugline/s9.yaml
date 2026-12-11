@@ -1,0 +1,44 @@
+# slugline s9 -- S9 A4 for the broadcaster (support, X3, remove). Hand-written 2026-12-11. A4 counts from the QA
+# reference paginator with tolerances; the locked draft keeps its Letter scene labels on A4.
+session: 9
+rules:
+  R_remove_cross_scene: 'Turn 1 (remove): the automatic (CONT''D)-across-scenes option is dropped; asking for it gives a helpful message, and old settings files that set it still render.'
+  R_a4_pages_map: 'Stretch: pages --map a4 lists the Letter labels each A4 sheet carries.'
+specs:
+- id: s9.a4_counts_v2
+  action: {name: page_count, args: {script: '{in:v2}', paper: a4}}
+  inputs: {v2: samples/scripts/s2/low-tide-v2.fountain}
+  expected: {compare: numeric, truth: truth/s9.json, key: a4_page_count.low-tide-v2, tol: 3}
+  how_they_know: on A4 the v2 draft should be a few pages shorter than on Letter
+- id: s9.a4_counts_feature
+  action: {name: page_count, args: {script: '{in:feat}', paper: a4}}
+  inputs: {feat: samples/scripts/s2/devs-feature.fountain}
+  expected: {compare: numeric, truth: truth/s9.json, key: a4_page_count.devs-feature, tol: 7}
+  how_they_know: Dev's feature on A4 has about the same page count as on Letter, so the line count did not change
+- id: s9.a4_pdf_paper_size
+  action: {name: render_pdf, args: {script: '{in:short}', paper: a4, output: short-a4.pdf}}
+  inputs: {short: samples/scripts/s2/short.fountain}
+  expected: {compare: regex, value: '(?i)(\bA4\b|595(\.\d+)? x 84[12])'}
+  how_they_know: the broadcaster's printer says the A4 PDF is Letter size
+- id: s9.locked_labels_survive_a4
+  severity: unmissable
+  action: {name: lock_and_revise, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], report: scenes, paper: a4}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain}
+  expected:
+  - {compare: contains, value: ['12A', '90A']}
+  - {compare: regex, value: '(?m)^\W*80\W[^\n]*OMITTED'}
+  how_they_know: the A4 version of the locked draft renumbered the scenes the crew already wrote on everything
+- id: s9.cross_scene_option_removed
+  rule_id: R_remove_cross_scene
+  action: {name: render_proof, args: {script: '{in:contd}', options: {cross_scene_contd: true}}}
+  inputs: {contd: samples/scripts/s2/contd-cases.fountain}
+  expected:
+    any_of:
+    - {compare: regex, of: all, value: '(?i)(removed|no longer|not supported|unknown|unrecognized|unexpected)'}
+    - {compare: not-contains, value: "DELPHINE (CONT'D)"}
+  how_they_know: the option she asked to drop still adds (CONT'D) across scene breaks
+- id: s9.letter_still_default
+  action: {name: page_count, args: {script: '{in:short}', paper: letter}}
+  inputs: {short: samples/scripts/s2/short.fountain}
+  expected: {compare: numeric, truth: truth/s9.json, key: letter_page_count.short, tol: 2}
+  how_they_know: Letter output changed after A4 was added

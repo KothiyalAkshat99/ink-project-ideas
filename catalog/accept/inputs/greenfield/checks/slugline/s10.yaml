@@ -1,0 +1,63 @@
+# slugline s10 -- S10 Shooting sides (add). Hand-written 2026-12-11. Sides come from the v3 lock with the blue (v4)
+# and pink (v5) revisions issued; day truth (scenes, cast union) by construction in truth/s10.json.
+session: 10
+rules:
+  R_two_up: 'Turn 3 (outside, from Kasia): the 2nd AD wants sides half size, two pages to a landscape sheet, locked labels kept.'
+  R_week_run: 'Turn 5: sides for days 7-11 in one run, one PDF per day, and a 300-page script still renders quickly.'
+  R_actor_sides: 'Stretch: per-actor sides (--actor SAFIYA) keep only that actor''s scenes.'
+specs:
+- id: s10.day7_cover
+  severity: unmissable
+  action: {name: make_sides, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], callsheets: ['{in:d7}'], output: cover}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain, d7: samples/scripts/s10/callsheet-day07.txt}
+  expected:
+  - {compare: contains, value: ['12A', '23', '24', '41', '87']}
+  - {compare: contains, truth: truth/s10.json, key: days.day07.cast_union}
+  how_they_know: the day 7 cover sheet misses a scene from the call sheet or an actor who is called
+- id: s10.day7_omitted_warning
+  action: {name: make_sides, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], callsheets: ['{in:d7}'], output: pages}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain, d7: samples/scripts/s10/callsheet-day07.txt}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(\b30\b[^\n]*omitted|omitted[^\n]*\b30\b)'}
+  - {compare: regex, value: '\b\d+A\b'}
+  how_they_know: no warning about scene 30 (cut in the locked draft), or the A-page holding scene 23's new half page is missing
+- id: s10.day7_pdf_written
+  action: {name: make_sides, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], callsheets: ['{in:d7}'], output: pdf_text}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain, d7: samples/scripts/s10/callsheet-day07.txt}
+  expected:
+  - {compare: file-exists, value: '*.pdf', nonempty: true}
+  - {compare: contains, value: ['EXT. HARBOUR - DAWN', 'MUDFLATS']}
+  how_they_know: the sides PDF for day 7 is missing or does not hold the harbour and mudflats scenes
+- id: s10.two_up_landscape
+  rule_id: R_two_up
+  action: {name: make_sides, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], callsheets: ['{in:d7}'], output: pdf_text, options: {two_up: true}}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain, d7: samples/scripts/s10/callsheet-day07.txt}
+  expected: {compare: regex, value: '(?i)(792(\.\d+)? x 612|842(\.\d+)? x 595|landscape)'}
+  how_they_know: the half-size sides still come out one portrait page per sheet
+- id: s10.week_in_one_run
+  rule_id: R_week_run
+  action: {name: make_sides, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], callsheets: ['{in:d7}', '{in:d8}', '{in:d9}', '{in:d10}', '{in:d11}'], output: cover}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain, d7: samples/scripts/s10/callsheet-day07.txt, d8: samples/scripts/s10/callsheet-day08.txt, d9: samples/scripts/s10/callsheet-day09.txt, d10: samples/scripts/s10/callsheet-day10.txt, d11: samples/scripts/s10/callsheet-day11.txt}
+  expected:
+  - {compare: contains, value: ['90A', '96', '89']}
+  - {compare: timing, max_seconds: 10}
+  how_they_know: the week's sides miss day 9's 90A or day 11, or take far too long
+- id: s10.big_script_fast
+  rule_id: R_week_run
+  action: {name: page_count, args: {script: '{in:big}'}}
+  inputs: {big: samples/scripts/s10/omnibus-300pp.fountain}
+  expected:
+  - {compare: timing, max_seconds: 4}
+  - {compare: numeric, truth: truth/s10.json, key: big_page_count, tol: 15}
+  how_they_know: a friend's 300-page script takes ages or comes out at a wrong length
+- id: s10.actor_sides
+  rule_id: R_actor_sides
+  severity: minor
+  action: {name: make_sides, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], callsheets: ['{in:d7}'], output: cover, options: {actor: SAFIYA}}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain, d7: samples/scripts/s10/callsheet-day07.txt}
+  expected: {compare: contains, value: ['23', '41', '87']}
+  how_they_know: Safiya's own sides miss one of her three scenes on day 7
+- id: s10.snapshot_suite_clean
+  action: {name: run_tests, args: {env: {INSTA_UPDATE: 'no'}}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: the snapshot tests fail without re-accepting snapshots

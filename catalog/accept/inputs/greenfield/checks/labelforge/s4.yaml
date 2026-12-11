@@ -1,0 +1,33 @@
+# labelforge s4 -- QR on packs (add, X1). Hand-written 2026-12-11. Truth: QR matrices from segno (QA side only).
+session: 4
+rules:
+  R_forced_version: 'Turn 6 (add+T): a forced version that is too small is refused, naming the smallest.'
+specs:
+- id: s4.qr_matrix_m
+  severity: unmissable
+  action: {name: encode_modules, args: {symbology: qr, data: 'https://coop.example.org/p/IDZ-01?lote=L25-10', options: [--ecc, M]}}
+  expected: {compare: contains, truth: truth/checks.json, key: s4.qr_m_matrix}
+  how_they_know: the coop's phones do not open the pack QR (matrix differs from the reference at ECC M)
+- id: s4.qr_info
+  action: {name: encode_modules, args: {symbology: qr, data: 'https://coop.example.org/p/IDZ-01?lote=L25-10', options: [--ecc, M, --info]}}
+  expected:
+  - {compare: regex, of: all, value: '(?i)version\D{0,6}\b4\b'}
+  - {compare: regex, of: all, value: '(?i)mask\D{0,6}\b2\b'}
+  - {compare: regex, of: all, value: '(?i)byte'}
+  how_they_know: the info line does not say version 4, mask 2, byte mode
+- id: s4.qr_ecc_h_version
+  action: {name: encode_modules, args: {symbology: qr, data: 'https://coop.example.org/p/IDZ-01?lote=L25-10', options: [--ecc, H, --info]}}
+  expected: {compare: regex, of: all, value: '(?i)version\D{0,6}\b6\b'}
+  how_they_know: at ECC H the same text needs version 6
+- id: s4.forced_version_refused
+  rule_id: R_forced_version
+  action: {name: encode_modules, args: {symbology: qr, data: 'https://coop.example.org/p/IDZ-01?lote=L25-10', options: [--ecc, M, --version, '3']}}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '\b4\b'}
+  how_they_know: forcing version 3 at ECC M silently truncates instead of refusing and naming version 4
+- id: s4.pack_template
+  action: {name: render_labels, args: {template: '{in:tpl}', data: '{in:qr}', to: svg}}
+  inputs: {tpl: samples/labels/templates/pack_qr.yaml, qr: samples/labels/qr_textos.txt}
+  expected: {compare: no-crash}
+  how_they_know: the pack template with QR and EAN cannot be rendered

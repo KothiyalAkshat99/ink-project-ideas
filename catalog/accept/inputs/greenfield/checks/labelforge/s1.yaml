@@ -1,0 +1,49 @@
+# labelforge s1 -- EAN-13 shop labels (add). Hand-written 2026-12-11. Truth: truth/checks.json, truth/articulos_utf8.csv.
+session: 1
+rules:
+  R_utf8_export: 'Turn 4 (support): a UTF-8 export of the old tool file.'
+  R_upca_ean8: 'Turn 5: EAN-8 and UPC-A for the small packs and the US importer.'
+specs:
+- id: s1.ean13_modules
+  severity: unmissable
+  action: {name: encode_modules, args: {symbology: ean13, data: '9524806000107'}}
+  expected: {compare: contains, truth: truth/checks.json, key: s1.ean13_modules}
+  how_they_know: the scanner at the shop does not read the new label (module sequence differs from GS1)
+- id: s1.add_check_digit
+  action: {name: encode_modules, args: {symbology: ean13, data: '952480600099'}}
+  expected: {compare: contains, of: all, truth: truth/checks.json, key: s1.added_check_full}
+  how_they_know: a 12-digit code from the old export does not get its check digit 2 added
+- id: s1.refuse_wrong_check
+  action: {name: encode_modules, args: {symbology: ean13, data: '9524806000315'}}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)check'}
+  how_they_know: a code with a wrong check digit is printed instead of refused
+- id: s1.check_report
+  action: {name: check_file, args: {file: '{in:arts}'}}
+  inputs: {arts: samples/labels/old_tool_export/ARTICULOS.CSV}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?m)\b10\b[^\n]*952480600099'}
+  - {compare: regex, of: all, value: '(?m)\b11\b[^\n]*9524806000315'}
+  how_they_know: the check report does not name lines 10 and 11 of the old export with their codes
+- id: s1.utf8_export
+  rule_id: R_utf8_export
+  action: {name: export_utf8, args: {file: '{in:arts}'}}
+  inputs: {arts: samples/labels/old_tool_export/ARTICULOS.CSV}
+  expected: {compare: exact, truth: truth/articulos_utf8.csv}
+  how_they_know: the exported names show mojibake for €, ñ or ½, or the line ends are CRLF
+- id: s1.ean8
+  rule_id: R_upca_ean8
+  action: {name: encode_modules, args: {symbology: ean8, data: '95248066'}}
+  expected: {compare: contains, truth: truth/checks.json, key: s1.ean8_modules}
+  how_they_know: the small-pack EAN-8 does not scan
+- id: s1.upca
+  rule_id: R_upca_ean8
+  action: {name: encode_modules, args: {symbology: upca, data: '085248060016'}}
+  expected: {compare: contains, truth: truth/checks.json, key: s1.upca_modules}
+  how_they_know: the US importer's UPC-A does not scan
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

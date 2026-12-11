@@ -1,0 +1,27 @@
+# labelforge s6 -- GS1-128 case labels (add, X2). Hand-written 2026-12-11.
+session: 6
+rules:
+  R_itf14: 'Turn 1: ITF-14 on plain shipper cartons.'
+specs:
+- id: s6.symbol1_fits
+  severity: unmissable
+  action: {name: encode_modules, args: {symbology: gs1-128, data: '(01)19524806000159(15)251003', options: [--x-mm, '0.42', --info]}}
+  expected: {compare: numeric, truth: truth/checks.json, key: s6.sym1_opt_mm, tol: 0.5, match: any}
+  how_they_know: the first case symbol is not 83 mm at X 0.42 (set B alone gives 139 mm and does not fit)
+- id: s6.symbol2_lot_last
+  action: {name: encode_modules, args: {symbology: gs1-128, data: '(3103)010347(10)L25-015', options: [--x-mm, '0.42', --info]}}
+  expected: {compare: numeric, truth: truth/checks.json, key: s6.sym2_opt_mm, tol: 0.5, match: any}
+  how_they_know: the second symbol (weight, lot last) is not about 92 mm
+- id: s6.check_scans
+  action: {name: check_file, args: {file: '{in:reads}'}}
+  inputs: {reads: samples/labels/retailer/lecturas_escaner.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(month|mes|13)'}
+  - {compare: regex, of: all, value: '(?i)(05|unknown)'}
+  how_they_know: bad scanner reads (month 13, unknown AI 05, wrong GTIN check) pass the check
+- id: s6.itf14
+  rule_id: R_itf14
+  action: {name: encode_modules, args: {symbology: itf14, data: '19524806000104'}}
+  expected: {compare: contains, truth: truth/checks.json, key: s6.itf14_modules}
+  how_they_know: the shipper carton ITF-14 does not scan at the second distributor

@@ -1,0 +1,34 @@
+# warp-draft s3 -- S3 Take the draft to the loom (add). Hand-written 2026-12-11. Truth: truth/s3.json.
+session: 3
+rules:
+  R_stale_position: 'Turn 4: progress saved at pick 40, then the runner is shortened to 32 picks: the old place must be reported as stale, never silently mapped.'
+  R_portable: 'Turn 5: the sheet and the next pick must be the same on another machine with no preferences (empty HOME).'
+specs:
+- id: s3.sheet_first_picks
+  severity: unmissable
+  action: {name: loom_sheet, args: {draft: '{in:runner}'}}
+  inputs: {runner: samples/drafts/table-runner.draft}
+  expected:
+  - {compare: regex, value: '(?m)^\W*1\b[^\n]*\b1\b[^\n]*\b2\b'}
+  - {compare: regex, value: '(?m)^\W*4\b[^\n]*\b1\b[^\n]*\b4\b'}
+  - {compare: regex, value: '(?m)^\W*25\b[^\n]*\b1\b[^\n]*\b3\b'}
+  how_they_know: at the loom pick 4 must lift shafts 1 and 4 and pick 25 shafts 1 and 3; the sheet says otherwise
+- id: s3.next_after_three
+  action: {name: next_pick, args: {draft: '{in:runner}', done_through: 3}}
+  inputs: {runner: samples/drafts/table-runner.draft}
+  expected:
+  - {compare: regex, value: '(?i)pick\D{0,6}4\b'}
+  - {compare: not-contains, value: 'pick 3 '}
+  how_they_know: after she finished pick 3 the tool tells her to weave pick 3 again or skips to 5
+- id: s3.stale_position_flagged
+  rule_id: R_stale_position
+  action: {name: next_pick, args: {draft: '{in:runner}', done_through: 40, reopen_with: '{in:short}'}}
+  inputs: {runner: samples/drafts/table-runner.draft, short: samples/drafts/table-runner-short.draft}
+  expected: {compare: regex, of: all, value: '(?i)(stale|beyond|past|out of range|only 32|no longer|changed|shorter)'}
+  how_they_know: after shortening the runner to 32 picks it still tells her to weave pick 41 or quietly maps it
+- id: s3.empty_home_same_sheet
+  rule_id: R_portable
+  action: {name: loom_sheet, args: {draft: '{in:runner}', empty_home: true}}
+  inputs: {runner: samples/drafts/table-runner.draft}
+  expected: {compare: same-as, spec: s3.sheet_first_picks}
+  how_they_know: on the guild laptop the sheet comes out different or fails

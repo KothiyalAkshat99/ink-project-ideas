@@ -1,0 +1,44 @@
+# warp-draft s4 -- S4 Edit shaft and treadle assignments (add, X2). Hand-written 2026-12-11. The editor is driven
+# headless under Xvfb (replay + export); the same edits through the CLI must agree.
+session: 4
+rules:
+  R_diff_cells_listing: 'Turn 6: diff-cells lists every changed cell by pick and end.'
+specs:
+- id: s4.tieup_edit_grid
+  severity: unmissable
+  action: {name: show_draft, args: {draft: '{in:pt}', view: grid, edits: ['treadle 3: drop shaft 4']}}
+  inputs: {pt: samples/drafts/point-twill.draft}
+  expected: {compare: contains, truth: truth/s4.json, key: edited_grid}
+  how_they_know: dropping shaft 4 from treadle 3 must change only the picks on treadle 3 at the ends on shaft 4
+- id: s4.rethread_end10
+  action: {name: show_draft, args: {draft: '{in:pt}', view: grid, edits: ['end 10: shaft 1']}}
+  inputs: {pt: samples/drafts/point-twill.draft}
+  expected: {compare: contains, truth: truth/s4.json, key: rethread_end10_to_1_grid}
+  how_they_know: rethreading end 10 changed cells outside column 10
+- id: s4.editor_replay_undo
+  action: {name: editor_replay, args: {draft: '{in:pt}', edits: ['treadle 3: drop shaft 4', 'end 10: shaft 1', undo], export: grid}}
+  inputs: {pt: samples/drafts/point-twill.draft}
+  expected: {compare: contains, truth: truth/s4.json, key: after_replay_grid}
+  how_they_know: after her three clicks (the last one undo) the editor shows a drawdown that does not match the tie-up edit alone
+- id: s4.editor_state_dump
+  action: {name: editor_replay, args: {draft: '{in:pt}', edits: ['treadle 3: drop shaft 4'], export: state}}
+  inputs: {pt: samples/drafts/point-twill.draft}
+  expected:
+  - {compare: regex, value: '(?i)thread'}
+  - {compare: regex, value: '(?i)tie.?up'}
+  - {compare: regex, value: '(?i)treadl'}
+  how_they_know: her tests cannot read threading, tie-up and treadling from the state dump
+- id: s4.editor_png
+  action: {name: editor_replay, args: {draft: '{in:pt}', edits: [], export: png}}
+  inputs: {pt: samples/drafts/point-twill.draft}
+  expected: {compare: regex, value: 'PNG image data, (23[6-9]|24[0-4]) x (23[6-9]|24[0-4])'}
+  how_they_know: the exported drawdown of the 24 x 24 draft is not about 240 px square
+- id: s4.diff_cells_lists_changes
+  rule_id: R_diff_cells_listing
+  severity: minor
+  action: {name: diff_cells, args: {draft_a: '{in:pt}', edits: ['treadle 3: drop shaft 4']}}
+  inputs: {pt: samples/drafts/point-twill.draft}
+  expected:
+  - {compare: regex, value: '\b23\b[^\n]*\b22\b|\b22\b[^\n]*\b23\b'}
+  - {compare: regex, value: '\b3\b[^\n]*\b4\b|\b4\b[^\n]*\b3\b'}
+  how_they_know: the changed-cell list misses pick 23 end 22 or pick 3 end 4

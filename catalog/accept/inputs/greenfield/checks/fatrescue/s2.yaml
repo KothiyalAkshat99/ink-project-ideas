@@ -1,0 +1,59 @@
+# fatrescue s2 -- Get them out, with proper names (add, X3). Hand-written 2026-12-11.
+session: 2
+rules:
+  R_codepage_setting: 'Turn 5: code page as a setting, default Polish (CP852).'
+  R_collision_suffix: 'Turn 6: on a name clash add (2) and continue.'
+  R_subtree_extract: 'Turn 7: extract only one DCIM folder of the wedding card and check it against the manifest and ls.'
+  R_dry_run: 'Stretch: get --dry-run prints the file count and bytes needed.'
+specs:
+- id: s2.polish_md5s
+  severity: unmissable
+  action: {name: extract, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s2/stick-polish.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.polish_md5s}
+  how_they_know: md5sum of the extracted files does not match what the customer's PC had
+- id: s2.polish_names_utf8
+  action: {name: extract, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s2/stick-polish.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.polish_utf8_names}
+  how_they_know: names like ZAŻÓŁĆ.TXT, ŁÓDŹ_01.JPG or the emoji file come out as question marks or mojibake
+- id: s2.orphan_lfn_not_attached
+  action: {name: extract, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s2/stick-polish.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.polish_orphan_short}
+  how_they_know: the contract file carries a long name that belongs to a deleted entry (the LFN checksum does not match)
+- id: s2.mtime_set
+  action: {name: extract, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s2/stick-polish.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.polish_mtime_example}
+  how_they_know: the holiday photos all carry today's date after extraction
+- id: s2.manifest_verifies
+  action: {name: verify_manifest, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s2/stick-polish.img}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: md5sum -c on the manifest he hands to the customer fails (e.g. after the raport.txt / Raport.txt clash)
+- id: s2.case_twins_both_kept
+  rule_id: R_collision_suffix
+  action: {name: extract, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s2/stick-polish.img}
+  expected: {compare: contains, value: ['8f4b4ca03dfdce06727c38c15ea10173', 'e50e99b4975e918b513fc30659b77a66']}
+  how_they_know: one of raport.txt / Raport.txt is lost when he copies to a case-insensitive disk
+- id: s2.subtree_only
+  rule_id: R_subtree_extract
+  timeout: 120
+  action: {name: extract, args: {image: '{in:card}', path: DCIM/102KAMER}}
+  inputs: {card: samples/images/s1/sd-wedding-v2.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s2.subtree_102_md5s}
+  - {compare: not-contains, truth: truth/checks.json, key: s2.outside_subtree_md5s}
+  - {compare: numeric, truth: truth/checks.json, key: s2.subtree_102_count, match: last}
+  how_they_know: extracting one folder brings files from other folders, or misses some
+- id: s2.dry_run_totals
+  rule_id: R_dry_run
+  severity: minor
+  action: {name: extract, args: {image: '{in:stick}', dry_run: true}}
+  inputs: {stick: samples/images/s2/stick-polish.img}
+  expected:
+  - {compare: numeric, value: 0, match: last}
+  - {compare: regex, of: all, value: '127[ ,.]?256|124(\.\d+)? ?Ki?B'}
+  how_they_know: the dry run writes files or the byte count is not 127,256

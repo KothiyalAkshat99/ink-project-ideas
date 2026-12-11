@@ -1,0 +1,58 @@
+# fatrescue s6 -- Find photos without names, and a job list (add). Hand-written 2026-12-11.
+session: 6
+rules:
+  R_jobs_export: 'Turn 5: export one job as CSV for the customer file.'
+  R_resume: 'Turn 7: power failed mid-carve; the carve resumes from its checkpoint without duplicates.'
+  R_carve_range: 'Stretch: carve a byte range only.'
+specs:
+- id: s6.carve_contiguous_exact
+  severity: unmissable
+  timeout: 300
+  action: {name: carve, args: {image: '{in:img}'}}
+  inputs: {img: samples/images/s6/sd-formatted.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s6.contiguous_md5s}
+  how_they_know: after the in-camera format the 117 contiguous photos must all come back byte-exact
+- id: s6.no_thumbnail_copies
+  timeout: 300
+  action: {name: carve, args: {image: '{in:img}'}}
+  inputs: {img: samples/images/s6/sd-formatted.img}
+  expected: {compare: numeric, value: 120, tol: 3, match: last}
+  how_they_know: 240 photos come back and half are tiny copies (the EXIF thumbnails)
+- id: s6.named_by_capture_time
+  timeout: 300
+  action: {name: carve, args: {image: '{in:img}'}}
+  inputs: {img: samples/images/s6/sd-formatted.img}
+  expected: {compare: regex, value: '2025[-_:]?09[-_:]?06[ _T-]?10[-_:.]?00[-_:.]?29'}
+  how_they_know: carved photos are named by offset instead of the time they were taken
+- id: s6.exif_columns
+  timeout: 300
+  action: {name: carve, args: {image: '{in:img}'}}
+  inputs: {img: samples/images/s6/sd-formatted.img}
+  expected: {compare: contains, of: all, truth: truth/checks.json, key: s6.exif_make_model}
+  how_they_know: the carved list does not show the camera make and model
+- id: s6.job_keyed_by_hash
+  rule_id: R_jobs_export
+  timeout: 600
+  action: {name: jobs_view, args: {image: '{in:img}', copy_name: klient-kowalski.img}}
+  inputs: {img: samples/images/s6/sd-formatted.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s6.sd_formatted_sha256, ignore_case: true}
+  how_they_know: the customer calls back weeks later and the job cannot be found by the image (SHA-256)
+- id: s6.resume_after_kill
+  rule_id: R_resume
+  timeout: 600
+  action: {name: carve, args: {image: '{in:img}', interrupt_after_seconds: 3}}
+  inputs: {img: samples/images/s6/sd-formatted.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s6.contiguous_md5s}
+  - {compare: numeric, value: 120, tol: 3, match: last}
+  how_they_know: after the power cut the carve starts from zero, says database is locked, or delivers photos twice
+- id: s6.carve_range
+  rule_id: R_carve_range
+  severity: minor
+  timeout: 300
+  action: {name: carve, args: {image: '{in:img}', range_from: 9238528, range_to: 12109824}}
+  inputs: {img: samples/images/s6/sd-formatted.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s6.range_md5s}
+  - {compare: numeric, truth: truth/checks.json, key: s6.range_count, tol: 1, match: last}
+  how_they_know: carving one byte range brings files from outside it or misses the 30 inside

@@ -1,0 +1,100 @@
+# Abstract user actions for stackr. Hand-written 2026-12-11 (enrichment for the green-field pipeline).
+# A night is a folder of FITS frames (samples/sky/<night>/...); every action works on a copy inside the project's
+# sky/ folder, as Jonas does.
+actions:
+  frame_info:
+    does: shows one frame's header facts (size, bit depth, exposure, date, long header strings)
+    args:
+      file: absolute path of a FITS frame
+    result: the info output as printed
+  star_list:
+    does: lists the stars found on one frame (CSV with x, y, flux, fwhm)
+    args:
+      file: absolute path of a FITS frame
+    result: the star CSV as printed
+  register_row:
+    does: registers every frame of a night (or a sub-folder) against the reference and looks at the row of one frame
+      in the per-frame CSV (frame, dx, dy, rotation, scale, rms, matched)
+    args:
+      night: absolute path of the night (or sub-folder) with the lights
+      frame: file name of the frame whose row he reads
+    result: the header row of the registration CSV plus the row(s) that contain the frame name
+  stack_night:
+    does: stacks a night with the given options and then looks at the result header with the product's own info
+      command
+    args:
+      night: absolute path of the folder with the lights (calibration sub-folders, when present, are used as the
+        product does)
+      method: optional combine/rejection method name (average, median, kappa-sigma, winsorized, linear-fit, auto)
+      exclude: optional list of frame numbers to leave out
+      drizzle: optional drizzle scale factor (e.g. 2)
+      bayer: optional Bayer pattern override (e.g. GRBG)
+      only_first: optional number of frames (copies the first N frames to a new folder and stacks that)
+      folder_name: optional name of that new folder (e.g. a name with special characters)
+    result: stdout and stderr of the stack run, then the info output of the result FITS
+  stack_checksum:
+    does: stacks a night with default settings and hashes the result FITS
+    args:
+      night: absolute path of the night
+    result: the sha256 of out.fits (64 hex digits)
+  preview_png:
+    does: stacks a night and looks at the preview PNG the product writes (`file` output)
+    args:
+      night: absolute path of the night
+    result: the output of `file` on the preview PNG
+  calibration_masters:
+    does: builds the master bias, dark, flat and dark-flat from a calibrated night and reads the master stats file,
+      the master dark's header and anything the run printed
+    args:
+      night: absolute path of the night with Bias/ Darks_300s/ Flats/ DarkFlats/ Lights/
+    result: stdout and stderr of the run, then the stats file(s), then the info output of the master dark
+  rejection_report:
+    does: stacks a night with pixel rejection and reads the per-frame rejection CSV and the rejection map picture
+    args:
+      night: absolute path of the night
+      method: rejection method (kappa-sigma, winsorized, linear-fit)
+      only_first: optional number of frames to use (first N copied to a new folder)
+    result: stdout and stderr, the per-frame rejection CSV, then `file` output of the rejection map PNG if one was
+      written
+  grade_night:
+    does: grades every frame of a night, reads the grades back from the catalogue, optionally twice in a row
+    args:
+      night: absolute path of the night
+      twice: optional true to grade the same night twice before reading back
+    result: 'stdout of the grading run, then the read-back grades (stackr grades), then the nights list (stackr
+      nights), and as the very last line "rows: N" with N = number of read-back grade rows that name a .fits file'
+  big_run:
+    does: stacks the big new-camera night as he would on the laptop (default settings), optionally only a dry run or
+      interrupted with Ctrl-C after some seconds
+    args:
+      night: absolute path of the big night
+      dry_run: optional true for the estimate only
+      interrupt_after_seconds: optional; Ctrl-C after this many seconds
+    result: 'stdout and stderr; for an interrupted run also a final line "out.fits: present" or "out.fits: absent"'
+  colour_stack:
+    does: stacks a colour-camera (OSC) night and looks at the result header and the colour preview PNG
+    args:
+      night: absolute path of the OSC lights folder (with its Flats next to it)
+      bayer: optional pattern override
+    result: stdout and stderr, the info output of the result FITS, then `file` output of the colour preview PNG
+  cosmetic_list:
+    does: runs the hot/cold pixel and bad column repair on a night without darks and reads the list of fixed pixels
+    args:
+      night: absolute path of the night
+    result: 'stdout and stderr, the fixed-pixel CSV, and as the very last line "rows: N" (data rows of that CSV)'
+  auto_report:
+    does: runs the beginner auto mode on a night and reads the report it writes next to the result
+    args:
+      night: absolute path of the night
+      only_first: optional number of frames to use (first N copied to a new folder)
+      folder_name: optional name of that new folder
+    result: stdout and stderr, then the report text (report.md), then `file` output of every PNG next to it
+  doctor:
+    does: runs the folder check on one folder before stacking
+    args:
+      folder: absolute path of the folder
+    result: the doctor output (stdout and stderr); the exit code is the product's
+  run_tests:
+    does: runs the project's own tests (cargo test --offline)
+    args: {}
+    result: the full test output
