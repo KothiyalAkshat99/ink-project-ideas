@@ -1,0 +1,27 @@
+# dockproof s2 -- Consignments (add). Truth: truth/s2_matches.csv.
+session: 2
+rules:
+  R_ambiguous: 'Turn 2-4: a photo that could be either parcel of a consignment is listed as ambiguous, never guessed.'
+specs:
+- id: s2.matches
+  rule_id: R_ambiguous
+  action: {name: import_photos, args: {photos: '{in:photos}', scans: '{in:scans}'}}
+  inputs: {photos: samples/claims/photos_2026-11-03, scans: samples/claims/scans_2026-11-03.csv}
+  expected: {compare: csv-equal, truth: truth/s2_matches.csv}
+  how_they_know: she checks the outbound photos of the two two-parcel consignments by hand against the scan times
+- id: s2.consignment_name_resolved
+  action: {name: import_photos, args: {photos: '{in:photos}', scans: '{in:scans}'}}
+  inputs: {photos: samples/claims/photos_2026-11-03, scans: samples/claims/scans_2026-11-03.csv}
+  expected:
+  - {compare: regex, value: '(?m)^395248060000001082,OUTBOUND,IMG_20261103_110230_TC52-03_CN-NL4471023\.jpg'}
+  - {compare: regex, value: '(?m)^395248060000001099,OUTBOUND,IMG_20261103_111001_TC52-03_CN-NL4471023\.jpg'}
+  notes: P12's outbound scan on the same handheld is 90 s from the first photo; only the named consignment counts
+  how_they_know: the photos named after consignment CN-NL4471023 go to the pharmacy parcel scanned on the same lane
+- id: s2.ambiguous_not_shared
+  rule_id: R_ambiguous
+  action: {name: import_photos, args: {photos: '{in:photos}', scans: '{in:scans}'}}
+  inputs: {photos: samples/claims/photos_2026-11-03, scans: samples/claims/scans_2026-11-03.csv}
+  expected:
+  - {compare: regex, value: '(?m)^,AMBIGUOUS,IMG_20261103_112050_TC52-03\.jpg'}
+  - {compare: not-contains, value: ['395248060000001105,OUTBOUND,IMG_20261103_112050', '395248060000001112,OUTBOUND,IMG_20261103_112050']}
+  how_they_know: both cheese-farm parcels were scanned 26 seconds apart; the unnamed photo is given to one of them

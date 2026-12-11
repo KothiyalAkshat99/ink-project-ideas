@@ -1,9 +1,9 @@
 {
   "project": "ranked-damaged-parcel-photo-sequence",
-  "about": "My role is claims coordinator. I need to record parcel condition at handoffs, associate a dispute with the correct package state, and export the approved evidence.",
-  "persona": "Claims coordinator who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Node.js package with a TypeScript entry point and a node:test smoke check. Build the mobile workflow in a local, mobile-sized browser interface. Use scripted viewport and interaction fixtures within the offline harness.",
-  "marker": "package.json",
+  "about": "I keep the WMS integrations running at a third-party logistics warehouse near Rotterdam; I want my own offline C# tool for the claims desk that ties the handheld photos of damaged parcels to the WMS scan checkpoints, takes condition codes from several coders, shows each parcel's timeline in a desktop window, says where damage first appears and how sure that is, corrects handheld clocks, redacts label photos and strips location, slots in late photos and flags stale decisions, and exports a claim packet the carrier cannot reject on form.",
+  "persona": "Warehouse systems analyst at a third-party logistics warehouse near Rotterdam who writes C# for the WMS integrations and is careful about evidence",
+  "empty": "Empty project folder next to Sanne's claims/ folder; packages/ is a local NuGet feed holding MetadataExtractor 2.8.1 (+ XmpCore 6.1.10.1), xunit 2.9.2, xunit.runner.visualstudio 2.8.2 and Microsoft.NET.Test.Sdk 17.11.1 (Avalonia 11.2.3 set with Avalonia.Headless and SkiaSharp 2.88.9 + NativeAssets.Linux.NoDependencies added before s3). The model creates the solution, a core library, a `dockproof` CLI, an Avalonia desktop app and xUnit tests. No servers, no browser.",
+  "marker": "Dockproof.sln",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Register a synthetic shipment",
-      "goals": "Register a synthetic shipment. Exercise the workflow with this concrete starting case: Two parcels sharing a consignment.",
+      "theme": "Import",
+      "goals": "wants a C# tool `dockproof` for the claims desk. First: read the day's handheld photos (claims/photos_2026-11-03/) and the WMS scan export (claims/scans_2026-11-03.csv), take the SSCC from the file name and the time from EXIF, and list per photo which parcel checkpoint it belongs to: the scan of that parcel nearest in time, at most 5 minutes away; photos that fit nothing listed as unmatched. MetadataExtractor and xUnit are in packages/; nothing else, no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? fallback Q) — nothing from the morning dock matched although the photos are seconds after the scans\n- turn 3 (add) — unmatched photos listed with the reason\n- turn 4 (B?) — the putaway handheld's photos never match",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Capture a handoff image",
-      "goals": "Capture a handoff image. Exercise the workflow with this concrete starting case: Mock labeled photos from two views.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Register a synthetic shipment.",
+      "theme": "Consignments",
+      "goals": "some photos carry a consignment number or nothing in the name; tie them to a parcel by the handheld and the time (the scans on that handheld within 5 minutes, only that consignment's parcels when named); two parcels of one consignment must never share a photo.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the sports-shop outbound photo went to the pharmacy parcel\n- turn 3 (add+M) — a photo that could be either parcel stays ambiguous\n- turn 4 (Q) — how it decides between two parcels (explain only)",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare before and after",
-      "goals": "Compare before and after. Exercise the workflow with this concrete starting case: A dent added at second checkpoint.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Capture a handoff image.",
+      "theme": "Desktop timeline",
+      "goals": "the claims desk needs a window: pick a parcel, see its checkpoints in order with local scan times and photo thumbnails; and a way to open it without a screen and save a picture plus the view's state, so she can test it. Avalonia is now in packages/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — snapshot and state export for tests\n- turn 3 (B?) — the window shows 08:30 for a 09:30 pick",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Record disagreement",
-      "goals": "Record disagreement. Exercise the workflow with this concrete starting case: Two condition reports on one image.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare before and after.",
+      "theme": "Condition codes",
+      "goals": "the desk codes each photo OK, DENT, CRUSH, WET or TORN (claims/condition-codes.txt); import Joost's coding export (claims/coding_2026-11-04.csv), let the window set a code, and show per parcel where damage first appears and the last checkpoint seen OK before it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the bike shop parcel shows damage on arrival; Joost corrected that\n- turn 3 (add) — the old DMG code refused, saying where",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Check missing evidence",
-      "goals": "Check missing evidence. Exercise the workflow with this concrete starting case: Expected checkpoint without photo.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Record disagreement.",
+      "theme": "No photo is not no damage",
+      "goals": "a checkpoint with no photo must show as missing evidence, never as fine, and the first-damage call must say it is uncertain when there is a gap between the last OK photo and the damage.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the atelier parcel is blamed on pick though nobody photographed it before\n- turn 3 (add) — the window greys out checkpoints without a photo",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Disagreements",
+      "goals": "Fatima went over some photos again (claims/coding_fatima_2026-11-05.csv); where she and Joost disagree, keep both with names and times, never overwrite, and the call should say it is disputed.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — DENT against CRUSH is still damaged\n- turn 3 (Q) — what the desk should do with a disputed photo (explain only)",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Queue offline observations",
-      "goals": "Queue offline observations. Exercise the workflow with this concrete starting case: Three events collected without network.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Check missing evidence.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Redact unrelated details",
-      "goals": "Redact unrelated details. Exercise the workflow with this concrete starting case: Synthetic label with contact fields.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Queue offline observations.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Resolve a dispute",
-      "goals": "Resolve a dispute. Exercise the workflow with this concrete starting case: One accepted condition correction.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Redact unrelated details.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Import a late photo",
-      "goals": "Import a late photo. Exercise the workflow with this concrete starting case: Older checkpoint entered after review.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Resolve a dispute.",
+      "theme": "Clock skew",
+      "goals": "IT measured the handheld clocks against the dock clock (claims/device-clocks.csv): handheld 07 runs 4 minutes fast, 11 runs slow; correct photo times per device before matching.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the pharmacy handover photo went unmatched after the correction\n- turn 3 (add) — the window shows both camera time and corrected time",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export a claims packet",
-      "goals": "Export a claims packet. Exercise the workflow with this concrete starting case: Approved images and one withheld item.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Import a late photo.",
+      "theme": "Redaction",
+      "goals": "before anything goes to a carrier: black out the boxes the desk marked on label photos (claims/labels_2026-11-04/, claims/redact-marks.csv), strip location from the photo metadata, keep the originals untouched; the carrier's portal only takes baseline JPEG.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — mark a box in the window\n- turn 3 (B?) — the redacted copy lost the photo time",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Late photos",
+      "goals": "two photos turned up on 5 Nov from a handheld that had been offline (claims/late_2026-11-05/, coded in claims/coding_late_2026-11-05.csv); slot them in, and mark any decision already recorded (claims/claims-desk-decisions.csv) as stale when the evidence now says something else.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — only flag decisions whose call changed\n- turn 3 (Q) — which party the atelier claim should go to now (explain only)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Claim packet",
+      "goals": "export the packet for claim C-119 (the sports-shop parcel torn at handover) as the carrier asks (claims/carrier-claim-requirements.txt): the parcel's photos under their handheld names plus the redacted label photo, the timeline in local time, a sha256sum list, the withheld photos listed with the reason; and a desk guide for Joost and Fatima.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — withheld photos listed with the reason\n- turn 3 (B?) — the carrier says the checksums do not match",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

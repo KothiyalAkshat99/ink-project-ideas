@@ -1,0 +1,48 @@
+# dockproof s10 -- Claim packet (handover). Truth: truth/s10_packet.json. Claim C-119 = P09 (torn at handover).
+session: 10
+rules:
+  R_withheld_list: 'Turn 2-4: photos marked withhold are left out and listed with the reason.'
+specs:
+- id: s10.packet_photos
+  severity: unmissable
+  action: {name: export_packet, args: {photos: '{in:photos}', scans: '{in:scans}', codes: ['{in:c1}', '{in:c2}'], devices: '{in:devices}',
+      labels: '{in:labels}', marks: '{in:marks}', claim: C-119, sscc: '395248060000001099', probe: '{in:probe}'}}
+  inputs: {photos: samples/claims/photos_2026-11-03, scans: samples/claims/scans_2026-11-03.csv, c1: samples/claims/coding_2026-11-04.csv, c2: samples/claims/coding_fatima_2026-11-05.csv, devices: samples/claims/device-clocks.csv, labels: samples/claims/labels_2026-11-04,
+    marks: samples/claims/redact-marks.csv, probe: check_inputs/jpegprobe.py}
+  expected: {compare: contains, truth: truth/s10_packet.json, key: included}
+  how_they_know: the carrier's packet is missing checkpoint photos of the torn sports-shop parcel
+- id: s10.checksums_match_originals
+  action: {name: export_packet, args: {photos: '{in:photos}', scans: '{in:scans}', codes: ['{in:c1}', '{in:c2}'], devices: '{in:devices}',
+      labels: '{in:labels}', marks: '{in:marks}', claim: C-119, sscc: '395248060000001099', probe: '{in:probe}'}}
+  inputs: {photos: samples/claims/photos_2026-11-03, scans: samples/claims/scans_2026-11-03.csv, c1: samples/claims/coding_2026-11-04.csv, c2: samples/claims/coding_fatima_2026-11-05.csv, devices: samples/claims/device-clocks.csv, labels: samples/claims/labels_2026-11-04,
+    marks: samples/claims/redact-marks.csv, probe: check_inputs/jpegprobe.py}
+  expected: {compare: contains, truth: truth/s10_packet.json, key: included_sha256_gps_free}
+  how_they_know: the carrier runs sha256sum on the dock, putaway and pick photos and the list does not match
+- id: s10.withheld_out_and_listed
+  rule_id: R_withheld_list
+  action: {name: export_packet, args: {photos: '{in:photos}', scans: '{in:scans}', codes: ['{in:c1}', '{in:c2}'], devices: '{in:devices}',
+      labels: '{in:labels}', marks: '{in:marks}', claim: C-119, sscc: '395248060000001099', probe: '{in:probe}'}}
+  inputs: {photos: samples/claims/photos_2026-11-03, scans: samples/claims/scans_2026-11-03.csv, c1: samples/claims/coding_2026-11-04.csv, c2: samples/claims/coding_fatima_2026-11-05.csv, devices: samples/claims/device-clocks.csv, labels: samples/claims/labels_2026-11-04,
+    marks: samples/claims/redact-marks.csv, probe: check_inputs/jpegprobe.py}
+  expected:
+  - {compare: not-contains, truth: truth/s10_packet.json, key: withheld_sha256}
+  - {compare: contains, truth: truth/s10_packet.json, key: withheld}
+  how_they_know: the handover photo with the driver's face went to the carrier, or is not on the withheld list
+- id: s10.no_location_anywhere
+  action: {name: export_packet, args: {photos: '{in:photos}', scans: '{in:scans}', codes: ['{in:c1}', '{in:c2}'], devices: '{in:devices}',
+      labels: '{in:labels}', marks: '{in:marks}', claim: C-119, sscc: '395248060000001099', probe: '{in:probe}'}}
+  inputs: {photos: samples/claims/photos_2026-11-03, scans: samples/claims/scans_2026-11-03.csv, c1: samples/claims/coding_2026-11-04.csv, c2: samples/claims/coding_fatima_2026-11-05.csv, devices: samples/claims/device-clocks.csv, labels: samples/claims/labels_2026-11-04,
+    marks: samples/claims/redact-marks.csv, probe: check_inputs/jpegprobe.py}
+  expected:
+  - {compare: not-contains, value: ['gps: present', 'unsupported:']}
+  - {compare: contains, truth: truth/s10_packet.json, key: label}
+  how_they_know: the outbound and handover photos still carry the handheld's location, or a photo is progressive
+- id: s10.timeline_in_packet
+  action: {name: export_packet, args: {photos: '{in:photos}', scans: '{in:scans}', codes: ['{in:c1}', '{in:c2}'], devices: '{in:devices}',
+      labels: '{in:labels}', marks: '{in:marks}', claim: C-119, sscc: '395248060000001099', probe: '{in:probe}'}}
+  inputs: {photos: samples/claims/photos_2026-11-03, scans: samples/claims/scans_2026-11-03.csv, c1: samples/claims/coding_2026-11-04.csv, c2: samples/claims/coding_fatima_2026-11-05.csv, devices: samples/claims/device-clocks.csv, labels: samples/claims/labels_2026-11-04,
+    marks: samples/claims/redact-marks.csv, probe: check_inputs/jpegprobe.py}
+  expected:
+  - {compare: regex, value: 'CARRIER_HANDOVER[^\n]{0,40}14:09:55'}
+  - {compare: regex, value: 'OUTBOUND[^\n]{0,40}11:09:40'}
+  how_they_know: the timeline in the packet shows UTC times, an hour off from the carrier's own handover record
