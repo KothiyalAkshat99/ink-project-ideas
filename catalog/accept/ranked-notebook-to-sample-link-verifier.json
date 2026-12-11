@@ -1,151 +1,107 @@
 {
   "version": 1,
   "id": "ranked-notebook-to-sample-link-verifier",
+  "title": "fieldlink: field-note to specimen-vial link verifier",
   "collection": "shortlist",
-  "title": "Notebook-to-sample link verifier",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is field collection technician. I need to link field labels to time-stamped notes, resolve uncertain associations in a later review, and export a verified collection register.",
-  "persona": "Field collection technician who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am a field and collections technician for a museum's freshwater invertebrate collection in Valdivia, Chile. After each survey trip two ODK Collect tablets come back with one form per vial, the lab scans every returned vial's QR code, and I have to say which vial belongs to which note before we publish to GBIF. I am writing an offline TypeScript CLI that links them by exact and partial labels, lets me review the doubtful ones in the terminal, repairs a tablet clock that reset to 2019, keeps resubmissions, missing and discarded vials apart, compares times in Chile time, releases only consented streams and writes a Darwin Core occurrence register.",
+  "persona": "Field and collections technician at a natural-history museum who builds her own field-note to vial linker in TypeScript",
   "stack": {
     "language": "TypeScript / Node.js",
     "marker": "package.json",
-    "build": "node --check src/main.ts",
-    "test": "node --test",
-    "starter": "a Node.js package with a TypeScript entry point and a node:test smoke check. Build the mobile workflow in a local, mobile-sized browser interface. Use scripted viewport and interaction fixtures within the offline harness."
+    "build": "npm run build",
+    "test": "npx vitest run",
+    "starter": "Start with an npm package (type module), a tsconfig that compiles src/ to dist/, a src/cli.ts that prints the project name, and one vitest smoke test.",
+    "dependencies": {
+      "1": [
+        "commander",
+        "csv-parse",
+        "typescript",
+        "@types/node",
+        "vitest"
+      ],
+      "3": [
+        "@inquirer/prompts"
+      ],
+      "7": [
+        "luxon",
+        "@types/luxon"
+      ],
+      "8": [
+        "csv-stringify"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Create sample and note ids",
+      "theme": "Load notes and vials",
       "kind": "add",
-      "intent": "Create sample and note ids. Exercise the workflow with this concrete starting case: Three mock sample packets and four notes.",
-      "fixtures": "Three mock sample packets and four notes.",
-      "check": "Every record has stable identity."
+      "intent": "Read both ODK Central tablet exports and the lab's Excel intake list; every note known by its instanceID and every vial by its QR code; list both with counts per tablet and per stream.",
+      "fixtures": "campana-otono-2026/odk/tablet-A.csv; campana-otono-2026/odk/tablet-B.csv; campana-otono-2026/intake/recepcion_2026-04-08.csv",
+      "check": "137 notes (68 and 69) including a two-line comment; 131 vials from 134 scans with the three double scans listed; CRU-26-021 has four vials; a reordered export keeps the same ids."
     },
     {
-      "theme": "Link exact labels",
+      "theme": "Exact links",
       "kind": "add",
-      "intent": "Link exact labels. Exercise the workflow with this concrete starting case: Matching label and timestamp.",
-      "fixtures": "Matching label and timestamp.",
-      "check": "Reference links are reproducible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Create sample and note ids.",
-          "check": "Earlier sample: Three mock sample packets and four notes. Expected: Every record has stable identity."
-        }
-      ]
+      "intent": "Link a vial to the note carrying its exact label on the bag date, with conflict, date-mismatch and no-note statuses and the old sibling-time fallback, one line per vial.",
+      "fixtures": "campana-otono-2026/odk/tablet-A.csv; campana-otono-2026/odk/tablet-B.csv; campana-otono-2026/intake/recepcion_2026-04-08.csv; campana-otono-2026/trip/trip_notes.md",
+      "check": "CRU-26-003-A links exactly; a lower-case label still links; CAL-26-008-C is a conflict with both note ids; a bag-date typo is a date mismatch; VAL-26-047-C has no note; same output twice."
     },
     {
-      "theme": "Handle ambiguous labels",
+      "theme": "Partial codes and review",
       "kind": "support",
-      "intent": "Handle ambiguous labels. Exercise the workflow with this concrete starting case: Two specimens share a partial code.",
-      "fixtures": "Two specimens share a partial code.",
-      "check": "Both candidates remain in review.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Link exact labels.",
-          "check": "Earlier sample: Matching label and timestamp. Expected: Reference links are reproducible."
-        }
-      ]
+      "intent": "Give suffix-only labels like 017-B their candidate vials, link unique ones, hold the rest ranked by distance and review them in the terminal with piped answers or a decisions file.",
+      "fixtures": "campana-otono-2026/trip/streams.csv",
+      "check": "Four held notes ranked by distance; CAL-26-023-A and CRU-26-040-C link as unique partials; the decisions file gives three reviewed links; piped answers work without a terminal."
     },
     {
-      "theme": "Capture on a disconnected device",
+      "theme": "The tablet that went back to 2019",
+      "kind": "support",
+      "intent": "Infer real times for tablet B's notes stamped 2019 from crew B's Garmin waypoints with a median offset, keeping the original stamps and flagging the inferred ones.",
+      "fixtures": "campana-otono-2026/trip/crewB_gpsmap66s_2026-04.gpx",
+      "check": "Five anchors give an offset of 228,901,695 s; CAL-26-014-A is inferred at 09:26 on 3 April and links; VAL-26-041-A links without its own waypoint."
+    },
+    {
+      "theme": "Duplicates and corrections",
       "kind": "add",
-      "intent": "Capture on a disconnected device. Exercise the workflow with this concrete starting case: Two observed notes near a clock reset.",
-      "fixtures": "Two observed notes near a clock reset.",
-      "check": "Original times and device ids persist.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle ambiguous labels.",
-          "check": "Earlier sample: Two specimens share a partial code. Expected: Both candidates remain in review."
-        }
-      ]
+      "intent": "Treat a resubmitted form from the same tablet within 50 m and 3 hours as one event where the later values win, keeping both note ids.",
+      "fixtures": "campana-otono-2026/odk/tablet-A.csv; campana-otono-2026/odk/tablet-B.csv",
+      "check": "CAL-26-008-B is one event with the corrected 53 cm; the resubmission inside the reset segment merges; the typo'd CAL-26-008-C stays a conflict."
     },
     {
-      "theme": "Reconcile repeat observations",
+      "theme": "Missing vs discarded",
       "kind": "add",
-      "intent": "Reconcile repeat observations. Exercise the workflow with this concrete starting case: Duplicate note and a corrected field.",
-      "fixtures": "Duplicate note and a corrected field.",
-      "check": "Corrected note remains traceable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Capture on a disconnected device.",
-          "check": "Earlier sample: Two observed notes near a clock reset. Expected: Original times and device ids persist."
-        }
-      ]
+      "intent": "Tell vials that never came back (missing) from those thrown away in the field (discard log), and flag a discarded vial that was returned anyway.",
+      "fixtures": "campana-otono-2026/trip/descartes.csv",
+      "check": "CAL-26-029-B and VAL-26-043-D are missing; CRU-26-033-A and VAL-26-006-C are discarded; CAL-26-011-B is linked and flagged."
     },
     {
-      "theme": "Review a missing sample",
+      "theme": "Chile time",
+      "kind": "support",
+      "intent": "Compare instants instead of wall clocks across a UTC tablet and a fixed GMT-3 tablet, take a note's day in America/Santiago with the 5 April DST change, and show local times.",
+      "fixtures": "campana-otono-2026/trip/trip_notes.md",
+      "check": "The seven night Aegla vials of tablet A link; CAL-26-038-D belongs to 5 April at 23:10; CAL-26-040-A shows 10:27 -04:00 instead of 11:27."
+    },
+    {
+      "theme": "Release only consented records",
       "kind": "add",
-      "intent": "Review a missing sample. Exercise the workflow with this concrete starting case: Expected label not present in returns.",
-      "fixtures": "Expected label not present in returns.",
-      "check": "Status differs from discarded sample.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reconcile repeat observations.",
-          "check": "Earlier sample: Duplicate note and a corrected field. Expected: Corrected note remains traceable."
-        }
-      ]
+      "intent": "Write a release CSV with Darwin Core column names of linked vials from consented streams only, with withheld vials in a separate internal list with reasons.",
+      "fixtures": "campana-otono-2026/trip/streams.csv",
+      "check": "No rows from CAL-26-019, VAL-26-047 or CRU-26-051; CAL-26-011-B is withheld; the withheld list gives a reason for each of the eleven vials."
     },
     {
-      "theme": "Resolve time-zone variation",
-      "kind": "add",
-      "intent": "Resolve time-zone variation. Exercise the workflow with this concrete starting case: Two hours expressed under different offsets.",
-      "fixtures": "Two hours expressed under different offsets.",
-      "check": "Comparison uses equivalent instants.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review a missing sample.",
-          "check": "Earlier sample: Expected label not present in returns. Expected: Status differs from discarded sample."
-        }
-      ]
-    },
-    {
-      "theme": "Release a consented selection",
-      "kind": "add",
-      "intent": "Release a consented selection. Exercise the workflow with this concrete starting case: One anonymous note and one withheld record.",
-      "fixtures": "One anonymous note and one withheld record.",
-      "check": "Only approved subset exports.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Resolve time-zone variation.",
-          "check": "Earlier sample: Two hours expressed under different offsets. Expected: Comparison uses equivalent instants."
-        }
-      ]
-    },
-    {
-      "theme": "Reopen an interrupted batch",
+      "theme": "Interrupted review",
       "kind": "reliability",
-      "intent": "Reopen an interrupted batch. Exercise the workflow with this concrete starting case: App restart mid-link review.",
-      "fixtures": "App restart mid-link review.",
-      "check": "Saved decisions remain consistent.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Release a consented selection.",
-          "check": "Earlier sample: One anonymous note and one withheld record. Expected: Only approved subset exports."
-        }
-      ]
+      "intent": "Keep review decisions in an append-only log that survives a crash and replays on a corrected tablet export, reporting decisions that no longer apply.",
+      "fixtures": "campana-otono-2026/odk/tablet-B_reexport_2026-04-14.csv",
+      "check": "Reopening keeps her picks; on the re-export VAL-26-012-A links exactly, CRU-26-012-A becomes a partial and the old pick is reported stale; a damaged log tail is skipped."
     },
     {
-      "theme": "Export a collection register",
-      "kind": "add",
-      "intent": "Export a collection register. Exercise the workflow with this concrete starting case: Reviewed and unresolved associations.",
-      "fixtures": "Reviewed and unresolved associations.",
-      "check": "Trace can rebuild links independently.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reopen an interrupted batch.",
-          "check": "Earlier sample: App restart mid-link review. Expected: Saved decisions remain consistent."
-        }
-      ]
+      "theme": "Darwin Core register",
+      "kind": "remove",
+      "intent": "Export the Darwin Core occurrence register with link evidence and an unresolved list, remove the old by-time fallback, and write the README for next season's technician.",
+      "fixtures": "campana-otono-2026/",
+      "check": "CAL-26-008-B has 0.53 m, 09:46 -03:00 and both note ids; reset and night vials carry the right eventDate; withheld and former by-time vials are absent and listed as unresolved."
     }
   ]
 }

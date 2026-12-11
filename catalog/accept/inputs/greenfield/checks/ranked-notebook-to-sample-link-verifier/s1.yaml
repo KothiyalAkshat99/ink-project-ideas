@@ -1,0 +1,65 @@
+# s1 -- Load notes and vials (add). Truth: truth/truth.json (s1).
+session: 1
+rules:
+  R_double_scans: 'Turn 4 (add): the vials scanned twice in the intake list are listed as double scans.'
+specs:
+- id: s1.counts
+  severity: unmissable
+  action: {name: load_trip, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}'}}
+  inputs: {a: samples/campana-otono-2026/odk/tablet-A.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s1.notes_A, tol: 0, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s1.notes_B, tol: 0, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s1.vials, tol: 0, match: any}
+  how_they_know: Central shows 68 submissions for tableta-A and 69 for tableta-B, and the shelf holds 131 vials
+- id: s1.quoted_comments
+  action: {name: load_trip, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}'}}
+  inputs: {a: samples/campana-otono-2026/odk/tablet-A.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv}
+  expected:
+  - {compare: contains, value: [a798bb9d-72dd-4263-b50a-5f764751b962, f543c5ff-069f-4d0e-b63f-821c0c56a9bd]}
+  - {compare: numeric, truth: truth/truth.json, key: s1.notes_total, tol: 0, match: any}
+  how_they_know: the note with the two-line comment ("mucho perifiton; bolsa doble") is missing or split in two, and
+    the total is not 137
+  notes: ids are the instanceIDs of VAL-26-036-B (multi-line comment) and CRU-26-044-A (quotes and a comma)
+- id: s1.per_stream
+  action: {name: load_trip, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}'}}
+  inputs: {a: samples/campana-otono-2026/odk/tablet-A.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv}
+  expected:
+  - {compare: regex, value: 'CRU-26-021\b[^\n]*\b4\b'}
+  - {compare: regex, value: 'CAL-26-029\b[^\n]*\b2\b'}
+  - {compare: regex, value: 'CRU-26-009\b[^\n]*\b4\b'}
+  how_they_know: CRU-26-021 has four vials in box 3 (one Aegla), CAL-26-029 only two, and CRU-26-009-B was scanned
+    twice but is one vial
+  notes: per-stream counts from truth s1.vials_per_stream (literal); CRU-26-009 includes a double scan
+- id: s1.double_scans
+  rule_id: R_double_scans
+  action: {name: load_trip, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}'}}
+  inputs: {a: samples/campana-otono-2026/odk/tablet-A.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv}
+  expected:
+  - {compare: contains, value: [CRU-26-009-B, VAL-26-036-C, CAL-26-031-A]}
+  - {compare: regex, value: '(?i)(double|twice|duplicate|repeat|scanned 2)'}
+  how_they_know: Ignacio says he scanned three vials twice and the list does not say which
+- id: s1.stable_ids_reordered
+  action: {name: load_trip, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}'}}
+  inputs: {a: check_inputs/tablet-A_reordered.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv}
+  expected:
+  - {compare: regex, value: '0cd214a6-a97c-46d1-b89d-9bdf72913b59[^\n]*017-B'}
+  - {compare: regex, value: 'd5d22dae-59bc-4fec-ae39-13613cc39469[^\n]*CRU-26-003-A'}
+  - {compare: numeric, truth: truth/truth.json, key: s1.notes_A, tol: 0, match: any}
+  how_they_know: she re-downloaded the export (Central orders it differently) and the note ids now point at other labels
+  notes: same rows shuffled; ids are instanceIDs of the CRU "017-B" note and CRU-26-003-A
+- id: s1.same_twice
+  action: {name: load_trip, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}'}}
+  inputs: {a: samples/campana-otono-2026/odk/tablet-A.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs on the same files print different lists
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npx vitest run fails
