@@ -51,7 +51,7 @@ else); s2: the tester adds nlohmann/json to `third_party/` (the message says so)
 | Run offline | PASS | YAML/STL/CSV in, text/JSONL/PNG out |
 | Assets obtainable | PASS | scenes, sheet, materials, STL scans (parametric, triangulated), cell log all generated (seed 8521) |
 | Testable objectively | PASS | the model is analytic: contact times = gap / finger speed, push = centre offset, slip when 2μF < m(g+a); hull volumes from an independent Python hull |
-| Size | PASS | committed 0.4 MB |
+| Size | PASS | committed 0.19 MB |
 | Growth | PASS | clashes below; the physics is pinned by `MODEL.md` so it cannot sprawl into a dynamics engine |
 
 ## Assets

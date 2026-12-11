@@ -7,7 +7,7 @@ binary and ASCII), the week-47 cell log, the noise config, six borderline review
 with a C++ example, and the approved benchmark case list. Product and hardware names (UR5e, Robotiq 2F-85, RealSense)
 are the real equipment he works with; company, people, SKUs and orders are invented.
 
-- Regenerate (from this folder): `python3 -I gen/make_all.py` (< 2 s). Everything is committed (0.4 MB).
+- Regenerate (from this folder): `python3 -I gen/make_all.py` (< 2 s). Everything is committed (0.19 MB).
 - Placement: `samples/grasplab/` → `grasplab/` next to the project. `check_inputs/` is check-only, never staged.
 
 ## Files
