@@ -1,0 +1,94 @@
+# blindpanel s2 -- Balanced orders (add). Truth: truth/s2_orders4.csv, truth/s2_orders5.csv (Williams rows, clips numbered by ascending blinded id, listener k gets row (k-1+seed) mod rows). Hand-written 2026-12-11 (phase 2).
+session: 2
+rules:
+  R_odd_anchor: 'Turn 3-5: with the 3.5 kHz anchor there are five clips; an odd count needs the mirrored rows too (10 rows).'
+  R_short_panel: 'Turn 4-6: when there are fewer listeners than rows, say the panel is not balanced.'
+specs:
+- id: s2.orders_four
+  action:
+    name: make_orders
+    args:
+      clips: &id001
+      - '{in:ref}'
+      - '{in:bass}'
+      - '{in:harman}'
+      - '{in:pres}'
+      listeners: 4
+      seed: 2027
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    config: samples/panel/panel.toml
+  expected:
+  - compare: csv-equal
+    truth: truth/s2_orders4.csv
+    ordered: true
+  how_they_know: 'she checks the sheet by hand: every clip in every position once and every clip follows every other once'
+- id: s2.orders_reproducible
+  action:
+    name: make_orders
+    args:
+      clips: *id001
+      listeners: 4
+      seed: 2027
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    config: samples/panel/panel.toml
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: the same seed printed different orders the second time
+- id: s2.orders_five_two_squares
+  rule_id: R_odd_anchor
+  action:
+    name: make_orders
+    args:
+      clips: &id002
+      - '{in:ref}'
+      - '{in:bass}'
+      - '{in:harman}'
+      - '{in:pres}'
+      - '{in:anchor}'
+      listeners: 10
+      seed: 2027
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    anchor: samples/panel/anchor/anchor_lp3k5.wav
+    config: samples/panel/panel.toml
+  expected:
+  - compare: csv-equal
+    truth: truth/s2_orders5.csv
+    ordered: true
+  how_they_know: with five clips some clip always follows the same one; the second (mirrored) square is missing
+- id: s2.eight_listeners_warned
+  rule_id: R_short_panel
+  action:
+    name: make_orders
+    args:
+      clips: *id002
+      listeners: 8
+      seed: 2027
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    anchor: samples/panel/anchor/anchor_lp3k5.wav
+    config: samples/panel/panel.toml
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)(not|isn.t|cannot be|can.t be|won.t be)( fully)? balanced|unbalanced|imbalanc|incomplete|need(s|ed)? (10|ten)|multiple
+      of (10|ten)|10 listeners|ten listeners
+  how_they_know: 'eight listeners on a five-clip design: two rows are never used and nothing says so'

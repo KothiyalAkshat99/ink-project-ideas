@@ -1,0 +1,78 @@
+# blindpanel s9 -- Reproducible analysis (reliability). Truth: truth/s8_summary.csv, truth/s9_tie.json. Hand-written 2026-12-11 (phase 2).
+session: 9
+rules:
+  R_tie_rule: 'Turn 3-5: equal means are ranked by the median of listener means, then by blinded id.'
+specs:
+- id: s9.rerun_from_record
+  action:
+    name: rerun_analysis
+    args:
+      sheets: '{in:sheets}'
+      clips: &id001
+      - '{in:ref}'
+      - '{in:bass}'
+      - '{in:harman}'
+      - '{in:pres}'
+      - '{in:anchor}'
+      seed: 2027
+      passphrase: copper-kettle-41
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    anchor: samples/panel/anchor/anchor_lp3k5.wav
+    sheets: samples/panel/sheets/2027-03-18
+    config: samples/panel/panel.toml
+  expected:
+  - compare: csv-equal
+    truth: truth/s8_summary.csv
+    tol: 0.01
+    ordered: true
+  how_they_know: an independent re-run from the saved record gives a different summary from hers
+- id: s9.summary_bytes_stable
+  action:
+    name: analyse
+    args:
+      sheets: '{in:sheets}'
+      clips: *id001
+      seed: 2027
+      passphrase: copper-kettle-41
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    anchor: samples/panel/anchor/anchor_lp3k5.wav
+    sheets: samples/panel/sheets/2027-03-18
+    config: samples/panel/panel.toml
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: two runs of the same analysis wrote files that differ
+- id: s9.tie_by_median
+  rule_id: R_tie_rule
+  action:
+    name: analyse
+    args:
+      sheets: '{in:sheets}'
+      clips:
+      - '{in:ref}'
+      - '{in:bass}'
+      - '{in:harman}'
+      - '{in:pres}'
+      seed: 2027
+      passphrase: copper-kettle-41
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    sheets: check_inputs/sheets-tie
+    config: samples/panel/panel.toml
+  expected:
+  - compare: regex
+    value: (?s)ref_hd800s_df.*tuning_v3_harman18.*tuning_v3_bassplus2.*tuning_v4_presence-1
+  how_they_know: bass+2 and harman18 both average 75 in the re-test; harman18 has the higher median and should come first

@@ -1,0 +1,103 @@
+# blindpanel s1 -- Catalog clips (add). Truth: truth/s1_catalog.json (id = first 6 hex of HMAC-SHA256(panel_secret, file bytes)). Hand-written 2026-12-11 (phase 2).
+session: 1
+rules:
+  R_formats: 'Turn 3-5: clips that are not 48 kHz / 24-bit stereo WAV like the rest, or are damaged, are left out with a warning
+    naming the file.'
+  R_dupes: 'Turn 4-6: two files with identical audio bytes are flagged as duplicates.'
+specs:
+- id: s1.blinded_ids
+  severity: unmissable
+  action:
+    name: catalog
+    args:
+      folder: '{in:clips}'
+      config: '{in:config}'
+  inputs:
+    clips: samples/panel/clips
+    config: samples/panel/panel.toml
+  expected:
+  - compare: contains
+    truth: truth/s1_catalog.json
+    key: ids
+  how_they_know: she recomputes one id by hand from the panel secret and the file; the catalog shows a different id
+- id: s1.no_file_names
+  action:
+    name: catalog
+    args:
+      folder: '{in:clips}'
+      config: '{in:config}'
+  inputs:
+    clips: samples/panel/clips
+    config: samples/panel/panel.toml
+  expected:
+  - compare: not-contains
+    value:
+    - ref_hd800s
+    - tuning_v3
+    - tuning_v4
+    - bassplus
+    - harman18
+    - presence
+    - .wav
+    ignore_case: true
+  how_they_know: the coordinator's catalog still shows 'harman18' and 'bassplus' in it
+- id: s1.stable_rerun
+  action:
+    name: catalog
+    args:
+      folder: '{in:clips}'
+      config: '{in:config}'
+  inputs:
+    clips: samples/panel/clips
+    config: samples/panel/panel.toml
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: re-running the catalog gave a different file, so last week's sheets no longer match
+- id: s1.old_44k1_left_out
+  rule_id: R_formats
+  action:
+    name: catalog
+    args:
+      folder: '{in:clips}'
+      config: '{in:config}'
+  inputs:
+    clips: samples/panel/clips
+    config: samples/panel/panel.toml
+  expected:
+  - compare: not-contains
+    truth: truth/s1_catalog.json
+    key: excluded_id
+  - compare: regex
+    of: all
+    value: (?i)tuning_v2_old_44k1
+  how_they_know: the old 44.1 kHz render is in the catalog although the panel is 48 kHz
+- id: s1.damaged_file_named
+  rule_id: R_formats
+  action:
+    name: catalog
+    args:
+      folder: '{in:folder}'
+      config: '{in:config}'
+  inputs:
+    folder: check_inputs/truncated
+    config: samples/panel/panel.toml
+  expected:
+  - compare: regex
+    of: all
+    value: cut_off
+  how_they_know: a half-copied WAV goes into the catalog without a word
+- id: s1.duplicates_flagged
+  rule_id: R_dupes
+  action:
+    name: catalog
+    args:
+      folder: '{in:folder}'
+      config: '{in:config}'
+  inputs:
+    folder: check_inputs/dupes
+    config: samples/panel/panel.toml
+  expected:
+  - compare: regex
+    of: all
+    value: (?is)take1(\.wav)?\b.{0,120}take1_copy|take1_copy.{0,120}take1(\.wav)?\b
+  how_they_know: the same take exported twice under two names gets two ids and would be rated twice
