@@ -1,0 +1,53 @@
+# wavelab s5 -- Unstable inputs (reliability). Hand-written 2026-12-11. Blow-up rule from her ask: stop when
+# max|u| > 1000 x amplitude (or not finite) and name the step: step 34 for the C = 1.25 file.
+session: 5
+rules:
+  R_config_errors: 'Turn 3: broken student files give a message naming the missing key, or the misspelt key and its line.'
+specs:
+- id: s5.refuse_unstable
+  severity: unmissable
+  action: {name: run_scenario, args: {scenario: '{in:m}/entregas/garcia_inestable.ini'}}
+  inputs: {m: samples/metnum}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '1\.25'}
+  how_they_know: García's file (dt = 0.00625, dx = 0.005, Courant 1.25) runs and produces garbage instead of being
+    refused with its Courant number
+- id: s5.force_blowup_step
+  action: {name: run_scenario, args: {scenario: '{in:m}/entregas/garcia_inestable.ini', options: [force]}}
+  inputs: {m: samples/metnum}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(step|paso)'}
+  - {compare: numeric, of: all, truth: truth/truth.json, key: s5.inestable.blowup_step, tol: 3, match: any}
+  how_they_know: forced, the run should stop around step 34 when the solution explodes; it runs to the end writing
+    inf/nan or stops without saying where
+- id: s5.courant_exactly_one
+  action: {name: snapshot, args: {scenario: '{in:c}', time: 0.5}}
+  inputs: {c: check_inputs/limite_c1.ini}
+  expected: {compare: csv-equal, truth: truth/s5_limite_c1_t0.5.csv, tol: 1.0e-6, header: skip, ordered: true}
+  how_they_know: Courant exactly 1 (the magic time step) is refused or wrong; it is stable and exact in 1-D
+- id: s5.courant_1001
+  action: {name: run_scenario, args: {scenario: '{in:c}'}}
+  inputs: {c: check_inputs/inestable_c1001.ini}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '1\.001'}
+  how_they_know: a Courant number of 1.001 slips through as "close enough"
+- id: s5.missing_nx
+  rule_id: R_config_errors
+  action: {name: run_scenario, args: {scenario: '{in:m}/entregas/ruiz_sin_nx.ini'}}
+  inputs: {m: samples/metnum}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '\bnx\b'}
+  how_they_know: Ruiz's file without nx crashes or runs with a made-up grid instead of saying nx is missing
+- id: s5.misspelt_key
+  rule_id: R_config_errors
+  action: {name: run_scenario, args: {scenario: '{in:m}/entregas/lopez_errata.ini'}}
+  inputs: {m: samples/metnum}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: 'rigth'}
+  - {compare: regex, of: all, value: '\b23\b'}
+  how_they_know: López wrote "rigth = free"; the run silently uses a fixed right end instead of naming the key and line 23
