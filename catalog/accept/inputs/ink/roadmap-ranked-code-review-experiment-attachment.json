@@ -1,8 +1,8 @@
 {
   "project": "ranked-code-review-experiment-attachment",
-  "about": "My role is code reviewer. I need to attach a reproducible check to a code-review line, amend the patch, and reattach it only when the target still matches.",
-  "persona": "Code reviewer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Node.js package with a TypeScript entry point and a node:test smoke check. Run shared logic against recorded and synthetic host events. Stage integration with the real host when it is available.",
+  "about": "I review a dozen git format-patch series a week for our routing service and keep writing \"this breaks when the stop list is empty, try X\", then cannot tell whether v3 fixed it. I want a TypeScript CLI that pins a small runnable check (a node script, its fixture and the expected output) to a line of a patch, keeps the pins in the repo, follows them when the author amends or rebases the series, refuses to guess when a line matches twice, re-runs them offline with a history per commit, shares a redacted bundle with the author and exports review evidence.",
+  "persona": "Senior engineer at a fictional logistics company reviewing patch series for the routing service; writes TypeScript on Node, lives in git (format-patch, am, rebase)",
+  "empty": "Empty project folder with Hamid's review/ folder (the reviewed repo as a git bundle and the v1 patch series) and review-checks/, plus an offline npm cache (npm-cache/) holding typescript and @types/node; jsdiff and tar-stream are added to the cache before s3 and s7. No network.",
   "marker": "package.json",
   "total": 10,
   "min_turns": 4,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Pin a check to a line",
-      "goals": "Pin a check to a line. Exercise the workflow with this concrete starting case: One patch and a named fixture.",
+      "theme": "Pin a check",
+      "goals": "Pin review-checks/empty-stops (a node script, its JSON fixture and the expected output, described by empty-stops.check.json) to line 36 of src/route.mjs as shown by patch 0003 of the v1 series; keep the pin under .pincheck/ in the reviewed repo; list the pins with the hunk each is attached to.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the pin points at line 36 of the patch file, not of src/route.mjs\n- turn 3 (add) — pin by the text of the line instead of its number\n- turn 4 (add) — refuse a line the patch does not show, saying why",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Save an offline replay",
-      "goals": "Save an offline replay. Exercise the workflow with this concrete starting case: A small expected-output case.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Pin a check to a line.",
+      "theme": "Offline replay",
+      "goals": "Run a pinned check against the checked-out code (node script with its fixture, compare stdout with the expected file) and save a manifest so the check replays later without him.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the crashing check is reported as passed because nothing was printed\n- turn 3 (add) — replay from the saved manifest only\n- turn 4 (Q) — run checks in a container; explanation only",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Reanchor after insertion",
-      "goals": "Reanchor after insertion. Exercise the workflow with this concrete starting case: Three lines inserted before target.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Save an offline replay.",
+      "theme": "Re-anchor after insertion",
+      "goals": "The author sent v2, which adds a strict-mode guard above the pinned line; move each pin to the same source text in the new version (the trimmed line plus two trimmed lines above and below must match exactly).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the pin stayed on line 36, which is now the guard\n- turn 3 (add) — per pin: stayed, moved (old and new line) or lost\n- turn 4 (Q) — whitespace-only changes; explanation only",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Handle duplicate matches",
-      "goals": "Handle duplicate matches. Exercise the workflow with this concrete starting case: Identical snippets in two functions.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Reanchor after insertion.",
+      "theme": "Duplicate matches",
+      "goals": "v2.1 copies the capacity loop into a cargo-bike variant, so a pinned line now matches in two functions; do not guess, mark the pin ambiguous and show both places.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the pin silently jumped to the bike copy\n- turn 3 (add) — an ambiguous pin is not run\n- turn 4 (Q) — let him choose one of the two places; explanation only",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare amended patches",
-      "goals": "Compare amended patches. Exercise the workflow with this concrete starting case: One changed assertion and one move.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle duplicate matches.",
+      "theme": "Amended series",
+      "goals": "v3 changes the service-time line, moves capacityLegs below planRoute and fixes the empty list; only the pin whose own text changed may go stale.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — all three pins went stale because the hunk headers changed\n- turn 3 (add) — run every pin against v3\n- turn 4 (Q) — re-pin a stale check by hand; explanation only",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Keep a check history",
-      "goals": "Keep a check history. Exercise the workflow with this concrete starting case: Two outcomes on different commits.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare amended patches.",
+      "theme": "History",
+      "goals": "Keep every run outcome with the series version and the commit it ran on, so he can see it failed on v1 and passed on v3.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — re-anchoring wiped the history\n- turn 3 (add) — the history as JSON\n- turn 4 (Q) — prune old runs; explanation only",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Redact a share package",
-      "goals": "Redact a share package. Exercise the workflow with this concrete starting case: Fixture with one private placeholder.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Keep a check history.",
+      "theme": "Share bundle with redaction",
+      "goals": "Package a pin for the author as a tar bundle; the staging-call fixture carries the staging API token, so redact it, keep the check reproducible, and say what was redacted.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the token is still in the fixture inside the tar\n- turn 3 (add) — say what was redacted, without the value\n- turn 4 (W?) — the redacted bundle no longer runs (empty token)",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Detect missing assets",
-      "goals": "Detect missing assets. Exercise the workflow with this concrete starting case: Archived patch with unavailable sample.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Redact a share package.",
+      "theme": "Missing fixtures",
+      "goals": "An archived review lost a fixture in the move; running its check must report the missing prerequisite, not crash or pass.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the run printed nothing and called it passed\n- turn 3 (add) — list missing files without running anything\n- turn 4 (O?) — ordinary checks now refuse to run",
       "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Batch review stale attachments",
-      "goals": "Batch review stale attachments. Exercise the workflow with this concrete starting case: Thirty fixtures across several revisions.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Detect missing assets.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Stale queue",
+      "goals": "Thirty pins (review-checks/pins30.csv) on v1; rescan against v3 quickly and queue only the pins whose anchor changed.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (C?) — all thirty are queued\n- turn 3 (add) — why each pin is queued\n- turn 4 (L) — the rescan re-applies the series once per pin",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export review evidence",
-      "goals": "Export review evidence. Exercise the workflow with this concrete starting case: One valid and one unverified check.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Batch review stale attachments.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Review evidence",
+      "goals": "Export the review evidence for the series (which version, each pin, verified or not and why); the export is identical when repeated; README for the team.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the stale pin is shown as verified from its v1 run\n- turn 3 (wrap) — README for the team\n- turn 4 (Q) — attach the evidence to the cover letter; explanation only",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

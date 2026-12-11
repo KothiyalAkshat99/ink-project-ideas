@@ -1,0 +1,125 @@
+# pincheck s2 -- Offline replay (add). Truth: truth/pincheck.json (values written into the specs).
+session: 2
+rules:
+  R_replay: 'Turn 3: replay a pin from its saved manifest alone, without naming the series again.'
+specs:
+- id: s2.fail_v1
+  severity: unmissable
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add empty-stops v1 0003 src/route.mjs 36 empty-stops
+      - run empty-stops v1
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: (?i)\bfail
+  how_they_know: the empty-stops check crashes the v1 code (TypeError) and is not reported as failed
+- id: s2.not_pass_v1
+  severity: unmissable
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add empty-stops v1 0003 src/route.mjs 36 empty-stops
+      - run empty-stops v1
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: (?si)\A(?!.*\bempty-stops\b[^\n]*\bpass).*\Z
+  how_they_know: the crashing check is reported as passing
+- id: s2.pass_v1
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add service-time v1 0002 src/eta.mjs 20 service-time
+      - run service-time v1
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: (?i)\bpass
+  how_they_know: the service-time check gives the expected 1513 on v1 and is not reported as passing
+- id: s2.why
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add empty-stops v1 0003 src/route.mjs 36 empty-stops
+      - run empty-stops v1
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: (?i)(TypeError|expected|actual|exit (code )?[1-9])
+  how_they_know: the failed run does not show what came out against what was expected
+- id: s2.replay
+  rule_id: R_replay
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add empty-stops v1 0003 src/route.mjs 36 empty-stops
+      - run empty-stops v1
+      - replay empty-stops
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: '(?si)==[^\n]*: replay ==.*\bfail'
+  how_they_know: replaying from the saved manifest does not reproduce the failure
+- id: s2.list_kept
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add empty-stops v1 0003 src/route.mjs 36 empty-stops
+      - list
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: (?m)^(?=.*\bempty-stops\b).*(?<![\d.])36(?![\d.])
+  how_they_know: pinning changed
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: npm test (tsc + node:test) fails

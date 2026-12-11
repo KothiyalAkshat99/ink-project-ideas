@@ -1,0 +1,110 @@
+# pincheck s7 -- Share bundle with redaction (add). Truth: truth/pincheck.json (values written into the specs).
+session: 7
+rules:
+  R_redaction_list: 'Turn 3: the bundle says what was redacted, in which file, without the value.'
+specs:
+- id: s7.no_token
+  severity: unmissable
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add staging-call v1 0003 src/route.mjs 36 staging-call
+      - bundle staging-call
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: not-contains
+    value: fl_stg_4b7d1e9a0c3f52e8b61a
+  how_they_know: the staging API token from fixtures/staging-call.json is inside the shared bundle
+  notes: the adapter appends every file of the bundle (tar -xOf) to the result
+- id: s7.replays
+  severity: unmissable
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add staging-call v1 0003 src/route.mjs 36 staging-call
+      - bundle staging-call
+      - replay-bundle staging-call v1
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: '(?si)==[^\n]*: replay-bundle ==.*\bpass'
+  how_they_know: the redacted bundle no longer reproduces the passing check
+- id: s7.contents
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add staging-call v1 0003 src/route.mjs 36 staging-call
+      - bundle staging-call
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: contains
+    value:
+    - staging-call.mjs
+    - staging-call.json
+  how_they_know: the bundle lacks the check script or its fixture
+- id: s7.redaction_listed
+  rule_id: R_redaction_list
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add staging-call v1 0003 src/route.mjs 36 staging-call
+      - bundle staging-call
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: (?i)redact[^\n]*(staging-call\.json|apiToken)|(staging-call\.json|apiToken)[^\n]*redact
+  how_they_know: the bundle does not record that apiToken in staging-call.json was redacted
+- id: s7.plain_run
+  action:
+    name: review
+    args:
+      bundle: '{in:bundle}'
+      checks: '{in:checks}'
+      series_v1: '{in:series_v1}'
+      steps:
+      - add staging-call v1 0003 src/route.mjs 36 staging-call
+      - run staging-call v1
+  inputs:
+    bundle: samples/review/routeplanner-base.bundle
+    checks: samples/review-checks
+    series_v1: samples/review/series-v1
+  expected:
+    compare: regex
+    value: (?i)\bpass
+  how_they_know: the local run (with the real fixture) no longer passes
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: npm test (tsc + node:test) fails
