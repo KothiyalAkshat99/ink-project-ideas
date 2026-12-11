@@ -300,7 +300,7 @@ twice; (R_readme) README; R12 plan still valid.
   optimum.
 - Every rule is defined in the turn-1 asks exactly as `plancheck.py` measures it; tools that use other definitions
   (e.g. CoG with the pallet's own weight) are steered by the persona.
-- The 100 mm CoG target is checked against last week's plan (no more pallets over 100 mm than its 5), not as a hard limit: the reference
+- The 100 mm CoG target is checked against a simple balanced plan of the same route (no more than its 5 pallets over 100 mm), not as a hard limit: the reference
   packer cannot prove every pallet can be balanced.
 - Avalonia headless rendering needs SkiaSharp's native library and fontconfig; jade is assumed to have
   `libfontconfig1` (verify).
