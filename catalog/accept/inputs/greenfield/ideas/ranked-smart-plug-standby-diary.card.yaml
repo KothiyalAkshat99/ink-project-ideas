@@ -1,0 +1,87 @@
+# One-page card for idlewatt (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-smart-plug-standby-diary.md.
+# Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-smart-plug-standby-diary-i1
+idea: ranked-smart-plug-standby-diary
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: idlewatt-i1
+ses_prefix: gfiw
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'idlewatt: a Go CLI (vendored cobra; yaml.v3 from s5) that reads Shelly loan-kit CSV, Yokogawa WT310E bench
+  files and Tasmota mosquitto captures into one UTC timeline, splits modes, applies the agency''s bench stability
+  method, corrects plugs from paired step runs, bounds Wi-Fi gaps, attributes logs to household units, compares
+  firmware before/after, runs a 180 plug-week survey fast and writes the council report. No web output.'
+stack:
+  language: Go 1.27, modules vendored, CGO_ENABLED=0, go test
+  deps_by_session:
+    s1: [github.com/spf13/cobra]
+    s5: [gopkg.in/yaml.v3]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a measurement technician
+    at a regional energy agency running a household standby survey, writes Go for the bench logger'
+roadmap:
+- {n: 1, theme: One timeline in UTC, kind: add, fixtures: [standby/house14/stb_house14_shelly.csv, standby/bench/wt310e_bench_0611.csv],
+   turn1_intent: Read the kit week and the June bench file into one UTC timeline with a per-file summary.,
+   hidden_checks: 10,076 readings and 1830 Wh; local IST shifted to UTC; 9.91E+37 lines dropped; empty and duplicate lines reported.}
+- {n: 2, theme: Modes, kind: add, fixtures: [standby/house14/stb_house14_shelly.csv, standby/house09/tv_house09_wk10_shelly.csv],
+   turn1_intent: On/standby/off intervals with her thresholds and a 3-minute minimum.,
+   hidden_checks: STB on 26.45 h / standby 141.54 h with EPG wake-ups kept as standby; TV hours per mode; 10-minute dwell unchanged.}
+- {n: 3, theme: Bench stability, kind: add, fixtures: [standby/bench/wt310e_tv_0612.csv, standby/bench/wt310e_stb_0612.csv, standby/bench/wt310e_soundbar_0615.csv, standby/bench/wt310e_router_0615.csv, standby/method/standby_method.md],
+   turn1_intent: The agency's stability method on the four bench files.,
+   hidden_checks: TV 0.452 W stable; STB 8.561 W stable only with the first-third discard; soundbar unstable; too-short refused.}
+- {n: 4, theme: Plug corrections, kind: add, fixtures: [standby/bench/paired/, standby/legacy/survey2025_results.csv],
+   turn1_intent: Least-squares plug corrections from paired step runs; raw and corrected side by side; last year's sheet.,
+   hidden_checks: gain 0.987 / offset -0.855 W / floor 1.0 W; 9.585 -> 8.603 W; zero readings flagged below floor.}
+- {n: 5, theme: Gaps and the protocol file, kind: reliability, fixtures: [standby/house21/stb_house21_wk11_shelly.csv, standby/protocol.yaml],
+   turn1_intent: Gaps as energy ranges with coverage; counter where it did not reset; protocol.yaml.,
+   hidden_checks: 3 gaps, 96.16 % coverage; reboot gap 12.4-23.3 Wh; counter gaps 24.92 and 33.23 Wh.}
+- {n: 6, theme: Tasmota plugs, kind: support, fixtures: [standby/house30/tasmota_capture_wk13.txt],
+   turn1_intent: Read the mosquitto capture of three Tasmota plugs with local time across the clock change.,
+   hidden_checks: energy from Total 695/900/573 Wh not integer Power; reading counts; UTC across 29 March.}
+- {n: 7, theme: Units from the household sheet, kind: add, fixtures: [standby/households_2026.csv, standby/plugs/8cbfea9c1d54_wk12.csv, standby/plugs/34987a6b11f0_wk11.csv],
+   turn1_intent: Units are household + appliance from the dated sheet, not file or plug.,
+   hidden_checks: moved plug gives two units; three router units of one model; per-unit energy and mean.}
+- {n: 8, theme: Firmware before and after, kind: add, fixtures: [standby/house09/tv_house09_wk10_shelly.csv, standby/house09/tv_house09_wk11_shelly.csv, standby/house09/tv_house09_wk12_shelly.csv],
+   turn1_intent: Before/after quick-start standby with the agency's real-change rule.,
+   hidden_checks: 11.51 -> 9.80 W corrected, real; 3.85 -> 1.83 h/day; low standby below floor.}
+- {n: 9, theme: The whole survey, kind: optimise, fixtures: [standby/survey/index.csv, standby/survey/],
+   turn1_intent: All 180 plug-weeks in seconds with reconciling class totals.,
+   hidden_checks: class totals within 0.5 %; missing and stray files named; under 20 s; same bytes twice.}
+- {n: 10, theme: Council report, kind: remove, fixtures: [standby/households_2026.csv, standby/],
+   turn1_intent: Council table with corrected means and kWh/yr, assumptions, drop import-sheet, README.,
+   hidden_checks: HH14 86.7 kWh/yr; three router rows; import-sheet removed message; README.}
+assets:
+  manifest: assets/ranked-smart-plug-standby-diary/ASSETS.md
+  file_manifest: assets/ranked-smart-plug-standby-diary/MANIFEST.json
+  samples: assets/ranked-smart-plug-standby-diary/samples/
+  check_inputs: assets/ranked-smart-plug-standby-diary/check_inputs/
+  generators: assets/ranked-smart-plug-standby-diary/gen/
+  truth: assets/ranked-smart-plug-standby-diary/truth/
+checks:
+  dir: checks/ranked-smart-plug-standby-diary/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.27 (GOTOOLCHAIN=local), modules vendored with go mod vendor, CGO_ENABLED=0
+  system_libs: none
+  system_packages: []
+  qa_tools: none beyond coreutils
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 14, s9-s10: 142}
+  build_dirs_mb: {vendor: 3, gocache: 150}
+  difficulty: 3
+  asset_tier: generated
+  deps_by_session:
+    s1:
+    - github.com/spf13/cobra v1.8.1
+    - github.com/spf13/pflag v1.0.5
+    - github.com/inconshreveable/mousetrap v1.1.0
+    s5:
+    - gopkg.in/yaml.v3 v3.0.1
