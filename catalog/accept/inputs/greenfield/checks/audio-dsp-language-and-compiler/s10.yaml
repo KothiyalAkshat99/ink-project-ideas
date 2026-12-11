@@ -1,0 +1,132 @@
+# audio-dsp-language-and-compiler s10 -- Patch library evolution (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 10
+rules:
+  R_param_rename: a preset saved with an old parameter name loads with the value mapped and a note
+  R_package: a patch can be packaged with its modules and rendered from the package alone
+specs:
+- id: s10.library_render
+  severity: unmissable
+  action:
+    name: package_render
+    args:
+      patch: '{in:p}'
+      library: '{in:lib}'
+      preset: ''
+      from_package: false
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        from: 4800
+  inputs:
+    p: samples/patches/s10/warm_lead.dsp
+    lib: samples/library
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s10.json
+    key: default_rms
+    rel_tol: 0.02
+    match: first
+  how_they_know: warm_lead with onepole 1.1 at its default 800 Hz cutoff has the level her reference gives
+- id: s10.old_preset_mapped
+  severity: major
+  action:
+    name: package_render
+    args:
+      patch: '{in:p}'
+      library: '{in:lib}'
+      preset: '{in:pre}'
+      from_package: false
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        from: 4800
+  rule_id: R_param_rename
+  inputs:
+    p: samples/patches/s10/warm_lead.dsp
+    lib: samples/library
+    wavstat: samples/tools/wavstat.py
+    pre: samples/patches/s10/warm_lead_old.preset
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s10.json
+    key: preset_rms
+    rel_tol: 0.02
+    match: first
+  how_they_know: her old preset says cutoff_hz = 1200; with 1.1 that is cutoff, so the brighter level must come out
+- id: s10.mapping_reported
+  severity: minor
+  action:
+    name: package_render
+    args:
+      patch: '{in:p}'
+      library: '{in:lib}'
+      preset: '{in:pre}'
+      from_package: false
+      wavstat: '{in:wavstat}'
+      measure: {}
+  rule_id: R_param_rename
+  inputs:
+    p: samples/patches/s10/warm_lead.dsp
+    lib: samples/library
+    wavstat: samples/tools/wavstat.py
+    pre: samples/patches/s10/warm_lead_old.preset
+  expected:
+  - compare: regex
+    of: all
+    value: cutoff_hz
+  how_they_know: loading the old preset must say that cutoff_hz was mapped to cutoff
+- id: s10.package_renders
+  severity: major
+  action:
+    name: package_render
+    args:
+      patch: '{in:p}'
+      library: '{in:lib}'
+      preset: ''
+      from_package: true
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        from: 4800
+  rule_id: R_package
+  inputs:
+    p: samples/patches/s10/warm_lead.dsp
+    lib: samples/library
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s10.json
+    key: default_rms
+    rel_tol: 0.02
+    match: first
+  how_they_know: the packaged patch renders the same on a clean folder without her library
+- id: s10.old_patch_same
+  severity: minor
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: ''
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+  inputs:
+    patch: samples/patches/s1/sine440.dsp
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s1.json
+    key: sine440.rms
+    rel_tol: 0.01
+    match: first
+  how_they_know: her first patch still sounds the same after all the changes

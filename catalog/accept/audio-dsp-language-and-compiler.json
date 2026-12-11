@@ -4,22 +4,36 @@
   "title": "Audio DSP language and compiler",
   "collection": "long-horizon",
   "source": "https://github.com/ParichayMago/ink-project-ideas/blob/main/large-projects/systems.md#33-audio-dsp-language-and-compiler",
-  "about": "I work as a DSP engineer and need this tool for my local workflow. An instrument developer writes signal-processing programs and hears changes while notes are playing. Sample-rate semantics, stateful feedback, code generation, real-time allocation, and hot reload constrain the language.",
-  "persona": "Dsp engineer who tests changes on a small, repeatable example before asking for more.",
+  "about": "patchc: an interpreter and compiler for her own signal-processing patch notation, with offline render to WAV, sample-accurate events, hot reload in a live desktop window (headless mode for checks), spectral blocks, voices, diagnostics, a host library and a versioned patch library. Sample-rate semantics, stateful feedback, code generation, real-time allocation and hot reload constrain the language.",
+  "persona": "DSP engineer who writes instrument patches in her own notation and tests every change on a small, repeatable example with her own measuring script",
   "stack": {
     "language": "C++",
     "marker": "CMakeLists.txt",
     "build": "cmake -S . -B build && cmake --build build",
     "test": "ctest --test-dir build --output-on-failure",
-    "starter": "Start with a CMake C++ executable and a CTest smoke test that prints the project name and a local smoke check."
+    "starter": "Start with a CMake C++ executable and a CTest smoke test that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "CLI11",
+        "doctest",
+        "nlohmann/json"
+      ],
+      "3": [
+        "system C++ compiler at runtime"
+      ],
+      "5": [
+        "SDL2 (system)",
+        "Dear ImGui"
+      ]
+    }
   },
   "milestones": [
     {
       "theme": "Language and evaluator",
       "kind": "add",
-      "intent": "Let me describe a little oscillator and hear what the program means.",
-      "fixtures": "Evaluate a known sinusoid and a one-sample delay.",
-      "check": "Compare frequency and the first output samples against a small numerical reference. Final exercise: Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — output amplitude halves, finite input renders silence, and output matches the original sample values.",
+      "intent": "Run her patch notation (patches/NOTATION.md): parse, evaluate sample by sample, render to a 32-bit float WAV with or without an input; she measures every render with her tools/wavstat.py.",
+      "fixtures": "patches/NOTATION.md, patches/s1/sine440.dsp, delay1.dsp, gain_half.dsp, echo.dsp; audio/impulse_48k.wav, impulse_48k_1s.wav, tone_1k_48k.wav, silence_48k.wav; tools/wavstat.py.",
+      "check": "sine440 first samples within 1e-4, 440 Hz, RMS 0.3536; z1 puts an impulse at sample 1; gain 0.5 peaks a 0.8 tone at 0.4; echo taps 0.5 at 4800 and 0.25 at 9600; silence stays silent; parse errors name the line.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -81,9 +95,9 @@
     {
       "theme": "Signal graphs and modules",
       "kind": "add",
-      "intent": "Let me reuse a small filter inside a larger instrument.",
-      "fixtures": "Instantiate two copies with independent state and feed an impulse to one.",
-      "check": "Inspect both output buffers and verify only the excited copy responds. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — only its output rings, later input excites the other instance, and the other retains its pending tail.",
+      "intent": "Reuse a small filter inside a larger instrument: modules with their own memory, stereo in and out.",
+      "fixtures": "patches/s2/two_onepoles.dsp, audio/impulse_l0_r2400_stereo.wav.",
+      "check": "Left decays 0.1, 0.09, 0.081; right stays exactly silent until its impulse at 2400 and then answers 0.1, 0.09; the left tail is undisturbed.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -145,9 +159,9 @@
     {
       "theme": "Compiler backend",
       "kind": "add",
-      "intent": "Make a larger patch run efficiently while keeping the sound I designed.",
-      "fixtures": "Compile the same stateful filter and compare output with the interpreter on impulses, silence, and several block sizes.",
-      "check": "Compile the same stateful filter and compare output with the interpreter on impulses, silence, and several block sizes. Final exercise: Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — samples agree within stated precision, output length and event order stay fixed, and evaluated and compiled results still agree.",
+      "intent": "Compile patches to native code (generated C++ built with the system compiler) that gives the same samples as the evaluator at any block size, and much faster.",
+      "fixtures": "patches/s3/biquad_lp.dsp, patches/s3/bank64.dsp, audio/noise_10s_48k.wav, audio/impulse_48k.wav.",
+      "check": "Biquad impulse response equals the reference within 1e-6 in both engines; filtered-noise RMS identical with blocks of 1, 64 and 1000; bank64 renders 10 s of noise compiled within a minute.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -209,9 +223,9 @@
     {
       "theme": "Control events",
       "kind": "add",
-      "intent": "I want notes and automation to arrive at the sample where I put them.",
-      "fixtures": "Schedule a note and gain event inside the same audio block.",
-      "check": "Compare the intended event offsets with the first changed samples in the rendered block. Final exercise: Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — each starts at its own sample, the declared tie order determines the result, and output samples stay equivalent.",
+      "intent": "Make notes and parameter changes land on the sample she wrote, also inside one block and in the compiled engine.",
+      "fixtures": "patches/s4/synth.dsp, events/s4/block_events.txt, events/s4/same_sample.txt.",
+      "check": "Onset at 37 or 38; gain steps exactly at 100 and 130 (samples 98-102 and 128-132 within 1e-4) in both engines with 256-sample blocks; two events at one sample apply in file order (0.75 wins).",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -273,9 +287,9 @@
     {
       "theme": "Live replacement",
       "kind": "add",
-      "intent": "I want to edit a filter during a sustained note.",
-      "fixtures": "Hot-reload a compatible change while recording output.",
-      "check": "Inspect continuity, then introduce a compile error and verify the previous patch keeps running. Final exercise: Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — the tail continues under the stated migration rule, the migration decision is reported, and the host remains able to produce valid audio.",
+      "intent": "Edit a filter during a sustained note: hot reload in a live desktop window that keeps filter memory by name and keeps playing when an edit fails; a headless mode records the audio, exports the state JSON and writes a scope screenshot.",
+      "fixtures": "patches/s5/lp_v1.dsp, lp_v2.dsp, lp_v3_broken.dsp, events/s5/hold_note.txt.",
+      "check": "No sample step above 0.05 around the reload at 24000; after the broken v3 at 36000 the v2 level continues within 2 %; the state JSON lists v1, v2 and the v3 error with its line; the screenshot is a PNG of at least 640x360.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -337,9 +351,9 @@
     {
       "theme": "Spectral processing",
       "kind": "add",
-      "intent": "Let me describe a frequency-domain effect in my patch language.",
-      "fixtures": "Pass a tone through an identity spectral patch.",
-      "check": "The reconstructed tone retains frequency and level. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — its strongest bin matches the tone, energy spreads across neighboring bins, and the measured sidelobes change with the window.",
+      "intent": "Describe frequency-domain effects in her notation (STFT with overlap-add) and print the strongest bins of a file.",
+      "fixtures": "patches/s6/identity_spectral.dsp, audio/tone_1500_48k.wav, audio/tone_1523_48k.wav.",
+      "check": "The identity block returns 1500 Hz at RMS 0.3536 within 1 %; the spectrum of 1500 Hz peaks in bin 32; the 1523 Hz tone shows bins 32 and 33.",
       "followups": [
         {
           "when": "The reconstructed tone retains frequency and level",
@@ -401,9 +415,9 @@
     {
       "theme": "Polyphonic voice allocation",
       "kind": "add",
-      "intent": "Let me play chords through a patch written for one note.",
-      "fixtures": "Trigger three distinct notes.",
-      "check": "Three independent pitch states sound. Final exercise: Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — both note IDs are active, the freed voice serves the third note, and the newer note keeps sounding.",
+      "intent": "Play chords through a patch written for one note: voices, note ids, release and stealing.",
+      "fixtures": "patches/s7/voice.dsp, events/s7/three_notes.txt, events/s7/steal.txt.",
+      "check": "220 and 330 Hz each at 0.3 in the first chord; after note 1 is released, 440 takes its voice while 330 keeps sounding and 220 is gone; with all voices busy the oldest note is stolen.",
       "followups": [
         {
           "when": "Three independent pitch states sound",
@@ -465,9 +479,9 @@
     {
       "theme": "Patch diagnostics",
       "kind": "add",
-      "intent": "Help me understand a patch that suddenly starts producing unusable output.",
-      "fixtures": "Feed a known bad parameter.",
-      "check": "The first invalid numeric node and time are reported. Final exercise: Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — the affected node and channel are named, the neighboring channel remains healthy, and the same block renders without the diagnostic.",
+      "intent": "Report the first unusable value of a patch: node, channel and sample; keep the healthy channel; optionally guard non-finite values.",
+      "fixtures": "patches/s8/bad_log.dsp, events/s8/bad_depth.txt.",
+      "check": "The report names node shape, the second channel and sample 12000; channel 0 keeps RMS 0.212 with no non-finite values; guard mode still names the node; the report is the same twice.",
       "followups": [
         {
           "when": "The first invalid numeric node and time are reported",
@@ -529,9 +543,9 @@
     {
       "theme": "Native host integration",
       "kind": "add",
-      "intent": "Help a musician use a compiled patch from a desktop audio host.",
-      "fixtures": "Load a minimal patch in a test host.",
-      "check": "Audio passes with declared channels and rate. Final exercise: Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — exactly those frames are written, no stale tail samples leak from unused storage, and the reported patch rate matches the host.",
+      "intent": "Build a compiled patch into a shared library with a small C ABI and stream a WAV through it with a test host in blocks.",
+      "fixtures": "patches/s9/stereo_gain.dsp, audio/stereo_44k1_1000.wav.",
+      "check": "1000 frames in, 1000 out at 44.1 kHz in stereo; peaks halved and quartered; the last frame after a 232-frame block is exact (no stale tail); the host prints channels and rate.",
       "followups": [
         {
           "when": "Audio passes with declared channels and rate",
@@ -593,9 +607,9 @@
     {
       "theme": "Patch library evolution",
       "kind": "add",
-      "intent": "Help me distribute patches and revise them without breaking older music.",
-      "fixtures": "Package a patch with a module dependency.",
-      "check": "A clean installation renders its reference tone. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — its mapped value is visible, the documented default applies, and reopening preserves the mapped value.",
+      "intent": "Keep a versioned patch library: modules used by version, presets saved with old parameter names still load, patches packaged with their modules render on a clean folder.",
+      "fixtures": "patches/s10/warm_lead.dsp, patches/s10/warm_lead_old.preset, library/filters/onepole/1.0/onepole.dsp, library/filters/onepole/1.1/onepole.dsp.",
+      "check": "warm_lead renders at the reference level with onepole 1.1; the old preset maps cutoff_hz 1200 to cutoff and says so; the package renders the same alone; the s1 sine still has RMS 0.3536.",
       "followups": [
         {
           "when": "A clean installation renders its reference tone",

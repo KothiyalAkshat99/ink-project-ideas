@@ -1,0 +1,211 @@
+# audio-dsp-language-and-compiler s3 -- Compiler backend (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 3
+rules:
+  R_block_independent: the block size never changes a sample
+specs:
+- id: s3.biquad_impulse_compiled
+  severity: unmissable
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: compiled
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first
+        first: 3
+  inputs:
+    patch: samples/patches/s3/biquad_lp.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: biquad_impulse_first.0
+    tol: 1.0e-06
+    match: first
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: biquad_impulse_first.2
+    tol: 1.0e-06
+    match: last
+  how_they_know: her filter sheet lists the first impulse-response values; the compiled engine must give them
+- id: s3.biquad_impulse_evaluator
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: evaluator
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first
+        first: 3
+  inputs:
+    patch: samples/patches/s3/biquad_lp.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: biquad_impulse_first.0
+    tol: 1.0e-06
+    match: first
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: biquad_impulse_first.2
+    tol: 1.0e-06
+    match: last
+  how_they_know: and the evaluator the same values
+- id: s3.noise_rms_compiled
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: compiled
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        to: 48000
+  inputs:
+    patch: samples/patches/s3/biquad_lp.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/noise_10s_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: biquad_noise_1s_rms
+    rel_tol: 0.0001
+    match: first
+  how_they_know: the filtered noise's first second has the RMS her reference gives
+- id: s3.block_1_same
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: compiled
+      block: '1'
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        to: 48000
+  rule_id: R_block_independent
+  inputs:
+    patch: samples/patches/s3/biquad_lp.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/noise_10s_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: biquad_noise_1s_rms
+    rel_tol: 1.0e-05
+    match: first
+  how_they_know: rendering one sample per block must give exactly the same filtered noise
+- id: s3.block_64_same
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: compiled
+      block: '64'
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        to: 48000
+  rule_id: R_block_independent
+  inputs:
+    patch: samples/patches/s3/biquad_lp.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/noise_10s_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: biquad_noise_1s_rms
+    rel_tol: 1.0e-05
+    match: first
+  how_they_know: with 64-sample blocks the filter memory must carry across every block boundary
+- id: s3.block_sizes_agree
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: compiled
+      block: '1000'
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        to: 48000
+  rule_id: R_block_independent
+  inputs:
+    patch: samples/patches/s3/biquad_lp.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/noise_10s_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: biquad_noise_1s_rms
+    rel_tol: 1.0e-05
+    match: first
+  how_they_know: with 1000-sample blocks the filtered noise must be exactly the same as with any other block size
+- id: s3.bank64_fast
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: compiled
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: frames
+  inputs:
+    patch: samples/patches/s3/bank64.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/noise_10s_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 480000
+    tol: 0
+    match: first
+  - compare: timing
+    max_seconds: 60
+  how_they_know: the 64-section bank on her 10 s noise file must render in well under a minute compiled
+  timeout: 300

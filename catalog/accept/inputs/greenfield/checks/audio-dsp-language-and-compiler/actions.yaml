@@ -1,0 +1,69 @@
+# Abstract user actions for audio-dsp-language-and-compiler (patchc). Hand-written 2026-12-11 (enrichment batch 3).
+# Renders are measured with HER script tools/wavstat.py (passed as the `wavstat` input); the adapter runs
+# `python3 <wavstat> <rendered.wav> [--from N] [--to N] [--first K] [--goertzel F,...] --only KEY` and returns its output.
+actions:
+  render_measure:
+    does: renders one of her patches to a WAV file (optionally with an input file, an event list, a length, an engine
+      and a block size) and measures the rendered file with her wavstat script
+    args:
+      patch: absolute path of the patch file
+      input: optional absolute path of the input WAV, or empty
+      events: optional absolute path of the event list, or empty
+      seconds: optional render length in seconds when there is no input (default 1), or empty
+      engine: optional evaluator, compiled, or empty for the default
+      block: optional block size, or empty
+      wavstat: absolute path of her measuring script
+      measure: mapping with key (the wavstat key to print, e.g. ch0.rms) and optional from, to, first, goertzel
+    result: the output of her wavstat script with --only <key> on the rendered WAV (just the value); if the render
+      failed, the render's own output and error lines
+  render_messages:
+    does: renders a patch the way she would and reads what the program printed (errors, warnings, reports), without
+      measuring
+    args:
+      patch: absolute path of the patch file
+      input: optional absolute path of the input WAV, or empty
+      events: optional absolute path of the event list, or empty
+      options: optional list of extra options in plain words (e.g. "compiled engine", "guard non-finite values")
+    result: everything the render printed, stdout and stderr, in order
+  live_session:
+    does: runs the live window session headless on a patch with an event list, replacing the patch at given samples,
+      for a number of frames, then reads the recording (via wavstat), the JSON state export, or the screenshot
+    args:
+      patch: absolute path of the starting patch
+      events: absolute path of the event list
+      reloads: list of {at, patch} with the sample position and absolute path of the replacement patch
+      frames: number of frames to run
+      part: wav, state, or screenshot
+      wavstat: absolute path of her measuring script (for part wav)
+      measure: for part wav, mapping with key and optional from, to, first, goertzel as in render_measure
+    result: for wav the wavstat value; for state the JSON state file text; for screenshot the output of `file` on the
+      PNG it wrote (e.g. "PNG image data, 1280 x 720")
+  spectrum:
+    does: asks the program for the spectrum of a WAV file with a frame size and window she names
+    args:
+      wav: absolute path of the WAV file
+      size: frame size
+      window: hann or rect
+    result: the spectrum listing exactly as printed (strongest bins with their numbers and levels)
+  host_render:
+    does: builds a patch into a shared library with the program's build command and streams a WAV through it with the
+      test host at a block size, then measures the host's output with her wavstat script
+    args:
+      patch: absolute path of the patch
+      input: absolute path of the input WAV
+      block: block size the host uses
+      wavstat: absolute path of her measuring script
+      measure: mapping with key and optional from, to, first as in render_measure, or empty to get the host's own
+        printed lines instead
+    result: the wavstat value, or the host's printed lines when no measure is given
+  package_render:
+    does: renders a patch that uses her library folder, optionally with a preset file, or first packages it into a new
+      folder and renders from the package alone, then measures with wavstat
+    args:
+      patch: absolute path of the patch
+      library: absolute path of her library folder
+      preset: optional absolute path of a preset file, or empty
+      from_package: true to package first and render from the package folder only
+      wavstat: absolute path of her measuring script
+      measure: mapping with key and optional from, to as in render_measure, or empty for the printed messages
+    result: the wavstat value, or everything printed when no measure is given
