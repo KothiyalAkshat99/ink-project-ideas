@@ -3,7 +3,7 @@
 Outlook .eml folders) from one message model, plus truth.
 
 Usage: python3 -I gen/mailgen.py --seed 3502 --out samples --truth truth
-       python3 -I gen/mailgen.py --bulk OUTDIR --messages 250000     (s8 scale archive, ~1.5 GB, not stored)
+       python3 -I gen/mailgen.py --bulk OUTDIR --messages 75000      (s8 scale archive, 3 files, ~241 MB, not stored)
 
 Stdlib only. Every person, address and text is invented; all domains are example.org/.com/.net or *.example.org.
 """
@@ -359,7 +359,7 @@ def main():
     ap.add_argument("--truth", default="truth")
     ap.add_argument("--threads", type=int, default=2400)
     ap.add_argument("--bulk", default=None)
-    ap.add_argument("--messages", type=int, default=250000)
+    ap.add_argument("--messages", type=int, default=75000)
     ap.add_argument("--bulk-tag", default=None, help="s8: a second, disjoint bulk batch (own seed, own ids/file names), e.g. --bulk-tag nieuw --messages 1000")
     ap.add_argument("--no-enrich", action="store_true", help="skip the 2026-12-07 enrichment outputs")
     a = ap.parse_args()
@@ -1450,7 +1450,7 @@ def enrich(a, L):
     E["s8"] = {"stichting": {"count": len(st), "date_order_cids": st, "rows_101_150": st[100:150],
                              "note": "s5 subset; order = model UTC date then cid (builder's stable tie-break may differ only on equal dates)"},
                "prefix_huurtoe*": {"count": len(pre), "hits": pre},
-               "bulk_commands": {"400k": "python3 -I gen/mailgen.py --bulk OUT --messages 400000",
+               "bulk_commands": {"75k": "python3 -I gen/mailgen.py --bulk OUT --messages 75000",
                                  "1000_new": "python3 -I gen/mailgen.py --bulk OUT --bulk-tag nieuw --messages 1000"}}
 
     # ================================================================== S9

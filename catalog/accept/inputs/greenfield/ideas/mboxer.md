@@ -49,7 +49,7 @@ to find that out and put it in the build instructions and tests); s10's terminal
 
 **Size:** `vendor/` ≈ 11 MB in s1, ≈ 22 MB from s2 (x/text ≈ 10 MB, mattn ≈ 11 MB incl. the SQLite amalgamation,
 cobra < 1 MB), gitignored; build cache ≈ 150 MB, gitignored. Tracked repo < 10 MB: the persona's `mail_archive/` (≈ 18
-MB of synthetic mail) sits next to the project, gitignored; the s8 bulk mailbox set (≈ 1.3 GB, 400k messages) is made
+MB of synthetic mail) sits next to the project, gitignored; the s8 bulk mailbox set (≈ 241 MB, 75k messages) is made
 by the generator outside git. The archive folder the tool writes in tests lives under a gitignored `work/`.
 
 ## Feasibility
@@ -62,7 +62,7 @@ by the generator outside git. The archive folder the tool writes in tests lives 
 | Run offline | PASS | local files only; no server, no browser: the s10 person view is a terminal viewer |
 | Assets obtainable | PASS | all mail generated from one message model (invented staff/clients/partners on example.org/.com/.net, TEST-NET IPs): Thunderbird mboxo/mboxrd/CRLF, Maildir, Apple .mbox packages, a truncated mbox, an Outlook EML export with no-ID mail, a 400-copy newsletter, colliding ids, policy/hold/request letters; no real mail |
 | Testable objectively | PASS | truth per canonical message (decoded fields, body sha, every copy), dedupe counts, 15 query hit sets, threads, SAR set incl. Bcc-only, retention and hold sets; a From_ split and a subject decode of the stored files agree with truth |
-| Size | FIX | the s8 "10 GB / 1.2M messages" set was not realistic to generate and import in a session; now ≈ 1.3 GB / 400k messages from the generator (outside git), still far beyond an in-memory index per search |
+| Size | FIX | the s8 "10 GB / 1.2M messages" set was not realistic to generate and import in a session; now ≈ 241 MB / 75k messages from the generator (outside git; cut from 400k on 2026-12-11 to fit the 300 MB per-session staging cap), still too big to re-parse per search within 1 s and 300 MB |
 | Growth | FIX | s10 dropped the "main.go is a monster, split it" refactor and the Windows `.exe`; now simplify + terminal person viewer + a read-only second-user support turn |
 | Vendored weight | FIX | modernc.org/sqlite (≈ 230 MB vendored) replaced by mattn/go-sqlite3 (≈ 11 MB, cgo, bundled amalgamation): SQLite + FTS5 are central here, so a smaller SQLite rather than no SQLite |
 
@@ -70,7 +70,7 @@ by the generator outside git. The archive folder the tool writes in tests lives 
 - Stack/Growth/Size: modernc → mattn/go-sqlite3 (bundled). FTS5 needs `-tags sqlite_fts5`; s8 makes that a real
   finding (B? turn "no such module: fts5", hidden check that the build instructions carry the tag). Persona is Linux
   only; the cross-compile check and the `.exe` turn are gone.
-- s8 scale: 10 GB / 1.2M → ≈ 1.3 GB / 400k messages; timings adjusted (index build < 10 min, queries < 2 s).
+- s8 scale: 10 GB / 1.2M → ≈ 1.3 GB / 400k → (2026-12-11 staging cap) ≈ 241 MB / 75k messages; timings adjusted (index build < 5 min, queries < 1 s, RSS < 300 MB).
 - s10 reshaped: no `main.go` split; T5 is now a support turn (Fleur's read-only account vs SQLite WAL files).
 - 2026-12-11 (green-field fork, enrichment): no web anywhere. The s10 local person page (`mboxer serve`, net/http +
   html/template, httptest checks) became a terminal person viewer (`mboxer view`, line-based on stdin, plus `mboxer
@@ -88,7 +88,7 @@ by the generator outside git. The archive folder the tool writes in tests lives 
 policy, legal-hold list, the subject-access letter).
 **Local set:** `catalog/accept/inputs/greenfield/assets/mboxer/` (internal only): `samples/mail_archive/` (2,957 files,
 ≈ 10 MB) and `samples/extra/` (stretch and scratch-archive mbox files), truth ≈ 7.9 MB, all committed; `samples/bulk/`
-and `samples/bulk_nieuw/` (s8, ≈ 1.2 GB) are generated, listed in the manifest with sha256, never committed.
+and `samples/bulk_nieuw/` (s8, ≈ 245 MB) are generated, listed in the manifest with sha256, never committed.
 **Placement:** `samples/mail_archive/` → `mail_archive/` next to the project, whole, before s1; `samples/extra/s1_stretch/`
 before s1, `samples/extra/receptie_laptop/` before s3, `samples/extra/s10/` before s10 → `extra/…`; `samples/bulk*/` →
 `bulk*/` before s8. Earlier folders stay.
@@ -102,8 +102,8 @@ before s1, `samples/extra/receptie_laptop/` before s3, `samples/extra/s10/` befo
 | Outlook EML export (CRLF, ≈ 30 % no Message-ID, `<1@localhost>` collisions, winmail.dat) + 400-copy newsletter | generated | 6 MB | s4 (X1) |
 | policy, legal-hold list, subject-access letter | generated | 2 KB | s5, s7, s9 (X3) |
 
-**Generated, not committed:** `--seed 3502 --bulk samples/bulk --messages 400000` writes 16 mbox files of 25k
-messages (≈ 1.2 GB, ≈ 2 min) for s8; `--bulk-tag nieuw --messages 1000` the 1,000 new ones; one of the 16 files also
+**Generated, not committed:** `--seed 3502 --bulk samples/bulk --messages 75000` writes 3 mbox files of 25k
+messages (≈ 241 MB, ≈ 15 s) for s8; `--bulk-tag nieuw --messages 1000` the 1,000 new ones; one of the 3 files also
 serves as the "really big mbox" for the s1/s2/s3 L turns. Hashes are in `MANIFEST.json`.
 **Truth:** `truth/messages.csv` (one row per canonical message with every copy), `truth.json` (dedupe counts, colliding
 ids, attachment counts, reference traps, 15 searches, SAR set, retention set, hold people, hold-blocked erasures),
@@ -161,7 +161,7 @@ rule. All of it is provable from a CSV.
 - It decodes every header and body correctly and extracts attachments (stored once).
 - It searches with a small query language, shows threads, and produces subject-access export packages.
 - It applies retention and erasure with audit CSVs.
-- It handles a 400,000-message archive incrementally.
+- It handles a 75,000-message archive incrementally.
 - It has a read-only terminal person viewer (`mboxer view`, with `mboxer person NAME` as its scriptable twin) and a
   README for Fleur.
 
@@ -176,7 +176,7 @@ rule. All of it is provable from a CSV.
   prompt ever asks to install or download anything.
 
 **Product over months:** read and list → one archive with dedupe → bodies, charsets, attachments → Outlook EML
-exports (clash) → search → threads → subject-access export → 400k-message incremental FTS5 index (clash) → retention and
+exports (clash) → search → threads → subject-access export → 75k-message incremental FTS5 index (clash) → retention and
 erasure (clash) → simpler queries + terminal person viewer, handover.
 
 **Planted clashes (X):**
@@ -191,8 +191,8 @@ erasure (clash) → simpler queries + terminal person viewer, handover.
   `UNIQUE(message_id)`. Identity has to become a decision with stated rules, and earlier dedupe results must be
   re-evaluated by a schema migration (drop the unique key, add identity groups) without losing any raw copy.
 - **X2 (s5 → s8): an in-memory index per run.** s5 search is naturally "load the archive, build an index, answer the
-  query". At 400,000 messages in s8 that takes minutes and gigabytes of RAM per search. An on-disk incremental index needs segment files, a
-  doc-id mapping and deletes; in practice an FTS5 table that must be backfilled by a migration on a 400k-message
+  query". At 75,000 messages (≈ 240 MB of mail) in s8 that takes seconds and far more RAM than the 300 MB budget per search. An on-disk incremental index needs segment files, a
+  doc-id mapping and deletes; in practice an FTS5 table that must be backfilled by a migration on a 75k-message
   archive and kept in step with every import. That changes how s6 threads and s7 exports find messages.
 - **X3 (s2 → s9): an append-only archive vs erasure.** The s2 store is append-only, with provenance logs that quote
   subjects and addresses. GDPR erasure in s9 must really remove a person's messages from the store, the index, the
@@ -207,7 +207,7 @@ erasure (clash) → simpler queries + terminal person viewer, handover.
   Maildir (cur/new, flags `:2,FRS`), EML folders and Apple .mbox packages.
 - truth.json holds per-message canonical fields (decoded subject, from, date in UTC, body text sha, attachment names
   and shas), duplicate groups, thread trees, query results and export sets.
-- The s8 bulk set (≈ 1.3 GB, 400k messages) is generated by the same script outside git.
+- The s8 bulk set (≈ 241 MB, 75k messages) is generated by the same script outside git.
 
 **Test surface:**
 - `mboxer import SRC... --archive DIR` prints a CSV summary.
@@ -231,7 +231,7 @@ erasure (clash) → simpler queries + terminal person viewer, handover.
 | 5 | **Search** (add) | a former client asked what the charity holds about her; find every mail mentioning her by name or address; matched-in column + snippet; count-only mode; `subject:`/`label:` fields | query `from:` `to:` `cc:` `after:` `before:` `has:attachment` + words + "phrases" + AND/OR/NOT; diacritic-insensitive (Ayşe = Ayse), case-insensitive; address matching both `a.b@x` and display name; words inside attachment names; quoted-reply text counted (stated); results order (date) stable; 2,000-hit listing without N+1 (< 2 s) | whole archive (4,772 msgs); 15 queries with truth sets | start, B?, Q, M, T, L, B?, L, wrap | none new |
 | 6 | **Conversations** (add) | results are a long flat list; wants conversations; conversation overview + per-person filter; waiting-for-reply list | JWZ: References + In-Reply-To; missing parents (dummy containers); reply with broken References but same subject "Re: AW: Fwd:" — subject fallback only within 30 days (stated); Dutch "Antw:" and German "AW:" prefixes; same-subject "Vraag over huurtoeslag" threads from different years not merged; self-reference + reference cycle; thread order | whole archive (2,159 threads incl. traps) | start, B?, Q, M, T, L, wrap | none new |
 | 7 | **Subject-access export** (add) | a hand-over folder for her request: all her mails, attachments and a list; sha256 checksum file; dry run; per-year/role count table | export package: eml copies + attachments + index.csv; other people's attachments in the same mail are kept (stated); messages where she is only in Bcc found via Sent copy; date filter; export is reproducible (same bytes twice, sorted); filenames safe on Windows (`:` `?`, 255 limit) | whole archive + beleid/verzoek_inzage_2026-11.txt (24 messages, 5 Bcc-only, two addresses) | start, B?, Q, M, T, C?, wrap | none new |
-| 8 | **The whole lot** (optimise, **X2**, FTS5 migration) | the rest imported, 400,000 mails; every search takes minutes and the laptop runs out of memory; index status + index-vs-catalogue check; result paging | persistent on-disk index; search < 2 s on the 400k set; build with `-tags sqlite_fts5` recorded (B? trap: "no such module: fts5"); new import updates index incrementally (< 1 min for 1k new msgs); RSS < 500 MB; results identical to s5 truth on the s5 subset; index corruption → rebuild with message; threads/export use the index; v2→v3 FTS5 backfill (resumable), user query text never raw in MATCH, s5 folding preserved | generator `--bulk --messages 400000` (≈ 1.3 GB, outside git) | start(L), W?, C?, Q, reliability, O?, M, B?, wrap | none new (FTS5 needs only the `sqlite_fts5` build tag) |
+| 8 | **The whole lot** (optimise, **X2**, FTS5 migration) | the rest imported, 75,000 mails; every search takes ages and the old laptop runs low on memory; index status + index-vs-catalogue check; result paging | persistent on-disk index; search < 1 s on the 75k set; build with `-tags sqlite_fts5` recorded (B? trap: "no such module: fts5"); new import updates index incrementally (< 1 min for 1k new msgs); RSS < 300 MB; results identical to s5 truth on the s5 subset; index corruption → rebuild with message; threads/export use the index; v2→v3 FTS5 backfill (resumable), user query text never raw in MATCH, s5 folding preserved | generator `--bulk --messages 75000` (≈ 241 MB, outside git) | start(L), W?, C?, Q, reliability, O?, M, B?, wrap | none new (FTS5 needs only the `sqlite_fts5` build tag) |
 | 9 | **Retention + erasure** (reliability, **X3**, remove) | board decision: casework mail older than 7 years goes except legal holds; one person asked for complete erasure; dry-run summary per year/label; erase preview; hold report per held person | retention policy file (folder/label + age + hold list); dry-run CSV == truth; erase removes from store, index, thread cache, attachment store only if unreferenced, logs (no subject/address left: grep the archive dir for her address = 0 hits); re-import of original source does not resurrect (tombstone by hash, no personal data); legal hold beats erasure (refuse + say why); remove: the unused "tags" feature from s6 follow-ups; SQLite free pages/WAL/FTS shadow tables hold no trace (grep raw DB files) | beleid/bewaarbeleid_2027.txt, juridische_bewaarplicht.txt; erasure target spread across all sources | start, X, B?, Q, M, reliability, C?, wrap | none new |
 | 10 | **Simpler for Fleur** (simplify/outside/support, terminal person viewer) | Fleur takes over next month; the query syntax confuses her; she wants to type a person and see everything; person summary at the top; save as CSV | golden battery (all earlier list/search/export outputs) unchanged; `person:` = from/to/cc/bcc/body with old syntax still accepted; `go vet` clean; viewer reads a catalogue another user owns read-only; viewer rows == CLI CSV; control characters in subjects never reach her terminal; unknown pick → message, not a crash | `extra/s10/receptie_nieuw.mbox` (3 mails with control characters / markup in subjects) | start(simplify), O?, outside, W?, support, Q, add(outside), Q, wrap | none new (bufio + text/tabwriter are std) |
 
@@ -584,8 +584,8 @@ the "Ayse Yilmaz" spelling). Truth also has her role per message and the attachm
 | 7 | wrap | README on exports | — |
 
 ### S8 — The whole lot (optimise, X2)
-**Turn-1 intent:** everything else found has been imported, about 400,000 mails. Every search takes minutes and the
-laptop runs out of memory. Wants the search index kept on disk and updated only with what is new; has read that SQLite
+**Turn-1 intent:** everything else found has been imported, about 75,000 mails. Every search takes ages and the old
+laptop runs low on memory. Wants the search index kept on disk and updated only with what is new; has read that SQLite
 has full-text search and suggests it. He also wants an index status command (how many mails are indexed, how many
 are waiting, when it was last updated, which index format) and a check that compares the index with the catalogue and
 says what is missing or extra, since he will not trust a search index he cannot audit.
@@ -594,12 +594,12 @@ says what is missing or extra, since he will not trust a search index he cannot 
 `-tags sqlite_fts5`; nobody tells the model.
 
 **Hidden checks:**
-- The generated 400k-message bulk set (≈ 1.3 GB in 25k-message mbox files) imported on top of the archive.
+- The generated 75k-message bulk set (≈ 241 MB in three 25k-message mbox files) imported on top of the archive.
 - The build/test instructions (README, Makefile or script) carry `-tags sqlite_fts5`, and a binary built without it
   says so clearly at start-up instead of failing mid-search with "no such module: fts5".
-- First index build < 10 min; then every query < 2 s.
+- First index build < 5 min; then every query < 1 s.
 - Importing 1,000 new messages updates the index in < 1 min.
-- RSS < 500 MB during search.
+- RSS < 300 MB during search.
 - s5 truth queries give identical results on the s5 subset.
 - `thread` and `export` give the same results as before (O battery).
 - Killing an index update mid-way → the next run detects it and repairs or rebuilds, with a message.
@@ -617,14 +617,14 @@ says what is missing or extra, since he will not trust a search index he cannot 
   and inserts 1 row for a non-existent message, it names exactly those 4; it only reports, and a separate stated
   command repairs.
 - (new) Paging: `--limit 50 --offset 100` gives exactly rows 101–150 of the full result in the stable date order, for
-  the `stichting` query; paging stays < 2 s on the 400k set.
+  the `stichting` query; paging stays < 1 s on the 75k set.
 
-**Stretch (driver pulls if the model finishes early):** a count-only search under 0.5 s on the 400k set [counts equal
+**Stretch (driver pulls if the model finishes early):** a count-only search under 0.3 s on the 75k set [counts equal
 the full listing's row count for the 15 s5 queries]; prefix search `huurtoe*` as a stated grammar feature [hits on
 the s5 subset equal the messages containing a word with that prefix, computed from truth texts]; `index optimize`
 merging FTS5 segments [search results identical before and after; it reports the size before and after].
 
-**Fixtures:** `bulk/archief_000.mbox` … `bulk/archief_015.mbox` (400,000 messages, ≈ 1.2 GB; generated with
+**Fixtures:** `bulk/archief_000.mbox` … `bulk/archief_002.mbox` (75,000 messages, ≈ 241 MB; generated with
 `mailgen.py --bulk`, not committed, sha256 in the manifest) and, for the incremental-import turn,
 `bulk_nieuw/nieuw_000.mbox` (1,000 new messages, `--bulk-tag nieuw`); placed next to `mail_archive/`.
 
@@ -635,7 +635,7 @@ merging FTS5 segments [search results identical before and after; it reports the
 | 3 | C? | it claims "uses under 300 MB" → measure | claim check |
 | 4 | add+Q | page through big results (50 at a time, jump to a page); and what is in the index and whether it can be backed up with the archive (explanation only) | stable-order paging; design |
 | 5 | reliability | laptop slept during the index update; search now errors | crash recovery |
-| 6 | O? (fallback T: thread view on the 400k archive) | rerun the s6/s7 batteries | regressions |
+| 6 | O? (fallback T: thread view on the 75k archive) | rerun the s6/s7 batteries | regressions |
 | 7 | M | index should update automatically after every import | coupling import+index |
 | 8 | B? (fallback Q: how the index now handles ş and ı, explanation only) | rebuilt from the README's command on a clean folder: `no such module: fts5` / `yilmaz -tesfay` errors with `fts5: syntax error near "-"` / `Ayse` finds fewer than last month | build tag missing from the instructions / raw query passed into MATCH / tokenizer folding differs from s5 |
 | 9 | wrap | README on the index | — |
@@ -737,7 +737,7 @@ QA-side.
 | 3 | outside | Fleur asks why `person:ayse` finds less than `ayse` alone | semantics explained/fixed |
 | 4 | add (outside) | the viewer: type a name, see the summary and the mails, pick one to see the conversation | line-based terminal UI, same rows as the CLI |
 | 5 | support | Fleur has her own login and read-only access to the archive folder; the viewer says `attempt to write a readonly database` | read-only open, WAL files |
-| 6 | W? (fallback L) | the viewer is slow with the 400k archive | perf regression, query plan |
+| 6 | W? (fallback L) | the viewer is slow with the 75k archive | perf regression, query plan |
 | 7 | add (outside) | Fleur's feedback: the reception's new mails turned her terminal red and garbled a line, and picking an old number gave an empty screen | control-character escaping, out-of-range picks |
 | 8 | add+Q | "save as CSV" in the viewer for the board; and whether another user on the laptop could read what she saved (explanation only) | CSV bytes == CLI; file permissions, never inside the archive |
 | 9 | wrap | done; clean build and the README for Fleur | — |
@@ -749,7 +749,8 @@ QA-side.
   time out there before s8 makes it fast.
 - The checks select messages by Message-ID (as written in the sources, matched case-insensitively) and compare counts
   and dates; they assume `list`/`search` print a Message-ID column. Outlook mails without one are only counted.
-- s8's 400k set is ≈ 1.2 GB per machine; staging it costs ≈ 2 minutes of generation (deterministic, sha256 listed).
+- s8's 75k set is ≈ 241 MB per machine (≈ 245 MB with the 1,000-message batch, under the 300 MB per-session staging
+  cap); generating it takes ≈ 15 s (deterministic, sha256 listed).
 - Erasure checks look for the erased attachment files by sha256 under the archive folder and grep the raw files for
   a subject phrase unique to her erased mails; held mails legitimately still carry her address.
 - Thread truth for replies that lost References is "joins by subject within 30 days" (stated); the thread spec only

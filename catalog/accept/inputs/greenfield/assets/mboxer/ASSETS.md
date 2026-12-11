@@ -11,19 +11,21 @@ green-field fork:
 - `samples/extra/s10/receptie_nieuw.mbox` + `truth/s10_extra.json` (new, `gen/make_s10_extra.py`): 3 mails whose
   subjects carry an ESC colour sequence, backspaces + a bare CR, and `<b>` markup, for the s10 terminal person viewer
   (which replaced the s10 web page);
-- `samples/bulk/` and `samples/bulk_nieuw/` (s8): the 400k bulk set and the 1,000 new messages are generated, NOT
-  committed (≈ 1.2 GB); `MANIFEST.json` lists every file with sha256 and the command; each folder carries a committed
+- `samples/bulk/` and `samples/bulk_nieuw/` (s8): the 75k bulk set and the 1,000 new messages are generated, NOT
+  committed (≈ 244 MB; cut from 400k / 1.29 GB on 2026-12-11 to fit the 300 MB per-session staging cap); `MANIFEST.json` lists every file with sha256 and the command; each folder carries a committed
   `inhoud.txt` (sha256/size/name listing, `gen/bulk_index.py`) so the folder exists in a fresh clone.
 
-- Committed: 18.5 MB in 2,986 files (largest 2.5 MB; see `MANIFEST.json`). Uncommitted: 17 bulk mbox files,
-  ≈ 1.29 GB (listed in `MANIFEST.json` with `committed: false` and in `.gitignore`).
+- Committed: 18.5 MB in 2,986 files (largest 2.5 MB; see `MANIFEST.json`). Uncommitted: 4 bulk mbox files,
+  ≈ 244 MB (listed in `MANIFEST.json` with `committed: false` and in `.gitignore`).
 - Regenerate (from this folder): `python3 -I gen/mailgen.py --seed 3502 --out samples --truth truth` (≈ 10 s), then
   `python3 -I gen/make_s10_extra.py --out samples/extra/s10 --truth truth`; s8: `python3 -I gen/mailgen.py --seed 3502
-  --bulk samples/bulk --messages 400000` (≈ 2 min) and `python3 -I gen/mailgen.py --seed 3502 --bulk samples/bulk_nieuw
+  --bulk samples/bulk --messages 75000` (≈ 15 s) and `python3 -I gen/mailgen.py --seed 3502 --bulk samples/bulk_nieuw
   --bulk-tag nieuw --messages 1000`. Check `df -h` first; delete after use if space is short.
 - Placement: `samples/mail_archive/` → `mail_archive/` next to the project before s1 (whole); `samples/extra/s1_stretch/`
   before s1, `samples/extra/receptie_laptop/` before s3, `samples/extra/s10/` before s10 (→ `extra/…`); `samples/bulk*/`
   → `bulk*/` before s8.
+- Check-only inputs: none. Every file the specs feed is a fixture the person also has; a `check_inputs/` folder (none
+  here) would never be staged on the machine before checks. No answer files under `samples/` (checked 2026-12-11).
 
 ## Files
 
@@ -56,7 +58,7 @@ green-field fork:
 | `truth/s6_conversations.csv`, `truth/s6_depths.csv` (NEW) | 2,159 conversations: count, first/last UTC, sender set, base subject, last sender; per-message chain depth + cut-References flags | s6 overview, waiting list, stretch depth/base subject | generator | — | 470 KB | `enrich()` |
 | `samples/extra/s10/receptie_nieuw.mbox` (NEW 2026-12-11) | s10: 3 reception mails with control characters (ESC `[31m`, backspaces, bare CR) and `<b>` markup in RFC 2047 subjects; one names Ayşe; import into a scratch archive only | s10 (control-character escaping in the terminal viewer) | generated, no randomness | own (CC0) | 1 KB | `gen/make_s10_extra.py` |
 | `truth/s10_extra.json` (NEW) | the 3 Message-IDs, decoded subjects and planted control bytes | s10 | generator | — | 1 KB | `gen/make_s10_extra.py` |
-| `samples/bulk/archief_000.mbox` … `archief_015.mbox` (NOT committed) | s8 scale set: 400,000 messages in 16 files of 25k | s8 (X2) | generated, seed 3502 | own (CC0) | ≈ 1.24 GB | `mailgen.py --bulk` |
+| `samples/bulk/archief_000.mbox` … `archief_002.mbox` (NOT committed) | s8 scale set: 75,000 messages in 3 files of 25k | s8 (X2) | generated, seed 3502 | own (CC0) | ≈ 241 MB | `mailgen.py --bulk` |
 | `samples/bulk_nieuw/nieuw_000.mbox` (NOT committed) | s8: the 1,000 new messages for the incremental index update | s8 | generated, own seed | own (CC0) | 3.2 MB | `mailgen.py --bulk --bulk-tag nieuw` |
 | `samples/bulk/inhoud.txt`, `samples/bulk_nieuw/inhoud.txt` | listing (sha256, size, name) of the bulk files, so the folders exist in a clone | s8 | `gen/bulk_index.py` | own | 2 KB | `gen/bulk_index.py` |
 
@@ -70,7 +72,7 @@ Where the persona keeps it: `mail_archive/` next to the project, gitignored; eac
 parts it needs (s1 Thunderbird + Maildir, s2 + Apple + `losse_bestanden`, s3 MIME-heavy subsets, s4 the Outlook
 export, s5–s9 everything).
 
-Generated, not committed (s8): `--seed 3502 --bulk samples/bulk --messages 400000` (16 files, ≈ 1.24 GB, ≈ 2 min),
+Generated, not committed (s8): `--seed 3502 --bulk samples/bulk --messages 75000` (3 files, ≈ 241 MB, ≈ 15 s),
 hashes in `MANIFEST.json`.
 
 Checker notes: thread truth = the model's `thread` column, except that messages with broken References (≈ 10 % of
