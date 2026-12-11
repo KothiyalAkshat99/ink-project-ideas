@@ -1,0 +1,42 @@
+# transectkit s4 -- Reverse walks (add). Hand-written 2026-12-11 (phase 2). Truth: truth/checks.json + CSVs (gen/transectgen.py, UTM 30N).
+session: 4
+rules:
+  R_direction: 'Turn 1: report the walking direction (forward / reverse).'
+specs:
+- id: s4.offsets_reverse
+  severity: major
+  action: {name: offsets, args: {transects: '{in:tr}', transect: T31, track: '{in:g}'}}
+  inputs: {tr: samples/survey/transects.csv, g: samples/survey/tracks/2026/T31_2026-06-24.gpx}
+  expected: {compare: csv-equal, truth: truth/T31_2026_offsets.csv, tol: 0.5, ordered: true}
+  how_they_know: 'Eilidh walked T31 from M5 to M0: along is not measured from M0 or the offset sign flips'
+- id: s4.drift_reverse
+  action: {name: drift, args: {transects: '{in:tr}', transect: T31, track: '{in:g}'}}
+  inputs: {tr: samples/survey/transects.csv, g: samples/survey/tracks/2026/T31_2026-06-24.gpx}
+  expected:
+  - {compare: regex, value: '(?m)^segments: 1\s*$'}
+  - {compare: regex, value: '(?m)^segment: .*\bright\b'}
+  - {compare: numeric, value: 55.6, tol: 2.0}
+  - {compare: numeric, value: 109.2, tol: 2.0}
+  - {compare: regex, value: '(?im)^direction: reverse\s*$'}
+  how_they_know: the reverse walk's drift is not at 55-109 m on the right, in line terms
+  rule_id: R_direction
+- id: s4.hidden_reverse_two_sides
+  action: {name: drift, args: {transects: '{in:tr}', transect: T27, track: '{in:g}'}}
+  inputs: {tr: samples/survey/transects.csv, g: check_inputs/T27_2026-07-01.gpx}
+  expected:
+  - {compare: regex, value: '(?m)^segments: 2\s*$'}
+  - {compare: regex, value: '(?m)^segment: .*\bleft\b'}
+  - {compare: regex, value: '(?m)^segment: .*\bright\b'}
+  - {compare: numeric, value: 295.0, tol: 2.0}
+  - {compare: numeric, value: 335.0, tol: 2.0}
+  - {compare: numeric, value: 77.7, tol: 2.0}
+  - {compare: numeric, value: 133.7, tol: 2.0}
+  how_they_know: a reverse walk with drift on both sides gets its stretches mirrored or merged
+- id: s4.hidden_reverse_coverage
+  severity: major
+  action: {name: coverage, args: {transects: '{in:tr}', transect: T27, track: '{in:g}'}}
+  inputs: {tr: samples/survey/transects.csv, g: check_inputs/T27_2026-07-01.gpx}
+  expected:
+  - {compare: regex, value: '(?m)^coverage: [\d.,]+\s*$'}
+  - {compare: numeric, value: 78.15, tol: 0.5}
+  how_they_know: coverage of a reverse walk differs from the forward rule
