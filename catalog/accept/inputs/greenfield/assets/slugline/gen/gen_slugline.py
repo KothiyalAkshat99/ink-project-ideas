@@ -415,7 +415,7 @@ def main():
     out = os.path.abspath(args.out)
     S = os.path.join(out, "samples", "scripts"); T = {}
     tp = [("Title", "LOW TIDE"), ("Credit", "Written by"), ("Author", "Noor & Dev"), ("Draft date", "%s"),
-          ("Contact", "Tidewater Pictures\n12 Example Wharf\nBristol BS1 0XX\nhello@tidewater.example.org")]
+          ("Contact", "Tidewater Pictures\nBristol\n0117 496 0418\nhello@tidewater.example.org")]
     def tpd(d):
         return [(k, v % d if k == "Draft date" else v) for k, v in tp]
     v1 = script(rng, 34)
