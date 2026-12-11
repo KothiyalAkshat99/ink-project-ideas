@@ -1,0 +1,121 @@
+# ranked-publication-errata-dependency-map s9 -- The reprint batch (optimise)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 9
+rules: {}
+specs:
+- id: s9.batch_summary
+  rule_id: null
+  severity: unmissable
+  action:
+    name: erratum_task
+    args:
+      task: batch
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        series: '{in:s9}/series'
+        dry_run: true
+      files:
+      - '{in:s9}/errata/reprint-batch-2026.yaml'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s9: samples/s9
+  expected:
+  - compare: numeric
+    value: 28
+  - compare: regex
+    value: B-28
+  - compare: regex
+    value: B-29
+  - compare: regex
+    value: (?i)duplicate
+  how_they_know: 28 of 30 fixes apply; B-28 and B-29 are duplicates of earlier fixes
+  timeout: 120
+- id: s9.batch_write
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: batch_then_show
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        series: '{in:s9}/series'
+        write: true
+        show:
+        - hydraulic-assembly-handbook/ed3/tables/torque-metric.csv
+        - hydraulic-fault-finding/ed3/tables/torque-metric.csv
+      files:
+      - '{in:s9}/errata/reprint-batch-2026.yaml'
+  inputs: *id001
+  expected:
+  - compare: contains
+    value: M12,85,63,120,89
+  - compare: contains
+    value: M12,58,43,120,89
+  how_they_know: the handbook's torque row is fixed (85 / 63); a title without the fix keeps its row
+  timeout: 120
+- id: s9.chained_fix
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: batch_then_show
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        series: '{in:s9}/series'
+        write: true
+        show:
+        - hydraulic-assembly-handbook/ed3/hydraulic-assembly-handbook-procedures.adoc
+      files:
+      - '{in:s9}/errata/reprint-batch-2026.yaml'
+  inputs: *id001
+  expected:
+  - compare: contains
+    truth: truth/s9.json
+    key: spot.hydraulic-assembly-handbook#sec-hydraulic-assembly-handbook-step-7
+  how_they_know: 'B-30 builds on B-13: applied in approval order the step ends at B-30''s value'
+  timeout: 120
+- id: s9.speed
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: batch
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        series: '{in:s9}/series'
+        write: true
+      files:
+      - '{in:s9}/errata/reprint-batch-2026.yaml'
+  inputs: *id001
+  expected:
+  - compare: timing
+    max_seconds: 5
+  how_they_know: the whole reprint batch runs in seconds
+  timeout: 120
+- id: s9.second_run_noop
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: batch
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        series: '{in:s9}/series'
+        write: true
+      files:
+      - '{in:s9}/errata/reprint-batch-2026.yaml'
+      setup:
+      - batch_write:
+          file: '{in:s9}/errata/reprint-batch-2026.yaml'
+          series: '{in:s9}/series'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)(\b0 (files|changes|lines|fixes applied)|no changes|nothing to (do|change|apply)|already applied)
+  how_they_know: running the batch again changes nothing
+  timeout: 120

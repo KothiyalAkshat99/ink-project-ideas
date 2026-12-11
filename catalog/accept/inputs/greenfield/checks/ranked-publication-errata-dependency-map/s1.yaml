@@ -1,0 +1,114 @@
+# ranked-publication-errata-dependency-map s1 -- Index the editions (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 1
+rules:
+  R_matrix: which ids are in which editions, as a matrix
+specs:
+- id: s1.ed2_numbering
+  rule_id: null
+  severity: unmissable
+  action:
+    name: erratum_task
+    args:
+      task: index
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        edition: 2
+  inputs: &id001
+    s1: samples/s1
+  expected:
+  - compare: regex
+    value: (3\.2\b[^\n]*sec-bolt-torque|sec-bolt-torque[^\n]*\b3\.2\b)
+  - compare: regex
+    value: (\bA\b[^\n]*app-quick-ref|app-quick-ref[^\n]*\bA\b)
+  how_they_know: in the printed second edition the torque section is 3.2 and the quick reference is appendix A
+- id: s1.ed3_numbering
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: index
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        edition: 3
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (4\.2\b[^\n]*sec-bolt-torque|sec-bolt-torque[^\n]*\b4\.2\b)
+  - compare: regex
+    value: (5\.4\b[^\n]*sec-backup-rings|sec-backup-rings[^\n]*\b5\.4\b)
+  how_they_know: 'edition 3 reordered the chapters: torque is 4.2; the [#sec-backup-rings] shorthand is indexed as 5.4'
+- id: s1.file_line
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: index
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        edition: 1
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: bolted-joints\.adoc:13\b
+  - compare: not-contains
+    value: book.adoc:10
+  how_they_know: the torque anchor points into bolted-joints.adoc line 13, not at the include line in book.adoc
+- id: s1.matrix
+  rule_id: R_matrix
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: matrix
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options: {}
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - app-quick-ref
+    - ch-fluids
+    - sec-fluid-viscosity
+    - sec-fluid-cleanliness
+    - ch-seals
+  - compare: numeric
+    value: 24
+  how_they_know: the id matrix shows the fluids chapter and quick reference arriving in ed2, ch-seals gone in ed3, 24 ids
+    in all three
+- id: s1.broken_edition
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: index
+      books: '{in:broken}'
+      options:
+        edition: 9
+  inputs:
+    broken: check_inputs/books_broken/hydraulic-assembly-handbook
+  expected:
+  - compare: regex
+    value: sec-hose-selection
+    of: all
+  - compare: regex
+    value: missing-table\.csv
+    of: all
+  how_they_know: a duplicate anchor and a missing include are reported with their places, not a crash
+- id: s1.tests_pass
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: run_tests
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options: {}
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: zero
+  how_they_know: npx vitest run passes offline

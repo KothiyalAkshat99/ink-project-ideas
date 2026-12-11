@@ -1,0 +1,100 @@
+# ranked-publication-errata-dependency-map s3 -- Find every use (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 3
+rules:
+  R_second: the 2021 bend-radius correction found the same way
+specs:
+- id: s3.torque_uses
+  rule_id: null
+  severity: unmissable
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+      setup: &id001
+      - import_log: '{in:s2}/errata/errata-log-2019-2024.csv'
+      - reports: '{in:s2}/errata/reader-reports-2025.csv'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: regex
+    value: bolted-joints\.adoc:17\b
+  - compare: regex
+    value: torque-metric\.csv:5\b
+  - compare: regex
+    value: bolted-joints\.adoc:34\b
+  - compare: regex
+    value: flanges\.adoc:8\b
+  how_they_know: the text, the M12 row of the torque table, the figure caption and the flanges cross-reference are all found
+- id: s3.ed2_ed3_places
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: appendix-quick-reference\.adoc:8\b
+  - compare: regex
+    value: flanges-and-seals\.adoc:8\b
+  how_they_know: the quick reference (ed2, ed3) and ed3's merged flanges chapter are found too
+- id: s3.csv_not_include_line
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: not-contains
+    value: bolted-joints.adoc:24
+  how_they_know: the table cell is reported in the CSV file, not at the include line
+- id: s3.plain_xref_not_use
+  rule_id: null
+  severity: minor
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*commissioning\.adoc:1[45][^\n]*(?i:text|value|use\b|cell|caption))
+  how_they_know: the commissioning chapter's <<sec-bolt-torque>> without the value is at most a reference, never a use
+- id: s3.bend_radius
+  rule_id: R_second
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: E-2021-01
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: hoses\.adoc:8\b
+  - compare: regex
+    value: hose-2sn\.csv:4\b
+  how_they_know: 'the 2021 bend-radius error: ed1 text and the 1/2-inch table row'
