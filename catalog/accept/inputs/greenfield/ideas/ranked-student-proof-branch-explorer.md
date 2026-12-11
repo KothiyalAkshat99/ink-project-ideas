@@ -197,8 +197,8 @@ ranges as the text listing]; header lines `Problem`, `Premises`, `Conclusion` re
 conclusion printed in proper symbols]; a summary over a whole folder [one row per file: lines, subproofs, readable
 or the refused line].
 
-**Fixtures:** logic/notation.txt, logic/ps2/2.1_erik_lindberg.txt, 2.3_sara_holm.txt, 2.4_johan_wallin.txt,
-2.5_linnea_berg.txt, 2.7_maja_ekstrom.txt (tight bars), 2.7_oskar_sandberg.txt (missing brackets on line 7).
+**Fixtures:** logic/notation.txt, logic/ps2/2.1_erik_lindberg.txt, logic/ps2/2.3_sara_holm.txt, logic/ps2/2.4_johan_wallin.txt,
+logic/ps2/2.5_linnea_berg.txt, logic/ps2/2.7_maja_ekstrom.txt (tight bars), logic/ps2/2.7_oskar_sandberg.txt (missing brackets on line 7).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
