@@ -1,0 +1,38 @@
+# aislesim s7 -- A till goes down (add, X2). Hand-written 2026-12-11. Rules: notes/till_outage_policy.txt, notes/front_end_spacing.txt.
+session: 7
+rules:
+  R_spill_time: 'Turn 3: how long each till''s queue stood out in the front aisle (time with at least one spilled customer).'
+specs:
+- id: s7.mean_wait_with_outage
+  severity: unmissable
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: &q7 {arr: samples/store112/pos/arrivals_sat_2026-10-17.csv, tills: samples/store112/pos/tills_A.toml, ev: samples/store112/pos/till_events_sat_2026-10-17.csv}
+  expected: {compare: numeric, truth: truth/checks.json, key: s7.with_events.mean_wait_s, tol: 0.15, match: any}
+  how_they_know: with the 11:10-11:20 outage and the 12:30 break the average wait should be about 90 s by the front-end manager's rules
+- id: s7.p90_with_outage
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: *q7
+  expected: {compare: numeric, truth: truth/checks.json, key: s7.with_events.p90_wait_s, tol: 0.5, match: any}
+  how_they_know: the bad end of the Saturday (90th percentile) after the outage is 245 s by her rules
+- id: s7.till1_spill_time
+  rule_id: R_spill_time
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: *q7
+  expected:
+    any_of:
+    - {compare: numeric, truth: truth/checks.json, key: s7.with_events.tills.1.spill_seconds, tol: 1.5, match: any}
+    - {compare: numeric, value: 36.88, tol: 0.05, match: any}
+  notes: 2213 s = 36.88 min with at least one customer standing out in the front aisle at till 1
+  how_they_know: the till 1 queue stood in the front aisle for over half an hour on her run; the tool's figure is different or missing
+- id: s7.till1_max_spill
+  rule_id: R_spill_time
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: *q7
+  expected: {compare: numeric, value: 3.3, tol: 0.01, match: any}
+  notes: till 1 peaks at 5 waiting = 3 beyond the lane = 3.3 m into the front aisle (truth s7.with_events.tills.1.max_spill = 3)
+  how_they_know: at the worst moment the till 1 queue reaches 3.3 m into the 2.3 m front aisle, i.e. right into the end of the gondola run
+- id: s7.no_outage_unchanged
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}'}}
+  inputs: {arr: samples/store112/pos/arrivals_sat_2026-10-17.csv, tills: samples/store112/pos/tills_A.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s4.saturday_A.mean_wait_s, tol: 0.1, match: any}
+  how_they_know: the ordinary Saturday run (no events file) changed from 65.3 s after the outage work
