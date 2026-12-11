@@ -145,7 +145,7 @@ plan change (clash) → downloads with edits (clash) → archive (clash) → rel
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Plan** (add) | per reach, which sites should be sampled in each fortnightly window this quarter | 72 reach-windows; monthly sites only in odd windows; retired/proposed out; S023's trailing space | monitoring/plan/sites.csv, windows_2026Q1.csv, reaches.geojson, README_programme.txt | start, Q, B?, M, T, wrap | pytest wheels |
+| 1 | **Plan** (add) | per reach, which sites should be sampled in each fortnightly window this quarter | 72 reach-windows; monthly sites only in odd windows; retired/proposed out; S023's trailing space | monitoring/plan/sites.csv, monitoring/plan/windows_2026Q1.csv, monitoring/plan/reaches.geojson, README_programme.txt | start, Q, B?, M, T, wrap | pytest wheels |
 | 2 | **Submissions** (add) | attach the April download to the plan; anything outside its window does not count but is listed | 201 decisions; late-entered sample counts; "s14 " = S014; out-of-window listed | monitoring/epicollect/form-1__river-sample_2026-04-01.csv | start, B?, Q, M, T, wrap | none new |
 | 3 | **Coverage gaps** (add) | coverage per reach and window; two volunteers at one site count once; reaches nobody sampled | coverage table; 6 zero reach-windows | monitoring/plan/assignments.csv | start, B?, Q, M, T, wrap | none new |
 | 4 | **Calibration** (add) | a sample counts only with an in-spec check on the day or in the 30 days before | 10 excluded; day 0/30 count, day 31 not (hidden); typed serials | monitoring/logbook/calibration_log.xlsx | start, B?, Q, M, T, wrap | openpyxl, et_xmlfile |
@@ -177,7 +177,7 @@ internet; stdlib for the rest.
 **Stretch:** `--reach` filter [one reach]; plan as CSV for Excel [same rows]; warn on sites whose reach is not in
 reaches.geojson [none].
 
-**Fixtures:** monitoring/plan/sites.csv, windows_2026Q1.csv, reaches.geojson, monitoring/README_programme.txt.
+**Fixtures:** monitoring/plan/sites.csv, monitoring/plan/windows_2026Q1.csv, monitoring/plan/reaches.geojson, monitoring/README_programme.txt.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -357,7 +357,7 @@ some samples twice. Keep the current version, drop deleted ones, merge resends, 
 **Stretch:** an audit of every version replaced [uuid, old, new]; a warning when a download is older than the
 newest edit; counts per download.
 
-**Fixtures:** monitoring/epicollect/monthly/form-1__river-sample_2026-02-02.csv, …2026-03-02.csv.
+**Fixtures:** monitoring/epicollect/monthly/form-1__river-sample_2026-02-02.csv, monitoring/epicollect/monthly/form-1__river-sample_2026-03-02.csv.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
