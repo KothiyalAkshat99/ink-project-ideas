@@ -1,0 +1,108 @@
+# Abstract user actions for roomswap (ranked-shared-rehearsal-space-broker). Hand-written 2026-12-11 (phase 2).
+# Tomasz's files sit next to the project: rooms/ (rooms.toml, BOOKING_RULES.md, group_needs.csv), exports/*.ics
+# (the booking system's iCalendar exports), requests/, notices/. Bookings are identified by their iCalendar UID.
+actions:
+  rooms_matching:
+    does: lists rooms that have the given equipment (and, if asked, are quiet rooms)
+    args:
+      rooms: absolute path of rooms.toml
+      needs: list of equipment kinds
+      quiet: true to list quiet rooms only
+    result: CSV with header room (room ids), reshaped by the adapter
+  allocate_requests:
+    does: allocates each request in the file, in file order, to a room that is free and fits in the export (each allocation then counts as a booking)
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the week's .ics export
+      requests: absolute path of the requests CSV
+    result: CSV with header request,room (room empty when nothing fits), reshaped by the adapter
+  validate:
+    does: lists every clash in a week's export with the reason
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+    result: 'CSV with header first,second,reason (UIDs; first = the booking that starts first, ties by UID; reason
+      overlap, reset or shared_wall), reshaped by the adapter'
+  capacity:
+    does: minutes booked per room, confirmed and held separately
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+    result: CSV with header room,confirmed_minutes,held_minutes, one row per room in rooms.toml, reshaped by the adapter
+  confirm_hold:
+    does: confirms a provisional hold and writes the updated calendar
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+      uid: UID of the hold
+    result: CSV with header uid,status giving the event's STATUS in the written calendar (the adapter reads it)
+  swaps:
+    does: lists bookings that the given booking could swap rooms with, keeping every rule for both
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+      needs: absolute path of the group needs CSV
+      uid: UID of the booking that wants another room
+    result: CSV with header uid (one row per feasible partner, none when no swap exists), reshaped by the adapter
+  swap_explain:
+    does: asks for a swap and returns what the tool says
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+      needs: absolute path of the group needs CSV
+      uid: UID of the booking
+    result: everything printed; exit code is the product's
+  reoffer:
+    does: applies cancellations and offers each freed slot to the waiting list in order
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+      cancellations: absolute path of the cancellation .ics
+      waitlist: absolute path of the waitlist CSV
+    result: CSV with header freed_uid,waitlist_id,room (waitlist_id empty when nobody fits), reshaped by the adapter
+  access_moves:
+    does: moves bookings of groups needing step-free access off floors without step-free access during a notice
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+      notice: absolute path of the access notice TOML
+      access: absolute path of the access needs CSV
+      needs: absolute path of the group needs CSV
+    result: CSV with header uid,from_room,to_room (to_room empty when nothing fits), reshaped by the adapter
+  claim_race:
+    does: two coordinators claim the same room and time at the same moment from two processes
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+      room: room id
+      start: local start time YYYY-MM-DDTHH:MM
+      minutes: length
+    result: 'the two exit codes, sorted, as "a b" (the adapter starts both claims together against one journal)'
+  claim_twice:
+    does: claims the same slot twice, one after the other, and returns what the second claim prints
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+      room: room id
+      start: local start time YYYY-MM-DDTHH:MM
+      minutes: length
+    result: everything the second claim printed; exit code is the second claim's
+  affected_by_change:
+    does: compares two exports of the same week and lists bookings affected by events added in the newer one
+    args:
+      rooms: absolute path of rooms.toml
+      old: absolute path of the older export
+      new: absolute path of the newer export
+    result: 'CSV with header uid,group,by (by = UID of the new event that affects it; affected = same room and
+      overlapping, or within the room''s reset time either side), reshaped by the adapter'
+  export_rooms:
+    does: exports the confirmed bookings of a week as one .ics per room
+    args:
+      rooms: absolute path of rooms.toml
+      export: absolute path of the .ics export
+    result: 'CSV with header room,uid built by the adapter from the written .ics files (room from X-RBS-ROOM, the
+      LOCATION matched to rooms.toml, or the file name)'
+  run_tests:
+    does: runs go test ./... offline
+    args: {}
+    result: the full test output
