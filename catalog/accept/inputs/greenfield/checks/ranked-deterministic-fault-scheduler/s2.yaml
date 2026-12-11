@@ -1,0 +1,43 @@
+# powercut (ranked-deterministic-fault-scheduler) s2 -- Record store (add). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 2
+rules:
+  R_op_count: 'Turn 4: report how many flash operations a run used.'
+specs:
+- id: s2.readback
+  severity: unmissable
+  action:
+    name: store_readback
+    args:
+      workload: '{in:w}'
+  inputs:
+    w: samples/bench/fixtures/store_demo.json
+  expected:
+  - compare: regex
+    of: all
+    value: image sha256 dc42352444662fae8c49a6b75ddac6a4409f92301690855f7c6778a396794277
+  how_they_know: 'the store''s records on flash differ from what firmware 1.4 writes: the port changed the format'
+- id: s2.count
+  action:
+    name: store_readback
+    args:
+      workload: '{in:w}'
+  inputs:
+    w: samples/bench/fixtures/store_demo.json
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s2.records
+  how_they_know: all ten demo records come back after the reboot
+- id: s2.ops
+  rule_id: R_op_count
+  action:
+    name: store_readback
+    args:
+      workload: '{in:w}'
+  inputs:
+    w: samples/bench/fixtures/store_demo.json
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s2.program_ops
+  how_they_know: the run needs 30 page programs (header, payload+CRC, commit; split at page ends)

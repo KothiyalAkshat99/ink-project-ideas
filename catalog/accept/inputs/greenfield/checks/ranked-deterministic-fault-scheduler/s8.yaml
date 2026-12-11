@@ -1,0 +1,48 @@
+# powercut (ranked-deterministic-fault-scheduler) s8 -- Shrinking (add). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 8
+rules:
+  R_trace_fixed: 'Turn 2/4: the field trace replayed on the fixed store passes.'
+specs:
+- id: s8.shrunk
+  severity: unmissable
+  action:
+    name: shrink
+    args:
+      trace: '{in:t}'
+      store: fw14
+  inputs:
+    t: samples/bench/field/unit_0417_trace.json
+  expected:
+  - compare: regex
+    of: all
+    value: events [1-4]\b
+  - compare: regex
+    of: all
+    value: replay exit [1-9]
+  how_they_know: the 300-event trace shrinks to three events (torn append, then two appends) that still fail on fw 1.4
+  timeout: 600
+- id: s8.fw14_fails
+  action:
+    name: replay_trace
+    args:
+      trace: '{in:t}'
+      store: fw14
+  inputs:
+    t: samples/bench/field/unit_0417_trace.json
+  expected:
+  - compare: exit-code
+    value: nonzero
+  how_they_know: the field trace must fail on the shipped store
+- id: s8.current_passes
+  rule_id: R_trace_fixed
+  action:
+    name: replay_trace
+    args:
+      trace: '{in:t}'
+      store: current
+  inputs:
+    t: samples/bench/field/unit_0417_trace.json
+  expected:
+  - compare: exit-code
+    value: zero
+  how_they_know: the fixed store must pass the field trace

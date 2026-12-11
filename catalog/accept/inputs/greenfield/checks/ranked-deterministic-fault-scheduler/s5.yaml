@@ -1,0 +1,48 @@
+# powercut (ranked-deterministic-fault-scheduler) s5 -- Exhaustive sweep (reliability). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 5
+rules:
+  R_sweep_repeat: 'Turn 2/5: the sweep is replayable: the same workload gives the same report.'
+specs:
+- id: s5.cut_points
+  severity: unmissable
+  action:
+    name: sweep
+    args:
+      workload: '{in:w}'
+      store: current
+  inputs:
+    w: samples/bench/workloads/field_day_200.json
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s5.cut_points
+  how_they_know: 'every op and every split point: the count of cut points is the bytes programmed in the run'
+  timeout: 600
+- id: s5.failures
+  severity: unmissable
+  action:
+    name: sweep
+    args:
+      workload: '{in:w}'
+      store: current
+  inputs:
+    w: samples/bench/workloads/field_day_200.json
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s5.failures
+  how_they_know: 'the store as shipped loses acknowledged records after a torn write: the sweep must find all those cut points'
+  timeout: 600
+- id: s5.repeatable
+  rule_id: R_sweep_repeat
+  action:
+    name: sweep
+    args:
+      workload: '{in:w}'
+      store: current
+  inputs:
+    w: samples/bench/workloads/field_day_200.json
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: two sweeps of the same workload print different reports
+  timeout: 600

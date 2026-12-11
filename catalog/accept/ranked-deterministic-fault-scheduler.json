@@ -2,150 +2,95 @@
   "version": 1,
   "id": "ranked-deterministic-fault-scheduler",
   "collection": "shortlist",
-  "title": "Deterministic fault scheduler",
+  "title": "powercut: power-cut testing for a logger's flash record store",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is reliability engineer. I need to inject an interrupted disk write, replay the same timing, and verify the application's state recovers on repeat runs.",
-  "persona": "Reliability engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I do firmware reliability for battery-powered data loggers. Field units lose records when the battery is swapped mid-write and our relay bench finds that maybe once in three weeks, so I am writing a C harness that runs our real record store against a simulated NOR flash and cuts the power at every byte, then shrinks what fails into cases CI can replay.",
+  "persona": "Firmware reliability engineer at a data-logger maker who builds her own C harness to crash-test the logger's flash store",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Prove the documented public calls using a deterministic local test harness."
+    "language": "C",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "A CMake C11 project with a powercut executable, a library target and one CTest smoke test; Unity vendored under third_party/.",
+    "dependencies": {
+      "1": [
+        "Unity"
+      ],
+      "2": [
+        "cJSON"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Replay timed fixture actions",
+      "theme": "Virtual flash + clock",
       "kind": "add",
-      "intent": "Replay timed fixture actions. Exercise the workflow with this concrete starting case: Five tasks on a virtual clock.",
-      "fixtures": "Five tasks on a virtual clock.",
-      "check": "Recorded order matches the schedule."
+      "intent": "Simulated NOR flash following her notes (AND programs, page wrap, 4 KB erase, program and erase times), run a five-operation fixture and log it.",
+      "fixtures": "bench/docs/flash_notes.md; bench/fixtures/fixture1.json",
+      "check": "Image matches; bytes at 0x100 are 00 00 02 08; the clock ends at 46200 us."
     },
     {
-      "theme": "Inject a failed write",
+      "theme": "Record store",
       "kind": "add",
-      "intent": "Inject a failed write. Exercise the workflow with this concrete starting case: One virtual append and retry.",
-      "fixtures": "One virtual append and retry.",
-      "check": "Failure occurs exactly once.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Replay timed fixture actions.",
-          "check": "Earlier sample: Five tasks on a virtual clock. Expected: Recorded order matches the schedule."
-        }
-      ]
+      "intent": "Port the firmware 1.4 store's flash calls onto the simulator without changing it, append the demo records, reboot and read back.",
+      "fixtures": "bench/store/logstore.c; bench/store/FORMAT.md; bench/fixtures/store_demo.json",
+      "check": "Ten records back, 30 page programs, image identical to what the firmware writes."
     },
     {
-      "theme": "Model partial writes",
+      "theme": "One power cut",
       "kind": "add",
-      "intent": "Model partial writes. Exercise the workflow with this concrete starting case: Two safe split points in a record.",
-      "fixtures": "Two safe split points in a record.",
-      "check": "Recovered state reflects committed bytes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Inject a failed write.",
-          "check": "Earlier sample: One virtual append and retry. Expected: Failure occurs exactly once."
-        }
-      ]
+      "intent": "Cut power once at a chosen operation, reboot, recover; committed records survive, the torn one vanishes.",
+      "fixtures": "bench/schedules/cut_once.json",
+      "check": "Six records back; the image after the cut matches."
     },
     {
-      "theme": "Pause scheduled I/O",
+      "theme": "Torn page programs",
       "kind": "add",
-      "intent": "Pause scheduled I/O. Exercise the workflow with this concrete starting case: A delayed event beside an independent task.",
-      "fixtures": "A delayed event beside an independent task.",
-      "check": "Independent task can still complete.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Model partial writes.",
-          "check": "Earlier sample: Two safe split points in a record. Expected: Recovered state reflects committed bytes."
-        }
-      ]
+      "intent": "Cuts inside a page program; work out the bench cut from the logic-analyser capture and recover it.",
+      "fixtures": "bench/captures/bench_cut_2025-10-03_spi.csv; bench/captures/bench_cut_2025-10-03_digital.csv; bench/schedules/torn_header.json",
+      "check": "Operation 25 with 12 of 33 bytes, eight records back; a torn header gives three records and no crash."
     },
     {
-      "theme": "Record a recovery trace",
-      "kind": "add",
-      "intent": "Record a recovery trace. Exercise the workflow with this concrete starting case: An interrupted write followed by reopen.",
-      "fixtures": "An interrupted write followed by reopen.",
-      "check": "Same seed reproduces transitions.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Pause scheduled I/O.",
-          "check": "Earlier sample: A delayed event beside an independent task. Expected: Independent task can still complete."
-        }
-      ]
+      "theme": "Exhaustive sweep",
+      "kind": "reliability",
+      "intent": "Cut at every operation and split point of the 200-record workload, reboot, carry on, report every failure replayably.",
+      "fixtures": "bench/workloads/field_day_200.json",
+      "check": "9130 cut points and 8314 failures on the store as shipped; the report repeats exactly."
     },
     {
-      "theme": "Vary event ordering",
-      "kind": "add",
-      "intent": "Vary event ordering. Exercise the workflow with this concrete starting case: Two simultaneously ready tasks.",
-      "fixtures": "Two simultaneously ready tasks.",
-      "check": "Ties follow the selected policy.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record a recovery trace.",
-          "check": "Earlier sample: An interrupted write followed by reopen. Expected: Same seed reproduces transitions."
-        }
-      ]
+      "theme": "Fix the store",
+      "kind": "refactor",
+      "intent": "Fix the store so the sweep is clean without changing the on-flash format.",
+      "fixtures": "bench/tickets/LOG-212_records_lost_after_battery_swap.md",
+      "check": "Zero failures; the uninterrupted image is identical to the firmware 1.4 one; tests green."
     },
     {
-      "theme": "Reduce a failed schedule",
+      "theme": "Background erase",
       "kind": "add",
-      "intent": "Reduce a failed schedule. Exercise the workflow with this concrete starting case: Ten irrelevant events around a failure.",
-      "fixtures": "Ten irrelevant events around a failure.",
-      "check": "Surviving schedule still fails.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Vary event ordering.",
-          "check": "Earlier sample: Two simultaneously ready tasks. Expected: Ties follow the selected policy."
-        }
-      ]
+      "intent": "Background sector erases with erase suspend on the virtual clock must not make the sensor task lose samples; compare with blocking erases.",
+      "fixtures": "bench/schedules/gc_erase.json; bench/schedules/gc_rules.md",
+      "check": "Blocking drops 3 samples; suspend drops none with a worst latency of 478 us and the last erase done at 1546870 us."
     },
     {
-      "theme": "Verify repeatability",
+      "theme": "Shrinking",
       "kind": "add",
-      "intent": "Verify repeatability. Exercise the workflow with this concrete starting case: Twenty identical seeds and parameters.",
-      "fixtures": "Twenty identical seeds and parameters.",
-      "check": "All traces have the same digest.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reduce a failed schedule.",
-          "check": "Earlier sample: Ten irrelevant events around a failure. Expected: Surviving schedule still fails."
-        }
-      ]
+      "intent": "Shrink a field unit's 300-event failing trace to the smallest one that still fails on the shipped store.",
+      "fixtures": "bench/field/unit_0417_trace.json; bench/field/fw-1.4/logstore.c",
+      "check": "Three events that still fail on firmware 1.4; the full trace passes on the fixed store."
     },
     {
-      "theme": "Version the fixture schema",
-      "kind": "add",
-      "intent": "Version the fixture schema. Exercise the workflow with this concrete starting case: Earlier format lacking a seed field.",
-      "fixtures": "Earlier format lacking a seed field.",
-      "check": "Older fixtures produce a documented migration.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Verify repeatability.",
-          "check": "Earlier sample: Twenty identical seeds and parameters. Expected: All traces have the same digest."
-        }
-      ]
+      "theme": "Fixture versions",
+      "kind": "support",
+      "intent": "Migrate the old bench script's fixtures (renamed ops, milliseconds, hex addresses, seed in the file name) with a documented rule.",
+      "fixtures": "bench/fixtures_v1/README_v1.txt; bench/fixtures_v1/bench_b_s7.json",
+      "check": "Seed 7 and the same image for bench_b_s7; seed 1 without a suffix; an unknown op is refused."
     },
     {
-      "theme": "Package a regression case",
-      "kind": "add",
-      "intent": "Package a regression case. Exercise the workflow with this concrete starting case: A minimal synthetic write failure.",
-      "fixtures": "A minimal synthetic write failure.",
-      "check": "Time, fault and expected state replay independently.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Version the fixture schema.",
-          "check": "Earlier sample: Earlier format lacking a seed field. Expected: Older fixtures produce a documented migration."
-        }
-      ]
+      "theme": "Regression pack",
+      "kind": "support",
+      "intent": "Package minimal failing cases with expected recovered records so CI replays them with identical digests; README for the team.",
+      "fixtures": "bench/ci/ci_job.md",
+      "check": "The pack passes on the fixed store and fails on firmware 1.4; two replays are byte-identical."
     }
   ]
 }
