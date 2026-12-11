@@ -1,0 +1,153 @@
+# One-page card for ranked-technical-decision-timeline-diff (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-technical-decision-timeline-diff.md. Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-technical-decision-timeline-diff-i1
+idea: ranked-technical-decision-timeline-diff
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: adrtrail-i1
+ses_prefix: gfat
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'adrtrail: a Go 1.23 CLI (cobra, yaml.v3; goldmark s3, bbolt s9) that reads architecture decision records (Nygard and
+  MADR) and the evidence they cite from git history: lists ADRs, checks evidence links, diffs assumptions across revisions,
+  builds supersession chains with git dates, propagates a contradicted assumption to every decision resting on it, compares
+  branch variants, tracks open to-verify items across renames, time-travels to a past date, indexes a 20,000-commit monorepo
+  and exports a commit-pinned decision log. No web output.'
+stack:
+  language: Go 1.23, go build, go test, offline module cache (GOPROXY=off)
+  deps_by_session:
+    s1:
+    - cobra
+    - yaml.v3
+    s3:
+    - goldmark
+    s9:
+    - bbolt
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a staff engineer and platform lead
+    at a payments company who writes Go and runs the architecture guild'
+roadmap:
+- n: 1
+  theme: Read the ADRs
+  kind: add
+  turn1_intent: Clone repos/platform.bundle and list every ADR under docs/adr/ (NNNN-title.md, Nygard and MADR) with id, status,
+    date (the Date line, or MADR front matter), title and the assumption ids from its Assumptions section.
+  fixtures:
+  - repos/platform.bundle
+  - notes/cto-question.txt
+  hidden_checks: All 80 ADRs on main with status, date and assumptions.
+- n: 2
+  theme: Evidence links
+  kind: add
+  turn1_intent: ADRs link to bench/, incidents/ and loadtests/; resolve every link that points outside docs/adr/ at HEAD (relative
+    to the ADR, or from the repo root when it starts with /, ignoring
+  fixtures: []
+  hidden_checks: Broken evidence links found, no false alarms.
+- n: 3
+  theme: Assumptions across revisions
+  kind: add
+  turn1_intent: ADR-0031 was edited three times; show how its assumptions changed between revisions. Same id and same text
+    after normalising (drop links, lowercase, punctuation to spaces, collapse spaces) = reworded; same id, different text
+    = changed premise; also added and removed. Parse sections from the Markdown AST (goldmark) and keep the old line splitter
+    as --parser regex.
+  fixtures: []
+  hidden_checks: Reworded vs changed premise per the stated rule.
+- n: 4
+  theme: Supersession
+  kind: add
+  turn1_intent: Build the supersede chains from 'Superseded by' statuses and give every status change with its date from git
+    (the commit that changed it); when the newest ADR of a chain is deprecated, the last accepted one before it is in force,
+    flagged.
+  fixtures: []
+  hidden_checks: Chains, in-force flag and git-dated status history.
+- n: 5
+  theme: What depends on what
+  kind: add
+  turn1_intent: Mark A-12 as contradicted by bench/2026-08-pg-writes.json (kept in .adrtrail/ in the repo) and list every
+    decision affected - ADRs listing an affected assumption, assumptions that need an affected one ('needs A-n'), and ADRs
+    whose Depends on / depends-on names an affected ADR, transitively; prose mentions do not count.
+  fixtures: []
+  hidden_checks: Transitive impact, nothing extra.
+- n: 6
+  theme: Same ADR, two branches
+  kind: support
+  turn1_intent: Two people edited ADR-0077 on different unmerged branches (Kafka vs NATS JetStream); show every branch version
+    next to main's (remote-tracking branches included) without letting branch content into the main listing.
+  fixtures: []
+  hidden_checks: Branch variants visible, main untouched.
+- n: 7
+  theme: Open questions
+  kind: add
+  turn1_intent: Track the unticked items in each ADR's To verify section with the evidence they cite, following renames through
+    git history to where the file is now, and saying when it was deleted.
+  fixtures: []
+  hidden_checks: Open items follow moved files.
+- n: 8
+  theme: As it was then
+  kind: reliability
+  turn1_intent: Show ADR-0031 as of a past date (its acceptance on 2022-01-17), with each cited evidence file resolved to
+    the file at that commit (path, blob id, content), not today's.
+  fixtures: []
+  hidden_checks: Time travel resolves files at that commit.
+- n: 9
+  theme: Big repo
+  kind: optimise
+  turn1_intent: Run it on the monorepo (repos/monorepo.bundle - 1,400 ADRs, 20,000 commits); build an index (bbolt) so queries
+    answer instantly with the same results as a full scan (--no-index).
+  fixtures:
+  - repos/monorepo.bundle
+  hidden_checks: Fast indexed queries equal to the full scan.
+- n: 10
+  theme: Decision log for the CTO
+  kind: support
+  turn1_intent: Export a decision log (decision-log.json and decision-log.md) with chronology, statuses, assumption statuses
+    and evidence links pinned as COMMIT:PATH to the commit of each ADR's current revision; write the guild guide; remove the
+    old --parser regex.
+  fixtures: []
+  hidden_checks: Portable, reproducible log; old parser gone.
+assets:
+  manifest: assets/ranked-technical-decision-timeline-diff/ASSETS.md
+  file_manifest: assets/ranked-technical-decision-timeline-diff/MANIFEST.json
+  samples: assets/ranked-technical-decision-timeline-diff/samples/
+  generators: assets/ranked-technical-decision-timeline-diff/gen/
+  truth: assets/ranked-technical-decision-timeline-diff/truth/
+  check_inputs: assets/ranked-technical-decision-timeline-diff/check_inputs/
+checks:
+  dir: checks/ranked-technical-decision-timeline-diff/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.23 (1.22+ works) with a local module cache (GOPROXY=off, GOSUMDB=off); git 2.30+ on PATH
+  system_libs: none (CGO_ENABLED=0)
+  system_packages:
+  - git
+  qa_tools: python3 (stdlib only) for check_inputs/logcheck.py; git for cloning the bundles
+  display: none
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - github.com/spf13/cobra 1.8.1
+    - github.com/spf13/pflag 1.0.5
+    - github.com/inconshreveable/mousetrap 1.1.0
+    - gopkg.in/yaml.v3 3.0.1
+    s3:
+    - github.com/yuin/goldmark 1.7.8
+    s9:
+    - go.etcd.io/bbolt 1.3.11
+    - golang.org/x/sys 0.26.0
+  staging_per_session_mb:
+    s1: 0.3
+    s9: 9.1
+    other: 0
+  build_dirs_mb:
+    gomodcache: 25
+    bin: 15
+    clones: 60
+  difficulty: 3
+  asset_tier: generated

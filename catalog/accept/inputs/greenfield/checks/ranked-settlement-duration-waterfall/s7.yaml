@@ -1,0 +1,140 @@
+# settletrace s7 -- Open items and bad files (reliability). Truth: truth/settletrace.json.
+session: 7
+rules:
+  R_open_totals: 'Turn 3: open items totalled per currency.'
+  R_debit_unknown: 'Turn 4: payments whose debit notification was in the broken file still show, debit marked unknown.'
+specs:
+- id: s7.open_set
+  severity: unmissable
+  action:
+    name: open_items
+    args:
+      folder: '{in:trail}'
+      as_of: 2026-06-30 17:00
+  inputs:
+    trail: samples/trail/s7
+  expected:
+    compare: contains
+    value:
+    - SUP-20070
+    - SUP-22111
+    - SUP-23910
+    - SUP-25261
+    - SUP-25642
+    - SUP-26183
+    - SUP-27919
+    - SUP-28094
+  how_they_know: eight payments were released but not credited by 30 June 17:00 and the list misses some
+- id: s7.open_count
+  action:
+    name: open_items
+    args:
+      folder: '{in:trail}'
+      as_of: 2026-06-30 17:00
+  inputs:
+    trail: samples/trail/s7
+  expected:
+    compare: numeric
+    value: 8
+  how_they_know: the open-items count is not 8 (credits after the cut-off must not close them)
+- id: s7.broken_named
+  action:
+    name: open_items
+    args:
+      folder: '{in:trail}'
+      as_of: 2026-06-30 17:00
+  inputs:
+    trail: samples/trail/s7
+  expected:
+    compare: contains
+    value: camt054_IE01_EUR_20260630_080500.xml
+  how_they_know: the truncated camt.054 file is skipped silently instead of named
+- id: s7.broken_runs
+  severity: unmissable
+  action:
+    name: open_items
+    args:
+      folder: '{in:trail}'
+      as_of: 2026-06-30 17:00
+  inputs:
+    trail: samples/trail/s7
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the truncated XML stops the run
+- id: s7.not_open
+  action:
+    name: open_items
+    args:
+      folder: '{in:trail}'
+      as_of: 2026-06-30 17:00
+  inputs:
+    trail: samples/trail/s7
+  expected:
+    compare: not-contains
+    value:
+    - SUP-23152
+    - SUP-23811
+    - SUP-25300
+  how_they_know: payments credited before the cut-off whose debit was in the broken file are listed as open
+- id: s7.totals
+  rule_id: R_open_totals
+  action:
+    name: open_items
+    args:
+      folder: '{in:trail}'
+      as_of: 2026-06-30 17:00
+  inputs:
+    trail: samples/trail/s7
+  expected:
+  - compare: numeric
+    truth: truth/settletrace.json
+    key: s7.open_totals.EUR
+    tol: 0.005
+  - compare: numeric
+    truth: truth/settletrace.json
+    key: s7.open_totals.USD
+    tol: 0.005
+  how_they_know: the open EUR (34 607.45) or USD (49 617.20) total is wrong
+- id: s7.debit_unknown
+  rule_id: R_debit_unknown
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-23152
+  inputs:
+    trail: samples/trail/s7
+  expected:
+    compare: regex
+    value: (?i)unknown|missing|n/?a|not available|no debit|unreadable|\?
+  how_they_know: a payment whose debit notification was in the broken file shows an invented clearing time or disappears
+- id: s7.waterfall_kept
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs:
+    trail: samples/trail/s1
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.probe.total
+      tol: 1
+    - compare: contains
+      value: '30:06:03'
+    - compare: regex
+      value: \b1\s*d(ays?)?[ ,]*0?6:06:03
+    - compare: regex
+      value: \b1\s*d(ays?)?\s*0?6h\s*0?6m\s*0?3s
+  how_they_know: the waterfall changed
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

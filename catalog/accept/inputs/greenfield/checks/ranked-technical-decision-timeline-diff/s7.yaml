@@ -1,0 +1,101 @@
+# adrtrail s7 -- Open questions. Truth: truth/adrtrail.json (values written into the specs).
+session: 7
+rules:
+  R_open_count: 'Turn 3: number of open items per ADR and in total.'
+  R_deleted_when: 'Turn 4: for deleted evidence, the date and commit that deleted it.'
+specs:
+- id: s7.moved
+  severity: unmissable
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - open
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+  - compare: regex
+    value: (?im)^(?=[^\n]*V-3\b)(?=[^\n]*perf/loadtests/2022-q3\.csv)[^\n]*$
+  - compare: regex
+    value: (?im)^(?=[^\n]*V-7\b)(?=[^\n]*incidents/2024/2024-02-restore-drill\.md)[^\n]*$
+  how_they_know: V-3 and V-7 cite files that moved in 2025; the open list must show where they are now
+- id: s7.deleted
+  severity: unmissable
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - open
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: regex
+    value: (?im)^(?=[^\n]*V-9\b)(?=[^\n]*delet)[^\n]*$
+  how_they_know: V-9's evidence was deleted, which must be said
+- id: s7.done
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - open
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: regex
+    value: (?m)\A(?![\s\S]*\bV-4\b)(?![\s\S]*\bV-8\b)
+  how_they_know: ticked items V-4 and V-8 are not open
+- id: s7.others
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - open
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: contains
+    value:
+    - V-5
+    - V-11
+  how_they_know: V-5 (no link) and V-11 are open too
+- id: s7.count
+  rule_id: R_open_count
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - open
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: regex
+    value: (?i)(?<!\d)5\s+open|open\D{0,12}(?<!\d)5(?!\d)
+  how_they_know: 5 open items
+- id: s7.when
+  rule_id: R_deleted_when
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - open
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: regex
+    value: (?im)^(?=[^\n]*V-9\b)(?=[^\n]*2025-08-12)[^\n]*$
+  how_they_know: the deletion date is not shown
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails
+  timeout: 900

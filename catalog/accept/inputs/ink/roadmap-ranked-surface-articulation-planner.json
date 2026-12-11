@@ -1,8 +1,8 @@
 {
   "project": "ranked-surface-articulation-planner",
-  "about": "My role is surface design engineer. I need to simulate how a surface bends, alter a seam, and verify the flattened and assembled shapes still fit.",
-  "persona": "Surface design engineer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a CMake C++ executable and a CTest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.",
+  "about": "I am the patterning engineer at a marine canvas loft in Southampton. I want my own C++ command-line tool that reads the Rhino OBJ export of a spray hood, bimini or cover (one object per panel), unrolls the developable panels exactly, flattens the domed ones with least distortion and shows the strain, checks that both sides of every seam are the same length, adds seam allowances and notches, and writes R12 DXF for the Eastman cutter, so I no longer depend on a per-seat plug-in that runs on one PC.",
+  "persona": "Patterning engineer at a 30-person marine canvas and sail loft in Southampton (spray hoods, biminis, covers); studied mechanical engineering and writes the loft's C++ cutter post-processor",
+  "empty": "Empty project folder with Rhys's models/, patterns/ and materials/ folders and doctest 2.4.11 vendored in third_party/doctest/; the model creates the CMake project with a `flatpanel` executable, a core library and a doctest suite run by ctest. Eigen 3.4.0 is added to third_party/ before s4. No network.",
   "marker": "CMakeLists.txt",
   "total": 10,
   "min_turns": 4,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Read a panel surface",
-      "goals": "Read a panel surface. Exercise the workflow with this concrete starting case: Three polygons with shared edges.",
-      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Compute a flattened pattern",
-      "goals": "Compute a flattened pattern. Exercise the workflow with this concrete starting case: Simple developable fixture.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Read a panel surface.",
+      "theme": "Read the panels",
+      "goals": "Load the spray hood OBJ that Rhino exported (one object per panel, quads, normals, a material file and a reference polyline that is not a panel), list each panel with its area, boundary length and vertex/triangle counts, and say which panels share an edge and how long each shared seam is in 3-D. Files in models/s1/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — Rhino says the TOP is 1.344 m2, the tool says about half (one triangle per quad)\n- turn 3 (add) — boundary length per panel for the tape-measure numbers on the job sheet\n- turn 4 (support) — the little three-flap test file (triangles only, no normals) must load too\n- turn 5 (Q) — how are shared edges found when every panel has its own vertex copies; explanation only\n- turn 6 (wrap) — README with the Rhino export settings that work",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare fold transforms",
-      "goals": "Compare fold transforms. Exercise the workflow with this concrete starting case: One fold angle and orientation change.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compute a flattened pattern.",
+      "theme": "Unroll the developable panels",
+      "goals": "Unroll the near-cylindrical side, top and back panels exactly (lengths and area kept) and write one R12 DXF per panel for the Eastman cutter (closed POLYLINE, millimetres); refuse a panel that is not developable instead of forcing it flat. The winch cover in models/s2/ is domed.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the cutter software shows the outline open at one corner\n- turn 3 (O?) — the panel list from S1 now prints flattened areas instead of 3-D ones\n- turn 4 (add) — compare the new SIDE_P pattern with the 2019 hand pattern\n- turn 5 (L) — say how far from developable a refused panel is\n- turn 6 (wrap) — README section on the cutter files",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Track seam correspondences",
-      "goals": "Track seam correspondences. Exercise the workflow with this concrete starting case: Two panels with reordered vertices.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare fold transforms.",
+      "theme": "Pair the seams",
+      "goals": "For every shared seam print both panels, the 3-D length and the flattened length on each side, with the difference; the re-export from Rhino 8 shuffled the vertex order, uses g groups and has SIDE_S with its normals pointing inward, and the answers must not change. Files in models/s3/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback C)) — SIDE_S comes out mirrored or with a negative area\n- turn 3 (M) — list each seam from the aft or port end, the way the welders read it\n- turn 4 (add) — the version with the TOP split down the middle\n- turn 5 (add) — seam table saved as CSV next to the patterns",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Detect folding collisions",
-      "goals": "Detect folding collisions. Exercise the workflow with this concrete starting case: Two panels cross in an intermediate pose.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Track seam correspondences.",
+      "theme": "Flatten the domed top",
+      "goals": "The v4 hood has a domed crown on the TOP; flatten it by least-squares conformal mapping (Eigen is now in third_party/), scale the flat pattern so its area equals the 3-D area, report the worst edge strain in percent and write a strain map SVG; the side panels still unroll exactly. File in models/s4/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the domed TOP pattern is 3 % smaller than the surface\n- turn 3 (add) — mean strain as well as the worst\n- turn 4 (Q) — why do two pinned points not change the shape; explanation only\n- turn 5 (T) — seam table now shows the domed TOP edges against the sides",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Seam allowance and notches",
+      "goals": "Add the allowances from patterns/seam_types.csv (25 mm welded, 15 mm sewn, 40 mm hem on free edges) as the knife line on layer CUT, keep the sew line on layer PEN, and put notches as short LINEs on layer NOTCH every 300 mm along each seam from its aft/port end on both panels, so the sewers can line panels up.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the welded seam got 15 mm; the table says 25\n- turn 3 (add) — free edges take the hem from the table\n- turn 4 (add) — panel name and job number written on the pattern\n- turn 5 (W?) — after the label change the notches moved off the sew line",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Bad meshes from the scan",
+      "goals": "Scans and quick Rhino clean-ups give holes, flipped faces, stray fins, broken face indices and zero-area slivers; check a model before flattening, say which panel and what is wrong, exit with an error and write no cut file; the clean hood must still pass. Files in models/s6/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the bad index file crashes instead of an error\n- turn 3 (add) — faces named by their OBJ line\n- turn 4 (C? (fallback L)) — it says it checks everything, but the zero-area sliver went through\n- turn 5 (add) — option to turn flipped faces round and carry on",
       "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Repair a seam mismatch",
-      "goals": "Repair a seam mismatch. Exercise the workflow with this concrete starting case: One proposed cut with differing endpoints.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Detect folding collisions.",
+      "theme": "Ease the mismatched seams",
+      "goals": "On the four-bow bimini the flattened panels' shared edges differ; print the worst seam mismatch, ease seams over 3 mm by adjusting the longer side's pattern edge, list what was changed, and leave seams under the threshold alone. File in models/s7/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — easing changed the FWD seam too, which was fine\n- turn 3 (Q) — which side gets eased and why; explanation only\n- turn 4 (add) — threshold as an option for clear PVC",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Handle non-developable input",
-      "goals": "Handle non-developable input. Exercise the workflow with this concrete starting case: Curved fixture with unavoidable distortion.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Repair a seam mismatch.",
+      "theme": "Compare two seam layouts",
+      "goals": "The same cockpit cover split two ways (seven narrow panels or three wide ones); for each layout show the worst strain, the fabric used on the chosen roll from materials/rolls.csv (long extent along the roll, up to two panels side by side inside the selvedges, allowances included) and say which wins on what.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the narrow panels are laid one per width; two fit across the roll\n- turn 3 (add) — total seam length per layout\n- turn 4 (M) — show the cost in pounds from the price column too",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The 14 m yacht cover",
+      "goals": "A winter cover for a 14 m ketch with about 200,000 triangles takes forever; list, check and flatten all eight panels in well under a minute and keep memory sane on the 8 GB cutter PC, with the same answers as before.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — listing the big file alone takes 20 s\n- turn 3 (O?) — after the speed-up the hood TOP strain changed\n- turn 4 (add) — use the other cores",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Round trip and the second patterner",
+      "goals": "Re-read the DXF the tool wrote and check it still matches the saved pattern, so a hand edit on the cutter PC is caught; output must be byte-identical run to run; write the guide so the second patterner can use the tool.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — verify fails on the domed TOP it just wrote (rounding)\n- turn 3 (T) — flatten and verify the whole hood in one command\n- turn 4 (wrap) — the guide for the second patterner",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Compare alternative articulation plans",
-      "goals": "Compare alternative articulation plans. Exercise the workflow with this concrete starting case: Two valid seams with different material waste.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle non-developable input.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Verify round-trip assembly",
-      "goals": "Verify round-trip assembly. Exercise the workflow with this concrete starting case: Saved pattern flattened and assembled again.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare alternative articulation plans.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Export a fabrication study",
-      "goals": "Export a fabrication study. Exercise the workflow with this concrete starting case: Approved edges and rejected alternatives.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Verify round-trip assembly.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

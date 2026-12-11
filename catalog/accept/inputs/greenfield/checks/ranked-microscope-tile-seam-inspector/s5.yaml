@@ -1,0 +1,95 @@
+# seamcheck s5 -- Global fix (add). Truth: truth/seamcheck.json.
+session: 5
+rules:
+  R_changed_seams: 'Turn 3: list only the seams whose solved shift differs from the stage positions.'
+specs:
+- id: s5.slipped_row
+  severity: unmissable
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: contains
+    value:
+    - brain_10x_s009 x=6 y=448
+    - brain_10x_s012 x=678 y=448
+  how_they_know: the slipped third row (6 px to the right) is not where the solved TileConfiguration puts it
+- id: s5.others_nominal
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: contains
+    value:
+    - brain_10x_s013 x=672 y=672
+    - brain_10x_s005 x=672 y=224
+    - brain_10x_s016 x=0 y=672
+  how_they_know: tiles outside the slipped row moved in the solution (snake order, bottom row and right column)
+- id: s5.all16
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: contains
+    value: tiles 16
+  how_they_know: the TileConfiguration does not hold all 16 tiles
+- id: s5.changed
+  rule_id: R_changed_seams
+  action:
+    name: seams
+    args:
+      dir: '{in:dir}'
+      changed_only: true
+  inputs:
+    dir: samples/scans/s5
+  expected:
+  - compare: contains
+    value:
+    - brain_10x_s008
+    - brain_10x_s009
+    - brain_10x_s012
+    - brain_10x_s013
+  - compare: not-contains
+    value: brain_10x_s001
+  how_they_know: the eight seams around the slipped row are not listed, or seams that did not change are
+  notes: 'changed: s005|s012, s006|s011, s007|s010, s008|s009, s009|s016, s010|s015, s011|s014, s012|s013'
+- id: s5.s2_kept
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: liver_10x_s001
+  inputs:
+    dir: samples/scans/s2
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: contains
+    value: liver_10x_s002 x=226 y=1
+  how_they_know: solving the 2 x 2 scan no longer places s002 2 px right, 1 px down
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails or the build breaks

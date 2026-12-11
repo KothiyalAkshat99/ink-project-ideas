@@ -1,0 +1,171 @@
+# One-page card for ranked-interchange-pallet-fit-viewer (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-interchange-pallet-fit-viewer.md. Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-interchange-pallet-fit-viewer-i1
+idea: ranked-interchange-pallet-fit-viewer
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: palletplan-i1
+ses_prefix: gfpp
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'palletplan: a C# / .NET 8 CLI (CsvHelper, xUnit) with an Avalonia 11 desktop viewer (headless-tested) that builds
+  and checks mixed-pallet plans from a WMS order export and SKU master: footprint, height, weight, support, upright and crush
+  rules, drop reachability, centre of gravity, strategy comparison, master-data changes, and a loader sheet round trip. No
+  web output.'
+stack:
+  language: C# 12 / .NET 8 SDK, dotnet build, dotnet test (xUnit), local NuGet folder; Avalonia 11 (headless in tests)
+  deps_by_session:
+    s1:
+    - CsvHelper
+    - xunit
+    s5:
+    - Avalonia 11
+    - Avalonia.Headless.XUnit
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a logistics engineer at a third-party
+    logistics warehouse who writes the C# WMS integration code'
+roadmap:
+- n: 1
+  theme: Cartons and pallets
+  kind: add
+  turn1_intent: Read the SKU master and today's WMS order export (semicolons; quantities in cases or eaches) and list each
+    order line with carton dimensions, weight and carton count, plus the pallet template limits from pallets.json.
+  fixtures:
+  - master/sku_master.csv
+  - master/pallets.json
+  - wms/orders_2026-05-12.csv
+  hidden_checks: Eaches converted to cases, split case flagged, limits and order totals.
+- n: 2
+  theme: Layers on a pallet
+  kind: add
+  turn1_intent: Build pallets for each order and write the plan as CSV (pallet, pallet_type, order, sku, drop, x_mm, y_mm,
+    z_mm, len_mm, wid_mm, hgt_mm; x along the 1200 side, y = 0 the open face, z from the deck); no overlap, inside the footprint,
+    under the height and weight limits, every carton standing on at least 70 % of its base; a split case travels as a whole
+    case.
+  fixtures: []
+  hidden_checks: A valid, complete, deterministic plan file.
+- n: 3
+  theme: Upright and unplaceable cartons
+  kind: add
+  turn1_intent: Some cartons are 'this way up' and must stay upright, others may turn; never break that, and report an order
+    line that cannot go on any pallet because of it instead of forcing it.
+  fixtures:
+  - wms/orders_2026-05-13.csv
+  hidden_checks: Upright rule kept; impossible line reported, not forced.
+- n: 4
+  theme: Crush rules
+  kind: add
+  turn1_intent: Use each SKU's maximum load on top (weight of every carton above whose footprint overlaps); glass sauces and
+    jam only on the deck; crisps take at most 3 kg on top.
+  fixtures:
+  - wms/orders_2026-05-14.csv
+  hidden_checks: Crush limits and bottom-only rule kept without dropping cartons.
+- n: 5
+  theme: Viewer
+  kind: add
+  turn1_intent: A desktop window for the loading team lead (Avalonia; tests render it headless); pick a pallet, top view per
+    layer, cartons coloured by drop; side view next to it.
+  fixtures:
+  - notes/current_load_sheet.txt
+  hidden_checks: Headless-rendered viewer with drop colours; side view on request.
+- n: 6
+  theme: Drop order
+  kind: add
+  turn1_intent: Route R12 has four drops and the rigid lorry takes 16 pallets; drops may share pallets, but no carton may
+    have a later drop's carton above it or in front of it (towards the open face).
+  fixtures:
+  - wms/route_R12_2026-05-19.csv
+  hidden_checks: Reachable drops within the lorry's pallets.
+- n: 7
+  theme: Centre of gravity
+  kind: add
+  turn1_intent: Compute each pallet's centre of gravity (cartons only, x and y from the pallet corner, z from the deck) and
+    keep it within 100 mm of the centre; check his hand-calculated pallet and last week's approved plan (12 May).
+  fixtures:
+  - plans/cog_example_R12-06.csv
+  - plans/R12_2026-05-12_approved.csv
+  hidden_checks: Exact CoG, off-centre pallets named, new plans balanced.
+- n: 8
+  theme: Two strategies
+  kind: optimise
+  turn1_intent: For a week of five routes compare fewest pallets (drops may mix) with easiest unloading (drop order kept),
+    side by side per route.
+  fixtures:
+  - wms/orders_week22.csv
+  hidden_checks: Two valid plans per route with counts side by side.
+- n: 9
+  theme: Unknown and changed cartons
+  kind: reliability
+  turn1_intent: SKU master v2 arrived; one new SKU has no height, so leave its cartons unresolved instead of guessing, and
+    the cola tray got wider, so show which pallets of last week's approved plan now break.
+  fixtures:
+  - master/sku_master_v2.csv
+  - wms/route_R12_2026-05-26.csv
+  hidden_checks: Missing data left unresolved; broken pallets named precisely.
+- n: 10
+  theme: Loader sheet
+  kind: support
+  turn1_intent: Export the approved plan as the night shift's loader sheet (columns in notes/loader_sheet_columns.txt); importing
+    the sheet must rebuild the plan exactly; README for the night-shift lead.
+  fixtures:
+  - notes/loader_sheet_columns.txt
+  hidden_checks: Byte-stable loader sheet round trip; README on request.
+assets:
+  manifest: assets/ranked-interchange-pallet-fit-viewer/ASSETS.md
+  file_manifest: assets/ranked-interchange-pallet-fit-viewer/MANIFEST.json
+  samples: assets/ranked-interchange-pallet-fit-viewer/samples/
+  generators: assets/ranked-interchange-pallet-fit-viewer/gen/
+  truth: assets/ranked-interchange-pallet-fit-viewer/truth/
+  check_inputs: assets/ranked-interchange-pallet-fit-viewer/check_inputs/
+checks:
+  dir: checks/ranked-interchange-pallet-fit-viewer/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: .NET 8 SDK (dotnet 8.0.x), NuGet restore from a local folder (packages/, nuget.config with only that source)
+  system_libs: libfontconfig1 (SkiaSharp runtime for Avalonia headless rendering)
+  system_packages:
+  - libfontconfig1
+  qa_tools: python3 (stdlib only) for check_inputs/plancheck.py and pngstat.py
+  display: headless (Avalonia.Headless with Skia; no X server)
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - CsvHelper 33.0.1
+    - xunit 2.9.2
+    - xunit.runner.visualstudio 2.8.2
+    - Microsoft.NET.Test.Sdk 17.11.1
+    - coverlet.collector 6.0.2
+    s5:
+    - Avalonia 11.2.1
+    - Avalonia.Desktop 11.2.1
+    - Avalonia.Themes.Fluent 11.2.1
+    - Avalonia.Fonts.Inter 11.2.1
+    - Avalonia.Headless 11.2.1
+    - Avalonia.Headless.XUnit 11.2.1
+    - Avalonia.Skia 11.2.1
+    - SkiaSharp 2.88.8
+    - SkiaSharp.NativeAssets.Linux 2.88.8
+    - HarfBuzzSharp.NativeAssets.Linux 7.3.0.2
+  staging_per_session_mb:
+    s1: 0.01
+    s3: 0.01
+    s4: 0.01
+    s5: 0.01
+    s6: 0.01
+    s7: 0.03
+    s8: 0.01
+    s9: 0.01
+    s10: 0.01
+    other: 0
+  build_dirs_mb:
+    packages: 120
+    bin_obj: 150
+  difficulty: 3
+  asset_tier: generated

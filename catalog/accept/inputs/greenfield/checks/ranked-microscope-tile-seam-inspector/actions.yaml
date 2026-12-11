@@ -1,0 +1,69 @@
+# Abstract user actions for seamcheck (ranked-microscope-tile-seam-inspector). Hand-written 2026-12-11 (phase 2).
+# Amara's scans are copied into the project as scans/s1 ... scans/s8 (16-bit TIFF tiles + positions.csv per folder).
+# QA measurers from check_inputs/ (never staged) read what the app writes: tcparse.py (Fiji TileConfiguration),
+# tiffpx.py (pixels of a stitched 16-bit TIFF), pngstat.py (a window screenshot).
+actions:
+  info:
+    does: lists the tiles of a scan folder with size, bit depth, stage position in um and position in pixels, and
+      the mosaic size
+    args:
+      dir: absolute path of the scan folder (tiles + positions.csv)
+    result: stdout and stderr as printed
+  seams:
+    does: measures every neighbouring seam (shift relative to the stage positions, match score, ambiguity) and prints
+      the seam table; optionally as CSV or only the seams whose shift differs from the stage positions
+    args:
+      dir: absolute path of the scan folder
+      csv: optional true to write the seam table as CSV (its text is appended to the result)
+      changed_only: optional true for only the seams whose measured shift is not zero (s5+)
+    result: stdout and stderr, plus the CSV text when asked
+  gains:
+    does: measures the intensity ratio across every seam and a gain per tile, dividing by a flat-field image first
+    args:
+      dir: absolute path of the scan folder
+      flatfield: optional absolute path of the flat-field TIFF
+    result: stdout and stderr as printed
+  view_screenshot:
+    does: opens the mosaic viewer offscreen (QT_QPA_PLATFORM=offscreen), optionally selects one seam, grabs the window
+      to a PNG and measures it with pngstat.py
+    args:
+      dir: absolute path of the scan folder
+      pngstat: absolute path of check_inputs/pngstat.py
+      seam: 'optional seam to select, "tileA:tileB" by file stem'
+    result: the app's output then pngstat's lines (size, grey_levels, colour_pixels, overlay)
+  solve:
+    does: solves all tile positions together and writes them as a Fiji TileConfiguration file, then parses that file
+      with tcparse.py (positions relative to the reference tile, whole pixels)
+    args:
+      dir: absolute path of the scan folder
+      tcparse: absolute path of check_inputs/tcparse.py
+      ref: file stem of the reference tile
+    result: the app's output then tcparse's lines
+  stitch:
+    does: stitches the solved mosaic to a 16-bit TIFF with the chosen blend, reads the requested pixels with
+      tiffpx.py, and hashes the raw tiles afterwards
+    args:
+      dir: absolute path of the scan folder
+      blend: linear or cosine
+      tiffpx: absolute path of check_inputs/tiffpx.py
+      points: 'list of "x,y" pixel positions in the stitched image'
+    result: the app's output, tiffpx's lines, then "sha256  file" for every raw tile
+  project_roundtrip:
+    does: solves and saves a project file, stitches directly and from the reopened project, and prints the SHA-256 of
+      both stitched TIFFs as "direct <hash>" and "reopened <hash>"; optionally prints the project file
+    args:
+      dir: absolute path of the scan folder
+      show: optional true to append the project file text
+    result: the two hash lines (and the project text)
+  export:
+    does: exports the evidence folder (TileConfiguration.registered.txt, seam CSV, preview PNG, README) and parses the
+      TileConfiguration with tcparse.py
+    args:
+      dir: absolute path of the scan folder
+      tcparse: absolute path of check_inputs/tcparse.py
+      ref: file stem of the reference tile
+    result: tcparse's lines, the text files written, then the list of output files
+  run_tests:
+    does: builds and runs the project's own tests (cmake --build, ctest)
+    args: {}
+    result: exit code and output

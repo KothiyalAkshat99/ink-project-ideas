@@ -1,0 +1,91 @@
+# seamcheck s1 -- Load tiles (add). Truth: truth/seamcheck.json.
+session: 1
+rules:
+  R_mosaic_size: 'Turn 3: the size of the whole mosaic in pixels and micrometres.'
+  R_bad_file: 'Turn 4: a file in the folder that is not a 16-bit TIFF is reported and skipped.'
+specs:
+- id: s1.count_bits
+  severity: unmissable
+  action:
+    name: info
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s1
+  expected:
+  - compare: regex
+    value: (?i)\b4\s*(tiles|images|files)
+  - compare: regex
+    value: (?i)16[- ]?bit|\b16\b
+  - compare: contains
+    value: '256'
+  how_they_know: four 256 x 256 16-bit tiles and the tool reports another count, size or depth
+- id: s1.um
+  action:
+    name: info
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s1
+  expected:
+    compare: contains
+    value:
+    - '12595.6'
+    - '8684.4'
+  how_they_know: kidney_10x_s004 is at stage X 12595.60, Y 8684.40 um and that is not shown
+- id: s1.px_y_down
+  severity: unmissable
+  action:
+    name: info
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s1
+  expected:
+    compare: regex
+    value: (?m)^(?=.*kidney_10x_s004)(?!.*-224).*(?<![\d.])224(?![\d.]).*(?<![\d.])224(?![\d.])
+  how_they_know: s004 sits 224 px right and 224 px DOWN of s001 (stage Y points up); the tool puts it above (-224)
+- id: s1.px_s002
+  action:
+    name: info
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s1
+  expected:
+    compare: regex
+    value: (?m)^(?=.*kidney_10x_s002).*(?<![\d.])224(?![\d.]).*(?<![\d.-])0(\.0+)?(?![\d.])
+  how_they_know: s002 is 224 px to the right of s001 on the same row
+- id: s1.mosaic
+  rule_id: R_mosaic_size
+  action:
+    name: info
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s1
+  expected:
+  - compare: regex
+    value: 480\s*[x×,]\s*480
+  - compare: regex
+    value: 312(\.0+)?\s*(µm|um|micro)
+  how_they_know: the mosaic is 480 x 480 px (312 x 312 um) and the summary says something else
+- id: s1.no_crash_readme
+  rule_id: R_bad_file
+  action:
+    name: info
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s1
+  expected:
+    compare: no-crash
+  how_they_know: the README_positions.txt in the folder makes the tool crash
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails or the build breaks

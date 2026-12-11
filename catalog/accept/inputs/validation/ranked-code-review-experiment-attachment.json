@@ -1,62 +1,75 @@
 {
   "idea": "ranked-code-review-experiment-attachment",
   "starter": {
-    "language": "TypeScript / Node.js",
+    "language": "TypeScript 5.6 on Node 20+ (node:test, tsc); diff (jsdiff) from s3, tar-stream from s7; git via child_process",
     "marker": "package.json",
-    "build": "node --check src/main.ts",
-    "test": "node --test",
-    "starter": "a Node.js package with a TypeScript entry point and a node:test smoke check. Run shared logic against recorded and synthetic host events. Stage integration with the real host when it is available."
+    "build": "npm run build",
+    "test": "npm test",
+    "starter": "Empty project folder with Hamid's review/ folder (the reviewed repo as a git bundle and the v1 patch series) and review-checks/, plus an offline npm cache (npm-cache/) holding typescript and @types/node; jsdiff and tar-stream are added to the cache before s3 and s7. No network.",
+    "dependencies": {
+      "1": [
+        "typescript 5.6.3",
+        "@types/node 20.17.6"
+      ],
+      "3": [
+        "diff 8.0.2"
+      ],
+      "7": [
+        "tar-stream 3.1.7",
+        "@types/tar-stream 3.1.3"
+      ]
+    }
   },
   "sessions": [
     {
       "n": 1,
-      "fixtures": "One patch and a named fixture.",
-      "expected": "Attachment links to the original hunk."
+      "fixtures": "`review/routeplanner-base.bundle`, `review/series-v1/`, `review-checks/` (empty-stops, service-time, capacity-split)",
+      "expected": "The list shows empty-stops on src/route.mjs line 36 in hunk @@ -3,12 +3,39 @@ of patch 0003 with the line's text; a second pin on src/eta.mjs line 20; on request pinning by the line's text and refusing a line no hunk shows."
     },
     {
       "n": 2,
-      "fixtures": "A small expected-output case.",
-      "expected": "Replay manifest resolves the fixture."
+      "fixtures": "no new files",
+      "expected": "empty-stops fails on v1 (the plan crashes with a TypeError) with what came out against what was expected; service-time passes (1513); on request replay from the manifest alone gives the same failure."
     },
     {
       "n": 3,
-      "fixtures": "Three lines inserted before target.",
-      "expected": "Check follows the same source text."
+      "fixtures": "`review/series-v2/`",
+      "expected": "empty-stops moves from line 36 to 39 and is not stale; the src/eta.mjs pin stays on 20; on request a report per pin; the check still fails on v2."
     },
     {
       "n": 4,
-      "fixtures": "Identical snippets in two functions.",
-      "expected": "Attachment is flagged ambiguous."
+      "fixtures": "`review/series-v2.1/`",
+      "expected": "capacity-split (pinned at line 21 on v2) is ambiguous at lines 21 and 41; empty-stops follows to 59; on request an ambiguous pin is not run."
     },
     {
       "n": 5,
-      "fixtures": "One changed assertion and one move.",
-      "expected": "Only the altered check becomes stale."
+      "fixtures": "`review/series-v3/`",
+      "expected": "service-time stale; capacity-split moved to 50 and empty-stops to 19, neither stale; on request run all against v3 (empty-stops passes, the stale one not run)."
     },
     {
       "n": 6,
-      "fixtures": "Two outcomes on different commits.",
-      "expected": "Each references its tested revision."
+      "fixtures": "no new files",
+      "expected": "History for empty-stops reads failed (v1), failed (v2), passed (v3) with commit ids; on request as JSON."
     },
     {
       "n": 7,
-      "fixtures": "Fixture with one private placeholder.",
-      "expected": "Redacted export preserves reproducibility."
+      "fixtures": "`review-checks/staging-call.*`, `review-checks/fixtures/staging-call.json`",
+      "expected": "No byte of the token anywhere in the bundle; the bundle replays and passes; script and fixture inside; on request the redaction list names apiToken in staging-call.json without its value."
     },
     {
       "n": 8,
-      "fixtures": "Archived patch with unavailable sample.",
-      "expected": "The check reports missing prerequisites."
+      "fixtures": "`archive/2026-08-zones/`",
+      "expected": "zone-split reports fixtures/zones.json missing and is neither passed nor a crash; on request a command lists every pin's missing files without running."
     },
     {
       "n": 9,
-      "fixtures": "Thirty fixtures across several revisions.",
-      "expected": "Only changed anchors are queued."
+      "fixtures": "`review-checks/pins30.csv`",
+      "expected": "The queue holds exactly the 17 changed pins (16 moved, pin12 stale) and none of the 13 unchanged; import plus rescan under a minute; on request a reason per queued pin."
     },
     {
       "n": 10,
-      "fixtures": "One valid and one unverified check.",
-      "expected": "Both export with clear statuses."
+      "fixtures": "no new files",
+      "expected": "empty-stops verified on v3, service-time unverified (stale); names v3; same bytes twice; on request a README."
     }
   ]
 }

@@ -1,0 +1,92 @@
+# seamcheck s8 -- Missing tile (support). Truth: truth/seamcheck.json.
+session: 8
+rules:
+  R_hole_in_view: 'Turn 3: the stitched image shows the hole as zero, not stretched neighbours.'
+specs:
+- id: s8.reported
+  severity: unmissable
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: colon_10x_s001
+  inputs:
+    dir: samples/scans/s8
+    tc: check_inputs/tcparse.py
+  expected:
+  - compare: contains
+    value: colon_10x_s009
+  - compare: regex
+    value: (?i)missing|not found|absent|no such file|hole
+  how_they_know: the tile listed in positions.csv but absent from the folder is not reported
+- id: s8.solved
+  severity: unmissable
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: colon_10x_s001
+  inputs:
+    dir: samples/scans/s8
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: contains
+    value:
+    - colon_10x_s005 x=221 y=226
+    - colon_10x_s008 x=224 y=448
+  how_they_know: the other eight tiles are not solved (s005 is 3 px left and 2 px down of its stage position)
+- id: s8.exit
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: colon_10x_s001
+  inputs:
+    dir: samples/scans/s8
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the missing tile stops the run
+- id: s8.hole
+  rule_id: R_hole_in_view
+  action:
+    name: stitch
+    args:
+      dir: '{in:dir}'
+      blend: linear
+      tiffpx: '{in:px}'
+      points:
+      - 576,576
+  inputs:
+    dir: samples/scans/s8
+    px: check_inputs/tiffpx.py
+  expected:
+    compare: regex
+    value: px 576,576 = 0\b
+  how_they_know: the place of the missing corner tile is filled with something
+- id: s8.s5_kept
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: contains
+    value: brain_10x_s009 x=6 y=448
+  how_they_know: the 4 x 4 solution changed
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails or the build breaks

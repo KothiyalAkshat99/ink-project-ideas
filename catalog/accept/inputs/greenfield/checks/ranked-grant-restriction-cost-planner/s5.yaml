@@ -1,0 +1,222 @@
+# restricta s5 -- Indirects and approvals (add). Truth: truth/restricta.json (values written into the specs).
+session: 5
+rules:
+  R_refusal_summary: 'Turn 3: after a plan run, a count of allocations, drafts and refusals with the refusals listed.'
+  R_draft_list: 'Turn 4: the list of drafts waiting for the finance director.'
+specs:
+- id: s5.per_draft
+  severity: unmissable
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      steps:
+      - plan
+      pick: KF-MAL-2025-014,PER,draft
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+  expected:
+    compare: numeric
+    value: 74084.37
+    tol: 0.001
+    match: only
+  how_they_know: 'every MAL salary row is above 5,000.00 and must wait as draft: 74084.37 in draft, nothing approved yet'
+- id: s5.idc
+  severity: unmissable
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      steps:
+      - plan
+      pick: KF-MAL-2025-014,IDC,approved
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+  expected:
+    compare: numeric
+    value: 3600.83
+    tol: 0.001
+    match: only
+  how_they_know: MAL indirect on approved costs (10 % MTDC, equipment excluded) is 3600.83
+- id: s5.after_approval
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      steps:
+      - plan
+      - approve
+      pick: KF-MAL-2025-014,PER,remaining
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+  expected:
+    compare: numeric
+    value: 47495.08
+    tol: 0.001
+    match: only
+  how_they_know: after the director's approvals MAL personnel has 47495.08 left
+- id: s5.wash_threshold
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      steps:
+      - plan
+      - approve
+      pick: AF-WASH-2026-002,SUP,draft
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+  expected:
+    compare: numeric
+    value: 3125.6
+    tol: 0.001
+    match: only
+  how_they_know: the 3,125.60 chlorine bill is above WASH's 2,500.00 threshold and was not approved, so it stays draft
+- id: s5.wash_idc
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      steps:
+      - plan
+      - approve
+      pick: AF-WASH-2026-002,IDC,approved
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+  expected:
+    compare: numeric
+    value: 1812.18
+    tol: 0.001
+    match: only
+  how_they_know: 'WASH indirect is 7 % of salaries only: 1812.18'
+- id: s5.tb_idc
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      steps:
+      - plan
+      - approve
+      pick: HT-TB-2024-007,IDC,approved
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+  expected:
+    compare: numeric
+    value: 4059.12
+    tol: 0.001
+    match: only
+  how_they_know: 'TB indirect is 8 % of all direct costs: 4059.12'
+- id: s5.refusals
+  rule_id: R_refusal_summary
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      steps:
+      - plan
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+  expected:
+    compare: regex
+    value: (?i)(refus|reject)\w*\D{0,20}(?<![\d.])12(?![\d.])|(?<![\d.])12(?![\d.])\D{0,20}(refus|reject)
+  how_they_know: the plan has 12 refused rows (TB after its end date, welfare, entertainment)
+- id: s5.drafts
+  rule_id: R_draft_list
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      steps:
+      - plan
+      - approve
+      - drafts
+      report: last
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+  expected:
+    compare: contains
+    value: '20649'
+  how_they_know: the chlorine bill is not in the draft list
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails
+  timeout: 1200

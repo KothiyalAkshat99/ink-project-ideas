@@ -1,0 +1,137 @@
+# restricta s7 -- Receipt correction (support). Truth: truth/restricta.json (values written into the specs).
+session: 7
+rules:
+  R_audit_link: 'Turn 3: the audit shows the correction next to the original with a link between them.'
+specs:
+- id: s7.sup
+  severity: unmissable
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      credit: '{in:credit}'
+      steps:
+      - plan
+      - approve
+      - credit 20791 20617
+      pick: KF-MAL-2025-014,SUP,approved
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+    credit: samples/gl/gl-2026-10-credit-notes.csv
+  expected:
+    compare: numeric
+    value: 13053.57
+    tol: 0.001
+    match: only
+  how_they_know: 'the 624.00 credit note reverses part of the approved RDT bill: MAL supplies approved becomes 13053.57'
+- id: s7.idc
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      credit: '{in:credit}'
+      steps:
+      - plan
+      - approve
+      - credit 20791 20617
+      pick: KF-MAL-2025-014,IDC,approved
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+    credit: samples/gl/gl-2026-10-credit-notes.csv
+  expected:
+    compare: numeric
+    value: 11570.87
+    tol: 0.001
+    match: only
+  how_they_know: 'its 10 % indirect (62.40) comes back too: IDC approved 11570.87'
+- id: s7.audit_both
+  severity: unmissable
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      credit: '{in:credit}'
+      steps:
+      - plan
+      - approve
+      - credit 20791 20617
+      - audit
+      report: last
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+    credit: samples/gl/gl-2026-10-credit-notes.csv
+  expected:
+    compare: contains
+    value:
+    - '20617'
+    - '20791'
+  how_they_know: the original allocation disappeared from the audit, or the correction is not there
+- id: s7.link
+  rule_id: R_audit_link
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      plan: '{in:plan}'
+      approvals: '{in:approvals}'
+      credit: '{in:credit}'
+      steps:
+      - plan
+      - approve
+      - credit 20791 20617
+      - audit
+      report: last
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    plan: samples/plans/q3_allocation_plan.csv
+    approvals: samples/plans/approvals_2026-10-09.csv
+    credit: samples/gl/gl-2026-10-credit-notes.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=[^\n]*20791)[^\n]*(20617|ALC|correct|revers)
+  how_they_know: the correction row does not point at what it corrects
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails
+  timeout: 1200

@@ -1,0 +1,74 @@
+# seamcheck s3 -- Viewer (add). Truth: truth/seamcheck.json.
+session: 3
+rules:
+  R_side_by_side: 'Turn 3: clicking a seam shows both overlap strips side by side (screenshot with a seam selected).'
+specs:
+- id: s3.window
+  severity: unmissable
+  action:
+    name: view_screenshot
+    args:
+      dir: '{in:dir}'
+      pngstat: '{in:png}'
+  inputs:
+    dir: samples/scans/s2
+    png: check_inputs/pngstat.py
+  expected:
+  - compare: regex
+    value: size (\d{3,}) (\d{3,})
+  - compare: regex
+    value: grey_levels ([5-9]\d|\d{3,})
+  how_they_know: the window shows no mosaic (blank or tiny)
+  notes: QT_QPA_PLATFORM=offscreen; the adapter asks the app for a screenshot and measures it with pngstat.py
+- id: s3.seams_highlighted
+  action:
+    name: view_screenshot
+    args:
+      dir: '{in:dir}'
+      pngstat: '{in:png}'
+  inputs:
+    dir: samples/scans/s2
+    png: check_inputs/pngstat.py
+  expected:
+    compare: contains
+    value: overlay yes
+  how_they_know: the seams are not highlighted in colour on the grey mosaic
+- id: s3.selected
+  rule_id: R_side_by_side
+  action:
+    name: view_screenshot
+    args:
+      dir: '{in:dir}'
+      pngstat: '{in:png}'
+      seam: liver_10x_s001:liver_10x_s002
+  inputs:
+    dir: samples/scans/s2
+    png: check_inputs/pngstat.py
+  expected:
+  - compare: exit-code
+    value: zero
+  - compare: regex
+    value: grey_levels ([5-9]\d|\d{3,})
+  how_they_know: selecting the s001-s002 seam crashes or shows nothing
+- id: s3.seams_kept
+  action:
+    name: seams
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s2
+  expected:
+    any_of:
+    - compare: regex
+      value: (?m)^(?=.*liver_10x_s001)(?=.*liver_10x_s002).*(?<![\d.])\+?2(\.0+)?(?![\d.])
+    - compare: regex
+      value: (?m)^(?=.*liver_10x_s001)(?=.*liver_10x_s002).*(?<![\d.])226(\.0+)?(?![\d.])
+  how_they_know: the CLI seam report changed after adding the viewer
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails or the build breaks

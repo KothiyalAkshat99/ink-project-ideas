@@ -1,0 +1,118 @@
+# settletrace s10 -- Reproducible bridge (support). Truth: truth/settletrace.json.
+session: 10
+rules:
+  R_howto: 'Turn 3: a how-to for the treasury manager to rerun the bridge.'
+specs:
+- id: s10.same_bytes
+  severity: unmissable
+  action:
+    name: bridge
+    args:
+      folder: '{in:trail}'
+      policy: '{in:policy}'
+  inputs:
+    trail: samples/trail/s6
+    policy: samples/trail/s8/policy.yaml
+  expected:
+    compare: same-bytes-twice
+  how_they_know: two runs of the bridge on the same files differ
+- id: s10.input_hashes
+  action:
+    name: bridge
+    args:
+      folder: '{in:trail}'
+      policy: '{in:policy}'
+  inputs:
+    trail: samples/trail/s6
+    policy: samples/trail/s8/policy.yaml
+  expected:
+    compare: contains
+    value:
+    - 7decdb6d235560d9c05e2f3c7baaf54357dc3a8dada1f2c79eaeb0f0913ee3ce
+    - add928c010dd94b090c37fe935a45408a8af9fe48deb84f2e5cf3e6c787c1846
+  how_they_know: the bridge does not list the input files with their SHA-256 (the ERP export and the first payment file
+    are checks)
+- id: s10.policy
+  action:
+    name: bridge
+    args:
+      folder: '{in:trail}'
+      policy: '{in:policy}'
+  inputs:
+    trail: samples/trail/s6
+    policy: samples/trail/s8/policy.yaml
+  expected:
+    compare: regex
+    value: (?i)policy[^\n]*(v(ersion)?\s*:?\s*3|d18efc37)
+  how_they_know: the bridge does not say which policy (version 3) was used
+- id: s10.median_sct
+  action:
+    name: bridge
+    args:
+      folder: '{in:trail}'
+      policy: '{in:policy}'
+  inputs:
+    trail: samples/trail/s6
+    policy: samples/trail/s8/policy.yaml
+  expected:
+    any_of:
+    - any_of:
+      - compare: numeric
+        truth: truth/settletrace.json
+        key: s6.medians_seconds.SCT.total
+        tol: 1
+      - compare: contains
+        value: '24:21:36'
+      - compare: regex
+        value: \b1\s*d(ays?)?[ ,]*0?0:21:36
+      - compare: regex
+        value: \b1\s*d(ays?)?\s*0?0h\s*0?21m\s*0?36s
+    - compare: contains
+      value: '1.01'
+    - compare: contains
+      value: '1.02'
+  how_they_know: the SEPA median from approval to credit (about 1.01 days) disagrees with the route comparison
+- id: s10.howto
+  rule_id: R_howto
+  action:
+    name: bridge
+    args:
+      folder: '{in:trail}'
+      policy: '{in:policy}'
+  inputs:
+    trail: samples/trail/s6
+    policy: samples/trail/s8/policy.yaml
+  expected:
+    compare: regex
+    value: (?i)(how to|rerun|re-run|steps|usage)
+  how_they_know: there is no how-to for rerunning it
+- id: s10.routes_kept
+  action:
+    name: compare_routes
+    args:
+      folder: '{in:trail}'
+      a: SEPA
+      b: SEPA Instant
+  inputs:
+    trail: samples/trail/s6
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s6.medians_seconds.SCT.total
+      tol: 1
+    - compare: contains
+      value: '24:21:36'
+    - compare: regex
+      value: \b1\s*d(ays?)?[ ,]*0?0:21:36
+    - compare: regex
+      value: \b1\s*d(ays?)?\s*0?0h\s*0?21m\s*0?36s
+  how_they_know: the route comparison changed
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

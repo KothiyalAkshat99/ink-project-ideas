@@ -1,0 +1,147 @@
+# restricta s2 -- Allocate one cost (add). Truth: truth/restricta.json (values written into the specs).
+session: 2
+rules:
+  R_clause_text: 'Turn 3: a refusal quotes the clause text, not only its number.'
+  R_audit: 'Turn 4: an audit list of every allocation and refusal so far.'
+specs:
+- id: s2.per
+  severity: unmissable
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - allocate KF-MAL-2025-014 PER 20657
+      pick: KF-MAL-2025-014,PER,remaining
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: numeric
+    value: 106798.47
+    tol: 0.001
+    match: only
+  how_they_know: after the September field payroll (14780.98) MAL personnel should have 106798.47 left
+- id: s2.frg
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - allocate KF-MAL-2025-014 FRG 20659
+      pick: KF-MAL-2025-014,FRG,remaining
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: numeric
+    value: 15489.91
+    tol: 0.001
+    match: only
+  how_they_know: on-costs 3207.98 leave 15489.91 in fringe
+- id: s2.refused
+  severity: unmissable
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - allocate KF-MAL-2025-014 PER 20610
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: regex
+    value: (?i)(refus|reject|not allow|disallow|cannot)[\s\S]{0,200}C4\.2|C4\.2[\s\S]{0,200}(refus|reject|not allow|disallow)
+  how_they_know: the staff-welfare lunch (account 6150) is not allowable under C4.2 and is not refused with that clause
+- id: s2.refused_unchanged
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - allocate KF-MAL-2025-014 PER 20610
+      pick: KF-MAL-2025-014,PER,remaining
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: numeric
+    value: 121579.45
+    tol: 0.001
+    match: only
+  how_they_know: a refused row still reduced the personnel line
+- id: s2.clause_text
+  rule_id: R_clause_text
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - allocate KF-MAL-2025-014 PER 20610
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: contains
+    value: staff welfare, entertainment and bank charges are not allowable
+  how_they_know: the refusal does not quote clause C4.2
+- id: s2.audit
+  rule_id: R_audit
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - allocate KF-MAL-2025-014 PER 20657
+      - allocate KF-MAL-2025-014 PER 20610
+      - audit
+      report: last
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+  - compare: contains
+    value:
+    - '20657'
+    - '20610'
+  how_they_know: the audit list lacks the allocation or the refusal
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails
+  timeout: 1200

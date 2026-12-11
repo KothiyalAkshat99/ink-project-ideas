@@ -1,0 +1,117 @@
+# palletplan s4 -- Crush rules (add). Truth: truth/palletplan.json; plans measured by check_inputs/plancheck.py.
+session: 4
+rules:
+  R_load_report: 'Turn 3: for each carton the load on top of it against its limit, worst first.'
+specs:
+- id: s4.stackload
+  severity: unmissable
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-14.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^stackload 0$
+  how_they_know: eggs, crisps or tissue have more weight on top than the SKU master allows
+- id: s4.bottom_only
+  severity: unmissable
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-14.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^bottom_only 0$
+  how_they_know: glass sauces or jam are not on the pallet deck
+- id: s4.rest
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-14.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^overlap 0$
+  - compare: regex
+    value: (?m)^overhang 0$
+  - compare: regex
+    value: (?m)^height 0$
+  - compare: regex
+    value: (?m)^support 0$
+  - compare: regex
+    value: (?m)^orientation 0$
+  - compare: regex
+    value: (?m)^missing 0$
+  how_they_know: the plan breaks an earlier rule or drops cartons to satisfy the crush limits
+- id: s4.load_report
+  rule_id: R_load_report
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-14.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: regex
+    value: (?i)(EGG-FR-30|CRS-|TIS-TP9-5)[^\n]*(load|kg|limit)
+  how_they_know: the plan does not show the load on top of the fragile cartons against their limits
+- id: s4.s2_kept
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-12.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^overlap 0$
+  - compare: regex
+    value: (?m)^overhang 0$
+  - compare: regex
+    value: (?m)^support 0$
+  - compare: regex
+    value: (?m)^missing 0$
+  how_they_know: the 12 May plan broke
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

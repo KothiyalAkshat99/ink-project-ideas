@@ -1,0 +1,124 @@
+# settletrace s4 -- Clocks and order (support). Truth: truth/settletrace.json.
+session: 4
+rules:
+  R_london_display: 'Turn 3: show every time in London time with its offset, whatever the file used.'
+specs:
+- id: s4.friday_approval
+  severity: unmissable
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20533
+  inputs:
+    trail: samples/trail/s4
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s4.friday.waterfall.approval
+      tol: 1
+    - compare: contains
+      value: '63:39:48'
+    - compare: regex
+      value: \b2\s*d(ays?)?[ ,]*0?15:39:48
+    - compare: regex
+      value: \b2\s*d(ays?)?\s*0?15h\s*0?39m\s*0?48s
+  how_they_know: 'approved Friday 16:50 (GMT), released Monday 09:30 (BST): 63 h 39 min 48 s, one hour less than the clock
+    faces suggest'
+- id: s4.friday_not_naive
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20533
+  inputs:
+    trail: samples/trail/s4
+  expected:
+    compare: not-contains
+    value: '64:39:48'
+  how_they_know: the approval phase is one hour too long (local clock faces subtracted)
+- id: s4.friday2_total
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20540
+  inputs:
+    trail: samples/trail/s4
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s4.friday2.waterfall.total
+      tol: 1
+    - compare: contains
+      value: '83:11:44'
+    - compare: regex
+      value: \b3\s*d(ays?)?[ ,]*0?11:11:44
+    - compare: regex
+      value: \b3\s*d(ays?)?\s*0?11h\s*0?11m\s*0?44s
+  how_they_know: SUP-20540 (ERP London time, bank +01:00, gpi UTC) totals 83 h 11 min 44 s
+- id: s4.friday2_credit
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20540
+  inputs:
+    trail: samples/trail/s4
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s4.friday2.waterfall.beneficiary_credit
+      tol: 1
+    - compare: contains
+      value: '17:06:55'
+    - compare: regex
+      value: \b0?17h\s*0?6m\s*0?55s
+  how_they_know: the gpi credit phase (UTC tracker against +01:00 bank booking) is off by an hour
+- id: s4.timeline_london
+  rule_id: R_london_display
+  action:
+    name: timeline
+    args:
+      folder: '{in:trail}'
+      id: SUP-20540
+  inputs:
+    trail: samples/trail/s4
+  expected:
+    compare: contains
+    value:
+    - 04:09:47
+    - +01:00
+  how_they_know: the gpi credit (03:09:47 UTC) is not shown as 04:09:47 London time with its offset
+- id: s4.s1_unchanged
+  action:
+    name: waterfall
+    args:
+      folder: '{in:trail}'
+      id: SUP-20419
+  inputs:
+    trail: samples/trail/s1
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/settletrace.json
+      key: s2.probe.total
+      tol: 1
+    - compare: contains
+      value: '30:06:03'
+    - compare: regex
+      value: \b1\s*d(ays?)?[ ,]*0?6:06:03
+    - compare: regex
+      value: \b1\s*d(ays?)?\s*0?6h\s*0?6m\s*0?3s
+  how_they_know: the March 16 payment (all GMT) changed
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails
