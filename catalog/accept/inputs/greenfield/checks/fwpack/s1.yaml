@@ -1,0 +1,196 @@
+# fwpack s1 -- Keypad HEX merge (add, X1 setup)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 1
+rules:
+  R_hex_addressing: extended segment (type 02) and linear (type 04) addressing both work
+  R_hard_errors: bad input stops with a hard error naming the line or address, never silent output
+  R_cmp: cmp exits 0 for same data, 1 for different, 2 for input errors
+specs:
+- id: s1.merge_digest
+  severity: unmissable
+  action:
+    name: build_image
+    args:
+      task: merge
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: digest
+  inputs:
+    f0: samples/images/s1/keypad_boot.hex
+    f1: samples/images/s1/keypad_app.hex
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    truth: truth/s1/truth.json
+    key: boot+app.digest
+  how_they_know: boot + app merged must hold exactly the bytes of both files at their addresses
+- id: s1.merge_segments
+  severity: major
+  action:
+    name: build_image
+    args:
+      task: merge
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: segment
+  inputs:
+    f0: samples/images/s1/keypad_boot.hex
+    f1: samples/images/s1/keypad_app.hex
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: regex
+    of: result
+    value: 0x00000000,0x00002E35,11830
+  - compare: regex
+    of: result
+    value: 0x00007000,0x00007F7F,3968
+  how_they_know: 'two ranges: the app 0x0000-0x2E35 and the bootloader 0x7000-0x7F7F'
+- id: s1.type02_bootloader
+  severity: major
+  action:
+    name: build_image
+    args:
+      task: merge
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: digest
+  rule_id: R_hex_addressing
+  inputs:
+    f0: samples/images/s1/old_bootloader_type02.hex
+    f1: samples/images/s1/keypad_app.hex
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    truth: truth/s1/truth.json
+    key: boot+app.digest
+  how_they_know: the old bootloader file uses segment records (x16); merged with the app it must give the same image
+- id: s1.bad_checksum_line
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: info
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_hard_errors
+  inputs:
+    f0: samples/images/s1/broken_checksum.hex
+  expected:
+  - compare: regex
+    of: result
+    value: \b38\b
+  - compare: exit-code
+    value: nonzero
+  how_they_know: line 38 has a bad checksum; the tool must stop and say line 38
+- id: s1.overlap_diff_error
+  severity: unmissable
+  action:
+    name: run_tool
+    args:
+      task: merge
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_hard_errors
+  inputs:
+    f0: samples/images/s1/keypad_boot.hex
+    f1: samples/images/s1/overlap_diff.hex
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)0x0*7000
+  - compare: exit-code
+    value: nonzero
+  how_they_know: 'the debug build runs into the bootloader with different bytes at 0x7000: hard error with the address'
+- id: s1.overlap_same_ok
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: merge
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  inputs:
+    f0: samples/images/s1/keypad_boot.hex
+    f1: samples/images/s1/overlap_same.hex
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: overlapping with identical bytes is fine (her stated rule)
+- id: s1.bin_export
+  severity: major
+  action:
+    name: export_binary
+    args:
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options:
+        fill: '0xFF'
+  inputs:
+    f0: samples/images/s1/keypad_boot.hex
+    f1: samples/images/s1/keypad_app.hex
+  expected:
+  - compare: exact
+    truth: truth/s1/truth_enrich.json
+    key: bin_merged_keypad.sha256_fill_FF
+  - compare: numeric
+    of: result
+    value: 32640
+    tol: 0
+  how_they_know: the old ISP programmer wants 32640 bytes from 0x0000 with the gap as 0xFF
+- id: s1.cmp_same_crlf
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: cmp
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_cmp
+  inputs:
+    f0: samples/images/s1/keypad_app.hex
+    f1: samples/images/s1/keypad_app_crlf_lower.hex
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: 'CRLF and lowercase hex hold the same data: cmp says same'
+- id: s1.cmp_different
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: cmp
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_cmp
+  inputs:
+    f0: samples/images/s1/keypad_app.hex
+    f1: samples/images/s1/overlap_diff.hex
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: regex
+    of: result
+    value: (?i)0x0*68\b
+  how_they_know: the first differing address is 0x0068
