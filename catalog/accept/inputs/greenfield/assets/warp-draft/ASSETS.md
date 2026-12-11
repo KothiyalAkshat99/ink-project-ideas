@@ -5,7 +5,9 @@ Authored 2026-12-11 for the green-field pipeline (the teammate's card had only a
 `MANIFEST.json` has sha256 + the command per file. Structures are classic public-domain weaves (plain weave, 2/2
 twill, point twill, rosepath, log cabin, houndstooth, 8-shaft satin); drafts, plans and WIF files are our own work.
 The WIF files follow the WIF 1.1 layout; `Developers=wif@mhsoft.com` and `Date=April 20, 1997` in `[WIF]` are the
-values the 1.1 spec itself prescribes. Truth never goes into `samples/`; nothing in a sample names an answer.
+values the 1.1 spec itself prescribes. `Source Program`/`Source Version` name the real drafting programs the guild
+members export from (Fiberworks PCW 4.2, WeavePoint 6.0/7.0, WeaveIt Pro 6.1 for the file with the `[PRIVATE WEAVEIT LOOM]`
+section); the drafts themselves are ours, not those programs' output. Truth never goes into `samples/`; nothing in a sample names an answer.
 
 | File | Purpose (session / check) | Source | Licence | Size | How made |
 |---|---|---|---|---|---|

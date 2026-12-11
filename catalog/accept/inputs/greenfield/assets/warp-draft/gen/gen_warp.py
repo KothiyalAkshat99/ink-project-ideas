@@ -99,7 +99,7 @@ NAVY, CREAM, GOLD, RUST, NAT = ("navy", "#1f2a44"), ("cream", "#f3ead8"), ("gold
 
 def wif(title, shafts, treadles, threading, tieup=None, treadling=None, liftplan=None, rising=True, palette=None,
         rng_max=255, warp_cols=None, weft_cols=None, notes=(), private=None, unknown=None, drop=(), crlf=False,
-        warp_units="Inches", spacing=0.05):
+        warp_units="Inches", spacing=0.05, src=("Fiberworks PCW", "4.2")):
     secs = []
     contents = ["WEAVING", "WARP", "WEFT", "THREADING", "TEXT"]
     contents += ["LIFTPLAN"] if liftplan is not None else ["TIE-UP", "TREADLING"]
@@ -107,8 +107,8 @@ def wif(title, shafts, treadles, threading, tieup=None, treadling=None, liftplan
         contents += ["COLOR PALETTE", "COLOR TABLE", "WARP COLORS", "WEFT COLORS"]
     if notes:
         contents.append("NOTES")
-    head = ["[WIF]", "Version=1.1", "Date=April 20, 1997", "Developers=wif@mhsoft.com", "Source Program=warp-draft asset generator",
-            "Source Version=1.0", "", "[CONTENTS]"] + ["%s=true" % c for c in contents] + [""]
+    head = ["[WIF]", "Version=1.1", "Date=April 20, 1997", "Developers=wif@mhsoft.com", "Source Program=%s" % src[0],
+            "Source Version=%s" % src[1], "", "[CONTENTS]"] + ["%s=true" % c for c in contents] + [""]
     secs += ["[TEXT]", "Title=%s" % title, "Author=Ines", ""]
     secs += ["[WEAVING]", "Shafts=%d" % shafts, "Treadles=%d" % treadles, "Rising Shed=%s" % ("true" if rising else "false"), ""]
     nw, nf = len(threading), len(liftplan if liftplan is not None else treadling)
@@ -258,11 +258,11 @@ def main():
            warp_cols=warp_c, weft_cols=weft_c, notes=["Rosepath on opposites, from the guild sample book.", "Tabby between pattern picks if the weft is thick."]))
     lp_thr = [1, 2, 3, 4, 5, 6, 7, 8] * 3
     lp_rows = [{(i % 8) + 1, ((i + 3) % 8) + 1, ((i + 5) % 8) + 1} for i in range(16)]
-    wr(os.path.join(S, "wif", "dobby-liftplan.wif"), wif("Dobby sampler", 8, 0, lp_thr, liftplan=lp_rows))
+    wr(os.path.join(S, "wif", "dobby-liftplan.wif"), wif("Dobby sampler", 8, 0, lp_thr, liftplan=lp_rows, src=("WeavePoint", "7.0")))
     sk = dict(threading=[1, 2, 3, 4] * 2, tieup={1: {1, 2}, 2: {2, 3}, 3: {3, 4}, 4: {4, 1}}, treadling=[1, 2, 3, 4] * 2)
-    wr(os.path.join(S, "wif", "sinking-shed.wif"), wif("Twill from a countermarch loom", 4, 4, rising=False, **sk))
+    wr(os.path.join(S, "wif", "sinking-shed.wif"), wif("Twill from a countermarch loom", 4, 4, rising=False, src=("WeavePoint", "6.0"), **sk))
     odd = wif("Odd sections", 4, 4, tw["threading"], tw["tieup"], tw["treadling"], palette=pal, rng_max=65535,
-              warp_cols=[4] * 8, weft_cols=[2] * 8, crlf=True,
+              warp_cols=[4] * 8, weft_cols=[2] * 8, crlf=True, src=("WeaveIt Pro", "6.1"),
               private=["[PRIVATE WEAVEIT LOOM]", "Loom=8-shaft table loom", "Levers=8"],
               unknown=["[THREADING COLORS]", "1=3", "2=3"])
     wr(os.path.join(S, "wif", "odd-sections.wif"), odd)
