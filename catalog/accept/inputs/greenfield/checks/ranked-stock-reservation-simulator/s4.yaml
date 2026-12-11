@@ -1,0 +1,38 @@
+# holdreplay s4 -- Partial fulfilment (support). Hand-written 2026-12-11. Truth: truth/s4_stock_partial.csv.
+session: 4
+rules:
+  R_open_orders: 'Turn 4-6: a list of paid orders that still have units to ship.'
+specs:
+- id: s4.partial_end_state
+  severity: unmissable
+  action: {name: replay_stock, args: {events: ['{in:par}']}}
+  inputs: {par: samples/replay-data/events/partial.jsonl}
+  expected: {compare: csv-equal, truth: truth/s4_stock_partial.csv}
+  how_they_know: the incident order (3 reserved, 2 shipped, rest cancelled) does not put the third cassette back on
+    the shelf, or puts back three
+- id: s4.incident_order_cancelled
+  action: {name: order_status, args: {events: ['{in:par}'], order_id: ORD-2611-003601}}
+  inputs: {par: samples/replay-data/events/partial.jsonl}
+  expected: {compare: regex, of: all, value: '(?i)cancel'}
+  how_they_know: the partially shipped and then cancelled order does not show as cancelled
+- id: s4.cancel_after_full_ship_noop
+  action: {name: order_status, args: {events: ['{in:par}'], order_id: ORD-2611-003604}}
+  inputs: {par: samples/replay-data/events/partial.jsonl}
+  expected: {compare: regex, of: all, value: '(?i)ship'}
+  how_they_know: an order already fully shipped became "cancelled" and gave its cassettes back
+- id: s4.ship_more_than_held
+  action: {name: replay_report, args: {events: ['{in:par}']}}
+  inputs: {par: samples/replay-data/events/partial.jsonl}
+  expected: {compare: regex, of: all, value: '(?is)ORD-2611-003602.{0,300}(exceed|more than|refus|reject|only 2)'}
+  how_they_know: the pedal order holds 2 but a shipment of 3 went through silently
+- id: s4.ship_unpaid
+  action: {name: replay_report, args: {events: ['{in:par}']}}
+  inputs: {par: samples/replay-data/events/partial.jsonl}
+  expected: {compare: regex, of: all, value: '(?is)ORD-2611-003603.{0,300}(not paid|unpaid|no payment|refus|reject)'}
+  how_they_know: bar tape was shipped on an order nobody paid for
+- id: s4.open_orders
+  rule_id: R_open_orders
+  action: {name: replay_report, args: {events: ['{in:par}']}}
+  inputs: {par: samples/replay-data/events/partial.jsonl}
+  expected: {compare: contains, value: [ORD-2611-003607, ORD-2611-003602]}
+  how_they_know: the open-orders list misses the cassette order with 1 left to ship or the pedal order nobody shipped

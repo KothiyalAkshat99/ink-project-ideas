@@ -2,150 +2,99 @@
   "version": 1,
   "id": "ranked-stock-reservation-simulator",
   "collection": "shortlist",
-  "title": "Stock reservation simulator",
+  "title": "holdreplay: stock-hold replay over Kafka order-event dumps",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is commerce systems engineer. I need to replay a store reservation policy on synthetic customer events, then inspect cancellations or partial holds that make it fail.",
-  "persona": "Commerce systems engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am the commerce systems engineer at an online bike-parts shop that oversold brake sets and cassettes on Black Friday. I am writing a TypeScript library and CLI that replays our kcat dumps of the order-events topic offline on a virtual clock, under any hold policy, so I can see what really happened and test a new policy before production.",
+  "persona": "Commerce systems engineer at an online bicycle-parts shop who builds her own offline stock-hold replay tool in TypeScript",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Prove the documented public calls using a deterministic local test harness."
+    "language": "TypeScript",
+    "marker": "package.json",
+    "build": "npm ci --offline --no-audit --no-fund && npm run build",
+    "test": "npm test",
+    "starter": "Start with a TypeScript package (tsc to dist/, node:test) whose CLI prints the project name, and a smoke test.",
+    "dependencies": {
+      "1": [
+        "typescript@5.6.3",
+        "@types/node@20.17.6"
+      ],
+      "2": [
+        "zod@3.23.8"
+      ],
+      "8": [
+        "pure-rand@6.1.0"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Record received units",
+      "theme": "Receipts",
       "kind": "add",
-      "intent": "Record received units. Exercise the workflow with this concrete starting case: Two SKUs with test quantities.",
-      "fixtures": "Two SKUs with test quantities.",
-      "check": "Available units match receipt totals."
+      "intent": "Replay the kcat dump of stock receipts offline (envelope + JSON payload string) and print available units per SKU as a table and CSV, ordered by occurredAt; a second partition file; stock at a cut-off time with a +01:00 offset.",
+      "fixtures": "replay-data/events/receipts.jsonl; replay-data/events/receipts_p2.jsonl; replay-data/notes/order-events-schema.md; replay-data/notes/how-i-dumped.txt",
+      "check": "BRK-220 70 and CHN-12S-126 170 available; kcat trailer lines and the tombstone skipped and reported; with the partition-2 file TYR-700x28-FLD 76; at 09:00 Rome CHN-12S-126 is 125."
     },
     {
-      "theme": "Create reservations",
+      "theme": "Reservations",
       "kind": "add",
-      "intent": "Create reservations. Exercise the workflow with this concrete starting case: Two carts competing for stock.",
-      "fixtures": "Two carts competing for stock.",
-      "check": "Overselling is rejected.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record received units.",
-          "check": "Earlier sample: Two SKUs with test quantities. Expected: Available units match receipt totals."
-        }
-      ]
+      "intent": "Carts race for the last 3 brake sets: all-or-nothing holds, rejections recorded with SKU/requested/available, payment commits the hold, per-SKU available/held/committed/shipped, one-order lookup; zod validation of every event.",
+      "fixtures": "replay-data/events/race.jsonl; replay-data/events/malformed_sample.jsonl",
+      "check": "BRK-220 available 0, held 1, committed 2; ORD-2611-003302 and the two-line ORD-2611-003304 rejected; the three invalid messages are named by offset and skipped."
     },
     {
-      "theme": "Expire a hold",
+      "theme": "Expiry",
       "kind": "add",
-      "intent": "Expire a hold. Exercise the workflow with this concrete starting case: Virtual clock crosses one deadline.",
-      "fixtures": "Virtual clock crosses one deadline.",
-      "check": "Expired stock becomes available once.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Create reservations.",
-          "check": "Earlier sample: Two carts competing for stock. Expected: Overselling is rejected."
-        }
-      ]
+      "intent": "Holds expire after 15 minutes on a virtual clock; doubled sweeper ticks give expired stock back once; a payment at exactly the deadline is late and flagged; the state at a chosen moment.",
+      "fixtures": "replay-data/events/expiry.jsonl",
+      "check": "TYR-700x28-FLD ends available 2, held 5, committed 3; ORD-2611-003503 paid at its deadline is late, ORD-2611-003504 paid 1 ms before is paid; at 12:21Z 5 tyres are free."
     },
     {
-      "theme": "Handle partial fulfillment",
+      "theme": "Partial fulfilment",
       "kind": "support",
-      "intent": "Handle partial fulfillment. Exercise the workflow with this concrete starting case: Three units reserved and two shipped.",
-      "fixtures": "Three units reserved and two shipped.",
-      "check": "Remaining hold is preserved correctly.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Expire a hold.",
-          "check": "Earlier sample: Virtual clock crosses one deadline. Expected: Expired stock becomes available once."
-        }
-      ]
+      "intent": "Reserve 3, ship 2, cancel the rest: the remainder goes back; shipments beyond the hold or for unpaid orders are refused; cancel after full shipment is a no-op; open-orders list.",
+      "fixtures": "replay-data/events/partial.jsonl",
+      "check": "CST-11-34 available 5, committed 1, shipped 6; the 3-pedal and unpaid shipments are refused and named; ORD-2611-003607 is an open order."
     },
     {
-      "theme": "Model late payment",
+      "theme": "Late payment",
       "kind": "add",
-      "intent": "Model late payment. Exercise the workflow with this concrete starting case: Payment event arrives after hold expiry.",
-      "fixtures": "Payment event arrives after hold expiry.",
-      "check": "Outcome follows stored policy.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle partial fulfillment.",
-          "check": "Earlier sample: Three units reserved and two shipped. Expected: Remaining hold is preserved correctly."
-        }
-      ]
+      "intent": "Late payments follow policy.json: re-reserve if every line is still in stock, else refund flag; a refund-only fallback policy; a refund list for customer care.",
+      "fixtures": "replay-data/policy.json; replay-data/events/late_pay.jsonl",
+      "check": "ORD-2611-003701 re-reserved; ORD-2611-003702 and ORD-2611-003704 refund-flagged (no half orders); LGT-USB-800 available 1, committed 3."
     },
     {
-      "theme": "Compare reservation strategies",
+      "theme": "Compare policies",
       "kind": "add",
-      "intent": "Compare reservation strategies. Exercise the workflow with this concrete starting case: Identical orders under two policies.",
-      "fixtures": "Identical orders under two policies.",
-      "check": "Availability and rejected orders are comparable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Model late payment.",
-          "check": "Earlier sample: Payment event arrives after hold expiry. Expected: Outcome follows stored policy."
-        }
-      ]
+      "intent": "Black Friday replayed under 10- and 20-minute holds side by side (rejected, expired, late, re-reserved, availability every 15 minutes); the dump is in partition batches, not time order.",
+      "fixtures": "replay-data/events/bf2026.jsonl; replay-data/policies/hold10.json; replay-data/policies/hold20.json; replay-data/notes/SUP-48211.txt",
+      "check": "End states match per policy; 318 vs 371 rejected orders and 179 vs 53 late payments; a file-order replay would reject only 48."
     },
     {
-      "theme": "Inject event retries",
-      "kind": "add",
-      "intent": "Inject event retries. Exercise the workflow with this concrete starting case: Duplicate order and cancellation events.",
-      "fixtures": "Duplicate order and cancellation events.",
-      "check": "Idempotency preserves stock counts.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare reservation strategies.",
-          "check": "Earlier sample: Identical orders under two policies. Expected: Availability and rejected orders are comparable."
-        }
-      ]
+      "theme": "Retries and duplicates",
+      "kind": "reliability",
+      "intent": "The dead-letter re-processing dump (same-eventId re-deliveries and new-eventId retries) must replay to exactly the clean night's stock; report skipped duplicates; the same dump passed twice.",
+      "fixtures": "replay-data/events/bf2026_redelivered.jsonl; replay-data/events/bf2026.jsonl; replay-data/policies/hold10.json",
+      "check": "Redelivered end state equals the clean hold10 state; 162 re-delivered messages reported skipped; the same file twice equals once."
     },
     {
-      "theme": "Simulate demand spikes",
+      "theme": "Demand spikes",
       "kind": "add",
-      "intent": "Simulate demand spikes. Exercise the workflow with this concrete starting case: Seeded queue with replenishment lag.",
-      "fixtures": "Seeded queue with replenishment lag.",
-      "check": "Conservation holds at each event.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Inject event retries.",
-          "check": "Earlier sample: Duplicate order and cancellation events. Expected: Idempotency preserves stock counts."
-        }
-      ]
+      "intent": "A seeded spike generator with replenishment lag writing kcat-style dumps, a per-event conservation check, and StockAdjusted cycle counts that may only take free units.",
+      "fixtures": "replay-data/events/cycle_counts.jsonl",
+      "check": "Same seed gives identical bytes; the spike replays with conservation holding; BAR-TAPE-BLK ends 33 free; the -10 and -4 corrections are refused and the latter named by offset 1279915."
     },
     {
-      "theme": "Version policy and replay",
-      "kind": "add",
-      "intent": "Version policy and replay. Exercise the workflow with this concrete starting case: Old and new hold durations.",
-      "fixtures": "Old and new hold durations.",
-      "check": "Each historical output uses its own policy.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Simulate demand spikes.",
-          "check": "Earlier sample: Seeded queue with replenishment lag. Expected: Conservation holds at each event."
-        }
-      ]
+      "theme": "Versioned policies",
+      "kind": "refactor",
+      "intent": "Policies change over time: the deadline comes from the version live at hold creation, a late payment from the version live when the money arrived, effectiveFrom with +01:00; a policy-at query.",
+      "fixtures": "replay-data/policies/history/policy-2026-09.json; replay-data/policies/history/policy-2026-11-bf.json; replay-data/policies/history/policy-2026-12.json; replay-data/events/nov_dec_2026.jsonl",
+      "check": "ORD-2611-009001 paid (15-minute hold kept), ORD-2611-009002 refund-flagged (Black Friday policy from 23:00Z), ORD-2612-009003 re-reserved under the December rule; policy-at 23:00Z names 2026-11-bf."
     },
     {
-      "theme": "Export a regression scenario",
-      "kind": "add",
-      "intent": "Export a regression scenario. Exercise the workflow with this concrete starting case: Minimal partial-hold failure.",
-      "fixtures": "Minimal partial-hold failure.",
-      "check": "Replay captures stock and order state.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Version policy and replay.",
-          "check": "Earlier sample: Old and new hold durations. Expected: Each historical output uses its own policy."
-        }
-      ]
+      "theme": "Regression scenario",
+      "kind": "support",
+      "intent": "Shrink the 3 December stranded-hold incident under the legacy policy to a 1-minimal event file, export it as a fixture with its expected end state, and write the README for the order-service team.",
+      "fixtures": "replay-data/policies/legacy-2025.json; replay-data/events/incident_2026-12-03.jsonl; replay-data/policy.json",
+      "check": "466 messages shrink to 5 for ORD-2612-001477; legacy and current end states match; the stranded hold is named; npm test passes with the fixture."
     }
   ]
 }
