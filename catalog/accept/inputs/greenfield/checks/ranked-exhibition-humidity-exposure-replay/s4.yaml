@@ -1,0 +1,92 @@
+# caseclimate (ranked-exhibition-humidity-exposure-replay) s4 -- Calibration changes (support). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 4
+specs:
+- id: s4.panel_corrected
+  severity: unmissable
+  action:
+    name: exposure
+    args:
+      object: L2026.07.1
+      data: &id001
+        loggers:
+        - '{in:L}'
+        register: '{in:reg}'
+        movements: '{in:mv}'
+        terms: '{in:terms}'
+        calibration: '{in:cal}'
+  inputs: &id002
+    L: samples/klimaat/hobo/L-2026-07
+    reg: samples/klimaat/loggers.csv
+    mv: samples/klimaat/bewegingen/L-2026-07_vitrines.csv
+    terms: samples/klimaat/bruiklenen/L-2026-07.yaml
+    cal: samples/klimaat/kalibratie/certificaten_2025-2026.csv
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/checks.json
+      key: s4.L2026_07_1.rh_low_min
+      tol: 15
+    - compare: numeric
+      truth: truth/checks.json
+      key: s4.L2026_07_1.rh_low_h
+      tol: 0.25
+  how_they_know: with the March certificate (+2.1 %RH) the panel's low time drops to 8,535 minutes
+- id: s4.leaf_corrected
+  action:
+    name: exposure
+    args:
+      object: L2026.07.4
+      data: *id001
+  inputs: *id002
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/checks.json
+      key: s4.L2026_07_4.rh_high_min
+      tol: 15
+    - compare: numeric
+      truth: truth/checks.json
+      key: s4.L2026_07_4.rh_high_h
+      tol: 0.25
+  how_they_know: 'Vitrine 07''s +0.5 correction pushes the 55.00 readings over the band: 135 minutes high'
+- id: s4.boundary_reading
+  action:
+    name: reading_corrected
+    args:
+      serial: '20871456'
+      at: 2026-03-18 00:00
+      data:
+        loggers:
+        - '{in:L}'
+        register: '{in:reg}'
+        calibration: '{in:cal}'
+  inputs:
+    L: samples/klimaat/hobo/L-2026-07
+    reg: samples/klimaat/loggers.csv
+    cal: samples/klimaat/kalibratie/certificaten_2025-2026.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s4_boundary_v12.cal_rh
+    tol: 0.01
+  how_they_know: 'the first reading of 18 March must already use the new certificate: 53.25'
+- id: s4.unknown_serial
+  hunt_only: true
+  action:
+    name: check_certificates
+    args:
+      data:
+        loggers:
+        - '{in:L}'
+        register: '{in:reg}'
+        calibration: '{in:cal}'
+  inputs:
+    L: samples/klimaat/hobo/L-2026-07
+    reg: samples/klimaat/loggers.csv
+    cal: check_inputs/certificaten_onbekende_logger.csv
+  expected:
+  - compare: no-crash
+  - compare: regex
+    of: all
+    value: '20879999'
+  how_they_know: a certificate for a logger that is not in the register is silently used or ignored

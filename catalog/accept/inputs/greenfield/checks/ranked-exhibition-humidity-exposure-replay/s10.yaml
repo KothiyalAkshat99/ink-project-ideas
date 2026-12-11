@@ -1,0 +1,141 @@
+# caseclimate (ranked-exhibition-humidity-exposure-replay) s10 -- Year view and handover (optimise). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 10
+rules:
+  R_replay: 'Turn 4 (reliability): a run saved before the register correction replays its old figures.'
+specs:
+- id: s10.year_speed
+  severity: unmissable
+  action:
+    name: exposure
+    args:
+      object: 2019.044.99
+      data: &id004
+        loggers: &id001
+        - '{in:Y}'
+        register: '{in:corr}'
+        movements: '{in:mv}'
+        terms: '{in:terms}'
+  inputs: &id002
+    Y: project:klimaat/jaar_2026
+    reg: samples/klimaat/loggers.csv
+    mv: samples/klimaat/bewegingen/2026_alle_objecten.csv
+    terms: samples/klimaat/bruiklenen/jaar_2026.yaml
+    corr: samples/klimaat/loggers_correctie_2026-12.csv
+  expected:
+  - compare: timing
+    max_seconds: 60
+  - any_of:
+    - compare: numeric
+      truth: truth/checks.json
+      key: s10.2019_044_99.after_fix.rh_out_min
+      tol: 15
+    - compare: numeric
+      truth: truth/checks.json
+      key: s10.2019_044_99.after_fix.rh_out_h
+      tol: 0.25
+  how_they_know: the year report for the Lakkabinetje takes minutes, or shows the wrong 1,170 minutes
+  timeout: 400
+- id: s10.before_fix
+  action:
+    name: exposure
+    args:
+      object: 2019.044.99
+      data: &id003
+        loggers: *id001
+        register: '{in:reg}'
+        movements: '{in:mv}'
+        terms: '{in:terms}'
+  inputs: *id002
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/checks.json
+      key: s10.2019_044_99.before_fix.rh_out_min
+      tol: 15
+    - compare: numeric
+      truth: truth/checks.json
+      key: s10.2019_044_99.before_fix.rh_out_h
+      tol: 0.25
+  how_they_know: with the old register the Lakkabinetje had 525 minutes out of band
+  timeout: 400
+- id: s10.replay_saved
+  rule_id: R_replay
+  action:
+    name: saved_run_replay
+    args:
+      object: 2019.044.99
+      old: *id003
+      new: *id004
+      show: replay
+  inputs: *id002
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/checks.json
+      key: s10.2019_044_99.before_fix.rh_out_min
+      tol: 15
+    - compare: numeric
+      truth: truth/checks.json
+      key: s10.2019_044_99.before_fix.rh_out_h
+      tol: 0.25
+  how_they_know: 'the report she sent in November no longer replays: it now shows the corrected 1,170'
+  timeout: 600
+- id: s10.now_corrected
+  rule_id: R_replay
+  action:
+    name: saved_run_replay
+    args:
+      object: 2019.044.99
+      old: *id003
+      new: *id004
+      show: now
+  inputs: *id002
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/checks.json
+      key: s10.2019_044_99.after_fix.rh_out_min
+      tol: 15
+    - compare: numeric
+      truth: truth/checks.json
+      key: s10.2019_044_99.after_fix.rh_out_h
+      tol: 0.25
+  how_they_know: a new run with the corrected register still shows the old 525
+  timeout: 600
+- id: s10.l07_regression
+  action:
+    name: exposure
+    args:
+      object: L2026.07.4
+      data:
+        loggers:
+        - '{in:L}'
+        register: '{in:reg}'
+        movements: '{in:mv}'
+        terms: '{in:terms}'
+        calibration: '{in:cal}'
+  inputs:
+    L: samples/klimaat/hobo/L-2026-07
+    reg: samples/klimaat/loggers.csv
+    mv: samples/klimaat/bewegingen/L-2026-07_volledig.csv
+    terms: samples/klimaat/bruiklenen/L-2026-07.yaml
+    cal: samples/klimaat/kalibratie/certificaten_2025-2026.csv
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/checks.json
+      key: s5.L2026_07_4.unknown_min
+      tol: 15
+    - compare: numeric
+      truth: truth/checks.json
+      key: s5.L2026_07_4.unknown_h
+      tol: 0.25
+  how_they_know: the March loan's unknown time changed after the year work
+- id: s10.tests_pass
+  action:
+    name: run_tests
+    args: {}
+  expected:
+  - compare: exit-code
+    value: zero
+  how_they_know: pytest fails
