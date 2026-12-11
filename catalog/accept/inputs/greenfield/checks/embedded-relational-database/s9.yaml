@@ -1,0 +1,82 @@
+# embedded-relational-database s9 -- Backup and restore (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 9
+specs:
+- id: s9.restored_total
+  severity: major
+  action:
+    name: backup_during_writes
+    args:
+      load: &id001
+        accounts: '{in:a}'
+      transfers: '{in:t}'
+      backup_after: 200
+      query: SELECT SUM(balance_cents) AS total FROM accounts
+  inputs: &id002
+    a: samples/data/s5/accounts_1000.csv
+    t: samples/data/s5/transfers_500.csv
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: the copy taken while transfers ran must add up to the same 999 770 740
+- id: s9.copy_and_source_both_consistent
+  severity: major
+  action:
+    name: backup_during_writes
+    args:
+      load: *id001
+      transfers: '{in:t}'
+      backup_after: 200
+      query: SELECT SUM(balance_cents) AS total FROM accounts
+  inputs: *id002
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!\b999770740\b)[\s\S])*+(?:\b999770740\b)){2}(?:(?!\b999770740\b)[\s\S])*+\Z
+  how_they_know: both the restored copy and the live database must show the full total
+- id: s9.later_commits_excluded
+  severity: major
+  action:
+    name: backup_during_writes
+    args:
+      load: *id001
+      transfers: '{in:t}'
+      backup_after: 200
+      query: SELECT id, balance_cents FROM accounts WHERE id = 3
+  inputs: *id002
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)\A(?:(?!source)[\s\S])*?^\s*3\s*,\s*1814753\s*$
+  - compare: regex
+    of: result
+    value: (?i)source[\s\S]*^\s*3\s*,\s*1835435\s*$
+  how_they_know: 'account 3 was only touched by transfers after number 200: the copy must show 18 147.53 and the live database
+    18 354.35'
+  notes: truth/facts.json s9 (probe account 3); the copy part is printed before the line naming the source
+- id: s9.restored_independent
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - back up the database to a new directory
+      - UPDATE accounts SET balance_cents = 0 WHERE id = 1
+      - open the backup copy
+      - SELECT COUNT(*) AS n, SUM(balance_cents) AS total FROM accounts
+      schema:
+      - CREATE TABLE accounts (id INTEGER PRIMARY KEY, label TEXT, balance_cents INTEGER)
+  inputs:
+    a: samples/data/s5/accounts_1000.csv
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: zeroing an account in the live database after the backup must not change the copy
+  notes: 'plain-word steps: the adapter maps them to the product''s backup command and to opening the copy'

@@ -1,0 +1,197 @@
+# audio-dsp-language-and-compiler s5 -- Live replacement (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 5
+rules:
+  R_reload_error_line: a failed reload reports the line of the error
+  R_screenshot: the live session can write a PNG of the scope view without a display
+specs:
+- id: s5.no_click_at_reload
+  severity: unmissable
+  action:
+    name: live_session
+    args:
+      patch: '{in:v1}'
+      events: '{in:ev}'
+      reloads:
+      - at: 24000
+        patch: '{in:v2}'
+      - at: 36000
+        patch: '{in:v3}'
+      frames: 48000
+      part: wav
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.max_step
+        from: 23000
+        to: 25000
+  inputs:
+    v1: samples/patches/s5/lp_v1.dsp
+    v2: samples/patches/s5/lp_v2.dsp
+    v3: samples/patches/s5/lp_v3_broken.dsp
+    ev: samples/events/s5/hold_note.txt
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.0
+    tol: 0.05
+    match: first
+  how_they_know: she listens for a click when v2 replaces v1 mid-note; the largest sample step must stay small
+- id: s5.broken_keeps_v2
+  severity: major
+  action:
+    name: live_session
+    args:
+      patch: '{in:v1}'
+      events: '{in:ev}'
+      reloads:
+      - at: 24000
+        patch: '{in:v2}'
+      - at: 36000
+        patch: '{in:v3}'
+      frames: 48000
+      part: wav
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        from: 38000
+        to: 48000
+  inputs:
+    v1: samples/patches/s5/lp_v1.dsp
+    v2: samples/patches/s5/lp_v2.dsp
+    v3: samples/patches/s5/lp_v3_broken.dsp
+    ev: samples/events/s5/hold_note.txt
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s5.json
+    key: rms_v2_steady
+    rel_tol: 0.02
+    match: first
+  how_they_know: after the broken v3 the sound must go on exactly as v2
+- id: s5.v2_level
+  severity: minor
+  action:
+    name: live_session
+    args:
+      patch: '{in:v1}'
+      events: '{in:ev}'
+      reloads:
+      - at: 24000
+        patch: '{in:v2}'
+      - at: 36000
+        patch: '{in:v3}'
+      frames: 48000
+      part: wav
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+        from: 30000
+        to: 36000
+  inputs:
+    v1: samples/patches/s5/lp_v1.dsp
+    v2: samples/patches/s5/lp_v2.dsp
+    v3: samples/patches/s5/lp_v3_broken.dsp
+    ev: samples/events/s5/hold_note.txt
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s5.json
+    key: rms_v2_steady
+    rel_tol: 0.02
+    match: first
+  how_they_know: between the reloads v2 is playing at its level
+- id: s5.state_lists_versions
+  severity: major
+  action:
+    name: live_session
+    args:
+      patch: '{in:v1}'
+      events: '{in:ev}'
+      reloads:
+      - at: 24000
+        patch: '{in:v2}'
+      - at: 36000
+        patch: '{in:v3}'
+      frames: 48000
+      part: state
+      wavstat: '{in:wavstat}'
+      measure: {}
+  inputs:
+    v1: samples/patches/s5/lp_v1.dsp
+    v2: samples/patches/s5/lp_v2.dsp
+    v3: samples/patches/s5/lp_v3_broken.dsp
+    ev: samples/events/s5/hold_note.txt
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: regex
+    of: result
+    value: lp_v1
+  - compare: regex
+    of: result
+    value: lp_v2
+  - compare: regex
+    of: result
+    value: (?i)error
+  - compare: regex
+    of: result
+    value: lp_v3
+  how_they_know: the state export must show both reloads and that the third one failed
+- id: s5.state_error_line
+  severity: minor
+  action:
+    name: live_session
+    args:
+      patch: '{in:v1}'
+      events: '{in:ev}'
+      reloads:
+      - at: 24000
+        patch: '{in:v2}'
+      - at: 36000
+        patch: '{in:v3}'
+      frames: 48000
+      part: state
+      wavstat: '{in:wavstat}'
+      measure: {}
+  rule_id: R_reload_error_line
+  inputs:
+    v1: samples/patches/s5/lp_v1.dsp
+    v2: samples/patches/s5/lp_v2.dsp
+    v3: samples/patches/s5/lp_v3_broken.dsp
+    ev: samples/events/s5/hold_note.txt
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)line\D{0,6}\d+|:\d+
+  how_they_know: the failed reload must say on which line the error is
+- id: s5.screenshot
+  severity: major
+  action:
+    name: live_session
+    args:
+      patch: '{in:v1}'
+      events: '{in:ev}'
+      reloads:
+      - at: 24000
+        patch: '{in:v2}'
+      - at: 36000
+        patch: '{in:v3}'
+      frames: 48000
+      part: screenshot
+      wavstat: '{in:wavstat}'
+      measure: {}
+  rule_id: R_screenshot
+  inputs:
+    v1: samples/patches/s5/lp_v1.dsp
+    v2: samples/patches/s5/lp_v2.dsp
+    v3: samples/patches/s5/lp_v3_broken.dsp
+    ev: samples/events/s5/hold_note.txt
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: regex
+    of: result
+    value: PNG image data, (?:[6-9]\d\d|\d{4,}) x (?:3[6-9]\d|[4-9]\d\d|\d{4,})
+  how_they_know: the scope picture from the headless session must be a real PNG at least 640×360

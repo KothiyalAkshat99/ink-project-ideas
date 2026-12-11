@@ -1,0 +1,131 @@
+# qpcr s9 -- Reviewer round: stats and figures (change of mind / add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 9
+rules:
+  R_stats: Welch t on the log scale per bio replicate with optional BH adjustment
+  R_design_errors: design file problems are reported with line numbers
+specs:
+- id: s9.welch_p
+  severity: unmissable
+  action:
+    name: analysis
+    args:
+      task: stats
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      options: {}
+      select:
+      - DREB2
+  rule_id: R_stats
+  inputs:
+    f0: samples/hana-qpcr-exports/s5/
+    f1: samples/hana-qpcr-exports/s5/study.txt
+    f2: samples/hana-qpcr-exports/s7/efficiencies.csv
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/truth_s9_enrich.json
+    key: s5_v1.ddcq_act_E2.0.p
+    tol: 0.0002
+  how_they_know: 'Welch t-test on log2 per bio replicate: DREB2 day 1 severe vs control p = 0.0058'
+- id: s9.bh_p
+  severity: major
+  action:
+    name: analysis
+    args:
+      task: stats
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      options:
+        adjust: BH
+      select:
+      - DREB2
+  rule_id: R_stats
+  inputs:
+    f0: samples/hana-qpcr-exports/s5/
+    f1: samples/hana-qpcr-exports/s5/study.txt
+    f2: samples/hana-qpcr-exports/s7/efficiencies.csv
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/truth_s9_enrich.json
+    key: s5_v1.ddcq_act_E2.0.p_bh_all_days
+    tol: 0.001
+  how_they_know: 'BH-adjusted over all days: 0.0344'
+- id: s9.mean_log2fc
+  severity: minor
+  action:
+    name: analysis
+    args:
+      task: stats
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      options: {}
+      select:
+      - DREB2
+  inputs:
+    f0: samples/hana-qpcr-exports/s5/
+    f1: samples/hana-qpcr-exports/s5/study.txt
+    f2: samples/hana-qpcr-exports/s7/efficiencies.csv
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/truth_s9_enrich.json
+    key: s5_v1.ddcq_act_E2.0.mean_log2fc
+    tol: 0.02
+  how_they_know: mean log2 fold change 2.27
+- id: s9.design_errors
+  severity: major
+  action:
+    name: analysis
+    args:
+      task: stats
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      - '{in:f3}'
+      options: {}
+      select: []
+  rule_id: R_design_errors
+  inputs:
+    f0: samples/hana-qpcr-exports/s5/
+    f1: samples/hana-qpcr-exports/s5/study.txt
+    f2: samples/hana-qpcr-exports/s7/efficiencies.csv
+    f3: samples/hana-qpcr-exports/s9/design_joris.txt
+  expected:
+  - compare: regex
+    of: result
+    value: \b14\b
+  - compare: regex
+    of: result
+    value: (?i)duplicate
+  how_they_know: Joris's design file has a duplicate sample on line 14
+- id: s9.bars_svg
+  severity: minor
+  action:
+    name: figure
+    args:
+      task: bars
+      inputs:
+      - '{in:a}'
+      - '{in:b}'
+      options:
+        gene: DREB2
+  inputs:
+    a: samples/hana-qpcr-exports/s5/
+    b: samples/hana-qpcr-exports/s5/study.txt
+  expected:
+  - compare: regex
+    of: result
+    value: <svg\b
+  - compare: regex
+    of: result
+    value: <rect\b
+  how_they_know: the bar chart is an SVG with bars

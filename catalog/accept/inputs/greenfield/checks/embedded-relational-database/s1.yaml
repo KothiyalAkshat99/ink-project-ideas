@@ -1,0 +1,162 @@
+# embedded-relational-database s1 -- Tables and queries (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 1
+rules:
+  R_left_join: customers without orders must be listed too (LEFT JOIN), and orders of a customer that does not exist must
+    be findable
+  R_null_counts: COUNT(*) counts rows, COUNT(column) and SUM skip NULLs, the way SQLite does
+  R_keyed_edits: 'two rows with equal values under different keys: updating or deleting one by key leaves the other alone'
+specs:
+- id: s1.unpaid_balances
+  severity: unmissable
+  action:
+    name: run_sql
+    args:
+      load: &id001
+        customers: '{in:cust}'
+        orders: '{in:ord}'
+      statements:
+      - SELECT c.id, c.name, SUM(o.amount_cents - COALESCE(o.paid_cents, 0)) AS unpaid_cents FROM customers c JOIN orders
+        o ON o.customer_id = c.id GROUP BY c.id, c.name HAVING SUM(o.amount_cents - COALESCE(o.paid_cents, 0)) > 0 ORDER BY
+        c.id
+  inputs: &id002
+    cust: samples/data/s1/customers.csv
+    ord: samples/data/s1/orders.csv
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s1_unpaid_inner.csv
+    ordered: true
+    header: skip
+  how_they_know: SQLite on the same two CSV files lists five customers with unpaid balances and these exact amounts
+- id: s1.left_join_keeps_customers
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - SELECT c.id, c.name, COUNT(o.id) AS orders FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GROUP BY c.id,
+        c.name ORDER BY c.id
+  rule_id: R_left_join
+  inputs: *id002
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s1_left_join_counts.csv
+    ordered: true
+    header: skip
+  how_they_know: customers 4 and 8 never ordered; a left join must still list them with 0 orders
+- id: s1.orphan_orders
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - SELECT o.id, o.customer_id FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL ORDER BY
+        o.id
+  rule_id: R_left_join
+  inputs: *id002
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s1_orphan_orders.csv
+    ordered: true
+    header: skip
+  how_they_know: orders 1012 and 1013 point at customer 99, who is not in the customer file
+- id: s1.null_counts
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - SELECT COUNT(*) AS order_rows, COUNT(paid_cents) AS paid_known, SUM(paid_cents) AS paid_sum FROM orders
+  rule_id: R_null_counts
+  inputs: *id002
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s1_null_counts.csv
+    ordered: true
+    header: skip
+  how_they_know: '15 orders, 12 with a known paid amount, 64400 paid in total: COUNT of a column skips NULLs, COUNT(*) does
+    not'
+- id: s1.reopen_same_rows
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - SELECT c.id, c.name, SUM(o.amount_cents - COALESCE(o.paid_cents, 0)) AS unpaid_cents FROM customers c JOIN orders
+        o ON o.customer_id = c.id GROUP BY c.id, c.name HAVING SUM(o.amount_cents - COALESCE(o.paid_cents, 0)) > 0 ORDER BY
+        c.id
+      reopen_before_last: true
+  inputs: *id002
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s1_unpaid_inner.csv
+    ordered: true
+    header: skip
+  how_they_know: after closing the shell and opening the directory again the answer must not change
+- id: s1.keyed_update_one_duplicate
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: {}
+      statements:
+      - CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)
+      - INSERT INTO t VALUES (1, 'same')
+      - INSERT INTO t VALUES (2, 'same')
+      - UPDATE t SET v = 'changed' WHERE id = 2
+      - SELECT id, v FROM t ORDER BY id
+  rule_id: R_keyed_edits
+  expected:
+  - compare: csv-equal
+    value: 'id,v
+
+      1,same
+
+      2,changed'
+    ordered: true
+    header: skip
+  how_they_know: two rows hold the same value under keys 1 and 2; updating key 2 must leave row 1 alone
+- id: s1.keyed_delete_keeps_twin
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: {}
+      statements:
+      - CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)
+      - INSERT INTO t VALUES (1, 'same')
+      - INSERT INTO t VALUES (2, 'same')
+      - UPDATE t SET v = 'changed' WHERE id = 2
+      - DELETE FROM t WHERE id = 2
+      - SELECT id, v FROM t ORDER BY id
+  rule_id: R_keyed_edits
+  expected:
+  - compare: csv-equal
+    value: 'id,v
+
+      1,same'
+    ordered: true
+    header: skip
+  how_they_know: after deleting the updated row the original duplicate must still be there
+- id: s1.bad_sql_no_crash
+  severity: minor
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - SELEC * FORM orders
+  inputs: *id002
+  expected:
+  - compare: no-crash
+  how_they_know: he typed SELEC by mistake and the shell panicked instead of printing a syntax error
+  hunt_only: true

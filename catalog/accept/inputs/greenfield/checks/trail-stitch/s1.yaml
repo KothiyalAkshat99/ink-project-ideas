@@ -1,0 +1,313 @@
+# trail-stitch s1 -- Join overlapping tracks (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 1
+rules:
+  R_source_at_instant: 'for any instant she asks which device gave the fix: watch, phone, or both where both logged it'
+  R_disagreement_choice: where the devices disagree at one instant the tool shows both positions and uses the one she picks,
+    whatever order the files come in; inputs stay untouched
+specs:
+- id: s1.practice_five_fixes
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!2026-09-13[T ]10:0\d)[\s\S])*+(?:2026-09-13[T ]10:0\d)){5}(?:(?!2026-09-13[T ]10:0\d)[\s\S])*+\Z
+  how_they_know: 'she drew the two little tracks on paper: 10:00 to 10:04 is five fixes, the shared 10:02 only once'
+  notes: 5 timeline rows carrying a 2026-09-13 10:0x time; summary lines rarely repeat the full date
+- id: s1.practice_one_1002
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!2026-09-13[T ]10:02)[\s\S])*+(?:2026-09-13[T ]10:02)){1}(?:(?!2026-09-13[T ]10:02)[\s\S])*+\Z
+  how_they_know: both devices logged 10:02 at the same spot; seeing it twice in the timeline means the join counted it twice
+- id: s1.practice_order
+  severity: minor
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: 0\.0010*\b[\s\S]*0\.0020*\b[\s\S]*0\.0030*\b[\s\S]*0\.0040*\b
+  how_they_know: walking east along the equator the longitudes must go 0.001, 0.002, 0.003, 0.004 in that order
+- id: s1.source_1001_watch
+  severity: major
+  action:
+    name: inspect_instant
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      time: '2026-09-13T10:01:00Z'
+  rule_id: R_source_at_instant
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)A_watch|watch|\bA\b
+  how_they_know: at 10:01 only the watch was recording, so that fix can only have come from the watch
+- id: s1.source_1002_both
+  severity: major
+  action:
+    name: inspect_instant
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      time: '2026-09-13T10:02:00Z'
+  rule_id: R_source_at_instant
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)\A(?=[\s\S]*(?:A_watch|watch|\bA\b))(?=[\s\S]*(?:B_phone|phone|\bB\b))
+  how_they_know: '10:02 is the handoff: both files have that fix, so the tool has to say both devices gave it'
+- id: s1.source_1003_phone
+  severity: minor
+  action:
+    name: inspect_instant
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      time: '2026-09-13T10:03:00Z'
+  rule_id: R_source_at_instant
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)B_phone|phone|\bB\b
+  how_they_know: the watch had stopped by 10:03, so the fix there is the phone's
+- id: s1.disagree_visible
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  rule_id: R_disagreement_choice
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone_disagree.gpx
+  expected:
+  - compare: regex
+    of: all
+    value: 0\.00030*\b
+  how_they_know: she moved the phone's 10:02 fix 33 m north on purpose; if that position appears nowhere the disagreement
+    was hidden
+  notes: the phone's latitude 0.0003 must be shown somewhere (row, conflict line or warning)
+- id: s1.disagree_prefer_watch
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      prefer: A_watch.gpx
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  rule_id: R_disagreement_choice
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone_disagree.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^(?=[^\n]*2026-09-13[T ]10:02)(?![^\n]*0\.00030*\b)[^\n]*$
+  how_they_know: she chose the watch at 10:02, so the joined row for 10:02 has the watch's position on the equator
+- id: s1.disagree_prefer_phone
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:a}'
+      - '{in:b}'
+      prefer: B_phone_disagree.gpx
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  rule_id: R_disagreement_choice
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone_disagree.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^[^\n]*2026-09-13[T ]10:02[^\n]*0\.00030*\b
+  how_they_know: this time she picked the phone at 10:02, so that row has to carry the phone's latitude 0.0003
+- id: s1.reverse_order_same_walk
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:b}'
+      - '{in:a}'
+      prefer: A_watch.gpx
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  rule_id: R_disagreement_choice
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+    b: samples/walks/practice/B_phone_disagree.gpx
+  expected:
+  - compare: same-as
+    spec: s1.disagree_prefer_watch
+  how_they_know: she dropped the phone file first this time with the same choice; the walk must come out exactly the same
+  skip_if_failed: s1.disagree_prefer_watch
+- id: s1.hohgant_shared_once
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    w: samples/walks/2026-09-13_hohgant/watch_2026-09-13.gpx
+    p: samples/walks/2026-09-13_hohgant/phone_2026-09-13.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!2026-09-13[T ]09:12:30)[\s\S])*+(?:2026-09-13[T ]09:12:30)){1}(?:(?!2026-09-13[T ]09:12:30)[\s\S])*+\Z
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!2026-09-13[T ]09:14:50)[\s\S])*+(?:2026-09-13[T ]09:14:50)){1}(?:(?!2026-09-13[T ]09:14:50)[\s\S])*+\Z
+  how_they_know: at 09:12:30 and 09:14:50 both the watch and the phone logged a fix; each instant must be in the walk once
+- id: s1.hohgant_span
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    w: samples/walks/2026-09-13_hohgant/watch_2026-09-13.gpx
+    p: samples/walks/2026-09-13_hohgant/phone_2026-09-13.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: 2026-09-13[T ]08:02:00
+  - compare: regex
+    of: result
+    value: 2026-09-13[T ]09:58:52
+  how_they_know: she started at 08:02 with the watch and stopped the phone at 09:58:52; the joined walk must run from one
+    to the other
+- id: s1.hohgant_watch_distance
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    w: samples/walks/2026-09-13_hohgant/watch_2026-09-13.gpx
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s1.json
+    key: hohgant.watch_distance_m
+    rel_tol: 0.01
+  how_they_know: her own haversine script gives about 5.35 km for the watch file alone
+  notes: distance of the watch file alone; haversine on the written coordinates, 1 % for other radii
+- id: s1.hohgant_stable
+  severity: minor
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    w: samples/walks/2026-09-13_hohgant/watch_2026-09-13.gpx
+    p: samples/walks/2026-09-13_hohgant/phone_2026-09-13.gpx
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: running the same join twice gave her two different timelines
+- id: s1.same_file_twice_no_crash
+  severity: minor
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:a}'
+      - '{in:a}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    a: samples/walks/practice/A_watch.gpx
+  expected:
+  - compare: no-crash
+  how_they_know: she dragged the watch file in twice by mistake and the tool crashed instead of noticing
+  hunt_only: true

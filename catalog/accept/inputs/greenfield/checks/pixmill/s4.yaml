@@ -1,0 +1,116 @@
+# pixmill s4 -- Quality pass (add / outside)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 4
+rules:
+  R_linear: resampling in linear light with the named filters
+  R_alpha: alpha images resampled premultiplied, no dark fringe
+specs:
+- id: s4.gamma_checkerboard
+  severity: unmissable
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 512x512
+        fit: inside
+        filter: lanczos3
+      check_flags:
+      - --only
+      - mean_c0
+  rule_id: R_linear
+  inputs:
+    m: samples/masters/s4/xadrez_1px.png
+  expected:
+  - compare: numeric
+    of: result
+    value: 188
+    tol: 1
+    match: first
+  how_they_know: the 1 px checkerboard downscaled to 512 has mean 188 (linear light), not 128
+- id: s4.lanczos_photo
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 300x300
+        fit: inside
+        filter: lanczos3
+      check_flags:
+      - --only
+      - mean_c0
+  rule_id: R_linear
+  inputs:
+    m: samples/masters/s4/foto_01.png
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: ref_s4_foto_01_lanczos3_c0
+    tol: 0.5
+    match: first
+  how_they_know: Lanczos3 300 px thumbnail matches the reference (mean within 0.5)
+- id: s4.box_photo
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 300x300
+        fit: inside
+        filter: box
+      check_flags:
+      - --only
+      - mean_c1
+  rule_id: R_linear
+  inputs:
+    m: samples/masters/s4/foto_02.tif
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: ref_s4_foto_02_box_c1
+    tol: 0.5
+    match: first
+  how_they_know: box filter thumbnail matches its reference
+- id: s4.logo_alpha_no_fringe
+  severity: minor
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 300x300
+        fit: inside
+      check_flags: []
+  rule_id: R_alpha
+  inputs:
+    m: samples/masters/s4/logotipo_ahlb_alfa.png
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^channels=4$
+  how_they_know: the logo keeps alpha and is resampled premultiplied
+- id: s4.s1_sizes_kept
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 300x300
+        fit: inside
+      check_flags: []
+  inputs:
+    m: samples/masters/s1/BHL-0001_postal_ribeira.png
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^width=300$
+  - compare: regex
+    of: result
+    value: (?m)^height=241$
+  how_they_know: the s1 fit-inside sizes stay the same after the quality pass

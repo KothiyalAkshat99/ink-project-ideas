@@ -1,0 +1,238 @@
+# audio-dsp-language-and-compiler s1 -- Language and evaluator (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 1
+rules:
+  R_feedback: a signal can use its own past values (y@4800) for feedback
+  R_parse_errors: a patch with a mistake gives an error naming the line
+specs:
+- id: s1.sine_first_samples
+  severity: unmissable
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: ''
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first
+        first: 4
+        from: 1
+  inputs:
+    patch: samples/patches/s1/sine440.dsp
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s1.json
+    key: sine440.first.1
+    tol: 0.0001
+    match: first
+  - compare: numeric
+    of: result
+    truth: truth/s1.json
+    key: sine440.first.4
+    tol: 0.0001
+    match: last
+  how_they_know: her table of sin(2*pi*440*n/48000)/2 starts 0, 0.0288, 0.0575 …; the render must match to four decimals
+  notes: --from 1 --first 4 prints samples 1..4; first value = truth first[1], last = first[4]
+- id: s1.sine_frequency
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: ''
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.zc_freq
+  inputs:
+    patch: samples/patches/s1/sine440.dsp
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 440
+    tol: 2
+    match: first
+  how_they_know: the oscillator is set to 440 Hz; counting zero crossings over one second must give 440
+- id: s1.sine_rms
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: ''
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+  inputs:
+    patch: samples/patches/s1/sine440.dsp
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s1.json
+    key: sine440.rms
+    rel_tol: 0.01
+    match: first
+  how_they_know: a 0.5 sine has an RMS of 0.3536
+- id: s1.delay_one_sample
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first_nonzero
+  inputs:
+    patch: samples/patches/s1/delay1.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 1
+    tol: 0
+    match: first
+  how_they_know: z1 of an impulse at sample 0 must put it at sample 1, not 0 or 2
+- id: s1.gain_half_peak
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.peak
+  inputs:
+    patch: samples/patches/s1/gain_half.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/tone_1k_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.4
+    tol: 0.0001
+    match: first
+  how_they_know: her 0.8 test tone at gain 0.5 must peak at 0.4
+- id: s1.echo_second_tap
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first
+        from: 4800
+        first: 1
+  rule_id: R_feedback
+  inputs:
+    patch: samples/patches/s1/echo.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_48k_1s.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.5
+    tol: 0.0001
+    match: first
+  how_they_know: 100 ms after the impulse the echo comes back at half level
+- id: s1.echo_third_tap
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first
+        from: 9600
+        first: 1
+  rule_id: R_feedback
+  inputs:
+    patch: samples/patches/s1/echo.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_48k_1s.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.25
+    tol: 0.0001
+    match: first
+  how_they_know: and again at a quarter after 200 ms, because it is fed back
+- id: s1.silence_stays_silent
+  severity: minor
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.peak
+  inputs:
+    patch: samples/patches/s1/gain_half.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/silence_48k.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.0
+    tol: 1.0e-09
+    match: first
+  how_they_know: silence through a gain must stay silence
+- id: s1.parse_error_line
+  severity: minor
+  action:
+    name: render_messages
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: ''
+      options: []
+  rule_id: R_parse_errors
+  inputs:
+    patch: samples/patches/s5/lp_v3_broken.dsp
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)line\s*\d+|:\d+(?::\d+)?\b
+  how_they_know: a patch with a dangling + must give an error that says which line

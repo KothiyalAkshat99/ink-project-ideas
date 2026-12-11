@@ -1,0 +1,295 @@
+# treebuild s10 -- Classroom mode and handover (remove / outside)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 10
+rules:
+  R_spanish_errors: common errors are explained in Spanish
+  R_batch_isolation: one bad or big file never stops the batch for the others
+  R_class_same: class shortcuts give exactly the numbers of the full commands
+  R_md_table: the result folder has the distance matrix as a Markdown table
+  R_location: the class folder comes from --carpeta, else TREEBUILD_CARPETA, else ./clase
+  R_nj_steps: the NJ teaching mode prints every join with its Q values and branch lengths
+specs:
+- id: s10.summary_lists_all
+  severity: unmissable
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      locate: flag
+      part: summary
+      which: ''
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+  expected:
+  - compare: regex
+    of: result
+    value: ejercicio1
+  - compare: regex
+    of: result
+    value: ejercicio2_sin_alinear
+  - compare: regex
+    of: result
+    value: Ejercicio3
+  how_they_know: the summary lists all three student files
+- id: s10.svg_leaves
+  severity: major
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      locate: flag
+      part: svg
+      which: ejercicio1.fasta
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+  expected:
+  - compare: regex
+    of: result
+    value: <svg\b
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!<text\b)[\s\S])*+(?:<text\b)){8}
+  how_they_know: ejercicio1 has 8 frogs; the picture labels all of them
+- id: s10.unaligned_error_spanish
+  severity: major
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      locate: flag
+      part: error
+      which: ejercicio2_sin_alinear.fasta
+  rule_id: R_spanish_errors
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)alinead|longitud|largo
+  how_they_know: the unaligned file gets a Spanish message about alignment or length
+- id: s10.batch_continues
+  severity: major
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      locate: flag
+      part: svg
+      which: Ejercicio3.FASTA
+  rule_id: R_batch_isolation
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+  expected:
+  - compare: regex
+    of: result
+    value: <svg\b
+  how_they_know: 'the bad file before it must not stop the batch: Ejercicio3 still gets its picture'
+- id: s10.matrix_csv_same
+  severity: major
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      locate: flag
+      part: matrix_csv
+      which: ejercicio1.fasta
+  rule_id: R_class_same
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+  expected:
+  - compare: same-as
+    spec: s10.dist_ejercicio1
+  how_they_know: the class matrix must equal what `dist` gives for the same file
+- id: s10.dist_ejercicio1
+  severity: minor
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: k2p
+      gamma: ''
+      deletion: ''
+      min_overlap: ''
+      format: csv
+  rule_id: R_class_same
+  inputs:
+    aln: samples/data/s10/ejercicio1.fasta
+  expected:
+  - compare: no-crash
+  how_they_know: reference run for the class matrix
+- id: s10.matrix_md_table
+  severity: major
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      locate: flag
+      part: matrix_md
+      which: ejercicio1.fasta
+  rule_id: R_md_table
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^\|.*\|\s*$
+  - compare: regex
+    of: result
+    value: (?m)^\|?\s*:?-{3,}
+  how_they_know: the matrix as a Markdown table students can read
+- id: s10.big_file
+  severity: major
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      - '{in:f3}'
+      locate: flag
+      part: svg
+      which: all1100.fasta
+  rule_id: R_batch_isolation
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+    f3: samples/data/s9/all1100.fasta
+  expected:
+  - compare: regex
+    of: result
+    value: <svg\b
+  how_they_know: Valentina's 1100-frog file copied into the folder is processed too
+  timeout: 600
+- id: s10.flag_beats_env
+  severity: major
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      locate: both
+      part: summary
+      which: ''
+  rule_id: R_location
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+  expected:
+  - compare: regex
+    of: result
+    value: ejercicio1
+  how_they_know: with the variable pointing elsewhere, the flag still picks his folder
+- id: s10.env_alone
+  severity: minor
+  action:
+    name: class_batch
+    args:
+      files:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      locate: env
+      part: summary
+      which: ''
+  rule_id: R_location
+  inputs:
+    f0: samples/data/s10/ejercicio1.fasta
+    f1: samples/data/s10/ejercicio2_sin_alinear.fasta
+    f2: samples/data/s10/Ejercicio3.FASTA
+  expected:
+  - compare: regex
+    of: result
+    value: ejercicio1
+  how_they_know: on the lab PCs the variable alone finds the folder
+- id: s10.nj_steps_first_join
+  severity: unmissable
+  action:
+    name: nj_steps
+    args:
+      matrix: '{in:m}'
+  rule_id: R_nj_steps
+  inputs:
+    m: samples/data/s1/textbook5.csv
+  expected:
+  - compare: numeric
+    of: result
+    value: -50
+    tol: 1.0e-09
+  - compare: regex
+    of: result
+    value: \bA\b[^\n]*\bB\b
+  how_they_know: the first join is A and B with Q = -50, as in the worked example
+- id: s10.nj_steps_count
+  severity: minor
+  action:
+    name: nj_steps
+    args:
+      matrix: '{in:m}'
+  rule_id: R_nj_steps
+  inputs:
+    m: samples/data/s1/textbook5.csv
+  expected:
+  - compare: numeric
+    of: result
+    value: -40
+    tol: 1.0e-09
+  how_they_know: a later step shows Q = -40 for the C-D/E choice
+  hunt_only: true
+- id: s10.class_command_tree
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: class_command
+      input: '{in:inp}'
+      model: ''
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: leaves
+  rule_id: R_class_same
+  inputs:
+    inp: samples/data/s10/ejercicio1.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 8
+    tol: 0
+    match: first
+  how_they_know: the class shortcut makes the same 8-frog tree

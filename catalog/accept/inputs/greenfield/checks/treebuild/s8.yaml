@@ -1,0 +1,177 @@
+# treebuild s8 -- Consensus and comparisons (add, X2)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 8
+rules:
+  R_polytomy: consensus trees can have nodes with more than two children
+  R_rf: RF distance uses unrooted bipartitions and refuses different leaf sets
+specs:
+- id: s8.majority_count
+  severity: unmissable
+  action:
+    name: tree_check
+    args:
+      task: consensus
+      input: '{in:inp}'
+      model: ''
+      extra:
+        kind: majority
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: splits_nontrivial
+  inputs:
+    inp: samples/data/s8/boot100.nwk
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 9
+    tol: 0
+    match: first
+  how_they_know: majority-rule (>50 %) over his 100 trees keeps 9 groups
+- id: s8.majority_splits
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: consensus
+      input: '{in:inp}'
+      model: ''
+      extra:
+        kind: majority
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --splits
+      only: ''
+  inputs:
+    inp: samples/data/s8/boot100.nwk
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: contains
+    truth: truth/s8e.json
+    key: majority_consensus_gt50
+  how_they_know: each majority group must be in the consensus
+- id: s8.strict_polytomy
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: consensus
+      input: '{in:inp}'
+      model: ''
+      extra:
+        kind: strict
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: splits_nontrivial
+  rule_id: R_polytomy
+  inputs:
+    inp: samples/data/s8/boot100.nwk
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 4
+    tol: 0
+    match: first
+  how_they_know: the strict consensus keeps only 4 groups, so it must have polytomies
+- id: s8.strict_multifurcating
+  severity: minor
+  action:
+    name: tree_check
+    args:
+      task: consensus
+      input: '{in:inp}'
+      model: ''
+      extra:
+        kind: strict
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: max_children
+  rule_id: R_polytomy
+  inputs:
+    inp: samples/data/s8/boot100.nwk
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 4
+    tol: 100
+    match: first
+  how_they_know: a node with 3 or more children must be written as such
+  notes: loose bound; the split count spec is the real check
+  hunt_only: true
+- id: s8.rf_line2
+  severity: major
+  action:
+    name: compare_trees
+    args:
+      a: '{in:a}'
+      b: '{in:b}'
+      line: 2
+  rule_id: R_rf
+  inputs:
+    a: samples/data/s8/boot100.nwk
+    b: samples/data/s8/ml.nwk
+  expected:
+  - compare: numeric
+    of: result
+    value: 2
+    tol: 0
+    match: first
+  how_they_know: the second bootstrap tree differs from the ML tree by RF 2 (unrooted, not halved)
+- id: s8.rf_line5
+  severity: major
+  action:
+    name: compare_trees
+    args:
+      a: '{in:a}'
+      b: '{in:b}'
+      line: 5
+  rule_id: R_rf
+  inputs:
+    a: samples/data/s8/boot100.nwk
+    b: samples/data/s8/ml.nwk
+  expected:
+  - compare: numeric
+    of: result
+    value: 4
+    tol: 0
+    match: first
+  how_they_know: the fifth differs by RF 4
+- id: s8.branch_score
+  severity: minor
+  action:
+    name: compare_trees
+    args:
+      a: '{in:a}'
+      b: '{in:b}'
+      line: ''
+  inputs:
+    a: samples/data/s8/nj.nwk
+    b: samples/data/s8/ml.nwk
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.046238
+    tol: 1.0e-05
+  how_they_know: 'NJ and ML have the same shape (RF 0) but differ in branch lengths: branch score 0.0462 over all edges including
+    terminal ones'
+  notes: truth/s8e.json branch_score_nj_ml (0.045472) leaves out the terminal edge of the alphabetically first leaf; 0.046238
+    is the full Kuhner-Felsenstein value
+- id: s8.odd_leafset
+  severity: major
+  action:
+    name: compare_trees
+    args:
+      a: '{in:a}'
+      b: '{in:b}'
+      line: ''
+  rule_id: R_rf
+  inputs:
+    a: samples/data/s8/odd_leafset.nwk
+    b: samples/data/s8/ml.nwk
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)TM059_Chiloe|Telmatobufo|leaf|taxa|taxon|hoja
+  how_they_know: trees with different frogs cannot be compared; the message must say which differ

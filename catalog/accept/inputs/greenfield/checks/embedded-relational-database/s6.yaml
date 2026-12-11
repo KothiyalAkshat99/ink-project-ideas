@@ -1,0 +1,123 @@
+# embedded-relational-database s6 -- Aggregation and grouping (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 6
+rules:
+  R_having: HAVING filters groups by their aggregate
+  R_group_expression: GROUP BY an expression (the month part of the date)
+  R_group_big: grouping the 3 million row ledger stays fast
+specs:
+- id: s6.by_account
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: &id001
+        ledger: '{in:l}'
+      statements:
+      - SELECT account, COUNT(*) AS n_rows, COUNT(amount_cents) AS n_amounts, SUM(amount_cents) AS total, MIN(amount_cents)
+        AS lo, MAX(amount_cents) AS hi FROM ledger GROUP BY account ORDER BY account
+      schema: &id002
+      - CREATE TABLE ledger (id INTEGER PRIMARY KEY, account TEXT, category TEXT, amount_cents INTEGER)
+  inputs: &id003
+    l: samples/data/s6/ledger_small.csv
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s6_by_account.csv
+    ordered: true
+    header: skip
+  how_they_know: SQLite's per-account summary; E-50 has one row and no amount, so its sum, min and max are empty
+- id: s6.by_category_null_group
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - SELECT category, COUNT(*) AS n, SUM(amount_cents) AS total FROM ledger GROUP BY category ORDER BY category
+      schema: *id002
+  inputs: *id003
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s6_by_category.csv
+    ordered: true
+    header: skip
+  how_they_know: rows without a category form their own group, listed first like in SQLite
+- id: s6.having
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - SELECT account, SUM(amount_cents) AS total FROM ledger GROUP BY account HAVING SUM(amount_cents) > 20000 ORDER BY
+        account
+      schema: *id002
+  rule_id: R_having
+  inputs: *id003
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s6_having.csv
+    ordered: true
+    header: skip
+  how_they_know: only the accounts whose total is over 200 crowns
+- id: s6.big_by_kind
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load:
+        ledger: '{in:b}'
+      statements:
+      - SELECT kind, COUNT(*) AS n, SUM(amount_cents) AS total FROM ledger GROUP BY kind ORDER BY kind
+      schema: &id004
+      - CREATE TABLE ledger (id INTEGER PRIMARY KEY, account INTEGER, amount_cents INTEGER, booked_on TEXT, kind TEXT)
+  inputs:
+    b: samples/data/s6/ledger_120k.csv
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s6_120k_by_kind.csv
+    ordered: true
+    header: skip
+  how_they_know: the 120 000 ledger rows by payment kind, same as SQLite
+- id: s6.big_by_month
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load:
+        ledger: '{in:b}'
+      statements:
+      - SELECT substr(booked_on, 1, 7) AS month, COUNT(*) AS n, SUM(amount_cents) AS total FROM ledger GROUP BY month ORDER
+        BY month
+      schema: *id004
+  rule_id: R_group_expression
+  inputs:
+    b: samples/data/s6/ledger_120k.csv
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s6_120k_by_month.csv
+    ordered: true
+    header: skip
+  how_they_know: per month (first seven characters of the date) like SQLite
+- id: s6.three_million_grouped
+  severity: major
+  action:
+    name: import_timed
+    args:
+      load:
+        ledger: '{in:big}'
+      setup: []
+      query: SELECT kind, COUNT(*) AS n FROM ledger GROUP BY kind ORDER BY kind
+  rule_id: R_group_big
+  inputs:
+    big: project:data/big/ledger_3m.csv
+  expected:
+  - compare: timing
+    max_seconds: 180
+  how_they_know: grouping the 3 million row ledger by kind must finish in a few minutes
+  timeout: 600

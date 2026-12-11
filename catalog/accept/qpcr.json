@@ -4,93 +4,95 @@
   "title": "Amplification curve analysis",
   "collection": "greenfield",
   "source": "https://github.com/KothiyalAkshat99/greenfield-ideas/blob/b3f641e74ab62e49843fb212992bb5cd830f8c2d/qpcr.md",
-  "about": "I compare exported fluorescence traces from synthetic and training qPCR runs. I need transparent numerical checks and traceable data exclusions.",
-  "persona": "Lab data analyst",
+  "about": "qpcr: a scriptable qPCR analysis tool from raw amplification exports: Cq with curve QC, replicates and outliers, ΔΔCq, standard curves, a 30-plate study with inter-run calibration, melt curves, Pfaffl with geNorm, several instrument formats including 384-well and duplex, statistics and own SVG figures, and a reproducible journal deposit (RDML, Markdown MIQE report, checksum manifest) for a year of 200 plates.",
+  "persona": "Research data analyst in a plant-biology lab who has written Python analyses for years and compares every number with what she knows the samples should be",
   "stack": {
     "language": "Python",
     "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "Start with a pyproject.toml, src/main.py, and a unittest folder that prints the project name and a local smoke check.",
+    "build": "python3 -m venv .venv && .venv/bin/pip install --no-index --find-links vendor/wheels -e .",
+    "test": "pytest -p no:cacheprovider",
+    "starter": "Start with a pyproject.toml, a src/qpcr package with a click CLI, and a tests folder; numpy, click and pytest are vendored wheels.",
     "dependencies": {
-      "3": [
-        "NumPy"
+      "1": [
+        "numpy",
+        "click",
+        "pytest"
       ],
-      "9": [
+      "8": [
         "openpyxl"
       ]
     }
   },
   "milestones": [
     {
-      "theme": "Read a plate export",
+      "theme": "Cq from raw curves",
       "kind": "add",
-      "intent": "Import wells, cycles and raw fluorescence values.",
-      "fixtures": "One synthetic plate with a missing cycle in one well.",
-      "check": "Valid samples keep well identity and the missing cycle is visible."
+      "intent": "Own Cq values from raw amplification exports with a separate plate map, curve QC flags (no amplification, low plateau, hook) and a baseline-corrected long curves export.",
+      "fixtures": "data/s1/: three pilot plate exports (… plate1–3 -  Quantification Amplification Results_SYBR.csv) and map1–3.csv.",
+      "check": "B7 (bubble spike) at 24.33 and drifting H2 at 24.05 within tolerance; G9 blank with no_amp; E10 low_plateau and F6 hook flagged; no numpy reprs; curves export has 11520 rows."
     },
     {
-      "theme": "Inspect baseline and threshold",
+      "theme": "Replicates, outliers, NTC",
       "kind": "add",
-      "intent": "Display the baseline used to find a threshold crossing.",
-      "fixtures": "Three generated curves with known crossing intervals.",
-      "check": "Reported crossing ranges contain the reference points."
+      "intent": "Triplicate means and SD, which well to discard, amplifying NTCs, a manual exclusion file, per-plate QC summary and a wide sample × gene matrix.",
+      "fixtures": "data/s2/: four plate exports, map1–4.csv, exclude.csv; data/s2_plate5/: plate5 export and map5.csv.",
+      "check": "C2 (plate 1) and C12 (plate 3) dropped at the 0.5 limit, F1 too at 0.3; the unknown id in the exclusion file is reported; Grubbs drops C12 of the quadruplicate."
     },
     {
-      "theme": "Fit a calibration curve",
+      "theme": "ΔΔCq with one reference gene",
       "kind": "add",
-      "intent": "Report the fit for synthetic standard concentrations.",
-      "fixtures": "A dilution series generated from a known slope plus one outlier.",
-      "check": "Fit parameters stay within the chosen tolerance and exclusions are explicit."
+      "intent": "Relative expression against controls with actin as reference, per-bio-replicate ΔCq, day-matched calibrators and wide tables.",
+      "fixtures": "data/s3/: design.txt, two ddCq plate exports, map1–2.csv; data/s3_days/: two plates, maps, design_days*.txt.",
+      "check": "DREB2 severe day 5 log2 2.83 and NCED1 per the reference within 0.05; controls at 0; Seve d5 R4 in the design but on no plate is reported."
     },
     {
-      "theme": "Aggregate replicate wells",
+      "theme": "Standard curves",
       "kind": "add",
-      "intent": "Summarize groups without hiding a flagged outlier.",
-      "fixtures": "Two triplicates, one with an intentionally shifted replicate.",
-      "check": "Group summary identifies the flagged well and shows contributing counts."
+      "intent": "Efficiency, R² and usable dilutions for all six assays, residuals, and absolute quantification of unknowns.",
+      "fixtures": "data/s4/: six stdcurve exports and maps; data/s4_v2/: the same with added unknown wells.",
+      "check": "DREB2 99.8 % and NCED1 89.6 % efficiency within 1.5 points; AREB1 and LEA slopes within 0.06."
     },
     {
-      "theme": "Compare export formats",
+      "theme": "30-plate study",
+      "kind": "add",
+      "intent": "A drought study over 30 plates made comparable with a common threshold and inter-run calibrators, coverage report and per-plate IRC QC.",
+      "fixtures": "data/s5/: 30 study plate exports, P01–P30_map.csv, study.txt; data/s5_v2/: the same with gaps plus the P31 re-run.",
+      "check": "P17 without calibrators is named; P25's calibrator offset is flagged; Cont d3 R2 × P5CS is reported unmeasured; the P31 re-run appears."
+    },
+    {
+      "theme": "Melt curves",
+      "kind": "add",
+      "intent": "Tm per well, second peaks and shoulders, expected-Tm shifts, −dF/dT export and a per-assay melt summary.",
+      "fixtures": "data/s6/: melt exports for P01–P06 and assays_tm.csv, with the s5 exports and maps.",
+      "check": "ACT on P01 at 82.39 °C within 0.2; P01 E3 Tm shift and P06 E9 shoulder flagged; AREB1 reported as missing from the Tm file."
+    },
+    {
+      "theme": "Pfaffl and three reference genes",
+      "kind": "add",
+      "intent": "Efficiency-corrected Pfaffl with actin, EF1a and ubiquitin, geNorm stability and how many references are needed.",
+      "fixtures": "data/s7/efficiencies.csv with the s5 study.",
+      "check": "UBI excluded first with M 0.287; V2/3 0.093 so two references suffice; Pfaffl RQ of DREB2 in Cont d1 R1 is 0.844."
+    },
+    {
+      "theme": "Other instruments, 384-well, duplex",
       "kind": "support",
-      "intent": "Normalize equivalent instrument export tables.",
-      "fixtures": "Two synthetic vendor-style exports for the same traces.",
-      "check": "Wells, cycles and fluorescence align after normalization."
+      "intent": "Read xlsx exports (two software versions, decimal commas), the core facility's text export, a 384-well plate and a FAM+HEX duplex plate like the lab-cycler files.",
+      "fixtures": "data/s8/: QS5_drought_d7_v1.xlsx, QS5_drought_d7_EU.xlsx, qs_old.xlsx, QS7_384_drought_d7.xlsx, LC480_core_2026-12-04.txt, duplex FAM/HEX exports, duplex_map.csv; data/s8_v2/.",
+      "check": "Cq of A1, B8 and H24 per format equal the reference within 0.15; decimal commas give the same result; the duplex plate gives one HEX and one FAM result per well."
     },
     {
-      "theme": "Compare reference-based expression",
+      "theme": "Reviewer round: stats and figures",
       "kind": "add",
-      "intent": "Calculate relative values from defined control and target wells.",
-      "fixtures": "A small synthetic table with independently computed ratios.",
-      "check": "Normalized ratios agree with the reference tolerance."
+      "intent": "SD instead of SEM, log2 fold changes, Welch t-tests with BH adjustment, a supplementary stats table and own SVG figures.",
+      "fixtures": "data/s9/design_joris.txt with the s5 study.",
+      "check": "DREB2 day 1 severe: mean log2 2.27, p 0.0058, BH 0.0344; Joris's duplicate sample on line 14 reported; bar chart SVG with bars."
     },
     {
-      "theme": "Review melt curve peaks",
-      "kind": "support",
-      "intent": "Show peaks from a generated temperature sweep.",
-      "fixtures": "One clean peak and one pair of nearby peaks.",
-      "check": "Peak temperatures match their synthetic reference neighborhoods."
-    },
-    {
-      "theme": "Reconcile multiple plates",
-      "kind": "reliability",
-      "intent": "Use named calibration controls when joining runs.",
-      "fixtures": "Two synthetic plates with a known calibration offset.",
-      "check": "Corrected values agree within tolerance with offsets recorded."
-    },
-    {
-      "theme": "Export a complete analysis log",
-      "kind": "add",
-      "intent": "Save results, parameters, excluded wells and graphs.",
-      "fixtures": "A reviewed run with a changed baseline and one exclusion.",
-      "check": "A fresh process reproduces the included values with the recorded settings."
-    },
-    {
-      "theme": "Batch quality review",
+      "theme": "Reanalyse the year and deposit the data",
       "kind": "optimise",
-      "intent": "Screen many synthetic runs and isolate input failures.",
-      "fixtures": "Twenty valid runs and one deliberately malformed export.",
-      "check": "All valid runs complete and the malformed one receives its own report."
+      "intent": "Reanalyse 200 plates in under a minute with unchanged numbers and prepare the journal deposit: RDML, a Markdown MIQE report with SVG figures, and a checksum manifest.",
+      "fixtures": "data/s10/s10_bulk/: 200 generated plate exports with maps and study.txt; the s5 study and data/s9/design_joris.txt.",
+      "check": "200 plates within 60 s with P01 A1 unchanged; RDML holds runs and raw points; the Markdown report has efficiency and NTC tables and keeps Col-0 & dreb2<ko> readable; the manifest is identical on a re-run."
     }
   ]
 }

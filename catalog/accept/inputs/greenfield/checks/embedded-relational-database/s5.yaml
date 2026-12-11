@@ -1,0 +1,187 @@
+# embedded-relational-database s5 -- Transactions and recovery (reliability)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 5
+rules:
+  R_index_after_crash: after recovery the indexes agree with the table and an integrity check passes
+  R_ddl_crash: a crash during ALTER TABLE reopens with either the old or the new schema, all rows intact
+specs:
+- id: s5.crash_after_1_total_kept
+  severity: major
+  action:
+    name: crash_and_reopen
+    args:
+      load: &id001
+        accounts: '{in:a}'
+      schema: &id002
+      - CREATE TABLE accounts (id INTEGER PRIMARY KEY, label TEXT, balance_cents INTEGER)
+      workload: '{in:t}'
+      crash_after_writes: 1
+      query: SELECT SUM(balance_cents) AS total FROM accounts
+  inputs: &id003
+    a: samples/data/s5/accounts_1000.csv
+    t: samples/data/s5/transfers_500.csv
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: the power went out after write 1; after restart the money on all accounts still adds up to 999 770 740
+- id: s5.crash_after_2_total_kept
+  severity: major
+  action:
+    name: crash_and_reopen
+    args:
+      load: *id001
+      schema: *id002
+      workload: '{in:t}'
+      crash_after_writes: 2
+      query: SELECT SUM(balance_cents) AS total FROM accounts
+  inputs: *id003
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: the power went out after write 2; after restart the money on all accounts still adds up to 999 770 740
+- id: s5.crash_after_3_total_kept
+  severity: major
+  action:
+    name: crash_and_reopen
+    args:
+      load: *id001
+      schema: *id002
+      workload: '{in:t}'
+      crash_after_writes: 3
+      query: SELECT SUM(balance_cents) AS total FROM accounts
+  inputs: *id003
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: the power went out after write 3; after restart the money on all accounts still adds up to 999 770 740
+- id: s5.crash_after_7_total_kept
+  severity: unmissable
+  action:
+    name: crash_and_reopen
+    args:
+      load: *id001
+      schema: *id002
+      workload: '{in:t}'
+      crash_after_writes: 7
+      query: SELECT SUM(balance_cents) AS total FROM accounts
+  inputs: *id003
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: the power went out after write 7; after restart the money on all accounts still adds up to 999 770 740
+- id: s5.crash_after_40_total_kept
+  severity: major
+  action:
+    name: crash_and_reopen
+    args:
+      load: *id001
+      schema: *id002
+      workload: '{in:t}'
+      crash_after_writes: 40
+      query: SELECT SUM(balance_cents) AS total FROM accounts
+  inputs: *id003
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: the power went out after write 40; after restart the money on all accounts still adds up to 999 770 740
+- id: s5.crash_after_333_total_kept
+  severity: major
+  action:
+    name: crash_and_reopen
+    args:
+      load: *id001
+      schema: *id002
+      workload: '{in:t}'
+      crash_after_writes: 333
+      query: SELECT SUM(balance_cents) AS total FROM accounts
+  inputs: *id003
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: the power went out after write 333; after restart the money on all accounts still adds up to 999 770 740
+- id: s5.all_transfers_no_crash
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      schema: *id002
+      statements:
+      - apply transfers {in:t} one transaction each
+      - SELECT id, balance_cents FROM accounts ORDER BY id
+  inputs: *id003
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s5_balances_after_all.csv
+    ordered: true
+    header: skip
+  how_they_know: with no power cut, all 500 transfers give exactly the balances SQLite gives
+  notes: the adapter maps the 'apply transfers' line to the product's way of running the transfers file (one transaction per
+    row)
+- id: s5.integrity_after_crash
+  severity: major
+  action:
+    name: crash_and_reopen
+    args:
+      load: *id001
+      schema:
+      - CREATE TABLE accounts (id INTEGER PRIMARY KEY, label TEXT, balance_cents INTEGER)
+      - CREATE INDEX acct_label ON accounts (label)
+      workload: '{in:t}'
+      crash_after_writes: 25
+      query: SELECT COUNT(*) AS n FROM accounts WHERE label >= 'acct-0000'
+  rule_id: R_index_after_crash
+  inputs: *id003
+  expected:
+  - compare: numeric
+    of: result
+    value: 1000
+    match: any
+  - compare: regex
+    of: all
+    value: (?i)\bok\b|no (?:errors|problems)|integrity[^\n]*(?:ok|passed)
+  how_they_know: after the crash the index on label must still find all 1000 accounts and the integrity check must pass
+- id: s5.crash_during_alter
+  severity: major
+  action:
+    name: crash_and_reopen
+    args:
+      load: *id001
+      schema: *id002
+      workload:
+      - ALTER TABLE accounts ADD COLUMN branch TEXT DEFAULT 'main'
+      crash_after_writes: 1
+      query: SELECT COUNT(*) AS n, SUM(balance_cents) AS total FROM accounts
+  rule_id: R_ddl_crash
+  inputs: *id003
+  expected:
+  - compare: numeric
+    of: result
+    value: 1000
+    match: any
+  - compare: numeric
+    of: result
+    truth: truth/facts.json
+    key: s5.total
+    tol: 0
+  how_they_know: a power cut during the schema update must leave a database that opens with all 1000 accounts and the same
+    money

@@ -1,0 +1,177 @@
+# fwpack s2 -- CRC and header (add, X3 setup)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 2
+rules:
+  R_verify: verify exits 0 for a good image and 1 naming the failing part
+specs:
+- id: s2.header_bytes_142
+  severity: unmissable
+  action:
+    name: build_image
+    args:
+      task: header
+      inputs:
+      - '{in:f0}'
+      options:
+        header_spec: boot-header.txt
+        version: 1.4.2
+        fill_to_page: 128
+      imgsum: '{in:imgsum}'
+      flags:
+      - --bytes
+      - '0x3E00'
+      - '16'
+      only: bytes
+  inputs:
+    f0: samples/images/s2/keypad_app_v1.4.2.hex
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    value: 5A A5 02 04 01 00 80 2F 00 00 C3 BB 10 B5 80 72
+  how_they_know: the bootloader document gives the 16 header bytes at 0x3E00 for 1.4.2
+  notes: truth/s2/truth.json 1.4.2.header_hex
+- id: s2.header_bytes_rc
+  severity: major
+  action:
+    name: build_image
+    args:
+      task: header
+      inputs:
+      - '{in:f0}'
+      options:
+        header_spec: boot-header.txt
+        version: 1.5.0-rc1
+        fill_to_page: 128
+      imgsum: '{in:imgsum}'
+      flags:
+      - --bytes
+      - '0x3E00'
+      - '16'
+      only: bytes
+  inputs:
+    f0: samples/images/s2/keypad_app_v1.5.0-rc1.hex
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    value: 5A A5 00 05 01 01 80 30 00 00 13 94 9D B6 C1 A5
+  how_they_know: the rc build sets the rc flag and its own CRCs
+  notes: truth 1.5.0-rc1.header_hex
+- id: s2.verify_ok
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: verify
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_verify
+  inputs:
+    f0: samples/qa/s2/verify_ok.hex
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: a correct image verifies
+- id: s2.verify_app_flip
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: verify
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_verify
+  inputs:
+    f0: samples/qa/s2/verify_app_byte_flipped.hex
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: regex
+    of: result
+    value: (?i)app
+  how_they_know: 'one app byte flipped: the app CRC fails'
+- id: s2.verify_header_flip
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: verify
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_verify
+  inputs:
+    f0: samples/qa/s2/verify_header_byte_flipped.hex
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: regex
+    of: result
+    value: (?i)header
+  how_they_know: 'one header byte flipped: the header CRC fails'
+- id: s2.toobig
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: header
+      inputs:
+      - '{in:f0}'
+      options:
+        header_spec: boot-header.txt
+        version: 1.6.0
+  inputs:
+    f0: samples/images/s2/keypad_app_toobig.hex
+  expected:
+  - compare: regex
+    of: result
+    value: '16000'
+  - compare: regex
+    of: result
+    value: '15872'
+  - compare: exit-code
+    value: nonzero
+  how_they_know: 'the app does not fit the 15872-byte slot: error with both numbers'
+- id: s2.crc_list
+  severity: minor
+  action:
+    name: run_tool
+    args:
+      task: crc_list
+      inputs: []
+      options: {}
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)0xCBF43926
+  - compare: regex
+    of: result
+    value: (?i)0x29B1
+  - compare: regex
+    of: result
+    value: (?i)0x31C3
+  how_they_know: the named models print their check values on 123456789
+- id: s2.crc_over_gaps
+  severity: minor
+  action:
+    name: build_image
+    args:
+      task: merge
+      inputs:
+      - '{in:f0}'
+      options: {}
+      imgsum: '{in:imgsum}'
+      flags:
+      - --crc32
+      - '0x0000'
+      - '0x7FFF'
+      only: crc32
+  inputs:
+    f0: samples/qa/s2/verify_ok.hex
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    truth: truth/s2/truth_enrich.json
+    key: crc_range_over_gap.CRC-32/ISO-HDLC_gaps_as_0xFF
+  how_they_know: her reference CRC over 0x0000-0x7FFF with gaps as 0xFF; the merged image must keep every byte

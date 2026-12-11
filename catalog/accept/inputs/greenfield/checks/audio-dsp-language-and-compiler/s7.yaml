@@ -1,0 +1,175 @@
+# audio-dsp-language-and-compiler s7 -- Polyphonic voice allocation (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 7
+rules:
+  R_steal: with all voices busy the oldest note is stolen and the newer one keeps sounding
+specs:
+- id: s7.two_notes_first
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: '{in:events}'
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.goertzel_220
+        from: 0
+        to: 19200
+        goertzel: 220,330
+  inputs:
+    patch: samples/patches/s7/voice.dsp
+    wavstat: samples/tools/wavstat.py
+    events: samples/events/s7/three_notes.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.3
+    rel_tol: 0.1
+    match: first
+  how_they_know: the first chord holds 220 Hz at 0.3
+- id: s7.two_notes_second
+  severity: unmissable
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: '{in:events}'
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.goertzel_330
+        from: 0
+        to: 19200
+        goertzel: 220,330
+  inputs:
+    patch: samples/patches/s7/voice.dsp
+    wavstat: samples/tools/wavstat.py
+    events: samples/events/s7/three_notes.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.3
+    rel_tol: 0.1
+    match: first
+  how_they_know: and 330 Hz at 0.3 at the same time
+- id: s7.freed_voice_used
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: '{in:events}'
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.goertzel_440
+        from: 24000
+        to: 48000
+        goertzel: '440'
+  inputs:
+    patch: samples/patches/s7/voice.dsp
+    wavstat: samples/tools/wavstat.py
+    events: samples/events/s7/three_notes.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.3
+    rel_tol: 0.1
+    match: first
+  how_they_know: the third note (440) gets the voice note 1 released
+- id: s7.newer_note_keeps
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: '{in:events}'
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.goertzel_330
+        from: 24000
+        to: 48000
+        goertzel: '330'
+  inputs:
+    patch: samples/patches/s7/voice.dsp
+    wavstat: samples/tools/wavstat.py
+    events: samples/events/s7/three_notes.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.3
+    rel_tol: 0.1
+    match: first
+  how_they_know: 330 Hz must keep sounding while 440 starts
+- id: s7.released_gone
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: '{in:events}'
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.goertzel_220
+        from: 24000
+        to: 48000
+        goertzel: '220'
+  inputs:
+    patch: samples/patches/s7/voice.dsp
+    wavstat: samples/tools/wavstat.py
+    events: samples/events/s7/three_notes.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.0
+    tol: 0.01
+    match: first
+  how_they_know: note 1 was released at 20000; 220 Hz must be gone
+- id: s7.steal_oldest
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: '{in:events}'
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.goertzel_330
+        from: 26000
+        to: 48000
+        goertzel: '330'
+  rule_id: R_steal
+  inputs:
+    patch: samples/patches/s7/voice.dsp
+    wavstat: samples/tools/wavstat.py
+    events: samples/events/s7/steal.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.3
+    rel_tol: 0.1
+    match: first
+  how_they_know: with both voices busy the oldest note is taken for the third, so 330 Hz (the newer one) keeps sounding

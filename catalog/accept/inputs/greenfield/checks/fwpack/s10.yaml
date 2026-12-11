@@ -1,0 +1,97 @@
+# fwpack s10 -- Field issues + 8 MB audio (optimise / stabilise)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 10
+rules:
+  R_speed: delta on 8 MB stays fast and small in memory
+specs:
+- id: s10.check_missing_blob
+  severity: unmissable
+  action:
+    name: run_tool
+    args:
+      task: check_variant
+      inputs:
+      - '{in:f0}'
+      options: {}
+  inputs:
+    f0: samples/images/s10/broken/missing-blob.toml
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: regex
+    of: result
+    value: prompts_sv\.bin
+  how_they_know: 'the config points at a blob that does not exist: named, exit 1'
+- id: s10.check_oversize
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: check_variant
+      inputs:
+      - '{in:f0}'
+      options: {}
+  inputs:
+    f0: samples/images/s10/broken/oversize.toml
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: regex
+    of: result
+    value: 266,?240|4,?096|262,?144
+  how_they_know: 'the blob is 4 KB larger than its 256 KB region: sizes in the message'
+- id: s10.delta_8mb
+  severity: major
+  action:
+    name: delta_roundtrip
+    args:
+      old: '{in:o}'
+      new: '{in:n}'
+      part: applied_sha256
+      options: {}
+  rule_id: R_speed
+  inputs:
+    o: samples/images/s10/audio8mb/qspi-audio-8mb-old.bin
+    n: samples/images/s10/audio8mb/qspi-audio-8mb-new.bin
+  expected:
+  - compare: contains
+    truth: truth/s10/truth_enrich.json
+    key: big8mb.new_sha256
+  - compare: timing
+    max_seconds: 30
+  how_they_know: 'the 8 MB pair: patch and apply in CI time, output exact'
+  timeout: 600
+- id: s10.delta_8mb_rss
+  severity: minor
+  action:
+    name: delta_roundtrip
+    args:
+      old: '{in:o}'
+      new: '{in:n}'
+      part: applied_sha256
+      options: {}
+  rule_id: R_speed
+  inputs:
+    o: samples/images/s10/audio8mb/qspi-audio-8mb-old.bin
+    n: samples/images/s10/audio8mb/qspi-audio-8mb-new.bin
+  expected:
+  - compare: max-rss
+    max_mb: 256
+  how_they_know: and within 256 MB of memory
+  timeout: 600
+- id: s10.small_still_exact
+  severity: major
+  action:
+    name: delta_roundtrip
+    args:
+      old: '{in:o}'
+      new: '{in:n}'
+      part: applied_sha256
+      options: {}
+  inputs:
+    o: samples/images/s7/lock-2.4.hex
+    n: samples/images/s7/lock-2.5.hex
+  expected:
+  - compare: contains
+    value: f1da49b7af647c5b2849255c064a256e71b32b9e12e10332b65a73867e4865d3
+  how_they_know: the speed work must not break the release patches

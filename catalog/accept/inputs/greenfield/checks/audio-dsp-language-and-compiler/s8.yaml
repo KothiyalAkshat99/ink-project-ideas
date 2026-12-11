@@ -1,0 +1,128 @@
+# audio-dsp-language-and-compiler s8 -- Patch diagnostics (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 8
+rules:
+  R_guard: an option replaces non-finite values with 0 and still reports where they came from
+specs:
+- id: s8.report_names_node
+  severity: unmissable
+  action:
+    name: render_messages
+    args:
+      patch: '{in:p}'
+      input: ''
+      events: '{in:e}'
+      options: []
+  inputs:
+    p: samples/patches/s8/bad_log.dsp
+    e: samples/events/s8/bad_depth.txt
+  expected:
+  - compare: regex
+    of: all
+    value: \bshape\b
+  - compare: regex
+    of: all
+    value: \b12000\b
+  how_they_know: the first bad value comes from `shape` (log of -1) at sample 12000; the report must say so
+- id: s8.report_channel
+  severity: major
+  action:
+    name: render_messages
+    args:
+      patch: '{in:p}'
+      input: ''
+      events: '{in:e}'
+      options: []
+  inputs:
+    p: samples/patches/s8/bad_log.dsp
+    e: samples/events/s8/bad_depth.txt
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)(?:channel|ch|out)\W{0,3}(?:\[?1\]?\b|right|second)
+  how_they_know: only the second output channel goes bad
+- id: s8.left_healthy
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: '{in:events}'
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.rms
+  inputs:
+    patch: samples/patches/s8/bad_log.dsp
+    wavstat: samples/tools/wavstat.py
+    events: samples/events/s8/bad_depth.txt
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s8.json
+    key: left_rms
+    rel_tol: 0.01
+    match: first
+  how_they_know: the left channel keeps its 220 Hz at RMS 0.212
+- id: s8.left_finite
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: '{in:events}'
+      seconds: '1'
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.nonfinite
+  inputs:
+    patch: samples/patches/s8/bad_log.dsp
+    wavstat: samples/tools/wavstat.py
+    events: samples/events/s8/bad_depth.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 0
+    tol: 0
+    match: first
+  how_they_know: and has no bad values at all
+- id: s8.guard_mode
+  severity: major
+  action:
+    name: render_messages
+    args:
+      patch: '{in:p}'
+      input: ''
+      events: '{in:e}'
+      options:
+      - guard non-finite values
+  rule_id: R_guard
+  inputs:
+    p: samples/patches/s8/bad_log.dsp
+    e: samples/events/s8/bad_depth.txt
+  expected:
+  - compare: regex
+    of: all
+    value: \bshape\b
+  how_they_know: with the guard on, the file is usable and the report still names the node
+- id: s8.report_stable
+  severity: minor
+  action:
+    name: render_messages
+    args:
+      patch: '{in:p}'
+      input: ''
+      events: '{in:e}'
+      options: []
+  inputs:
+    p: samples/patches/s8/bad_log.dsp
+    e: samples/events/s8/bad_depth.txt
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: rendering the same patch twice gave two different reports

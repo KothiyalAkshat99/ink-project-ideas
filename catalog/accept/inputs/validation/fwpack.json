@@ -5,66 +5,78 @@
     "marker": "Cargo.toml",
     "build": "cargo build --offline",
     "test": "cargo test --offline",
-    "starter": "Start with a Cargo binary with src/main.rs that prints the project name and a local smoke check.",
+    "starter": "Start with a Cargo binary with src/main.rs that prints the project name and a local smoke check; [profile.dev] debug = 0.",
     "dependencies": {
+      "1": [
+        "clap",
+        "thiserror",
+        "anyhow",
+        "serde",
+        "csv",
+        "serde_json"
+      ],
       "3": [
         "object"
       ],
       "5": [
-        "rusqlite"
+        "rusqlite",
+        "quick-xml"
+      ],
+      "9": [
+        "toml"
       ]
     }
   },
   "sessions": [
     {
       "n": 1,
-      "fixtures": "A short deterministic byte file with a reference checksum.",
-      "expected": "The summary matches hand-known size and reference checksum."
+      "fixtures": "images/s1/keypad_boot.hex, keypad_app.hex, keypad_app_crlf_lower.hex, keypad_app_noeof.hex, broken_checksum.hex, overlap_same.hex, overlap_diff.hex, old_bootloader_type02.hex, test-fixtures/cal_00.hex … cal_39.hex; tools/imgsum.py.",
+      "expected": "Merged digest equals the reference with ranges 0x0000-0x2E35 and 0x7000-0x7F7F; the type-02 bootloader gives the same image; line 38 checksum error; different bytes at 0x7000 are a hard error; the .bin is 32640 bytes with the reference SHA-256; cmp exits 0 for CRLF/lowercase and 1 with first difference 0x0068."
     },
     {
       "n": 2,
-      "fixtures": "Two representations of the same sparse synthetic image.",
-      "expected": "Normalized populated regions match and holes are explicit."
+      "fixtures": "images/s2/boot-header.txt, keypad_app_v1.3.9.hex, keypad_app_v1.4.2.hex, keypad_app_v1.5.0-rc1.hex, keypad_app_stale_header.hex, keypad_app_toobig.hex, uart_log.txt.",
+      "expected": "Header bytes for 1.4.2 and 1.5.0-rc1 equal the bootloader document; verify exits 0 on a good image and 1 naming app or header CRC; the too-big app reports 16000 > 15872; named models print 0xCBF43926, 0x29B1, 0x31C3."
     },
     {
       "n": 3,
-      "fixtures": "A stub with separate loadable text and data sections.",
-      "expected": "Only declared loadable bytes appear at their original addresses."
+      "fixtures": "images/s3/lock.elf, lock_bootloader.hex, prompts_en.bin, prompts_fi.bin, prompts_chimes.bin, regions.cfg, regions-fi.cfg, lock-header.txt, audio_full/prompts_full.bin (generated), odd/*.elf.",
+      "expected": "The ELF image is one range 0x08008200-0x0802731F (127264 bytes, .data at its LMA, no .bss); banks at 0x90000000 and 0x900C0000 with the gap unfilled; the Finnish overlap is an error; 64-bit ELF refused; QSPI export up to last use is 836096 bytes with the reference SHA-256; merge stays under 50 MB RSS."
     },
     {
       "n": 4,
-      "fixtures": "Two adjacent regions and a third deliberately overlapping.",
-      "expected": "Adjacent regions merge and invalid overlap is reported with offsets."
+      "fixtures": "images/s4/lock-2.3.map, lock-2.4.map, lock-2.4.elf, linepc/lock-2.4.map.",
+      "expected": "2.4: mbedcrypto 40960, app 27932; 2.3 ble 19016 with wrapped names; the line PC map (Windows paths, CRLF) gives the same table; heap/stack 1536 on its own line."
     },
     {
       "n": 5,
-      "fixtures": "Two synthetic maps with a known extra data block.",
-      "expected": "The report attributes the exact byte growth."
+      "fixtures": "images/s5/lock-2.3.map, lock-2.4.map, lock-2.5.map, lock-2.5.1.map, budgets.txt, history/ (30 release maps).",
+      "expected": "Crypto exactly at 40K passes; 2.5 at 41200 fails naming crypto; the stale ble budget warns; 36864 (90 %) warns with exit 0; 2.3→2.4 crypto +7630; 2.5 adds bluetooth 19962."
     },
     {
       "n": 6,
-      "fixtures": "An image with a reserved header region and an independently calculated checksum.",
-      "expected": "The header verifies and application bytes outside its region are unchanged."
+      "fixtures": "images/s6/keypad_app.s19, keypad_app_badcount.s19, nfc_fw.s28, qspi_prompts.s37, lock_app_2.5.s37, keypad_line_pc.txt, ble_radio_patch_v3.bin, ble_radio_patch_v3.txt.",
+      "expected": "Segments 0x0000-0x2F11 (S19), 0x20000-0x259FF (S28), the .bin at 0x08070000 (15360 bytes), QSPI relocated to 0 (154112 bytes); TI-TXT has two blocks; a bad S5 count warns; a .bin without base asks for one."
     },
     {
       "n": 7,
-      "fixtures": "Two sparse images with one change of each kind.",
-      "expected": "Intervals and affected byte counts match the reference."
+      "fixtures": "images/s7/lock-2.2.hex … lock-2.5.1.hex, device-apply.txt, audio/qspi-audio-2.4.bin and 2.5.bin (generated).",
+      "expected": "Applying 2.4→2.5 and 2.2→2.4 gives the reference device streams exactly; the audio pair round-trips; the reference patch checks 0 on 2.4, 1 on 2.3 and 2 when corrupted; patch-info shows CRCs 0x2182957B and 0x31B90356."
     },
     {
       "n": 8,
-      "fixtures": "An image record with one corrupted byte and an overflowing range.",
-      "expected": "Both errors appear before output is written."
+      "fixtures": "images/s8/lock-2.6-lld.map, lock-2.6-lto.map, lock-2.6-lto.elf, modules.txt, enriched/modules.txt.",
+      "expected": "lld by file: mbedcrypto 41212; LTO by prefix: mbedcrypto 40316 with 32742 unattributed; the longest prefix wins (bluetooth 17432 plus bluetooth_gatt); top symbol mbedtls_ecp_init 2284; GNU maps still give 40960."
     },
     {
       "n": 9,
-      "fixtures": "Two test images with changed blocks and a wrong base image.",
-      "expected": "A valid base gives the target bytes and the wrong base is rejected."
+      "fixtures": "images/s9/build_all.bat, keypad/, lock rev B/, lock rev C/, lock rev C fi/.",
+      "expected": "Rev B, rev C fi and keypad images from configs equal the batch-file outputs; --set header.version=2.6.1 writes 01 06 02 00; the removed --legacy-crc flag explains what to use."
     },
     {
       "n": 10,
-      "fixtures": "A mock release assembled from three versioned artifacts.",
-      "expected": "An offline verification run reconstructs every reported checksum."
+      "fixtures": "images/s10/issues.txt, broken/missing-blob.toml, broken/oversize.toml, broken/prompts_long.bin, broken/regions-qspi256k.cfg, audio8mb/qspi-audio-8mb-old.bin and -new.bin (generated).",
+      "expected": "check names the missing prompts_sv.bin and the 4 KB oversize with exit 1; the 8 MB delta applies exactly within 30 s and 256 MB; release patches still apply exactly."
     }
   ]
 }

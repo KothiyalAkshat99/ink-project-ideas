@@ -1,0 +1,137 @@
+# audio-dsp-language-and-compiler s2 -- Signal graphs and modules (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 2
+specs:
+- id: s2.left_decay
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first
+        first: 3
+  inputs:
+    patch: samples/patches/s2/two_onepoles.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_l0_r2400_stereo.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.1
+    tol: 0.0001
+    match: first
+  - compare: numeric
+    of: result
+    value: 0.081
+    tol: 0.0001
+    match: last
+  how_they_know: the left filter's impulse response is 0.1, 0.09, 0.081 …
+- id: s2.right_silent_until_2400
+  severity: unmissable
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch1.first_nonzero
+  inputs:
+    patch: samples/patches/s2/two_onepoles.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_l0_r2400_stereo.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 2400
+    tol: 0
+    match: first
+  how_they_know: only the left channel got an impulse at the start; the right filter must stay silent until its own impulse
+    at 2400
+- id: s2.right_response
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch1.first
+        from: 2400
+        first: 2
+  inputs:
+    patch: samples/patches/s2/two_onepoles.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_l0_r2400_stereo.wav
+  expected:
+  - compare: numeric
+    of: result
+    value: 0.1
+    tol: 0.0001
+    match: first
+  - compare: numeric
+    of: result
+    value: 0.09
+    tol: 0.0001
+    match: last
+  how_they_know: 'the right filter answers its impulse at 2400 the same way: 0.1 then 0.09'
+- id: s2.left_undisturbed
+  severity: major
+  action:
+    name: render_measure
+    args:
+      patch: '{in:patch}'
+      input: '{in:input}'
+      events: ''
+      seconds: ''
+      engine: ''
+      block: ''
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first
+        from: 2400
+        first: 1
+  inputs:
+    patch: samples/patches/s2/two_onepoles.dsp
+    wavstat: samples/tools/wavstat.py
+    input: samples/audio/impulse_l0_r2400_stereo.wav
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s2.json
+    key: left_at_2400.0
+    tol: 1.0e-06
+    match: first
+  how_they_know: the left tail at 2400 is 0.1*0.9^2400, practically zero; anything larger means the right impulse leaked into
+    it
+- id: s2.recursive_module_rejected
+  severity: minor
+  action:
+    name: render_messages
+    args:
+      patch: '{in:patch}'
+      input: ''
+      events: ''
+      options: []
+  inputs:
+    patch: samples/patches/s2/two_onepoles.dsp
+  expected:
+  - compare: no-crash
+  how_they_know: a plain module patch must not crash the renderer when only messages are read
+  hunt_only: true

@@ -4,22 +4,22 @@
   "title": "Embedded relational database",
   "collection": "long-horizon",
   "source": "https://github.com/ParichayMago/ink-project-ideas/blob/main/large-projects/systems.md#34-embedded-relational-database",
-  "about": "I work as a database developer and need this tool for my local workflow. An app developer embeds a transactional database in a local product and expects writes to survive crashes. Query planning, indexes, journaling, isolation, and schema evolution must preserve one consistent view.",
-  "persona": "Database developer who tests changes on a small, repeatable example before asking for more.",
+  "about": "ledgerdb: an embedded transactional SQL database library in Rust (std only) with a small test shell, for an offline till app whose PCs lose power. Query planning, indexes, journaling, snapshot isolation, compaction, savepoints, online backup and schema evolution must preserve one consistent view.",
+  "persona": "Backend developer who maintains an offline till app, tests every change on a small repeatable example and compares every answer with SQLite",
   "stack": {
     "language": "Rust",
     "marker": "Cargo.toml",
     "build": "cargo build --offline",
     "test": "cargo test --offline",
-    "starter": "Start with a Cargo binary with src/main.rs that prints the project name and a local smoke check."
+    "starter": "Start with a Cargo package holding a library crate (src/lib.rs) and a shell binary (src/bin/ledgerdb.rs) that prints the project name and a local smoke check."
   },
   "milestones": [
     {
       "theme": "Tables and queries",
       "kind": "add",
-      "intent": "Let me store orders and ask which customers have unpaid balances.",
-      "fixtures": "Join two fixture tables with duplicate keys on the many side and a missing customer.",
-      "check": "Compare counts, totals, and NULL behavior by hand. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — both rows appear, the other row stays unchanged, and the original duplicate remains.",
+      "intent": "Store customers and orders (CSV import) and ask which customers have unpaid balances, through a shell that runs a script of SQL against a database directory and prints each SELECT as CSV.",
+      "fixtures": "data/s1/customers.csv, data/s1/orders.csv (generated: customers without orders, orders of a missing customer, NULL paid amounts).",
+      "check": "Unpaid balances, LEFT JOIN counts, orphan orders and COUNT(*)/COUNT(col)/SUM with NULLs equal SQLite on the same CSV; reopening gives the same rows; with two equal values under different keys, update and delete by key leave the other row alone.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -81,9 +81,9 @@
     {
       "theme": "Schema evolution",
       "kind": "add",
-      "intent": "I need to change the data model without losing an existing customer’s orders.",
-      "fixtures": "Add a nullable column to a populated table and read older rows.",
-      "check": "Confirm pre-existing row IDs and balances survive and the newly nullable field is empty for those rows. Final exercise: Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — old rows read the migration’s intended value, it receives the default, and null handling follows the declared constraint.",
+      "intent": "Change the data model without losing orders: add a nullable column and a NOT NULL column with a default, reject a constraint existing rows violate, and keep a failed migration reversible.",
+      "fixtures": "data/s2/orders_v1.csv (400 rows), data/s2/orders_v1_dupes.csv (two identical orders).",
+      "check": "Migrated rows 1, 2, 400, 401 and totals equal SQLite (empty note, SEK default for old and new rows) also after reopening; the UNIQUE index over the duplicates is refused with 402 rows kept; an explicit NULL currency is refused; a rolled-back ALTER leaves the old four columns.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -145,9 +145,9 @@
     {
       "theme": "Indexes and plans",
       "kind": "add",
-      "intent": "The same query has slowed down as the order history grew. Help me understand it.",
-      "fixtures": "Build an index, compare plans and returned rows, then update an indexed value and rerun both scan and index paths.",
-      "check": "Build an index, compare plans and returned rows, then update an indexed value and rerun both scan and index paths. Final exercise: Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — all matching row IDs are returned once, other matching rows remain, and index and scan return the same ID set.",
+      "intent": "Speed up lookups on a growing ledger with indexes, an EXPLAIN that names scan or index, and the same rows either way after updates and deletes.",
+      "fixtures": "data/s3/ledger_100k.csv; data/big/ledger_3m.csv generated on the machine.",
+      "check": "Indexed lookups, the lookup after moving an indexed key, a range with duplicate boundary keys and a composite prefix query all equal SQLite; EXPLAIN names the index; importing and querying 3 M rows stays within minutes.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -209,9 +209,9 @@
     {
       "theme": "Concurrent readers and writers",
       "kind": "add",
-      "intent": "Two parts of my app need to use the same data without seeing half an edit.",
-      "fixtures": "Pause a writer between two updates and query from a reader.",
-      "check": "Read both balances during the pause and verify their total reflects a consistent snapshot. Final exercise: Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — the old reader keeps its snapshot, it sees the committed row, and later reads see the new value.",
+      "intent": "Let the till screen and the nightly report use the same data without seeing half a transfer: named connections in one process, snapshots for readers, a clear busy error for a second writer.",
+      "fixtures": "data/s4/accounts.csv (three accounts, total 2 000 000).",
+      "check": "A reader between the debit and the credit sees total 2 000 000 and never 1 925 000; the writer sees its own debit; after commit a new read shows 425000/375000 while an older snapshot keeps 300000; a second writer gets a busy/locked message.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -273,9 +273,9 @@
     {
       "theme": "Transactions and recovery",
       "kind": "reliability",
-      "intent": "I need balances to stay consistent if the app loses power midway through a transfer.",
-      "fixtures": "Interrupt a two-row transfer at controlled write boundaries.",
-      "check": "Reopen and verify either complete transaction state, total balance, and committed rows. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — the old key finds the row, the constraint failure leaves counts unchanged, and table and index agree on surviving rows.",
+      "intent": "Survive power cuts mid-transfer: after a crash at any write boundary (test hook LEDGERDB_CRASH_AFTER_WRITES=N) every transfer is fully applied or not at all.",
+      "fixtures": "data/s5/accounts_1000.csv, data/s5/transfers_500.csv.",
+      "check": "After crashes at writes 1, 2, 3, 7, 40 and 333 the total stays 999 770 740; all 500 transfers without a crash equal SQLite's balances; after a crash the label index finds all 1000 accounts and the integrity check passes; a crash during ALTER keeps all rows and money.",
       "followups": [
         {
           "when": "If the opening check passes",
@@ -337,9 +337,9 @@
     {
       "theme": "Aggregation and grouping",
       "kind": "add",
-      "intent": "Help me summarize a long ledger inside the database.",
-      "fixtures": "Group a tiny ledger with duplicate keys.",
-      "check": "Totals match a handwritten result. Final exercise: Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — row count and non-null count differ as expected, non-null count becomes zero, and each aggregate uses only its own rows.",
+      "intent": "Summarise a long ledger inside the database with GROUP BY, COUNT/SUM/MIN/MAX, HAVING and SQL NULL rules, then at 120k and 3 M rows.",
+      "fixtures": "data/s6/ledger_small.csv, data/s6/ledger_120k.csv; data/big/ledger_3m.csv generated on the machine.",
+      "check": "Per-account (with an all-NULL account), per-category (with a NULL group), HAVING, by-kind and by-month results equal SQLite; grouping 3 M rows finishes within minutes.",
       "followups": [
         {
           "when": "Totals match a handwritten result",
@@ -401,9 +401,9 @@
     {
       "theme": "Page storage and compaction",
       "kind": "add",
-      "intent": "Help me reclaim space from an aging database.",
-      "fixtures": "Delete most records from a large fixture.",
-      "check": "Live and reclaimable space are reported separately. Final exercise: Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — the record remains absent, the new payload reads back intact, and remaining keys and payloads match the pre-compaction snapshot.",
+      "intent": "Report live versus reclaimable space and compact the database after mass deletes without changing any answer.",
+      "fixtures": "data/s7/events_60k.csv (delete every id not divisible by 10).",
+      "check": "Stats name live and free space; compaction reports before and after sizes; 6000 rows remain; the sample of kept ids and devices equals the truth, also through the device index; a row inserted after compaction reads back after reopening.",
       "followups": [
         {
           "when": "Live and reclaimable space are reported separately",
@@ -465,9 +465,9 @@
     {
       "theme": "Savepoints",
       "kind": "add",
-      "intent": "Let an app undo one part of a larger transaction.",
-      "fixtures": "Roll back an inner edit.",
-      "check": "Earlier uncommitted changes remain visible to the writer. Final exercise: Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — both edits are initially visible, the outer value returns, and reopening shows the outer value.",
+      "intent": "Undo one part of a larger transaction with savepoints, nested savepoints and RELEASE, the way SQLite does.",
+      "fixtures": "data/s8/stock.csv (three items).",
+      "check": "Both edits visible inside the transaction; ROLLBACK TO undoes only the buns; after commit and reopen rye 35 and buns 120; rolling back an outer savepoint undoes both inner edits; RELEASE keeps its edit; a full rollback drops all.",
       "followups": [
         {
           "when": "Earlier uncommitted changes remain visible to the writer",
@@ -529,9 +529,9 @@
     {
       "theme": "Backup and restore",
       "kind": "add",
-      "intent": "Help me take a usable copy while the application keeps working.",
-      "fixtures": "Back up amid two-row transfers.",
-      "check": "Restored account totals are consistent. Final exercise: Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — the restored copy has one consistent snapshot, restored data excludes later commits, and source and restored databases can be queried independently.",
+      "intent": "Take a usable backup while transfers keep running: one consistent snapshot that opens on its own.",
+      "fixtures": "data/s5/accounts_1000.csv, data/s5/transfers_500.csv.",
+      "check": "Restored copy and source both total 999 770 740; account 3 shows 1814753 in the copy (after 200 transfers) and 1835435 in the source; changing the source after the backup leaves the copy unchanged.",
       "followups": [
         {
           "when": "Restored account totals are consistent",
@@ -593,9 +593,9 @@
     {
       "theme": "Query execution diagnostics",
       "kind": "add",
-      "intent": "Help me find which part of a query consumed its time.",
-      "fixtures": "Run a known join.",
-      "check": "Measured versus estimated row counts appear per stage. Final exercise: Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — operator row counts differ, changes in access path are visible, and logical rows match their pre-index results.",
+      "intent": "Show which part of a query consumed its time with EXPLAIN ANALYZE: estimated and actual rows per operator, and a plan that changes with a new index.",
+      "fixtures": "data/s10/customers_5k.csv, data/s10/orders_120k.csv.",
+      "check": "City totals and the Visby join count equal SQLite; EXPLAIN ANALYZE reports 833 actual rows for the Visby customers step and shows estimates and actuals; with an index on orders.customer_id the plan names it and the answer is unchanged.",
       "followups": [
         {
           "when": "Measured versus estimated row counts appear per stage",

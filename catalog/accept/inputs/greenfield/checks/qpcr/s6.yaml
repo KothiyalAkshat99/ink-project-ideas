@@ -1,0 +1,97 @@
+# qpcr s6 -- Melt curves (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 6
+rules:
+  R_melt_flags: Tm shifts and shoulders/second peaks are flagged per well
+specs:
+- id: s6.tm_act_p01
+  severity: unmissable
+  action:
+    name: analysis
+    args:
+      task: melt
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      options: {}
+      select:
+      - ACT
+  inputs:
+    f0: samples/hana-qpcr-exports/s6/2026-03-04 drought study P01 -  Melt Curve RFU Results_SYBR.csv
+    f1: samples/hana-qpcr-exports/s5/P01_map.csv
+    f2: samples/hana-qpcr-exports/s6/assays_tm.csv
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: s6_P01_ACT_median_tm
+    tol: 0.2
+  how_they_know: actin melts at 82.39 °C on P01
+- id: s6.tm_shift_flag
+  severity: major
+  action:
+    name: analysis
+    args:
+      task: melt
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      options: {}
+      select:
+      - E3
+  rule_id: R_melt_flags
+  inputs:
+    f0: samples/hana-qpcr-exports/s6/2026-03-04 drought study P01 -  Melt Curve RFU Results_SYBR.csv
+    f1: samples/hana-qpcr-exports/s5/P01_map.csv
+    f2: samples/hana-qpcr-exports/s6/assays_tm.csv
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)shift|tm
+  how_they_know: 'E3 on P01 melts away from the expected Tm: flagged'
+- id: s6.shoulder_flag
+  severity: major
+  action:
+    name: analysis
+    args:
+      task: melt
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      options: {}
+      select:
+      - E9
+  rule_id: R_melt_flags
+  inputs:
+    f0: samples/hana-qpcr-exports/s6/2026-03-19 drought study P06 -  Melt Curve RFU Results_SYBR.csv
+    f1: samples/hana-qpcr-exports/s5/P06_map.csv
+    f2: samples/hana-qpcr-exports/s6/assays_tm.csv
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)shoulder|second|dimer
+  how_they_know: E9 on P06 has a shoulder that counts as a second product
+- id: s6.missing_assay
+  severity: minor
+  action:
+    name: analysis
+    args:
+      task: melt
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      - '{in:f2}'
+      options: {}
+      select: []
+  inputs:
+    f0: samples/hana-qpcr-exports/s6/2026-03-04 drought study P01 -  Melt Curve RFU Results_SYBR.csv
+    f1: samples/hana-qpcr-exports/s5/P01_map.csv
+    f2: samples/hana-qpcr-exports/s6/assays_tm.csv
+  expected:
+  - compare: regex
+    of: result
+    value: AREB1
+  how_they_know: her Tm file leaves out AREB1; wells of that assay are reported as having no expected Tm

@@ -1,0 +1,139 @@
+# pixmill s2 -- Phone and scanner JPEGs (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 2
+rules:
+  R_jpeg: baseline JPEG decode within reference tolerance for all subsamplings, sizes and restart intervals
+  R_problems: broken or unsupported files are listed with a reason
+specs:
+- id: s2.decode_420
+  severity: unmissable
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags:
+      - --only
+      - mean_c0
+  rule_id: R_jpeg
+  inputs:
+    m: samples/masters/s2/IMG_20240312_102522_420.jpg
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: jmean_s2_IMG_20240312_102522_420_c0
+    tol: 0.5
+    match: first
+  how_they_know: 4:2:0 phone JPEG decodes like the reference (red mean within 0.5)
+- id: s2.decode_odd_size
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  rule_id: R_jpeg
+  inputs:
+    m: samples/masters/s2/scan_familia_costa_1001x667.jpg
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^width=1001$
+  - compare: regex
+    of: result
+    value: (?m)^height=667$
+  how_they_know: 'odd size 1001×667: MCU padding cropped'
+- id: s2.decode_restart
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags:
+      - --only
+      - mean_c0
+  rule_id: R_jpeg
+  inputs:
+    m: samples/masters/s2/IMG_20240402_181102_dri4.jpg
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: jmean_s2_IMG_20240402_181102_dri4_c0
+    tol: 0.5
+    match: first
+  how_they_know: restart interval 4 decodes
+- id: s2.decode_grey
+  severity: minor
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags:
+      - --only
+      - mean_c0
+  rule_id: R_jpeg
+  inputs:
+    m: samples/masters/s2/postal_cinzento.jpg
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: jmean_s2_postal_cinzento_c0
+    tol: 0.5
+    match: first
+  how_they_know: greyscale JPEG
+- id: s2.truncated_warned
+  severity: major
+  action:
+    name: command
+    args:
+      verb: info
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_problems
+  inputs:
+    f0: samples/masters/s2/IMG_20240415_090001_cortada.jpg
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)truncat|incomplete|partial|ends early
+  how_they_know: the cut-off file is reported as truncated, not a crash
+- id: s2.twelve_bit_refused
+  severity: major
+  action:
+    name: command
+    args:
+      verb: info
+      inputs:
+      - '{in:f0}'
+      options: {}
+  rule_id: R_problems
+  inputs:
+    f0: samples/masters/s2/scanner_12bit.jpg
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)12.?bit|precision
+  how_they_know: 12-bit JPEG is refused with a reason
+- id: s2.exif_columns
+  severity: minor
+  action:
+    name: command
+    args:
+      verb: info
+      inputs:
+      - '{in:f0}'
+      options: {}
+  inputs:
+    f0: samples/masters/s2/IMG_20240601_143012.jpg
+  expected:
+  - compare: regex
+    of: result
+    value: 2024[:-]06[:-]01
+  how_they_know: info shows the date taken
