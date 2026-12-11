@@ -10,6 +10,7 @@ bytes (and MANIFEST.json sha256) are reproducible.
 Distances in truth use the haversine formula on the coordinates exactly as written, R = 6371008.8 m.
 """
 import hashlib
+import itertools
 import json
 import math
 import random
@@ -137,11 +138,11 @@ def s1(S, T):
     A = [P(0.0, 0.000, d), P(0.0, 0.001, d + timedelta(minutes=1)), P(0.0, 0.002, d + timedelta(minutes=2))]
     B = [P(0.0, 0.002, d + timedelta(minutes=2)), P(0.0, 0.003, d + timedelta(minutes=3)),
          P(0.0, 0.004, d + timedelta(minutes=4))]
-    write_gpx(S / "walks/practice/A_watch.gpx", [A], creator="Watch fixture A")
-    write_gpx(S / "walks/practice/B_phone.gpx", [B], creator="Phone fixture B")
+    write_gpx(S / "walks/practice/A_watch.gpx", [A], creator="Garmin Connect")
+    write_gpx(S / "walks/practice/B_phone.gpx", [B], creator="OsmAnd~ 4.8.6")
     Bc = [dict(p) for p in B]
     Bc[0]["lat"] = 0.0003   # ~33 m north of A's 10:02 fix
-    write_gpx(S / "walks/practice/B_phone_disagree.gpx", [Bc], creator="Phone fixture B")
+    write_gpx(S / "walks/practice/B_phone_disagree.gpx", [Bc], creator="OsmAnd~ 4.8.6")
     # the real outing: Hohgant ridge loop, watch 5 s sampling dies at ~62 %, phone 2 s from 2:20 before that
     rng = random.Random(1001)
     poly = route((46.7710, 7.8790, 1220.0), [(600, 300, 140), (500, -200, 160), (400, 500, 120), (300, 700, 60),
@@ -163,9 +164,9 @@ def s1(S, T):
         if q["t"] >= phone_start and i % 2 == 0:
             la, lo = offset(q["lat"], q["lon"], rngp.gauss(0, 4.0), rngp.gauss(0, 4.0))
             phone.append(P(la, lo, q["t"], round(q["ele"] + rngp.gauss(0, 3.0), 1)))
-    write_gpx(S / "walks/2026-09-13_hohgant/watch_2026-09-13.gpx", [watch], creator="Summit 2 watch",
+    write_gpx(S / "walks/2026-09-13_hohgant/watch_2026-09-13.gpx", [watch], creator="Garmin Connect",
               name="Hohgant loop")
-    write_gpx(S / "walks/2026-09-13_hohgant/phone_2026-09-13.gpx", [phone], creator="TrackLog phone app",
+    write_gpx(S / "walks/2026-09-13_hohgant/phone_2026-09-13.gpx", [phone], creator="OsmAnd~ 4.8.6",
               name="Track 2026-09-13 10:39")
     wt = {p["t"] for p in watch}
     shared = sorted(p["t"] for p in phone if p["t"] in wt)
@@ -198,12 +199,12 @@ def s1(S, T):
 def s2(S, T):
     d = datetime(2026, 9, 13, 10, 0, tzinfo=UTC)
     B = [P(0.0, 0.002 + 0.001 * i, d + timedelta(minutes=20 + i)) for i in range(3)]
-    write_gpx(S / "walks/practice/B_phone_late.gpx", [B], creator="Phone fixture B")
+    write_gpx(S / "walks/practice/B_phone_late.gpx", [B], creator="OsmAnd~ 4.8.6")
     Bf = [dict(p) for p in B]
     Bf[0]["lon"] = 0.0065   # resumed fix 500 m further east than the last A fix
     Bf[1]["lon"] = 0.0075
     Bf[2]["lon"] = 0.0085
-    write_gpx(S / "walks/practice/B_phone_late_far.gpx", [Bf], creator="Phone fixture B")
+    write_gpx(S / "walks/practice/B_phone_late_far.gpx", [Bf], creator="OsmAnd~ 4.8.6")
     # a longer walk with planted gaps: forgot to restart after lunch (26 min), a 7 min hole, a 90 s dropout
     rng = random.Random(2001)
     poly = route((46.6930, 7.9930, 1560.0), [(800, 200, 210), (600, 600, 180), (200, 900, 40), (-400, 800, -120),
@@ -213,7 +214,7 @@ def s2(S, T):
     m = lambda mins: t0 + timedelta(minutes=mins)
     holes = [(m(30), m(56)), (m(70), m(77)), (m(90), m(91.5))]   # lunch 26 min, 7 min, 90 s dropout
     kept = [p for p in full if not any(a < p["t"] < b for a, b in holes)]
-    write_gpx(S / "walks/2026-09-20_lauterbrunnen/phone_2026-09-20.gpx", [kept], creator="TrackLog phone app",
+    write_gpx(S / "walks/2026-09-20_lauterbrunnen/phone_2026-09-20.gpx", [kept], creator="OsmAnd~ 4.8.6",
               name="Track 2026-09-20 09:30")
     gaps = []
     for i in range(len(kept) - 1):
@@ -251,10 +252,10 @@ def s2(S, T):
 def s3(S, T):
     d = datetime(2026, 9, 13, 10, 0, tzinfo=UTC)
     B = [P(0.0, 0.002 + 0.001 * i, d + timedelta(minutes=2 + i), off=60) for i in range(3)]
-    write_gpx(S / "walks/practice/B_phone_local.gpx", [B], creator="Phone fixture B (local offsets)")
+    write_gpx(S / "walks/practice/B_phone_local.gpx", [B], creator="OsmAnd~ 4.8.6")
     A = [P(0.0, 0.000, d, 512.0), P(0.0, 0.001, d + timedelta(minutes=1), 0.0),
          P(0.0, 0.002, d + timedelta(minutes=2), None)]
-    write_gpx(S / "walks/practice/A_watch_ele.gpx", [A], creator="Watch fixture A")
+    write_gpx(S / "walks/practice/A_watch_ele.gpx", [A], creator="Garmin Connect")
     # Lake walk at sea-level: phone writes local +02:00, watch UTC; some fixes lack <ele>, some are 0.0 on the shore
     rng = random.Random(3001)
     poly = route((46.4560, 6.5550, 2.0), [(300, 400, 0), (200, 600, 1), (-100, 700, -1), (-300, 300, 0)])
@@ -265,8 +266,8 @@ def s3(S, T):
     cut = len(full) * 3 // 5
     watch = full[:cut + 6]
     phone = [dict(p, off=120) for p in full[cut:]]
-    write_gpx(S / "walks/2026-07-04_lakeshore/watch_2026-07-04.gpx", [watch], creator="Summit 2 watch")
-    write_gpx(S / "walks/2026-07-04_lakeshore/phone_2026-07-04.gpx", [phone], creator="TrackLog phone app")
+    write_gpx(S / "walks/2026-07-04_lakeshore/watch_2026-07-04.gpx", [watch], creator="Garmin Connect")
+    write_gpx(S / "walks/2026-07-04_lakeshore/phone_2026-07-04.gpx", [phone], creator="OsmAnd~ 4.8.6")
     T["s3.json"] = {
         "practice": {"instant_10_02": "2026-09-13T10:02:00Z", "local_written": "2026-09-13T11:02:00+01:00",
                      "ele_zero_time": "2026-09-13T10:01:00Z", "ele_missing_time": "2026-09-13T10:02:00Z",
@@ -310,9 +311,9 @@ def s4(S, T):
             la, lo = offset(q["lat"], q["lon"], rp.gauss(0, 3.5), rp.gauss(0, 3.5))
             phone.append(P(la, lo, q["t"] + timedelta(seconds=2), round(q["ele"] + rp.gauss(0, 2.5), 1)))
     wpts = [{"lat": J[0], "lon": J[1], "ele": J[2], "name": "Junction Bachsee/Waldspitz", "sym": "Crossing"}]
-    write_gpx(S / "walks/2026-08-22_bachsee/watch_2026-08-22.gpx", [watch], creator="Summit 2 watch")
-    write_gpx(S / "walks/2026-08-22_bachsee/phone_2026-08-22.gpx", [phone], creator="TrackLog phone app")
-    write_gpx(S / "walks/2026-08-22_bachsee/junction.gpx", [], creator="Map export", wpts=wpts)
+    write_gpx(S / "walks/2026-08-22_bachsee/watch_2026-08-22.gpx", [watch], creator="Garmin Connect")
+    write_gpx(S / "walks/2026-08-22_bachsee/phone_2026-08-22.gpx", [phone], creator="OsmAnd~ 4.8.6")
+    write_gpx(S / "walks/2026-08-22_bachsee/junction.gpx", [], creator="QGIS 3.40.4-Bratislava", wpts=wpts)
     nearest_out = min(watch[:len(watch) // 2], key=lambda p: hav(ll(p), J[:2]))
     T["s4.json"] = {
         "junction": [J[0], J[1]],
@@ -337,21 +338,21 @@ def s5(S, T):
     t0 = datetime(2026, 10, 3, 9, 15, 0, tzinfo=UTC)
     pts = sample(poly, t0, 1.15, 4, rng, sigma=2.0, ele_sigma=0.6)
     base = S / "walks/2026-10-03_findeln"
-    write_gpx(base / "phone_2026-10-03.gpx", [pts], creator="TrackLog phone app")
+    write_gpx(base / "phone_2026-10-03.gpx", [pts], creator="OsmAnd~ 4.8.6")
     # same fixes, app CSV export: local time with offset, unknown column baro_hpa, accuracy column
     lines = ["timestamp,latitude,longitude,altitude_m,accuracy_m,baro_hpa,battery_pct"]
     for i, p in enumerate(pts):
         lines.append(f"{iso(p['t'], 120)},{fmt(p['lat'])},{fmt(p['lon'])},{p['ele']:.1f},"
-                     f"{3 + (i * 7) % 5},{835.0 - i * 0.02:.2f},{max(5, 81 - i // 40)}")
+                     f"{3 + int(abs(p['lat']) * 1e6) % 7},{1013.25 * (1 - 2.25577e-5 * p['ele']) ** 5.25588 - 0.004 * (i // 15):.2f},{max(5, 81 - i // 40)}")
     (base / "phone_2026-10-03_export.csv").write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))
     # the same export as it came back from her mail program, saved with a .txt name
     (base / "phone_export_mailed.txt").write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))
     # GeoJSON variant (lon, lat, ele) with times in properties.coordTimes and an unknown property heartRates
     gj = {"type": "FeatureCollection", "features": [{
         "type": "Feature",
-        "properties": {"name": "Findeln 2026-10-03", "device": "TrackLog phone app",
+        "properties": {"name": "Findeln 2026-10-03", "device": "OsmAnd~ 4.8.6",
                        "coordTimes": [iso(p["t"]) for p in pts],
-                       "stepCounts": [i * 3 for i in range(len(pts))]},
+                       "stepCounts": list(itertools.accumulate(5 + int(p["lon"] * 1e6) % 4 for p in pts))},
         "geometry": {"type": "LineString", "coordinates": [[p["lon"], p["lat"], p["ele"]] for p in pts]}}]}
     (base / "phone_2026-10-03.geojson").write_text(json.dumps(gj, separators=(",", ":")) + "\n", encoding="utf-8")
     # a watch file of the same walk with a vendor extension inside trkpt (heart rate)
@@ -364,7 +365,7 @@ def s5(S, T):
                           ext=f'<gpxtpx:TrackPointExtension xmlns:gpxtpx="http://www.garmin.com/xmlschemas/'
                               f'TrackPointExtension/v1"><gpxtpx:hr>{110 + (i * 13) % 40}</gpxtpx:hr>'
                               f'</gpxtpx:TrackPointExtension>'))
-    write_gpx(base / "watch_2026-10-03.gpx", [wpts], creator="Summit 2 watch")
+    write_gpx(base / "watch_2026-10-03.gpx", [wpts], creator="Garmin Connect")
     T["s5.json"] = {
         "points": len(pts), "first": iso(pts[0]["t"]), "last": iso(pts[-1]["t"]),
         "first_latlon": [pts[0]["lat"], pts[0]["lon"]], "last_latlon": [pts[-1]["lat"], pts[-1]["lon"]],
@@ -402,7 +403,7 @@ def s6(S, T):
     i0 = ia - 20
     dup = [dict(p) for p in pts[i0:i0 + 40]]
     write_gpx(S / "walks/2026-06-14_rotstock/watch_2026-06-14.gpx", [pts[:i0 + 40], dup, pts[i0 + 40:]],
-              creator="Summit 2 watch", wpts=[spring, shelter])
+              creator="Garmin Connect", wpts=[spring, shelter])
     T["s6.json"] = {
         "points_total_in_file": len(pts) + 40, "points_unique": len(pts), "segments_in_file": 3,
         "duplicate_segment_number": 2, "duplicate_segment_points": 40,
@@ -441,7 +442,7 @@ def s7(S, T):
         orig[idx] = (pts[idx]["lat"], pts[idx]["lon"])
         la, lo = offset(pts[idx]["lat"], pts[idx]["lon"], 260 + 90 * k, -180)
         pts[idx] = dict(pts[idx], lat=round(la, 6), lon=round(lo, 6))
-    write_gpx(S / "walks/2026-08-02_faulhorn/phone_2026-08-02.gpx", [pts], creator="TrackLog phone app")
+    write_gpx(S / "walks/2026-08-02_faulhorn/phone_2026-08-02.gpx", [pts], creator="OsmAnd~ 4.8.6")
     raw = dist([ll(p) for p in pts])
     no_out = [p for i, p in enumerate(pts) if i not in moved]
     clean = a + [pause[-1]] + b
@@ -481,8 +482,8 @@ def s8(S, T):
     for q in full[cut - 10:]:
         la, lo = offset(q["lat"], q["lon"], rp.gauss(0, 3), rp.gauss(0, 3))
         phone.append(P(la, lo, q["t"] - skew, q["ele"]))
-    write_gpx(S / "walks/2026-09-27_isenfluh/watch_2026-09-27.gpx", [watch], creator="Summit 2 watch")
-    write_gpx(S / "walks/2026-09-27_isenfluh/phone_2026-09-27.gpx", [phone], creator="TrackLog phone app")
+    write_gpx(S / "walks/2026-09-27_isenfluh/watch_2026-09-27.gpx", [watch], creator="Garmin Connect")
+    write_gpx(S / "walks/2026-09-27_isenfluh/phone_2026-09-27.gpx", [phone], creator="OsmAnd~ 4.8.6")
     ov_from, ov_to = phone[0]["t"], watch[-1]["t"]
     wmap = {p["t"]: p for p in watch}
     seps = [hav(ll(p), ll(wmap[p["t"]])) for p in phone if p["t"] in wmap]
@@ -536,11 +537,11 @@ def trek(S, T, step, both_devices, outdir=None, week=0):
         files.setdefault(key, []).append(p)
     target = Path(outdir) if outdir else S / "walks/trek_2026-07"
     for key, ps in files.items():
-        write_gpx(target / f"watch_{key}.gpx", [ps], creator="Summit 2 watch")
+        write_gpx(target / f"watch_{key}.gpx", [ps], creator="Garmin Connect")
         if both_devices:
             rp = random.Random(9200 + int(key.replace("-", "")) % 100000)
             ph = [P(*offset(p["lat"], p["lon"], rp.gauss(0, 3), rp.gauss(0, 3)), p["t"], p["ele"]) for p in ps]
-            write_gpx(target / f"phone_{key}.gpx", [ph], creator="TrackLog phone app")
+            write_gpx(target / f"phone_{key}.gpx", [ph], creator="OsmAnd~ 4.8.6")
     # truth: gaps > 5 min, daily summaries by LOCAL day
     gl, walks = [], 1
     for a, b in zip(allp, allp[1:]):
@@ -594,12 +595,12 @@ def s10(S, T):
         p = pts[int(n * frac)]
         stops.append({"lat": p["lat"], "lon": p["lon"], "ele": p["ele"], "t": p["t"], "name": name, "desc": desc})
     base = S / "walks/2026-10-18_tunnel_trail"
-    write_gpx(base / "watch_2026-10-18.gpx", [seg1, seg2], creator="Summit 2 watch", wpts=stops,
+    write_gpx(base / "watch_2026-10-18.gpx", [seg1, seg2], creator="Garmin Connect", wpts=stops,
               name="Tunnel trail")
     # phone copy of the morning only, with a 6 s jitter at the start (to be joined again in the archive run)
     rp = random.Random(10002)
     ph = [P(*offset(p["lat"], p["lon"], rp.gauss(0, 3), rp.gauss(0, 3)), p["t"], p["ele"]) for p in pts[:n // 3]]
-    write_gpx(base / "phone_2026-10-18.gpx", [ph], creator="TrackLog phone app")
+    write_gpx(base / "phone_2026-10-18.gpx", [ph], creator="OsmAnd~ 4.8.6")
     T["s10.json"] = {
         "sources": {f.name: {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(), "bytes": f.stat().st_size}
                     for f in sorted(base.glob("*.gpx"))},

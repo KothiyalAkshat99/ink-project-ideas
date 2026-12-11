@@ -37,3 +37,5 @@ the season. `MANIFEST.json` lists every file with sha256, size, committed flag a
 Totals: committed 1.6 MB (samples + truth + gen), uncommitted 136 MB (season).
 Gaps: no real recordings (personal location data); coordinates are real-ish Alpine areas but the paths are a
 polyline model; elevation is the model's, not a DEM.
+
+**Realism pass 2026-12-11:** GPX `creator` strings are the real exporters Talia uses (watch: `Garmin Connect`; phone: `OsmAnd~ 4.8.6`; junction waypoints: `QGIS 3.40.4-Bratislava`) instead of invented app names and "fixture" labels; the phone CSV export's `baro_hpa` now follows the barometric formula from the logged altitude (with slow drift) and `accuracy_m` no longer repeats a 3-5-7-4-6 cycle; the GeoJSON `stepCounts` are cumulative steps with natural variation. Fixes, times and all truth values are unchanged (only s10's file hashes moved).
