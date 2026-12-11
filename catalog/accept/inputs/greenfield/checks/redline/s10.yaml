@@ -1,0 +1,188 @@
+# redline s10 -- S10 — Closing folders and handover (add / refactor / outside)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 10
+rules:
+  R_bad_file_continues: one bad file must not stop the closing run; it gets status error
+  R_pairing_file: odd names are paired by hand from a small pairing file; a line naming a missing file is reported, not
+    fatal
+  R_windows: 'Lucía runs it on the office Windows PC offline: wheels, colorama, cp1252 console, .bat'
+specs:
+- id: s10.pairing_spa
+  rule_id: null
+  severity: unmissable
+  action:
+    name: compare_folders
+    args:
+      ours: '{in:ours_dir}'
+      theirs: '{in:theirs_dir}'
+      out_dir: closing_out
+  inputs: &id001
+    ours_dir: samples/docs/s10/closing_ours
+    theirs_dir: samples/docs/s10/closing_theirs
+  expected:
+  - compare: regex
+    value: (?m)^.*SPA_v7\.docx.*SPA_v8 FINAL\.docx|^.*SPA_v8 FINAL\.docx.*SPA_v7\.docx
+  - compare: regex
+    value: \A(?![\s\S]*Side Letter SPA\.docx[^\n]*SPA_v8 FINAL|SPA_v8 FINAL[^\n]*Side Letter SPA\.docx)
+  how_they_know: SPA_v8 FINAL must be compared with SPA_v7, never with the SPA side letter
+- id: s10.unmatched_listed
+  rule_id: null
+  severity: major
+  action:
+    name: compare_folders
+    args:
+      ours: '{in:ours_dir}'
+      theirs: '{in:theirs_dir}'
+      out_dir: closing_out
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - Power of attorney Buyer.docx
+    - Transitional services letter.docx
+  how_they_know: a document only on one side must be listed so nobody forgets it at signing
+- id: s10.identical_no_changes
+  rule_id: null
+  severity: major
+  action:
+    name: compare_folders
+    args:
+      ours: '{in:ours_dir}'
+      theirs: '{in:theirs_dir}'
+      out_dir: closing_out
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?im)^.*Escrow Agreement\.docx.*(?:no change|unchanged|identical|\b0\b)
+  - compare: regex
+    value: (?im)^.*Disclosure Letter \(2\)\.docx.*changed
+  how_they_know: 'the Escrow Agreement came back identical: ''no changes''; the Disclosure Letter (2) changed'
+- id: s10.redlines_written
+  rule_id: null
+  severity: major
+  action:
+    name: compare_folders
+    args:
+      ours: '{in:ours_dir}'
+      theirs: '{in:theirs_dir}'
+      out_dir: closing_out
+  inputs: *id001
+  expected:
+  - compare: file-exists
+    value: '*.docx'
+    nonempty: true
+  - compare: exit-code
+    value: 1
+  how_they_know: one redline per changed pair lands in the output folder; changes found means exit 1 as for a single pair
+  notes: 'truth_s10_enrich closing_theirs: 8 redlines, exit 1'
+- id: s10.bad_file_does_not_stop
+  rule_id: R_bad_file_continues
+  severity: major
+  action:
+    name: compare_folders
+    args:
+      ours: '{in:ours_dir}'
+      theirs: '{in:theirs_dir}'
+      out_dir: closing_out
+  inputs:
+    ours_dir: samples/docs/s10/closing_ours
+    theirs_dir: samples/docs/s10/closing_theirs_bad
+  expected:
+  - compare: regex
+    value: (?im)^.*Power of attorney Buyer_v2\.docx.*error
+  - compare: contains
+    value:
+    - SPA_v8 FINAL.docx
+    - Funds Flow v4.docx
+  - compare: exit-code
+    value: 2
+  how_they_know: 'one truncated file must not stop the closing run: it gets status error, every other pair is still done,
+    and the exit code tells her loop something failed'
+- id: s10.pairing_file
+  rule_id: R_pairing_file
+  severity: major
+  action:
+    name: compare_folders
+    args:
+      ours: '{in:ours_dir}'
+      theirs: '{in:theirs_dir}'
+      out_dir: closing_out
+      pairing: '{in:pairing}'
+  inputs:
+    ours_dir: samples/docs/s10/closing_ours
+    theirs_dir: samples/docs/s10/closing_theirs
+    pairing: samples/docs/s10/pairing.csv
+  expected:
+  - compare: contains
+    value:
+    - SPA_v8 FINAL.docx
+    - Power of attorney Seller
+  how_they_know: her pairing file names two files that are not in the folders; that line is reported and the rest runs
+- id: s10.cp1252_console
+  rule_id: R_windows
+  severity: major
+  action:
+    name: dump_text
+    args:
+      file: '{in:file}'
+      options:
+        console_encoding: cp1252
+  inputs:
+    file: samples/docs/s4/spa_firm_v4.docx
+  expected:
+  - compare: contains
+    value: SHARE PURCHASE AGREEMENT
+  how_they_know: on the office PC the dump stopped with a 'charmap' error at the [●] placeholder; it must print
+  notes: '''●'' is not in cp1252; a traceback (UnicodeEncodeError) is a crash'
+- id: s10.colorama_marker
+  rule_id: R_windows
+  severity: major
+  action:
+    name: read_project_file
+    args:
+      path: requirements.txt
+  inputs: {}
+  expected:
+  - compare: regex
+    value: (?im)^colorama\b.*sys_platform\s*==\s*['\"]win32
+  how_they_know: on the Windows PC click needs colorama; the lock must keep it for win32
+- id: s10.windows_wheels_resolve
+  rule_id: R_windows
+  severity: major
+  action:
+    name: windows_dry_run
+    args: {}
+  inputs: {}
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: Lucía installs from vendor/wheels-win without internet; every pinned package must resolve for win_amd64
+- id: s10.tests_strict
+  rule_id: null
+  severity: minor
+  action:
+    name: run_tests
+    args:
+      options:
+        warnings_as_errors: true
+  inputs: {}
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: after the tidy-up the test battery must still be green with warnings as errors
+- id: s10.readme_windows
+  rule_id: R_windows
+  severity: minor
+  action:
+    name: read_project_file
+    args:
+      path: README.md
+  inputs: {}
+  expected:
+  - compare: regex
+    value: (?i)windows
+  - compare: regex
+    value: (?i)\.bat\b
+  - compare: regex
+    value: (?i)exit code|errorlevel
+  how_they_know: Lucía needs the Windows steps, the .bat example and what the exit codes mean
