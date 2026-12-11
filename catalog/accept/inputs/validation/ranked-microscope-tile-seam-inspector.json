@@ -1,62 +1,78 @@
 {
   "idea": "ranked-microscope-tile-seam-inspector",
   "starter": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C++20, CMake + CTest, Catch2 v3; libtiff (s1), pocketfft header (s2), Qt 6 Widgets (s3), Eigen 3.4 (s5)",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder with her scans/ folder; libtiff, Catch2, Qt 6 and Eigen are installed system-wide (pkg-config / find_package); pocketfft_hdronly.hpp is put in third_party/pocketfft/ before s2. Tests run the GUI with QT_QPA_PLATFORM=offscreen. No network.",
+    "dependencies": {
+      "1": [
+        "libtiff 4.5 (system)",
+        "Catch2 3.4 (system)"
+      ],
+      "2": [
+        "pocketfft header-only (BSD-3-Clause",
+        "vendored)"
+      ],
+      "3": [
+        "Qt 6 Widgets (system)"
+      ],
+      "5": [
+        "Eigen 3.4.0 (system)"
+      ]
+    }
   },
   "sessions": [
     {
       "n": 1,
-      "fixtures": "Four generated tiles with overlap.",
-      "expected": "Tiles retain acquisition coordinates."
+      "fixtures": "`scans/s1/` (kidney_10x_s001..s004.tif, positions.csv, README_positions.txt)",
+      "expected": "Four 256 x 256 16-bit tiles; s004 at 12595.60 / 8684.40 um and 224, 224 px (down, not up); on request the mosaic 480 x 480 px (312 um) and the README file in the folder does not stop it."
     },
     {
       "n": 2,
-      "fixtures": "Two tiles with marked landmarks.",
-      "expected": "Overlap size matches geometry."
+      "fixtures": "`scans/s2/` (liver_10x_s001..s004.tif, positions.csv)",
+      "expected": "s001-s002 shift +2, +1 px and s002-s004 -2, -1; on request s002 named as the tile that moved and the seam table as CSV."
     },
     {
       "n": 3,
-      "fixtures": "A deliberate two-pixel tile shift.",
-      "expected": "Estimated shift matches reference."
+      "fixtures": "no new files",
+      "expected": "Offscreen screenshot shows the grey mosaic with coloured seam overlays; on request a selected seam shows the strips; the CLI seam report unchanged."
     },
     {
       "n": 4,
-      "fixtures": "Known intensity difference in overlap.",
-      "expected": "Reported gain direction is correct."
+      "fixtures": "`scans/s4/` (lung_20x_s001..s004.tif, positions.csv, flatfield_10x.tif)",
+      "expected": "s001-s003 ratio 1.15, s003-s004 0.80, s001-s002 1.00 (vignetting alone gives 1.13); on request tile gains 1.15 and 0.92."
     },
     {
       "n": 5,
-      "fixtures": "One defective row in a four-tile set.",
-      "expected": "Correction improves only affected seam."
+      "fixtures": "`scans/s5/` (brain_10x_s001..s016.tif, positions.csv)",
+      "expected": "Third row 6 px right (s009 x=6 y=448, s012 x=678), every other tile at its stage position, 16 tiles; on request only the eight changed seams listed; the 2 x 2 still solves."
     },
     {
       "n": 6,
-      "fixtures": "Repeated texture in one shared region.",
-      "expected": "Ambiguous fit is flagged."
+      "fixtures": "`scans/s6/` (grid_10x_s001..s009.tif, positions.csv)",
+      "expected": "s005-s006 flagged; s006 solved at x=451 y=222 from its other seams; on request the peak ratio shown and the threshold a setting; the 4 x 4 unchanged."
     },
     {
       "n": 7,
-      "fixtures": "Two ramps across same overlap.",
-      "expected": "Original samples remain untouched."
+      "fixtures": "`scans/s7/` (blendtest_s001.tif flat 1000, blendtest_s002.tif flat 3000, positions.csv)",
+      "expected": "480 x 256 16-bit; 8 px into the overlap about 1531 linear (1328 cosine on request); centre 2000; raw tiles' hashes unchanged."
     },
     {
       "n": 8,
-      "fixtures": "One absent corner tile.",
-      "expected": "Missing coverage is explicit."
+      "fixtures": "`scans/s8/` (colon_10x_s001..s008.tif, positions.csv lists s009), `notes/s8_missing_tile.txt`",
+      "expected": "s009 reported missing; s005 at x=221 y=226 and the rest solved; exit 0; on request the hole is 0 in the stitched TIFF; the 4 x 4 unchanged."
     },
     {
       "n": 9,
-      "fixtures": "Saved transform and raw tiles.",
-      "expected": "Stitched output reproduces."
+      "fixtures": "no new files",
+      "expected": "Stitch from the reopened project has the same SHA-256 as stitching directly; repeated runs identical; on request the project text names the tiles; earlier solutions and blends unchanged."
     },
     {
       "n": 10,
-      "fixtures": "Before and after preview coordinates.",
-      "expected": "Plan includes both source and corrected placement."
+      "fixtures": "`fiji/TileConfiguration.registered.txt` (an example Fiji wrote for another scan)",
+      "expected": "The export parses as Fiji's format with all 16 solved positions; seam CSV with before/after; a preview PNG; identical twice; on request a README."
     }
   ]
 }

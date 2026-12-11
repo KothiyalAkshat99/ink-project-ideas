@@ -1,0 +1,82 @@
+# seamcheck s9 -- Project files (refactor). Truth: truth/seamcheck.json.
+session: 9
+rules:
+  R_project_text: 'Turn 3: the project file is readable text (positions, gains, approved seams, blend).'
+specs:
+- id: s9.reopen_same
+  severity: unmissable
+  action:
+    name: project_roundtrip
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s5
+  expected:
+    compare: regex
+    value: (?s)direct\s+([0-9a-f]{64}).*reopened\s+\1\b
+  how_they_know: stitching from the reopened project gives a different image than stitching directly
+  notes: the adapter prints 'direct <sha256>' and 'reopened <sha256>' of the two stitched TIFFs
+- id: s9.reopen_twice
+  action:
+    name: project_roundtrip
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s5
+  expected:
+    compare: same-bytes-twice
+  how_they_know: two save-and-reopen runs give different results
+- id: s9.project_text
+  rule_id: R_project_text
+  action:
+    name: project_roundtrip
+    args:
+      dir: '{in:dir}'
+      show: true
+  inputs:
+    dir: samples/scans/s5
+  expected:
+    compare: contains
+    value: brain_10x_s009
+  how_they_know: the project file does not name the tiles in readable text
+- id: s9.solve_kept
+  severity: unmissable
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: contains
+    value:
+    - brain_10x_s009 x=6 y=448
+    - brain_10x_s013 x=672 y=672
+  how_they_know: the solution changed in the refactor
+- id: s9.blend_kept
+  action:
+    name: stitch
+    args:
+      dir: '{in:dir}'
+      blend: linear
+      tiffpx: '{in:px}'
+      points:
+      - 232,128
+  inputs:
+    dir: samples/scans/s7
+    px: check_inputs/tiffpx.py
+  expected:
+    compare: regex
+    value: px 232,128 = (14[7-9]\d|15\d\d)\b
+  how_they_know: the linear blend changed
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails or the build breaks

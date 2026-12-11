@@ -1,0 +1,88 @@
+# seamcheck s4 -- Gain (add). Truth: truth/seamcheck.json.
+session: 4
+rules:
+  R_tile_gain: 'Turn 3: one gain per tile relative to the first tile, not only per seam.'
+specs:
+- id: s4.ratio_s003
+  severity: unmissable
+  action:
+    name: gains
+    args:
+      dir: '{in:dir}'
+      flatfield: '{in:flat}'
+  inputs: &id001
+    dir: samples/scans/s4
+    flat: samples/scans/s4/flatfield_10x.tif
+  expected:
+    any_of:
+    - compare: numeric
+      value: 1.15
+      tol: 0.02
+    - compare: numeric
+      value: 0.8696
+      tol: 0.015
+  how_they_know: across s001-s003 the intensity ratio is 1.15 (or 0.87 the other way) once the flat field is divided out
+- id: s4.ratio_s003_s004
+  action:
+    name: gains
+    args:
+      dir: '{in:dir}'
+      flatfield: '{in:flat}'
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: numeric
+      value: 0.8
+      tol: 0.016
+    - compare: numeric
+      value: 1.25
+      tol: 0.01
+  how_they_know: the s003-s004 ratio should be 0.80 (1.25 the other way)
+- id: s4.equal_seam
+  severity: unmissable
+  action:
+    name: gains
+    args:
+      dir: '{in:dir}'
+      flatfield: '{in:flat}'
+  inputs: *id001
+  expected:
+    compare: regex
+    value: (?m)^(?=.*lung_20x_s001)(?=.*lung_20x_s002).*(?<![\d.])(0\.99\d*|1\.0[01]\d*|1\.0|1)(?![\d.])
+  how_they_know: s001 and s002 have the same gain but vignetting makes the uncorrected ratio 1.13; the tool reports that
+- id: s4.tile_gain
+  rule_id: R_tile_gain
+  action:
+    name: gains
+    args:
+      dir: '{in:dir}'
+      flatfield: '{in:flat}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?m)^(?=.*lung_20x_s003).*(?<![\d.])1\.1[3-7]\d*(?![\d.])
+  - compare: regex
+    value: (?m)^(?=.*lung_20x_s004).*(?<![\d.])0\.9[0-4]\d*(?![\d.])
+  how_they_know: 'per-tile gains: s003 1.15 and s004 0.92 relative to s001'
+- id: s4.shift_kept
+  action:
+    name: seams
+    args:
+      dir: '{in:dir}'
+  inputs:
+    dir: samples/scans/s2
+  expected:
+    any_of:
+    - compare: regex
+      value: (?m)^(?=.*liver_10x_s001)(?=.*liver_10x_s002).*(?<![\d.])\+?2(\.0+)?(?![\d.])
+    - compare: regex
+      value: (?m)^(?=.*liver_10x_s001)(?=.*liver_10x_s002).*(?<![\d.])226(\.0+)?(?![\d.])
+  how_they_know: shift measurement changed after the gain work
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails or the build breaks

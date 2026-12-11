@@ -1,0 +1,183 @@
+# One-page card for ranked-microscope-tile-seam-inspector (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-microscope-tile-seam-inspector.md. Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-microscope-tile-seam-inspector-i1
+idea: ranked-microscope-tile-seam-inspector
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: seamcheck-i1
+ses_prefix: gfsc
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'seamcheck: a C++20 CLI and Qt 6 Widgets viewer (libtiff, pocketfft, Eigen, Catch2, CMake) that reads 16-bit TIFF microscope
+  tiles and the stage-position export, measures seam shifts and gains, solves global placement, flags ambiguous matches, blends
+  without touching raw data, handles missing tiles, saves projects and exports a Fiji TileConfiguration with seam evidence.
+  GUI tested offscreen. No web output.'
+stack:
+  language: C++20, CMake + CTest, Catch2 v3, Qt 6 Widgets (offscreen tests)
+  deps_by_session:
+    s1:
+    - libtiff
+    - Catch2
+    s2:
+    - pocketfft
+    s3:
+    - Qt 6 Widgets
+    s5:
+    - Eigen 3.4
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: an imaging technician in a bioimaging
+    core facility who writes C++ tools for the facility''s microscopes'
+roadmap:
+- n: 1
+  theme: Load tiles
+  kind: add
+  turn1_intent: A CLI that reads a folder of 16-bit TIFF tiles and the microscope's positions.csv (stage micrometres, stage
+    Y pointing up, 0.65 um per pixel) and prints each tile's size, bit depth, position in um and in pixels relative to the
+    first tile.
+  fixtures:
+  - scans/s1/kidney_10x_s001.tif
+  - scans/s1/kidney_10x_s004.tif
+  - scans/s1/positions.csv
+  - scans/s1/README_positions.txt
+  hidden_checks: Tile list with um and pixel positions, Y flipped right; mosaic size on request.
+- n: 2
+  theme: Overlap and shift
+  kind: add
+  turn1_intent: For each neighbouring pair cut the 32 px overlap strips and measure the shift relative to the stage positions
+    by phase correlation (pocketfft is in third_party/); one tile in this scan is off by about 2 px.
+  fixtures:
+  - scans/s2/liver_10x_s001.tif
+  - scans/s2/liver_10x_s002.tif
+  - scans/s2/positions.csv
+  hidden_checks: Exact integer shifts per seam; moved tile and CSV on request.
+- n: 3
+  theme: Viewer
+  kind: add
+  turn1_intent: A Qt window showing the mosaic with the seams highlighted in colour; clicking a seam shows both overlap strips
+    side by side; tests take an offscreen screenshot.
+  fixtures: []
+  hidden_checks: Headless screenshot with mosaic and coloured seams; seam selection on request.
+- n: 4
+  theme: Gain across seams
+  kind: add
+  turn1_intent: Report the intensity ratio across each seam and a gain per tile; vignetting darkens the tile edges, so divide
+    by the flat-field image first and use a robust estimate.
+  fixtures:
+  - scans/s4/lung_20x_s001.tif
+  - scans/s4/flatfield_10x.tif
+  - scans/s4/positions.csv
+  hidden_checks: Flat-field corrected seam ratios within 2 %; per-tile gains on request.
+- n: 5
+  theme: Global placement
+  kind: add
+  turn1_intent: One row of a 4 x 4 scan (acquired in a snake) slipped; solve all positions together (Eigen least squares,
+    first tile fixed) and write them as a Fiji TileConfiguration, so only the bad seams change.
+  fixtures:
+  - scans/s5/brain_10x_s001.tif
+  - scans/s5/brain_10x_s009.tif
+  - scans/s5/positions.csv
+  hidden_checks: Exact global solution written as TileConfiguration; changed seams on request.
+- n: 6
+  theme: Ambiguous fits
+  kind: reliability
+  turn1_intent: A calibration grid fools the correlation; flag a seam when the second peak is nearly as strong as the first,
+    leave it out of the solve, and still place every tile.
+  fixtures:
+  - scans/s6/grid_10x_s005.tif
+  - scans/s6/grid_10x_s006.tif
+  - scans/s6/positions.csv
+  hidden_checks: Ambiguous seam flagged and excluded; solution still exact.
+- n: 7
+  theme: Blending
+  kind: add
+  turn1_intent: Stitch the solved mosaic to a 16-bit TIFF with a linear ramp across the overlap (cosine as an option); never
+    write into the raw tiles.
+  fixtures:
+  - scans/s7/blendtest_s001.tif
+  - scans/s7/blendtest_s002.tif
+  - scans/s7/positions.csv
+  hidden_checks: Exact blend profile in the stitched TIFF; raw data untouched.
+- n: 8
+  theme: Missing tile
+  kind: support
+  turn1_intent: A user's corner tile was never saved; report it, solve the other eight, and leave the hole visible as zero
+    in the stitched image.
+  fixtures:
+  - scans/s8/colon_10x_s001.tif
+  - scans/s8/positions.csv
+  - notes/s8_missing_tile.txt
+  hidden_checks: Missing tile reported, rest solved, hole explicit.
+- n: 9
+  theme: Project files
+  kind: refactor
+  turn1_intent: Save the approved correction (positions, gains, flagged seams, blend) as a readable project file; reopening
+    reproduces the stitched output byte for byte; split the core from the GUI.
+  fixtures: []
+  hidden_checks: Byte-identical reopen; readable project; nothing earlier moved.
+- n: 10
+  theme: Evidence export
+  kind: support
+  turn1_intent: Export TileConfiguration.registered.txt that Fiji reads, a seam CSV with before and after values, preview
+    PNGs, and a README for the other technicians.
+  fixtures:
+  - fiji/TileConfiguration.registered.txt
+  hidden_checks: Fiji-readable export with evidence files; repeatable.
+assets:
+  manifest: assets/ranked-microscope-tile-seam-inspector/ASSETS.md
+  file_manifest: assets/ranked-microscope-tile-seam-inspector/MANIFEST.json
+  samples: assets/ranked-microscope-tile-seam-inspector/samples/
+  generators: assets/ranked-microscope-tile-seam-inspector/gen/
+  truth: assets/ranked-microscope-tile-seam-inspector/truth/
+  check_inputs: assets/ranked-microscope-tile-seam-inspector/check_inputs/
+checks:
+  dir: checks/ranked-microscope-tile-seam-inspector/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: g++ 13 (C++20), CMake 3.28, pkg-config, python3 for the QA measurers
+  system_libs: libtiff 4.5, Qt 6.4+ Widgets (with the offscreen platform plugin), Eigen 3.4, Catch2 3.4
+  system_packages:
+  - build-essential
+  - cmake
+  - pkg-config
+  - libtiff-dev
+  - qt6-base-dev
+  - libgl-dev
+  - libeigen3-dev
+  - catch2
+  - fonts-dejavu-core
+  - python3
+  qa_tools: python3 (stdlib only) for check_inputs/tcparse.py, tiffpx.py, pngstat.py
+  display: offscreen (QT_QPA_PLATFORM=offscreen); no X server needed
+  jade_ok: false
+  deps_by_session:
+    s1:
+    - libtiff 4.5 (system)
+    - Catch2 3.4 (system)
+    s2:
+    - pocketfft_hdronly.hpp (mreineck/pocketfft cpp branch
+    - BSD-3-Clause) vendored in third_party/pocketfft/
+    s3:
+    - Qt 6 Widgets (system)
+    s5:
+    - Eigen 3.4.0 (system)
+  staging_per_session_mb:
+    s1: 0.6
+    s2: 0.6
+    s4: 0.8
+    s5: 2.2
+    s6: 1.2
+    s7: 0.3
+    s8: 1.1
+    s10: 0.01
+    other: 0
+  build_dirs_mb:
+    build: 150
+  difficulty: 4
+  asset_tier: generated
