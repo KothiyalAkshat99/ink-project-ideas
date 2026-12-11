@@ -10,7 +10,7 @@ and won't ship a label until a real scanner reads it.
 
 **Why not an existing tool:** The free generators do one symbology each and know nothing about her weights, lots or
 sheets. The commercial label designers are per-seat and Windows-only. She wants one offline tool that makes correct
-codes and prints the same label on the label printer and on A4 sheets.
+codes and prints the same label on the Zebra and on A4 sheets.
 
 ## Stack
 
@@ -80,7 +80,7 @@ scale export, QR and DataMatrix texts, and four morning runs.
 | Material | Source / licence | Size | Sessions / checks |
 |---|---|---|---|
 | ARTICULOS.CSV (cp1252, `;`, CRLF, €, bad check digit, EAN-8, UPC-A) | generated (gen/labelgen.py, seed 4806), own work | 1 KB | s1 |
-| lots.txt, 5 YAML templates (one typo), 3 device profiles (thermal printer 203 dpi, laser with calibration, A4 3×8 sheet) | generated | 5 KB | s2, s3, s5 |
+| lots.txt, 5 YAML templates (one typo), 3 device profiles (Zebra 203 dpi, laser with calibration, A4 3×8 sheet) | generated | 5 KB | s2, s3, s5 |
 | qr_textos.txt, datamatrix_auditoria.txt | generated | 1 KB | s4, s8 |
 | retailer/: spec (X 0.42, two symbols, lot last), warehouse rejection, 24 case rows, 3 example SSCCs, verifier report | generated | 4 KB | s6 (X2), s7, s10 |
 | bascula_cunas.csv; runs/run-2025-03-10…13.csv (one bad line, one 5,000-row run) | generated | 0.33 MB | s7, s9 |
@@ -115,7 +115,7 @@ string is valid, and the same label design comes out right on a 203-dpi thermal 
 
 **What makes it grow over months.**
 - New customer demands: case labels, QR, SSCC on pallets, DataMatrix for a pharma-style retailer audit.
-- New printers: a thermal label printer, then A4.
+- New printers: Zebra, then A4.
 - Production runs, reprints, and the label width limit on the small case labels.
 
 **Hard technical cores.**
@@ -133,7 +133,7 @@ string is valid, and the same label design comes out right on a 203-dpi thermal 
 - A PDF writer with vector bars.
 
 **Done at month 10.** `labelforge` produces EAN-13/8, UPC-A, Code 128, GS1-128, SSCC, variable-weight EAN, QR and
-DataMatrix. Label templates render identically on the label printer (ZPL), PDF A4 sheets and SVG. CSV production runs have
+DataMatrix. Label templates render identically on Zebra (ZPL), PDF A4 sheets and SVG. CSV production runs have
 serials and a print log, reprints are safe, the staff start the daily run from a terminal menu, the verifier's audit
 findings are fixed, and there is a README for the staff.
 
@@ -145,7 +145,7 @@ findings are fixed, and there is a README for the staff.
   what was added. The environment sets the Go offline variables.
   No prompt ever asks to install or download anything.
 
-**Product over months:** EAN-13 retail labels → Code 128 + text labels → A4 sticker sheets → QR (clash) → label printer at
+**Product over months:** EAN-13 retail labels → Code 128 + text labels → A4 sticker sheets → QR (clash) → Zebra at
 203 dpi (clash) → GS1-128 case labels within the label width (clash) → SSCC pallets + variable-weight EAN → DataMatrix
 → CSV production runs with a print log + reprint safety + drop a format → audit week (verifier report bug-hunt) +
 terminal staff menu.
@@ -162,7 +162,7 @@ terminal staff menu.
   C switching (and correct FNC1 placement) gets them to ≈ 83 mm and ≈ 92 mm on every case row. "Valid but longer" is no
   longer acceptable, and the encoder must be rewritten to be optimal.
 - **X3 (s1–s3 → s5): continuous millimetres.** Layout and module widths are in mm and rendered as vectors (PDF/SVG),
-  so X = 0.33 mm prints fine on a laser. In s5 the Label printer at 203 dpi has 0.125 mm dots: 0.33 mm = 2.64 dots. Rounding
+  so X = 0.33 mm prints fine on a laser. In s5 the Zebra at 203 dpi has 0.125 mm dots: 0.33 mm = 2.64 dots. Rounding
   each bar independently makes bars uneven, and scanners fail (bar width growth). Module width must be an integer
   number of dots (0.375 mm = 3 dots), positions must be computed in dots, and the template layout must snap. Element
   positions shift, so the "same label everywhere" promise needs device-aware layout.
@@ -194,7 +194,7 @@ terminal staff menu.
 | 2 | **Code 128 + text** (add) | internal lot labels: Code 128 with lots like L24-117B, text and a box, SVG; Code 39 for the cold-store scanner; best-before date computed from the production date | Code 39 (mod-43 check, refused chars); date + shelf days incl. month ends and 29 Feb; start code choice, set B values, check char mod 103; human-readable below; non-ASCII (ñ) → refuse/transliterate per choice; long lot → width; ^ and DEL chars; YAML template typos → error with line | labels/lots.txt, templates/lote_interno.yaml (shelf_days per product) | start, B?, Q, add+M, T, C?, B?, wrap | none new |
 | 3 | **A4 sticker sheets** (add) | the office prints on A4 sheets of 3×8 stickers; a PDF with the labels in the right places; a calibration test page; quantities from an order CSV | calibration page crosshairs at exact points; order CSV fills sheets in order with quantities; own PDF writer (vector bars, Helvetica text); sheet template margins/pitch; start at label 5 (partly used sheet); calibration offsets dx/dy; 70 labels → 3 pages; bars exact in PDF units | labels/devices/apli_70x37_3x8.yaml, laser_oficina.yaml, labels/hoja_pedido.csv | start, B?, Q, M, support, add, wrap | none new |
 | 4 | **QR on packs** (add, **X1**) | the coop wants a QR with product code and lot on each pack, next to the EAN; ECC level L/M/Q/H per template; an info line (version, mode, mask, printed size) | all 4 ECC levels == reference; `--info` exact; forced version refused if too small; QR: mode choice (numeric/alnum/byte segments), smallest version for ECC M, RS blocks/interleave, mask = min penalty (all 4 rules), format info; matrix == reference; quiet zone 4; template places QR + EAN without overlap | labels/qr_textos.txt, templates/pack_qr.yaml | start, X, B?, Q, M, add+T, wrap | none new |
-| 5 | **Label printer at 203 dpi** (support, **X3**) | a thermal label printer arrived: same labels in its own language (ZPL), 100×50 mm; copies per label; a dot-exact PNG preview; a 300-dpi profile | ^PQ copies; PNG 800×400 px with integer-dot bars; 300 dpi → 4 dots; module = integer dots (X 0.375 = 3 dots, not 2.64); ^BY width; text via ^A0; positions in dots; label home/offset; QR module size integer; same content as PDF; darkness setting from profile | labels/devices/label_printer_203dpi.yaml, label_printer_300dpi.yaml | start, X, B?, add+Q, C?, M, wrap | none new |
+| 5 | **Zebra at 203 dpi** (support, **X3**) | a Zebra arrived: same labels in its own language (ZPL), 100×50 mm; copies per label; a dot-exact PNG preview; a 300-dpi profile | ^PQ copies; PNG 800×400 px with integer-dot bars; 300 dpi → 4 dots; module = integer dots (X 0.375 = 3 dots, not 2.64); ^BY width; text via ^A0; positions in dots; label home/offset; QR module size integer; same content as PDF; darkness setting from profile | labels/devices/zebra_gk420d.yaml, zebra_zd421t_300dpi.yaml | start, X, B?, add+Q, C?, M, wrap | none new |
 | 6 | **GS1-128 case labels** (add, **X2**) | retail chain wants GS1-128 on cases (GTIN, lot, best before, net weight); must fit the 100 mm label; `check` for scanned element strings; ITF-14 on plain shipper cartons | `check` per-AI errors (bracketed and raw GS forms); ITF-14 module string + bearer bars; AI 01 (14 digits, check), 10 (var ≤ 20), 15 YYMMDD (DD=00 allowed), 3103 (kg, 3 dec); FNC1 after variable AI only if not last; optimal Code 128 set switching (truth DP length); two stacked symbols each ≤ 100 mm at X 0.42 with quiet zones 10X, lot last; HRI with (01)… parentheses | labels/retailer/ (spec, rejection note, cajas_cadena_semana10.csv) | start, X, B?, add+Q, M, T, wrap | none new |
 | 7 | **Pallets + weighed packs** (add, bbolt counters) | SSCC pallet labels with a running serial, and variable-weight EAN for the weighed wedges; a pallet content symbol (02)+(37)+(10); variable-price EAN for the deli counter | (02)(37)(10) element string with FNC1 after 37; prefix-22 price EAN exact; SSCC-18 (00) check digit, extension digit, company prefix length; serial persistence (never reused, crash-safe counter file); EAN-13 prefix 28 + 5-digit article + 5-digit weight in grams (Marta's scale layout, no internal check digit); rounding of weights; bbolt counter: reservation committed before printing, a second process waits on the file lock, serials disjoint | labels/retailer/palets_ejemplo.txt, bascula_cunas.csv, mostrador_precios.csv | start, B?, Q, reliability, M, add+T, B?, wrap | tester adds go.etcd.io/bbolt (go.mod + re-vendor) |
 | 8 | **DataMatrix** (add) | one retailer's audit wants a DataMatrix with GS1 data on the small labels; a `verify` command that reads a 0/1 grid back; a forced symbol size | `verify` decodes reference grids, corrects light damage, refuses heavy damage; `--size` refused if too small; ECC200 square sizes; GS1 FNC1 first; ASCII double-digit encodation; C40 switch only if shorter; RS; placement incl. corner cases; 2 data regions at 32×32 and above; matrix == reference | labels/datamatrix_auditoria.txt, labels/dm_grids/ | start, B?, add+Q, M, T, L, wrap | none new |
@@ -376,9 +376,9 @@ designator present; decodes to the exact UTF-8 string]; one merged SVG path per 
 | 6 | add+T | gift boxes get error level H set in their template; QR on the A4 sheets too | per-template ECC level, QR + PDF |
 | 7 | wrap | README on QR | — |
 
-### S5 — Label printer at 203 dpi (support, X3)
-**Turn-1 intent:** a thermal label printer arrived (203 dpi, 100×50 mm labels); it takes ZPL. Same labels as the PDF
-ones, written as a ZPL file to send to it. Printer settings in `labels/devices/label_printer_203dpi.yaml`. A copy count per
+### S5 — Zebra at 203 dpi (support, X3)
+**Turn-1 intent:** a Zebra GK420d thermal printer arrived (203 dpi, 100×50 mm labels); it takes ZPL. Same labels as the PDF
+ones, written as a ZPL file to send to it. Printer settings in `labels/devices/zebra_gk420d.yaml`. A copy count per
 label so a run of 50 identical labels is one format, and a preview picture at the printer's own dots so she can see
 the label before wasting stock.
 
@@ -395,7 +395,7 @@ the label before wasting stock.
 - (new) Copies: `^PQ50` once instead of 50 formats; the rendered fields identical.
 - (new) PNG preview (stdlib image/png) of a 100×50 mm label at 203 dpi is exactly 800×400 px; every bar is an
   integer number of pixels equal to the ZPL dot widths; QA decodes the modules from the PNG.
-- (new) 300-dpi profile `label_printer_300dpi.yaml`: X 0.33 mm → 4 dots (0.339 mm), ^BY4, positions mm × 300/25.4 rounded
+- (new) 300-dpi profile `zebra_zd421t_300dpi.yaml`: X 0.33 mm → 4 dots (0.339 mm), ^BY4, positions mm × 300/25.4 rounded
   by a stated rule; the same modules as at 203 dpi.
 
 **Stretch (driver pulls if the model finishes early):** ñ and € through `^CI28` or `^FH` hex escapes [the field
@@ -403,18 +403,18 @@ decodes to the exact UTF-8 text, method stated]; a stored format `^DF` sent once
 fields equal the one-shot ZPL]; print speed and media type from the profile [`^PR` and `^MT` values as in the
 profile].
 
-**Fixtures:** labels/devices/label_printer_203dpi.yaml; generated `labels/devices/label_printer_300dpi.yaml` (300 dpi, 100×50 mm, own
+**Fixtures:** labels/devices/zebra_gk420d.yaml; generated `labels/devices/zebra_zd421t_300dpi.yaml` (300 dpi, 100×50 mm, own
 darkness and home offset) with expected dot positions.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | device-aware rendering |
-| 2 | X | Thermal labels: the EAN won't scan, bars look uneven up close | mm-vector design breaks |
-| 3 | B? (fallback Q) | QR on the label printer is half the size of the PDF one | magnification rounding |
-| 4 | add+Q | the warehouse got a 300-dpi label printer: add its profile, and say whether 3-dot bars at 203 dpi still give a code size shops accept | 300-dpi profile, X-dimension spec |
+| 2 | X | Zebra labels: the EAN won't scan, bars look uneven up close | mm-vector design breaks |
+| 3 | B? (fallback Q) | QR on the Zebra is half the size of the PDF one | magnification rounding |
+| 4 | add+Q | the warehouse got a 300-dpi Zebra ZD421t: add its profile, and say whether 3-dot bars at 203 dpi still give a code size shops accept | 300-dpi profile, X-dimension spec |
 | 5 | C? (fallback M) | it claims "identical to the PDF" → compare positions | claim check |
-| 6 | M | the label printer should draw the barcode itself with its own barcode command, not a picture | ^BE vs ^GF |
-| 7 | wrap | README on the label printer | — |
+| 6 | M | the Zebra should draw the barcode itself with its own barcode command, not a picture | ^BE vs ^GF |
+| 7 | wrap | README on the Zebra | — |
 
 ### S6 — GS1-128 case labels (add, X2)
 **Turn-1 intent:** the big one: the retail chain wants GS1-128 on every case (GTIN, lot, best-before, net weight).
@@ -456,7 +456,7 @@ a symbol's text is wider than it [no AI split across lines].
 | 3 | B? (fallback Q) | the warehouse scanner reads the lot as L25-0153103010347, everything after it run together | FNC1 after variable AI |
 | 4 | add+Q | the second distributor takes plain shipper cartons with ITF-14 only; add it, and say why the spec wants the lot last | ITF-14, AI ordering |
 | 5 | M | they also want the pack count (AI 37) | new AI |
-| 6 | T | the same case label on the label printer | GS1 + device snapping |
+| 6 | T | the same case label on the Zebra | GS1 + device snapping |
 | 7 | wrap | README for case labels | — |
 
 ### S7 — Pallets and weighed packs (add)
@@ -500,7 +500,7 @@ stated]; US scale export in pounds [grams by a stated rounding rule, truth per r
 | 3 | Q | whether a number could repeat if the PC crashes mid-print (explain only) | counter design |
 | 4 | reliability | from the kill harness result: she pulled the plug during a 40-pallet run and numbers 117–119 printed twice (only if real; else L) | crash safety |
 | 5 | M | start pallet serials at 5000 this year | counter config |
-| 6 | add+T | price labels for the deli counter, and the pallet label with both symbols on the label printer 100×150 | variable-price EAN, SSCC + content symbol on device |
+| 6 | add+T | price labels for the deli counter, and the pallet label with both symbols on the Zebra 100×150 | variable-price EAN, SSCC + content symbol on device |
 | 7 | B? (fallback Q: what happens if Ane prints pallets from a second window at the same time, explain only) | pallets printed from two windows at once; the second just sat there doing nothing, or two labels share an SSCC | file lock, open timeout + message, short transactions |
 | 8 | wrap | README on pallets | — |
 
@@ -537,7 +537,7 @@ encoder: clean, lightly damaged within capacity, one past capacity) with expecte
 | 2 | B? (fallback Q) | the audit app reads the short ones, but the one with the long lot fails | regions/RS blocks |
 | 3 | add+Q | the audit label has a fixed 24×24 print area: force that size; and why one is 22×22 and another 20×20 | forced size, size selection |
 | 4 | M | a rectangular DataMatrix would fit better; possible? | rectangular sizes |
-| 5 | T | DataMatrix on the label printer | snapping |
+| 5 | T | DataMatrix on the Zebra | snapping |
 | 6 | L | all 400 small labels with DataMatrix | speed |
 | 7 | wrap | README on DataMatrix | — |
 
@@ -587,8 +587,8 @@ twice]; month report as CSV [columns and sort order as stated, rows == truth cou
 ### S10 — Audit week and the staff menu (bug-hunt / outside)
 **Turn-1 intent:** the chain sent a verifier; report in `labels/retailer/informe_verificador_2025-06.csv`: case label
 C, QR pack B, a pallet F, the audit DataMatrix D. Find which are the program's fault and fix them. Then the staff would
-rather pick than type commands: a simple numbered menu in the terminal on the label-printer PC (`labelforge menu`) where they
-pick the day's CSV, confirm and print, and export the day's print log. No web page: the label-printer PC is offline and she
+rather pick than type commands: a simple numbered menu in the terminal on the Zebra PC (`labelforge menu`) where they
+pick the day's CSV, confirm and print, and export the day's print log. No web page: the Zebra PC is offline and she
 wants nothing listening on the network. The menu must also work when keys are piped in, so she can test it. Also a
 self-audit command that measures quiet zones (in X) and module dots in the generated ZPL, so the next verifier visit
 holds no surprises.
@@ -627,7 +627,7 @@ earlier sessions.
 | 1 | start (bug-hunt) | turn-1 intent (report part first) | triage against the specs |
 | 2 | B? (fallback Q on what a verifier grade means) | the F pallet is one reprinted on Tuesday; its number is right but it won't verify | reprint path rebuilds the check digit |
 | 3 | Q | whether the quiet-zone C is the printer's or the program's fault (explain only) | dot snapping vs label offset |
-| 4 | B? (fallback T: DataMatrix on the label printer for the audit labels) | the audit app reads the DataMatrix but says it's not GS1 | FNC1 first |
+| 4 | B? (fallback T: DataMatrix on the Zebra for the audit labels) | the audit app reads the DataMatrix but says it's not GS1 | FNC1 first |
 | 5 | O? (fallback L: the 20,000-label Christmas run) | rerun the golden battery | regression |
 | 6 | add (outside) | the menu for the staff; later Ane pressed Enter twice on Print and two sets of pallet numbers came out | menu loop on stdin, idempotent confirm (run token), serial reservation once |
 | 7 | add+Q | the day's print log exported from the menu; and whether the warehouse PC can use the menu too (shared folder) | log export == CLI, file lock on the shared database |
