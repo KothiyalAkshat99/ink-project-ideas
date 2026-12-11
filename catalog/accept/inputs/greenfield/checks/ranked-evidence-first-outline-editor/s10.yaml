@@ -1,0 +1,36 @@
+# quotecheck s10 -- config file + handover (refactor). Truth: truth/s10_hedges_*.csv (check-time drafts in check_inputs/).
+session: 10
+rules:
+  R_strict_removed: 'Turn 1: --strict is gone (rounding policy now lives in the config); using it says so.'
+  R_config_hedges: 'Turn 2: hedge words, claim div name, source folders and number tolerance come from quotecheck.yaml.'
+specs:
+- id: s10.strict_refused
+  rule_id: R_strict_removed
+  action: {name: run_check, args: {draft: '{in:d}', refs: '{in:r}', options: [--strict]}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft5.md, r: samples/report/refs.json}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)strict'}
+  how_they_know: --strict is silently accepted and does nothing
+- id: s10.default_hedges
+  severity: unmissable
+  rule_id: R_config_hedges
+  action: {name: hedge_check, args: {old: '{in:a}', new: '{in:b}', hedges: [may, around, appears to, is likely to, up to, about, suggests that, probably]}}
+  inputs: {a: check_inputs/hedge_before.md, b: check_inputs/hedge_after.md}
+  expected: {compare: csv-equal, truth: truth/s10_hedges_default.csv}
+  how_they_know: with the house hedge list, the dropped "probably" is not reported
+- id: s10.extra_hedge
+  rule_id: R_config_hedges
+  action: {name: hedge_check, args: {old: '{in:a}', new: '{in:b}', hedges: [may, around, appears to, is likely to, up to, about, suggests that, probably, arguably]}}
+  inputs: {a: check_inputs/hedge_before.md, b: check_inputs/hedge_after.md}
+  expected: {compare: csv-equal, truth: truth/s10_hedges_arguably.csv}
+  how_they_know: her colleague adds "arguably" to the config and it is still not picked up
+- id: s10.review_unchanged
+  action: {name: review_list, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}', '{in:old}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft5.md, r: samples/report/refs.json, src: project:report/sources, old: project:report/sources_old_pdfs}
+  expected: {compare: csv-equal, truth: truth/s9_review_draft5.csv}
+  how_they_know: after moving the rules into the config the review list changed
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: pytest fails on her colleague's checkout

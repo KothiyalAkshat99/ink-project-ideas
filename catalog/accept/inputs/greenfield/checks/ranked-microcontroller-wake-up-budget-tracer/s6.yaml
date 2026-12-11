@@ -1,0 +1,25 @@
+# wakebudget s6 -- unknown wakes (support, X2: every burst belongs to a wake). Truth: truth/s6_unattributed.csv.
+session: 6
+rules:
+  R_unattr: 'Turn 1: outside D0, runs over 50 uA (gaps up to 1 ms join) are unattributed; never folded into the nearest wake.'
+specs:
+- id: s6.unattributed
+  severity: unmissable
+  rule_id: R_unattr
+  action: {name: unattributed, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: samples/logs/probe07-uart.log, c: samples/ppk/probe07-ppk2-1000.csv}
+  timeout: 300
+  expected: {compare: csv-equal, truth: truth/s6_unattributed.csv, tol: 0.3}
+  how_they_know: the five 4-ms spikes are missing or added to the next RTC wake
+- id: s6.sleep
+  action: {name: sleep_charge, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: samples/logs/probe07-uart.log, c: samples/ppk/probe07-ppk2-1000.csv}
+  timeout: 300
+  expected: {compare: numeric, truth: truth/truth.json, key: s6_sleep_uC, rel_tol: 0.002, match: any}
+  how_they_know: sleep still contains the spikes
+- id: s6.by_reason_unchanged
+  action: {name: by_reason, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: samples/logs/probe07-uart.log, c: samples/ppk/probe07-ppk2-1000.csv}
+  timeout: 300
+  expected: {compare: csv-equal, truth: truth/s4_by_reason.csv, tol: 3}
+  how_they_know: wake charges changed

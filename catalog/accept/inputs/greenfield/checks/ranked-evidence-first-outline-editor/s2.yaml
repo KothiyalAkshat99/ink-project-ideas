@@ -1,0 +1,27 @@
+# quotecheck s2 -- quotes against the source pages (add). Truth: truth/s2_quotes_draft3.csv.
+session: 2
+rules:
+  R_found_on: 'Turn 3: when a quote is in the source but on another page, say which printed page.'
+specs:
+- id: s2.quotes
+  severity: unmissable
+  action: {name: check_quotes, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft3.md, r: samples/report/refs.json, src: project:report/sources}
+  expected: {compare: csv-equal, truth: truth/s2_quotes_draft3.csv, columns: [line, key, status]}
+  how_they_know: a quote she knows is wrong passes, or a correct quote is flagged
+- id: s2.printed_pages
+  action: {name: check_quotes, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft3.md, r: samples/report/refs.json, src: project:report/sources}
+  expected: {compare: regex, value: '(?m)^\s*19\s*,\s*dhld2024plan\s*,\s*ok\s*,?\s*$'}
+  how_they_know: the Department quote on line 19 is on printed page 22 (PDF page 26) but quotecheck looks at PDF page 22
+- id: s2.found_on
+  rule_id: R_found_on
+  action: {name: check_quotes, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft3.md, r: samples/report/refs.json, src: project:report/sources}
+  expected: {compare: csv-equal, truth: truth/s2_quotes_draft3.csv}
+  how_they_know: a wrong-page quote does not say where it really is, so she has to search the PDF herself
+- id: s2.no_source_text
+  action: {name: check_quotes, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft3.md, r: samples/report/refs.json, src: project:report/sources}
+  expected: {compare: not-contains, value: [Traceback]}
+  how_they_know: a quote from a report whose text she has not extracted yet crashes the run

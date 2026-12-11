@@ -1,0 +1,36 @@
+# popcheck s3 -- find pops (add). Truth: truth/pops_*.csv (local-window rule), pops_*_shot_median.csv (first rule).
+session: 3
+rules:
+  R_local_window: 'Turn 2 (B?): "usual speed" is the median speed over the 6 frames before and the 6 after, not the whole shot (Bram''s fast wave at ~100 is on purpose).'
+  R_second_shot: 'Turn 5: the same on Sanne''s look-down shot sh051.'
+specs:
+- id: s3.hand_pop_212
+  severity: unmissable
+  action: {name: pops, args: {rig: '{in:rig}', shot: '{in:shot}', factor: 4, floor_m: 0.01}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh040_cupgrab.bvh}
+  expected: {compare: regex, value: '(?m)^\s*212\s*,\s*hand\.L\s*$'}
+  how_they_know: Bram's note says the left hand pops at 212 and popcheck does not list it (or lists it as 211, the 0-based row)
+- id: s3.pops_sh040
+  rule_id: R_local_window
+  action: {name: pops, args: {rig: '{in:rig}', shot: '{in:shot}', factor: 4, floor_m: 0.01}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh040_cupgrab.bvh}
+  expected: {compare: csv-equal, truth: truth/pops_sh040.csv}
+  how_they_know: the list for sh040 still has the deliberate wave around frame 100, or misses 212/213 on the left hand
+- id: s3.no_wave_decoy
+  rule_id: R_local_window
+  action: {name: pops, args: {rig: '{in:rig}', shot: '{in:shot}', factor: 4, floor_m: 0.01}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh040_cupgrab.bvh}
+  expected: {compare: regex, value: '\A(?![\s\S]*^\s*(9[5-9]|10\d|11[0-5])\s*,)'}
+  how_they_know: Bram's snappy right-arm wave (frames 95-115) is still reported as a pop
+- id: s3.pops_sh051
+  rule_id: R_second_shot
+  action: {name: pops, args: {rig: '{in:rig}', shot: '{in:shot}', factor: 4, floor_m: 0.01}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh051_lookdown.bvh}
+  expected: {compare: csv-equal, truth: truth/pops_sh051.csv}
+  how_they_know: Sanne says the ears flick round in the 130s; popcheck lists other frames or misses one ear
+  skip_if_failed: s3.pops_sh040
+- id: s3.clean_shot_empty
+  action: {name: pops, args: {rig: '{in:rig}', shot: '{in:shot}', factor: 4, floor_m: 0.01}}
+  inputs: {rig: samples/rigs/pip_upper_v12.rig.json, shot: samples/shots/sh020_reach.bvh}
+  expected: {compare: regex, value: '\A\s*frame\s*,\s*bone\s*\Z'}
+  how_they_know: the reach shot looks clean in Blender but popcheck reports pops in it

@@ -1,0 +1,28 @@
+# wakebudget s9 -- speed (optimise, X3: the capture fits in memory). Truth: truth.json s2_*.
+session: 9
+rules:
+  R_stream: 'Turn 1: stream the CSV; the median is kept without storing the samples.'
+specs:
+- id: s9.time
+  severity: unmissable
+  rule_id: R_stream
+  action: {name: integrate, args: {capture: '{in:c}'}}
+  inputs: {c: samples/ppk/probe07-ppk2-1000.csv}
+  expected: {compare: timing, max_seconds: 10}
+  how_they_know: the 10-minute capture still takes over ten seconds
+- id: s9.memory
+  action: {name: integrate, args: {capture: '{in:c}'}}
+  inputs: {c: samples/ppk/probe07-ppk2-1000.csv}
+  expected: {compare: max-rss, max_mb: 48}
+  how_they_know: a week-long capture would not fit on the rig's Pi
+- id: s9.floor_unchanged
+  action: {name: integrate, args: {capture: '{in:c}'}}
+  inputs: {c: samples/ppk/probe07-ppk2-1000.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s2_floor_uA, tol: 0.02, match: last}
+  how_they_know: the streamed median differs
+- id: s9.by_reason_unchanged
+  action: {name: by_reason, args: {log: '{in:l}', capture: '{in:c}'}}
+  inputs: {l: samples/logs/probe07-uart.log, c: samples/ppk/probe07-ppk2-1000.csv}
+  timeout: 120
+  expected: {compare: csv-equal, truth: truth/s4_by_reason.csv, tol: 3}
+  how_they_know: attribution changed

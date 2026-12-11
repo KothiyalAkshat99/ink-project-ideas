@@ -2,150 +2,95 @@
   "version": 1,
   "id": "ranked-shared-rehearsal-space-broker",
   "collection": "shortlist",
-  "title": "Shared rehearsal space broker",
+  "title": "roomswap: rehearsal-room booking checker and broker over iCalendar exports",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is venue coordinator. I need to record a shared venue booking, detect incompatible sound and setup windows, and agree on a swap both groups can use.",
-  "persona": "Venue coordinator who can test new behavior with saved examples and report what actually happened.",
+  "about": "I run IT at a music conservatory. Our booking system exports .ics but knows nothing about shared walls, the hall's reset time or step-free access, and coordinators keep asking me to sort out clashes. I am writing a Go command-line tool that checks and repairs room bookings from the exports and never lets two coordinators get the same room.",
+  "persona": "Systems administrator at a music conservatory who writes Go admin tools",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "go build ./...",
+    "test": "go test ./...",
+    "starter": "Start with a Go module with cmd/roomswap whose main prints its name, and one go test; BurntSushi/toml is vendored.",
+    "dependencies": {
+      "1": [
+        "github.com/BurntSushi/toml v1.4.0"
+      ],
+      "8": [
+        "go.etcd.io/bbolt v1.3.11"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Record space constraints",
+      "theme": "Rooms file",
       "kind": "add",
-      "intent": "Record space constraints. Exercise the workflow with this concrete starting case: Two rooms with noise and equipment rules.",
-      "fixtures": "Two rooms with noise and equipment rules.",
-      "check": "Constraints are searchable."
+      "intent": "List rooms from rooms.toml that have the asked equipment, optionally quiet rooms only.",
+      "fixtures": "rooms/rooms.toml; rooms/BOOKING_RULES.md",
+      "check": "Piano and quiet gives R2 and R4 (a digital piano is a keyboard); drum-kit rooms and two needs at once match."
     },
     {
-      "theme": "Create a valid booking",
+      "theme": "Allocate requests",
       "kind": "add",
-      "intent": "Create a valid booking. Exercise the workflow with this concrete starting case: Group needs a piano and thirty minutes.",
-      "fixtures": "Group needs a piano and thirty minutes.",
-      "check": "Only compatible room is allocated.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record space constraints.",
-          "check": "Earlier sample: Two rooms with noise and equipment rules. Expected: Constraints are searchable."
-        }
-      ]
+      "intent": "Allocate each request to the smallest free room that fits in the week's .ics export.",
+      "fixtures": "exports/week41.ics; requests/requests_week41.csv",
+      "check": "Allocations match; the masterclass logged in UTC blocks Room 2 at 14:00 local; an impossible request stays open."
     },
     {
-      "theme": "Check setup buffers",
+      "theme": "Reset buffers and shared walls",
       "kind": "add",
-      "intent": "Check setup buffers. Exercise the workflow with this concrete starting case: Adjacent bookings with conflicting resets.",
-      "fixtures": "Adjacent bookings with conflicting resets.",
-      "check": "Overlap includes required reset time.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Create a valid booking.",
-          "check": "Earlier sample: Group needs a piano and thirty minutes. Expected: Only compatible room is allocated."
-        }
-      ]
+      "intent": "Validate a week and list every clash with its reason: overlap, reset time, or loud booking through a shared wall.",
+      "fixtures": "exports/week42.ics",
+      "check": "The four planted clashes with reasons match, and an unseen week's reset clash across a UTC event is found; allocations unchanged."
     },
     {
-      "theme": "Handle temporary holds",
+      "theme": "Holds",
       "kind": "support",
-      "intent": "Handle temporary holds. Exercise the workflow with this concrete starting case: One provisional reservation and confirmation.",
-      "fixtures": "One provisional reservation and confirmation.",
-      "check": "Held and allocated capacity differ.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Check setup buffers.",
-          "check": "Earlier sample: Adjacent bookings with conflicting resets. Expected: Overlap includes required reset time."
-        }
-      ]
+      "intent": "Count TENTATIVE holds apart from confirmed bookings per room, ignore cancelled events, and confirm a hold.",
+      "fixtures": "exports/week43.ics",
+      "check": "Confirmed and held minutes per room match; the confirmed hold is written as CONFIRMED."
     },
     {
-      "theme": "Negotiate a feasible swap",
+      "theme": "Swap proposal",
       "kind": "add",
-      "intent": "Negotiate a feasible swap. Exercise the workflow with this concrete starting case: Two groups with different stop times.",
-      "fixtures": "Two groups with different stop times.",
-      "check": "Swap satisfies both sets of limits.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle temporary holds.",
-          "check": "Earlier sample: One provisional reservation and confirmation. Expected: Held and allocated capacity differ."
-        }
-      ]
+      "intent": "Find bookings that a group could swap rooms with while both keep every rule, or say why none exists.",
+      "fixtures": "exports/week43_thursday.ics; rooms/group_needs.csv",
+      "check": "Brass's feasible partners match (the big band does not fit Room 2); the quartet has none and the tool says so."
     },
     {
-      "theme": "Model cancellation",
+      "theme": "Cancellations",
       "kind": "add",
-      "intent": "Model cancellation. Exercise the workflow with this concrete starting case: One rehearsal withdrawn.",
-      "fixtures": "One rehearsal withdrawn.",
-      "check": "Released time becomes available.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Negotiate a feasible swap.",
-          "check": "Earlier sample: Two groups with different stop times. Expected: Swap satisfies both sets of limits."
-        }
-      ]
+      "intent": "Free cancelled slots and offer each to the waiting list in order.",
+      "fixtures": "exports/week44.ics; exports/week44_cancel.ics; requests/waitlist.csv",
+      "check": "Each freed slot goes to the first waiting request that fits inside it; the week after the clock change has no false clashes."
     },
     {
-      "theme": "Review accessibility requests",
+      "theme": "Step-free access",
       "kind": "add",
-      "intent": "Review accessibility requests. Exercise the workflow with this concrete starting case: A room with blocked lift route.",
-      "fixtures": "A room with blocked lift route.",
-      "check": "Accessible option respects current access.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Model cancellation.",
-          "check": "Earlier sample: One rehearsal withdrawn. Expected: Released time becomes available."
-        }
-      ]
+      "intent": "While the lift is out, move groups needing step-free access to ground-floor rooms.",
+      "fixtures": "notices/access-notice.toml; requests/access_needs.csv",
+      "check": "Moves match the allocation rule, impossible moves are left open; re-offers unchanged."
     },
     {
-      "theme": "Resolve simultaneous edits",
-      "kind": "add",
-      "intent": "Resolve simultaneous edits. Exercise the workflow with this concrete starting case: Two coordinators claim one room.",
-      "fixtures": "Two coordinators claim one room.",
-      "check": "Double booking is prevented.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review accessibility requests.",
-          "check": "Earlier sample: A room with blocked lift route. Expected: Accessible option respects current access."
-        }
-      ]
+      "theme": "Two coordinators",
+      "kind": "reliability",
+      "intent": "Make claims go through a journal so two coordinators claiming the same slot at once cannot both get it.",
+      "fixtures": "none new",
+      "check": "Two concurrent claim processes give one success and one failure; a repeat claim fails with a message."
     },
     {
-      "theme": "Compare schedule revisions",
+      "theme": "Maintenance window diff",
       "kind": "add",
-      "intent": "Compare schedule revisions. Exercise the workflow with this concrete starting case: One added maintenance window.",
-      "fixtures": "One added maintenance window.",
-      "check": "Affected groups are identified.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Resolve simultaneous edits.",
-          "check": "Earlier sample: Two coordinators claim one room. Expected: Double booking is prevented."
-        }
-      ]
+      "intent": "Compare two exports and list bookings affected by newly added piano-tuning windows.",
+      "fixtures": "exports/week45_v1.ics; exports/week45_v2.ics",
+      "check": "Affected bookings match, including those inside reset time; an export compared with itself reports nothing."
     },
     {
-      "theme": "Export a room plan",
+      "theme": "Per-room export",
       "kind": "add",
-      "intent": "Export a room plan. Exercise the workflow with this concrete starting case: Confirmed bookings and unresolved requests.",
-      "fixtures": "Confirmed bookings and unresolved requests.",
-      "check": "Shared report matches source commitments.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare schedule revisions.",
-          "check": "Earlier sample: One added maintenance window. Expected: Affected groups are identified."
-        }
-      ]
+      "intent": "Export the confirmed week as one .ics per room for the porters and write the coordinators' README.",
+      "fixtures": "none new",
+      "check": "Per-room calendars, read by an independent parser, hold exactly the confirmed bookings; tests pass."
     }
   ]
 }

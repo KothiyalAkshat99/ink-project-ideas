@@ -1,0 +1,155 @@
+# One-page card for ranked-evidence-first-outline-editor (quotecheck) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml +
+# machine_needs). Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-evidence-first-outline-editor.md. Written 2026-12-11
+# by the phase 2 enrichment pass.
+project: quotecheck-i1
+idea: ranked-evidence-first-outline-editor
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: quotecheck-i1
+ses_prefix: gfqc
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'quotecheck: a Python 3.11 CLI (stdlib + PyYAML, rapidfuzz from s3, pytest) that parses Pandoc Markdown drafts and
+  a Zotero CSL-JSON export, checks every quote and figure against the printed page of page-split pdftotext sources (including
+  damaged old PDFs), lists uncited claim blocks, follows claims across drafts for dropped hedges, reports what a revised source
+  release breaks, runs a 300-citation annual review in seconds, and writes a CSV review list and a CriticMarkup-annotated
+  copy. No web output.'
+stack:
+  language: Python 3.11, stdlib + PyYAML 6.0.2; rapidfuzz 3.10.1 from s3; pytest 8.3.3; local wheelhouse, offline
+  deps_by_session:
+    s1:
+    - PyYAML 6.0.2
+    - pytest 8.3.3
+    s3:
+    - rapidfuzz 3.10.1
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a senior research analyst at a
+    small housing-policy institute (Pandoc Markdown, Zotero CSL-JSON, pdftotext), data-science MSc, writes Python daily'
+roadmap:
+- n: 1
+  theme: Read the draft
+  kind: add
+  turn1_intent: Parse draft 3 of her rent-pressure report and list sections, paragraphs and every citation with its key and
+    page locator.
+  fixtures:
+  - report/drafts/rent-pressure-draft3.md
+  - report/refs.json
+  - report/NOTES.md
+  - report/style/house-rules.md
+  hidden_checks: All 49 citations by line, key and locator (pp. 7-8 kept as a range, multi-cite gives both keys, narrative
+    and author-suppressed cites count); murphy2019, which is not in refs.json, is reported.
+- n: 2
+  theme: Quotes vs sources
+  kind: add
+  turn1_intent: Check that each direct quote is on the cited printed page of the page-split source text.
+  fixtures:
+  - report/sources/
+  hidden_checks: Statuses ok / wrong_page / not_found / no_source match by line; printed page 22 of the Department plan is
+    PDF page 26; a wrong-page quote names the page it is really on.
+- n: 3
+  theme: Old PDFs
+  kind: support
+  turn1_intent: Older reports extracted from old PDFs have ligatures, curly apostrophes and words broken at line ends; real
+    quotes must pass, changed words must not.
+  fixtures:
+  - report/sources_old_pdfs/
+  hidden_checks: Old-PDF quotes pass; the one-word misquote on line 47 still fails with the closest passage shown; clean-source
+    results do not change.
+- n: 4
+  theme: Numbers
+  kind: add
+  turn1_intent: 'A figure in a cited sentence must be on the cited page: report ok, rounded or mismatch.'
+  fixtures: []
+  hidden_checks: 17 number rows match; 4.0% equals 4.0 per cent and EUR 1,303 equals 1303; 'about 3 per cent' against 3.4
+    is rounded; line 59 is a mismatch; --strict fails on rounded figures.
+- n: 5
+  theme: Uncited claims
+  kind: add
+  turn1_intent: 'Claim blocks (::: claim) in draft 4 need a citation; list the bare ones by section.'
+  fixtures:
+  - report/drafts/rent-pressure-draft4.md
+  hidden_checks: The three uncited claims (Beyond Dublin, Affordability, Conclusion) are listed; draft 3, which has no claim
+    blocks, gives none; earlier results unchanged.
+- n: 6
+  theme: Draft versions
+  kind: add
+  turn1_intent: Link the claims of drafts 4 and 5 across moved sections and flag dropped hedges, new and removed claims.
+  fixtures:
+  - report/drafts/rent-pressure-draft5.md
+  hidden_checks: Three dropped hedges (may, appears to, may), one new and one removed claim, moved claims not called new;
+    draft-5 quotes reported on draft 5's own lines.
+- n: 7
+  theme: Source revised
+  kind: reliability
+  turn1_intent: The Office revised its Q2 release; say which quotes and numbers from it changed, moved page or are unchanged.
+  fixtures:
+  - report/sources_revised/
+  hidden_checks: The line-77 quote is changed; items after the inserted box are moved with their new page; the page-5 figure
+    is unchanged.
+- n: 8
+  theme: Annual review in seconds
+  kind: optimise
+  turn1_intent: Run all checks over the annual review (300 citations, 90 sources) in seconds.
+  fixtures:
+  - annual/
+  hidden_checks: The 50 problem rows match; under 20 s; identical output twice; draft-5 results unchanged.
+- n: 9
+  theme: Annotated copy and review list
+  kind: add
+  turn1_intent: Write a copy of draft 5 with a CriticMarkup comment after every problem and a CSV review list for her editor.
+  fixtures: []
+  hidden_checks: The 21-row review list matches (incl. no locator, unknown key, uncited claims); a comment follows murphy2019;
+    front matter and claim blocks survive.
+- n: 10
+  theme: Config and handover
+  kind: refactor
+  turn1_intent: Move hard-coded rules (hedges, claim div name, folders, tolerance) into quotecheck.yaml, drop --strict and
+    write the README a colleague follows.
+  fixtures: []
+  hidden_checks: --strict is refused with a message; the hedge list comes from the config (adding 'arguably' reports it);
+    the review list is unchanged; pytest passes.
+assets:
+  manifest: assets/ranked-evidence-first-outline-editor/ASSETS.md
+  file_manifest: assets/ranked-evidence-first-outline-editor/MANIFEST.json
+  samples: assets/ranked-evidence-first-outline-editor/samples/
+  check_inputs: assets/ranked-evidence-first-outline-editor/check_inputs/
+  generators: assets/ranked-evidence-first-outline-editor/gen/
+  truth: assets/ranked-evidence-first-outline-editor/truth/
+checks:
+  dir: checks/ranked-evidence-first-outline-editor/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.11+ with venv and pip (offline wheelhouse)
+  system_libs: none
+  system_packages: []
+  jade_ok: true
+  qa_tools: python3 (stdlib) only to regenerate assets/truth (gen/make_assets.py); not needed at check time
+  display: headless
+  deps_by_session:
+    s1:
+    - PyYAML==6.0.2
+    - pytest==8.3.3
+    s3:
+    - rapidfuzz==3.10.1
+  staging_per_session_mb:
+    s1: 0.1
+    s2: 0.5
+    s3: 0.7
+    s4: 0.7
+    s5: 0.7
+    s6: 0.8
+    s7: 0.9
+    s8: 13
+    s9: 13
+    s10: 13
+  build_dirs_mb:
+    venv: 25
+  difficulty: 3
+  asset_tier: generated

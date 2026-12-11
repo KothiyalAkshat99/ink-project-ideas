@@ -1,0 +1,89 @@
+# Abstract user actions for popcheck (ranked-rig-constraint-causality-mapper). Hand-written 2026-12-11 (phase 2).
+# Ilse's rigs, shots, notes and shot lists sit in rigs/, shots/, notes/, shotlists/, reference/ next to the project.
+actions:
+  rig_info:
+    does: prints what the tool read from a rig file (bones, parents, deform flag, constraint stacks)
+    args:
+      rig: absolute path of the .rig.json
+    result: stdout and stderr as printed
+  pose:
+    does: evaluates one frame of a shot on a rig and prints every bone's world (armature-space) head and tail
+    args:
+      rig: absolute path of the .rig.json
+      shot: absolute path of the .bvh
+      frame: the frame number as Ilse says it (frame 1 = first motion line unless a shot list says otherwise)
+      options: optional list of extra options as she would type them (e.g. the old file-order switch)
+    result: 'CSV with header bone,head_x,head_y,head_z,tail_x,tail_y,tail_z, one row per bone, metres, reshaped by
+      the adapter from whatever the product prints or writes (JSON or CSV)'
+  pops:
+    does: runs the pop finder over a whole shot with the given threshold factor and floor
+    args:
+      rig: absolute path of the .rig.json
+      shot: absolute path of the .bvh
+      factor: how many times the usual speed counts as a pop (Ilse says 4)
+      floor_m: ignore anything slower than this many metres per frame (Ilse says 0.01)
+      shotlist: optional absolute path of the Kitsu shot list export (frame numbers then follow its Frame In)
+    result: CSV with header frame,bone, one row per flagged bone and frame, reshaped by the adapter
+  blame:
+    does: finds the pops of a shot and names the constraint responsible for each
+    args:
+      rig: absolute path of the .rig.json
+      shot: absolute path of the .bvh
+    result: 'CSV with header frame,bone,owner,constraint (owner = the bone that carries the constraint, constraint =
+      its Blender name; both empty when no single constraint explains the pop), reshaped by the adapter'
+  validate:
+    does: checks a rig file before evaluating it (cycles, missing targets, parent loops)
+    args:
+      rig: absolute path of the .rig.json
+    result: stdout and stderr as printed; the exit code is the product's
+  joint_path:
+    does: writes the path of one bone's head over a frame range, as-is or with one constraint muted, as numbers
+    args:
+      rig: absolute path of the .rig.json
+      shot: absolute path of the .bvh
+      bone: bone name
+      first: first frame
+      last: last frame
+      mute: optional owner/constraint name to switch off
+      shotlist: optional absolute path of the Kitsu shot list
+    result: CSV with header frame,x,y,z (metres), reshaped by the adapter
+  path_svg:
+    does: renders the before/after joint path picture for one bone and frame range as SVG
+    args:
+      rig: absolute path of the .rig.json
+      shot: absolute path of the .bvh
+      bone: bone name
+      first: first frame
+      last: last frame
+      mute: owner/constraint name for the after path
+    result: the SVG file text
+  episode:
+    does: runs pops + blame over a whole episode folder using the Kitsu shot list, optionally on N worker threads
+    args:
+      rig: absolute path of the .rig.json
+      folder: absolute path of the episode shot folder
+      shotlist: absolute path of the Kitsu export
+      jobs: optional number of worker threads
+    result: 'CSV with header shot,frame,bone,owner,constraint over all shots (Kitsu frame numbers), reshaped by the
+      adapter; then any warnings the product printed, each on a line starting with "# "'
+  rig_diff:
+    does: compares two versions of a rig file
+    args:
+      old: absolute path of the older .rig.json
+      new: absolute path of the newer .rig.json
+    result: CSV with header bone,item,change (item = "rest", "parent", "bone" or the constraint name; change says what changed), reshaped by the adapter
+  revision_review:
+    does: reruns a list of shots on the old and new rig (and new animation where given) and says per shot what changed
+    args:
+      old: absolute path of the older .rig.json
+      new: absolute path of the newer .rig.json
+      list: absolute path of the review CSV (shot,bvh_before,bvh_after,frame_in; paths relative to the project)
+    result: CSV with header shot,change where change is rig, animation, both or unchanged, reshaped by the adapter
+  help_text:
+    does: shows the tool's top-level help as the junior TD would ask for it
+    args: {}
+    result: the help text as printed (stdout and stderr)
+  run_tests:
+    does: builds and runs the project's own tests (ctest)
+    args: {}
+    result: the full test output

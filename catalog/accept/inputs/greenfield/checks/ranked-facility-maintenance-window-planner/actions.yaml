@@ -1,0 +1,125 @@
+# Abstract user actions for shutdownboard (ranked-facility-maintenance-window-planner). Hand-written 2026-12-11.
+# Siobhan's files sit next to the project: cmms/ (work-order export, isolation register), production/, crews/,
+# planning/ (rules, buffers, notes). Times are plant local "YYYY-MM-DD HH:MM". Jobs are WO numbers.
+actions:
+  isolation_jobs:
+    does: lists which planned work orders share each isolation point
+    args:
+      workorders: absolute path of the CMMS work-order export
+      register: absolute path of the isolation register
+    result: CSV with header isolation,job (one row per pair, register spelling), reshaped by the adapter
+  area_hours:
+    does: number of planned work orders and estimated hours per area
+    args:
+      workorders: absolute path of the CMMS work-order export
+    result: CSV with header area,jobs,hours (area code), reshaped by the adapter
+  earliest:
+    does: earliest start and finish of every planned job from the predecessors alone, starting at the shutdown start (2026-05-16 00:00)
+    args:
+      workorders: absolute path of the CMMS work-order export
+    result: CSV with header job,start,finish, reshaped by the adapter
+  earliest_rundown:
+    does: as earliest, but nothing in an area starts before the area is handed to maintenance
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+    result: CSV with header job,start,finish, reshaped by the adapter
+  order_report:
+    does: asks for a job order for an export and returns what the tool says
+    args:
+      workorders: absolute path of the CMMS work-order export
+    result: everything printed; exit code is the product's
+  board_bars:
+    does: the bars the board window draws (headless dump), before crews are considered
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      register: absolute path of the isolation register
+    result: CSV with header area,job,start,finish from the board's dump, reshaped by the adapter
+  board_isolations:
+    does: the shaded isolation periods on the board (headless dump)
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      register: absolute path of the isolation register
+    result: CSV with header isolation,from,to (points with jobs only), reshaped by the adapter
+  board_png:
+    does: renders the board window headless to a PNG
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      register: absolute path of the isolation register
+    result: '"png WxH" when a PNG was written, else "missing"'
+  plan:
+    does: plans the shutdown with crews (and, when given, the buffers file and one locked job)
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      crews: absolute path of the crew roster
+      buffers: absolute path of the buffers CSV, or empty for none
+      lock_job: WO number of a locked job, or empty
+      lock_start: its fixed start, or empty
+      lock_crew: its crew, or empty
+    result: CSV with header job,area,crew,start,finish for planned jobs, reshaped by the adapter
+  unresolved:
+    does: the jobs the same plan could not place, with the reason
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      crews: absolute path of the crew roster
+      buffers: absolute path of the buffers CSV, or empty for none
+      lock_job: WO number of a locked job, or empty
+      lock_start: its fixed start, or empty
+      lock_crew: its crew, or empty
+    result: CSV with header job,reason, reshaped by the adapter
+  compare:
+    does: plans A (lowest WO first) and B (steam-isolation jobs first) side by side
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      crews: absolute path of the crew roster
+      buffers: absolute path of the buffers CSV
+    result: CSV with header plan,finish,steam_hold_minutes,unresolved, reshaped by the adapter
+  late_impact:
+    does: approves the locked plan, then reports the knock-on of a late job at a given time
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      crews: absolute path of the crew roster
+      buffers: absolute path of the buffers CSV
+      lock_job: WO number of the locked job
+      lock_start: its fixed start
+      lock_crew: its crew
+      late_job: WO number of the late job
+      late_minutes: minutes late
+      now: time of the report
+    result: CSV with header job,area,crew,old_start,new_start (jobs whose start moves), reshaped by the adapter
+  late_conflicts:
+    does: as late_impact, but the jobs that can no longer be done as planned (locked jobs that would have to move, jobs pushed out of their crew's shifts)
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      crews: absolute path of the crew roster
+      buffers: absolute path of the buffers CSV
+      lock_job: WO number of the locked job
+      lock_start: its fixed start
+      lock_crew: its crew
+      late_job: WO number of the late job
+      late_minutes: minutes late
+      now: time of the report
+    result: CSV with header job (one row per conflict), reshaped by the adapter
+  export_project:
+    does: exports the approved (locked) plan as MS Project XML
+    args:
+      workorders: absolute path of the CMMS work-order export
+      production: absolute path of the production run-down CSV
+      crews: absolute path of the crew roster
+      buffers: absolute path of the buffers CSV
+      lock_job: WO number of the locked job
+      lock_start: its fixed start
+      lock_crew: its crew
+    result: CSV with header job,start,finish built by the adapter from the XML's Task elements whose Name holds a WO number
+  run_tests:
+    does: runs dotnet test offline
+    args: {}
+    result: the full test output

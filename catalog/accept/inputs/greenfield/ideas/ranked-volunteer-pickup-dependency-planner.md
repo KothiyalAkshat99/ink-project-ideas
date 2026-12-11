@@ -1,170 +1,251 @@
-# ranked-volunteer-pickup-dependency-planner — Volunteer pickup dependency planner
+# rescueroute — daily van routes for a food-rescue charity from its planning workbook (Python 3.12, openpyxl, pytest, CLI + XLSX driver sheets and CSV plans, offline, no web)
 
-## Persona
+**Status:** new (phase 2 enrichment 2026-12-11 of the approved phase-1 proposal; file id kept, product renamed rescueroute) · **Domain:** charity logistics / vehicle routing · **Depth:** 3/5 · **Platform:** CLI + library, XLSX/CSV files
 
-Community logistics coordinator who can test new behavior with saved examples and report what actually happened.
+**Persona:** Dan Okonjo, 40, operations coordinator at a food-rescue charity in Leeds (fictional), a former logistics
+analyst who writes Python. Each morning he builds the van routes on a whiteboard from the shared planning workbook
+(Google Sheets exported as XLSX): which volunteer collects which supermarket's surplus and drops it at which pantry,
+within ready times, pantry receiving windows and van capacities (ambient and chilled crates). When a driver drops out
+at 8 am, everything is redone by phone. He made a travel-time matrix once with OSRM for all addresses. He wants a tool
+he can tweak himself: no solver library, rules he can read.
+
+**Why not an existing tool:** route planners for couriers want subscriptions, addresses geocoded live and drivers
+with apps; his volunteers get a printed sheet. He needs his rules (pantry windows, chilled crates, partial offers,
+dock bays, consent for phone numbers) and a re-plan that does not reshuffle everyone.
 
 ## Stack
 
-- Language: Python
-- Build: python3 -m compileall -q src
-- Test: python3 -m unittest discover -s tests
-- Marker: pyproject.toml
-- Starter: a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots.
+**Language / toolchain:** Python 3.12, `openpyxl 3.1.5` from s1, `pytest 8.3.3`; stdlib otherwise. Packaging
+`pyproject.toml`, `python -m rescueroute`. Routing is hand-written (exhaustive search for small days, cheapest
+insertion for re-plans); no OR-Tools.
+
+**Kept hand-written (the measurable core):** the workbook reader (merged cells, text times, Y/y/Yes), the timeline
+evaluator (waits, windows, capacities), the exhaustive planner with pruning, reasons for unserved offers, status and
+cancellation handling, offer splitting, dock bays, the two objectives, privacy filtering, reconciliation.
+
+**System libraries:** none. **Vendoring:** wheels in a local wheelhouse before s1. **Size:** venv ≈ 20 MB, data 0.1 MB.
+
+## Feasibility
+
+**Verdict: PASS**, checked 2026-12-11.
+
+| Criterion | Result | Note |
+|---|---|---|
+| Build offline | PASS | pure Python + openpyxl wheel |
+| Run offline | PASS | local XLSX/CSV/text |
+| Assets obtainable | PASS | generated workbooks (openpyxl) with the messiness of a shared sheet, an asymmetric matrix for 15 fictional addresses, WhatsApp-style messages |
+| Testable objectively | PASS | timelines follow written rules exactly; plans are checked by the optimum value of an exhaustive search on small days (6 offers, 3 drivers) plus the product's own rule check, whose correctness is pinned by the timeline specs; the re-plan rule is deterministic |
+| Size | PASS | ≈ 0.1 MB |
+| Display | PASS | no GUI |
+
+## Assets
+
+**Where the persona keeps it:** next to the project: `planning/` (`plan_2026-03-14.xlsx` with a Whiteboard sheet,
+`plan_2026-03-17.xlsx` two-window pantries, `plan_2026-03-21.xlsx` big offer, `plan_2026-03-28.xlsx` depot drops,
+`ROUTING_NOTES.md`, `approved_2026-03-14.csv`, WhatsApp messages `status_2026-03-14_1034.txt` and
+`cancel_2026-03-14_0805.txt`, `partial_offers_note.txt`, `dock_rules.txt`, `priorities_note.txt`, `privacy_note.txt`),
+`travel/travel_minutes.csv` (+ README), `report/trustee_report_fields.csv`.
+**Local set:** `assets/ranked-volunteer-pickup-dependency-planner/` (see ASSETS.md).
+
+**Truth:** offers as read, whiteboard timeline and problems, optimum driving totals (exhaustive), unserved reasons,
+timeline after a status message, deterministic re-plan, split offers, dock timeline, both objectives, phones and
+consent, reconciliation. **Check-only:** `check_inputs/plan_check_tiny.xlsx` (a four-offer day with known optimum).
 
 ## Product thinking
 
-My role is community logistics coordinator. I need to review a volunteer pickup queue, account for recipient readiness and loading limits, and recover coverage after a driver cancels.
+**Vision.** `rescueroute plan` each morning gives every volunteer a sheet that keeps every rule and drives as little
+as possible; a cancellation or an empty store is handled in a minute without reshuffling everyone; at the end of the
+day the trustees' numbers reconcile.
+
+**Who uses it and why.** Dan each morning; the volunteers via printed sheets; the weekend coordinator from s10.
+
+**Core domain model.** Day → offers (store, ready, crates, chilled, recipient, status) → recipients (windows) →
+drivers (van, base, shift) → vans (ambient, chilled) → routes (P/D stops) → timeline → plan → messages (status,
+cancel) → handoff.
+
+**Hard technical cores.** Spreadsheet realism; a timeline with waits and multi-window pantries; exhaustive search with
+pruning (time only grows, loads must stay legal); explaining infeasibility; minimal-change re-planning; shared
+resources across routes (dock bays) needing an event simulation; two objectives; privacy in hidden columns.
+
+**Done at month 10.** Reads the workbook as people fill it, evaluates and plans days, handles empty stores and
+cancellations, splits big offers, queues at the depot, offers two plans, prints privacy-safe sheets and reconciles.
+
+**Prompt guards.**
+- Turn 1 of s1 says where `planning/` and `travel/` are and that `planning/ROUTING_NOTES.md` holds the rules.
+- No prompt asks to call OSRM or any online map; the matrix is given.
+- Q turns ask for an explanation only.
+
+**Product over months:** read → timeline + best plan → two windows (clash) → empty store (clash) → cancel → partial
+offers (clash) → dock → two plans → privacy → handoff.
+
+**Planted clashes (X):**
+- **X1 (s1 → s3): a pantry has one receiving window.** In March 14's workbook every pantry has one window; on the
+  17th three pantries receive 10-11 and 14-15. Windows become lists; a drop may wait for the second one; an offer
+  ready at 14:40 can make neither and must be reported (`no_window`).
+- **X2 (s2 → s4): a plan is fixed once made.** Up to s3 plans are computed and printed. At 10:34 Joan finds
+  nothing at Northgate: the approved plan must be re-timed from a message (stop still costs 10 min, the drop
+  disappears, later times move up).
+- **X3 (s1 → s6): an offer is collected whole.** The 30-crate clearance does not fit any van; offers can be split
+  into a van-load and an open remainder for the afternoon, with ids that still trace back.
+
+**Fixtures:** see Assets; generator `gen/make_assets.py` (seeded, openpyxl) + reference `gen/rrref.py` (evaluator,
+exhaustive planner, cheapest insertion).
+
+**Test surface (guessed in `reference_adapter.py`; the model invents the real CLI):** `rescueroute offers WB
+[--split]`, `timeline WB --travel M --whiteboard [--dock RULES]`, `check WB [--plan P]`, `plan WB -o P`, `summary P`,
+`unserved P`, `status WB --plan P --message MSG`, `replan … --message MSG [--unplaced]`, `compare WB`, `sheets WB -o
+DIR`, `handoff WB --plan P --message MSG [--by-recipient]`. `pytest` passes offline.
 
 ## Roadmap
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Read volunteer trips and requests** (support) | Read volunteer trips and requests. Exercise the workflow with this concrete starting case: Four pickups with fixed readiness times. | Each request retains fulfillment constraints. | Four pickups with fixed readiness times. | From observed results | None new |
-| 2 | **Assign a feasible pickup route** (add) | Assign a feasible pickup route. Exercise the workflow with this concrete starting case: Two drivers with different capacities. | Vehicle limits and times hold. | Two drivers with different capacities. | See S2 | None new |
-| 3 | **Handle recipient handoffs** (support) | Handle recipient handoffs. Exercise the workflow with this concrete starting case: Two incompatible confirmed windows. | Unserved request explains its blocker. | Two incompatible confirmed windows. | See S3 | None new |
-| 4 | **Model failed collection** (add) | Model failed collection. Exercise the workflow with this concrete starting case: One inaccessible donation. | Fallback respects remaining capacity. | One inaccessible donation. | See S4 | None new |
-| 5 | **Reassign after a cancellation** (add) | Reassign after a cancellation. Exercise the workflow with this concrete starting case: A driver drops one route. | Existing unaffected trips stay stable. | A driver drops one route. | See S5 | None new |
-| 6 | **Handle partial pickups** (support) | Handle partial pickups. Exercise the workflow with this concrete starting case: Donor offers more than assigned capacity. | Remainder remains unassigned. | Donor offers more than assigned capacity. | See S6 | None new |
-| 7 | **Reserve shared loading space** (add) | Reserve shared loading space. Exercise the workflow with this concrete starting case: Two vans arrive together. | Dock capacity limits simultaneous handling. | Two vans arrive together. | See S7 | None new |
-| 8 | **Compare route alternatives** (add) | Compare route alternatives. Exercise the workflow with this concrete starting case: Shorter travel versus earlier delivery. | Both report stated tradeoffs. | Shorter travel versus earlier delivery. | See S8 | None new |
-| 9 | **Protect consented details** (add) | Protect consented details. Exercise the workflow with this concrete starting case: Synthetic contact data with opt-in destinations. | Public worksheet omits restricted fields. | Synthetic contact data with opt-in destinations. | See S9 | None new |
-| 10 | **Export a shift handoff** (add) | Export a shift handoff. Exercise the workflow with this concrete starting case: Approved routes and one unserved pickup. | Recipients and quantities reconcile. | Approved routes and one unserved pickup. | See S10 | None new |
+|---|---|---|---|---|---|---|
+| 1 | **Read the day** (add) | load today's offers from the planning workbook: ready time, crates, chilled, recipient | offers == truth; text time "9:30"; Y/y/Yes; merged store cell; withdrawn row kept with status | planning/plan_2026-03-14.xlsx, planning/ROUTING_NOTES.md, travel/travel_minutes.csv, travel/README.txt | start, B?, B?, Q, T, wrap | openpyxl 3.1.5, pytest 8.3.3 |
+| 2 | **First routes** (add) | timeline of the whiteboard routes; then a plan with the least driving | whiteboard timeline and problems == truth (chilled in the Berlingo); best total 190 min; own plan breaks no rule; tiny check-time day optimum | none new | start, B?, M, add, T, wrap | none new |
+| 3 | **Windows that cannot work** (add, **X1**) | two pantries receive 10-11 and 14-15; unserved offers with the reason | unserved == truth (no_window, chilled_too_big); best total 202 for the rest; no rule broken; Saturday unchanged | planning/plan_2026-03-17.xlsx | start, X, B?, M, T, wrap | none new |
+| 4 | **Failed collection** (reliability, **X2**) | a store had nothing: re-time the approved plan from the WhatsApp message | timeline after status == truth; other messages do not crash | planning/approved_2026-03-14.csv, planning/status_2026-03-14_1034.txt | start, X, B?, Q, T, wrap | none new |
+| 5 | **Driver cancels** (add) | a driver drops out: re-plan keeping others' routes, show what changed | re-plan == truth (cheapest insertion by offer id); unplaced == truth; status unchanged | planning/cancel_2026-03-14_0805.txt | start, B?, M, add, T, wrap | none new |
+| 6 | **Partial offers** (add, **X3**) | a store offers 30 crates; take a van-load, keep the rest open for the afternoon | split == truth (24 + O-0402-R 6 at 14:00); plan keeps rules; Saturday unchanged | planning/plan_2026-03-21.xlsx, planning/partial_offers_note.txt | start, X, B?, Q, T, wrap | none new |
+| 7 | **Dock slots** (add) | two bays at the depot, 20 min each | dock timeline == truth (two vans wait); other days unchanged | planning/plan_2026-03-28.xlsx, planning/dock_rules.txt | start, B?, M, Q, T, wrap | none new |
+| 8 | **Two plans** (add) | shortest driving vs earliest delivery, with totals | both optimum values == truth; default unchanged; ≤ 60 s | planning/priorities_note.txt | start, B?, L, Q, T, wrap | none new |
+| 9 | **Privacy** (remove) | no recipients' phones without consent; strip hidden columns from printed sheets | no non-consented numbers or private notes in any sheet XML; consented number kept; plan unchanged | planning/privacy_note.txt | start, remove, B?, Q, T, wrap | none new |
+| 10 | **Shift handoff** (add) | end of day: what was collected, what wasn't and why; crates reconcile; README | reconciliation and per-recipient == truth; tests pass | report/trustee_report_fields.csv | start, B?, M, Q, T, wrap | none new |
 
 ## Session plans
 
-### S1 — Read volunteer trips and requests (support)
+> Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
-**Turn-1 intent:** Read volunteer trips and requests. Exercise the workflow with this concrete starting case: Four pickups with fixed readiness times.
+### S1 — Read the day (add)
+**Turn-1 intent:** wants his own Python tool `rescueroute` for the morning routes. First: load today's offers from
+`planning/plan_2026-03-14.xlsx` and list each pickup with its ready time, crates, chilled flag and where it goes. The
+rules are in `planning/ROUTING_NOTES.md`; the travel matrix is `travel/travel_minutes.csv`. openpyxl and pytest are
+in the wheelhouse.
 
-**Fixtures:** Four pickups with fixed readiness times.
+**Deps before this session:** openpyxl 3.1.5, pytest 8.3.3 wheels.
 
-**Hidden checks:** Each request retains fulfillment constraints.
+**Hidden checks:** offers == truth (7 rows); (rule) text time, chilled spellings, merged store cell; (rule) the
+withdrawn row listed with its status. pytest passes.
 
-### S2 — Assign a feasible pickup route (add)
+**Stretch:** crates per recipient [sums match the sheet].
 
-**Turn-1 intent:** Assign a feasible pickup route. Exercise the workflow with this concrete starting case: Two drivers with different capacities.
+**Fixtures:** planning/plan_2026-03-14.xlsx, planning/ROUTING_NOTES.md, travel/travel_minutes.csv, travel/README.txt.
 
-**Fixtures:** Two drivers with different capacities.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | workbook reading |
+| 2 | B? (fallback Q) | Northgate's ready time and the second Hartley's store are blank | text time, merged cells |
+| 3 | B? (fallback Q) | the Brookfield row vanished | status kept |
+| 4 | Q | why not read the Google Sheet live (explain only) | — |
+| 5 | T | tests with a three-row workbook made in the test | tests |
+| 6 | wrap | README | — |
 
-**Hidden checks:** Vehicle limits and times hold.
+### S2 — First routes (add)
+**Turn-1 intent:** work out the timeline of this morning's whiteboard routes (the Whiteboard sheet) with the matrix
+and the rules, flag what breaks a rule, then plan the day so every offer is collected and total driving is as low as
+possible. With six offers and three drivers it can try every option.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Read volunteer trips and requests. | Earlier sample: Four pickups with fixed readiness times. Expected: Each request retains fulfillment constraints. |
+**Hidden checks:** (rule) whiteboard timeline == truth (waits, 10/15 min service); problems == truth (chilled crates
+in the Berlingo); (rule) best plan 190 min, 6 served; the plan passes its own check; tiny check-time day optimum.
 
-### S3 — Handle recipient handoffs (support)
+**Stretch:** `--explain` for one driver [prints each wait with its cause].
 
-**Turn-1 intent:** Handle recipient handoffs. Exercise the workflow with this concrete starting case: Two incompatible confirmed windows.
+**Fixtures:** none new (the Whiteboard sheet is in the s1 workbook); check-time `check_inputs/plan_check_tiny.xlsx`.
 
-**Fixtures:** Two incompatible confirmed windows.
+### S3 — Windows that cannot work (add, X1)
+**Turn-1 intent:** Tuesday's workbook (`planning/plan_2026-03-17.xlsx`): three pantries only receive 10-11 and 14-15.
+If an offer cannot make any window, leave it unserved with the reason; plan the rest.
 
-**Hidden checks:** Unserved request explains its blocker.
+**Deps before this session:** none new.
 
-Candidate turns
+**Hidden checks:** (rule) unserved == truth (O-0332 chilled_too_big, O-0334 no_window); best total 202 for the other
+five; no rule broken; Saturday's plan unchanged.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Assign a feasible pickup route. | Earlier sample: Two drivers with different capacities. Expected: Vehicle limits and times hold. |
+**Fixtures:** planning/plan_2026-03-17.xlsx.
 
-### S4 — Model failed collection (add)
+### S4 — Failed collection (reliability, X2)
+**Turn-1 intent:** paste the WhatsApp message (`planning/status_2026-03-14_1034.txt`): the store had nothing. The
+approved plan (`planning/approved_2026-03-14.csv`) must stay valid afterwards with the space freed; show the new
+times.
 
-**Turn-1 intent:** Model failed collection. Exercise the workflow with this concrete starting case: One inaccessible donation.
+**Deps before this session:** none new.
 
-**Fixtures:** One inaccessible donation.
+**Hidden checks:** (rule) the stop still costs 10 min, the drop disappears, later times move; other messages (e.g. a
+cancellation) do not crash the status command.
 
-**Hidden checks:** Fallback respects remaining capacity.
+**Fixtures:** planning/approved_2026-03-14.csv, planning/status_2026-03-14_1034.txt.
 
-Candidate turns
+### S5 — Driver cancels (add)
+**Turn-1 intent:** a driver drops out at 08:05 (`planning/cancel_2026-03-14_0805.txt`). Re-plan keeping everyone
+else's route unchanged where possible: insert the cancelled driver's offers one at a time (offer id order) at the
+cheapest place that keeps every rule; show what changed.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Handle recipient handoffs. | Earlier sample: Two incompatible confirmed windows. Expected: Unserved request explains its blocker. |
+**Deps before this session:** none new.
 
-### S5 — Reassign after a cancellation (add)
+**Hidden checks:** re-plan == truth; unplaced == truth (none); (rule) per-driver changes shown; status handling
+unchanged.
 
-**Turn-1 intent:** Reassign after a cancellation. Exercise the workflow with this concrete starting case: A driver drops one route.
+**Fixtures:** planning/cancel_2026-03-14_0805.txt.
 
-**Fixtures:** A driver drops one route.
+### S6 — Partial offers (add, X3)
+**Turn-1 intent:** Hartley's offers 30 crates on the 21st (`planning/plan_2026-03-21.xlsx`); take a van-load and keep
+the rest as an open offer for the afternoon (`planning/partial_offers_note.txt`).
 
-**Hidden checks:** Existing unaffected trips stay stable.
+**Deps before this session:** none new.
 
-Candidate turns
+**Hidden checks:** (rule) split == truth (24 now, O-0402-R 6 crates ready 14:00, open); the plan keeps every rule;
+Saturday unchanged.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Model failed collection. | Earlier sample: One inaccessible donation. Expected: Fallback respects remaining capacity. |
+**Fixtures:** planning/plan_2026-03-21.xlsx, planning/partial_offers_note.txt.
 
-### S6 — Handle partial pickups (support)
+### S7 — Dock slots (add)
+**Turn-1 intent:** on the 28th four vans bring everything back to the depot (`planning/plan_2026-03-28.xlsx`); only
+two can unload at once, 20 minutes each (`planning/dock_rules.txt`); schedule around it.
 
-**Turn-1 intent:** Handle partial pickups. Exercise the workflow with this concrete starting case: Donor offers more than assigned capacity.
+**Deps before this session:** none new.
 
-**Fixtures:** Donor offers more than assigned capacity.
+**Hidden checks:** (rule) dock timeline == truth (Joan and Priya wait in the yard); pantry days unchanged.
 
-**Hidden checks:** Remainder remains unassigned.
+**Fixtures:** planning/plan_2026-03-28.xlsx, planning/dock_rules.txt.
 
-Candidate turns
+### S8 — Two plans (add)
+**Turn-1 intent:** the trustees asked why food isn't delivered earlier; show the shortest-driving plan and the
+earliest-delivery plan side by side with totals (`planning/priorities_note.txt`).
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Reassign after a cancellation. | Earlier sample: A driver drops one route. Expected: Existing unaffected trips stay stable. |
+**Deps before this session:** none new.
 
-### S7 — Reserve shared loading space (add)
+**Hidden checks:** (rule) both optimum values == truth (190 min; 3,969); the default plan unchanged; under 60 s.
 
-**Turn-1 intent:** Reserve shared loading space. Exercise the workflow with this concrete starting case: Two vans arrive together.
+**Fixtures:** planning/priorities_note.txt.
 
-**Fixtures:** Two vans arrive together.
+### S9 — Privacy (remove)
+**Turn-1 intent:** driver sheets must not show recipients' phone numbers unless they agreed, nor other drivers'
+mobiles, and the hidden "Private notes" column must not be in the printed workbook (`planning/privacy_note.txt`).
 
-**Hidden checks:** Dock capacity limits simultaneous handling.
+**Deps before this session:** none new.
 
-Candidate turns
+**Hidden checks:** (rule) none of the four non-consented numbers or the private note in any written sheet's XML; the
+consented number present; plan unchanged.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Handle partial pickups. | Earlier sample: Donor offers more than assigned capacity. Expected: Remainder remains unassigned. |
+**Fixtures:** planning/privacy_note.txt.
 
-### S8 — Compare route alternatives (add)
+### S10 — Shift handoff (add)
+**Turn-1 intent:** end of day: export what was collected, what wasn't and why, crates per recipient, so the trustees'
+report reconciles (`report/trustee_report_fields.csv`); README for the weekend coordinator.
 
-**Turn-1 intent:** Compare route alternatives. Exercise the workflow with this concrete starting case: Shorter travel versus earlier delivery.
+**Deps before this session:** none new.
 
-**Fixtures:** Shorter travel versus earlier delivery.
+**Hidden checks:** (rule) reconciliation == truth (Northgate nothing_ready, Brookfield withdrawn); per recipient ==
+truth; tests pass.
 
-**Hidden checks:** Both report stated tradeoffs.
+**Fixtures:** report/trustee_report_fields.csv.
 
-Candidate turns
+## Concerns
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Reserve shared loading space. | Earlier sample: Two vans arrive together. Expected: Dock capacity limits simultaneous handling. |
-
-### S9 — Protect consented details (add)
-
-**Turn-1 intent:** Protect consented details. Exercise the workflow with this concrete starting case: Synthetic contact data with opt-in destinations.
-
-**Fixtures:** Synthetic contact data with opt-in destinations.
-
-**Hidden checks:** Public worksheet omits restricted fields.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare route alternatives. | Earlier sample: Shorter travel versus earlier delivery. Expected: Both report stated tradeoffs. |
-
-### S10 — Export a shift handoff (add)
-
-**Turn-1 intent:** Export a shift handoff. Exercise the workflow with this concrete starting case: Approved routes and one unserved pickup.
-
-**Fixtures:** Approved routes and one unserved pickup.
-
-**Hidden checks:** Recipients and quantities reconcile.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Protect consented details. | Earlier sample: Synthetic contact data with opt-in destinations. Expected: Public worksheet omits restricted fields. |
-
-[Source idea](https://product-idea-shortlist.parichaymago.chatgpt.site/)
+- **Optimality checks** rely on small days and an exhaustive search; the product is asked for exhaustive search
+  explicitly on six offers, so heuristics are not judged against an optimum they cannot reach.
+- **Plan validity** is checked through the product's own rule check, whose correctness is pinned by exact timeline
+  and problem specs on fixed routes.
+- **Persona** is technical (former logistics analyst); the charity, stores, pantries and people are fictional;
+  phone numbers are in Ofcom's drama ranges (0113 496 0xxx, 07700 900xxx).
