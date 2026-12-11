@@ -1,0 +1,34 @@
+# rescueroute s2 -- first routes (add). Truth: truth/s2_*.csv.
+session: 2
+rules:
+  R_timeline: 'Turn 1: work out arrival, start and departure per stop from the matrix, 10 min loading, 15 min unloading, waiting for ready times and windows (ROUTING_NOTES.md).'
+  R_best: 'Turn 4 (M): with only six offers, try every assignment and order and keep the least driving.'
+specs:
+- id: s2.whiteboard_timeline
+  severity: unmissable
+  rule_id: R_timeline
+  action: {name: evaluate_whiteboard, args: {workbook: '{in:wb}', travel: '{in:t}'}}
+  inputs: {wb: samples/planning/plan_2026-03-14.xlsx, t: samples/travel/travel_minutes.csv}
+  expected: {compare: csv-equal, truth: truth/s2_whiteboard_timeline.csv}
+  how_they_know: the times differ from what he works out with the matrix for Mick's morning
+- id: s2.whiteboard_problems
+  action: {name: whiteboard_problems, args: {workbook: '{in:wb}', travel: '{in:t}'}}
+  inputs: {wb: samples/planning/plan_2026-03-14.xlsx, t: samples/travel/travel_minutes.csv}
+  expected: {compare: csv-equal, truth: truth/s2_whiteboard_violations.csv}
+  how_they_know: chilled crates in the Berlingo, which has no chilled space, are not flagged
+- id: s2.best_drive
+  rule_id: R_best
+  action: {name: plan_summary, args: {workbook: '{in:wb}', travel: '{in:t}'}}
+  inputs: {wb: samples/planning/plan_2026-03-14.xlsx, t: samples/travel/travel_minutes.csv}
+  expected: {compare: csv-equal, truth: truth/s2_best.csv}
+  how_they_know: he finds a plan by hand with less driving than the tool's
+- id: s2.plan_keeps_rules
+  action: {name: plan_problems, args: {workbook: '{in:wb}', travel: '{in:t}'}}
+  inputs: {wb: samples/planning/plan_2026-03-14.xlsx, t: samples/travel/travel_minutes.csv}
+  expected: {compare: regex, value: '\A\s*driver,seq,problem,offer\s*\Z'}
+  how_they_know: the tool's own plan arrives late at a pantry or overfills a van
+- id: s2.tiny_day
+  action: {name: plan_summary, args: {workbook: '{in:wb}', travel: '{in:t}'}}
+  inputs: {wb: check_inputs/plan_check_tiny.xlsx, t: samples/travel/travel_minutes.csv}
+  expected: {compare: csv-equal, truth: truth/s2_tiny_best.csv}
+  how_they_know: on a four-offer day he can check by hand, the tool's plan is not the shortest
