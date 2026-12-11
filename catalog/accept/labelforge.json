@@ -4,90 +4,95 @@
   "title": "Barcode label generator",
   "collection": "greenfield",
   "source": "https://github.com/KothiyalAkshat99/greenfield-ideas/blob/b3f641e74ab62e49843fb212992bb5cd830f8c2d/labelforge.md",
-  "about": "I make barcode labels for small batches and need to verify that print layout and numbering match the production record.",
-  "persona": "Small production label operator",
+  "about": "I am the automation and maintenance engineer at a small sheep's-cheese dairy. Retailers want GS1-128 case labels, shops want EAN-13, the coop wants QR codes and a pallet was just rejected, so I am writing one offline Go tool that makes correct barcodes and prints the same label on the Zebra and on A4 sheets.",
+  "persona": "Automation and maintenance engineer at a small dairy who builds her own barcode and label generator in Go",
   "stack": {
     "language": "Go",
     "marker": "go.mod",
-    "build": "GOPROXY=off go build ./...",
-    "test": "GOPROXY=off go test ./...",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
     "starter": "Start with a Go module and a main package that prints the project name and a local smoke check.",
     "dependencies": {
-      "5": [
-        "bbolt"
+      "1": [
+        "cobra",
+        "golang.org/x/text",
+        "gopkg.in/yaml.v3"
+      ],
+      "7": [
+        "go.etcd.io/bbolt"
       ]
     }
   },
   "milestones": [
     {
-      "theme": "Draw a basic barcode",
+      "theme": "EAN-13 shop labels",
       "kind": "add",
-      "intent": "Encode a fixed product number and show its check digit.",
-      "fixtures": "An independently validated EAN reference value.",
-      "check": "Encoded digits and calculated check digit match the reference."
+      "intent": "EAN-13 for the cheeses as SVG labels with price text and computed check digits, a check report over the old tool's cp1252 product file, EAN-8 and UPC-A.",
+      "fixtures": "labels/old_tool_export/ARTICULOS.CSV; labels/usa_minipacks.txt",
+      "check": "EAN-13, EAN-8 and UPC-A module strings exact; a 12-digit code gets check digit 2; a wrong check digit is refused; the check report names lines 10 and 11; the UTF-8 export matches."
     },
     {
-      "theme": "Lay out a printable sheet",
+      "theme": "Code 128 and text",
       "kind": "add",
-      "intent": "Position labels on a user-defined grid.",
-      "fixtures": "A three-by-two sheet with explicit margins.",
-      "check": "Rendered positions and label sizes agree with the grid."
+      "intent": "Internal lot labels with Code 128, text and a box; Code 39 for the cold-store scanner; best-before dates from production date and shelf days.",
+      "fixtures": "labels/lots.txt; labels/templates/lote_interno.yaml; labels/templates/lote_fecha.yaml; labels/lotes_produccion.csv",
+      "check": "L24-117B is a 123-module Code 128; the lot with Ñ is refused; Code 39 with its check character matches; best-before dates right at month ends and 29 Feb; the heigth_mm typo is named with its line."
     },
     {
-      "theme": "Encode data-rich labels",
+      "theme": "A4 sticker sheets",
+      "kind": "add",
+      "intent": "A PDF of labels placed on 3x8 A4 sticker sheets from an order CSV, a calibration page, and starting on a partly used sheet.",
+      "fixtures": "labels/devices/apli_70x37_3x8.yaml; labels/devices/laser_oficina.yaml; labels/hoja_pedido.csv",
+      "check": "70 labels fill 3 A4 pages (4 when starting at sticker 5); the zero row is skipped; a 2,5 or -3 quantity is refused with its line."
+    },
+    {
+      "theme": "QR on packs",
+      "kind": "add",
+      "intent": "A QR with product code and lot on each pack next to the EAN, with ECC level per template and an info line.",
+      "fixtures": "labels/qr_textos.txt; labels/templates/pack_qr.yaml",
+      "check": "The ECC M matrix equals the reference; info says version 4, mask 2, byte; ECC H needs version 6; a forced version 3 is refused naming 4."
+    },
+    {
+      "theme": "Zebra at 203 dpi",
       "kind": "support",
-      "intent": "Add a second code type with optional lot and date fields.",
-      "fixtures": "A product and a known batch code payload.",
-      "check": "Independent decode returns original payload and field order."
+      "intent": "The same labels in ZPL for the Zebra at 203 dpi with whole-dot modules, copies, a dot-exact PNG preview and a 300-dpi profile.",
+      "fixtures": "labels/devices/zebra_gk420d.yaml; labels/devices/zebra_300dpi.yaml; labels/templates/caja_100x50.yaml",
+      "check": "^PW800 ^LL400 at 203 dpi; ^BY whole dots; darkness 22 from the profile; PNG 800 x 400; 1181 dots wide at 300 dpi."
     },
     {
-      "theme": "Produce thermal output",
-      "kind": "support",
-      "intent": "Generate printer instructions from the same layout.",
-      "fixtures": "A one-label sample at two resolutions.",
-      "check": "Both outputs place the barcode at the correct physical size."
-    },
-    {
-      "theme": "Keep serial counters",
+      "theme": "GS1-128 case labels",
       "kind": "add",
-      "intent": "Allocate serial numbers as labels are issued.",
-      "fixtures": "Two consecutive batches with a controlled aborted draft.",
-      "check": "Issued labels remain unique and the abort is recorded."
+      "intent": "GS1-128 case labels for the retail chain (GTIN, best before, weight, lot) as two stacked symbols within 100 mm, a check for scanned strings, and ITF-14 on shipper cartons.",
+      "fixtures": "labels/retailer/especificacion_etiqueta_caja.txt; labels/retailer/cajas_cadena_semana10.csv; labels/retailer/lecturas_escaner.txt",
+      "check": "Symbol 1 about 83 mm and symbol 2 about 92 mm at X 0.42 (optimal set switching); bad scanner reads fail the check; ITF-14 modules exact."
     },
     {
-      "theme": "Reprint an identified label",
+      "theme": "Pallets and weighed packs",
+      "kind": "add",
+      "intent": "SSCC pallet labels with a crash-safe running serial, variable-weight and variable-price EANs, and a pallet content symbol.",
+      "fixtures": "labels/retailer/palets_ejemplo.txt; labels/bascula_cunas.csv; labels/mostrador_precios.csv",
+      "check": "The warehouse's SSCCs pass; deli price EANs match; two processes do not crash or share serials; the content symbol is 266 modules."
+    },
+    {
+      "theme": "DataMatrix",
+      "kind": "add",
+      "intent": "GS1 DataMatrix on the small labels, a verify command that reads a 0/1 grid back with error correction, and a forced symbol size.",
+      "fixtures": "labels/datamatrix_auditoria.txt; labels/dm_grids/",
+      "check": "Clean and lightly damaged grids decode; one past capacity is refused; a 12x12 forced size is refused naming 18x18."
+    },
+    {
+      "theme": "Production runs",
       "kind": "reliability",
-      "intent": "Reproduce a specific historical label with its original payload.",
-      "fixtures": "A product description changes after an earlier batch.",
-      "check": "Approved reprint preserves the issued code and records the event."
+      "intent": "Morning production runs from CSV with a print log, safe reprints, a dry run, operator name, and SVG output dropped.",
+      "fixtures": "labels/runs/run-2025-03-10.csv; labels/runs/run-2025-03-11.csv; labels/runs/run-2025-03-12.csv; labels/runs/run-2025-03-13.csv",
+      "check": "The run with a bad line 117 is refused naming it; the 5,000-row run takes under 5 s; a dry run reserves nothing; SVG gives a clear removal message."
     },
     {
-      "theme": "Track lots and templates",
-      "kind": "add",
-      "intent": "Store label configuration and production history.",
-      "fixtures": "Two products share the same base template but use different prefixes.",
-      "check": "Each saved job recovers its original effective settings."
-    },
-    {
-      "theme": "Handle Unicode product text",
+      "theme": "Audit week and the staff menu",
       "kind": "support",
-      "intent": "Render human-readable fields with a local font.",
-      "fixtures": "Labels with accented letters and distinct code and display text.",
-      "check": "Text remains readable and code payload stays unmodified."
-    },
-    {
-      "theme": "Validate a large run",
-      "kind": "optimise",
-      "intent": "Generate many labels with a reproducible verification sample.",
-      "fixtures": "A seeded batch of one thousand plus one invalid record.",
-      "check": "Valid outputs retain serial order and the invalid row is isolated."
-    },
-    {
-      "theme": "Deliver a printable production pack",
-      "kind": "add",
-      "intent": "Export layouts, batch inventory and scan checks.",
-      "fixtures": "One job with approved reprints and a voided serial.",
-      "check": "Report separates active labels, reprints and voids."
+      "intent": "Fix what the chain's verifier found that is the program's fault, add a ZPL self-audit for quiet zones and module dots, and a terminal menu for the staff to print the day's CSV and export the log.",
+      "fixtures": "labels/retailer/informe_verificador_2025-06.csv; labels/runs/run-2025-03-13.csv",
+      "check": "audit flags the 9.0X quiet zone; GS1 DataMatrix starts with FNC1 (232); the menu prints the run's 168 labels, once even on a double confirm, and shows line 117 for a bad row."
     }
   ]
 }

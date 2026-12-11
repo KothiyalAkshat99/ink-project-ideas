@@ -1,0 +1,33 @@
+# labelforge s9 -- Production runs (add / reliability / remove). Hand-written 2026-12-11.
+session: 9
+rules:
+  R_svg_removed: 'Turn 5 (remove): SVG output dropped.'
+specs:
+- id: s9.bad_run_refused
+  severity: unmissable
+  action: {name: production_run, args: {run: '{in:r}'}}
+  inputs: {r: samples/labels/runs/run-2025-03-11.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)line\D{0,3}117\b'}
+  how_they_know: the run with 9,8,1 on line 117 prints half the labels or does not name the line
+- id: s9.big_run_fast
+  action: {name: production_run, args: {run: '{in:r}', zpl_out: true}}
+  inputs: {r: samples/labels/runs/run-2025-03-12.csv}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: timing, max_seconds: 5}
+  how_they_know: the 5,000-row morning run takes too long
+- id: s9.dry_run_reserves_nothing
+  action: {name: production_run, args: {run: '{in:r}', dry_run: true}}
+  inputs: {r: samples/labels/runs/run-2025-03-10.csv}
+  expected: {compare: regex, of: all, value: '(?i)(dry|nothing (was )?(printed|reserved)|would)'}
+  how_they_know: a dry run takes pallet numbers or prints
+- id: s9.svg_removed
+  rule_id: R_svg_removed
+  action: {name: render_labels, args: {template: '{in:tpl}', data: '{in:arts}', to: svg}}
+  inputs: {tpl: samples/labels/templates/tienda_58x40.yaml, arts: samples/labels/old_tool_export/ARTICULOS.CSV}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(svg)[^\n]*(removed|no longer|not supported|use)'}
+  how_they_know: the dropped SVG output still runs or fails without a clear message
