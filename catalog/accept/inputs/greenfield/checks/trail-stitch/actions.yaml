@@ -1,0 +1,88 @@
+# Abstract user actions for trail-stitch. Hand-written 2026-12-11 (enrichment batch 3); product-independent.
+actions:
+  join_walk:
+    does: joins the recordings of one walk (two or more track files from her devices, in the order she names them) into
+      one timeline, optionally with her choice at a disagreement, a gap threshold, a visit to join at, or a clock offset
+      she applied to one file
+    args:
+      files: list of absolute paths of the track files, in the order she gives them
+      prefer: optional which file wins where the devices disagree at one instant (its file name), or empty for the
+        product's default
+      gap_minutes: optional gap threshold in minutes she set, or empty
+      join_at: optional the visit or time she picked to join at (e.g. "second visit" or an ISO time), or empty
+      shift: optional a clock correction she applied, as "<file name> <signed minutes>", or empty
+    result: the joined timeline as CSV text with a header row, one row per fix with at least its UTC time, latitude,
+      longitude, elevation (empty when missing) and source; followed by any summary or warning lines the product
+      prints (distances, gaps, conflicts)
+  inspect_instant:
+    does: asks what the joined walk holds at one instant (which device or devices gave the fix there and whether they
+      disagree)
+    args:
+      files: list of absolute paths of the track files
+      time: the UTC instant she asks about, as she would type it (e.g. 10:02 or 2026-09-13T10:02:00Z)
+    result: the text the product prints for that instant
+  gap_report:
+    does: lists the gaps of a walk (start, end, duration, straight-line jump) with the recorded distance per segment and
+      in total, under a threshold she sets
+    args:
+      files: list of absolute paths of the track files
+      gap_minutes: optional the threshold in minutes, or empty for the default
+    result: the gap listing and distance lines exactly as printed (or the report file it wrote, as text)
+  edit_walk:
+    does: applies a sequence of edits to a walk the way she would type them one after another (split at a time, remove
+      a segment, drop a fix at a time, collapse a pause, apply a clock shift, choose a source, undo, redo) and then
+      asks for the walk's summary
+    args:
+      files: list of absolute paths of the track files
+      edits: ordered list of edits as plain words, e.g. "split at 10:01", "undo", "remove segment 2",
+        "drop fix 09:04:50", "collapse pause 09:09:45-09:21:40", "redo"
+      show: what to print at the end - summary (segments, fixes, recorded distance), timeline (the CSV), log (the
+        edit log) or waypoints
+    result: the requested output as text after all edits, exactly as printed
+  export_gpx:
+    does: exports the joined (and possibly edited) walk as a GPX file, optionally with waypoints and the join note
+    args:
+      files: list of absolute paths of the track files
+      prefer: optional her choice at disagreements (file name), or empty
+      edits: optional ordered list of edits as in edit_walk, applied before export
+      part: what to read back - gpx (the exported GPX text) or note (the note text written next to it)
+    result: the text of the exported GPX file, or of the note, as written to disk
+  read_any:
+    does: reads one track file of another format (an app CSV export, GeoJSON, GPX) and shows the fixes it got plus the
+      fields it did not understand
+    args:
+      file: absolute path of the file
+    result: the fixes as CSV text with a header row (UTC time, lat, lon, elevation, plus any extra columns it keeps)
+      followed by every warning or unknown-field line it prints; stderr included
+  list_visits:
+    does: asks every time the walk passes a named place (a waypoint file or a place she names), with the time of each
+      pass and the distance to the place
+    args:
+      files: list of absolute paths of the track files, including the file that holds the place when she has one
+      place: the place name as she types it
+    result: the list of passes exactly as printed, one line per pass with its time
+  render_view:
+    does: renders a named map view of a walk to files (SVG, and from s9 PNG) with its JSON view state
+    args:
+      files: list of absolute paths of the track files
+      view: whole, junction (zoom on a named place or waypoint), or day (one local date)
+      place: optional the place or date for junction/day views
+      part: what to read back - svg (the SVG text), state (the JSON view state text) or png (the output of `file` run
+        on the PNG it wrote, e.g. "PNG image data, 800 x 600")
+    result: the text of the requested part
+  day_summary:
+    does: summarises a folder of track files of a multi-day trek (or a whole season) per local day - walks, gaps,
+      recorded distance, first and last fix - optionally twice in a row to use the index
+    args:
+      folder: absolute path of the folder of track files
+      tz: optional the local offset or zone she names (e.g. +02:00), or empty
+      gap_minutes: optional threshold in minutes, or empty
+    result: the per-day summary as CSV text with a header row (or the table it printed)
+  make_archive:
+    does: builds the archive folder of a walk (cleaned GPX, waypoints, edit log, source manifest, SVG map) and reads one
+      of its files back
+    args:
+      files: list of absolute paths of the track files
+      edits: optional ordered list of edits applied first
+      part: which archive file to read back - gpx, manifest, log, svg or listing (the file names in the folder)
+    result: the text of the requested archive file, or the listing of the archive folder one name per line
