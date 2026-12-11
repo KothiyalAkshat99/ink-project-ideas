@@ -1,0 +1,20 @@
+# leakcheck s1 -- Parse strace (support). Hand-written 2026-12-11 (phase 2). Truth: truth/ (gen/tracegen.py, seed 3091).
+session: 1
+specs:
+- id: s1.opens
+  severity: unmissable
+  action: {name: opens, args: {trace: '{in:t}'}}
+  inputs: {t: samples/traces/adc_o.strace}
+  expected: {compare: csv-equal, truth: truth/adc_o_opens.csv, header: compare, ordered: false}
+  how_they_know: the list of opens (pid, syscall, path, flags, result) for the one-object trace is wrong; split `<unfinished
+    ...>` / `<... openat resumed>` lines lost or garbled
+- id: s1.enoent_kept
+  severity: major
+  action: {name: opens, args: {trace: '{in:t}'}}
+  inputs: {t: samples/traces/adc_o.strace}
+  expected: {compare: regex, value: '(?m),ENOENT\s*$'}
+  how_they_know: failed opens (ENOENT probes along the include path) are missing or their result is lost
+- action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails offline
+  id: s1.tests_pass

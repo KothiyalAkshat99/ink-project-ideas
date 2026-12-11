@@ -2,150 +2,92 @@
   "version": 1,
   "id": "ranked-hermeticity-trace-report",
   "collection": "shortlist",
-  "title": "Hermeticity trace report",
+  "title": "leakcheck: undeclared build inputs from strace logs, per Ninja target",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is release engineer. I need to build twice on controlled environments and trace unexpected external file reads to the exact target that used them.",
-  "persona": "Release engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "Two identical CI builds of our firmware gave different binaries because a vendor compiler wrapper quietly reads a config file on the runner. I am writing an offline Go tool that reads strace logs of the build, works out which Ninja target read each file, and reports every read the build graph does not declare, with the process chain as evidence.",
+  "persona": "Release engineer for a C firmware SDK built with CMake and Ninja who writes Go for the team's CI helpers",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Make the commands and logs deterministic and exercise them with local sample files."
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
+    "starter": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+    "dependencies": {
+      "9": [
+        "golang.org/x/sync v0.10.0"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read a local access trace",
+      "theme": "Parse strace",
       "kind": "support",
-      "intent": "Read a local access trace. Exercise the workflow with this concrete starting case: One build target reading three paths.",
-      "fixtures": "One build target reading three paths.",
-      "check": "All accesses retain target and operation."
+      "intent": "List every open in the strace of building one object, with pid, syscall, flags and result.",
+      "fixtures": "traces/adc_o.strace; traces/README_leakcheck.txt",
+      "check": "The 48 opens exact including the 3 split across unfinished/resumed lines; ENOENT probes kept."
     },
     {
-      "theme": "Associate child processes",
+      "theme": "Process tree",
       "kind": "add",
-      "intent": "Associate child processes. Exercise the workflow with this concrete starting case: Compilation fork with inherited cwd.",
-      "fixtures": "Compilation fork with inherited cwd.",
-      "check": "Reads point to the right target.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read a local access trace.",
-          "check": "Earlier sample: One build target reading three paths. Expected: All accesses retain target and operation."
-        }
-      ]
+      "intent": "Rebuild the process tree (clone3, vfork, execve, cwd) and map every read to the ninja target that spawned it.",
+      "fixtures": "traces/build_small.strace; traces/build_small_build/",
+      "check": "The 129 (target, path) reads exact; ninja's own reads not attributed; s1 unchanged."
     },
     {
-      "theme": "Compare declared inputs",
+      "theme": "Declared inputs",
       "kind": "add",
-      "intent": "Compare declared inputs. Exercise the workflow with this concrete starting case: One undeclared local config read.",
-      "fixtures": "One undeclared local config read.",
-      "check": "The report identifies only undeclared input.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Associate child processes.",
-          "check": "Earlier sample: Compilation fork with inherited cwd. Expected: Reads point to the right target."
-        }
-      ]
+      "intent": "Compare reads with build.ninja inputs and depfiles; report only undeclared reads.",
+      "fixtures": "traces/build_small_build/",
+      "check": "Only the vendor-cc defaults.ini per object and the linker script's INCLUDE; a hidden -j4 trace too."
     },
     {
-      "theme": "Normalize path variants",
+      "theme": "Path aliases",
       "kind": "add",
-      "intent": "Normalize path variants. Exercise the workflow with this concrete starting case: Relative and absolute aliases.",
-      "fixtures": "Relative and absolute aliases.",
-      "check": "Identical files collapse to one identity.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare declared inputs.",
-          "check": "Earlier sample: One undeclared local config read. Expected: The report identifies only undeclared input."
-        }
-      ]
+      "intent": "Relative, absolute, ./ and .. spellings of one file collapse to one identity.",
+      "fixtures": "traces/build_relpaths.strace; traces/build_relpaths_build/",
+      "check": "build_relpaths gives only defaults.ini for 6 objects and the ld script; build_small unchanged."
     },
     {
-      "theme": "Resolve symlink witnesses",
+      "theme": "Symlinks",
       "kind": "add",
-      "intent": "Resolve symlink witnesses. Exercise the workflow with this concrete starting case: Link inside tree to fixture outside.",
-      "fixtures": "Link inside tree to fixture outside.",
-      "check": "Actual resolved read is visible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Normalize path variants.",
-          "check": "Earlier sample: Relative and absolute aliases. Expected: Identical files collapse to one identity."
-        }
-      ]
+      "intent": "Show the resolved real path read; the toolchain reached through a workspace link is still the toolchain.",
+      "fixtures": "traces/build_symlinked.strace; traces/build_symlinked_build/; traces/runner_symlinks.txt",
+      "check": "The config read reported under /srv/runner-config; nothing from /work/sdk/toolchain flagged."
     },
     {
-      "theme": "Separate cache and inputs",
+      "theme": "Cache vs input",
       "kind": "add",
-      "intent": "Separate cache and inputs. Exercise the workflow with this concrete starting case: One output-cache access and one source read.",
-      "fixtures": "One output-cache access and one source read.",
-      "check": "They are classified independently.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Resolve symlink witnesses.",
-          "check": "Earlier sample: Link inside tree to fixture outside. Expected: Actual resolved read is visible."
-        }
-      ]
+      "intent": "With ccache in front, classify cache traffic separately from real source reads.",
+      "fixtures": "traces/build_ccache.strace; traces/build_ccache_build/",
+      "check": "Undeclared only on the 2 misses and the link; cache reads per target 3/1/3/3/1."
     },
     {
-      "theme": "Compare environment runs",
+      "theme": "Two environments",
       "kind": "add",
-      "intent": "Compare environment runs. Exercise the workflow with this concrete starting case: Different temp paths with same content.",
-      "fixtures": "Different temp paths with same content.",
-      "check": "Renamed roots cause no false difference.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Separate cache and inputs.",
-          "check": "Earlier sample: One output-cache access and one source read. Expected: They are classified independently."
-        }
-      ]
+      "intent": "Diff the same build on two runners without false positives from workspace roots and TMPDIR.",
+      "fixtures": "traces/runnerA_build.strace; traces/runnerB_build.strace; traces/runnerA_build_build/; traces/runnerB_build_build/",
+      "check": "Six rows, all defaults.ini, all only on runner B."
     },
     {
-      "theme": "Handle truncated trace",
+      "theme": "Truncated traces",
       "kind": "support",
-      "intent": "Handle truncated trace. Exercise the workflow with this concrete starting case: Missing end marker for one process.",
-      "fixtures": "Missing end marker for one process.",
-      "check": "The report labels partial coverage.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare environment runs.",
-          "check": "Earlier sample: Different temp paths with same content. Expected: Renamed roots cause no false difference."
-        }
-      ]
+      "intent": "CI killed strace mid-build; report partial coverage per target instead of guessing.",
+      "fixtures": "traces/build_truncated.strace; traces/build_truncated_build/",
+      "check": "log.c.o and main.c.o partial, the other 6 objects complete, the link not started; no crash on the cut line."
     },
     {
-      "theme": "Index longer traces",
+      "theme": "Big traces",
       "kind": "optimise",
-      "intent": "Index longer traces. Exercise the workflow with this concrete starting case: Seeded trace with sparse external reads.",
-      "fixtures": "Seeded trace with sparse external reads.",
-      "check": "Indexed results match direct scan.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle truncated trace.",
-          "check": "Earlier sample: Missing end marker for one process. Expected: The report labels partial coverage."
-        }
-      ]
+      "intent": "Index the full SDK trace so per-target queries are quick and match a direct scan exactly.",
+      "fixtures": "traces/big/",
+      "check": "Three targets' reads exact; index equals scan; indexing the 133 MB trace in 30 s or less."
     },
     {
-      "theme": "Export the offending read chain",
-      "kind": "add",
-      "intent": "Export the offending read chain. Exercise the workflow with this concrete starting case: Build step with hidden config.",
-      "fixtures": "Build step with hidden config.",
-      "check": "Evidence includes command, path and parent.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Index longer traces.",
-          "check": "Earlier sample: Seeded trace with sparse external reads. Expected: Indexed results match direct scan."
-        }
-      ]
+      "theme": "Evidence for the ticket",
+      "kind": "support",
+      "intent": "Export the command, path and full parent chain of the defaults.ini read as JSON and text; README on capturing traces.",
+      "fixtures": "traces/build_small.strace; traces/build_small_build/",
+      "check": "The text has ninja's pid, the wrapper's pid and vcc image, and the path; the JSON has the command."
     }
   ]
 }
