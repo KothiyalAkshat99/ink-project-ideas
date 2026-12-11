@@ -1,0 +1,104 @@
+# Abstract user actions for strobekit (ranked-visual-motion-aliasing-lab). Hand-written 2026-12-11 (phase 2).
+# Ines's files are in motion/ next to the project; actions name them by absolute path. Delivery names are the ones in
+# motion/deliveries.csv (23.976p, 24p, 25p, 29.97p, 50i, 59.94p, 60p).
+actions:
+  render:
+    does: renders a timeline to a PNG sequence at one delivery rate (optionally with a shutter angle and a thread
+      count) into an empty folder, then looks at what was written
+    args:
+      timeline: absolute path of the timeline YAML
+      delivery: delivery name (e.g. 25p) or a plain rate
+      shutter: optional shutter angle in degrees (0 = none)
+      threads: optional worker thread count
+    result: 'first line "frames=<number of PNG files written>", then the `file` output for the first and the last
+      PNG, then stdout and stderr of the render'
+  frame_table:
+    does: prints the sample table of a timeline at one delivery rate (no rendering)
+    args:
+      timeline: absolute path of the timeline YAML
+      delivery: delivery name or a plain rate
+    result: CSV with the header frame,time_s,<one angle column per rotating element>; frame numbers start at 0, times
+      in seconds with at least 6 decimals, angles in degrees in [0, 360)
+  check_timeline:
+    does: loads a timeline and reports problems in it
+    args:
+      timeline: absolute path of the timeline YAML
+    result: stdout and stderr; the exit code is the product's
+  analyse:
+    does: reports what each rotating element looks like at every delivery rate in motion/deliveries.csv
+    args:
+      timeline: absolute path of the timeline YAML
+      deliveries: absolute path of the deliveries CSV
+    result: CSV element,delivery,perceived_rev_s,verdict with verdict one of true, aliased, reversed, standstill,
+      ambiguous (the product's words mapped onto these)
+  blur_report:
+    does: reports the exposure and the motion smear of each rotating element for a delivery rate and shutter angle
+    args:
+      timeline: absolute path of the timeline YAML
+      delivery: delivery name
+      shutter: shutter angle in degrees
+    result: the report as printed (exposure in seconds, smear in degrees per element)
+  measure_smear:
+    does: measures the motion smear of the spokes in one rendered PNG frame of a known wheel
+    args:
+      png: absolute path of the PNG
+      timeline: absolute path of the timeline YAML that describes the wheel
+    result: the measured smear in degrees as printed
+  render_and_measure:
+    does: renders one frame of a timeline at a delivery rate and shutter angle and measures its spoke smear
+    args:
+      timeline: absolute path of the timeline YAML
+      delivery: delivery name
+      shutter: shutter angle in degrees
+      frame: frame number
+    result: the measured smear in degrees as printed
+  playback_report:
+    does: reads a media-server frame log and reports dropped source frames, held output frames (outside the normal
+      cadence) and the jumps the motion makes, for a given timeline element
+    args:
+      log: absolute path of the frame log CSV
+      timeline: absolute path of the timeline YAML (the wheel that was playing)
+    result: the report as printed (stdout and stderr)
+  landmarks:
+    does: for one delivery rate, finds the frame nearest each landmark occurrence and its error, marking misses
+    args:
+      timeline: absolute path of the timeline YAML (may hold several elements)
+      landmarks: absolute path of the landmarks YAML
+      delivery: delivery name
+    result: 'one line per landmark occurrence, "landmark_id,occurrence,frame,error", with ",MISSED" appended when the
+      error is outside the tolerance (occurrences counted from 1)'
+  render_hashes:
+    does: renders the first seconds of a timeline at a delivery rate with a given thread count and lists the sha256 of
+      every PNG
+    args:
+      timeline: absolute path of the timeline YAML
+      delivery: delivery name
+      seconds: how many seconds to render
+      threads: worker thread count
+    result: CSV frame,sha256 sorted by frame
+  suggest:
+    does: suggests safe speeds from the LED wall spec and the delivery list
+    args:
+      spec: absolute path of the LED wall spec text
+      deliveries: absolute path of the deliveries CSV
+    result: the suggestions as printed (wheel speeds, ticker speeds, any cadence note)
+  loop_settings:
+    does: prints the derived per-delivery settings of a timeline (sample counts for one loop, speeds set to auto) and
+      its warnings
+    args:
+      timeline: absolute path of the timeline YAML
+      deliveries: absolute path of the deliveries CSV
+    result: 'CSV delivery,samples, then the warnings, one per line starting with "WARNING"'
+  pack:
+    does: builds the evidence pack for a timeline and reads its manifest
+    args:
+      timeline: absolute path of the timeline YAML
+      deliveries: absolute path of the deliveries CSV
+    result: the manifest text exactly as written in the pack
+  rerun_pack:
+    does: builds the evidence pack, then re-runs the analysis from the pack alone (copied to a new folder) and reads the
+      report it writes
+    args:
+      timeline: absolute path of the timeline YAML
+      deliveries: absolute path of the deliveries CSV
+    result: the re-run report text exactly as written
