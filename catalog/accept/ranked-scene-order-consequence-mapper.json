@@ -2,148 +2,388 @@
   "version": 1,
   "id": "ranked-scene-order-consequence-mapper",
   "collection": "shortlist",
-  "title": "Scene order consequence mapper",
+  "title": "Who-knows-what continuity checker for Yarn Spinner dialogue",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is fiction editor. I need to reorder scenes from a fictional draft, inspect who knows which facts, and preserve the alternative for comparison.",
-  "persona": "Fiction editor who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am the narrative designer on a branching detective game; I want my own offline C# tool that reads our Yarn Spinner dialogue and facts.yaml, tells me what every character knows going into each scene for any play order or branch route, flags lines where someone uses a clue they cannot know yet, compares scene-order plans in a small desktop grid window and hands QA a report.",
+  "persona": "Narrative designer at an indie game studio who writes C# editor tools and keeps the dialogue's continuity",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C# 12 / .NET 8",
+    "marker": "LoreLedger.sln",
+    "build": "dotnet build LoreLedger.sln -c Release --source vendor/nuget",
+    "test": "dotnet test LoreLedger.sln --no-restore",
+    "starter": "Empty project folder with Maren's dialogue/ copy and the vendored NuGet feed (YamlDotNet, xUnit) in vendor/nuget/; the model creates LoreLedger.sln with Core, Cli and Tests projects and a nuget.config pointing only at vendor/nuget.",
+    "dependencies": {
+      "1": [
+        "YamlDotNet 16.2.1",
+        "xunit 2.9.2",
+        "xunit.runner.visualstudio 2.8.2",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "8": [
+        "Avalonia 11.2.3 (+ Desktop",
+        "Themes.Fluent",
+        "Fonts.Inter",
+        "Skia",
+        "Headless",
+        "Headless.XUnit)",
+        "SkiaSharp.NativeAssets.Linux.NoDependencies 2.88.9",
+        "HarfBuzzSharp.NativeAssets.Linux 7.3.0.3"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Create original scenes and facts",
+      "theme": "Facts and where they come from",
       "kind": "add",
-      "intent": "Create original scenes and facts. Exercise the workflow with this concrete starting case: Four scenes with a shared secret.",
-      "fixtures": "Four scenes with a shared secret.",
-      "check": "Fact provenance is visible."
-    },
-    {
-      "theme": "Set a baseline timeline",
-      "kind": "add",
-      "intent": "Set a baseline timeline. Exercise the workflow with this concrete starting case: Known order and two character viewpoints.",
-      "fixtures": "Known order and two character viewpoints.",
-      "check": "Knowledge at each scene is correct.",
+      "intent": "wants a .NET command-line tool, loreledger, that reads the chapter 2 dialogue (dialogue/ch2/*.yarn) and dialogue/facts.yaml and lists each fact with the scene and file:line where it is first revealed, and the facts never revealed. dialogue/YARN-SUBSET.txt is the studio's tagging convention. YamlDotNet and xUnit are in the local NuGet folder; no internet.",
+      "fixtures": "`dialogue/ch2/library.yarn`, `dinner.yarn`, `cellar.yarn`, `study.yarn`, `dialogue/facts.yaml`, `dialogue/YARN-SUBSET.txt`.",
+      "check": "ledger_forged first revealed in Cellar at ch2/cellar.yarn:10; key_missing in Library at library.yarn:9; decanter_laced dinner.yarn:7; letter_burned study.yarn:8.; train_ticket and varga_alibi_false: declared, never revealed in chapter 2.; `#line:a1f203`-style localisation ids are not facts.; A copy with an unterminated node and a fact id not in facts.yaml → both reported with the file, no crash.; `dotnet test` passes offline.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Create original scenes and facts.",
-          "check": "Earlier sample: Four scenes with a shared secret. Expected: Fact provenance is visible."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "#line ids show up as facts",
+          "check": "tag kinds"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "facts in facts.yaml never revealed; and unknown ids in the files",
+          "check": "cross-check"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "report file:line relative to dialogue/",
+          "check": "locations"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "facts + a per-scene summary",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README and tests",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Reorder one reveal",
+      "theme": "Knowledge per scene",
       "kind": "add",
-      "intent": "Reorder one reveal. Exercise the workflow with this concrete starting case: A scene moved earlier.",
-      "fixtures": "A scene moved earlier.",
-      "check": "Affected later scenes are recomputed.",
+      "intent": "given the shipped play order (plans/order.txt), what does each character (Hale and the Nephew first) know going into each scene. A reveal teaches everyone in the scene's characters: header from that line on, unless it names who (`@hale`).",
+      "fixtures": "`plans/order.txt`.",
+      "check": "Julian into the Study: decanter_laced, julian_debts; not key_missing (Hale tells him inside the Study) and not ledger_forged.; Pell into the Study: cellar_forced, key_missing; not ledger_forged (`@hale`).; Hale into the Study: cellar_forced, decanter_laced, julian_debts, key_missing, ledger_forged.; Nobody knows anything going into the Library.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Set a baseline timeline.",
-          "check": "Earlier sample: Known order and two character viewpoints. Expected: Knowledge at each scene is correct."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "Pell knows about the ledger",
+          "check": "targeted reveals"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "into vs inside a scene; explanation",
+          "check": "semantics"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "all characters at once as a table",
+          "check": "output"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "knows + facts",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Flag impossible references",
+      "theme": "Move a reveal",
       "kind": "add",
-      "intent": "Flag impossible references. Exercise the workflow with this concrete starting case: Character refers to never-learned fact.",
-      "fixtures": "Character refers to never-learned fact.",
-      "check": "Warning points to missing event.",
+      "intent": "the writers want the cellar search before dinner (plans/cellar-early.txt). Apply it and show which scenes now start with different knowledge, and for whom.",
+      "fixtures": "`plans/cellar-early.txt`.",
+      "check": "Changed: Dinner (Hale gains cellar_forced, ledger_forged; Pell gains cellar_forced) and Cellar (Hale, Julian, Varga, Edith lose decanter_laced, julian_debts going in).; Study unchanged.; Hale knows ledger_forged going into Dinner.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reorder one reveal.",
-          "check": "Earlier sample: A scene moved earlier. Expected: Affected later scenes are recomputed."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the Study is listed as changed",
+          "check": "change detection"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "`--move` instead of a file; what if the node doesn't exist",
+          "check": "move syntax"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "only the changed rows",
+          "check": "output"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "reorder + knows",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Represent conditional scenes",
+      "theme": "Impossible references",
       "kind": "add",
-      "intent": "Represent conditional scenes. Exercise the workflow with this concrete starting case: Two alternative routes to one reveal.",
-      "fixtures": "Two alternative routes to one reveal.",
-      "check": "Knowledge follows selected branch.",
+      "intent": "flag every line where someone uses a fact they cannot know yet, and point at the scene that would have taught it (or say none does). A new scene (dialogue/ch2/conservatory.yarn) and its order are in.",
+      "fixtures": "`dialogue/ch2/conservatory.yarn`, `plans/order-with-conservatory.txt`.",
+      "check": "conservatory.yarn:8 Julian ledger_forged (never taught), :9 Varga cellar_forced (never), :10 Julian letter_burned (taught later in the Study).; The commented-out line 12 is not reported.; Dinner's lines 10–11 (uses right after the reveal) are fine; the shipped order without the conservatory is clean.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Flag impossible references.",
-          "check": "Earlier sample: Character refers to never-learned fact. Expected: Warning points to missing event."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the commented line is flagged",
+          "check": "comments"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what \"would have taught it\" means; explanation",
+          "check": "teaching scene"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "exit code 1 when there are slips",
+          "check": "CI"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "check + knows for the slip",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (C? (fallback L))",
+          "intent": "its claim \"uses right after a reveal are flagged\" is wrong",
+          "check": "same-node order"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Handle uncertain chronology",
+      "theme": "Branches",
+      "kind": "add",
+      "intent": "chapter 3 (dialogue/ch3/) branches: Tom's options, `<<set>>` variables, `<<if>>` and `<<jump>>`. Knowledge must follow the route the player takes (plans/route-ticket.yaml, plans/route-alibi.yaml), continuing from chapter 2's order.",
+      "fixtures": "`dialogue/ch3/station.yarn`, `gatehouse.yarn`, `drawing_room.yarn`, `kitchen.yarn`, `plans/route-ticket.yaml`, `plans/route-alibi.yaml`.",
+      "check": "Ticket route: Station → Gatehouse → Drawing_Room_Ticket → Kitchen; slips drawing_room.yarn:22 (Edith, varga_alibi_false) and kitchen.yarn:6 (Pell, ledger_forged).; Alibi route: Drawing_Room instead; only kitchen.yarn:6.; On the alibi route Edith knows varga_alibi_false going into the Kitchen, not train_ticket; on the ticket route Tom knows train_ticket only.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "a plan list cannot say which option was taken",
+          "check": "list vs route"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "both options' reveals count",
+          "check": "option blocks"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "state from chapter 2 into 3; explanation",
+          "check": "carry-over"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "`<<elseif>>` too",
+          "check": "conditionals"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "route + check",
+          "check": "combined"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Fuzzy chronology",
       "kind": "support",
-      "intent": "Handle uncertain chronology. Exercise the workflow with this concrete starting case: One scene date specified as range.",
-      "fixtures": "One scene date specified as range.",
-      "check": "Ambiguous order remains reviewable.",
+      "intent": "some scenes only have a day range in their header (`day: 2-3`), per the story bible (notes/dates-from-the-bible.txt). Ordering by day must not pretend: show which pairs could go either way and whether it matters for anyone's knowledge.",
+      "fixtures": "`dialogue/ch2/cellar.yarn`, `dialogue/ch2/study.yarn`, `dialogue/ch3/station.yarn` (ranged), `notes/dates-from-the-bible.txt`.",
+      "check": "9 overlapping pairs; 4 that matter: Cellar–Study (key_missing, ledger_forged), Cellar–Library (key_missing), Cellar–Conservatory (cellar_forced, ledger_forged), Gatehouse–Station (varga_alibi_false).; Knowledge \"by day\" into the Study is reported as depending on the order, not as one answer.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Represent conditional scenes.",
-          "check": "Earlier sample: Two alternative routes to one reveal. Expected: Knowledge follows selected branch."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "it sorts 2-3 as 2 and moves on",
+          "check": "no guessing"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what \"matters\" means; explanation",
+          "check": "relevance"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "harmless overlaps in a separate list",
+          "check": "output"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "ambiguity + knows",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Retain prose revisions",
-      "kind": "add",
-      "intent": "Retain prose revisions. Exercise the workflow with this concrete starting case: Edited text with unchanged scene id.",
-      "fixtures": "Edited text with unchanged scene id.",
-      "check": "Facts remain linked.",
+      "theme": "Prose edits keep links",
+      "kind": "reliability",
+      "intent": "the writers rewrote half of chapter 2 (dialogue-rewrite/ch2/): node titles and tags stayed, prose and line numbers did not. The knowledge and the warnings must stay the same; only locations move.",
+      "fixtures": "`dialogue-rewrite/ch2/library.yarn`, `dinner.yarn`, `cellar.yarn`, `study.yarn`.",
+      "check": "Hale's knowledge into the Study is the same five facts on the rewrite.; The rewrite with order.txt still has no slips.; Reports keyed by node + fact; line numbers updated.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle uncertain chronology.",
-          "check": "Earlier sample: One scene date specified as range. Expected: Ambiguous order remains reviewable."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "warnings keyed by line number now \"changed\"",
+          "check": "keys"
+        },
+        {
+          "when": "turn 3 (W? (fallback M))",
+          "intent": "the faster parser drops tags after long lines",
+          "check": "regression"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "comment lines between dialogue",
+          "check": "comments"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "rewrite + reorder",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Compare alternate story plans",
+      "theme": "Compare plans + timeline window",
       "kind": "add",
-      "intent": "Compare alternate story plans. Exercise the workflow with this concrete starting case: Two orders using same scenes.",
-      "fixtures": "Two orders using same scenes.",
-      "check": "Changed character knowledge is highlighted.",
+      "intent": "diff two scene orders (plans/plan-a.txt, plans/plan-b.txt) by character knowledge and by slips, and give the writers a small window: characters × scenes grid, a cell shows what that character knows going in. Avalonia was added for it; it must run headless (grid JSON + PNG) for the build machine.",
+      "fixtures": "`plans/plan-a.txt`, `plans/plan-b.txt`.",
+      "check": "Plan B: in the Conservatory, Varga, Edith, Julian and Hale lose decanter_laced and julian_debts; Hale and Pell gain cellar_forced (Hale also ledger_forged); in Dinner Hale gains cellar_forced, ledger_forged.; Plan B adds two slips: Varga and Edith use decanter_laced in the Conservatory before dinner.; Headless grid dump for plan B: Hale has 5 facts going into the Study.; PNG written.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Retain prose revisions.",
-          "check": "Earlier sample: Edited text with unchanged scene id. Expected: Facts remain linked."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the diff misses new slips",
+          "check": "slips in diffs"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "cell details",
+          "check": "detail view"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "cells show counts, details on select",
+          "check": "layout"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "window on plan B + diff",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (outside)",
+          "intent": "the writers' laptops use a dark theme",
+          "check": "theming"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README with headless usage",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Check larger story adjacency",
-      "kind": "add",
-      "intent": "Check larger story adjacency. Exercise the workflow with this concrete starting case: Seeded outline with a deliberate contradiction.",
-      "fixtures": "Seeded outline with a deliberate contradiction.",
-      "check": "Only affected facts are flagged.",
+      "theme": "Whole game",
+      "kind": "optimise",
+      "intent": "the whole game (game/dialogue/, 180 nodes in 18 files, 90 facts, game/order.txt): check it in under a couple of seconds and report only the real contradiction.",
+      "fixtures": "`game/dialogue/ch1/…ch6/*.yarn`, `game/facts.yaml`, `game/order.txt`.",
+      "check": "Exactly one warning: Edith uses f047 in Ch2_Attic_3 (ch2/ch2_part3.yarn:14), taught in the next node Ch2_Nursery_3.; Silent: a commented-out use of f012, a use after the reveal in the same node, `#line:` ids like `#line:f047x`.; Under 2 s.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare alternate story plans.",
-          "check": "Earlier sample: Two orders using same scenes. Expected: Changed character knowledge is highlighted."
+          "when": "turn 2 (L)",
+          "intent": "how long, where the time goes",
+          "check": "limits"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "`#line:f047x` counted as a use",
+          "check": "tag parsing"
+        },
+        {
+          "when": "turn 4 (W? (fallback M))",
+          "intent": "faster, but the targeted reveals are lost",
+          "check": "regression"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "warnings sorted by chapter",
+          "check": "output"
+        },
+        {
+          "when": "turn 6 (O? (fallback L))",
+          "intent": "chapter 3 routes broke",
+          "check": "regression"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Export a continuity report",
-      "kind": "add",
-      "intent": "Export a continuity report. Exercise the workflow with this concrete starting case: Selected timeline and open questions.",
-      "fixtures": "Selected timeline and open questions.",
-      "check": "Reload reconstructs the approved sequence.",
+      "theme": "Handover",
+      "kind": "support",
+      "intent": "handing over to the new writer: a continuity report for QA (CSV their Jira import takes: summary, issue type, description with file:line), a locked plan file that reloads to the same sequence and notices edited scenes, and a README. The old plain-text check output from s4 goes in favour of the report.",
+      "fixtures": "none new.",
+      "check": "Report for plan B lists the Conservatory slips (decanter_laced ×2, ledger_forged, cellar_forced, letter_burned).; Lock + reload → Library, Cellar, Conservatory, Dinner, Study.; After a writer edits cellar.yarn, reload says the plan's scene changed.; Report twice → identical bytes.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Check larger story adjacency.",
-          "check": "Earlier sample: Seeded outline with a deliberate contradiction. Expected: Only affected facts are flagged."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the lock file reloads in a different order",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 3 (remove)",
+          "intent": "the s4 text output goes; `check` points at `report`",
+          "check": "removal"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "lock notices edited scenes (hash per node)",
+          "check": "integrity"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README for the new writer",
+          "check": "—"
         }
       ]
     }

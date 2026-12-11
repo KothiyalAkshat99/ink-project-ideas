@@ -1,0 +1,86 @@
+# ranked-scene-order-consequence-mapper s5 -- Branches (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 5
+rules: {}
+specs:
+- id: s5.ticket_route
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lore_task
+    args:
+      task: route
+      dialogue: &id001
+      - '{in:s1}/dialogue'
+      - '{in:s4}/dialogue'
+      - '{in:s5}/dialogue'
+      plan: '{in:s2}/plans/order.txt'
+      route: '{in:s5}/plans/route-ticket.yaml'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+    s4: samples/s4
+    s5: samples/s5
+  expected:
+  - compare: regex
+    value: drawing_room\.yarn:22\b
+  - compare: regex
+    value: kitchen\.yarn:6\b
+  how_they_know: on the ticket route Edith mentions the Doctor's false alibi she never heard, and Pell talks about the ledger
+- id: s5.alibi_route
+  rule_id: null
+  severity: major
+  action:
+    name: lore_task
+    args:
+      task: route
+      dialogue: *id001
+      plan: '{in:s2}/plans/order.txt'
+      route: '{in:s5}/plans/route-alibi.yaml'
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: kitchen\.yarn:6\b
+  - compare: not-contains
+    value: drawing_room.yarn:22
+  how_they_know: on the alibi route the Drawing_Room_Ticket node is never played
+- id: s5.edith_learns_on_alibi
+  rule_id: null
+  severity: major
+  action:
+    name: lore_task
+    args:
+      task: knows
+      dialogue: *id001
+      plan: '{in:s2}/plans/order.txt'
+      route: '{in:s5}/plans/route-alibi.yaml'
+      options:
+        at: Kitchen
+        who: edith
+  inputs: *id002
+  expected:
+  - compare: contains
+    value: varga_alibi_false
+  - compare: not-contains
+    value: train_ticket
+  how_they_know: on the alibi route Hale tells Edith in the drawing room; she never sees the ticket
+- id: s5.tom_ticket
+  rule_id: null
+  severity: minor
+  action:
+    name: lore_task
+    args:
+      task: knows
+      dialogue: *id001
+      plan: '{in:s2}/plans/order.txt'
+      route: '{in:s5}/plans/route-ticket.yaml'
+      options:
+        at: Kitchen
+        who: tom
+  inputs: *id002
+  expected:
+  - compare: contains
+    value: train_ticket
+  - compare: not-contains
+    value: varga_alibi_false
+  how_they_know: only the option the player took counts
