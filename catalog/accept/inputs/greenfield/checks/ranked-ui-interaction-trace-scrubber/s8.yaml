@@ -1,0 +1,36 @@
+# s8 -- Minimal reproducer (add). Truth: truth/truth.json (s8).
+session: 8
+rules:
+  R_whole_pairs: 'Turn 2 (B): a B/E (or async b/e) pair that overlaps the cut is kept whole, both halves, so Perfetto does not show "did not end".'
+specs:
+- id: s8.slow_kept
+  severity: unmissable
+  action: {name: reduce, args: {trace: '{in:t}', component: PatientListModel}}
+  inputs: {t: samples/captures/long/session_40s.trace.json}
+  expected:
+  - {compare: regex, value: 'PatientListModel::refreshSortKeys'}
+  - {compare: regex, value: '148204\.125'}
+  - {compare: regex, value: '21432717\.012'}
+  how_they_know: the cut has to show the 148 ms refreshSortKeys at its original time (21.43 s into the recording,
+    when he typed h after the import); it is missing, re-timed or the wrong interaction
+- id: s8.rest_cut_away
+  action: {name: reduce, args: {trace: '{in:t}', component: PatientListModel}}
+  inputs: {t: samples/captures/long/session_40s.trace.json}
+  expected:
+  - {compare: not-contains, value: ['AppointmentCalendar::refresh', 'ThumbnailCache::decode', 'PatientListView::wheelEvent', 'PatientListModel::data']}
+  - {compare: contains, value: [thread_name]}
+  how_they_know: the "smallest" file still has the calendar clicks, the scrolling and thumbnail loads from the rest
+    of the 40 seconds, or lost the thread names so Perfetto shows bare tids
+- id: s8.pairs_whole
+  rule_id: R_whole_pairs
+  action: {name: reduce, args: {trace: '{in:t}', component: PatientListModel}}
+  inputs: {t: samples/captures/long/session_40s.trace.json}
+  expected:
+  - {compare: regex, value: 'DicomImportJob::run[\s\S]*DicomImportJob::run'}
+  - {compare: regex, value: '12004118\.25\b'}
+  how_they_know: the DICOM import ran from 12 s to 35 s on its own thread; in the cut it shows as "did not end" or
+    starts at the cut instead of 12.004 s
+- id: s8.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

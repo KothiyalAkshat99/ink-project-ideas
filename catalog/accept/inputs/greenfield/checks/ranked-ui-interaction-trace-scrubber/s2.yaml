@@ -1,0 +1,37 @@
+# s2 -- Tie in accessibility events (add). Truth: truth/truth.json (s2).
+session: 2
+rules:
+  R_no_input: 'Turn 4 (add): an a11y event before the trace started or more than 1 s after the latest input belongs to no input and is shown as such.'
+specs:
+- id: s2.result_announcements
+  severity: unmissable
+  action: {name: attach_a11y, args: {trace: '{in:t}', a11y: '{in:a}'}}
+  inputs: {t: samples/captures/focus_and_type.trace.json, a: samples/captures/focus_and_type.a11y.jsonl}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s2.by_name.12.delay_ms, tol: 0.5, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s2.by_name.4.delay_ms, tol: 0.5, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s2.by_name.2.delay_ms, tol: 0.5, match: any}
+  how_they_know: NVDA spoke "12 patients found" about a tenth of a second after he typed l (the app waits 100 ms);
+    the tool puts it on another key or seconds away, as if the a11y clock were not lined up with trace_t0_ms
+- id: s2.focus_pair_to_tab
+  action: {name: attach_a11y, args: {trace: '{in:t}', a11y: '{in:a}'}}
+  inputs: {t: samples/captures/focus_and_type.trace.json, a: samples/captures/focus_and_type.a11y.jsonl}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s2.by_name.type.delay_ms, tol: 0.5, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s2.by_name.37.delay_ms, tol: 0.5, match: any}
+  - {compare: regex, value: '(?i)tab'}
+  how_they_know: the two announcements after the focus change ("Type a name or patient number", "37 patients in
+    today's list") came 39 and 61 ms after the Tab, and the tool does not tie them to the Tab
+- id: s2.no_input
+  rule_id: R_no_input
+  action: {name: attach_a11y, args: {trace: '{in:t}', a11y: '{in:a}'}}
+  inputs: {t: samples/captures/focus_and_type.trace.json, a: samples/captures/focus_and_type.a11y.jsonl}
+  expected:
+  - {compare: regex, value: '(?i)Draft note saved[^\n]*(no input|unattributed|none|not attached|no match|unmatched|orphan|without input|no cause)|(no input|unattributed|unmatched|orphan)[^\n]*Draft note saved'}
+  - {compare: not-contains, value: ['2443.', '2442.']}
+  how_they_know: the autosave announcement came two seconds after he stopped typing, and the tool blames the n key
+    for it (about 2443 ms after it)
+- id: s2.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails
