@@ -1,62 +1,70 @@
 {
   "idea": "ranked-surface-articulation-planner",
   "starter": {
-    "language": "C++",
+    "language": "C++20 (CMake 3.28, GCC 13+), doctest; Eigen 3.4 from s4",
     "marker": "CMakeLists.txt",
-    "build": "cmake -S . -B build && cmake --build build",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j",
     "test": "ctest --test-dir build --output-on-failure",
-    "starter": "a CMake C++ executable and a CTest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "starter": "Empty project folder with Rhys's models/, patterns/ and materials/ folders and doctest 2.4.11 vendored in third_party/doctest/; the model creates the CMake project with a `flatpanel` executable, a core library and a doctest suite run by ctest. Eigen 3.4.0 is added to third_party/ before s4. No network.",
+    "dependencies": {
+      "1": [
+        "doctest 2.4.11"
+      ],
+      "4": [
+        "Eigen 3.4.0"
+      ]
+    }
   },
   "sessions": [
     {
       "n": 1,
-      "fixtures": "Three polygons with shared edges.",
-      "expected": "Topology and panel ids are correct."
+      "fixtures": "`models/s1/hood_v3.obj`, `models/s1/hood_v3.mtl`, `models/s1/jobsheet_hood_v3.txt`, `models/s1/three_panels.obj`",
+      "expected": "Panels SIDE_P, TOP, SIDE_S, BACK found and SCAN_REF_GUNWALE not treated as a panel; TOP area 1.3436 m2 and BACK 1.4145 m2 (+-0.2 %); seams found by coincident coordinates although every panel has its own vertex copies (SIDE_P|TOP 1325.9 mm, BACK|TOP 1099.2 mm, +-1 mm); BACK neighbours SIDE_S; perimeter 4017.7 mm on request; the three-flap file without normals loads (FLAP_A 0.24 m2)."
     },
     {
       "n": 2,
-      "fixtures": "Simple developable fixture.",
-      "expected": "Seam lengths match original."
+      "fixtures": "`models/s2/winch_cover.obj`, `patterns/2019/hood_side_port.dxf` (the 2019 hand pattern)",
+      "expected": "SIDE_P DXF area 0.9204 m2 (+-0.1 %) and outline 4017.7 mm (+-2); TOP 1.3436 m2; BACK 1.4145 m2; AC1009 header and a closed polyline; the winch cover gores refused (nonzero exit, a reason naming curvature/developability); on request the 2019 pattern compared (perimeter 124.5 mm shorter) and the refusal names the worst angle defect (1.34 deg)."
     },
     {
       "n": 3,
-      "fixtures": "One fold angle and orientation change.",
-      "expected": "Assembled coordinates match reference."
+      "fixtures": "`models/s3/hood_v3_reexport.obj`, `models/s3/hood_v3_splittop.obj`",
+      "expected": "Re-export seams equal the first export (SIDE_S|TOP 1325.9, BACK|SIDE_P 943.8, BACK|TOP 1099.2 mm, +-1); SIDE_S flattens to 0.9204 m2 despite the flipped winding; on request the split TOP gives TOP_P|TOP_S 1332.0 mm and BACK|TOP_P 549.6 mm; seam CSV written on request."
     },
     {
       "n": 4,
-      "fixtures": "Two panels with reordered vertices.",
-      "expected": "Shared sides are paired correctly."
+      "fixtures": "`models/s4/hood_v4_dome.obj`",
+      "expected": "TOP DXF area 1.3676 m2 (+-0.2 %); worst strain 1.06 % (+-0.15); SVG written; SIDE_P outline unchanged; the whole hood no longer refused; on request mean strain 0.449 % and the seam table shows TOP longer than SIDE_P by 9.1 mm and BACK by 6.9 mm (+-0.8)."
     },
     {
       "n": 5,
-      "fixtures": "Two panels cross in an intermediate pose.",
-      "expected": "Collision names both panels and angle."
+      "fixtures": "`patterns/seam_types.csv`",
+      "expected": "SIDE_P cut area 1.0410 m2 and TOP 1.4662 m2 (+-0.4 %, mitred corners); PEN line still the 0.920 m2 outline; SIDE_P has 6 notches and TOP 11 (matching their neighbours); BACK's hem edge 40 mm (1.5325 m2) on request; panel name text on PEN on request."
     },
     {
       "n": 6,
-      "fixtures": "One proposed cut with differing endpoints.",
-      "expected": "Reviewed adjustment closes the seam."
+      "fixtures": "`models/s6/hood_scan_hole.obj`, `models/s6/hood_flipped.obj`, `models/s6/hood_nonmanifold.obj`, `models/s6/hood_badindex.obj`, `models/s6/hood_degenerate.obj`, `models/s6/README_scans.txt`",
+      "expected": "Hole in TOP, 3 flipped faces in SIDE_P, non-manifold edge in SIDE_S, index 9999 in BACK, zero-area face in TOP all refused naming the panel and problem; hood_v3 passes; no DXF from the holed file; on request OBJ line numbers (414, 496, 513; 1926) and a fix-flips option that does not let holes through."
     },
     {
       "n": 7,
-      "fixtures": "Curved fixture with unavoidable distortion.",
-      "expected": "Residual strain is visible."
+      "fixtures": "`models/s7/bimini_4bow.obj`",
+      "expected": "Worst mismatch 4.9 mm (+-0.7) on AFT|MID before; easing names AFT|MID; worst under 1 mm after; FWD|MID (1.2 mm) untouched; threshold option eases FWD|MID at 1 mm; the hood strain unchanged."
     },
     {
       "n": 8,
-      "fixtures": "Two valid seams with different material waste.",
-      "expected": "Reported tradeoffs match measurements."
+      "fixtures": "`models/s8/cockpit_cover_A.obj`, `models/s8/cockpit_cover_B.obj`, `models/s8/layout_note.txt`, `materials/rolls.csv`",
+      "expected": "A uses about 10.0 m and B about 7.5 m of Sunbrella 152 (+-12 %); B's worst strain 0.22 % (+-0.06), higher than A's; all panels listed; an unknown fabric is an error; on request total seam length 14.56 m vs 4.85 m."
     },
     {
       "n": 9,
-      "fixtures": "Saved pattern flattened and assembled again.",
-      "expected": "Key landmarks stay within tolerance."
+      "fixtures": "`models/s9/yacht_cover_14m.obj` (15 MB, generated at staging), `models/s9/README_yacht_cover.txt`",
+      "expected": "Flatten all under 90 s on the check host; listing under 15 s; total area 58.986 m2; cross seams 4211.1 mm; peak memory under 2.5 GB; the hood unchanged; on request parallel panels with byte-identical output."
     },
     {
       "n": 10,
-      "fixtures": "Approved edges and rejected alternatives.",
-      "expected": "A second viewer reconstructs geometry."
+      "fixtures": "no new files",
+      "expected": "Clean DXF verifies; a DXF with one vertex moved 4 mm fails naming the difference; the domed TOP verifies; two runs give identical files; allowances and easing unchanged; ctest passes."
     }
   ]
 }

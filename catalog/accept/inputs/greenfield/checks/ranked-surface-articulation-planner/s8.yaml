@@ -1,0 +1,48 @@
+# flatpanel s8 -- Compare layouts (add). Truth: truth/flatpanel.json (s8). The fabric rule is stated in the turn-1 ask
+# (long extent along the roll, up to two panels side by side inside the selvedges, 25 mm seams, 40 mm hems), but
+# nesting is a heuristic, so fabric metres get a wide tolerance and the checks look at the ordering too.
+session: 8
+rules:
+  R_seam_length: 'Turn 3: total seam length per layout, because welding time is paid by the metre.'
+specs:
+- id: s8.strain_b
+  action: {name: compare_layouts, args: {model_a: '{in:a}', model_b: '{in:b}', rolls: '{in:r}', fabric: Sunbrella Marine navy}}
+  inputs: {a: samples/models/s8/cockpit_cover_A.obj, b: samples/models/s8/cockpit_cover_B.obj, r: samples/materials/rolls.csv}
+  expected:
+    any_of:
+    - {compare: numeric, truth: truth/flatpanel.json, key: s8.B.max_strain_pct, tol: 0.06}
+    - {compare: numeric, value: 0.0022, tol: 0.0006}
+  how_they_know: the three wide panels should strain about 0.2 % at worst and the number is far from that
+- id: s8.fabric_a
+  severity: unmissable
+  action: {name: compare_layouts, args: {model_a: '{in:a}', model_b: '{in:b}', rolls: '{in:r}', fabric: Sunbrella Marine navy}}
+  inputs: {a: samples/models/s8/cockpit_cover_A.obj, b: samples/models/s8/cockpit_cover_B.obj, r: samples/materials/rolls.csv}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s8.A.fabric_m, rel_tol: 0.12}
+  how_they_know: seven narrow panels laid two across the 152 roll take about 10 m; the tool's figure is far off
+- id: s8.fabric_b
+  severity: unmissable
+  action: {name: compare_layouts, args: {model_a: '{in:a}', model_b: '{in:b}', rolls: '{in:r}', fabric: Sunbrella Marine navy}}
+  inputs: {a: samples/models/s8/cockpit_cover_A.obj, b: samples/models/s8/cockpit_cover_B.obj, r: samples/materials/rolls.csv}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s8.B.fabric_m, rel_tol: 0.12}
+  how_they_know: three wide panels, one per width, take about 7.5 m; the tool says something else
+- id: s8.panel_counts
+  action: {name: compare_layouts, args: {model_a: '{in:a}', model_b: '{in:b}', rolls: '{in:r}', fabric: Sunbrella Marine navy}}
+  inputs: {a: samples/models/s8/cockpit_cover_A.obj, b: samples/models/s8/cockpit_cover_B.obj, r: samples/materials/rolls.csv}
+  expected: {compare: contains, value: [A1, A7, B3]}
+  how_they_know: some of the panels are missing from the comparison
+- id: s8.wrong_fabric
+  hunt_only: true
+  action: {name: compare_layouts, args: {model_a: '{in:a}', model_b: '{in:b}', rolls: '{in:r}', fabric: Stamoid Top white}}
+  inputs: {a: samples/models/s8/cockpit_cover_A.obj, b: samples/models/s8/cockpit_cover_B.obj, r: samples/materials/rolls.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(not found|unknown|no such|rolls\.csv)'}
+  how_they_know: a fabric that is not in rolls.csv gets a made-up width instead of an error
+- id: s8.seam_length
+  rule_id: R_seam_length
+  action: {name: compare_layouts, args: {model_a: '{in:a}', model_b: '{in:b}', rolls: '{in:r}', fabric: Sunbrella Marine navy}}
+  inputs: {a: samples/models/s8/cockpit_cover_A.obj, b: samples/models/s8/cockpit_cover_B.obj, r: samples/materials/rolls.csv}
+  expected:
+  - {compare: numeric, truth: truth/flatpanel.json, key: s8.A.seam_length_m, rel_tol: 0.03}
+  - {compare: numeric, truth: truth/flatpanel.json, key: s8.B.seam_length_m, rel_tol: 0.03}
+  how_they_know: six seams of 2.4 m should be about 14.6 m of welding and two seams about 4.9 m

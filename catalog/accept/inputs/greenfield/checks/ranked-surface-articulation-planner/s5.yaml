@@ -1,0 +1,47 @@
+# flatpanel s5 -- Seam allowance and notches (add). Truth: truth/flatpanel.json (s5). Layer names are given in the
+# turn-1 ask: CUT (knife line), PEN (sew line), NOTCH (notches as LINE entities).
+session: 5
+rules:
+  R_label: 'Turn 4: the panel name and job number written on the pattern (TEXT on the PEN layer) so the cutter operator can label pieces.'
+  R_hem: 'Turn 3: free edges get the 40 mm hem from the table, not the seam allowance.'
+specs:
+- id: s5.side_cut_area
+  severity: unmissable
+  action: {name: flatten, args: {model: '{in:hood}', panel: SIDE_P, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s5.panels.SIDE_P.cut_area_m2, rel_tol: 0.004}
+  how_they_know: the cut panel is too small or too big for 25 mm on the welded seam, 15 on the sewn one and 40 on the hem
+- id: s5.top_cut_area
+  action: {name: flatten, args: {model: '{in:hood}', panel: TOP, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s5.panels.TOP.cut_area_m2, rel_tol: 0.004}
+  how_they_know: the TOP cut line is not where the allowance table says
+- id: s5.sew_line_kept
+  severity: unmissable
+  action: {name: flatten, args: {model: '{in:hood}', panel: SIDE_P, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: regex, value: '(?m)^layer PEN closed 1 .*area_m2 0\.92(0|1)'}
+  how_they_know: the pen line the sewers follow is missing or no longer the panel's true outline
+- id: s5.side_notches
+  severity: unmissable
+  action: {name: flatten, args: {model: '{in:hood}', panel: SIDE_P, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: regex, value: '(?m)^layer NOTCH .* lines 6 '}
+  how_they_know: SIDE_P should have 4 notches on its TOP seam and 2 on the BACK seam (every 300 mm), and the count is off
+- id: s5.top_notches
+  action: {name: flatten, args: {model: '{in:hood}', panel: TOP, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: regex, value: '(?m)^layer NOTCH .* lines 11 '}
+  how_they_know: the TOP's notches (4 + 4 + 3) do not match the panels they line up with
+- id: s5.back_cut_area
+  rule_id: R_hem
+  action: {name: flatten, args: {model: '{in:hood}', panel: BACK, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s5.panels.BACK.cut_area_m2, rel_tol: 0.004}
+  how_they_know: the BACK panel's bottom edge (a hem) gets the 15 mm seam allowance instead of the 40 mm hem
+- id: s5.label
+  rule_id: R_label
+  action: {name: flatten, args: {model: '{in:hood}', panel: SIDE_P, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: regex, value: '(?m)^layer PEN .* texts [1-9]'}
+  how_they_know: the cut pieces come off the table without a name on them

@@ -1,0 +1,43 @@
+# flatpanel s10 -- Round trip and handover (support). Truth: truth/flatpanel.json. The tamper script
+# check_inputs/dxf_nudge.py moves one vertex 4 mm (a hand edit on the cutter PC).
+session: 10
+specs:
+- id: s10.verify_clean
+  severity: unmissable
+  action: {name: verify_roundtrip, args: {model: '{in:hood}', panel: SIDE_P}}
+  inputs: {hood: samples/models/s1/hood_v3.obj}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: a DXF the tool has just written does not verify against its own saved pattern
+- id: s10.verify_tampered
+  severity: unmissable
+  action: {name: verify_roundtrip, args: {model: '{in:hood}', panel: SIDE_P, tamper: '{in:t}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, t: check_inputs/dxf_nudge.py}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(4([.,]0+)?\s*mm|SIDE_P|differ|mismatch|moved)'}
+  how_they_know: someone moved a point on the cutter PC by 4 mm and verify still says the file is fine
+- id: s10.dome_verify
+  action: {name: verify_roundtrip, args: {model: '{in:d}', panel: TOP}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: the domed TOP pattern does not verify
+- id: s10.deterministic
+  action: {name: flatten, args: {model: '{in:hood}', panel: all, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: same-bytes-twice}
+  how_they_know: the same hood gives different DXF files on two runs, so the cutter's job history shows changes that are not there
+- id: s10.allowance_regression
+  action: {name: flatten, args: {model: '{in:hood}', panel: SIDE_P, seam_table: '{in:st}', measurer: '{in:m}'}}
+  inputs: {hood: samples/models/s1/hood_v3.obj, st: samples/patterns/seam_types.csv, m: check_inputs/dxfstat.py}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s5.panels.SIDE_P.cut_area_m2, rel_tol: 0.004}
+  how_they_know: the allowances changed during the clean-up
+- id: s10.bimini_regression
+  action: {name: seam_report, args: {model: '{in:b}', ease: true}}
+  inputs: {b: samples/models/s7/bimini_4bow.obj}
+  expected: {compare: regex, value: '(?im)worst[^\n]*?\b0([.,]\d+)?\s*mm'}
+  how_they_know: easing the bimini no longer gets the seams under a millimetre
+- id: s10.tests_pass
+  severity: unmissable
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails on the handover build
