@@ -26,7 +26,7 @@ def main():
     md5s = lambda rows: [r["md5"] for r in rows]
     base = lambda p: p.rsplit("/", 1)[-1]
 
-    w = T("s1-sd-wedding-v2.json")
+    w = T("s1-sd-wedding.json")
     s1 = dict(
         wedding_paths=[base(f["path"]) for f in w["files"]],
         wedding_folder_names=[k.rsplit("/", 1)[-1] for k in w["folders"]],
@@ -40,7 +40,7 @@ def main():
         find_img01=w["find"]["IMG_01*.JPG"],
         loop_file=base(w["loop_file"]),
         nombr_paths=[f["path"] for f in T("s1-stick-nombr.json")["files"]],
-        wedding_v2_sha256=sha256(img("s1/sd-wedding-v2.img")),
+        wedding_sha256=sha256(img("s1/sd-wedding.img")),
     )
     p = T("s2-stick-polish.json")
     sub = [f for f in w["files"] if f["path"].startswith("DCIM/102KAMER/")]
@@ -65,7 +65,7 @@ def main():
         mtime_example=d["deleted_files"][0]["mtime_local"],
         sd_deleted_sha256=sha256(img("s3/sd-deleted.img")),
     )
-    x = T("s4-sdxc-exfat-v2.json")
+    x = T("s4-sdxc-exfat.json")
     live = [f for f in x["files"] if "status" not in f and "valid_data_length" not in f]
     s4 = dict(
         label=x["label"], serial=x["serial"], cluster_bytes=x["cluster_bytes"], free_clusters=x["free_clusters"],
@@ -75,7 +75,7 @@ def main():
         c0004_zero_filled_md5=[f["md5"] for f in x["files"] if f["path"].endswith("C0004.MP4")][0],
         laka_size=[f["size"] for f in x["files"] if f["path"] == "Łąka.jpg"][0],
     )
-    dm, dx, mm = T("s5-stick-damaged.json"), T("s5-stick-damaged-extra.json"), T("s5-stick-fat-mismatch-v2.json")
+    dm, dx, mm = T("s5-stick-damaged.json"), T("s5-stick-damaged-extra.json"), T("s5-stick-fat-mismatch-extra.json")
     s5 = dict(
         damaged_names=[base(k) for k in dx["damaged_files"]],
         undamaged_md5s=[f["md5"] for f in dm["files"] if f["path"] not in dx["damaged_files"]],
@@ -117,7 +117,7 @@ def main():
     )
     b = T("s9-big-dense-extra.json")
     s9 = dict(files=b["total"]["files"], bytes=b["total"]["bytes"], big_dense_sha256=sha256(img("s9/big-dense.img")),
-              flip_file="DCIM/100KAMER/IMG_0007.JPG", delete_file="DCIM/100KAMER/IMG_0012.JPG")
+              flip_file="NOWE/IMG_0001.JPG", delete_file="NOWE/IMG_0003.JPG")
     pw = T("s10-pawel.json")
     s10 = dict(
         stick4kn_md5s=[f["md5"] for f in pw["files"] if f["path"].startswith("stick-4kn/")],

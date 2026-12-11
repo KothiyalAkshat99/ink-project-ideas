@@ -115,7 +115,7 @@ class Fat:
         self.label, self.oem, self.volid, self.media, self.hidden = label, oem, volid, media, part_lba if hidden is None else hidden
         self.dirs = {(): {"entries": [], "clusters": []}}
         if fat_type == 32:
-            self.dirs[()]["clusters"] = self.alloc(4)
+            self.dirs[()]["clusters"] = self.alloc(max(4, 16384 // self.csize()))
             self.root_cluster = self.dirs[()]["clusters"][0]
         self.tree = []  # truth rows
 
@@ -199,7 +199,8 @@ class Fat:
         t = t or dt.datetime(2024, 6, 1, 12, 0, 0)
         short11 = self.short_name(parent, name, short)
         if is_dir:
-            chain = self.alloc(2, at)
+            # a new directory gets 8 KiB (2 clusters at 4 KiB, more at smaller cluster sizes)
+            chain = self.alloc(max(2, 8192 // self.csize()), at)
             self.dirs[tuple(path)] = {"entries": [], "clusters": chain}
             dot = self.make_entries(b".          ", ".", 0x10, chain[0], 0, t, lfn=False)
             pc = 0 if not parent or (self.type != 32 and not parent) else (self.dirs[parent]["clusters"][0] if parent else 0)

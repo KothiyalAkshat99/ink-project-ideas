@@ -7,7 +7,9 @@ block (DateTimeOriginal + embedded thumbnail). Videos are real H.264 MP4s made b
 
 Needs: Pillow, numpy, ffmpeg (--ffmpeg). Usage:
   python -I make_images.py --out samples/images --truth truth [--seed 5] [--only s1,s3] [--scale]
-  --scale writes s9/big-dense.img (2 GiB, ~8k files) instead of the s1-s8 set (session-time only).
+  --scale writes s9/big-dense.img (240 MiB, 960 files) instead of the s1-s8 set.
+Sizes (2026-12-11 clean-up): every image is small enough that one session's files stay under 300 MB even when
+written dense (FAT32 cards use 512-byte or 1 KiB clusters, so they stay FAT32 by cluster count).
 """
 import argparse, csv, datetime as dt, hashlib, io, json, os, random, struct, subprocess, sys
 
@@ -128,18 +130,17 @@ def t_local(base, rng, span_h=10):
 
 
 # ------------------------------------------------------------------ s1
-def s1(out, T, rng, ff, variant=None):
-    """variant="v2" replays the same card (same seed, so the same bytes for every original file) into
-    sd-wedding-v2.img and adds the 2026-12-07 enrichment content (26 more folders, ~200 files, 10 fragmented
-    photos) from its own RNG (seed 7101) before the FAT is written. The original image is not touched."""
+def s1(out, T, rng, ff):
+    """The wedding card: two camera folders, a PC-made LFN folder, an MP4, a planted chain loop, plus the laptop
+    backup folders (26 more folders, ~200 files, 10 photos split into 2-4 cluster runs; own RNG, seed 7101) written
+    before the FAT. Then the superfloppy stick."""
     os.makedirs(out, exist_ok=True)
-    size = 1 * GiB
-    v2 = variant == "v2"
-    img = Img(os.path.join(out, "sd-wedding-v2.img" if v2 else "sd-wedding.img"), size)
+    size = 48 * MiB
+    img = Img(os.path.join(out, "sd-wedding.img"), size)
     part = 8192
     write_mbr(img, [(0x0C, part, size // SECTOR - part)])
-    fs = Fat(img, part, size // SECTOR - part, 32, 8, label="CANON_DC", oem=b"MSWIN4.1")
-    tr = Truth(os.path.join(T, "s1-sd-wedding-v2.json" if v2 else "s1-sd-wedding.json"))
+    fs = Fat(img, part, size // SECTOR - part, 32, 1, label="CANON_DC", oem=b"MSWIN4.1")
+    tr = Truth(os.path.join(T, "s1-sd-wedding.json"))
     fs.add(["DCIM"], is_dir=True, lfn=False)
     base = dt.datetime(2024, 8, 17, 13, 0, 0)
     n = 0
@@ -149,7 +150,7 @@ def s1(out, T, rng, ff, variant=None):
     for d in fs.dirs:
         pass
     for key in [("DCIM", "100KAMER"), ("DCIM", "101KAMER")]:
-        fs.dirs[key]["clusters"] = fs.dirs[key]["clusters"] + fs.alloc(8)
+        fs.dirs[key]["clusters"] = fs.dirs[key]["clusters"] + fs.alloc(8 * 4096 // fs.csize())
         ch = fs.dirs[key]["clusters"]
         for a, b in zip(ch, ch[1:]):
             fs.fat[a] = b
@@ -175,29 +176,21 @@ def s1(out, T, rng, ff, variant=None):
     # a file whose cluster chain loops back on itself
     loop = jpeg(rng, base, 640, 427)
     ch = fs.add(["DCIM", "101KAMER", "IMG_9999.JPG"], loop, t=base, lfn=False)
-    if v2:
-        wedding_v2_content(fs, tr)
+    wedding_backup_content(fs, tr)
     fs.flush()
     fs.fat[ch[-1]] = ch[1]  # loop: last -> second
     img.write(fs.base + fs.reserved * SECTOR, fs.fat_bytes())
     img.write(fs.base + (fs.reserved + fs.fatsz) * SECTOR, fs.fat_bytes())
-    tr.extra = {"partition_lba": part, "fs": "FAT32", "cluster_bytes": 4096, "label": "CANON_DC",
+    tr.extra = {"partition_lba": part, "fs": "FAT32", "cluster_bytes": fs.csize(), "label": "CANON_DC",
                 "loop_file": "DCIM/101KAMER/IMG_9999.JPG", "file_count": len(tr.rows) + 1,
                 "dates": "FAT local time, 2 s resolution (+10 ms create field)"}
     lay = wedding_layout(fs, "DCIM/101KAMER/IMG_9999.JPG", v)
-    if v2:
-        tr.extra.update(lay)
-        tr.extra["note"] = ("enriched copy of sd-wedding.img (2026-12-07): every original file is byte-identical and "
-                            "at the same clusters; added 26 folders, the files in them and 10 fragmented photos")
-        tr.save(); img.close()
-        wedding_crosscheck(os.path.join(out, "sd-wedding-v2.img"), part, lay)
-        return
+    tr.extra.update(lay)
     tr.save(); img.close()
-    save_json(T, "s1-sd-wedding-extra.json", dict(lay, image="s1/sd-wedding.img"))
     wedding_crosscheck(os.path.join(out, "sd-wedding.img"), part, lay)
     # superfloppy stick (no MBR), FAT16
-    img = Img(os.path.join(out, "stick-nombr.img"), 64 * MiB)
-    fs = Fat(img, 0, 64 * MiB // SECTOR, 16, 4, label="KINGSTON", hidden=0)
+    img = Img(os.path.join(out, "stick-nombr.img"), 16 * MiB)
+    fs = Fat(img, 0, 16 * MiB // SECTOR, 16, 4, label="KINGSTON", hidden=0)
     tr = Truth(os.path.join(T, "s1-stick-nombr.json"))
     for i, nm in enumerate(["faktura_2024_03.pdf", "CV Marta.docx", "zdjecie.jpg", "README.TXT"]):
         data = (jpeg(rng, base) if nm.endswith("jpg") else bytes(rng.integers(32, 127, 3000 + i * 5000, dtype=np.uint8)))
@@ -209,10 +202,10 @@ def s1(out, T, rng, ff, variant=None):
 # ------------------------------------------------------------------ s2
 def s2(out, T, rng, ff):
     os.makedirs(out, exist_ok=True)
-    size = 256 * MiB
+    size = 64 * MiB
     img = Img(os.path.join(out, "stick-polish.img"), size)
     write_mbr(img, [(0x06, 63, size // SECTOR - 63)])
-    fs = Fat(img, 63, size // SECTOR - 63, 16, 16, label="PENDRIVE", codepage="cp852")
+    fs = Fat(img, 63, size // SECTOR - 63, 16, 4, label="PENDRIVE", codepage="cp852")
     tr = Truth(os.path.join(T, "s2-stick-polish.json"))
     old = dt.datetime(2003, 5, 12, 9, 30, 0)
     # Windows 98-era short names in CP852, no LFN
@@ -241,14 +234,14 @@ def s2(out, T, rng, ff):
 # ------------------------------------------------------------------ s3
 def s3(out, T, rng, ff):
     os.makedirs(out, exist_ok=True)
-    size = 1 * GiB
+    size = 40 * MiB
     img = Img(os.path.join(out, "sd-deleted.img"), size)
     write_mbr(img, [(0x0C, 8192, size // SECTOR - 8192)])
-    fs = Fat(img, 8192, size // SECTOR - 8192, 32, 8, label="NIKON")
+    fs = Fat(img, 8192, size // SECTOR - 8192, 32, 1, label="NIKON")
     tr = Truth(os.path.join(T, "s3-sd-deleted.json"))
     fs.add(["DCIM"], is_dir=True, lfn=False)
     fs.add(["DCIM", "100NIKON"], is_dir=True, lfn=False)
-    fs.dirs[("DCIM", "100NIKON")]["clusters"] += fs.alloc(2)
+    fs.dirs[("DCIM", "100NIKON")]["clusters"] += fs.alloc(2 * 4096 // fs.csize())
     c = fs.dirs[("DCIM", "100NIKON")]["clusters"]
     for x, y in zip(c, c[1:]):
         fs.fat[x] = y
@@ -297,17 +290,16 @@ def s3(out, T, rng, ff):
 
 
 # ------------------------------------------------------------------ s4 (exFAT)
-def s4(out, T, rng, ff, variant=None):
-    """variant="v2" replays the card (same seed) into sdxc-exfat-v2.img and adds the enrichment content (seed 7104):
-    a third fragmented file, the non-ASCII "Łąka.jpg", a ValidDataLength < DataLength video, VolumeDirty set."""
+def s4(out, T, rng, ff):
+    """The exFAT camera card, including the content from seed 7104: a third fragmented file, the non-ASCII
+    "Łąka.jpg", a ValidDataLength < DataLength video, VolumeDirty set."""
     os.makedirs(out, exist_ok=True)
-    size = 3 * GiB // 2
-    v2 = variant == "v2"
-    img = Img(os.path.join(out, "sdxc-exfat-v2.img" if v2 else "sdxc-exfat.img"), size)
+    size = 96 * MiB
+    img = Img(os.path.join(out, "sdxc-exfat.img"), size)
     part = 32768
     write_mbr(img, [(0x07, part, size // SECTOR - part)])
     fs = ExFat(img, part, size // SECTOR - part, spc_shift=6, label="SDXC")
-    tr = Truth(os.path.join(T, "s4-sdxc-exfat-v2.json" if v2 else "s4-sdxc-exfat.json"))
+    tr = Truth(os.path.join(T, "s4-sdxc-exfat.json"))
     fs.add(["DCIM"], is_dir=True)
     fs.add(["DCIM", "100MSDCF"], is_dir=True)
     base = dt.datetime(2025, 1, 25, 11, 0, 0)
@@ -344,19 +336,13 @@ def s4(out, T, rng, ff, variant=None):
         fs.add(["DCIM", "100MSDCF", f"DEL{i:05d}.JPG"], data, t=base)
         fs.delete(["DCIM", "100MSDCF", f"DEL{i:05d}.JPG"])
         tr.add(path=f"DCIM/100MSDCF/DEL{i:05d}.JPG", size=len(data), md5=md5(data), status="deleted-recoverable")
-    if v2:
-        exfat_v2_content(fs, tr, ff)
+    exfat_extra_content(fs, tr, ff)
     fs.flush()
     tr.extra = {"fs": "exFAT", "cluster_bytes": fs.cs, "note": "file names are compared through the up-case table"}
     lay = exfat_layout(fs, part)
-    name = "sdxc-exfat-v2.img" if v2 else "sdxc-exfat.img"
-    if v2:
-        tr.extra.update(lay)
-        tr.save(); img.close()
-    else:
-        tr.save(); img.close()
-        save_json(T, "s4-sdxc-exfat-extra.json", dict(lay, image="s4/sdxc-exfat.img"))
-    exfat_crosscheck(os.path.join(out, name), part, lay)
+    tr.extra.update(lay)
+    tr.save(); img.close()
+    exfat_crosscheck(os.path.join(out, "sdxc-exfat.img"), part, lay)
 
 
 # ------------------------------------------------------------------ s5
@@ -377,11 +363,14 @@ def mapfile(path, size, bad):
 
 def s5(out, T, rng, ff):
     os.makedirs(out, exist_ok=True)
-    size = 512 * MiB
+    size = 40 * MiB
     for variant in ("damaged", "fat-mismatch"):
-        img = Img(os.path.join(out, f"stick-{variant}.img"), size)
+        # the fat-mismatch stick is finished by s5x (cross-links, lost chains): this step writes its base to a
+        # scratch name that s5x reads and removes
+        name = "stick-damaged.img" if variant == "damaged" else ".stick-fat-mismatch-base.img"
+        img = Img(os.path.join(out, name), size)
         write_mbr(img, [(0x0C, 2048, size // SECTOR - 2048)])
-        fs = Fat(img, 2048, size // SECTOR - 2048, 32, 8, label="STICK")
+        fs = Fat(img, 2048, size // SECTOR - 2048, 32, 1, label="STICK")
         tr = Truth(os.path.join(T, f"s5-stick-{variant}.json"))
         base = dt.datetime(2026, 10, 30, 8, 0, 0)
         fs.add(["Praca"], is_dir=True)
@@ -423,14 +412,14 @@ def s5(out, T, rng, ff):
 # ------------------------------------------------------------------ s6
 def s6(out, T, rng, ff):
     os.makedirs(out, exist_ok=True)
-    size = 1 * GiB
+    size = 40 * MiB
     img = Img(os.path.join(out, "sd-formatted.img"), size)
     write_mbr(img, [(0x0C, 8192, size // SECTOR - 8192)])
-    fs = Fat(img, 8192, size // SECTOR - 8192, 32, 8, label="EOS_DIGITAL")
+    fs = Fat(img, 8192, size // SECTOR - 8192, 32, 1, label="EOS_DIGITAL")
     tr = Truth(os.path.join(T, "s6-sd-formatted.json"))
     fs.add(["DCIM"], is_dir=True, lfn=False)
     fs.add(["DCIM", "100EOS"], is_dir=True, lfn=False)
-    fs.dirs[("DCIM", "100EOS")]["clusters"] += fs.alloc(2)
+    fs.dirs[("DCIM", "100EOS")]["clusters"] += fs.alloc(2 * 4096 // fs.csize())
     c = fs.dirs[("DCIM", "100EOS")]["clusters"]
     for x, y in zip(c, c[1:]):
         fs.fat[x] = y
@@ -444,7 +433,7 @@ def s6(out, T, rng, ff):
         at = None
         if i in frag:
             first = fs.alloc(need // 2)
-            fs.alloc(3)  # a gap filled by another file later deleted
+            fs.alloc(3 * 4096 // fs.csize())  # a 12 KiB gap filled by another file later deleted
             rest = fs.alloc(need - need // 2)
             fs.free_chain(first + rest)
             at = first + rest
@@ -467,7 +456,7 @@ def s6(out, T, rng, ff):
 # ------------------------------------------------------------------ s7
 def s7(out, T, rng, ff):
     os.makedirs(out, exist_ok=True)
-    size = 1 * GiB
+    size = 96 * MiB
     img = Img(os.path.join(out, "drone.img"), size)
     write_mbr(img, [(0x07, 8192, size // SECTOR - 8192)])
     fs = ExFat(img, 8192, size // SECTOR - 8192, spc_shift=6, label="DRONE")
@@ -519,10 +508,10 @@ def s7(out, T, rng, ff):
 # ------------------------------------------------------------------ s8
 def s8(out, T, rng, ff):
     os.makedirs(out, exist_ok=True)
-    size = 256 * MiB
+    size = 32 * MiB
     img = Img(os.path.join(out, "dashcam-fat16.img"), size)
     write_mbr(img, [(0x06, 63, size // SECTOR - 63)])
-    fs = Fat(img, 63, size // SECTOR - 63, 16, 16, label="DASHCAM")
+    fs = Fat(img, 63, size // SECTOR - 63, 16, 2, label="DASHCAM")
     tr = Truth(os.path.join(T, "s8-dashcam.json"))
     fs.add(["NORMAL"], is_dir=True, lfn=False); fs.add(["EVENT"], is_dir=True, lfn=False)
     base = dt.datetime(2024, 7, 12, 8, 15, 0)
@@ -547,16 +536,16 @@ def s8(out, T, rng, ff):
         tr.add(path=nm83, size=len(body), md5=md5(body))
     fs.flush(); tr.extra = {"fs": "FAT12", "note": "odd/even cluster nibble packing"}; tr.save(); img.close()
     # GPT stick: two listed partitions + a third FAT16 volume in the gap at the end that the table does not list
-    size = 3 * GiB // 2
+    size = 80 * MiB
     img = Img(os.path.join(out, "stick-gpt.img"), size)
     total = size // SECTOR
-    p1 = (2048, 2048 + 2 * 1024 * 1024 - 1)             # 1 GiB FAT32
-    p2 = (p1[1] + 1, p1[1] + 409600)                   # 200 MiB exFAT
-    hid = (total - 34 - 131072 - 2048, total - 34 - 2048 - 1)  # 64 MiB FAT16, not in the table
+    p1 = (2048, 2048 + 81920 - 1)                      # 40 MiB FAT32 (512-byte clusters)
+    p2 = (p1[1] + 1, p1[1] + 24576)                    # 12 MiB exFAT
+    hid = (total - 34 - 24576 - 2048, total - 34 - 2048 - 1)  # 12 MiB FAT16, not in the table
     write_gpt(img, [("Dane", p1[0], p1[1], "8C1E7A4D-2B3F-4E5A-9C6D-0E1F2A3B4C5D"),
                     ("Zapas", p2[0], p2[1], "1F2E3D4C-5B6A-4798-8A9B-ACBDCEDFE0F1")])
     tr = Truth(os.path.join(T, "s8-stick-gpt.json"))
-    fs = Fat(img, p1[0], p1[1] - p1[0] + 1, 32, 8, label="DANE")
+    fs = Fat(img, p1[0], p1[1] - p1[0] + 1, 32, 1, label="DANE")
     for i in range(5):
         d = jpeg(rng, base, 800, 533)
         fs.add([f"foto_{i}.jpg"], d, t=base); tr.add(path=f"p1/foto_{i}.jpg", size=len(d), md5=md5(d))
@@ -565,7 +554,7 @@ def s8(out, T, rng, ff):
     d = b"kopia zapasowa telefonu - lista plikow\r\n" * 40
     ex.add(["kopia.txt"], d, t=base); tr.add(path="p2/kopia.txt", size=len(d), md5=md5(d))
     ex.flush()
-    hf = Fat(img, hid[0], hid[1] - hid[0] + 1, 16, 4, label="UKRYTE", hidden=hid[0])
+    hf = Fat(img, hid[0], hid[1] - hid[0] + 1, 16, 1, label="UKRYTE", hidden=hid[0])
     d = b"notatki z poprzedniego partycjonowania\r\n" * 30
     hf.add(["notatki.txt"], d, t=base); tr.add(path="hidden/notatki.txt", size=len(d), md5=md5(d))
     hf.flush()
@@ -597,7 +586,7 @@ def s10(out, T, rng, ff):
     old = fsimg.SECTOR
     fsimg.SECTOR = 4096
     try:
-        size = 256 * MiB
+        size = 64 * MiB
         img = fsimg.Image(os.path.join(out, "stick-4kn.img"), size)
         fsimg.write_mbr(img, [(0x0C, 256, size // 4096 - 256)])
         fs = fsimg.Fat(img, 256, size // 4096 - 256, 16, 1, label="USB4K")
@@ -608,10 +597,10 @@ def s10(out, T, rng, ff):
     finally:
         fsimg.SECTOR = old
     # 2) FAT32 with a stale FSInfo free count (Windows shows the wrong free space)
-    size = 512 * MiB
+    size = 40 * MiB
     img = Img(os.path.join(out, "card-fsinfo-stale.img"), size)
     write_mbr(img, [(0x0C, 8192, size // SECTOR - 8192)])
-    fs = Fat(img, 8192, size // SECTOR - 8192, 32, 8, label="CARD")
+    fs = Fat(img, 8192, size // SECTOR - 8192, 32, 1, label="CARD")
     for i in range(10):
         d = jpeg(rng, base, 1024, 683)
         fs.add([f"IMG_{i:04d}.JPG"], d, t=base, lfn=False); tr.add(path=f"card-fsinfo-stale/IMG_{i:04d}.JPG", size=len(d), md5=md5(d))
@@ -636,10 +625,10 @@ def s10(out, T, rng, ff):
 # ------------------------------------------------------------------ s9 scale (session time)
 def s9_scale(out, T, rng, ff):
     os.makedirs(out, exist_ok=True)
-    size = 2 * GiB
+    size = 240 * MiB
     img = Img(os.path.join(out, "big-dense.img"), size)
     write_mbr(img, [(0x0C, 8192, size // SECTOR - 8192)])
-    fs = Fat(img, 8192, size // SECTOR - 8192, 32, 8, label="BIGCARD")
+    fs = Fat(img, 8192, size // SECTOR - 8192, 32, 2, label="BIGCARD")
     tr = Truth(os.path.join(T, "s9-big-dense.json"))
     fs.add(["DCIM"], is_dir=True, lfn=False)
     k = 0
@@ -648,12 +637,12 @@ def s9_scale(out, T, rng, ff):
         fn = f"{100 + folder}CAMER"
         fs.add(["DCIM", fn], is_dir=True, lfn=False)
         key = ("DCIM", fn)
-        fs.dirs[key]["clusters"] += fs.alloc(10)
+        fs.dirs[key]["clusters"] += fs.alloc(10 * 4096 // fs.csize())
         ch = fs.dirs[key]["clusters"]
         for x, y in zip(ch, ch[1:]):
             fs.fat[x] = y
         fs.fat[ch[-1]] = fs.eoc
-        for i in range(1000):
+        for i in range(120):
             k += 1
             d = bytearray(pool[k % 40]); d[-3] = k & 0xFF  # unique files, still valid JPEG (byte before EOI)
             fs.add(["DCIM", fn, f"IMG_{k:04d}.JPG"], bytes(d), lfn=False)
@@ -663,10 +652,11 @@ def s9_scale(out, T, rng, ff):
 
 
 # ================================================================== 2026-12-07 enrichment
-# Everything below only ADDS files: new images (…-v2.img, stick-attrs.img, mbr-extended.img, unreadable.img,
-# stick-damaged-unknown.map) and new truth files (*-extra.json, *-v2.json, s2-stick-attrs.json, s8-mbr-extended.json).
-# The original images and truth files stay byte-identical. Truth comes from the generator's own placement (by
-# construction) and is cross-checked against gen/readback.py, an independent on-disk reader.
+# Content added in the 2026-12-07 enrichment (laptop folders on the wedding card, the exFAT extras, cross-links and
+# lost chains on the mismatch stick, stick-attrs.img, mbr-extended.img, unreadable.img, the '?' mapfile) and the
+# *-extra.json truth. Since the 2026-12-11 clean-up each card exists once (the former -v2 images under the plain
+# names). Truth comes from the generator's own placement (by construction) and is cross-checked against
+# gen/readback.py, an independent on-disk reader.
 from fnmatch import fnmatchcase  # noqa: E402
 
 import readback  # noqa: E402
@@ -701,7 +691,7 @@ def invoice_text(rng, month, k, target):
     return body[:target]
 
 
-def wedding_v2_content(fs, tr):
+def wedding_backup_content(fs, tr):
     """Adds 26 folders (-> 30 in total), ~200 files and 10 photos split into 2-4 non-adjacent cluster runs whose
     gaps are filled by other live files. Own RNG (seed 7101)."""
     r = np.random.default_rng(7101)
@@ -840,10 +830,6 @@ def wedding_crosscheck(path, part, lay):
     assert chk["cross_linked"] == [] and chk["lost_chains"] == [] and len(chk["loops"]) == 1, chk
 
 
-def s1v2(out, T, rng, ff):
-    s1(out, T, rng, ff, variant="v2")
-
-
 # ------------------------------------------------------------------ s2 extras
 def s2x(out, T, rng, ff):
     """s2 stretch: a small stick with read-only / hidden / system attributes; dry-run totals of stick-polish."""
@@ -884,7 +870,7 @@ def s2x(out, T, rng, ff):
         "manifest_note": "raport.txt and Raport.txt collide on a case-insensitive OUTDIR: the manifest must list "
                          "the final (suffixed) name of the second one; both MD5s are in s2-stick-polish.json",
         "subtree_extract_note": "get --path on the wedding card: per-folder recursive counts/bytes are in "
-                                "s1-sd-wedding-extra.json 'folders' (MD5s per file in s1-sd-wedding.json)"})
+                                "s1-sd-wedding.json 'folders' (MD5s per file in its 'files')"})
 
 
 # ------------------------------------------------------------------ s3 extras
@@ -918,7 +904,7 @@ def s3_extra(T, fs, files, victims_partial, victims_full):
 
 
 # ------------------------------------------------------------------ s4 extras
-def exfat_v2_content(fs, tr, ff):
+def exfat_extra_content(fs, tr, ff):
     r = np.random.default_rng(7104)
     cs = fs.cs
     fs.volume_flags = 0x0002  # VolumeDirty: card pulled out while the camera was writing
@@ -984,10 +970,6 @@ def exfat_crosscheck(path, part, lay):
     got = {p: (readback.runs_of(ch), e) for p, e, ch in x.walk() if not e["attr"] & 0x10}
     for p, v in lay["file_runs"].items():
         assert got[p][0] == v["runs"] and got[p][1]["set_checksum_ok"], p
-
-
-def s4v2(out, T, rng, ff):
-    s4(out, T, rng, ff, variant="v2")
 
 
 # ------------------------------------------------------------------ s5 extras
@@ -1058,12 +1040,12 @@ def s5_damaged_extra(out, T, fs, chains, rows, bad, size):
 
 
 def s5x(out, T, rng, ff):
-    """stick-fat-mismatch-v2.img: copy of stick-fat-mismatch.img plus 2 cross-linked file pairs and 3 lost chains
+    """stick-fat-mismatch.img: the s5 base stick (scratch file) plus 2 cross-linked file pairs and 3 lost chains
     (2 orphaned file tails + 1 lost directory cluster pair), planted in both FAT copies; the 12 FAT1/FAT2
     disagreements of the original stay as they are. Plus unreadable.img for the check exit-code stretch."""
     r = np.random.default_rng(7105)
-    src = os.path.join(out, "stick-fat-mismatch.img")
-    dstp = os.path.join(out, "stick-fat-mismatch-v2.img")
+    src = os.path.join(out, ".stick-fat-mismatch-base.img")
+    dstp = os.path.join(out, "stick-fat-mismatch.img")
     size = os.path.getsize(src)
     dst = Img(dstp, size)
     with open(src, "rb") as f:
@@ -1121,6 +1103,7 @@ def s5x(out, T, rng, ff):
     for sec in (1, 7):
         dst.seek(part * SECTOR + sec * SECTOR + 488); dst.write(struct.pack("<I", free))
     dst.close()
+    os.remove(src)
     chk = readback.FatVol(dstp, part, fat_copy=1).check()
     assert sorted(x["start"] for x in chk["lost_chains"]) == sorted(x["start"] for x in planted_lost), chk
     assert {(x["start"], x["clusters"]) for x in chk["lost_chains"]} == {(x["start"], x["clusters"]) for x in planted_lost}
@@ -1133,14 +1116,14 @@ def s5x(out, T, rng, ff):
     write_mbr(u, [(0x0C, 2048, usz // SECTOR - 2048)])
     u.write(2048 * SECTOR, bytes(r.integers(0, 256, 64 * 1024, dtype=np.uint8)))
     u.close()
-    save_json(T, "s5-stick-fat-mismatch-v2.json", {
-        "image": "s5/stick-fat-mismatch-v2.img", "based_on": "s5/stick-fat-mismatch.img (same files, same 12 "
-        "FAT1/FAT2 disagreements, see s5-stick-fat-mismatch.json)",
+    save_json(T, "s5-stick-fat-mismatch-extra.json", {
+        "image": "s5/stick-fat-mismatch.img", "based_on": "the files and the 12 FAT1/FAT2 disagreements in "
+        "s5-stick-fat-mismatch.json",
         "fat_used_for_truth": "FAT2 (FAT1 additionally differs in the 12 listed entries)",
         "cross_linked_pairs": sorted(planted_cross, key=lambda x: x["files"]),
         "lost_chains": sorted(planted_lost, key=lambda x: x["start"]),
         "fsinfo_free": free,
-        "check_exit_codes": {"s1/stick-nombr.img": 0, "s1/sd-wedding.img": 1, "s5/stick-fat-mismatch-v2.img": 1,
+        "check_exit_codes": {"s1/stick-nombr.img": 0, "s1/sd-wedding.img": 1, "s5/stick-fat-mismatch.img": 1,
                              "s5/unreadable.img": 2},
         "check_notes": {"s1/sd-wedding.img": "no cross-links, no lost chains; only the planted loop in "
                                              "DCIM/101KAMER/IMG_9999.JPG",
@@ -1311,14 +1294,14 @@ def s8x(out, T, rng, ff):
     aligned, the planted warning)."""
     r = np.random.default_rng(7108)
     os.makedirs(out, exist_ok=True)
-    size = 100 * MiB
+    size = 32 * MiB
     img = Img(os.path.join(out, "mbr-extended.img"), size)
     total = size // SECTOR
-    p1 = (2048, 65536)
+    p1 = (2048, 16384)
     ext0 = p1[0] + p1[1]
-    ebr1, l1 = ext0, (ext0 + 2048, 65536)
+    ebr1, l1 = ext0, (ext0 + 2048, 16384)
     ebr2 = l1[0] + l1[1]
-    l2 = (ebr2 + 63, 61440)
+    l2 = (ebr2 + 63, 14336)
     ext_len = total - ext0
     write_mbr(img, [(0x06, p1[0], p1[1]), (0x0F, ext0, ext_len)])
 
@@ -1338,7 +1321,7 @@ def s8x(out, T, rng, ff):
             (p1, "SYSTEM", [("BOOT.INI", b"[boot loader]\r\ntimeout=30\r\n")]),
             (l1, "DANE", [("zdjecie.jpg", None), ("lista.txt", "lista zakupów\r\n".encode("cp1250") * 20)]),
             (l2, "ARCHIWUM", [("archiwum.txt", b"stare dane\r\n" * 200)])]):
-        fs = Fat(img, start, n, 16, 4, label=label, hidden=start)
+        fs = Fat(img, start, n, 16, 1, label=label, hidden=start)
         for nm, data in files:
             data = data if data is not None else jpeg(r, t, 640, 427)
             fs.add([nm], data, t=t, lfn=nm != nm.upper())
@@ -1368,7 +1351,7 @@ def s9_extra(T, rows):
         per[f]["files"] += 1; per[f]["bytes"] += r_["size"]
     save_json(T, "s9-big-dense-extra.json", {"folder_order": order, "folders": per,
                                              "total": {"files": len(rows), "bytes": sum(r_["size"] for r_ in rows)},
-                                             "sha256": "checker runs sha256sum on big-dense.img (made at session time)"})
+                                             "sha256": "see truth/checks.json s9.big_dense_sha256"})
 
 
 def main():
@@ -1377,13 +1360,12 @@ def main():
     ap.add_argument("--truth", required=True)
     ap.add_argument("--ffmpeg", required=True)
     ap.add_argument("--seed", type=int, default=5)
-    ap.add_argument("--only", default="s1,s2,s3,s4,s5,s6,s7,s8,s10,s1v2,s2x,s4v2,s5x,s8x")
+    ap.add_argument("--only", default="s1,s2,s3,s4,s5,s6,s7,s8,s10,s2x,s5x,s8x")
     ap.add_argument("--scale", action="store_true")
     a = ap.parse_args()
     steps = {"s1": s1, "s2": s2, "s3": s3, "s4": s4, "s5": s5, "s6": s6, "s7": s7, "s8": s8, "s10": s10}
-    # 2026-12-07 enrichment: new files only. s1v2/s4v2 replay the original session seed (identical bytes for the
-    # original content) and draw all new content from their own seeds 7101/7104; s2x/s5x/s8x use 7102/7105/7108.
-    steps.update({"s1v2": s1v2, "s2x": s2x, "s4v2": s4v2, "s5x": s5x, "s8x": s8x})
+    # s2x/s5x/s8x draw their content from their own seeds 7102/7105/7108; s5x must run after s5.
+    steps.update({"s2x": s2x, "s5x": s5x, "s8x": s8x})
     if a.scale:
         s9_scale(os.path.join(a.out, "s9"), a.truth, np.random.default_rng(a.seed + 9), a.ffmpeg)
         return
