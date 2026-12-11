@@ -1,0 +1,40 @@
+# s2 -- Phase durations (add). Truth: truth/truth.json (s2). Raw host clocks (offsets arrive in s4): the specs use
+# numbers that do not depend on clock skew (counts, attempt durations) or a job whose hosts are within 1 ms.
+session: 2
+specs:
+- id: s2.job_count
+  severity: unmissable
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: numeric, truth: truth/truth.json, key: s2.jobs, tol: 0, match: any}
+  how_they_know: RabbitMQ's publish counter says 552 confirm messages in those ten minutes; health checks, order
+    look-ups and the e-mail hand-offs are not jobs
+- id: s2.working_sum
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: numeric, truth: truth/truth.json, key: s2.working_sum_s, rel_tol: 0.001, match: any}
+  how_they_know: the workers' own busy-time metric for the window is about 219 s
+- id: s2.sample_job
+  action: {name: phases, args: {files: ['{in:w}'], trace_id: a1e8a15c1515582f97639f9c87b0857b}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s2.sample_job.retry, tol: 0.002, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s2.sample_job.working, tol: 0.002, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s2.sample_job.total, tol: 0.002, match: any}
+  how_they_know: she worked this job out by hand from its trace (waited 4 ms, worked 0.66 s over two attempts,
+    5.0 s between them, 5.67 s in all) and the tool disagrees or the parts don't add up
+  notes: trace id = truth s2.sample_job.trace_id (all its hosts are within 1 ms of true time)
+- id: s2.sums_add_up
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: numeric, truth: truth/truth.json, key: s2.raw_total_sum_s, rel_tol: 0.001, match: any}
+  how_they_know: she adds the queued, working and retry sums on a calculator and they don't make the total
+- id: s2.jobs_with_retry
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: numeric, truth: truth/truth.json, key: s2.jobs_with_retry, tol: 0, match: any}
+  how_they_know: the retry queues' publish counters say 54 messages went round at least once
+- id: s2.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

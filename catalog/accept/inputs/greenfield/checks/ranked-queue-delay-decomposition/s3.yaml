@@ -1,0 +1,47 @@
+# s3 -- Retries and the cap (add). Truth: truth/truth.json (s3). Raw clocks; skew-free numbers only.
+session: 3
+rules:
+  R_attempt_hist: 'Turn 4 (add): how many jobs needed 1, 2, 3 and 4 attempts.'
+specs:
+- id: s3.dead_lettered
+  severity: unmissable
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: regex, value: '(?i)(dead|dlq|reject|cap|cancel)[^\n]*\b2\b|\b2\b[^\n]*(dead|dlq|reject|cap|cancel)'}
+  how_they_know: confirmations.dlq got exactly two messages between 09:00 and 09:10
+  notes: 2 = truth s3.dead_lettered
+- id: s3.fourth_attempt_is_not_capped
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.confirmed, tol: 0, match: any}
+  how_they_know: 21 jobs went through on their 4th try during the 09:04 PSP blip; they were confirmed, not
+    cancelled, so 550 confirmations went out
+- id: s3.cancelled_sum
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.cancelled_sum_s, tol: 0.01, match: any}
+  how_they_know: the two dead-lettered jobs spent 6.76 s working for nothing; the tool shows something else
+- id: s3.working_without_cancelled
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.working_sum_s, rel_tol: 0.001, match: any}
+  how_they_know: working time still includes the wasted work of the jobs that ended in the DLQ
+- id: s3.dlq_job
+  action: {name: phases, args: {files: ['{in:w}'], trace_id: 5dbf63e94bcb60f406125abc39eb14b4}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.dead_lettered_job.cancelled, tol: 0.002, match: any}
+  how_they_know: this order's four failed attempts add up to 3.66 s of cancelled work in its trace
+  notes: trace id = truth s3.dead_lettered_job.trace_id
+- id: s3.attempt_hist
+  rule_id: R_attempt_hist
+  action: {name: phases, args: {files: ['{in:w}']}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s3.attempts_hist.1, tol: 0, match: any}
+  - {compare: regex, value: '\b23\b'}
+  how_they_know: 498 jobs went through first time and 23 needed all four attempts; the counts are not there or wrong
+  notes: 23 = truth s3.attempts_hist.4
+- id: s3.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

@@ -1,151 +1,93 @@
 {
   "version": 1,
   "id": "ranked-queue-delay-decomposition",
+  "title": "qsplit: queue delay decomposition from trace exports",
   "collection": "shortlist",
-  "title": "Queue delay decomposition",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is service operations engineer. I need to compare two request slowdowns, break each into queueing, work, and retries, then export the selected incident trace.",
-  "persona": "Service operations engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am an SRE at a ticketing company. Order confirmations go through a RabbitMQ worker pool, and twice this month the p99 confirmation time doubled while the post-mortems argued about queueing versus retries. Every service is traced with OpenTelemetry and the collector writes OTLP/JSON files. I am writing an offline Go tool that rebuilds each job from those exports, fixes the hosts' clock offsets, splits the time into queued, working, retry-backoff and cancelled with unknowns kept honest, compares windows, lists the p99 tail and packages a redacted case anyone can rerun.",
+  "persona": "Service operations engineer (SRE) at a ticketing company who builds her own Go tool to split confirmation-job latency from OpenTelemetry trace exports",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "GOPROXY=off go build ./...",
+    "test": "GOPROXY=off go test ./...",
+    "starter": "Start with a Go module and a main package for the qsplit command that prints its usage and a local smoke check.",
+    "dependencies": {
+      "9": [
+        "github.com/klauspost/compress"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read request events",
+      "theme": "Read spans",
       "kind": "support",
-      "intent": "Read request events. Exercise the workflow with this concrete starting case: Five events across a queued request.",
-      "fixtures": "Five events across a queued request.",
-      "check": "Request lifecycle is complete."
+      "intent": "Print one confirmation job's lifecycle in time order from the collector's OTLP/JSON lines: enqueue, each attempt with host and settle result, queue wait and total.",
+      "fixtures": "confirm-p99/one_job.jsonl",
+      "check": "Steps in time order though the lines are not; enqueue 08:21:07.405 UTC, wrk-02 nack then wrk-06 ack; queue wait 0.178 s and total 6.227 s without the e-mail hand-off spans."
     },
     {
-      "theme": "Calculate phase durations",
+      "theme": "Phase durations",
       "kind": "add",
-      "intent": "Calculate phase durations. Exercise the workflow with this concrete starting case: Wait, work and retry with checked times.",
-      "fixtures": "Wait, work and retry with checked times.",
-      "check": "Durations sum to total elapsed time.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read request events.",
-          "check": "Earlier sample: Five events across a queued request. Expected: Request lifecycle is complete."
-        }
-      ]
+      "intent": "Split every job of the 09:00 window into queued, working and retry time that add up to the total, with counts, sums and means.",
+      "fixtures": "confirm-p99/window_0900.jsonl",
+      "check": "552 jobs (health checks and e-mail spans are not jobs), 54 with a retry, working 218.63 s, a sample job to 2 ms, phase sums equal the total."
     },
     {
-      "theme": "Track failed attempts",
+      "theme": "Retries and the cap",
       "kind": "add",
-      "intent": "Track failed attempts. Exercise the workflow with this concrete starting case: One retry and capped request.",
-      "fixtures": "One retry and capped request.",
-      "check": "Canceled work is classified separately.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Calculate phase durations.",
-          "check": "Earlier sample: Wait, work and retry with checked times. Expected: Durations sum to total elapsed time."
-        }
-      ]
+      "intent": "At most four attempts; gaps between attempts are retry; the work of jobs rejected into the dead-letter queue is cancelled.",
+      "fixtures": "confirm-p99/window_0900.jsonl; confirm-p99/rabbitmq/definitions-checkout.json",
+      "check": "Two dead-lettered jobs, 21 jobs confirmed on their fourth attempt not counted as capped, cancelled 6.76 s, attempts histogram 498/21/10/23."
     },
     {
-      "theme": "Align machine clocks",
+      "theme": "Clock skew",
       "kind": "add",
-      "intent": "Align machine clocks. Exercise the workflow with this concrete starting case: Two spans with specified clock offsets.",
-      "fixtures": "Two spans with specified clock offsets.",
-      "check": "Queue delay stays nonnegative after alignment.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track failed attempts.",
-          "check": "Earlier sample: One retry and capped request. Expected: Canceled work is classified separately."
-        }
-      ]
+      "intent": "Subtract each host's measured chrony offset so that no queue time goes negative, warning about hosts without an offset.",
+      "fixtures": "confirm-p99/clock_offsets.toml; confirm-p99/window_0900.jsonl",
+      "check": "Queued sum moves from -62.85 s to 1.53 s, 59 negative jobs to none, total 2020.9 s, a wrk-07 job 0.339 s, wrk-08 named as missing."
     },
     {
-      "theme": "Handle missing spans",
+      "theme": "Missing spans",
       "kind": "support",
-      "intent": "Handle missing spans. Exercise the workflow with this concrete starting case: Incomplete request with absent completion.",
-      "fixtures": "Incomplete request with absent completion.",
-      "check": "Unknown duration remains unknown.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Align machine clocks.",
-          "check": "Earlier sample: Two spans with specified clock offsets. Expected: Queue delay stays nonnegative after alignment."
-        }
-      ]
+      "intent": "Jobs whose last attempt has no ack or reject stay unknown: null in JSON, counted, and left out of sums and means.",
+      "fixtures": "confirm-p99/crash_wrk05_1404.jsonl",
+      "check": "14 of 580 jobs unknown, mean total 12.22 s not 11.92 s, no epoch garbage, redelivered jobs show 195.8 s as lost instead of queued."
     },
     {
-      "theme": "Compare two time windows",
+      "theme": "Compare windows",
       "kind": "add",
-      "intent": "Compare two time windows. Exercise the workflow with this concrete starting case: A slowdown isolated to retries.",
-      "fixtures": "A slowdown isolated to retries.",
-      "check": "Decomposition identifies the growing phase.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle missing spans.",
-          "check": "Earlier sample: Incomplete request with absent completion. Expected: Unknown duration remains unknown."
-        }
-      ]
+      "intent": "Compare 09:00 and 14:00 per job and phase and say which phase grew, checking her belief that it was retries.",
+      "fixtures": "confirm-p99/window_0900.jsonl; confirm-p99/window_1400.jsonl",
+      "check": "Mean total 3.66 s to 10.97 s; once only the retry-queue TTL counts as backoff, queued grew most (+2.94 s per job) rather than retry."
     },
     {
-      "theme": "Filter heavy percentiles",
+      "theme": "Tail filter",
       "kind": "add",
-      "intent": "Filter heavy percentiles. Exercise the workflow with this concrete starting case: Tail requests distributed across workers.",
-      "fixtures": "Tail requests distributed across workers.",
-      "check": "Displayed candidates match computed percentile.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare two time windows.",
-          "check": "Earlier sample: A slowdown isolated to retries. Expected: Decomposition identifies the growing phase."
-        }
-      ]
+      "intent": "List the jobs above the nearest-rank p99 of total time, grouped by the worker of their last attempt.",
+      "fixtures": "confirm-p99/window_1400.jsonl",
+      "check": "Over 1505 known jobs the p99 is 93.809 s with 15 jobs above (an interpolated p99 gives 16), five on wrk-02; per-worker p99 on request."
     },
     {
-      "theme": "Attach an incident case",
+      "theme": "Incident case",
       "kind": "add",
-      "intent": "Attach an incident case. Exercise the workflow with this concrete starting case: An example with approved redacted events.",
-      "fixtures": "An example with approved redacted events.",
-      "check": "Case retains time and phase details.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Filter heavy percentiles.",
-          "check": "Earlier sample: Tail requests distributed across workers. Expected: Displayed candidates match computed percentile."
-        }
-      ]
+      "intent": "Package the p99 tail jobs as a redacted case for the post-mortem that reruns to the same phase numbers on its own.",
+      "fixtures": "confirm-p99/window_1400.jsonl",
+      "check": "The case alone gives 15 jobs and 1495.73 s; no customer e-mails or customer numbers, also not inside error messages; trace ids kept."
     },
     {
-      "theme": "Aggregate large event exports",
-      "kind": "add",
-      "intent": "Aggregate large event exports. Exercise the workflow with this concrete starting case: Seeded data with late-arriving records.",
-      "fixtures": "Seeded data with late-arriving records.",
-      "check": "Repeated ingestion gives consistent totals.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Attach an incident case.",
-          "check": "Earlier sample: An example with approved redacted events. Expected: Case retains time and phase details."
-        }
-      ]
+      "theme": "Big exports",
+      "kind": "optimise",
+      "intent": "Ingest a whole day of 44 rotated zstd-compressed exports quickly with the same totals in any file order.",
+      "fixtures": "confirm-p99/day-2026-11-18/",
+      "check": "64313 jobs, 14 unknown and 59504 s in name, reverse and shuffled order; under 90 s and 1.5 GB; duplicated batches counted once."
     },
     {
-      "theme": "Reproduce a breakdown",
-      "kind": "add",
-      "intent": "Reproduce a breakdown. Exercise the workflow with this concrete starting case: Saved input and filter rules.",
-      "fixtures": "Saved input and filter rules.",
-      "check": "Independent run reproduces phase counts.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Aggregate large event exports.",
-          "check": "Earlier sample: Seeded data with late-arriving records. Expected: Repeated ingestion gives consistent totals."
-        }
-      ]
+      "theme": "Reproducible breakdown",
+      "kind": "refactor",
+      "intent": "Save the inputs with checksums, offsets and filters as a recipe that reruns to the same numbers, and write the runbook section.",
+      "fixtures": "confirm-p99/window_1400.jsonl; confirm-p99/clock_offsets.toml",
+      "check": "Rerunning the recipe gives p99 93.809 s and 15 jobs, byte-identical twice; a changed input is refused; the runbook explains offsets, recipes and p99."
     }
   ]
 }
