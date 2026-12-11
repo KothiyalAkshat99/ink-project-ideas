@@ -1,0 +1,130 @@
+# ringfarm s4 -- Water routing (add). Truth: truth/ringfarm.json (values written into the specs).
+session: 4
+rules:
+  R_totals: 'Turn 3: supply, delivered and unmet totals so supply and demand reconcile.'
+  R_bottleneck: 'Turn 4: name the pipes that are full (the bottleneck).'
+specs:
+- id: s4.basil
+  severity: unmissable
+  action:
+    name: flow
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+    compare: regex
+    value: (?im)^\W*(?:socket\s*|s)?2\b[^\n]*?(?<![\d.])2\.50?(?![\d])[^\n]*?(?<![\d.])0\.50?(?![\d])
+  how_they_know: J3 only gets 6 L/h; potato (priority 2) takes 5.5 so basil in socket 2 gets 0.5 L/h
+- id: s4.potato
+  severity: unmissable
+  action:
+    name: flow
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+    compare: regex
+    value: (?im)^\W*(?:socket\s*|s)?4\b[^\n]*?(?<![\d.])5\.50?(?![\d])[^\n]*?(?<![\d.])5\.50?(?![\d])
+  how_they_know: potato in socket 4 is served before basil and gets 5.5 L/h
+- id: s4.tomatoes
+  action:
+    name: flow
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+  - compare: regex
+    value: (?im)^\W*(?:socket\s*|s)?1\b[^\n]*?(?<![\d.])7\.50?(?![\d])[^\n]*?(?<![\d.])7\.50?(?![\d])
+  - compare: regex
+    value: (?im)^\W*(?:socket\s*|s)?5\b[^\n]*?(?<![\d.])7\.50?(?![\d])[^\n]*?(?<![\d.])7\.50?(?![\d])
+  how_they_know: the tomatoes (priority 1) do not get their full 7.5 L/h
+- id: s4.lettuce
+  action:
+    name: flow
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+    compare: regex
+    value: (?im)^\W*(?:socket\s*|s)?0\b[^\n]*?(?<![\d.])4(?:\.0+)?(?![\d])[^\n]*?(?<![\d.])4(?:\.0+)?(?![\d])
+  how_they_know: lettuce in socket 0 should get its 4.0 L/h
+- id: s4.totals
+  rule_id: R_totals
+  action:
+    name: flow
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+  - compare: regex
+    value: (?i)supply[^\n]*?(?<![\d.])34(?:\.0+)?\b
+  - compare: regex
+    value: (?i)deliver[^\n]*?(?<![\d.])25(?:\.0+)?\b
+  - compare: regex
+    value: (?i)unmet[^\n]*?(?<![\d.])2(?:\.0+)?\b
+  how_they_know: supply 34, delivered 25 and unmet 2.0 L/h do not reconcile in the output
+- id: s4.bottleneck
+  rule_id: R_bottleneck
+  action:
+    name: flow
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+  - compare: contains
+    value: p3
+  - compare: contains
+    value: p4
+  how_they_know: the two pipes into J3 (p3, p4) run full and are not named
+- id: s4.light_kept
+  action:
+    name: light
+    args:
+      level: '{in:level}'
+      orbit: '{in:orbit}'
+  inputs:
+    level: samples/levels/l03.ron
+    orbit: samples/orbits/orbit_leo.ron
+  expected:
+    compare: regex
+    value: (?im)^\W*(?:socket\s*|s)?2\b[^\n]*?(?<![\d.])12(?:\.0+)?(?![\d])
+  how_they_know: light hours changed
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails
+  timeout: 1800

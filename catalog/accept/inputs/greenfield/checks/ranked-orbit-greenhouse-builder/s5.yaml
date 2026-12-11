@@ -1,0 +1,138 @@
+# ringfarm s5 -- Editor window (add). Truth: truth/ringfarm.json (values written into the specs).
+session: 5
+rules:
+  R_screenshot_hues: 'Turn 3: crops drawn in their own colours in the ring picture.'
+  R_hatch_drag: 'Turn 4: dragging onto the hatch is refused and leaves the layout unchanged.'
+specs:
+- id: s5.state_layout
+  severity: unmissable
+  action:
+    name: editor_script
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+      script:
+      - drag soy 2
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+    compare: regex
+    value: \{(?=[^{}]*"socket"\s*:\s*2\b)(?=[^{}]*"crop"\s*:\s*"soy")[^{}]*\}
+  how_they_know: after dragging soy onto socket 2 the editor state does not hold soy there
+- id: s5.numbers_update
+  severity: unmissable
+  action:
+    name: editor_script
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+      script:
+      - drag soy 2
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+    compare: regex
+    value: '"water_demand_lph"\s*:\s*31(?:\.0+)?(?![\d.])'
+  how_they_know: the water demand shown after the drag is not 31.0 L/h (numbers did not update)
+- id: s5.potato_starved
+  action:
+    name: editor_script
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+      script:
+      - drag soy 2
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+    compare: regex
+    value: \{(?=[^{}]*"socket"\s*:\s*4\b)(?=[^{}]*"delivered_lph"\s*:\s*0(?:\.0+)?(?![\d.]))[^{}]*\}
+  how_they_know: soy (priority 1) now takes J3's water and potato should show 0 L/h delivered
+- id: s5.picture
+  action:
+    name: render
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+      pngstat: '{in:pngstat}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+    pngstat: check_inputs/pngstat.py
+  expected:
+  - compare: regex
+    value: (?m)^overlay yes
+  - compare: regex
+    value: (?m)^size (\d{3,4})x(\d{3,4})
+  how_they_know: no ring picture rendered headless
+- id: s5.hues
+  rule_id: R_screenshot_hues
+  action:
+    name: render
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+      pngstat: '{in:pngstat}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+    pngstat: check_inputs/pngstat.py
+  expected:
+    compare: regex
+    value: (?m)^hues ([3-9]|1[0-2])$
+  how_they_know: fewer than three crop colours in the picture
+- id: s5.hatch_drag
+  rule_id: R_hatch_drag
+  action:
+    name: editor_script
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+      script:
+      - drag basil 3
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+    compare: regex
+    value: (?s)\A(?!.*\{(?=[^{}]*"socket"\s*:\s*3\b)(?=[^{}]*"crop"\s*:\s*"basil")[^{}]*\}).*\Z
+  how_they_know: basil ended up on the hatch (socket 3)
+- id: s5.flow_kept
+  action:
+    name: flow
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      layout: '{in:layout}'
+  inputs:
+    level: samples/levels/l03.ron
+    crops: samples/balance/crops.ron
+    layout: samples/layouts/l03_kasia.ron
+  expected:
+    compare: regex
+    value: (?im)^\W*(?:socket\s*|s)?2\b[^\n]*?(?<![\d.])2\.50?(?![\d])[^\n]*?(?<![\d.])0\.50?(?![\d])
+  how_they_know: water routing changed
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails
+  timeout: 1800
