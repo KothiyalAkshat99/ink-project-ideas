@@ -1,0 +1,167 @@
+# restricta s1 -- Read awards and the ledger (add). Truth: truth/restricta.json (values written into the specs).
+session: 1
+rules:
+  R_gl_totals: 'Turn 3: totals per GL account for the quarter.'
+  R_excel_tie: 'Turn 4: import the old Excel allocation export and show where it does not tie to the opening balances.'
+specs:
+- id: s1.mal_per
+  severity: unmissable
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - balances
+      pick: KF-MAL-2025-014,PER,remaining
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: numeric
+    value: 121579.45
+    tol: 0.001
+    match: only
+  how_they_know: 'MAL personnel: 240,000.00 budget less 118,420.55 spent to 30 June = 121579.45 remaining'
+- id: s1.tb_veh
+  severity: unmissable
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - balances
+      pick: HT-TB-2024-007,VEH,remaining
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: numeric
+    value: 11180.0
+    tol: 0.001
+    match: only
+  how_they_know: TB transport has 11180.00 left
+- id: s1.mal_idc
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - balances
+      pick: KF-MAL-2025-014,IDC,remaining
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: numeric
+    value: 22844.91
+    tol: 0.001
+    match: only
+  how_they_know: MAL indirect line has 22844.91 left
+- id: s1.terms
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - awards
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+  - compare: regex
+    value: (?s)KF-MAL-2025-014.*2025-07-01.*2027-06-30
+  - compare: regex
+    value: (?s)HT-TB-2024-007.*2026-08-31
+  - compare: regex
+    value: (?i)occupancy
+  how_they_know: the award periods (MAL to 30 Jun 2027, TB to 31 Aug 2026) or the categories are not shown
+- id: s1.gl_rows
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - gl
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: regex
+    value: (?<![\d.,])99(?![\d.,])
+  how_they_know: the Q3 export has 99 rows
+- id: s1.gl_totals
+  rule_id: R_gl_totals
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      steps:
+      - gl
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+  expected:
+    compare: regex
+    value: (?im)^(?=[^\n]*6400)[^\n]*(?<![\d.,])(9,?450\.00)(?![\d])
+  how_they_know: rent (6400) totals 9,450.00 for the quarter and the per-account totals do not show it
+- id: s1.excel
+  rule_id: R_excel_tie
+  action:
+    name: ledger
+    args:
+      awards: '{in:awards}'
+      gl: '{in:gl}'
+      opening: '{in:opening}'
+      csvpick: '{in:csvpick}'
+      excel: '{in:excel}'
+      steps:
+      - import-excel
+  inputs:
+    awards: samples/awards
+    gl: samples/gl
+    opening: samples/ledger/opening_2026-06-30.csv
+    csvpick: check_inputs/csvpick.py
+    excel: samples/excel/FY2026_allocations_export.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=[^\n]*TRV)[^\n]*(?<![\d.,])2,?972\.60(?![\d])
+  how_they_know: the Excel export double-counts one MAL travel row (2,972.60) and the tie-out does not show it
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails
+  timeout: 1200
