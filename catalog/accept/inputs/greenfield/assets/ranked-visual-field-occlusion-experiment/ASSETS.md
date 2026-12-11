@@ -15,8 +15,8 @@ deliberate exact-half case (alarms `lblAlarmTitle` under right hemianopia, an in
 
 | File(s) | Purpose (sessions / checks) | Source | Licence | Size | How made |
 |---|---|---|---|---|---|
-| `hmi/ui/treatment.ui`, `confirm.ui`, `alarms.ui`, `settings.ui` | s1– device screens | generated | own work | 40 KB | make_all.py |
-| `hmi/ui/treatment_banner_left.ui` | s4 variant with the alarm banner top-left | generated | own work | 8 KB | make_all.py |
+| `hmi/ui/treatment.ui`, `confirm.ui`, `alarms.ui`, `settings.ui` | s1– device screens | generated | own work | 17 KB | make_all.py |
+| `hmi/ui/treatment_banner_left.ui` | s4 variant with the alarm banner top-left | generated | own work | 5 KB | make_all.py |
 | `hmi/essential.json`, `hmi/masks.json`, `hmi/notes/method.md`, `hmi/notes/usability_request.txt` | s1– essential widgets, masks, geometry rules, request | written | own work | 6 KB | make_all.py |
 | `hmi/tasks.json` | s5 tasks (screen + widget steps) | written | own work | 2 KB | make_all.py |
 | `hmi/conditions.csv` | s7 bedside 50 cm, wall 80 cm, 125% build on 12.1-inch 1280x800 | written | own work | <1 KB | make_all.py |

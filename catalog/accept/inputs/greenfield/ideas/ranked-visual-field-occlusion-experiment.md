@@ -62,9 +62,9 @@ settings), `ui/regression/scr_01.ui`–`scr_60.ui`, `essential.json`, `tasks.jso
 
 | Material | Source / licence | Size | Sessions |
 |---|---|---|---|
-| `ui/treatment.ui`, `confirm.ui`, `alarms.ui`, `settings.ui` | own work (generated, fictional device) | 40 KB | s1– |
+| `ui/treatment.ui`, `confirm.ui`, `alarms.ui`, `settings.ui` | own work (generated, fictional device) | 17 KB | s1– |
 | `essential.json`, `masks.json`, `notes/method.md`, `notes/usability_request.txt` | own work | 6 KB | s1– |
-| `ui/treatment_banner_left.ui` | own work | 8 KB | s4 |
+| `ui/treatment_banner_left.ui` | own work | 5 KB | s4 |
 | `tasks.json` | own work | 2 KB | s5 |
 | `conditions.csv` | own work | <1 KB | s7 |
 | `ui/regression/scr_01..60.ui` | own work, seeded | 0.17 MB | s9 |
