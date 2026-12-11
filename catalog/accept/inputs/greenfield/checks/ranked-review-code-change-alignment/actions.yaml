@@ -1,0 +1,95 @@
+# Abstract user actions for tracegate (ranked-review-code-change-alignment). Hand-written 2026-12-11 (phase 2).
+# Orla's files are in evidence/ inside the project (gitignored); every path arg is absolute.
+# State (exception stores, batch progress) must live under the action's own output dir so runs never share it.
+actions:
+  changed_functions:
+    does: reads a unified diff (git diff -M) with the old and new source trees and lists, per file, the changed
+      functions (and file-scope changes) with added line ranges (new numbering) and removed line ranges (old numbering)
+    args:
+      diff: absolute path of the .diff file
+      old_tree: absolute path of the folder with the old revision
+      new_tree: absolute path of the folder with the new revision
+    result: the listing as printed (stdout and stderr)
+  impact:
+    does: the change-impact view of one pull request; requirements touched by the change (from Implements tags and
+      the SRS export) with their status from the Verifies tags, the JUnit report and the Cobertura coverage when those
+      are given; manual exceptions are first recorded into a fresh store when given
+    args:
+      diff: absolute path of the .diff file
+      old_tree: absolute path of the old revision folder
+      new_tree: absolute path of the new revision folder
+      srs: absolute path of the SRS export CSV
+      junit: optional absolute path of the JUnit XML
+      coverage: optional absolute path of the Cobertura XML
+      protocols: optional absolute path of the manual test protocol list (needed with exceptions)
+      exceptions: optional list of {req, protocol, owner, date} to record first (fresh store in the out dir)
+      count_generic: optional true for the what-if view in which generic tests count as evidence
+    result: the impact report as printed (stdout and stderr); exit code is the product's
+  add_exception:
+    does: records one manual-test exception for PR 412 into a fresh store and shows what the tool says
+    args:
+      req: requirement id
+      protocol: protocol id (e.g. TP-031)
+      owner: owner name
+      date: date (YYYY-MM-DD)
+      protocols: absolute path of the protocol list
+    result: stdout and stderr as printed; exit code is the product's
+  list_exceptions:
+    does: records the given exceptions into a fresh store, then lists the store
+    args:
+      exceptions: list of {req, protocol, owner, date}
+      protocols: absolute path of the protocol list
+    result: the listing as printed
+  amend:
+    does: records the exceptions against PR 412 as first pushed (v1), then reviews the amended PR (v2) with the
+      interdiff, keeping earlier decisions where they still hold, and prints the v2 impact with what changed since v1
+    args:
+      old_tree: absolute path of the base revision folder
+      v1_diff: absolute path of the v1 diff
+      v1_tree: absolute path of the v1 head folder
+      v1_junit: absolute path of the v1 JUnit XML
+      v1_coverage: absolute path of the v1 Cobertura XML
+      v2_diff: absolute path of the v2 diff (base to v2)
+      v2_tree: absolute path of the v2 head folder
+      v2_junit: absolute path of the v2 JUnit XML
+      v2_coverage: absolute path of the v2 Cobertura XML
+      interdiff: absolute path of the v1-to-v2 diff
+      srs: absolute path of the SRS export
+      protocols: absolute path of the protocol list
+      exceptions: list of {req, protocol, owner, date} recorded against v1
+    result: the v2 review as printed
+  batch:
+    does: runs the gate over every PR of a release index with a progress file in the out dir; when interrupt_after_s
+      is given, the first run is interrupted with Ctrl-C after that many seconds and the command is run again to
+      resume
+    args:
+      index: absolute path of the release index.csv
+      srs: absolute path of the SRS export
+      interrupt_after_s: optional seconds before Ctrl-C on a first run
+    result: the output of the last (or only) run as printed
+  audit_report:
+    does: like amend (exceptions recorded against v1, then v2 reviewed), then writes the change-impact report for the
+      auditor as a Markdown file and reads it back
+    args:
+      old_tree: absolute path of the base revision folder
+      v1_diff: absolute path of the v1 diff
+      v1_tree: absolute path of the v1 head folder
+      v1_junit: absolute path of the v1 JUnit XML
+      v1_coverage: absolute path of the v1 Cobertura XML
+      v2_diff: absolute path of the v2 diff (base to v2)
+      v2_tree: absolute path of the v2 head folder
+      v2_junit: absolute path of the v2 JUnit XML
+      v2_coverage: absolute path of the v2 Cobertura XML
+      interdiff: absolute path of the v1-to-v2 diff
+      srs: absolute path of the SRS export
+      protocols: absolute path of the protocol list
+      exceptions: list of {req, protocol, owner, date} recorded against v1
+    result: the text of the Markdown report it wrote
+  read_readme:
+    does: reads the project's README
+    args: {}
+    result: the README text
+  run_tests:
+    does: runs go test ./... (vendored, offline)
+    args: {}
+    result: the full test output

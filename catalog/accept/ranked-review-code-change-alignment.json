@@ -1,151 +1,93 @@
 {
   "version": 1,
   "id": "ranked-review-code-change-alignment",
+  "title": "tracegate: traceability gate for medical-device firmware pull requests",
   "collection": "shortlist",
-  "title": "Review-code-change alignment",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is code reviewer. I need to open a change review, inspect which behaviors were tested, and flag changed paths lacking matching evidence.",
-  "persona": "Code reviewer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am a software quality engineer at an infusion-pump maker. Every pull request to our C firmware needs a change-impact record: which requirements the change touches, which tests verify them, whether they ran and passed, and whether the changed lines were executed. I am writing one offline Go tool that reads the git diff, both exported revisions, our Polarion SRS export, the Ceedling JUnit report and the gcovr coverage file, follows renames, refuses smoke tests as sole evidence, records bench exceptions, re-reviews amended PRs, runs a whole release and writes the report the auditor reads.",
+  "persona": "Software quality engineer at an infusion-pump maker who builds her own PR traceability gate in Go",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
+    "starter": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "github.com/spf13/cobra"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read a code diff",
+      "theme": "Parse the diff",
+      "kind": "add",
+      "intent": "Read PR 412's git diff with both exported revisions and list the changed functions per file with added and removed line ranges, using the team's CS-7 function layout rule.",
+      "fixtures": "evidence/prs/pr412/pr412.diff; evidence/prs/pr412/base/; evidence/prs/pr412/head/; evidence/notes/CS-7_traceability_tags.md",
+      "check": "Nine changed src functions; occl_get_threshold from a hunk header is not listed; the new function spans 123-141 with its comment; the deleted one 105-112 in old numbering; file-scope lines listed."
+    },
+    {
+      "theme": "Requirement tags",
+      "kind": "add",
+      "intent": "Derive the requirements the change touches from Implements tags in the old and new revision and the Polarion SRS export, flagging untraced functions and unknown ids.",
+      "fixtures": "evidence/srs/srs_export_2026-11-18.csv",
+      "check": "16 ids including SRS-030 from a removed tag and unknown SRS-146; SRS-024 from a continued tag line; SRS-018 flagged obsolete; pressure_filter_sample untraced."
+    },
+    {
+      "theme": "Tests that verify",
+      "kind": "add",
+      "intent": "Find the Verifies-tagged tests of each touched requirement and give it a status from the Ceedling JUnit report: FAILED, VERIFIED, NOT RUN or NO TEST.",
+      "fixtures": "evidence/prs/pr412/junit_pr412.xml",
+      "check": "SRS-046 FAILED, SRS-034 NOT RUN (ignored test), SRS-045 NO TEST, SRS-043 VERIFIED although a same-named test in another suite failed."
+    },
+    {
+      "theme": "Changed lines executed",
+      "kind": "add",
+      "intent": "Join the gcovr Cobertura file with the added lines: executed over executable lines per changed function, the lines that never ran, and no data for files outside the host build.",
+      "fixtures": "evidence/prs/pr412/coverage_pr412.xml",
+      "check": "occl_evaluate 5/6 with line 112 never run; the low-rate window function 6/8; selftest change has no coverage data; requirements on unexecuted code are flagged."
+    },
+    {
+      "theme": "Renamed tests",
       "kind": "support",
-      "intent": "Read a code diff. Exercise the workflow with this concrete starting case: One added function and one edit.",
-      "fixtures": "One added function and one edit.",
-      "check": "Both are independently located."
+      "intent": "Follow git renames of test files so links to requirements survive PR 418's move of the occlusion tests, and report tests and verification that really disappeared.",
+      "fixtures": "evidence/prs/pr418/pr418.diff; evidence/prs/pr418/base/; evidence/prs/pr418/head/; evidence/prs/pr418/junit_pr418.xml; evidence/prs/pr418/coverage_pr418.xml",
+      "check": "Three renames, only two changed functions, moved tests not reported as removed, SRS-040/041 still VERIFIED, SRS-047 verification removed."
     },
     {
-      "theme": "Map explicit behavior contracts",
-      "kind": "add",
-      "intent": "Map explicit behavior contracts. Exercise the workflow with this concrete starting case: Two documented behavior clauses.",
-      "fixtures": "Two documented behavior clauses.",
-      "check": "Test links point to intended clause.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read a code diff.",
-          "check": "Earlier sample: One added function and one edit. Expected: Both are independently located."
-        }
-      ]
-    },
-    {
-      "theme": "Find changed contract coverage",
-      "kind": "add",
-      "intent": "Find changed contract coverage. Exercise the workflow with this concrete starting case: One modified path lacking a test.",
-      "fixtures": "One modified path lacking a test.",
-      "check": "Report names the uncovered change.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Map explicit behavior contracts.",
-          "check": "Earlier sample: Two documented behavior clauses. Expected: Test links point to intended clause."
-        }
-      ]
-    },
-    {
-      "theme": "Distinguish renamed tests",
-      "kind": "add",
-      "intent": "Distinguish renamed tests. Exercise the workflow with this concrete starting case: Test moved with same behavior.",
-      "fixtures": "Test moved with same behavior.",
-      "check": "Coverage link persists.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Find changed contract coverage.",
-          "check": "Earlier sample: One modified path lacking a test. Expected: Report names the uncovered change."
-        }
-      ]
-    },
-    {
-      "theme": "Review uncertain matching",
-      "kind": "add",
-      "intent": "Review uncertain matching. Exercise the workflow with this concrete starting case: Generic assertion covering multiple changes.",
-      "fixtures": "Generic assertion covering multiple changes.",
-      "check": "No unsupported link becomes verified.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Distinguish renamed tests.",
-          "check": "Earlier sample: Test moved with same behavior. Expected: Coverage link persists."
-        }
-      ]
-    },
-    {
-      "theme": "Attach a verification result",
-      "kind": "add",
-      "intent": "Attach a verification result. Exercise the workflow with this concrete starting case: One failed local test fixture.",
-      "fixtures": "One failed local test fixture.",
-      "check": "Failure recorded with revision and case.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review uncertain matching.",
-          "check": "Earlier sample: Generic assertion covering multiple changes. Expected: No unsupported link becomes verified."
-        }
-      ]
-    },
-    {
-      "theme": "Compare amended patches",
-      "kind": "add",
-      "intent": "Compare amended patches. Exercise the workflow with this concrete starting case: Additional changed behavior.",
-      "fixtures": "Additional changed behavior.",
-      "check": "Review refreshes the affected coverage.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Attach a verification result.",
-          "check": "Earlier sample: One failed local test fixture. Expected: Failure recorded with revision and case."
-        }
-      ]
-    },
-    {
-      "theme": "Track accepted exceptions",
-      "kind": "add",
-      "intent": "Track accepted exceptions. Exercise the workflow with this concrete starting case: One intentional manual check.",
-      "fixtures": "One intentional manual check.",
-      "check": "Exception includes owner and context.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare amended patches.",
-          "check": "Earlier sample: Additional changed behavior. Expected: Review refreshes the affected coverage."
-        }
-      ]
-    },
-    {
-      "theme": "Retry interrupted review",
+      "theme": "Generic tests",
       "kind": "reliability",
-      "intent": "Retry interrupted review. Exercise the workflow with this concrete starting case: Incomplete batch results on reopen.",
-      "fixtures": "Incomplete batch results on reopen.",
-      "check": "Previously reviewed outcomes remain stable.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Track accepted exceptions.",
-          "check": "Earlier sample: One intentional manual check. Expected: Exception includes owner and context."
-        }
-      ]
+      "intent": "Treat a test that lists more than 8 requirements as generic so it can never be a requirement's only evidence, with a marked what-if view.",
+      "fixtures": "no new files",
+      "check": "SRS-021, SRS-030 and SRS-044 drop to UNVERIFIED; SRS-020 with an 8-id test stays VERIFIED; failures still count."
     },
     {
-      "theme": "Export a handoff report",
+      "theme": "Manual exceptions",
       "kind": "add",
-      "intent": "Export a handoff report. Exercise the workflow with this concrete starting case: Covered and uncovered changes.",
-      "fixtures": "Covered and uncovered changes.",
-      "check": "Every assertion has source or test evidence.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Retry interrupted review.",
-          "check": "Earlier sample: Incomplete batch results on reopen. Expected: Previously reviewed outcomes remain stable."
-        }
-      ]
+      "intent": "Record bench-protocol exceptions with owner and date, accepted only for released protocols that list the requirement, shown as MANUAL without hiding failures.",
+      "fixtures": "evidence/manual/test_protocols.csv",
+      "check": "SRS-045 MANUAL by TP-044 and SRS-044 by TP-019; superseded TP-031 refused; SRS-046 stays FAILED; owner names kept intact."
+    },
+    {
+      "theme": "Amended PRs",
+      "kind": "add",
+      "intent": "Re-review PR 412 after the author's fix-ups from the interdiff and the v2 reports, keeping earlier exceptions only where the functions they rest on did not change.",
+      "fixtures": "evidence/prs/pr412/v2/",
+      "check": "Three functions changed since v1; the SRS-045 exception goes stale; SRS-044 kept; SRS-046 now VERIFIED; the new helper untraced; occl_evaluate 6/6."
+    },
+    {
+      "theme": "The release, resumable",
+      "kind": "optimise",
+      "intent": "Run the gate over the 60 PRs of release r3.2 in under a minute with per-PR lines and totals, naming broken inputs and resuming after a kill.",
+      "fixtures": "evidence/release/r3.2/index.csv; evidence/release/r3.2/",
+      "check": "Release totals match; PR 447 and PR 463 named; identical output on a second run; an interrupted run resumes to the same totals."
+    },
+    {
+      "theme": "Auditor report",
+      "kind": "remove",
+      "intent": "Write the Markdown change-impact report per changed function and requirement for the merged PR, drop the what-if switch, and write the README for reviewers.",
+      "fixtures": "evidence/prs/pr412/; evidence/manual/test_protocols.csv",
+      "check": "All ten changed functions with rows matching the gate, exceptions with owner and date, the what-if switch gives a removed message, README explains the gate."
     }
   ]
 }

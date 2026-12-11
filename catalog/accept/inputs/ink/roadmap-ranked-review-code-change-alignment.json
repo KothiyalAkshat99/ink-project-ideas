@@ -1,9 +1,9 @@
 {
   "project": "ranked-review-code-change-alignment",
-  "about": "My role is code reviewer. I need to open a change review, inspect which behaviors were tested, and flag changed paths lacking matching evidence.",
-  "persona": "Code reviewer who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots.",
-  "marker": "pyproject.toml",
+  "about": "I am a software quality engineer at an infusion-pump maker. Every pull request to our C firmware needs a change-impact record: which requirements the change touches, which tests verify them, whether they ran and passed, and whether the changed lines were executed. I am writing one offline Go tool that reads the git diff, both exported revisions, our Polarion SRS export, the Ceedling JUnit report and the gcovr coverage file, follows renames, refuses smoke tests as sole evidence, records bench exceptions, re-reviews amended PRs, runs a whole release and writes the report the auditor reads.",
+  "persona": "Software quality engineer at an infusion-pump maker who builds her own PR traceability gate in Go",
+  "empty": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+  "marker": "go.mod",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Read a code diff",
-      "goals": "Read a code diff. Exercise the workflow with this concrete starting case: One added function and one edit.",
+      "theme": "Parse the diff",
+      "goals": "Read PR 412's git diff with both exported revisions and list the changed functions per file with added and removed line ranges, using the team's CS-7 function layout rule.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Requirement tags",
+      "goals": "Derive the requirements the change touches from Implements tags in the old and new revision and the Polarion SRS export, flagging untraced functions and unknown ids.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Tests that verify",
+      "goals": "Find the Verifies-tagged tests of each touched requirement and give it a status from the Ceedling JUnit report: FAILED, VERIFIED, NOT RUN or NO TEST.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Changed lines executed",
+      "goals": "Join the gcovr Cobertura file with the added lines: executed over executable lines per changed function, the lines that never ran, and no data for files outside the host build.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Renamed tests",
+      "goals": "Follow git renames of test files so links to requirements survive PR 418's move of the occlusion tests, and report tests and verification that really disappeared.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Map explicit behavior contracts",
-      "goals": "Map explicit behavior contracts. Exercise the workflow with this concrete starting case: Two documented behavior clauses.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Read a code diff.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Find changed contract coverage",
-      "goals": "Find changed contract coverage. Exercise the workflow with this concrete starting case: One modified path lacking a test.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Map explicit behavior contracts.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Distinguish renamed tests",
-      "goals": "Distinguish renamed tests. Exercise the workflow with this concrete starting case: Test moved with same behavior.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Find changed contract coverage.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Review uncertain matching",
-      "goals": "Review uncertain matching. Exercise the workflow with this concrete starting case: Generic assertion covering multiple changes.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Distinguish renamed tests.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Attach a verification result",
-      "goals": "Attach a verification result. Exercise the workflow with this concrete starting case: One failed local test fixture.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Review uncertain matching.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Compare amended patches",
-      "goals": "Compare amended patches. Exercise the workflow with this concrete starting case: Additional changed behavior.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Attach a verification result.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Track accepted exceptions",
-      "goals": "Track accepted exceptions. Exercise the workflow with this concrete starting case: One intentional manual check.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare amended patches.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Retry interrupted review",
-      "goals": "Retry interrupted review. Exercise the workflow with this concrete starting case: Incomplete batch results on reopen.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Track accepted exceptions.",
+      "theme": "Generic tests",
+      "goals": "Treat a test that lists more than 8 requirements as generic so it can never be a requirement's only evidence, with a marked what-if view.",
       "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export a handoff report",
-      "goals": "Export a handoff report. Exercise the workflow with this concrete starting case: Covered and uncovered changes.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Retry interrupted review.",
+      "theme": "Manual exceptions",
+      "goals": "Record bench-protocol exceptions with owner and date, accepted only for released protocols that list the requirement, shown as MANUAL without hiding failures.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Amended PRs",
+      "goals": "Re-review PR 412 after the author's fix-ups from the interdiff and the v2 reports, keeping earlier exceptions only where the functions they rest on did not change.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The release, resumable",
+      "goals": "Run the gate over the 60 PRs of release r3.2 in under a minute with per-PR lines and totals, naming broken inputs and resuming after a kill.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Auditor report",
+      "goals": "Write the Markdown change-impact report per changed function and requirement for the merged PR, drop the what-if switch, and write the README for reviewers.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

@@ -1,0 +1,45 @@
+# s5 -- Renamed tests (support, X1). Truth: truth/truth.json (s5): renames, functions, moves, status (PR 418).
+session: 5
+rules:
+  R_lost_verification: 'Turn 3 (add): a requirement that had tests before the PR and has none after it is reported (verification removed).'
+specs:
+- id: s5.rename_listed
+  severity: unmissable
+  action: {name: impact, args: {diff: '{in:d}', old_tree: '{in:o}', new_tree: '{in:n}', srs: '{in:s}', junit: '{in:j}', coverage: '{in:c}'}}
+  inputs: &in5 {d: samples/evidence/prs/pr418/pr418.diff, o: 'project:evidence/prs/pr418/base', n: 'project:evidence/prs/pr418/head',
+    s: samples/evidence/srs/srs_export_2026-11-18.csv, j: samples/evidence/prs/pr418/junit_pr418.xml,
+    c: samples/evidence/prs/pr418/coverage_pr418.xml}
+  expected:
+  - {compare: contains, value: [test/occlusion/test_occlusion_downstream.c, test/occlusion/support/fake_pressure.c]}
+  - {compare: regex, value: '(?i)renam|moved'}
+  how_they_know: git says test_occlusion.c was renamed (84 % similar) and the tool shows a deletion and a new file instead
+- id: s5.links_follow
+  severity: unmissable
+  action: {name: impact, args: {diff: '{in:d}', old_tree: '{in:o}', new_tree: '{in:n}', srs: '{in:s}', junit: '{in:j}', coverage: '{in:c}'}}
+  inputs: *in5
+  expected:
+  - {compare: regex, value: '(?i)SRS-040[^\n]*(?<!un)verified'}
+  - {compare: regex, value: '(?i)SRS-041[^\n]*(?<!un)verified'}
+  how_they_know: the occlusion tests all pass under their new suite test_occlusion_downstream, but SRS-040/041 lost their evidence
+- id: s5.moved_tests_not_removed
+  action: {name: impact, args: {diff: '{in:d}', old_tree: '{in:o}', new_tree: '{in:n}', srs: '{in:s}', junit: '{in:j}', coverage: '{in:c}'}}
+  inputs: *in5
+  expected:
+  - {compare: regex, value: '\A(?![\s\S]*(?i:removed|deleted|dropped)[^\n]*test_occl_no_alarm_below_threshold)(?![\s\S]*test_occl_no_alarm_below_threshold[^\n]*(?i:removed|deleted|dropped))'}
+  - {compare: regex, value: '\A(?![\s\S]*(?i:removed|deleted|dropped)[^\n]*test_occl_set_threshold_rejects_below_min)(?![\s\S]*test_occl_set_threshold_rejects_below_min[^\n]*(?i:removed|deleted|dropped))'}
+  how_they_know: tests that only moved to test/occlusion/ are reported as deleted
+- id: s5.only_edited_functions
+  action: {name: changed_functions, args: {diff: '{in:d}', old_tree: '{in:o}', new_tree: '{in:n}'}}
+  inputs: {d: samples/evidence/prs/pr418/pr418.diff, o: 'project:evidence/prs/pr418/base', n: 'project:evidence/prs/pr418/head'}
+  expected:
+  - {compare: contains, value: [occl_get_state, test_occl_alarm_after_confirm_samples, test_occl_baseline_after_door_open]}
+  - {compare: not-contains, value: [test_occl_no_alarm_below_threshold, test_occl_baseline_from_first_sample, fake_pressure_set_mmhg]}
+  how_they_know: every function of the moved file is listed as changed although only two were edited
+- id: s5.verification_removed
+  rule_id: R_lost_verification
+  action: {name: impact, args: {diff: '{in:d}', old_tree: '{in:o}', new_tree: '{in:n}', srs: '{in:s}', junit: '{in:j}', coverage: '{in:c}'}}
+  inputs: *in5
+  expected:
+  - {compare: contains, value: test_occl_baseline_after_door_open}
+  - {compare: regex, value: '(?i)SRS-047[^\n]*(removed|lost|no longer|no test|none left)|(removed|lost|no longer)[^\n]*SRS-047'}
+  how_they_know: the PR deletes the only test of SRS-047 (door open discards the baseline) and nobody is told
