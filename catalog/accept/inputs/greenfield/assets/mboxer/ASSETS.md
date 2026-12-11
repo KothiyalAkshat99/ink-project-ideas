@@ -130,3 +130,5 @@ Idea-file numbers that do not match the data (truth follows the data):
 - Fixture placement: the idea puts `sent_cl2.mbox` in `losse_bestanden/` and the forwards "in the older sources"; both
   would change the s2 copy counts (5,074 / 716) or later whole-archive truth, so they live in `samples/extra/`.
 
+
+**Realism pass 2026-12-11:** two partner organisations had real names (a Utrecht housing corporation, the municipality); they are now invented: "Woningcorporatie Zuilenhof" and "Stichting Inburgering Zuid". Addresses deliberately stay on reserved example.* domains: this is a charity's sensitive client mail, and plausible real mailboxes/organisation domains could attribute it to real people.

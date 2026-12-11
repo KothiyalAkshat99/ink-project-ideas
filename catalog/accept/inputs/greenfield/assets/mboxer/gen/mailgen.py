@@ -18,8 +18,8 @@ CLIENTS = [("Ayşe", "Yılmaz"), ("Mohammed", "Al-Hassan"), ("Tesfaye", "Bekele"
            ("Yusuf", "Çelik"), ("Senait", "Tesfay"), ("Ali", "Rahimi"), ("Zainab", "Jalloh"), ("Dmytro", "Shevchuk"),
            ("Nour", "Haddad"), ("Ahmad", "Noori"), ("Gül", "Şahin"), ("Samir", "Benali"), ("Leila", "Mansour")]
 PARTNERS = [("Wijkteam Zuid", "wijkteam-zuid@utrecht.example.org"), ("Mr. P. Jansen (advocaat)", "p.jansen@advocaten.example.net"),
-            ("Woningcorporatie Mitros-Noord", "verhuur@woning.example.net"), ("Taalcafé De Brug", "info@taalcafe.example.org"),
-            ("Kyoto Friends Association", "news@kyoto-friends.example.jp"), ("Gemeente Utrecht Inburgering", "inburgering@utrecht.example.org")]
+            ("Woningcorporatie Zuilenhof", "verhuur@woning.example.net"), ("Taalcafé De Brug", "info@taalcafe.example.org"),
+            ("Kyoto Friends Association", "news@kyoto-friends.example.jp"), ("Stichting Inburgering Zuid", "inburgering@utrecht.example.org")]
 TOPICS_NL = ["huurtoeslag", "inburgering", "huisvesting", "taalcafé", "zorgverzekering", "IND-afspraak", "tolk", "kinderopvang",
              "schuldhulp", "vrijwilligersrooster", "bestuursvergadering", "jaarverslag", "kerstpakketten", "fietsenproject"]
 SENT_NL = ["Hoi {n}, zie de bijlage voor de {t}.", "Kun je even kijken naar de {t}? Het is best dringend.",
