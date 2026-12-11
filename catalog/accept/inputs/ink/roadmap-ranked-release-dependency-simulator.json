@@ -1,9 +1,9 @@
 {
   "project": "ranked-release-dependency-simulator",
-  "about": "My role is release coordinator. I need to plan a series of package releases, introduce a delayed prerequisite, then review which versions can still ship together.",
-  "persona": "Release coordinator who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots.",
-  "marker": "pyproject.toml",
+  "about": "I run release trains for our design-system monorepo; I want my own offline TypeScript tool that reads the workspace and pending changesets and tells me every package's next version, a safe publish order, which pinned ranges break, the release calendar, what a slipped package delays and what missing CI artifacts block.",
+  "persona": "Release engineer on a fintech design-system team who plans pnpm + Changesets release trains",
+  "empty": "Empty project folder with Mateus's ds-monorepo/ snapshot and vendor/npm-cache (commander, semver, typescript, @types/node, vitest); an .npmrc points npm at the cache offline; the model creates package.json, tsconfig.json, src/, test/.",
+  "marker": "package.json",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Read package releases",
-      "goals": "Read package releases. Exercise the workflow with this concrete starting case: Four package manifests and two versions.",
+      "theme": "Read the workspace",
+      "goals": "wants a TypeScript CLI on Node, shiptrain. Point it at the design-system repo snapshot (ds-monorepo/, package.json files only): list packages, versions and internal dependency ranges including peer and dev deps, and which are private. npm packages come from the vendored cache; no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — tooling/ packages missing\n- turn 3 (add+Q) — reverse dependencies; what counts as internal\n- turn 4 (M) — range kind shown (workspace / explicit)\n- turn 5 (T) — scan + JSON\n- turn 6 (wrap) — README and tests",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "What will bump",
+      "goals": "read the pending changesets (.changeset/*.md) and give each package's next version, including dependents that get patch bumps because their deps changed and majors forced by peer ranges (rules as in the changesets docs his team follows: patch for dependents, major when a peer leaves its range, dev deps never, private and ignored packages never).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — react only gets a patch\n- turn 3 (Q) — why charts goes major; explanation\n- turn 4 (M) — cause shown per package\n- turn 5 (T) — bumps + scan\n- turn 6 (C? (fallback L)) — its claim that codemods is bumped\n- turn 7 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Publish order",
+      "goals": "a valid publish order: a package must never go out before something it needs at the new version; ties alphabetical so the order is stable.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — order changes between runs\n- turn 3 (Q) — does a pin that rejects the new version still constrain order; explanation\n- turn 4 (M) — `--ignore-peers` what-if flag\n- turn 5 (T) — order + bumps\n- turn 6 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Broken ranges",
+      "goals": "button pins tokens@^5 but tokens is going to 6.0: find every range the new versions break and say which changeset causes it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — workspace ranges reported as broken\n- turn 3 (Q) — tilde vs caret on 0.x and 6.x; explanation\n- turn 4 (M) — root changeset, not the cascade step\n- turn 5 (T) — check + order\n- turn 6 (wrap) — README",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Build a publication graph",
-      "goals": "Build a publication graph. Exercise the workflow with this concrete starting case: One release with two prerequisites.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Read package releases.",
+      "theme": "Release calendar",
+      "goals": "release windows are Tue and Thu 10:00 (São Paulo); put the train on the calendar with the QA hold per bump from release-policy.yaml (now in the repo).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — a dependent lands before its prerequisite's window\n- turn 3 (Q) — hold counted from train start or from approval; explanation\n- turn 4 (M) — policy file replaces flags\n- turn 5 (T) — calendar + order\n- turn 6 (wrap) — README",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Check viable order",
-      "goals": "Check viable order. Exercise the workflow with this concrete starting case: A known valid sequence.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Build a publication graph.",
+      "theme": "Something slips",
+      "goals": "icons 7.0 slips to next week (not before Mon 16 Mar): what can still ship Thursday, what is blocked, and why.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — avatar delayed though its pin rejects icons 7\n- turn 3 (Q) — what \"blocked\" means vs \"later\"; explanation\n- turn 4 (M) — chain explanation per delayed package\n- turn 5 (T) — slip + calendar\n- turn 6 (O? (fallback L)) — s4's range check changed after the refactor\n- turn 7 (wrap) — README",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Explain a blocked release",
-      "goals": "Explain a blocked release. Exercise the workflow with this concrete starting case: A delayed dependency and pinned date.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Check viable order.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Compare two version plans",
-      "goals": "Compare two version plans. Exercise the workflow with this concrete starting case: One package with alternative range.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Explain a blocked release.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Handle cycles",
-      "goals": "Handle cycles. Exercise the workflow with this concrete starting case: Two mutually blocked releases.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare two version plans.",
+      "theme": "Cycles",
+      "goals": "react and test-utils depend on each other through the test util: report cycles with their edges, and break one only if it has a dev edge, as the policy says. A colleague's branch (branches/table-pagination-merge) makes pagination depend on table.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the branch hangs or overflows\n- turn 3 (Q) — why dev edges can be broken; explanation\n- turn 4 (M) — exit code 2 for production cycles\n- turn 5 (T) — cycles + order\n- turn 6 (wrap) — README",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Model staged publication",
-      "goals": "Model staged publication. Exercise the workflow with this concrete starting case: Release approved but artifact missing.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle cycles.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Built but not uploaded",
+      "goals": "CI built charts but the tarball upload failed (ci/artifacts-2026-03-10.json): treat a missing artifact as blocking its dependents even if the version is approved.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — tooltip passes because a tarball exists\n- turn 3 (Q) — block dependents or publish them with the old dep; explanation\n- turn 4 (M) — blocked reasons in plain words\n- turn 5 (T) — artifacts + calendar\n- turn 6 (W? (fallback M)) — gating broke slips\n- turn 7 (wrap) — README",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Retain planned scenarios",
-      "goals": "Retain planned scenarios. Exercise the workflow with this concrete starting case: One rescheduled release and rollback.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Model staged publication.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Scale candidate evaluation",
-      "goals": "Scale candidate evaluation. Exercise the workflow with this concrete starting case: Generated package set with conflicts.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Retain planned scenarios.",
+      "theme": "Big workspace",
+      "goals": "the platform team wants it on their 900-package repo (platform-monorepo/): under 3 s, same answers as on ours.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the bump cascade is quadratic and takes 20 s\n- turn 3 (L) — where the time goes; measurements\n- turn 4 (M) — same output format on both repos\n- turn 5 (T) — bumps + check + order at scale\n- turn 6 (wrap) — README",
       "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export a release worksheet",
-      "goals": "Export a release worksheet. Exercise the workflow with this concrete starting case: One feasible and one rejected sequence.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Scale candidate evaluation.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Release worksheet",
+      "goals": "export the worksheet with the order, dates, blocked items and exact prerequisites for each step; keep last train's plan (trains/2026-02-17.plan.json) reproducible; write the doc for the on-call release manager; remove the old `--ignore-peers` flag.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — dates shift with the run time\n- turn 3 (remove) — `--ignore-peers` goes\n- turn 4 (add) — saved plan with input hashes\n- turn 5 (outside) — the on-call doc in Markdown\n- turn 6 (wrap) — README",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }
