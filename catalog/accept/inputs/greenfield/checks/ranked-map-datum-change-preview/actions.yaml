@@ -1,0 +1,108 @@
+# Abstract user actions for datumshift (ranked-map-datum-change-preview). Hand-written 2026-12-11 (phase 2).
+# Callum's files are in gis/ next to the project; actions name them by absolute path. Coordinates: GDA94 / MGA zone 56
+# (EPSG:28356) in, GDA2020 / MGA zone 56 (EPSG:7856) out, unless a layer declares otherwise.
+actions:
+  layer_info:
+    does: reads one GeoJSON layer and prints its declared CRS, feature count, bounding box and coordinate precision
+    args:
+      layer: absolute path of the GeoJSON layer
+    result: the info as printed (stdout and stderr)
+  mark_transform:
+    does: transforms one survey mark from the control-mark sheet GDA94 -> GDA2020 with the 7-parameter conformal
+      transformation and prints its GDA2020 latitude, longitude (decimal degrees, at least 9 decimals) and ellipsoidal height
+    args:
+      marks: absolute path of the control marks CSV
+      mark: the mark name as in the sheet (e.g. "SS 141207")
+    result: the printed values (stdout and stderr)
+  to_mga:
+    does: projects a latitude/longitude to MGA easting/northing in a zone (no datum change)
+    args:
+      lat: decimal degrees
+      lon: decimal degrees
+      zone: MGA zone number
+    result: the printed easting and northing (metres, at least 3 decimals)
+  from_mga:
+    does: projects an MGA easting/northing back to latitude/longitude in a zone (no datum change)
+    args:
+      e: easting
+      n: northing
+      zone: MGA zone number
+    result: the printed latitude and longitude (decimal degrees, at least 9 decimals)
+  mga_point:
+    does: transforms one MGA zone 56 point GDA94 -> GDA2020 by a method and prints the GDA2020 easting and northing
+    args:
+      e: GDA94 easting
+      n: GDA94 northing
+      method: helmert (7-parameter conformal) or grid (the NTv2 conformal + distortion grid)
+      grid: optional absolute path of the NTv2 .gsb grid (for method grid)
+    result: the printed easting and northing (or the product's refusal)
+  shift_report:
+    does: transforms a whole layer and returns the per-feature shift of each feature's first coordinate
+    args:
+      layer: absolute path of the GeoJSON layer
+      method: helmert or grid
+      grid: optional absolute path of the .gsb grid
+    result: CSV with the header asset_id,dE,dN (metres, GDA2020 minus GDA94), one row per feature
+  polygon_areas:
+    does: transforms a polygon layer and reports each polygon's planar MGA area before and after
+    args:
+      layer: absolute path of the polygon layer
+    result: CSV with the header asset_id,area_m2_gda94,area_m2_gda2020
+  batch_run:
+    does: runs every layer in a folder (the nightly-ETL style batch) and prints, per layer, whether it was transformed,
+      paused (with the reason) or skipped
+    args:
+      folder: absolute path of the folder of GeoJSON layers
+    result: the batch report as printed (stdout and stderr); the exit code is the product's
+  compare_methods:
+    does: compares the grid result with the conformal-only (Helmert) result per feature
+    args:
+      layer: absolute path of the GeoJSON layer
+      grid: absolute path of the .gsb grid
+    result: CSV with the header asset_id,dE,dN (grid minus Helmert, metres), plus the product's lines for features it
+      could not compare (e.g. outside the grid), as printed
+  compare_trial:
+    does: compares the product's GDA2020 result for a layer with the GIS team's desktop trial export of the same layer and
+      classifies every feature (noise / method / moved by the rule Callum gave)
+    args:
+      layer: absolute path of the GDA94 layer
+      trial: absolute path of the trial GDA2020 export
+      grid: absolute path of the .gsb grid
+    result: the classification report as printed (counts per class and the non-noise feature ids)
+  review_note:
+    does: attaches a reviewer note to a feature by asset id, re-runs the layer's transform, then lists the notes
+    args:
+      layer: absolute path of the GeoJSON layer
+      asset_id: the asset id
+      text: the note text
+    result: stdout and stderr of the note command, then the note listing after the re-run; the exit code is the note
+      command's
+  diff_exports:
+    does: compares the results of two exports of the same layer and lists the features that changed, were removed or added
+    args:
+      old: absolute path of the earlier export
+      new: absolute path of the corrected export
+      grid: absolute path of the .gsb grid
+    result: the diff report as printed
+  bulk_transform:
+    does: runs the full transform (grid) over the 2.1 million property connections and prints the product's summary
+    args:
+      layer: absolute path of the bulk layer (in the project folder)
+      grid: absolute path of the .gsb grid
+    result: the summary as printed (it must state the feature count)
+  export_exceptions:
+    does: records reviewer decisions (approve / reject) on features, then exports the exceptions file with both coordinate
+      sets and reads it back
+    args:
+      layer: absolute path of the GeoJSON layer the decisions are about
+      approve: asset id to approve as an exception
+      reject: asset id to reject
+      grid: absolute path of the .gsb grid
+    result: the exceptions file text exactly as written
+  etl_probe:
+    does: compiles the ETL team's probe program against the product's public header and static or shared library and
+      runs it on the grid
+    args:
+      probe: absolute path of the probe C source
+      grid: absolute path of the .gsb grid
+    result: the probe's stdout and stderr (one line per point)

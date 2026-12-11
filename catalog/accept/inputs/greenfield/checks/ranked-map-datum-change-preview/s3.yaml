@@ -1,0 +1,106 @@
+# datumshift s3 -- MGA zones (add). Truth: truth/marks.csv (e/n columns), truth/datumshift_truth.json (s3).
+# numeric checks also accept the value as printed text (any_of regex): the shared comparator splits
+# space-separated decimals such as '472022.307 6516927.774' into pieces.
+session: 3
+rules:
+  R_zone_edge: 'Turn 3-5: points near the zone edge (about 3 degrees from the central meridian) also round-trip under 1 mm.'
+specs:
+- id: s3.mark_to_mga2020
+  severity: unmissable
+  action:
+    name: to_mga
+    args:
+      lat: -31.482117443762505
+      lon: 152.70544554840666
+      zone: 56
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/marks.csv
+      where:
+        mark: SS 141207
+      column: e2020
+      tol: 0.001
+    - compare: regex
+      value: (?<![\d.])(472022\.457|472022\.458|472022\.459)
+  - any_of:
+    - compare: numeric
+      truth: truth/marks.csv
+      where:
+        mark: SS 141207
+      column: n2020
+      tol: 0.001
+    - compare: regex
+      value: (?<![\d.])(6516927\.784|6516927\.785|6516927\.786)
+  notes: lat/lon are the GDA2020 values of SS 141207 from truth/marks.csv
+  how_they_know: the mark's published MGA2020 coordinates differ from the tool's by more than a millimetre
+- id: s3.inverse
+  action:
+    name: from_mga
+    args:
+      e: 480000.0
+      n: 6510000.0
+      zone: 56
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s3.inverse_latlon.0
+      tol: 1.0e-08
+    - compare: regex
+      value: (?<![\d.])(\-31\.54478867|\-31\.54478868|\-31\.54478869)
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s3.inverse_latlon.1
+      tol: 1.0e-08
+    - compare: regex
+      value: (?<![\d.])(152\.78929429|152\.78929430|152\.78929431)
+  how_they_know: projecting the depot's MGA corner back gives a latitude a few millimetres off the survey office's
+- id: s3.mga94_point_helmert
+  action:
+    name: mga_point
+    args:
+      e: 471529.592
+      n: 6501466.101
+      method: helmert
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s4.first_main_2020.0
+      tol: 0.001
+    - compare: regex
+      value: (?<![\d.])(471530\.112|471530\.113|471530\.114)
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s4.first_main_2020.1
+      tol: 0.001
+    - compare: regex
+      value: (?<![\d.])(6501467\.493|6501467\.494|6501467\.495)
+  how_they_know: the first main's start moves 1.49 m north-east; the tool's answer is a few millimetres off that
+- id: s3.zone_edge
+  rule_id: R_zone_edge
+  action:
+    name: to_mga
+    args:
+      lat: -31.09
+      lon: 150.15
+      zone: 56
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s3.far_en.0
+      tol: 0.001
+    - compare: regex
+      value: (?<![\d.])(228124\.883|228124\.884|228124\.885)
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s3.far_en.1
+      tol: 0.001
+    - compare: regex
+      value: (?<![\d.])(6556930\.261|6556930\.262|6556930\.263)
+  how_they_know: near the western zone edge the short series is centimetres out; the state's online converter disagrees

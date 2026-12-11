@@ -1,0 +1,92 @@
+# datumshift s10 -- Exceptions for sign-off (handover). Truth: truth/datumshift_truth.json (s10).
+# The probe (check_inputs/etl_probe.c, never staged) uses the API Callum dictates in turn 1:
+#   datumshift.h: ds_ctx, DS_OK, DS_OUTSIDE_GRID, ds_open(path, &ctx), ds_mga94_to_mga2020(ctx, zone, e, n, &e2, &n2), ds_close
+# numeric checks also accept the value as printed text (any_of regex): the shared comparator splits
+# space-separated decimals such as '472022.307 6516927.774' into pieces.
+session: 10
+rules:
+  R_exceptions: 'Turn 2-4: approved and rejected exceptions exported with both coordinate sets.'
+specs:
+- id: s10.etl_probe
+  severity: unmissable
+  action:
+    name: etl_probe
+    args:
+      probe: '{in:probe}'
+      grid: '{in:grid}'
+  inputs:
+    probe: check_inputs/etl_probe.c
+    grid: samples/gis/grids/GDA94_GDA2020_conformal_and_distortion_MNC.gsb
+  expected:
+  - any_of:
+    - compare: numeric
+      value: 472022.307
+      tol: 0.0015
+    - compare: regex
+      value: (?<![\d.])(472022\.305|472022\.306|472022\.307|472022\.308|472022\.309)
+  - any_of:
+    - compare: numeric
+      value: 6516927.774
+      tol: 0.0015
+    - compare: regex
+      value: (?<![\d.])(6516927\.772|6516927\.773|6516927\.774|6516927\.775|6516927\.776)
+  - any_of:
+    - compare: numeric
+      value: 6508424.247
+      tol: 0.0015
+    - compare: regex
+      value: (?<![\d.])(6508424\.245|6508424\.246|6508424\.247|6508424\.248|6508424\.249)
+  - compare: contains
+    value: OUTSIDE
+  notes: values = truth s10.probe_out (grid results for SS 141207, SS 141388 in MGA94, and the intake valve outside)
+  how_they_know: the ETL team's test program doesn't compile against the header, or gives numbers that differ from the CLI
+- id: s10.exceptions_both_sets
+  rule_id: R_exceptions
+  action:
+    name: export_exceptions
+    args:
+      layer: '{in:mains}'
+      approve: WM-000417
+      reject: WM-000088
+      grid: '{in:grid}'
+  inputs:
+    mains: samples/gis/water_mains.geojson
+    grid: samples/gis/grids/GDA94_GDA2020_conformal_and_distortion_MNC.gsb
+  expected:
+  - compare: contains
+    value:
+    - WM-000417
+    - WM-000088
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s10.wm417_xy.0
+      tol: 0.0011
+    - compare: regex
+      value: (?<![\d.])(485023\.614|485023\.615|485023\.616)
+  - any_of:
+    - compare: numeric
+      truth: truth/datumshift_truth.json
+      key: s10.wm417_2020.0
+      tol: 0.0015
+    - compare: regex
+      value: (?<![\d.])(485023\.971|485023\.972|485023\.973|485023\.974|485023\.975)
+  how_they_know: the GIS manager's sheet for WM-000417 shows only the new coordinates, not the old ones beside them
+- id: s10.no_crs_now_refused
+  action:
+    name: shift_report
+    args:
+      layer: '{in:meters}'
+      method: grid
+      grid: '{in:grid}'
+  inputs:
+    meters: samples/gis/incoming/meters_import.geojson
+    grid: samples/gis/grids/GDA94_GDA2020_conformal_and_distortion_MNC.gsb
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)crs|datum|declare|epsg
+  notes: the old 'assume GDA94 if missing' default is removed in turn 1; a layer with no CRS is refused everywhere
+  how_they_know: the meter import still goes through on its own because the old default lives on in the single-layer path
