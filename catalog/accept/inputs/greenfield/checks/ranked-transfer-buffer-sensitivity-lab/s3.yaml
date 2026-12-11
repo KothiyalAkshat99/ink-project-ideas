@@ -1,0 +1,127 @@
+# ranked-transfer-buffer-sensitivity-lab s3 -- Real delays (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 3
+rules:
+  R_chart: break rates per connection as an SVG chart file
+specs:
+- id: s3.tight_connection
+  rule_id: null
+  severity: unmissable
+  action:
+    name: connbuf_task
+    args:
+      task: reliability
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        connection: L4-S-0705>412-U-0755
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+  expected:
+  - compare: numeric
+    value: 18
+  - compare: numeric
+    value: 2
+  how_they_know: 'the 07:50 train to the 07:55 bus: observed on 18 days (13 March cancelled, missing logger rows), broke 2
+    times'
+- id: s3.total_breaks
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: reliability
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        summary: true
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s3.json
+    key: broken_total
+  - compare: numeric
+    truth: truth/s3.json
+    key: observed_total
+  how_they_know: 94 breaks in 2,998 observed connections in March (impossible-by-plan connections not counted)
+- id: s3.night_break
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: reliability
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        connection: L4-S-2345>410-U-2440
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 1
+  - compare: numeric
+    value: 20
+  how_they_know: 'the 19 March late train arrived 00:52 by the clock: the rail file''s 00:52 is service-day 24:52, a break'
+- id: s3.no_break_on_cancel
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: reliability
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        connection: 412-I-0702>L4-N-0724
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 19
+  how_they_know: 13 March (412 cancelled) is not an observed day and not a break
+  notes: observed 19 days (one logger gap); 20 or 21 would mean the cancelled day was counted
+- id: s3.worst
+  rule_id: null
+  severity: minor
+  action:
+    name: connbuf_task
+    args:
+      task: reliability
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        worst: 5
+  inputs: *id001
+  expected:
+  - compare: contains
+    value: L4-S-1905
+  how_they_know: the worst connection in March is the 19:33 train to the 19:38 415 at Eikeland
+- id: s3.chart
+  rule_id: R_chart
+  severity: minor
+  action:
+    name: connbuf_task
+    args:
+      task: chart
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        out: breaks.svg
+  inputs: *id001
+  expected:
+  - compare: file-exists
+    value: '*.svg'
+  how_they_know: the break chart is written as an SVG file
