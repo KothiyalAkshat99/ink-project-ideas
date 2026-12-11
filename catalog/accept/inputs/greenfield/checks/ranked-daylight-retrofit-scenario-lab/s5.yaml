@@ -1,0 +1,67 @@
+# ranked-daylight-retrofit-scenario-lab s5 -- Calibrate with loggers (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 5
+rules: {}
+specs:
+- id: s5.k_overall
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lumen_task
+    args:
+      task: calibrate
+      room: '{in:s1}/room/room214.json'
+      site: '{in:s2}/room/site.json'
+      furniture: '{in:s3}/room/furniture.obj'
+      loggers: '{in:s5}/loggers'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+    s5: samples/s5
+  expected:
+  - compare: numeric
+    truth: truth/s5.json
+    key: k_overall
+    rel_tol: 0.02
+  how_they_know: 'measured / modelled sky light from the three trusted loggers: k = 1.22 (the reflected light the model leaves
+    out)'
+- id: s5.untrusted
+  rule_id: null
+  severity: major
+  action:
+    name: lumen_task
+    args:
+      task: calibrate
+      room: '{in:s1}/room/room214.json'
+      site: '{in:s2}/room/site.json'
+      furniture: '{in:s3}/room/furniture.obj'
+      loggers: '{in:s5}/loggers'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)LGR-4[^\n]*(too few|untrust|not trust|insufficient|excluded|sparse|only)|(too few|untrust|excluded|sparse)[^\n]*LGR-4
+  - compare: numeric
+    value: 15
+  how_they_know: 'LGR-4 stopped after 15 readings (battery): reported and left out of the fit'
+- id: s5.timezone
+  rule_id: null
+  severity: major
+  action:
+    name: lumen_task
+    args:
+      task: calibrate
+      room: '{in:s1}/room/room214.json'
+      site: '{in:s2}/room/site.json'
+      furniture: '{in:s3}/room/furniture.obj'
+      loggers: '{in:s5}/loggers'
+      options:
+        logger: LGR-2
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s5.json
+    key: per_logger.LGR-2.k
+    rel_tol: 0.02
+  how_they_know: LGR-2's own fit is 1.22 only if the HOBO times (GMT+01:00) are joined to the UTC rooftop sensor correctly
