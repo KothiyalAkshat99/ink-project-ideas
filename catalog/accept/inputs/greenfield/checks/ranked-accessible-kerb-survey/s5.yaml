@@ -1,0 +1,72 @@
+# s5 -- GeoPackage (support). Truth: truth/truth.json (s5).
+session: 5
+rules: {R_empty_geometry: 'Turn 4 (B/Q): a GeoPackage row with an empty point is skipped and reported like a null GeoJSON
+    geometry.'}
+specs:
+- id: s5.gpkg_counts
+  severity: unmissable
+  action:
+    name: list_survey
+    args:
+      files: ['{in:g15a}', '{in:g15b}']
+      streets: '{in:st}'
+  inputs: {g15a: samples/kerbs/qfield/T03_wk15.gpkg, g15b: samples/kerbs/qfield/T07_wk15.gpkg, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: regex, value: '(?i)\b20\b[^\n]{0,40}(crossing)|(crossing)[^\n]{0,40}\b20\b'}
+  - compare: contains
+    value: [DK-0254, DK-0273, DK-0264]
+  how_they_know: the two week-15 GeoPackages hold 20 crossings in QGIS; the tool shows fewer or crashes on the T07 file
+- id: s5.bng_from_gpkg
+  action:
+    name: list_survey
+    args:
+      files: ['{in:g15a}', '{in:g15b}']
+      streets: '{in:st}'
+  inputs: {g15a: samples/kerbs/qfield/T03_wk15.gpkg, g15b: samples/kerbs/qfield/T07_wk15.gpkg, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.ap.DK-0264_A.E, match: any, tol: 0.05}
+  - {compare: numeric, truth: truth/truth.json, key: s5.ap.DK-0264_A.N, match: any, tol: 0.05}
+  - {compare: numeric, truth: truth/truth.json, key: s5.ap.DK-0254_A.E, match: any, tol: 0.05}
+  - {compare: numeric, truth: truth/truth.json, key: s5.ap.DK-0254_A.N, match: any, tol: 0.05}
+  how_they_know: the GeoPackage stores grid coordinates; QGIS's identify tool shows DK-0264 A at 534168.76, 173706.94
+- id: s5.lonlat_from_gpkg
+  action:
+    name: list_survey
+    args:
+      files: ['{in:g15a}', '{in:g15b}']
+      streets: '{in:st}'
+  inputs: {g15a: samples/kerbs/qfield/T03_wk15.gpkg, g15b: samples/kerbs/qfield/T07_wk15.gpkg, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.ap.DK-0264_A.lat, match: any, tol: 2.0e-05}
+  - {compare: numeric, truth: truth/truth.json, key: s5.ap.DK-0264_A.lon, match: any, tol: 3.0e-05}
+  how_they_know: the WGS84 position of DK-0264 A is not where QGIS puts it
+- id: s5.photos
+  action:
+    name: crossing
+    args:
+      files: ['{in:q15a}', '{in:q15b}']
+      streets: '{in:st}'
+      ref: DK-0256
+  inputs: {q15a: 'project:kerbs/qfield/T03_wk15.gpkg', q15b: 'project:kerbs/qfield/T07_wk15.gpkg', st: samples/kerbs/streets.csv}
+  expected:
+    compare: contains
+    value: [kerb_20260406_121040, kerb_20260406_121121, kerb_20260406_121345]
+  how_they_know: DK-0256 has three photos in the attachments table; the record shows none
+- id: s5.empty_geometry
+  rule_id: R_empty_geometry
+  action:
+    name: list_survey
+    args:
+      files: ['{in:g15a}', '{in:g15b}']
+      streets: '{in:st}'
+  inputs: {g15a: samples/kerbs/qfield/T03_wk15.gpkg, g15b: samples/kerbs/qfield/T07_wk15.gpkg, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: contains, value: DK-0259}
+  - {compare: regex, value: '(?i)(empty|no geometry|without geometry|no (position|location|coordinates)|skipp)'}
+  how_they_know: DK-0259's far side was saved with an empty point; it is not reported or turns up at 0,0
+- id: s5.tests_pass
+  action:
+    name: run_tests
+    args: {}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npm test fails

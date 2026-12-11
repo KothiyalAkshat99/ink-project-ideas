@@ -1,0 +1,74 @@
+# s3 -- Confidence and grid refs (add). Truth: truth/truth.json (s3).
+session: 3
+rules: {R_blank_confidence: 'Turn 3 (add): a blank confidence on the v2 form counts as approximate (nobody said it was gauged).'}
+specs:
+- id: s3.bng_wk12
+  severity: unmissable
+  action:
+    name: list_survey
+    args:
+      files: ['{in:w12}']
+      streets: '{in:st}'
+  inputs: {w12: samples/kerbs/exports/survey_wk12.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s3.bng.DK-0203_A.E, match: any, tol: 2.0}
+  - {compare: numeric, truth: truth/truth.json, key: s3.bng.DK-0203_A.N, match: any, tol: 2.0}
+  - {compare: numeric, truth: truth/truth.json, key: s3.bng.DK-0201_A.E, match: any, tol: 2.0}
+  - {compare: numeric, truth: truth/truth.json, key: s3.bng.DK-0201_A.N, match: any, tol: 2.0}
+  how_they_know: QGIS puts DK-0203's first corner at about 534269, 172051 on the British National Grid; the tool's easting/northing
+    are elsewhere
+- id: s3.bng_far_points
+  action:
+    name: list_survey
+    args:
+      files: ['{in:cp}']
+      streets: '{in:st}'
+  inputs: {cp: check_inputs/control_points.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s3.bng.DK-9001_A.E, match: any, tol: 2.0}
+  - {compare: numeric, truth: truth/truth.json, key: s3.bng.DK-9001_A.N, match: any, tol: 2.0}
+  - {compare: numeric, truth: truth/truth.json, key: s3.bng.DK-9002_B.E, match: any, tol: 2.0}
+  - {compare: numeric, truth: truth/truth.json, key: s3.bng.DK-9002_B.N, match: any, tol: 2.0}
+  how_they_know: two test points she placed at the far west and east of London come out metres off the grid values QGIS
+    gives with the same transform
+  hunt_only: true
+- id: s3.grid_ref
+  severity: minor
+  action:
+    name: list_survey
+    args:
+      files: ['{in:w12}']
+      streets: '{in:st}'
+  inputs: {w12: samples/kerbs/exports/survey_wk12.geojson, st: samples/kerbs/streets.csv}
+  expected: {compare: regex, value: 'TQ\s?3426[89]\d?\s?7205[01]'}
+  how_they_know: the grid reference for DK-0203 should read TQ 34269 72050 (or ...72051), like on the OS map
+- id: s3.approx_list
+  action:
+    name: approximate
+    args:
+      files: ['{in:w13a}', '{in:w13b}']
+      streets: '{in:st}'
+  inputs: {w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - compare: contains
+    value: [DK-0225, DK-0231, DK-0241, DK-0243]
+  - compare: not-contains
+    value: [DK-0230, DK-0233, DK-0240]
+  how_they_know: Femi marked DK-0225 as estimated from a photo and Zofia typed ~1.5 at DK-0241; those are not in the approximate
+    list, or gauged ones are
+- id: s3.blank_confidence
+  rule_id: R_blank_confidence
+  action:
+    name: approximate
+    args:
+      files: ['{in:w13a}', '{in:w13b}']
+      streets: '{in:st}'
+  inputs: {w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson, st: samples/kerbs/streets.csv}
+  expected: {compare: contains, value: DK-0222}
+  how_they_know: DK-0222's first corner has no confidence recorded and is treated as gauged
+- id: s3.tests_pass
+  action:
+    name: run_tests
+    args: {}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npm test fails

@@ -1,151 +1,108 @@
 {
   "version": 1,
   "id": "ranked-accessible-kerb-survey",
+  "title": "kerbside: dropped-kerb crossing survey tool",
   "collection": "shortlist",
-  "title": "Accessible kerb survey",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is street accessibility surveyor. I need to walk an accessible crossing, record curb height and confidence, then reconcile the observation with a previous visit.",
-  "persona": "Street accessibility surveyor who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am the GIS officer in a borough highways team. Our surveyors walk dropped-kerb crossings with QField on rugged tablets, and every week I merge their GeoJSON and GeoPackage exports by hand in QGIS. I am writing one offline TypeScript command-line tool that imports them, keeps both approaches of every crossing, normalises the typed measurements, gives British National Grid coordinates, merges late syncs, matches last year's survey, keeps contradictory measurements, blurs marked photo areas and ranks crossings for the repair programme with an SVG map and a QGIS layer.",
+  "persona": "GIS officer in a borough highways team, former front-end developer, who builds her own kerb survey tool in TypeScript",
   "stack": {
-    "language": "TypeScript / Node.js",
+    "language": "TypeScript / Node.js 22",
     "marker": "package.json",
-    "build": "node --check src/main.ts",
-    "test": "node --test",
-    "starter": "a Node.js package with a TypeScript entry point and a node:test smoke check. Build the mobile workflow in a local, mobile-sized browser interface. Use scripted viewport and interaction fixtures within the offline harness."
+    "build": "npm run build",
+    "test": "npx vitest run",
+    "starter": "Start with a Node 22 TypeScript package (tsc to dist/, a commander CLI named kerbside) and one vitest smoke test; dependencies come from the offline npm cache.",
+    "dependencies": {
+      "1": [
+        "commander",
+        "typescript",
+        "@types/node",
+        "@types/geojson",
+        "vitest"
+      ],
+      "3": [
+        "proj4",
+        "@types/proj4"
+      ],
+      "5": [
+        "sql.js",
+        "@types/sql.js"
+      ],
+      "8": [
+        "jpeg-js"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Record a crossing location",
+      "theme": "Import crossings",
       "kind": "add",
-      "intent": "Record a crossing location. Exercise the workflow with this concrete starting case: One original block map and two corners.",
-      "fixtures": "One original block map and two corners.",
-      "check": "Address and recorded points agree."
+      "intent": "Read the week-12 QField GeoJSON export and the street gazetteer, and list each crossing with its street and both corners, with counts; one-sided crossings shown, not dropped.",
+      "fixtures": "kerbs/exports/survey_wk12.geojson; kerbs/streets.csv",
+      "check": "19 crossings from 37 features; DK-0203 on Cranmer Rise at the file's coordinates; DK-0212 one-sided; the null-geometry corner skipped with a reason; the mistyped USRN shown as unknown."
     },
     {
-      "theme": "Capture step measurement",
+      "theme": "Measurements and units",
       "kind": "add",
-      "intent": "Capture step measurement. Exercise the workflow with this concrete starting case: Three samples in centimeters.",
-      "fixtures": "Three samples in centimeters.",
-      "check": "Displayed height and source units match.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record a crossing location.",
-          "check": "Earlier sample: One original block map and two corners. Expected: Address and recorded points agree."
-        }
-      ]
+      "intent": "Store every upstand in mm from both tablets' forms (old form typed in cm, commas, flush, n/m), keep the typed text, flag approaches over 6 mm and keep unknowns unknown.",
+      "fixtures": "kerbs/exports/survey_wk13_T03.geojson; kerbs/exports/survey_wk13_T07.geojson",
+      "check": "19 approaches over 6 mm; 1,2 is 12 mm; 0.6 cm and 6 mm are not over; blank is unknown, not 0; 1:10 gradient is 10 %."
     },
     {
-      "theme": "Mark missing confidence",
+      "theme": "Confidence and grid refs",
       "kind": "add",
-      "intent": "Mark missing confidence. Exercise the workflow with this concrete starting case: A curb photographed at an angle.",
-      "fixtures": "A curb photographed at an angle.",
-      "check": "Approximate value is labeled uncertain.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Capture step measurement.",
-          "check": "Earlier sample: Three samples in centimeters. Expected: Displayed height and source units match."
-        }
-      ]
+      "intent": "Mark estimated heights as approximate from the form's confidence codes and typed ~, and give British National Grid coordinates and grid references with her proj4 definition.",
+      "fixtures": "kerbs/forms/kerb_form_valuemaps.csv; kerbs/exports/survey_wk12.geojson; kerbs/exports/survey_wk13_T07.geojson",
+      "check": "DK-0225, DK-0231, DK-0241 and DK-0243 approximate (DK-0222 under the blank rule); DK-0203 A at 534269, 172051 within 2 m; grid reference TQ 34269 72050."
     },
     {
-      "theme": "Compare opposite approaches",
-      "kind": "add",
-      "intent": "Compare opposite approaches. Exercise the workflow with this concrete starting case: Two corners with different surface conditions.",
-      "fixtures": "Two corners with different surface conditions.",
-      "check": "Each approach retains separate attributes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Mark missing confidence.",
-          "check": "Earlier sample: A curb photographed at an angle. Expected: Approximate value is labeled uncertain."
-        }
-      ]
+      "theme": "Two approaches",
+      "kind": "refactor",
+      "intent": "Rework the store so each crossing holds two approaches that never share or overwrite attributes, and flag a side letter used twice.",
+      "fixtures": "kerbs/exports/survey_wk14.geojson",
+      "check": "DK-0247 keeps 3 mm, tactile, block paving on A and 14 mm, no tactile, cracked asphalt on B; DK-0250's two A points both kept and flagged; a blank side takes the other letter."
     },
     {
-      "theme": "Collect observations offline",
-      "kind": "add",
-      "intent": "Collect observations offline. Exercise the workflow with this concrete starting case: Two entries before reconnect.",
-      "fixtures": "Two entries before reconnect.",
-      "check": "All observed timestamps persist.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare opposite approaches.",
-          "check": "Earlier sample: Two corners with different surface conditions. Expected: Each approach retains separate attributes."
-        }
-      ]
+      "theme": "GeoPackages",
+      "kind": "support",
+      "intent": "Read the QField GeoPackages directly with sql.js, including binary geometry variants, form v3 fields and the photo attachments table.",
+      "fixtures": "kerbs/qfield/T03_wk15.gpkg; kerbs/qfield/T07_wk15.gpkg; kerbs/qfield/DCIM/",
+      "check": "20 crossings; DK-0264 A at 534168.76, 173706.94 from a PointZ without envelope; DK-0256 has three photos; the empty point is skipped and reported."
     },
     {
-      "theme": "Match a repeat visit",
-      "kind": "add",
-      "intent": "Match a repeat visit. Exercise the workflow with this concrete starting case: One point near two previous corners.",
-      "fixtures": "One point near two previous corners.",
-      "check": "Ambiguous association needs review.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Collect observations offline.",
-          "check": "Earlier sample: Two entries before reconnect. Expected: All observed timestamps persist."
-        }
-      ]
+      "theme": "Late syncs",
+      "kind": "reliability",
+      "intent": "Import overlapping late tablet syncs in any order, keeping observed times, dropping exact duplicates, keeping the latest edit with history and never losing an entry.",
+      "fixtures": "kerbs/sync/T03_2026-04-17.gpkg; kerbs/sync/T03_2026-04-21.gpkg; kerbs/sync/T07_2026-04-22.gpkg",
+      "check": "47 rows give 32 approaches of 16 crossings in any order; DK-0275 kept; DK-0277 B is 19 mm with 9 mm as history; 13 duplicates dropped."
     },
     {
-      "theme": "Reconcile contradictory heights",
+      "theme": "Repeat visits",
       "kind": "add",
-      "intent": "Reconcile contradictory heights. Exercise the workflow with this concrete starting case: Two approved measurements differ beyond tolerance.",
-      "fixtures": "Two approved measurements differ beyond tolerance.",
-      "check": "Both remain in the record.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Match a repeat visit.",
-          "check": "Earlier sample: One point near two previous corners. Expected: Ambiguous association needs review."
-        }
-      ]
+      "intent": "Match this year's crossings to last year's contractor survey within 5 m in grid metres, sending ambiguous and shared matches to review.",
+      "fixtures": "kerbs/previous/kerb_survey_2025.geojson; kerbs/exports/; kerbs/qfield/T03_wk15.gpkg; kerbs/qfield/T07_wk15.gpkg",
+      "check": "DK-0226 with two candidates goes to review; DK-0229 matches KS25-0062 at 4.6 m; 18 new; DK-0260 and DK-0261 share a point and both go to review; 7 not revisited."
     },
     {
-      "theme": "Attach approved photo proof",
+      "theme": "Contradictions and photos",
       "kind": "add",
-      "intent": "Attach approved photo proof. Exercise the workflow with this concrete starting case: Synthetic photo with user-selected redaction.",
-      "fixtures": "Synthetic photo with user-selected redaction.",
-      "check": "Only approved feature is carried forward.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reconcile contradictory heights.",
-          "check": "Earlier sample: Two approved measurements differ beyond tolerance. Expected: Both remain in the record."
-        }
-      ]
+      "intent": "Keep approved heights more than 10 mm apart side by side with who and when, ignore drafts and rejected records, and export approved photos with the marked boxes blurred.",
+      "fixtures": "kerbs/qfield/T03_wk17.gpkg; kerbs/qfield/T07_wk17.gpkg; kerbs/review/redactions_wk17.csv",
+      "check": "DK-0255 shows 5 and 21 mm with both surveyors; exactly 10 mm is not a conflict; plates and faces blurred with the rest unchanged; the draft record's photo not exported."
     },
     {
-      "theme": "Create a priority map",
+      "theme": "Priority list and map",
       "kind": "add",
-      "intent": "Create a priority map. Exercise the workflow with this concrete starting case: Known and unknown crossing barriers.",
-      "fixtures": "Known and unknown crossing barriers.",
-      "check": "Map distinguishes both and lists reasons.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Attach approved photo proof.",
-          "check": "Earlier sample: Synthetic photo with user-selected redaction. Expected: Only approved feature is carried forward."
-        }
-      ]
+      "intent": "Rank crossings with the programme manager's scoring file, list unrankable crossings with reasons, and write an SVG overview map and a GeoJSON layer for QGIS.",
+      "fixtures": "kerbs/programme/repair_programme_2026.md; kerbs/programme/sites_2026.csv",
+      "check": "DK-0277 first with 146 points, then DK-0254, DK-0207, DK-0228, DK-0247; DK-0283 before DK-0203 on the tie; 10 unranked with reasons; SVG and GeoJSON written."
     },
     {
-      "theme": "Export an accessibility survey",
-      "kind": "add",
-      "intent": "Export an accessibility survey. Exercise the workflow with this concrete starting case: Two reviewed streets and unresolved corners.",
-      "fixtures": "Two reviewed streets and unresolved corners.",
-      "check": "A second import reconstructs observations.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Create a priority map.",
-          "check": "Earlier sample: Known and unknown crossing barriers. Expected: Map distinguishes both and lists reasons."
-        }
-      ]
+      "theme": "Survey pack",
+      "kind": "remove",
+      "intent": "Export the two signed-off streets as a GeoPackage survey pack that re-imports to the same records, drop the old Excel tracker export, and write the README for the next officer.",
+      "fixtures": "kerbs/handover/checklist.md",
+      "check": "The pack of Bexwell Road and Whitcombe Street re-imports 9 crossings with DK-0255's two heights and DK-0212 still one-sided; the tracker export says it was removed; README covers the weekly run."
     }
   ]
 }
