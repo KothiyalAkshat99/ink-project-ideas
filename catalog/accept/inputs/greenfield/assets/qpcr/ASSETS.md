@@ -1,6 +1,6 @@
 # qpcr — asset set
 
-Persona mapping: `samples/hana-qpcr-exports/sN/` is placed into the project as `data/sN/`.
+Persona mapping: `samples/data/sN/` is placed into the project as `data/sN/`.
 
 Hana's instrument exports, as she would copy them off the lab PCs: one folder per batch, cycler file names as the cycler
 Cycler Studio / Cycler Manager write them (`<date> <run title> -  Quantification Amplification Results_SYBR.csv`), plate maps she
@@ -12,10 +12,10 @@ and seen in public example files.
   (before: 2.6 MB, 117 files).
 - Licence: generated for this project, no third-party material.
 - Generator: `gen/gen_qpcr.py` (stdlib + numpy), seed 7.
-  `python3 -I gen/gen_qpcr.py --out samples/hana-qpcr-exports --truth truth` (≈ 9 s; `--no-enrich` writes only the
+  `python3 -I gen/gen_qpcr.py --out samples/data --truth truth` (≈ 9 s; `--no-enrich` writes only the
   pre-2026-12-07 set, byte-identical to before).
-  Scale set (committed 2026-12-11): `python3 -I gen/gen_qpcr.py --bulk 200 --out samples/hana-qpcr-exports/s10 --truth truth`
-  → `samples/hana-qpcr-exports/s10/s10_bulk/` (200 plates + maps + study.txt, 4.8 MB, ≈ 2 s, byte-identical reruns) and
+  Scale set (committed 2026-12-11): `python3 -I gen/gen_qpcr.py --bulk 200 --out samples/data/s10 --truth truth`
+  → `samples/data/s10/s10_bulk/` (200 plates + maps + study.txt, 4.8 MB, ≈ 2 s, byte-identical reruns) and
   `truth/truth_s10_bulk.json`.
 - Check keys: `python3 -I gen/flat_truth.py .` writes `truth/flat_checks.json` (per-well Cq, efficiencies, Tm, format
   Cq under simple keys; the per-plate truth files use export file names, which contain dots, as keys). Add `--bulk-melt 200` for melt exports of the bulk plates (s10
@@ -64,7 +64,7 @@ study plates ← `s5_v2/`, `data/s6/` ← `s6/` + the P01–P06 amplification fi
 `s8_v2/`. The v1 folders stay for reference and byte-identity.
 
 Hana keeps the exports in `data/` inside her project (gitignored for the bulk set; the small per-session folders
-are < 1 MB and may be tracked). `data/sN/` ← `samples/hana-qpcr-exports/sN/` (s6 ← the melt CSVs and their
+are < 1 MB and may be tracked). `data/sN/` ← `samples/data/sN/` (s6 ← the melt CSVs and their
 amplification files from `s5/`). truth/ never goes into a project.
 
 ## Known gaps
