@@ -1,170 +1,331 @@
-# ranked-exhibit-opening-crowd-model — Exhibit opening crowd model
+# doorflow — door-by-door crowd flow for a gallery's opening nights (Go 1.24, cobra + yaml.v3 from s1, gonum from s7, hand-written DXF reader and SVG writer, offline, no web)
 
-## Persona
+**Status:** new (phase 2 enrichment 2026-12-11 of the approved phase-1 card `ranked-exhibit-opening-crowd-model`:
+product `doorflow`, persona, Go CLI and ten sessions as approved; details, assets and checks added) ·
+**Domain:** venue operations / crowd safety · **Depth:** 3/5 · **File id kept:** `ranked-exhibit-opening-crowd-model`
 
-Venue operations analyst who can test new behavior with saved examples and report what actually happened.
+**Persona:** Joris de Bruin, 42, head of operations and safety at a contemporary art gallery in Rotterdam (fictional,
+not named). Ex-network engineer who moved into venue operations and still writes Go for small tools. Opening nights
+bring 1,200–1,500 people in two hours through one narrow hallway and a ticket desk; at the November opening the Xovis
+people counter above the street door and the ticket app both show the jam starting around 19:08. The fire safety
+adviser wants evidence that the layout and the ticket slots work. He has the architect's DXF drawings, the
+counter exports (CSV), the ticket app's lane export, a tape measure and Excel. Methodical, sceptical of black boxes,
+wants every number traceable to a rule he wrote down.
+
+**Why not an existing tool:** pedestrian simulators (Pathfinder, MassMotion, Legion) are expensive agent-based tools
+built for consultants, with results he cannot reproduce by hand. A spreadsheet cannot route people or queue them per
+door second by second. He wants a deterministic door-by-door model with rules he wrote himself (`venue/MODEL.md`),
+fed with his real counts.
 
 ## Stack
 
-- Language: Python
-- Build: python3 -m compileall -q src
-- Test: python3 -m unittest discover -s tests
-- Marker: pyproject.toml
-- Starter: a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.
+**Language / toolchain:** Go 1.24 (`go` directive 1.24), modules vendored (`go mod vendor`), `CGO_ENABLED=0`,
+`go test`. In the session: `GOFLAGS=-mod=vendor GOPROXY=off GOTOOLCHAIN=local`.
+
+| Library | Why (one line) | From |
+|---|---|---|
+| github.com/spf13/cobra v1.8.1 | `check`, `run`, `compare`, `areas`, `fit`, `save`, `brief` subcommands | s1 |
+| gopkg.in/yaml.v3 v3.0.1 | layout and scenario files he edits; `KnownFields(true)` | s1 |
+| gonum.org/v1/gonum v0.15.1 (`stat`, `mat`) | least-squares fit of door flow to last show's ticket-lane counts | s7 |
+
+**Kept hand-written (the measurable core):** layout graph + reachability, shortest routes (step-free variant), the
+second-by-second queue model of `MODEL.md` (flow per metre with floor pattern, walking times, lift cycles), minute
+series, waiting-time statistics, spill detection, the ASCII DXF reader (LWPOLYLINE + TEXT, layers, `$INSUNITS`, holes
+on the column layer), the SVG plan writer, saved runs with content hashes, the brief export.
+
+**Growth set:** s1 cobra, yaml.v3 (the s1 message says they are vendored, no internet, nothing else); s7 the tester
+adds gonum (go.mod + re-vendor; the message says so).
+
+**Size:** `vendor/` ≈ 3 MB in s1–s6, ≈ 14 MB with gonum; build cache gitignored. Joris's `venue/` folder (60 KB) sits
+next to the project, gitignored.
+
+## Feasibility
+
+**Verdict: GO**, checked 2026-12-11.
+
+| Criterion | Result | Note |
+|---|---|---|
+| Build offline | PASS | pure Go modules vendored; jade has Go |
+| Run offline | PASS | YAML/CSV/DXF in, text/CSV/SVG/Markdown out |
+| Assets obtainable | PASS | layout, counts, survey, DXF (R2000 ASCII), lane export, schedules generated (seed 1910) |
+| Testable objectively | PASS | `MODEL.md` pins every rule (1 s steps, floor pattern, FIFO, walk = ceil(m/1.2)); a Python reference of the same rules gives queues, waits and spill times |
+| Size | PASS | committed 0.1 MB |
+| Growth | PASS | clashes below; no agent-based "realism" (the model is the rule list) |
+
+## Assets
+
+**Where the persona keeps it:** `venue/` next to the project: `MODEL.md`, `gallery.yaml` (v1), `gallery_v2.yaml`,
+`door_survey_2025-11.csv`, `arrivals/`, `scenarios/`, `plans/gallery_plan_2025.dxf`, `calibration/`, `brief/`.
+**Local set:** `assets/ranked-exhibit-opening-crowd-model/` (samples 60 KB, truth 8 KB, check_inputs 2 KB).
+
+| Material | Source / licence | Size | Sessions |
+|---|---|---|---|
+| `gallery.yaml` (8 rooms incl. an unreachable projection room, 9 doors: steps, stairs, lift, step-free-only side entrance), `MODEL.md` | generated, own work | 4 KB | s1– |
+| `arrivals/group_150.csv` | generated | <1 KB | s2 |
+| `arrivals/opening_2025-11-14_street_counter.csv` (per-minute counts 18:30–20:29, 1,486 people), `door_survey_2025-11.csv` (D2 0.90 m, not 1.0), `scenarios/opening.yaml` | generated | 3 KB | s3 |
+| `gallery_v2.yaml` (garden exit X1 + gate G1), `scenarios/closing_occupancy.csv` | generated | 4 KB | s4 |
+| `scenarios/opening_step_free.yaml` | generated | <1 KB | s5 |
+| `plans/gallery_plan_2025.dxf` (AC1015, mm, layers A-AREA, A-AREA-MEZZ, *-IDEN, S-COLS, A-WALL) | generated | 6 KB | s6 |
+| `calibration/opening_2025-09-12_ticket_lanes.csv` (two lanes, per minute, backlog) | generated | 2 KB | s7 |
+| `scenarios/tickets_all_1900.csv`, `scenarios/tickets_staggered_20min.csv` | generated | 2 KB | s8 |
+| `brief/fire_officer_questions.txt` (Dutch) | generated | 1 KB | s10 |
+
+**Truth:** `truth/truth.json` (= `checks.json`). **check_inputs/ (never staged):** a layout with a door to an unlisted room.
 
 ## Product thinking
 
-My role is venue operations analyst. I need to rehearse a public gallery opening, edit entry and exit layout, and inspect crowd-flow bottlenecks under the same arrivals.
+**Vision.** For any layout and arrival plan, a reproducible second-by-second answer to "where do people wait, how long,
+and does the queue end up on the street", that a fire officer can follow rule by rule.
+
+**Who uses it and why.** Joris before every opening; his deputy on the night; the fire safety adviser reading the
+brief; the director choosing between ticket schemes.
+
+**Core domain model.** `Layout` (rooms with area, doors with width, walk distance and flags: entrance, steps, stairs,
+lift, step-free only, exit), `Route` (shortest by walk_m; step-free variant), `Scenario` (start, arrivals, destination
+cycle, step-free share, overrides from the door survey), `Sim` (1 s steps per `MODEL.md`), `Series` (per minute:
+queues per door, occupancy per room), `Stats` (mean/p95/max wait), `Spill`, `SavedRun` (inputs + hashes + results).
+
+**Hard technical cores.** Deterministic event order within a second; the floor-pattern door capacity; lift cycles;
+routing with flags; DXF parsing (group codes, closed LWPOLYLINE, holes, text-in-polygon labelling, units); least
+squares with an intercept; content-hash saved runs; SVG with queues drawn per door.
+
+**Done at month 10.** `doorflow check|run|compare|areas|fit|save|load|brief` with a README for his deputy; the brief
+shows the approved staggered plan and the rejected all-at-19:00 alternative with numbers and SVG plans.
+
+**Prompt guards.** s1 turn 1 says the files are in `venue/` next to the project, cobra and yaml.v3 are vendored, no
+internet; s7 says gonum was added. No claims of regulatory compliance; the brief answers the adviser's questions.
+Q turns ask for explanations only.
+
+**Product over months:** layout check → one group walking → door capacity and queues → exit layout v2 → step-free
+routes → DXF floor plans → calibration from last show → spill + schedule comparison → saved runs → fire-officer brief.
+
+**Planted clashes (X):**
+- **X1 (s2 → s3): people flow freely.** s2 is walking times only (everyone arrives 37 s later). s3's per-door
+  capacity with FIFO queues and the floor pattern needs a per-second state machine; a minute-based or average-rate
+  model gives wrong queues (max 115 at D2 at 19:11, spill 19:08:48).
+- **X2 (s1–s4 → s5): one route per room pair.** Step-free visitors need a second graph (no steps/stairs, lift and
+  side entrance allowed) and the lift is a batch server, not a door; routes become per person.
+- **X3 (s1 → s6/s7): typed numbers are truth.** The layout's areas and widths are typed; the survey says D2 is 0.90 m
+  (not 1.0: the max queue doubles), the DXF says hall_a is 623.28 m² net of columns, and s7 fits the flow per metre
+  (1.107, not the textbook 1.3). Inputs need provenance and overrides, not constants.
+
+**Test surface:** (assumed) `doorflow check LAYOUT`, `doorflow run LAYOUT SCENARIO|ARRIVALS [--survey CSV] [--csv OUT]
+[--svg OUT]`, `doorflow areas DXF`, `doorflow fit LANES.csv`, `doorflow compare LAYOUT A B`, `doorflow save|load`,
+`doorflow brief … -o DIR`; `go test ./...` offline.
 
 ## Roadmap
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Load an original floor map** (support) | Load an original floor map. Exercise the workflow with this concrete starting case: Two entrances and one narrow hallway. | Connectivity matches measured fixture. | Two entrances and one narrow hallway. | From observed results | None new |
-| 2 | **Simulate one arrival group** (add) | Simulate one arrival group. Exercise the workflow with this concrete starting case: Known arrival times and entry route. | Progression matches reference. | Known arrival times and entry route. | See S2 | None new |
-| 3 | **Add entrance capacity** (add) | Add entrance capacity. Exercise the workflow with this concrete starting case: Short queue at a constrained doorway. | Waiting times respect flow limit. | Short queue at a constrained doorway. | See S3 | None new |
-| 4 | **Compare revised exit layout** (add) | Compare revised exit layout. Exercise the workflow with this concrete starting case: New open doorway in same floor plan. | Crowd path changes only where feasible. | New open doorway in same floor plan. | See S4 | None new |
-| 5 | **Model an accessibility constraint** (add) | Model an accessibility constraint. Exercise the workflow with this concrete starting case: One longer accessible route. | Assigned paths meet restrictions. | One longer accessible route. | See S5 | None new |
-| 6 | **Inspect queue spill** (add) | Inspect queue spill. Exercise the workflow with this concrete starting case: Known burst extending into separate corridor. | Report identifies time and affected region. | Known burst extending into separate corridor. | See S6 | None new |
-| 7 | **Calibrate scenario inputs** (add) | Calibrate scenario inputs. Exercise the workflow with this concrete starting case: Synthetic passage counts. | Residuals are visible and reproducible. | Synthetic passage counts. | See S7 | None new |
-| 8 | **Compare alternative opening schedules** (add) | Compare alternative opening schedules. Exercise the workflow with this concrete starting case: Staggered and simultaneous arrivals. | Differences use same attendance and seed. | Staggered and simultaneous arrivals. | See S8 | None new |
-| 9 | **Save and replay a layout** (add) | Save and replay a layout. Exercise the workflow with this concrete starting case: Earlier venue geometry and recorded arrivals. | Results reproduce after reopening. | Earlier venue geometry and recorded arrivals. | See S9 | None new |
-| 10 | **Export a venue decision brief** (add) | Export a venue decision brief. Exercise the workflow with this concrete starting case: Approved entrance plan and rejected alternative. | Each reruns with audit details. | Approved entrance plan and rejected alternative. | See S10 | None new |
+|---|---|---|---|---|---|---|
+| 1 | **Layout** (add) | read the layout, check every room is reachable from an entrance, print areas and door capacities per minute | projection_room unreachable; D2 78.0 people/min, D3 187.2; a door to an unlisted room refused | venue/gallery.yaml, venue/MODEL.md | start, B?, Q, add, T, wrap | cobra, yaml.v3 |
+| 2 | **One group** (add) | 150 people 19:00–19:05 through the main entrance to the big hall, minute by minute, no door limits yet | hall_a 18 / 48 / 78 / 108 / 138 at the ends of 19:00–19:04; last arrives 19:05:35 (walk 37 s) | venue/arrivals/group_150.csv | start, B?, Q, add, M, wrap | none new |
+| 3 | **Door capacity** (add) | doors pass 1.3 people per metre per second, queue the rest, waiting times; use the measured widths | opening night: max 115 queued at D2 at 19:11, mean wait 31.1 s, p95 95 s; with the layout's 1.0 m only 60 | venue/arrivals/opening_2025-11-14_street_counter.csv, venue/door_survey_2025-11.csv, venue/scenarios/opening.yaml | start (X1), B?, Q, add, M, L, wrap | none new |
+| 4 | **Exit layout** (add) | v2 opens the garden door as an exit; routes change only where it is shorter; closing time | hall_b leaves via X1+G1, hall_a and cafe unchanged; everyone out in 596 s (v1 699 s); 120 via the garden | venue/gallery_v2.yaml, venue/scenarios/closing_occupancy.csv | start, B?, Q, add, T, wrap | none new |
+| 5 | **Step-free route** (add) | step-free visitors use the side entrance and the lift, never steps or stairs | 40 step-free visitors, none via D1 or S1; visitor 259 (mezzanine) arrives 19:03:30 via E2 + lift | venue/scenarios/opening_step_free.yaml | start (X2), B?, Q, add, M, wrap | none new |
+| 6 | **Floor plans** (support) | room areas straight from the architect's DXF instead of typed | hall_a 623.28 m² (columns subtracted), foyer 156.75, cafe 140.40, mezzanine 210.00 (its own layer) | venue/plans/gallery_plan_2025.dxf | start (X3), B?, Q, support, T, wrap | none new |
+| 7 | **Calibration** (add) | fit door flow to last show's ticket-lane counts, show residuals | flow 1.107 people/m/s, intercept −1.62 per minute, RMSE 1.95 over 52 saturated lane-minutes | venue/calibration/opening_2025-09-12_ticket_lanes.csv | start (X3), B?, Q, add, T, wrap | tester adds gonum |
+| 8 | **Spill and schedules** (add) | when does the queue spill onto the street; staggered slots vs everyone at 19:00 | all at 19:00: spill 18:58:04, max 500 queued, mean wait 231 s; staggered: no spill, no wait | venue/scenarios/tickets_all_1900.csv, venue/scenarios/tickets_staggered_20min.csv | start, B?, Q, add, C?, wrap | none new |
+| 9 | **Saved runs** (reliability) | save layout + arrivals + settings, reopen and get identical results; refuse a changed layout | reload identical byte for byte; changed layout refused naming the file | (no new files) | start, B?, Q, reliability, T, wrap | none new |
+| 10 | **Decision brief** (support) | export the approved plan and the rejected alternative with numbers and SVG plans for the fire adviser; README for the deputy | brief has both spill answers and the closing times; SVG files valid; earlier numbers unchanged | venue/brief/fire_officer_questions.txt | start, B?, Q, support, M, wrap | none new |
 
 ## Session plans
 
-### S1 — Load an original floor map (support)
+> Menu, not a script. Intents are facts for the prompt writer, never wording.
 
-**Turn-1 intent:** Load an original floor map. Exercise the workflow with this concrete starting case: Two entrances and one narrow hallway.
+### S1 — Layout (add)
+**Turn-1 intent:** wants `doorflow`, a Go tool for crowd flow through the gallery. First: read `venue/gallery.yaml`
+(rooms, doors with widths, two entrances, the hallway), check every room is reachable from an entrance, and print the
+room areas and each door's capacity per minute using the rule in `venue/MODEL.md`. cobra and yaml.v3 are vendored, no
+internet.
 
-**Fixtures:** Two entrances and one narrow hallway.
+**Deps before this session:** cobra v1.8.1, yaml.v3 v3.0.1 vendored.
 
-**Hidden checks:** Connectivity matches measured fixture.
+**Hidden checks:** projection_room reported unreachable; D2 78.0/min (1.3 × 1.0 × 60), D3 187.2, D1 140.4; total
+area 1,480 m²; a layout with a door to an unlisted room is refused with the door id.
 
-### S2 — Simulate one arrival group (add)
+**Fixtures:** venue/gallery.yaml, venue/MODEL.md.
 
-**Turn-1 intent:** Simulate one arrival group. Exercise the workflow with this concrete starting case: Known arrival times and entry route.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | graph |
+| 2 | B? (fallback Q) | the projection room is listed as fine | reachability |
+| 3 | Q | why the lift has no width (explain only) | — |
+| 4 | add | an SVG sketch of the graph | — |
+| 5 | T | tests for the checker | — |
+| 6 | wrap | README | — |
 
-**Fixtures:** Known arrival times and entry route.
+### S2 — One group (add)
+**Turn-1 intent:** walk 150 people (`arrivals/group_150.csv`, 30 per minute 19:00–19:04) from the street through the
+main entrance to hall_a, minute by minute, with the walking rule in MODEL.md; no door limits yet.
 
-**Hidden checks:** Progression matches reference.
+**Hidden checks:** hall_a holds 18, 48, 78, 108, 138 at the end of minutes 19:00–19:04; the last person arrives at
+19:05:35; walk time street → hall_a 37 s (17 + 7 + 13).
 
-Candidate turns
+**Fixtures:** venue/arrivals/group_150.csv.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Load an original floor map. | Earlier sample: Two entrances and one narrow hallway. Expected: Connectivity matches measured fixture. |
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | walking |
+| 2 | B? (fallback Q) | 150 people already in the hall at 19:00 | timing |
+| 3 | Q | how arrivals within a minute are spread (explain only) | — |
+| 4 | add | CSV per minute per room | output |
+| 5 | M | an arrivals file with an empty minute | edge |
+| 6 | wrap | — | — |
 
-### S3 — Add entrance capacity (add)
+### S3 — Door capacity (add)
+**Turn-1 intent:** doors pass at most 1.3 people per metre per second (MODEL.md's rule); queue the rest first come first
+served, give waiting times. Run the opening night (`scenarios/opening.yaml`, street counter export) with the widths he
+measured (`door_survey_2025-11.csv`).
 
-**Turn-1 intent:** Add entrance capacity. Exercise the workflow with this concrete starting case: Short queue at a constrained doorway.
+**Hidden checks:** 1,486 people; max 115 queued at D2 at 19:11; mean wait 31.1 s, p95 95 s, max 98 s; with the layout's
+1.0 m width the max queue would be 60 (the survey must override).
 
-**Fixtures:** Short queue at a constrained doorway.
+**Fixtures:** venue/arrivals/opening_2025-11-14_street_counter.csv, venue/door_survey_2025-11.csv,
+venue/scenarios/opening.yaml.
 
-**Hidden checks:** Waiting times respect flow limit.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add, X1) | turn-1 ask | queues |
+| 2 | B? (fallback Q) | the queue never passes 60 although it jammed | survey widths |
+| 3 | Q | why floor(1.3w(t+1)) − floor(1.3wt) (explain only) | — |
+| 4 | add | queue per door per minute CSV | — |
+| 5 | M | a door width of 0 in the survey | edge |
+| 6 | L | a 4-hour night | speed |
+| 7 | wrap | — | — |
 
-Candidate turns
+### S4 — Exit layout (add)
+**Turn-1 intent:** v2 (`gallery_v2.yaml`) opens the small hall's garden door as an exit with the garden gate to the
+street. At closing (`scenarios/closing_occupancy.csv`), everyone leaves; routes should change only where that door is
+shorter. Time until the building is empty, v1 vs v2.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Simulate one arrival group. | Earlier sample: Known arrival times and entry route. Expected: Progression matches reference. |
+**Hidden checks:** hall_b → X1, G1; hall_a → D3, D2, D1 and cafe → D4, D2, D1 unchanged; clear 699 s (v1) → 596 s (v2);
+120 people leave via the garden.
 
-### S4 — Compare revised exit layout (add)
+**Fixtures:** venue/gallery_v2.yaml, venue/scenarios/closing_occupancy.csv.
 
-**Turn-1 intent:** Compare revised exit layout. Exercise the workflow with this concrete starting case: New open doorway in same floor plan.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | routing |
+| 2 | B? (fallback Q) | hall_a also goes through the garden | shortest routes |
+| 3 | Q | why the cafe does not use the garden (explain only) | — |
+| 4 | add | per-exit counts | — |
+| 5 | T | tests | — |
+| 6 | wrap | — | — |
 
-**Fixtures:** New open doorway in same floor plan.
+### S5 — Step-free route (add)
+**Turn-1 intent:** wheelchair users and prams (`scenarios/opening_step_free.yaml`: every 37th visitor) take the side
+entrance E2 and the lift to the mezzanine; they must never be routed over steps or stairs.
 
-**Hidden checks:** Crowd path changes only where feasible.
+**Hidden checks:** 40 step-free visitors, none through D1 or S1; visitor 259 (to the mezzanine) arrives 19:03:30 via E2
+and L1; lift batches of 8 every 90 s.
 
-Candidate turns
+**Fixtures:** venue/scenarios/opening_step_free.yaml.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Add entrance capacity. | Earlier sample: Short queue at a constrained doorway. Expected: Waiting times respect flow limit. |
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add, X2) | turn-1 ask | second graph |
+| 2 | B? (fallback Q) | a step-free visitor goes up the stairs | flags |
+| 3 | Q | how the lift queue works (explain only) | — |
+| 4 | add | route per step-free visitor | — |
+| 5 | M | the lift out of order | no route |
+| 6 | wrap | — | — |
 
-### S5 — Model an accessibility constraint (add)
+### S6 — Floor plans (support)
+**Turn-1 intent:** take the room areas from the architect's DXF (`plans/gallery_plan_2025.dxf`, mm) instead of typing
+them: room outlines on the area layers, labels on the -IDEN layers, columns to subtract.
 
-**Turn-1 intent:** Model an accessibility constraint. Exercise the workflow with this concrete starting case: One longer accessible route.
+**Hidden checks:** hall_a 623.28 m² (624.00 gross − two 0.6 × 0.6 m columns), foyer 156.75 (L-shape), cafe 140.40,
+hall_b 280.50, mezzanine 210.00 from its own layer; the wall line on A-WALL ignored.
 
-**Fixtures:** One longer accessible route.
+**Fixtures:** venue/plans/gallery_plan_2025.dxf.
 
-**Hidden checks:** Assigned paths meet restrictions.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support, X3) | turn-1 ask | DXF |
+| 2 | B? (fallback Q) | hall_a 624 although the columns are in the drawing | holes |
+| 3 | Q | which labels belong to which outline (explain only) | — |
+| 4 | support | SVG plan from the DXF | — |
+| 5 | T | tests | — |
+| 6 | wrap | — | — |
 
-Candidate turns
+### S7 — Calibration (add)
+**Turn-1 intent:** fit the door flow per metre to last show's ticket-lane export
+(`calibration/opening_2025-09-12_ticket_lanes.csv`, two lanes of different width, per-minute passes) using only
+minutes with a backlog; slope (people per metre per second) and intercept, with residuals. gonum is now vendored.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare revised exit layout. | Earlier sample: New open doorway in same floor plan. Expected: Crowd path changes only where feasible. |
+**Hidden checks:** flow 1.107 people/m/s, intercept −1.62 per minute, 52 lane-minutes used, RMSE 1.95, largest residual
+4.08.
 
-### S6 — Inspect queue spill (add)
+**Fixtures:** venue/calibration/opening_2025-09-12_ticket_lanes.csv.
 
-**Turn-1 intent:** Inspect queue spill. Exercise the workflow with this concrete starting case: Known burst extending into separate corridor.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add, X3) | turn-1 ask | fit |
+| 2 | B? (fallback Q) | the fit uses the empty minutes too | selection |
+| 3 | Q | what the intercept means (explain only) | — |
+| 4 | add | use the fitted flow in a run | override |
+| 5 | T | tests | — |
+| 6 | wrap | — | — |
 
-**Fixtures:** Known burst extending into separate corridor.
+### S8 — Spill and schedules (add)
+**Turn-1 intent:** say when the D2 queue no longer fits in the hallway (2 people per m², MODEL.md) and spills onto the
+street, and compare the two ticket schemes (`tickets_all_1900.csv` vs `tickets_staggered_20min.csv`) on the same
+layout and rules.
 
-**Hidden checks:** Report identifies time and affected region.
+**Hidden checks:** all at 19:00: spill at 18:58:04, max 500 queued at D2, mean wait 231 s, max 427 s; staggered: no
+spill, no waiting; opening night (s3) spill 19:08:48.
 
-Candidate turns
+**Fixtures:** venue/scenarios/tickets_all_1900.csv, venue/scenarios/tickets_staggered_20min.csv.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Model an accessibility constraint. | Earlier sample: One longer accessible route. Expected: Assigned paths meet restrictions. |
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | spill |
+| 2 | B? (fallback Q) | the spill time is a whole minute | per-second state |
+| 3 | Q | why staggered has no queue at all (explain only) | — |
+| 4 | add | side-by-side table | — |
+| 5 | C? | it claims staggered is "always" better | claim |
+| 6 | wrap | — | — |
 
-### S7 — Calibrate scenario inputs (add)
+### S9 — Saved runs (reliability)
+**Turn-1 intent:** save a run (layout + arrivals + survey + settings) and reopen it next month with identical results;
+refuse to load when the layout file changed since.
 
-**Turn-1 intent:** Calibrate scenario inputs. Exercise the workflow with this concrete starting case: Synthetic passage counts.
+**Hidden checks:** reloaded run's output equals the original; after editing the layout the load is refused naming the
+file; outputs byte-identical across two runs.
 
-**Fixtures:** Synthetic passage counts.
+**Fixtures:** none new.
 
-**Hidden checks:** Residuals are visible and reproducible.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (reliability) | turn-1 ask | saved runs |
+| 2 | B? (fallback Q) | the saved run gives other numbers after the survey changed | hashes |
+| 3 | Q | what is stored (explain only) | — |
+| 4 | reliability | list saved runs | — |
+| 5 | T | tests | — |
+| 6 | wrap | — | — |
 
-Candidate turns
+### S10 — Decision brief (support)
+**Turn-1 intent:** the fire safety adviser's questions (`brief/fire_officer_questions.txt`): export a brief with the
+approved plan (staggered slots, v2 layout) and the rejected alternative (everyone at 19:00) with the numbers and SVG
+plans; README for his deputy.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Inspect queue spill. | Earlier sample: Known burst extending into separate corridor. Expected: Report identifies time and affected region. |
+**Hidden checks:** the brief answers queue/spill (none vs 18:58:04), closing time (596 s with the garden door vs 699 s),
+step-free route (E2 + lift), assumptions (widths, 1.3 or fitted flow); SVG files are valid SVG; earlier numbers
+unchanged.
 
-### S8 — Compare alternative opening schedules (add)
+**Fixtures:** venue/brief/fire_officer_questions.txt.
 
-**Turn-1 intent:** Compare alternative opening schedules. Exercise the workflow with this concrete starting case: Staggered and simultaneous arrivals.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 ask | brief |
+| 2 | B? (fallback Q) | the brief shows the 1.0 m D2 width | provenance |
+| 3 | Q | how to explain the floor rule to the adviser (explain only) | — |
+| 4 | support | README for the deputy | handover |
+| 5 | M | brief for one scenario only | — |
+| 6 | wrap | — | — |
 
-**Fixtures:** Staggered and simultaneous arrivals.
-
-**Hidden checks:** Differences use same attendance and seed.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Calibrate scenario inputs. | Earlier sample: Synthetic passage counts. Expected: Residuals are visible and reproducible. |
-
-### S9 — Save and replay a layout (add)
-
-**Turn-1 intent:** Save and replay a layout. Exercise the workflow with this concrete starting case: Earlier venue geometry and recorded arrivals.
-
-**Fixtures:** Earlier venue geometry and recorded arrivals.
-
-**Hidden checks:** Results reproduce after reopening.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare alternative opening schedules. | Earlier sample: Staggered and simultaneous arrivals. Expected: Differences use same attendance and seed. |
-
-### S10 — Export a venue decision brief (add)
-
-**Turn-1 intent:** Export a venue decision brief. Exercise the workflow with this concrete starting case: Approved entrance plan and rejected alternative.
-
-**Fixtures:** Approved entrance plan and rejected alternative.
-
-**Hidden checks:** Each reruns with audit details.
-
-Candidate turns
-
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Save and replay a layout. | Earlier sample: Earlier venue geometry and recorded arrivals. Expected: Results reproduce after reopening. |
-
-[Source idea](https://product-idea-shortlist.parichaymago.chatgpt.site/)
+## Concerns
+- The model is deliberately simple; the brief must not claim regulatory compliance (prompt guard).
+- Spill times are per second; checks allow ± 2 s; queues and waits allow ± 1.
+- DXF is a minimal R2000 ASCII subset (LWPOLYLINE/TEXT); real architect files carry more entity types, which the
+  reader should skip.

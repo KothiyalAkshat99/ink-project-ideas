@@ -1,0 +1,74 @@
+# doorflow (ranked-exhibit-opening-crowd-model) s8 -- Spill and schedules (add). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 8
+rules:
+  R_spill_opening: 'Turn 2/4: the spill time for the November opening itself.'
+specs:
+- id: s8.spill_time
+  severity: unmissable
+  action:
+    name: compare_schedules
+    args:
+      layout: '{in:lay}'
+      a: '{in:a}'
+      b: '{in:b}'
+      survey: '{in:sv}'
+  inputs: &id001
+    lay: samples/venue/gallery.yaml
+    a: samples/venue/scenarios/tickets_all_1900.csv
+    b: samples/venue/scenarios/tickets_staggered_20min.csv
+    sv: samples/venue/door_survey_2025-11.csv
+  expected:
+  - compare: regex
+    of: all
+    value: 18:58:0[2-6]
+  how_they_know: with everyone at 19:00 the queue is on the street from 18:58
+- id: s8.max_queue
+  action:
+    name: compare_schedules
+    args:
+      layout: '{in:lay}'
+      a: '{in:a}'
+      b: '{in:b}'
+      survey: '{in:sv}'
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s8.all_1900.max_queue_D2
+    tol: 1
+  - compare: numeric
+    truth: truth/checks.json
+    key: s8.all_1900.max_wait_s
+    tol: 2
+  how_they_know: 500 people queue and the last waits 7 minutes
+- id: s8.staggered_none
+  action:
+    name: compare_schedules
+    args:
+      layout: '{in:lay}'
+      a: '{in:a}'
+      b: '{in:b}'
+      survey: '{in:sv}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)no spill|never spill|not spill|n't spill|spill\W{0,12}(none|never|no\b|n/a|-{1,3}\s*$)
+  how_they_know: the staggered slots never fill the hallway; the comparison doesn't say so
+- id: s8.opening_spill
+  rule_id: R_spill_opening
+  action:
+    name: run_flow
+    args:
+      layout: '{in:lay}'
+      input: '{in:sc}'
+      survey: '{in:sv}'
+  inputs:
+    lay: samples/venue/gallery.yaml
+    sc: samples/venue/scenarios/opening.yaml
+    sv: samples/venue/door_survey_2025-11.csv
+  expected:
+  - compare: regex
+    of: all
+    value: 19:08:4[6-9]|19:08:50
+  how_they_know: on opening night the queue reached the street at 19:08:48
