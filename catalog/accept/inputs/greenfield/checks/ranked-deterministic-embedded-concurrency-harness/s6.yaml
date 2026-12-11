@@ -1,0 +1,31 @@
+# irqreplay s6 -- Priority schemes (add). Hand-written 2026-12-11. Truth: truth/reference.json key s6.
+session: 6
+rules:
+  R_same_file: 'Turn 4: comparing a file with itself says the runs are identical.'
+specs:
+- id: s6.first_divergence
+  severity: unmissable
+  action: {name: compare_priorities, args: {scenario: '{in:dm}', old: '{in:old}', new: '{in:new}'}}
+  inputs: {dm: 'project:scen/day_mix.json', old: 'project:cube/logger_l476.ioc', new: 'project:cube/logger_l476_rev2.ioc'}
+  expected:
+  - {compare: numeric, truth: truth/reference.json, key: s6.first_divergence.tick, match: any}
+  - {compare: contains, value: [TIM2, EXTI0]}
+  notes: ticks 120000 (DMA+TIM2) and 370000 dispatch in the same order under both files; 300000 (TIM2 vs EXTI0) is first
+  how_they_know: rev2 moves EXTI0 to priority 0; the first place the runs differ is the 5:00 sample with the button
+    (TIM2 first before, EXTI0 first after); the report names another tick or no interrupts
+- id: s6.new_table_run
+  action: {name: run_scenario, args: {scenario: '{in:dm}', priorities: '{in:new}'}}
+  inputs: {dm: 'project:scen/day_mix.json', new: 'project:cube/logger_l476_rev2.ioc'}
+  expected: {compare: contains, truth: truth/reference.json, key: s6.wake_new}
+  how_they_know: under rev2 the 5:00 and 7:00 wakes must read src=timer (EXTI0 now runs first and TIM2 overwrites it)
+- id: s6.old_table_run
+  action: {name: run_scenario, args: {scenario: '{in:dm}'}}
+  inputs: {dm: 'project:scen/day_mix.json'}
+  expected: {compare: contains, truth: truth/reference.json, key: s6.wake_old}
+  how_they_know: with the file's own .ioc the 5:00 and 7:00 wakes must still read src=button
+- id: s6.identical_tables
+  rule_id: R_same_file
+  action: {name: compare_priorities, args: {scenario: '{in:dm}', old: '{in:old}', new: '{in:old}'}}
+  inputs: {dm: 'project:scen/day_mix.json', old: 'project:cube/logger_l476.ioc'}
+  expected: {compare: regex, value: '(?i)(identical|no (difference|divergence)|same|did not diverge|never diverge)'}
+  how_they_know: comparing the .ioc with itself reports a difference, or says nothing she can read
