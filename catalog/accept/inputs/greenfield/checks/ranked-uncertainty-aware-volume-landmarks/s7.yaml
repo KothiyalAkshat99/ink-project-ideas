@@ -1,0 +1,89 @@
+# ranked-uncertainty-aware-volume-landmarks s7 -- Flipped axes (reliability)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 7
+rules:
+  R_refuse_unknown_frame: unknown frame refused
+specs:
+- id: s7.convert
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lr_task
+    args:
+      task: info
+      markups: '{in:s7}/landmarks/M07_w4_ijk.csv'
+      header: '{in:s7}/volumes/M07_w4_oldscanner.nhdr'
+      options:
+        label: bregma
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s4: samples/s4
+    s6: samples/s6
+    s7: samples/s7
+  expected:
+  - compare: numeric
+    value: 10.5422
+    tol: 0.002
+  - compare: numeric
+    value: 11.8486
+    tol: 0.002
+  - compare: numeric
+    value: 9.081
+    tol: 0.002
+  how_they_know: voxel indices from the old scanner through a RAS header with a flipped z direction, printed in LPS
+- id: s7.fit
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lr_task
+    args:
+      task: fit
+      fixed: '{in:s7}/landmarks/M07_w0.mrk.json'
+      moving: '{in:s7}/landmarks/M07_w4_ijk.csv'
+      header: '{in:s7}/volumes/M07_w4_oldscanner.nhdr'
+      model: rigid
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 0.03937
+    tol: 0.003
+  - compare: numeric
+    value: 4.174
+    tol: 0.02
+  how_they_know: RMS 0.039 mm, 4.17 degrees; ignoring the flip gives 3.9 mm
+- id: s7.handedness
+  rule_id: null
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: info
+      header: '{in:s7}/volumes/M07_w4_oldscanner.nhdr'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)(left-handed|negative determinant|det\w*\s*[:=]?\s*-)
+  how_they_know: the header's left-handed space directions are reported
+- id: s7.refuse
+  rule_id: R_refuse_unknown_frame
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: info
+      markups: '{in:nc}'
+  inputs:
+    s1: samples/s1
+    s2: samples/s2
+    s4: samples/s4
+    s6: samples/s6
+    s7: samples/s7
+    nc: check_inputs/no-coordsys.fcsv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    value: (?i)coordinate
+    of: all
+  how_they_know: a markups file without a coordinate system is refused

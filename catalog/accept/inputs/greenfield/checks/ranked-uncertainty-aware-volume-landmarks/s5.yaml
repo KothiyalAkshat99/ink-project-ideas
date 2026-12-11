@@ -1,0 +1,76 @@
+# ranked-uncertainty-aware-volume-landmarks s5 -- Rigid vs similarity vs affine (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 5
+rules: {}
+specs:
+- id: s5.table
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lr_task
+    args:
+      task: compare
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: numeric
+    value: 0.09917
+    tol: 0.002
+  - compare: numeric
+    value: 0.09488
+    tol: 0.002
+  - compare: numeric
+    value: 0.07938
+    tol: 0.002
+  how_they_know: rigid 0.099, similarity 0.095, affine 0.079 mm RMS
+- id: s5.loo
+  rule_id: null
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: compare
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 0.14019
+    tol: 0.003
+  - compare: numeric
+    value: 0.128
+    tol: 0.003
+  how_they_know: 'leave-one-out: affine 0.140 is worse than rigid 0.128 (it overfits)'
+- id: s5.choice
+  rule_id: null
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: compare
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)(best|chosen|prefer|recommend)[^\n]*rigid|rigid[^\n]*(best|chosen|preferred|recommended)
+  how_they_know: AICc picks rigid (plain AIC would pick affine with only 10 points)
+- id: s5.scale
+  rule_id: null
+  severity: minor
+  action:
+    name: lr_task
+    args:
+      task: fit
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      model: similarity
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 1.004394
+    tol: 0.0005
+  how_they_know: similarity scale 1.0044

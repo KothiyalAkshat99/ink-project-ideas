@@ -1,0 +1,92 @@
+# ranked-uncertainty-aware-volume-landmarks s6 -- How sure is the transform (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 6
+rules: {}
+specs:
+- id: s6.tre_m1
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lr_task
+    args:
+      task: tre
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      targets: '{in:s6}/landmarks/M12_targets_w4.mrk.json'
+      options:
+        weights: sd
+        target: M1_cusp_L
+        seed: 7
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s4: samples/s4
+    s6: samples/s6
+  expected:
+  - any_of:
+    - compare: numeric
+      value: 0.0562
+      rel_tol: 0.2
+    - compare: numeric
+      value: 0.1
+      rel_tol: 0.1
+  how_they_know: 'predicted TRE at the molar tip: 0.056 mm by perturbing both time points with their sd (or 0.100 by Fitzpatrick''s
+    formula)'
+- id: s6.bootstrap
+  rule_id: null
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: tre
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      targets: '{in:s6}/landmarks/M12_targets_w4.mrk.json'
+      options:
+        weights: sd
+        target: M1_cusp_L
+        bootstrap: 2000
+        seed: 7
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 0.0422
+    rel_tol: 0.4
+  how_they_know: 'bootstrap over landmarks: about 0.04 mm'
+- id: s6.seeded
+  rule_id: null
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: tre
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      targets: '{in:s6}/landmarks/M12_targets_w4.mrk.json'
+      options:
+        weights: sd
+        bootstrap: 500
+        seed: 11
+  inputs: *id001
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: the same seed gives the same numbers
+- id: s6.incisor_worse
+  rule_id: null
+  severity: minor
+  action:
+    name: lr_task
+    args:
+      task: tre
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      targets: '{in:s6}/landmarks/M12_targets_w4.mrk.json'
+      options:
+        weights: sd
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - incisor_tip
+    - occiput
+  how_they_know: all five targets reported; the incisor tip far from the landmarks is the worst
