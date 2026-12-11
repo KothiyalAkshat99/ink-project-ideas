@@ -4,7 +4,7 @@
   python -I gen/gen_treebuild.py --real samples/genbank --out samples --truth truth [--seed 5]
   python -I gen/gen_treebuild.py --bulk OUT.fasta --taxa 1100 --truth truth      # s9 set (~0.8 MB), any time
 
-Needs numpy. Simulated GenBank-style downloads (samples/genbank/*.fasta, gen/sim_genbank.py) are only read to derive the "raw from the lab" set.
+Needs numpy. Real GenBank downloads (samples/genbank/*.fasta) are only read to derive the "raw from the lab" set.
 Truth: exact distance matrices (p, JC, K2P, Gamma-K2P a=0.5), reference NJ/UPGMA Newick, the generating trees and
 parameters, and lnL of fixed trees under JC/K2P/HKY+G4 by a reference Felsenstein pruning implementation.
 """
@@ -417,7 +417,7 @@ def s2(out, truth, rng):
 
 
 def s3_lab(out, truth, rng, real_dir):
-    """40 'new from the lab' reads derived from the GenBank-style COI records: ragged ends, N tails, one reverse-complemented."""
+    """40 'new from the lab' reads derived from real GenBank COI: ragged ends, N tails, one reverse-complemented."""
     pool = {}
     for fn in ("eupsophus_coi.fasta", "batrachyla_coi.fasta"):
         p = os.path.join(real_dir, fn)
@@ -494,7 +494,7 @@ def s6(out, truth, rng, real_dir):
     mixed["proteina_perdida"] = "MTNLRKTHPLMKIVNHSFIDLPAPSNISSWWNFGSLLGLCLIIQILTGLFLAMHYTSDTMTAFSSVTHICRDVNYGW"
     fasta(f"{out}/s6/mixed.fasta", mixed)
     json.dump({"true_tree": newick(tree), "n_tail_taxa": list(iupac)[:3],
-               "note_protein": "translated from the GenBank-style cyt b records with the vertebrate mitochondrial code; unaligned, frame not checked"},
+               "note_protein": "translated from real GenBank cyt b with the vertebrate mitochondrial code; unaligned, frame not checked"},
               open(f"{truth}/s6.json", "w"), indent=1)
     return {"iupac": iupac, "prot": prot}
 
