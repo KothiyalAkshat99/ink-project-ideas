@@ -1,0 +1,84 @@
+# ranked-generated-file-forensic-diff s2 -- Classify diffs (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 2
+rules:
+  R_bad_manifest: broken manifest input
+specs:
+- id: s2.counts
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: diff
+      a: '{in:s1}/builds/build-a'
+      b: '{in:s1}/builds/build-b'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: regex
+    value: (?i)identical\D{0,30}19
+  - compare: regex
+    value: (?i)metadata\D{0,30}24
+  - compare: regex
+    value: (?i)content\D{0,30}4\b
+  how_they_know: 'build-a vs build-b: 19 identical, 24 metadata-only (timestamp, CI workspace path), 4 content'
+- id: s2.content_list
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: diff
+      a: '{in:s1}/builds/build-a'
+      b: '{in:s1}/builds/build-b'
+      options:
+        only: content
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - bindings/msgs.rs
+    - include/msgs/BatteryState.hpp
+    - params/params_table.csv
+    - params/robot_params.cpp
+  - compare: not-contains
+    value:
+    - ImuSample.hpp
+  how_they_know: the four real changes are listed; ImuSample.hpp is not among them
+- id: s2.imu_metadata
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: diff
+      a: '{in:s1}/builds/build-a'
+      b: '{in:s1}/builds/build-b'
+      options:
+        artifact: include/msgs/ImuSample.hpp
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)metadata
+  how_they_know: 'ImuSample.hpp differs only by the Generated on line and the source: path'
+- id: s2.bad_manifest
+  rule_id: R_bad_manifest
+  severity: minor
+  action:
+    name: gd_task
+    args:
+      task: diff
+      a: '{in:bad}'
+      b: '{in:s1}/builds/build-b'
+  inputs:
+    s1: samples/s1
+    s2: samples/s2
+    bad: check_inputs/bad-manifest
+  expected:
+  - compare: no-crash
+  - compare: regex
+    value: (?i)(manifest|json|parse|invalid)
+    of: all
+  how_they_know: a truncated manifest is reported, no panic

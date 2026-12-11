@@ -1,0 +1,89 @@
+# ranked-generated-file-forensic-diff s4 -- Generator revisions (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 4
+rules: {}
+specs:
+- id: s4.counts
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: diff
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s4}/builds/build-c'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+  expected:
+  - compare: regex
+    value: (?i)identical\D{0,30}22
+  - compare: regex
+    value: (?i)formatting\D{0,30}20
+  - compare: regex
+    value: (?i)content\D{0,30}5\b
+  how_they_know: 'after the msggen bump: 22 identical, 20 formatting (banner, indentation), 5 content'
+- id: s4.generator
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: attribute
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s4}/builds/build-c'
+      options:
+        artifact: include/msgs/EStopStatus.hpp
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: msggen
+  - compare: regex
+    value: 2\.4\.0
+  - compare: regex
+    value: (?i)generator
+  how_they_know: 'EStopStatus.hpp changed content with identical inputs: attributed to msggen 2.3.0 -> 2.4.0'
+- id: s4.enum_list
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: diff
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s4}/builds/build-c'
+      options:
+        only: content
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - BatteryState.hpp
+    - EStopStatus.hpp
+    - FaultReport.hpp
+    - GripperState.hpp
+    - MissionStatus.hpp
+  - compare: not-contains
+    value:
+    - ImuSample.hpp
+  how_they_know: exactly the five headers with enums
+- id: s4.no_inputs
+  rule_id: null
+  severity: minor
+  action:
+    name: gd_task
+    args:
+      task: attribute
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s4}/builds/build-c'
+      options:
+        artifact: include/msgs/BatteryState.hpp
+  inputs: *id001
+  expected:
+  - compare: not-contains
+    value:
+    - 4baedd9
+    - BatteryState.yaml changed
+  how_they_know: 'no input is blamed: the source commit is the same'
