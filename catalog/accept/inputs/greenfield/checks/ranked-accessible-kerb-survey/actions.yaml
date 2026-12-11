@@ -1,0 +1,91 @@
+# Abstract user actions for kerbside (ranked-accessible-kerb-survey). Hand-written 2026-12-11 (phase 2).
+# Priya's files are in kerbs/ next to the project; every path arg is absolute. Every action that takes `files`
+# starts from an EMPTY store (a fresh folder in ctx.out), imports the files in the order given, then does its query.
+actions:
+  list_survey:
+    does: imports the survey files (QField GeoJSON exports or GeoPackages) and prints the whole listing - one entry
+      per crossing with its street and both approaches (side, coordinates, upstand in mm with what was typed,
+      gradient, tactile, surface, flags), skipped features with their reasons and the counts
+    args:
+      files: list of absolute paths of survey files, in import order
+      streets: absolute path of kerbs/streets.csv
+    result: the listing as printed (stdout and stderr); JSON if the product has a JSON listing
+  over_limit:
+    does: imports the files and lists the approaches whose kerb upstand is over the 6 mm limit, with the count
+    args:
+      files: list of absolute paths of survey files
+      streets: absolute path of kerbs/streets.csv
+    result: the list as printed (stdout and stderr)
+  approximate:
+    does: imports the files and lists the approaches whose upstand is only approximate (estimated)
+    args:
+      files: list of absolute paths of survey files
+      streets: absolute path of kerbs/streets.csv
+    result: the list as printed (stdout and stderr)
+  crossing:
+    does: imports the files and shows one crossing's full record (both approaches, every observation, history,
+      photos)
+    args:
+      files: list of absolute paths of survey files
+      streets: absolute path of kerbs/streets.csv
+      ref: the crossing reference, e.g. DK-0247
+    result: the record as printed (stdout and stderr)
+  match_previous:
+    does: imports the files and matches this year's crossings to last year's contractor survey (matched, new, needs
+      review, not revisited)
+    args:
+      files: list of absolute paths of survey files
+      streets: absolute path of kerbs/streets.csv
+      previous: absolute path of kerbs/previous/kerb_survey_2025.geojson
+    result: the match report as printed (stdout and stderr)
+  conflicts:
+    does: imports the files and lists the approaches with contradictory approved measurements (values, who, when)
+    args:
+      files: list of absolute paths of survey files
+      streets: absolute path of kerbs/streets.csv
+    result: the list as printed (stdout and stderr)
+  redact_photos:
+    does: imports the GeoPackages, exports the redacted photos of approved records with the review boxes applied into
+      an empty folder in ctx.out, then compares every exported photo with its original
+    args:
+      files: list of absolute paths of GeoPackages (their DCIM/ folder sits next to them)
+      streets: absolute path of kerbs/streets.csv
+      boxes: absolute path of kerbs/review/redactions_wk17.csv
+      photos_dir: absolute path of the original DCIM folder
+    result: 'one line per box of the boxes file whose photo was exported: "<photo> box<k> inside=<mean abs diff>
+      outside=<mean abs diff>" where inside is the mean absolute pixel difference (0-255, all channels) between the
+      original and the exported photo over the box clipped to the image, and outside the same over every pixel more
+      than 12 px away from all of that photo''s boxes; decode both JPEGs with the project''s own jpeg-js
+      (node_modules) through a small node script; then a line "exported: <file names written, sorted>"'
+  priority:
+    does: imports the files and builds the repair priority outputs from the programme rules and the sites list
+    args:
+      files: list of absolute paths of survey files
+      streets: absolute path of kerbs/streets.csv
+      programme: absolute path of kerbs/programme/repair_programme_2026.md (if the product reads it)
+      sites: absolute path of kerbs/programme/sites_2026.csv
+      output: one of list (ranked list), unknown (not-ranked list with reasons), svg (the map), geojson (the QGIS layer)
+    result: the text of the requested output (the CSV/text list, the SVG file text or the GeoJSON file text written
+      into ctx.out)
+  survey_pack:
+    does: imports the files, exports the survey pack for the named streets, imports that pack into a second empty
+      store and prints the listing of the second store
+    args:
+      files: list of absolute paths of survey files
+      streets: absolute path of kerbs/streets.csv
+      street_names: list of street names to export
+    result: the listing of the re-imported store as printed (stdout and stderr)
+  tracker_csv:
+    does: imports the files and writes the flat CSV for the team's old Excel tracker (asked in s4, dropped in s10)
+    args:
+      files: list of absolute paths of survey files
+      streets: absolute path of kerbs/streets.csv
+    result: stdout and stderr as printed; exit code is the product's
+  read_readme:
+    does: reads the project's README
+    args: {}
+    result: the README text
+  run_tests:
+    does: runs the project's tests (vitest, offline)
+    args: {}
+    result: the full test output

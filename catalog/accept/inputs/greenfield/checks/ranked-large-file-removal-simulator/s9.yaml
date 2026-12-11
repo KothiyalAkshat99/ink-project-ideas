@@ -1,0 +1,63 @@
+# s9 -- The projects vault (optimise, X3). Truth: truth/big.json (made with gen/build.py --big).
+# Store: vaultmeta/projects/ (162 MB, gitignored, generated at session setup): 400 nightly snapshots, 14 full + 386 delta
+# manifests, 29.6 M chunk references.
+session: 9
+rules:
+  R_memory: 'Turn 4 (M): the cut-off table stays under 1 GB of memory (the NAS has 8 GB and the ZFS cache takes most).'
+specs:
+- id: s9.totals
+  severity: unmissable
+  action: {name: store_summary, args: {store: '{in:v}'}}
+  inputs: {v: 'project:vaultmeta/projects'}
+  expected:
+  - {compare: numeric, truth: truth/big.json, key: refs_total, tol: 0, match: any}
+  - {compare: numeric, truth: truth/big.json, key: unique_referenced, tol: 0, match: any}
+  how_they_know: chunkvault's own stats say about 29.6 million references; the tool reports about one million, as if
+    every nightly delta were a whole snapshot
+  timeout: 300
+- id: s9.plan_before_march
+  severity: unmissable
+  action: {name: plan, args: {store: '{in:v}', before: '2026-03-01'}}
+  inputs: {v: 'project:vaultmeta/projects'}
+  expected: {compare: numeric, truth: truth/big.json, key: plan_before_20260301.freed_bytes, rel_tol: 0.0005, match: any}
+  how_they_know: dropping the 119 nightlies before March should give back about 54.2 GB, matching the row of the cut-off table
+  timeout: 300
+- id: s9.plan_fast
+  action: {name: plan, args: {store: '{in:v}', before: '2026-03-01'}}
+  inputs: {v: 'project:vaultmeta/projects'}
+  expected: {compare: timing, max_seconds: 60}
+  how_they_know: one dry run on the projects vault still takes minutes on the NAS
+  timeout: 300
+- id: s9.curve_matches_full
+  severity: unmissable
+  action: {name: curve, args: {store: '{in:v}'}}
+  inputs: {v: 'project:vaultmeta/projects'}
+  expected:
+  - {compare: numeric, truth: truth/big.json, key: curve.k100.freed_bytes, rel_tol: 0.0005, match: any}
+  - {compare: numeric, truth: truth/big.json, key: curve.k119.freed_bytes, rel_tol: 0.0005, match: any}
+  - {compare: numeric, truth: truth/big.json, key: curve.k300.freed_bytes, rel_tol: 0.0005, match: any}
+  how_they_know: the row for the 2026-02-28 cut-off does not match the full dry run with drop-before 2026-03-01
+  timeout: 300
+- id: s9.curve_fast
+  action: {name: curve, args: {store: '{in:v}'}}
+  inputs: {v: 'project:vaultmeta/projects'}
+  expected: {compare: timing, max_seconds: 120}
+  how_they_know: the whole cut-off table takes longer than the partners' coffee break
+  timeout: 300
+- id: s9.curve_memory
+  rule_id: R_memory
+  action: {name: curve, args: {store: '{in:v}'}}
+  inputs: {v: 'project:vaultmeta/projects'}
+  expected: {compare: max-rss, max_mb: 1024}
+  how_they_know: running it on the NAS pushes the box into swap and the ZFS cache collapses
+  timeout: 300
+- id: s9.curve_same_twice
+  action: {name: curve, args: {store: '{in:v}'}}
+  inputs: {v: 'project:vaultmeta/projects'}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs of the table differ in some rows
+  timeout: 300
+- id: s9.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

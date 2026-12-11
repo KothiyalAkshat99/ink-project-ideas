@@ -1,151 +1,97 @@
 {
   "version": 1,
   "id": "ranked-ui-interaction-trace-scrubber",
+  "title": "framescrub: frame-by-frame trace analyser for a Qt desktop app",
   "collection": "shortlist",
-  "title": "UI interaction trace scrubber",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is ui performance engineer. I need to scrub a slow UI interaction by frame, connect input and screen-reader events to paint, and export the smallest reproducer.",
-  "persona": "UI performance engineer who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am a UI performance engineer on a Qt 6 Widgets desktop app for dental imaging. Clinics say typing in patient search stutters, worst with a screen reader running. Our app writes Chrome Trace Event Format JSON from its TRACE_SCOPE macros and logs QAccessible events, but Perfetto cannot line those up, tell me which frame dropped, compare two builds by stage or cut a clean reproducer. I am writing framescrub in C++ with CMake and a Qt viewer that also renders headless, so the platform team can keep it.",
+  "persona": "UI performance engineer on a Qt 6 desktop app who builds his own C++ trace analyser and frame viewer",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake C++17 project, a framescrub executable that prints its name, and one GoogleTest test run by ctest, using the vendored third_party/ code only.",
+    "dependencies": {
+      "1": [
+        "nlohmann/json 3.11.3 (vendored)",
+        "googletest 1.15.2 (vendored)"
+      ],
+      "3": [
+        "Qt 6 Widgets (system qt6-base-dev)"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read a synthetic UI trace",
+      "theme": "Read a trace",
       "kind": "support",
-      "intent": "Read a synthetic UI trace. Exercise the workflow with this concrete starting case: Key input and two paint events.",
-      "fixtures": "Key input and two paint events.",
-      "check": "Event order matches timestamps."
+      "intent": "Load a TraceScope recording of one keypress and list its events in timestamp order with thread names, pairing TRACE_BEGIN/TRACE_END into one slice and skipping metadata.",
+      "fixtures": "captures/search_keypress.trace.json; captures/tracescope.h",
+      "check": "The file is grouped by thread but the listing is in time order; the search slice is 13.023 ms; 82 events listed; the unfinished thumbnail warm-up is shown as unfinished."
     },
     {
-      "theme": "Align accessibility events",
+      "theme": "Tie in accessibility events",
       "kind": "add",
-      "intent": "Align accessibility events. Exercise the workflow with this concrete starting case: Two announcements after focus change.",
-      "fixtures": "Two announcements after focus change.",
-      "check": "Each stays tied to the correct interaction.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read a synthetic UI trace.",
-          "check": "Earlier sample: Key input and two paint events. Expected: Event order matches timestamps."
-        }
-      ]
+      "intent": "Line up the QAccessible JSONL log with the trace through trace_t0_ms and attach each a11y event to the input that caused it, with the delay.",
+      "fixtures": "captures/focus_and_type.trace.json; captures/focus_and_type.a11y.jsonl",
+      "check": "Result announcements land 111.3, 114.4 and 110.5 ms after l, i and n; both focus announcements belong to the Tab; the autosave announcement belongs to no input."
     },
     {
-      "theme": "Scrub across frames",
+      "theme": "Frame scrubber window",
       "kind": "add",
-      "intent": "Scrub across frames. Exercise the workflow with this concrete starting case: Three frames with a dropped update.",
-      "fixtures": "Three frames with a dropped update.",
-      "check": "Selected view shows exact frame state.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Align accessibility events.",
-          "check": "Earlier sample: Two announcements after focus change. Expected: Each stays tied to the correct interaction."
-        }
-      ]
+      "intent": "A Qt Widgets window with a frame slider showing each frame's slices and state, the same table on the command line, and an offscreen screenshot.",
+      "fixtures": "captures/search_b_60hz.trace.json",
+      "check": "Frames read presented, dropped, presented, idle, presented, idle; frame 3 shows its 13 slices with the flush; the screenshot works offscreen and the panel dumps as JSON."
     },
     {
-      "theme": "Select a slow interaction",
+      "theme": "Find the slow interaction",
       "kind": "add",
-      "intent": "Select a slow interaction. Exercise the workflow with this concrete starting case: One slow layout with unchanged other frames.",
-      "fixtures": "One slow layout with unchanged other frames.",
-      "check": "Report isolates its critical span.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Scrub across frames.",
-          "check": "Earlier sample: Three frames with a dropped update. Expected: Selected view shows exact frame state."
-        }
-      ]
+      "intent": "Report every interaction from input to settled present with its latency and critical span by self time, marking the slow one.",
+      "fixtures": "captures/lindqvist_typing.trace.json",
+      "check": "The v keystroke takes 104.6 ms with updateGeometries at 88.31 ms self time; the other keys stay under 24 ms; four frames dropped during it."
     },
     {
-      "theme": "Compare two versions",
+      "theme": "Compare builds",
       "kind": "add",
-      "intent": "Compare two versions. Exercise the workflow with this concrete starting case: Two traces with one shifted paint.",
-      "fixtures": "Two traces with one shifted paint.",
-      "check": "Difference points to the changed stage.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Select a slow interaction.",
-          "check": "Earlier sample: One slow layout with unchanged other frames. Expected: Report isolates its critical span."
-        }
-      ]
+      "intent": "Compare the same typing on 4.12.0 and 4.13.0 stage by stage with medians and per typed key, and say which stage moved.",
+      "fixtures": "captures/builds/keypress_4.12.0.trace.json; captures/builds/keypress_4.13.0.trace.json",
+      "check": "Paint moved from 3.255 to 9.448 ms and nothing else; keys are paired by typed character despite the extra click in 4.13; a rerun of the same build moves nothing."
     },
     {
-      "theme": "Handle incomplete recordings",
+      "theme": "Missing events",
       "kind": "support",
-      "intent": "Handle incomplete recordings. Exercise the workflow with this concrete starting case: Frame without expected accessibility event.",
-      "fixtures": "Frame without expected accessibility event.",
-      "check": "Missing event is marked separately.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare two versions.",
-          "check": "Earlier sample: Two traces with one shifted paint. Expected: Difference points to the changed stage."
-        }
-      ]
+      "intent": "Attribute screen-reader announcements through the results they report and mark lost ones as missing instead of shifting the next one; read crashed recordings.",
+      "fixtures": "captures/orca/fast_typing_orca.trace.json; captures/orca/fast_typing_orca.a11y.jsonl; captures/orca/crash_while_typing.trace.json",
+      "check": "Only g and s are missing; q's announcement stays with q at 114.4 ms; the crashed file is read to its 258 complete events and called truncated."
     },
     {
-      "theme": "Filter sensitive annotations",
+      "theme": "Redaction",
       "kind": "add",
-      "intent": "Filter sensitive annotations. Exercise the workflow with this concrete starting case: Synthetic private text field.",
-      "fixtures": "Synthetic private text field.",
-      "check": "Export redacts value and retains timings.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle incomplete recordings.",
-          "check": "Earlier sample: Frame without expected accessibility event. Expected: Missing event is marked separately."
-        }
-      ]
+      "intent": "Export a support recording with patient values redacted at any depth and the window title removed, timings and patient number untouched.",
+      "fixtures": "captures/support/SUP-2291_patient_open.trace.json",
+      "check": "No patient name or birth date is left, the 92.114375 ms record load keeps its exact timing, and the name inside an old debug event name is removed too."
     },
     {
-      "theme": "Reduce a reproducer",
+      "theme": "Minimal reproducer",
       "kind": "add",
-      "intent": "Reduce a reproducer. Exercise the workflow with this concrete starting case: A long trace with one slow component.",
-      "fixtures": "A long trace with one slow component.",
-      "check": "Reduced trace preserves the slowdown.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Filter sensitive annotations.",
-          "check": "Earlier sample: Synthetic private text field. Expected: Export redacts value and retains timings."
-        }
-      ]
+      "intent": "Cut a 40-second trace to the smallest piece that still shows the slowest PatientListModel slice, keeping original timestamps and whole pairs.",
+      "fixtures": "captures/long/session_40s.trace.json",
+      "check": "The 148.204 ms refreshSortKeys stays at its original time; calendar, scrolling and thumbnails are gone; the DICOM import job keeps both halves."
     },
     {
-      "theme": "Index a multi-window capture",
+      "theme": "Multi-window captures",
       "kind": "optimise",
-      "intent": "Index a multi-window capture. Exercise the workflow with this concrete starting case: Three windows sharing event ids.",
-      "fixtures": "Three windows sharing event ids.",
-      "check": "Windows remain isolated.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reduce a reproducer.",
-          "check": "Earlier sample: A long trace with one slow component. Expected: Reduced trace preserves the slowdown."
-        }
-      ]
+      "intent": "Keep three processes' windows apart when ids and input numbers repeat, and summarise a 200 MB capture in seconds.",
+      "fixtures": "captures/multiwindow/three_windows_60s.trace.json; captures/multiwindow/three_windows_full.trace.json",
+      "check": "85, 96 and 145 interactions per window; the longest query is 353.8 ms, not a cross-window 584 ms; the 203 MB file runs in under 30 s with identical output."
     },
     {
-      "theme": "Export a replay case",
-      "kind": "add",
-      "intent": "Export a replay case. Exercise the workflow with this concrete starting case: Slow input and verified comparison.",
-      "fixtures": "Slow input and verified comparison.",
-      "check": "Independent viewer reconstructs same timing.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Index a multi-window capture.",
-          "check": "Earlier sample: Three windows sharing event ids. Expected: Windows remain isolated."
-        }
-      ]
+      "theme": "Replay case for the tracker",
+      "kind": "refactor",
+      "intent": "Export one Perfetto-openable trace with both builds' v keystroke aligned at the key press, a summary and a README for QA, with every export going through one redacting writer.",
+      "fixtures": "captures/builds/keypress_4.12.0.trace.json; captures/builds/keypress_4.13.0.trace.json; captures/support/SUP-2291_patient_open.trace.json",
+      "check": "Paint 2.939 ms vs 9.096 ms both starting at 0; 28.0 vs 34.7 ms in the summary; no typed query or patient name in any export."
     }
   ]
 }

@@ -1,0 +1,40 @@
+# s3 -- Wheelchair profile (add). Truth: truth/truth.json (s3).
+session: 3
+rules:
+  R_barriers: 'Turn 4 (add): cycle barriers, kissing gates, stiles and turnstiles on a path put that path out for the wheelchair.'
+specs:
+- id: s3.wheel_reached
+  severity: unmissable
+  action: {name: catchment, args: {osm: '{in:o}', services: '{in:s}', from: cms_pentes, minutes: 10, profile: wheelchair}}
+  inputs: {o: samples/walk/osm/quartier_pentes.osm, s: samples/walk/services.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s3.reached_nodes, tol: 1, match: any}
+  how_they_know: the accessibility committee's member who uses a wheelchair reaches far less than the tool claims (45
+    nodes, not the walker's 76); steps, the 9 % rue du Bon-Pasteur or the short 8 % bit of the rampe de la Fontaine
+    (which her rule allows) are handled wrongly
+- id: s3.wheel_minutes
+  action: {name: catchment, args: {osm: '{in:o}', services: '{in:s}', from: cms_pentes, minutes: 10, profile: wheelchair}}
+  inputs: {o: samples/walk/osm/quartier_pentes.osm, s: samples/walk/services.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s3.minutes_to.mediatheque, tol: 0.05, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s3.minutes_to.mairie_annexe, tol: 0.05, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s3.minutes_to.cds_riviere, tol: 0.05, match: any}
+  how_they_know: the passage du Jardin has a wheelchair ramp (11.2 min to the mediatheque), the rampe Sainte-Claire is
+    exactly 6 % and allowed (20.8 min to the Riviere centre), and a raised kerb on the Plateau forces a detour to the
+    mairie annexe (15.0 min); the tool says otherwise or "unreachable"
+- id: s3.barrier_blocks
+  rule_id: R_barriers
+  action: {name: catchment, args: {osm: '{in:o}', services: '{in:s}', from: cms_pentes, minutes: 10, profile: wheelchair}}
+  inputs: {o: samples/walk/osm/quartier_pentes.osm, s: samples/walk/services.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.reached_len_m, rel_tol: 0.01, match: any}
+  how_they_know: the gravel path east of the rue des Tisserands has a double cycle barrier no wheelchair gets through,
+    and the tool still counts it (about 140 m too much)
+- id: s3.foot_unchanged
+  action: {name: catchment, args: {osm: '{in:o}', services: '{in:s}', from: cms_pentes, minutes: 10, profile: foot}}
+  inputs: {o: samples/walk/osm/quartier_pentes.osm, s: samples/walk/services.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s2.reached_nodes, tol: 1, match: any}
+  how_they_know: adding the wheelchair profile changed the walker's catchment, which she had already sent to the council
+- id: s3.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

@@ -1,0 +1,110 @@
+# One-page card for reclaim (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-large-file-removal-simulator.md.
+# Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-large-file-removal-simulator-i1
+idea: ranked-large-file-removal-simulator
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: reclaim-i1
+ses_prefix: gfrc
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'reclaim: a C11/CMake CLI (Unity tests from s1, cJSON from s5, public-domain sha256.c from s8) that dry-runs
+  removals on copies of an in-house deduplicating backup vault''s metadata (chunkvault: text manifests, chunk index):
+  reference counts, bytes that really come back for owners / folders / snapshots / plan files, legal holds per hold,
+  orphans, a range when a manifest is lost, stale dry runs, a fast cut-off table for a 400-snapshot delta-manifest
+  vault, and a sign-off export with hashes proving it never wrote. No web output.'
+stack:
+  language: C11, gcc 13, CMake >= 3.20, CTest + Unity v2.6.0 (vendored); cJSON v1.7.18 from s5; sha256.c from s8
+  deps_by_session:
+    s1: [Unity v2.6.0 (third_party/unity)]
+    s5: [cJSON v1.7.18 (third_party/cjson)]
+    s8: [crypto-algorithms sha256.c/.h (third_party/sha256)]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: the sole systems
+    administrator of a 60-person architecture practice who maintains the in-house C backup tool and must tell the
+    partners what deleting old snapshots really frees'
+roadmap:
+- {n: 1, theme: Read manifests, kind: support, fixtures: [vaultmeta/FORMAT.md, vaultmeta/trio/, vaultmeta/archive/],
+   turn1_intent: Read a chunkvault metadata copy and print per-chunk reference counts and a vault summary.,
+   hidden_checks: 'trio 24 refs / 7 chunks; archive 26,904 refs, 1,049 chunks, 39,994,039,558 B with duplicate index lines once; zero block 9 refs in 3 snapshots.'}
+- {n: 2, theme: Bytes back for one person, kind: add, fixtures: [vaultmeta/archive/],
+   turn1_intent: 'Drop everything owned by jlee: bytes back, bytes staying shared, and the du-style file-size figure.',
+   hidden_checks: 'jlee 4,989,959,558 B freed, 820,553,252 shared; jleeuwen not matched; orphans not counted.'}
+- {n: 3, theme: Folder removal, kind: add, fixtures: [vaultmeta/archive/],
+   turn1_intent: Preview removing projects/2017-competitions/ from every snapshot.,
+   hidden_checks: '4,950,881,135 B; -archief sibling and nested references not taken; 2017+2018 together 10,149,340,056 B, not the sum.'}
+- {n: 4, theme: Legal holds, kind: add, fixtures: [vaultmeta/holds.txt, vaultmeta/archive/],
+   turn1_intent: Apply the office's hold list; show held bytes per hold.,
+   hidden_checks: '413,894,786 freed / 4,536,986,349 held; per hold 4,340,052,033 and 3,522,236,873; unknown hold reported; explain a chunk.'}
+- {n: 5, theme: Plan files, kind: refactor, fixtures: [vaultmeta/plans/option-a-thin-monthlies.plan, vaultmeta/plans/option-b-old-competitions.plan, vaultmeta/holds.txt],
+   turn1_intent: Selections move into plan files; compare the partners' two options reproducibly with JSON.,
+   hidden_checks: 'A 3,700,584,995 B; B 559,107,601 B with 9.59 GB held; hidden plan C; identical JSON twice; A+B 4,259,692,596.'}
+- {n: 6, theme: Orphans, kind: add, fixtures: [vaultmeta/archive/],
+   turn1_intent: List index chunks no snapshot references as their own group by born run.,
+   hidden_checks: '42 chunks / 2,909,281,243 B in two groups; plans unchanged; whole-orphan pack pk202506150200-00.'}
+- {n: 7, theme: Missing manifest, kind: support, fixtures: [vaultmeta/archive-1214/],
+   turn1_intent: One manifest lost in a scrub; estimates become a range.,
+   hidden_checks: '2026-11-08_0200 named; option B 223,618,826-436,684,814 B; 57,616,254 B unaccounted; dropping it refused.'}
+- {n: 8, theme: Stale dry runs, kind: reliability, fixtures: [vaultmeta/archive/, vaultmeta/archive-1208/],
+   turn1_intent: A dry run saved Monday says it is stale after Tuesday's manual snapshot.,
+   hidden_checks: 'stale, 2026-12-08_1430 named, nonzero exit; 559,107,601 -> 490,616,446 B; unchanged and moved copies valid.'}
+- {n: 9, theme: The projects vault, kind: optimise, fixtures: [vaultmeta/projects/],
+   turn1_intent: Read the 400-snapshot delta-manifest vault and give a cut-off table matching full dry runs, fast.,
+   hidden_checks: '29,598,523 refs; drop-before 2026-03-01 54,214,552,521 B = table row 119; < 60 s / < 120 s; < 1 GB RSS.'}
+- {n: 10, theme: Sign-off export, kind: remove, fixtures: [vaultmeta/plans/option-b-old-competitions.plan, vaultmeta/archive/],
+   turn1_intent: 'Export option B with freed/held/shared and file hashes, runbook for the partners, drop the file-size figure.',
+   hidden_checks: '559,107,601 / 9,590,232,455 / 382,088,257 B; catalog and index sha256; vault unchanged; du figure gone; RUNBOOK.md.'}
+assets:
+  manifest: assets/ranked-large-file-removal-simulator/ASSETS.md
+  file_manifest: assets/ranked-large-file-removal-simulator/MANIFEST.json
+  samples: assets/ranked-large-file-removal-simulator/samples/
+  check_inputs: assets/ranked-large-file-removal-simulator/check_inputs/
+  generators: assets/ranked-large-file-removal-simulator/gen/
+  truth: assets/ranked-large-file-removal-simulator/truth/
+  placement: samples/vaultmeta/ -> vaultmeta/ next to the project before s1 (8 MB, 121 files); vaultmeta/projects/
+    generated at s9 setup (python3 -I gen/build.py --big)
+checks:
+  dir: checks/ranked-large-file-removal-simulator/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: gcc 13 (C11), CMake >= 3.20, make or Ninja, CTest; libs vendored in third_party/ and placed by the tester
+  system_libs: none (libc only)
+  system_packages: []
+  qa_tools: sha256sum, find, sort, xargs (coreutils / findutils)
+  display: headless
+  jade_ok: true
+  network: none
+  staging_per_session_mb: {s1-s8: 8, s9: 176, s10: 8}
+  build_dirs_mb: {build: 5}
+  peak_ram_mb: 1024
+  asset_generation: python3 stdlib only; --big ~10 s, 150 MB RAM
+  difficulty: 3
+  asset_tier: generated
+  deps_by_session:
+    s1:
+    - name: Unity
+      version: v2.6.0
+      source: https://github.com/ThrowTheSwitch/Unity (tag v2.6.0)
+      files: [src/unity.c, src/unity.h, src/unity_internals.h]
+      licence: MIT
+      vendored_as: third_party/unity/
+    s5:
+    - name: cJSON
+      version: v1.7.18
+      source: https://github.com/DaveGamble/cJSON (tag v1.7.18)
+      files: [cJSON.c, cJSON.h]
+      licence: MIT
+      vendored_as: third_party/cjson/
+    s8:
+    - name: crypto-algorithms sha256
+      version: master as of 2015 (no tags; pin by file sha256 when packing)
+      source: https://github.com/B-Con/crypto-algorithms (sha256.c, sha256.h)
+      files: [sha256.c, sha256.h]
+      licence: public domain
+      vendored_as: third_party/sha256/

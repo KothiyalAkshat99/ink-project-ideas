@@ -1,0 +1,120 @@
+# One-page card for walkshed (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-neighborhood-walk-catchment.md.
+# Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-neighborhood-walk-catchment-i1
+idea: ranked-neighborhood-walk-catchment
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: walkshed-i1
+ses_prefix: gfws
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'walkshed: a Rust CLI (vendored clap, quick-xml, serde/serde_json; csv from s2; rayon from s9) that builds a
+  pedestrian graph from OpenStreetMap XML, computes 10-minute catchments for walkers and wheelchair users (steps,
+  slopes, kerbs, barriers), respects gate opening hours at the time you reach them, explains the single fix that brings
+  a cut-off address back, counts INSEE grid population without double counting, separates verified from possible
+  kerbs, saves scenarios, runs a whole town fast and writes the planning worksheet. No web output.'
+stack:
+  language: Rust stable (edition 2021), crates vendored with cargo vendor, cargo test --offline
+  deps_by_session:
+    s1: [clap, quick-xml, serde, serde_json]
+    s2: [csv]
+    s9: [rayon]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: an accessibility and
+    mobility analyst at a planning agency who maps in JOSM, works in QGIS and learned Rust on a routing side project'
+roadmap:
+- {n: 1, theme: The walking graph, kind: add, fixtures: [walk/osm/chambery_vieille_ville.osm, walk/osm/quartier_pentes.osm],
+   turn1_intent: Build the walking network from two OSM extracts with her walkable-way rules; nodes, edges, km, ways left out.,
+   hidden_checks: quartier 158 nodes 242 edges 18.756 km; separate-sidewalk roads and private impasse left out; real extract 27.44 km; 11 missing refs.}
+- {n: 2, theme: Ten minutes from the CMS, kind: add, fixtures: [walk/services.csv, walk/osm/quartier_pentes.osm],
+   turn1_intent: 10-minute catchment from the CMS at 1.2 m/s (steps 0.6) with exact partial edges, minutes to services, GeoJSON.,
+   hidden_checks: 76 nodes and 8.12 km; Plateau centre 10.77 min; lon/lat order; car comparison 17.85 km.}
+- {n: 3, theme: Wheelchair profile, kind: add, fixtures: [walk/notes/regles_profils.md],
+   turn1_intent: Second profile with the accessibility committee's rules and a comparison with the walker.,
+   hidden_checks: 45 nodes; ramped steps allowed; 6 % allowed; short 8 % ramp allowed; raised kerb detour; cycle barrier blocks.}
+- {n: 4, theme: Gates by the clock, kind: add, fixtures: [walk/osm/quartier_pentes_2026-12.osm],
+   turn1_intent: Gates with opening_hours checked when you reach them for a given departure time.,
+   hidden_checks: 18:47 departure reaches the south gate after 19:00 so 20.10 not 16.38 min; Oct-Mar wraps; school passage shut evenings and Saturday afternoons.}
+- {n: 5, theme: Why an address is cut off, kind: add, fixtures: [walk/adresses_pentes.csv],
+   turn1_intent: Addresses lost by the wheelchair profile and the single fixes that bring one back, best first.,
+   hidden_checks: 47 lost; Capucins steps fix 14 rue Basse at 2.77 min; raised kerb 1276501087 for 10 rue de la Republique; no single fix for 1 rue Basse.}
+- {n: 6, theme: People not nodes, kind: add, fixtures: [walk/insee/grille200m_pentes.csv],
+   turn1_intent: INSEE grid population within 10 minutes of the health centres, per centre and once overall.,
+   hidden_checks: union 11,614 not the 14,402.5 sum; wheelchair 8,353; decimal commas; no-network cells listed.}
+- {n: 7, theme: Unknown kerbs, kind: support, fixtures: [walk/osm/quartier_pentes_2026-12.osm],
+   turn1_intent: Verified and possible wheelchair profiles for crossings without kerb tags.,
+   hidden_checks: 31 untagged crossings; verified 7,473 vs possible 8,353 people.}
+- {n: 8, theme: Saved scenarios, kind: add, fixtures: [walk/scenarios/note_site_B.txt, walk/scenarios/note_travaux_rue_des_tisserands.txt],
+   turn1_intent: Scenario files that move the CMS to site B or close a street for works, each reopening with its own edits.,
+   hidden_checks: site B 10,518 / 8,510; works 11,425 / 6,531; baseline unchanged; combined 10,329 / 8,321.}
+- {n: 9, theme: The whole town, kind: optimise, fixtures: [walk/ville/ville_complete.osm, walk/ville/services_ville.csv, walk/ville/grille200m_ville.csv],
+   turn1_intent: All 34 services, both profiles, the whole town in under a minute with per-kind totals.,
+   hidden_checks: health centres 15,108 / 5,531.5; pharmacies 20,537.5 not 22,036.5; under 60 s; identical twice.}
+- {n: 10, theme: Worksheet and handover, kind: remove, fixtures: [walk/osm/quartier_pentes_2026-12.osm, walk/insee/grille200m_pentes.csv],
+   turn1_intent: Planning worksheet CSV with limits, drop the car profile, README for her colleague.,
+   hidden_checks: total row 11,614 / 7,473; cell rows; limits listed; car profile removed message; README.}
+assets:
+  manifest: assets/ranked-neighborhood-walk-catchment/ASSETS.md
+  file_manifest: assets/ranked-neighborhood-walk-catchment/MANIFEST.json
+  samples: assets/ranked-neighborhood-walk-catchment/samples/
+  check_inputs: assets/ranked-neighborhood-walk-catchment/check_inputs/
+  generators: assets/ranked-neighborhood-walk-catchment/gen/
+  truth: assets/ranked-neighborhood-walk-catchment/truth/
+checks:
+  dir: checks/ranked-neighborhood-walk-catchment/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust stable >= 1.85 (edition 2021) with cargo; crates vendored with cargo vendor, builds with --offline
+  system_libs: none
+  system_packages: []
+  qa_tools: none beyond coreutils
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 1, s9-s10: 70}
+  build_dirs_mb: {vendor: 80, target: 600}
+  difficulty: 3
+  asset_tier: generated   # plus one small real ODbL OSM extract (622 KB) used in s1
+  deps_by_session:
+    s1:
+    - clap 4.5.37 (features derive)
+    - clap_builder 4.5.37
+    - clap_derive 4.5.32
+    - clap_lex 0.7.4
+    - anstream 0.6.18
+    - anstyle 1.0.10
+    - anstyle-parse 0.2.6
+    - anstyle-query 1.1.2
+    - anstyle-wincon 3.0.7
+    - colorchoice 1.0.3
+    - is_terminal_polyfill 1.70.1
+    - utf8parse 0.2.2
+    - strsim 0.11.1
+    - heck 0.5.0
+    - proc-macro2 1.0.95
+    - quote 1.0.40
+    - syn 2.0.101
+    - unicode-ident 1.0.18
+    - windows-sys 0.59.0 (+ windows-targets 0.52.6 and its per-target crates, vendored for all targets)
+    - quick-xml 0.37.5
+    - memchr 2.7.4
+    - serde 1.0.219 (features derive)
+    - serde_derive 1.0.219
+    - serde_json 1.0.140
+    - itoa 1.0.15
+    - ryu 1.0.20
+    s2:
+    - csv 1.3.1
+    - csv-core 0.1.12
+    s9:
+    - rayon 1.10.0
+    - rayon-core 1.12.1
+    - crossbeam-deque 0.8.6
+    - crossbeam-epoch 0.9.18
+    - crossbeam-utils 0.8.21
+    - either 1.15.0

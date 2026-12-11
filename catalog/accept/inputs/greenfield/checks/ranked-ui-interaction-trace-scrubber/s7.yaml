@@ -1,0 +1,46 @@
+# s7 -- Redaction (add). Truth: truth/truth.json (s7). Names are fake patients in a support recording.
+session: 7
+rules:
+  R_name_in_event: 'Turn 3 (B): the old "Opened record: <name>" debug instant carries the patient name in the event name; cut it to "Opened record: [redacted]".'
+specs:
+- id: s7.values_redacted
+  severity: unmissable
+  action: {name: redact, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/support/SUP-2291_patient_open.trace.json}
+  expected:
+  - {compare: not-contains, value: [Lindqvist, Maja, lindq, '1991-06-24', '1958-11-03']}
+  - {compare: contains, value: ['[redacted]']}
+  how_they_know: he greps the export for the patient he searched for (typed as "lindq", the record, the window title
+    and the nested record.dob) and finds it
+- id: s7.timings_untouched
+  severity: unmissable
+  action: {name: redact, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/support/SUP-2291_patient_open.trace.json}
+  expected:
+  - {compare: regex, value: '92114\.375'}
+  - {compare: regex, value: '4295283\.431'}
+  - {compare: regex, value: '41806\.25\b'}
+  - {compare: regex, value: '\]\s*\}\s*\Z'}
+  how_they_know: the record load took 92.114375 ms at 4295.283431 ms in the original; in the export the numbers
+    are rounded, shifted or the file is not a complete trace any more
+  notes: literals read off the fixture (PatientRecord::load and DicomSeries::load of the Lindqvist record)
+- id: s7.patient_id_kept
+  severity: minor
+  action: {name: redact, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/support/SUP-2291_patient_open.trace.json}
+  expected: {compare: contains, value: [P-004812]}
+  how_they_know: support needs the internal patient number (not personal data) to find the record again, and it was
+    blanked too
+- id: s7.name_in_event_name
+  rule_id: R_name_in_event
+  action: {name: redact, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/support/SUP-2291_patient_open.trace.json}
+  expected:
+  - {compare: not-contains, value: ['Öberg', 'berg, Sven', Sven-Erik, 'Öberg']}
+  - {compare: regex, value: 'Opened record'}
+  how_they_know: the debug instant from the recent-patients list still says "Opened record" with the patient's full
+    name, or the event is gone altogether
+- id: s7.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

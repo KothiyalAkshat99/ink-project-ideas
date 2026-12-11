@@ -1,0 +1,36 @@
+# s1 -- Pair two builds (add). Truth: truth/truth.json (s1).
+session: 1
+rules:
+  R_dir_input: 'Turn 4 (add): the same pairing works on an unpacked build directory, not only on a .tar.gz.'
+specs:
+- id: s1.only_in_warm
+  severity: unmissable
+  action: {name: pair, args: {a: '{in:c}', b: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48209-build-clean.tar.gz, w: samples/drift/ci/48209-build-warm.tar.gz}
+  expected:
+  - {compare: contains, value: [kinematics_legacy.c.o, canopen.c.o]}
+  how_they_know: he listed both tarballs with tar tzf; the warm one still carries the old kinematics_legacy and canopen objects
+- id: s1.in_both_count
+  action: {name: pair, args: {a: '{in:c}', b: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48209-build-clean.tar.gz, w: samples/drift/ci/48209-build-warm.tar.gz}
+  expected: {compare: numeric, truth: truth/truth.json, key: s1.in_both, tol: 0, match: any}
+  how_they_know: build-info.json declares 18 artefacts and both tarballs have all of them; the count is off
+  notes: counts artefacts present in both (metadata files excluded); a tool that counts the './' directory entries or the four metadata files gets 22+
+- id: s1.other_commit_refused
+  severity: unmissable
+  action: {name: pair, args: {a: '{in:c}', b: '{in:o}'}}
+  inputs: {c: samples/drift/ci/48209-build-clean.tar.gz, o: samples/drift/ci/48215-build-warm.tar.gz}
+  expected:
+  - {compare: contains, of: all, truth: truth/truth.json, key: s1.shorts}
+  how_they_know: 48215 is the next commit (docs change); the tool compares it as if it were the same build instead of naming both commits
+- id: s1.dir_input
+  rule_id: R_dir_input
+  action: {name: pair, args: {a: '{in:c}', b: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48224-build-clean, w: samples/drift/ci/48224-build-warm}
+  expected:
+  - {compare: contains, value: [kinematics_legacy.c.o, canopen.c.o]}
+  how_they_know: the unpacked 48224 pair from the warm runner also has the leftover objects, but the tool only reads tarballs
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

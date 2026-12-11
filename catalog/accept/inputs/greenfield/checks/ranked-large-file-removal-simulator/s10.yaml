@@ -1,0 +1,48 @@
+# s10 -- Sign-off export, runbook, drop the du figure (remove). Truth: truth/truth.json (s10).
+session: 10
+rules:
+  R_drop_du_figure: 'Turn 2 (remove): the file-size ("du") total is gone from every report; partners kept quoting it.'
+specs:
+- id: s10.proof_buckets
+  severity: unmissable
+  action: {name: export_proof, args: {store: '{in:v}', plan_file: '{in:b}', holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s10.plan_b.freed_bytes, rel_tol: 0.001, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s10.plan_b.held_bytes, rel_tol: 0.001, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s10.plan_b.shared_bytes, rel_tol: 0.001, match: any}
+  how_they_know: the export's freed, held and shared bytes do not add up to the 10.53 GB option B touches, or differ
+    from the printed dry run
+- id: s10.proof_hashes
+  action: {name: export_proof, args: {store: '{in:v}', plan_file: '{in:b}', holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: contains, truth: truth/truth.json, key: s10.catalog_sha256}
+  - {compare: contains, truth: truth/truth.json, key: s10.index_sha256}
+  how_they_know: sha256sum of catalog and chunks.idx gives hashes the export does not list
+- id: s10.store_untouched
+  severity: unmissable
+  action: {name: proof_then_hash, args: {store: '{in:v}', plan_file: '{in:b}', holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected: {compare: contains, truth: truth/truth.json, key: s10.file_sha256_list}
+  how_they_know: sha256sum over the vault copy after the export no longer matches the hashes from before, so something
+    was written into it
+- id: s10.du_figure_gone
+  rule_id: R_drop_du_figure
+  action: {name: plan, args: {store: '{in:v}', owners: [jlee]}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected: {compare: not-contains, value: ['10792630406', '10,792,630,406', '10 792 630 406', '10.792.630.406']}
+  how_they_know: the dry run still prints the 10.8 GB file-size total for Jia that the partners keep quoting
+  notes: literal = truth s10.jlee_apparent_bytes in the usual groupings
+- id: s10.runbook
+  action: {name: read_doc, args: {name: RUNBOOK.md}}
+  expected:
+  - {compare: regex, value: '(?i)sha256|hash'}
+  - {compare: regex, value: '(?i)verify|stale'}
+  - {compare: regex, value: '(?i)hold'}
+  how_they_know: the partners' runbook does not say how to check the hashes, re-verify the dry run before pruning, or
+    what the holds mean
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

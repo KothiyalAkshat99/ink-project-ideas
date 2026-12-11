@@ -1,0 +1,47 @@
+# s6 -- Orphans (add). Truth: truth/truth.json (s6).
+session: 6
+rules:
+  R_orphan_explain: 'Turn 3 (Q then add): explaining an orphan chunk says nothing references it.'
+  R_orphan_packs: 'Turn 4 (add): packs that hold only orphan chunks are listed with their bytes.'
+specs:
+- id: s6.orphan_total
+  severity: unmissable
+  action: {name: orphans, args: {store: '{in:v}'}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s6.orphan_stored, rel_tol: 0.0005, match: any}
+  - {compare: regex, value: '(?<![0-9A-Za-z])42(?![0-9A-Za-z])'}
+  how_they_know: comm between the sorted index hashes and the sorted manifest hashes leaves 42 chunks, about 2.91 GB
+  notes: 42 = truth s6.orphan_chunks
+- id: s6.orphan_groups
+  action: {name: orphans, args: {store: '{in:v}'}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected:
+  - {compare: contains, value: [2024-11-03_0200, 2025-06-15_0200]}
+  - {compare: numeric, truth: truth/truth.json, key: s6.groups.2025_06_15_0200.stored, rel_tol: 0.001, match: any}
+  how_they_know: the orphans come from two runs (the November 2024 prune and the interrupted June 2025 Sunday run) and
+    the report doesn't group them that way
+- id: s6.plans_unchanged
+  action: {name: plan, args: {store: '{in:v}', plan_files: ['{in:b}'], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected: {compare: numeric, truth: truth/truth.json, key: s6.plan_b_freed_unchanged, rel_tol: 0.001, match: any}
+  how_they_know: after the orphan work option B suddenly frees about 2.9 GB more, the orphans' bytes
+- id: s6.explain_orphan
+  rule_id: R_orphan_explain
+  action: {name: explain, args: {store: '{in:v}', chunk: 4ab9471bdbb384f3fb1d4df664aafa0cdce9b4db0e4364b29e811d45f13afaf0}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected: {compare: regex, value: '(?i)orphan|no snapshot|not referenced|unreferenced|nothing references|no references'}
+  how_they_know: asking about a chunk from the pruned 2024 run gives an empty answer instead of saying nobody uses it
+  notes: literal chunk id = truth s6.orphan_example
+- id: s6.full_packs
+  rule_id: R_orphan_packs
+  action: {name: orphans, args: {store: '{in:v}'}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected:
+  - {compare: contains, value: pk202506150200-00}
+  - {compare: numeric, truth: truth/truth.json, key: s6.full_orphan_pack_stored, rel_tol: 0.001, match: any}
+  how_they_know: the June 2025 run's pack holds nothing but orphans and could go whole; the report doesn't name it
+- id: s6.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

@@ -1,151 +1,102 @@
 {
   "version": 1,
   "id": "ranked-neighborhood-walk-catchment",
+  "title": "walkshed: walking and wheelchair catchments over OpenStreetMap",
   "collection": "shortlist",
-  "title": "Neighborhood walk catchment",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is accessibility planning analyst. I need to choose a set of local services, compare real walking access under closure scenarios, and inspect which barriers exclude a block.",
-  "persona": "Accessibility planning analyst who can test new behavior with saved examples and report what actually happened.",
+  "about": "I am an accessibility and mobility analyst at a planning agency in Savoie. The council wants to know which homes are within a 10-minute walk of a health centre, and within 10 minutes for a wheelchair user, before it moves its centre médico-social. I am writing one offline Rust tool that builds the walking network from OpenStreetMap, applies our steps, slope, kerb and gate-hour rules, explains which fix would bring a cut-off street back, counts people from the INSEE grid without double counting and runs every scenario the council asks for.",
+  "persona": "Accessibility and mobility analyst at a planning agency who builds her own OpenStreetMap catchment tool in Rust",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots."
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Start with a cargo binary crate that prints the project name and a local smoke check, crates vendored with cargo vendor.",
+    "dependencies": {
+      "1": [
+        "clap",
+        "quick-xml",
+        "serde",
+        "serde_json"
+      ],
+      "2": [
+        "csv"
+      ],
+      "9": [
+        "rayon"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load a synthetic path graph",
+      "theme": "The walking graph",
+      "kind": "add",
+      "intent": "Build the walking network from the old-town test extract and the study quartier export with her walkable-way rules, printing nodes, edges, length and the ways left out by reason.",
+      "fixtures": "walk/osm/chambery_vieille_ville.osm; walk/osm/quartier_pentes.osm",
+      "check": "The quartier has 158 nodes, 242 edges and 18.756 km with separate-sidewalk roads and the private impasse left out; the real extract gives 27.44 km; 11 references to missing nodes are reported."
+    },
+    {
+      "theme": "Ten minutes from the CMS",
+      "kind": "add",
+      "intent": "Compute the 10-minute walking catchment from the CMS entrance at 1.2 m/s with steps at 0.6 m/s, exact partial edges, minutes to the other services and a GeoJSON for QGIS.",
+      "fixtures": "walk/services.csv; walk/osm/quartier_pentes.osm",
+      "check": "76 nodes and 8.12 km reached; the Plateau health centre is 10.77 minutes away; GeoJSON coordinates are lon, lat; the car comparison reaches 17.85 km."
+    },
+    {
+      "theme": "Wheelchair profile",
+      "kind": "add",
+      "intent": "Add the accessibility committee's wheelchair profile (no steps unless ramped, slope limit, raised kerbs, barriers) and compare it with the walker.",
+      "fixtures": "walk/notes/regles_profils.md",
+      "check": "45 nodes reached; the ramped passage, the exactly 6 % ramp and the short 8 % bit are allowed; a raised kerb forces a detour; the cycle barrier blocks."
+    },
+    {
+      "theme": "Gates by the clock",
+      "kind": "add",
+      "intent": "Use the December export's gate opening hours, checking each gate at the moment you reach it for a given departure time.",
+      "fixtures": "walk/osm/quartier_pentes_2026-12.osm",
+      "check": "Leaving at 18:47 reaches the park's south gate after 19:00, so the Riviere centre is 20.10 not 16.38 minutes; winter month ranges wrap; the school passage shuts in the evening and on Saturday afternoon."
+    },
+    {
+      "theme": "Why an address is cut off",
+      "kind": "add",
+      "intent": "List the addresses the wheelchair profile loses and, for one address, each single blocked way whose fix brings it back, best first.",
+      "fixtures": "walk/adresses_pentes.csv",
+      "check": "47 addresses lost; the Capucins steps bring 14 rue Basse back at 2.77 minutes; a raised kerb is the fix for 10 rue de la Republique; 1 rue Basse has no single fix."
+    },
+    {
+      "theme": "People not nodes",
+      "kind": "add",
+      "intent": "Count the INSEE 200 m grid population within 10 minutes of the three health centres, per centre and once overall, for both profiles.",
+      "fixtures": "walk/insee/grille200m_pentes.csv",
+      "check": "11,614 people on foot rather than the 14,402.5 sum; 8,353 by wheelchair; decimal commas parsed; cells with no path within 200 m listed apart."
+    },
+    {
+      "theme": "Unknown kerbs",
       "kind": "support",
-      "intent": "Load a synthetic path graph. Exercise the workflow with this concrete starting case: Six nodes and two services.",
-      "fixtures": "Six nodes and two services.",
-      "check": "All edges retain distances."
+      "intent": "Separate verified and possible wheelchair access for crossings that have no kerb tag at all.",
+      "fixtures": "walk/osm/quartier_pentes_2026-12.osm",
+      "check": "31 untagged crossings; 7,473 people verified against 8,353 possible."
     },
     {
-      "theme": "Compute a walking catchment",
+      "theme": "Saved scenarios",
       "kind": "add",
-      "intent": "Compute a walking catchment. Exercise the workflow with this concrete starting case: Known start and distance limit.",
-      "fixtures": "Known start and distance limit.",
-      "check": "Reachable nodes match hand check.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load a synthetic path graph.",
-          "check": "Earlier sample: Six nodes and two services. Expected: All edges retain distances."
-        }
-      ]
+      "intent": "Save and reopen scenario files that move the CMS to site B or close a street for works, each with its own edits.",
+      "fixtures": "walk/scenarios/note_site_B.txt; walk/scenarios/note_travaux_rue_des_tisserands.txt",
+      "check": "Site B gives 10,518 walkers and 8,510 wheelchair users; the works 11,425 and 6,531; the baseline stays 11,614 and 7,473; both edits together 10,329 and 8,321."
     },
     {
-      "theme": "Apply crossing rules",
-      "kind": "add",
-      "intent": "Apply crossing rules. Exercise the workflow with this concrete starting case: One time-specific blocked crossing.",
-      "fixtures": "One time-specific blocked crossing.",
-      "check": "Route respects the chosen time.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compute a walking catchment.",
-          "check": "Earlier sample: Known start and distance limit. Expected: Reachable nodes match hand check."
-        }
-      ]
+      "theme": "The whole town",
+      "kind": "optimise",
+      "intent": "Run all 34 services of the whole town for both profiles in under a minute with per-kind totals that count each cell once.",
+      "fixtures": "walk/ville/ville_complete.osm; walk/ville/services_ville.csv; walk/ville/grille200m_ville.csv",
+      "check": "Health centres reach 15,108 walkers and 5,531.5 wheelchair users; pharmacies 20,537.5 not 22,036.5; under 60 s; identical output twice."
     },
     {
-      "theme": "Add accessibility constraints",
-      "kind": "add",
-      "intent": "Add accessibility constraints. Exercise the workflow with this concrete starting case: A stepped shortcut and longer ramp.",
-      "fixtures": "A stepped shortcut and longer ramp.",
-      "check": "Accessible path uses only eligible segments.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Apply crossing rules.",
-          "check": "Earlier sample: One time-specific blocked crossing. Expected: Route respects the chosen time."
-        }
-      ]
-    },
-    {
-      "theme": "Compare facility changes",
-      "kind": "add",
-      "intent": "Compare facility changes. Exercise the workflow with this concrete starting case: Two service locations and same paths.",
-      "fixtures": "Two service locations and same paths.",
-      "check": "Affected block counts match reference.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Add accessibility constraints.",
-          "check": "Earlier sample: A stepped shortcut and longer ramp. Expected: Accessible path uses only eligible segments."
-        }
-      ]
-    },
-    {
-      "theme": "Show why a block loses access",
-      "kind": "add",
-      "intent": "Show why a block loses access. Exercise the workflow with this concrete starting case: One isolated neighborhood.",
-      "fixtures": "One isolated neighborhood.",
-      "check": "Missing connection is explicitly named.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare facility changes.",
-          "check": "Earlier sample: Two service locations and same paths. Expected: Affected block counts match reference."
-        }
-      ]
-    },
-    {
-      "theme": "Model uncertain links",
-      "kind": "add",
-      "intent": "Model uncertain links. Exercise the workflow with this concrete starting case: Two potentially passable edges.",
-      "fixtures": "Two potentially passable edges.",
-      "check": "Possible and verified catchments differ.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Show why a block loses access.",
-          "check": "Earlier sample: One isolated neighborhood. Expected: Missing connection is explicitly named."
-        }
-      ]
-    },
-    {
-      "theme": "Save neighborhood scenarios",
-      "kind": "add",
-      "intent": "Save neighborhood scenarios. Exercise the workflow with this concrete starting case: Two alternative closures.",
-      "fixtures": "Two alternative closures.",
-      "check": "Each reopens with its own graph edits.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Model uncertain links.",
-          "check": "Earlier sample: Two potentially passable edges. Expected: Possible and verified catchments differ."
-        }
-      ]
-    },
-    {
-      "theme": "Calculate population overlays",
-      "kind": "add",
-      "intent": "Calculate population overlays. Exercise the workflow with this concrete starting case: Synthetic block counts with shared borders.",
-      "fixtures": "Synthetic block counts with shared borders.",
-      "check": "Counts do not double count shared blocks.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Save neighborhood scenarios.",
-          "check": "Earlier sample: Two alternative closures. Expected: Each reopens with its own graph edits."
-        }
-      ]
-    },
-    {
-      "theme": "Export a planning worksheet",
-      "kind": "add",
-      "intent": "Export a planning worksheet. Exercise the workflow with this concrete starting case: Selected map and known limitations.",
-      "fixtures": "Selected map and known limitations.",
-      "check": "Another run matches coverage and route.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Calculate population overlays.",
-          "check": "Earlier sample: Synthetic block counts with shared borders. Expected: Counts do not double count shared blocks."
-        }
-      ]
+      "theme": "Worksheet and handover",
+      "kind": "remove",
+      "intent": "Write the planning worksheet CSV with its limits, drop the old car profile and write the README for her colleague.",
+      "fixtures": "walk/osm/quartier_pentes_2026-12.osm; walk/insee/grille200m_pentes.csv",
+      "check": "The total row shows 11,614 and 7,473; the Plateau cell is 2.87 minutes on foot and 15.71 verified by wheelchair; the car profile says it was removed; the README explains the profiles and the worksheet."
     }
   ]
 }

@@ -1,0 +1,93 @@
+# Abstract user actions for reclaim (ranked-large-file-removal-simulator). Hand-written 2026-12-11 (phase 2).
+# Bram's chunkvault metadata copies are in vaultmeta/ next to the project; every path arg is absolute.
+# A "store" is one vault copy folder (VAULT, catalog, chunks.idx, manifests/).
+actions:
+  store_summary:
+    does: reads a vault copy and prints its summary (snapshots, files, chunk references, unique chunks, bytes on disk
+      of the referenced chunks, and any warnings such as a catalog snapshot without a manifest)
+    args:
+      store: absolute path of the vault copy folder
+    result: the summary as printed (stdout and stderr)
+  chunk_refs:
+    does: shows the reference count of one chunk (how many references, in how many snapshots)
+    args:
+      store: absolute path of the vault copy folder
+      chunk: the chunk's full sha256 (64 hex digits)
+    result: the line(s) the tool prints for that chunk (stdout and stderr)
+  plan:
+    does: dry-runs a removal on a vault copy and prints what would come back. The selection is given either as
+      options (owners, paths, snapshots, before, keep) or as one or more plan files; holds apply when a holds file is
+      given. Nothing is deleted.
+    args:
+      store: absolute path of the vault copy folder
+      owners: optional list of user names whose files are dropped in every snapshot
+      paths: optional list of folders (subtrees, relative to the share root) dropped in every snapshot
+      snapshots: optional list of snapshot ids dropped whole
+      before: optional date YYYY-MM-DD; snapshots created before it are dropped
+      keep: optional list of snapshot ids never dropped as whole snapshots
+      plan_files: optional list of absolute paths of plan files (applied together)
+      holds: optional absolute path of the legal-holds file
+    result: the dry-run report as printed (stdout and stderr); exit code is the product's
+  plan_json:
+    does: the same dry run as `plan`, written as JSON (from s5)
+    args:
+      store: absolute path of the vault copy folder
+      plan_files: list of absolute paths of plan files
+      holds: optional absolute path of the legal-holds file
+    result: the JSON text
+  explain:
+    does: explains why one chunk would stay (or go) under a selection - which snapshots and files reference it, which
+      of those the selection drops, and which hold or kept file keeps it
+    args:
+      store: absolute path of the vault copy folder
+      chunk: the chunk's full sha256
+      paths: optional list of folders dropped
+      plan_files: optional list of plan files
+      holds: optional absolute path of the legal-holds file
+    result: the explanation as printed
+  orphans:
+    does: lists the chunks in the index that no snapshot references, as their own group (by the run that wrote them,
+      and the packs that hold only such chunks)
+    args:
+      store: absolute path of the vault copy folder
+    result: the orphan report as printed
+  save_and_verify:
+    does: saves a dry run of a plan against one vault copy (as Bram does on Monday), then checks that saved dry run
+      against a second copy (as he does before pruning) and prints whether it still holds
+    args:
+      store_then: absolute path of the vault copy the dry run is made on
+      plan_file: absolute path of the plan file
+      holds: absolute path of the legal-holds file
+      store_now: absolute path of the vault copy it is verified against
+    result: the verify output as printed (stdout and stderr); exit code is the product's
+  curve:
+    does: prints the cut-off table for a vault - for each k, the bytes that come back if the k oldest snapshots are
+      dropped
+    args:
+      store: absolute path of the vault copy folder
+    result: the table as printed
+  export_proof:
+    does: writes the sign-off export for a plan (plan, freed / held / shared breakdown, sha256 of every metadata file it
+      read) and reads it back
+    args:
+      store: absolute path of the vault copy folder
+      plan_file: absolute path of the plan file
+      holds: absolute path of the legal-holds file
+    result: the text of the export file it wrote
+  proof_then_hash:
+    does: writes the sign-off export for a plan, then lists the sha256 of every file under the vault copy (as Bram
+      checks with sha256sum before signing)
+    args:
+      store: absolute path of the vault copy folder
+      plan_file: absolute path of the plan file
+      holds: absolute path of the legal-holds file
+    result: the sha256sum listing of the vault copy taken after the export
+  read_doc:
+    does: reads a document in the project root
+    args:
+      name: file name, e.g. README.md or RUNBOOK.md
+    result: the document text
+  run_tests:
+    does: configures, builds and runs the unit tests (ctest, offline)
+    args: {}
+    result: the full test output

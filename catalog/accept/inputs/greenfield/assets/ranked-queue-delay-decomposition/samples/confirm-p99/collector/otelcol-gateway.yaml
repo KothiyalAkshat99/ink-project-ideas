@@ -1,0 +1,35 @@
+# gateway collector (otelcol-contrib 0.114.0) on obs-gw-1, trimmed to the traces pipeline
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 1536
+  batch:
+    timeout: 2s
+    send_batch_size: 8192
+
+exporters:
+  file/traces:
+    path: /var/lib/otelcol/export/traces.jsonl
+    format: json
+    rotation:
+      max_megabytes: 10
+      max_days: 3
+      localtime: false
+    flush_interval: 1s
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [file/traces]
+
+# Agents (one otelcol per host) export with batch timeout 5s and an in-memory sending queue.
+# Nightly archive job (cron 00:20 on obs-gw-1): every rotated file is compressed with `zstd -3 --rm` and renamed
+# traces-<rotation time UTC>.jsonl.zst, then copied to the incident share.

@@ -1,0 +1,45 @@
+# s6 -- Population (add, X3). Truth: truth/truth.json (s6). Grid: INSEE-style 200 m cells, ';' and decimal comma.
+session: 6
+rules:
+  R_no_network: 'Turn 4 (add): cells whose centre is more than 200 m from any path are listed as "no network", not counted in or out.'
+specs:
+- id: s6.union_foot
+  severity: unmissable
+  action: {name: population, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10, profile: foot}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s6.union_foot, tol: 1, match: any}
+  how_they_know: the quartier has 12,520 people and the three centres' catchments add up to more people than that
+    reach any of them; the people reached by two centres are counted twice (14,402 instead of 11,614)
+- id: s6.per_centre
+  action: {name: population, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10, profile: foot}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s6.per_centre.foot.cms_pentes, tol: 1, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s6.per_centre.foot.msp_plateau, tol: 1, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s6.per_centre.foot.cds_riviere, tol: 1, match: any}
+  how_they_know: her QGIS selection of the cells whose nearest node is inside the CMS catchment sums to 5,215 people
+- id: s6.union_wheelchair
+  action: {name: population, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10, profile: wheelchair}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s6.union_wheelchair, tol: 1, match: any}
+  how_they_know: by wheelchair 8,353 people are within 10 minutes of a health centre in her manual check; the tool's
+    figure is different
+- id: s6.grid_total
+  action: {name: population, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10, profile: foot}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s6.total_pop, tol: 1, match: any}
+  how_they_know: the INSEE file says 12,519.5 people for the quartier; the tool's total is off, the decimal commas were
+    read wrong
+- id: s6.no_network_cells
+  rule_id: R_no_network
+  action: {name: population, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10, profile: foot}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected:
+  - {compare: contains, value: [CRS3035RES200mN2539800E4019600, CRS3035RES200mN2540200E4019600]}
+  - {compare: numeric, truth: truth/truth.json, key: s6.no_network_pop, tol: 1, match: any}
+  how_they_know: the hamlet east of the Plateau and the unmapped slope cell (300 people) have no path within 200 m and
+    are silently counted as "outside"
+- id: s6.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

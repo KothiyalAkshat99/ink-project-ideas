@@ -1,0 +1,50 @@
+# s1 -- Read a trace (support). Truth: truth/truth.json (s1).
+session: 1
+rules:
+  R_unfinished: 'Turn 4 (add): a B with no matching E (recording stopped mid-scope) is listed as unfinished, not dropped.'
+specs:
+- id: s1.ts_order
+  severity: unmissable
+  action: {name: list_events, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/search_keypress.trace.json}
+  expected:
+  - {compare: regex, value: 'ThumbnailCache::warmUp[\s\S]*InputEvent[\s\S]*PatientSearchModel::filter[\s\S]*PatientListModel::setResults[\s\S]*PatientListView::paintEvent'}
+  how_they_know: the warm-up started 20 ms before the keypress and the search ran before the results landed, but the
+    listing shows them in file order (GUI thread first), so the worker's search appears after the paint
+- id: s1.be_as_one_slice
+  action: {name: list_events, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/search_keypress.trace.json}
+  expected:
+  - any_of:
+    - {compare: numeric, truth: truth/truth.json, key: s1.filter_ms, tol: 0.01, match: any}
+    - {compare: numeric, value: 13023.0, tol: 10, match: any}
+  how_they_know: PatientSearchModel::filter is a TRACE_BEGIN/TRACE_END pair and should show as one slice of about
+    13.0 ms; he sees two loose lines or no duration
+  notes: 13023 us = truth s1.filter_ms in microseconds
+- id: s1.thread_names
+  action: {name: list_events, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/search_keypress.trace.json}
+  expected: {compare: contains, value: [GUI thread, PatientSearchWorker, ThumbnailLoader, FrameClock]}
+  how_they_know: the lines show bare tids like 12044 instead of the thread names the recorder wrote
+- id: s1.total
+  severity: minor
+  action: {name: list_events, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/search_keypress.trace.json}
+  expected:
+  - any_of:
+    - {compare: numeric, truth: truth/truth.json, key: s1.listed_events, tol: 0, match: any}
+    - {compare: numeric, truth: truth/truth.json, key: s1.file_events, tol: 0, match: any}
+  - {compare: not-contains, value: [thread_sort_index]}
+  how_they_know: the total doesn't match the 82 slices and instants he counts in the file (83 lines with the E), or
+    the metadata lines show up as events
+- id: s1.unfinished
+  rule_id: R_unfinished
+  action: {name: list_events, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/search_keypress.trace.json}
+  expected:
+  - {compare: regex, value: '(?i)ThumbnailCache::warmUp[^\n]*(unfinished|not finished|no end|unclosed|open|incomplete|did not end|still running|unterminated|missing end|no E\b)|(unfinished|not finished|no end|unclosed|incomplete|did not end|still running|unterminated|missing end)[^\n]*ThumbnailCache::warmUp'}
+  how_they_know: the thumbnail warm-up was still running when he stopped recording; it vanished from the list
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

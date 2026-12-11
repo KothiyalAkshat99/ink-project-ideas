@@ -1,0 +1,46 @@
+# s2 -- Hash with normalisation (add). Truth: truth/truth.json (s2). Pair 48224 (commit "motion: anti-windup clamp").
+session: 2
+rules:
+  R_damaged_archive: 'Turn 4 (B?): an archive that is cut short (upload interrupted) is reported as damaged, not a crash.'
+specs:
+- id: s2.real_differences
+  severity: unmissable
+  action: {name: diff, args: {clean: '{in:c}', warm: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48224-build-clean, w: samples/drift/ci/48224-build-warm}
+  expected:
+  - {compare: regex, value: '(?im)^(?=.*\bpid\.c\.o\b)(?=.*(differ|mismatch)).*$'}
+  - {compare: regex, value: '(?im)^(?=.*\blibmotion\.a\b)(?=.*(differ|mismatch)).*$'}
+  - {compare: regex, value: '(?im)^(?=.*(?:^|[ \t/])rcd(?:[ \t:,]|$))(?=.*(differ|mismatch)).*$'}
+  how_they_know: objdump -d of pid.c.o from the two trees shows different code (the warm one has no integrator clamp), and the tool calls it equal
+- id: s2.archive_noise_masked
+  severity: unmissable
+  action: {name: diff, args: {clean: '{in:c}', warm: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48224-build-clean, w: samples/drift/ci/48224-build-warm}
+  expected:
+  - {compare: regex, value: '(?im)^(?=.*\blibcore\.a\b)(?!.*\bdiffers\b)(?!.*mismatch).*$'}
+  - {compare: regex, value: '(?im)^(?=.*\blibcomm\.a\b)(?!.*\bdiffers\b)(?!.*mismatch).*$'}
+  how_they_know: ar tv shows the same members with the same sizes in libcore.a, only the dates and owner differ, yet it is flagged
+- id: s2.buildid_noise_masked
+  action: {name: diff, args: {clean: '{in:c}', warm: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48224-build-clean, w: samples/drift/ci/48224-build-warm}
+  expected:
+  - {compare: regex, value: '(?im)^(?=.*(?:^|[ \t/])rctool(?:[ \t:,]|$))(?!.*\bdiffers\b)(?!.*mismatch).*$'}
+  how_they_know: readelf -n shows only the build-id differs in rctool (uuid build-ids), and the tool reports it as a real difference
+- id: s2.objects_same
+  action: {name: diff, args: {clean: '{in:c}', warm: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48224-build-clean, w: samples/drift/ci/48224-build-warm}
+  expected:
+  - {compare: regex, value: '(?im)^(?=.*\bkinematics\.c\.o\b)(?!.*\bdiffers\b)(?!.*mismatch).*$'}
+  - {compare: regex, value: '(?im)^(?=.*\bversion_gen\.h\b)(?!.*\bdiffers\b)(?!.*mismatch).*$'}
+  how_they_know: sha256sum gives the same hash for kinematics.c.o and version_gen.h in both trees
+- id: s2.damaged_archive
+  rule_id: R_damaged_archive
+  hunt_only: true
+  action: {name: diff, args: {clean: '{in:c}', warm: '{in:w}'}}
+  inputs: {c: samples/drift/ci/48224-build-clean, w: check_inputs/truncated_warm}
+  expected: {compare: no-crash}
+  how_they_know: a warm upload that was cut off half-way through libmotion.a makes the tool panic
+- id: s2.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

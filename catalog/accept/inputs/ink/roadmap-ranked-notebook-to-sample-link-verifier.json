@@ -1,8 +1,8 @@
 {
   "project": "ranked-notebook-to-sample-link-verifier",
-  "about": "My role is field collection technician. I need to link field labels to time-stamped notes, resolve uncertain associations in a later review, and export a verified collection register.",
-  "persona": "Field collection technician who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Node.js package with a TypeScript entry point and a node:test smoke check. Build the mobile workflow in a local, mobile-sized browser interface. Use scripted viewport and interaction fixtures within the offline harness.",
+  "about": "I am a field and collections technician for a museum's freshwater invertebrate collection in Valdivia, Chile. After each survey trip two ODK Collect tablets come back with one form per vial, the lab scans every returned vial's QR code, and I have to say which vial belongs to which note before we publish to GBIF. I am writing an offline TypeScript CLI that links them by exact and partial labels, lets me review the doubtful ones in the terminal, repairs a tablet clock that reset to 2019, keeps resubmissions, missing and discarded vials apart, compares times in Chile time, releases only consented streams and writes a Darwin Core occurrence register.",
+  "persona": "Field and collections technician at a natural-history museum who builds her own field-note to vial linker in TypeScript",
+  "empty": "Start with an npm package (type module), a tsconfig that compiles src/ to dist/, a src/cli.ts that prints the project name, and one vitest smoke test.",
   "marker": "package.json",
   "total": 10,
   "min_turns": 4,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Create sample and note ids",
-      "goals": "Create sample and note ids. Exercise the workflow with this concrete starting case: Three mock sample packets and four notes.",
+      "theme": "Load notes and vials",
+      "goals": "Read both ODK Central tablet exports and the lab's Excel intake list; every note known by its instanceID and every vial by its QR code; list both with counts per tablet and per stream.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Link exact labels",
-      "goals": "Link exact labels. Exercise the workflow with this concrete starting case: Matching label and timestamp.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Create sample and note ids.",
+      "theme": "Exact links",
+      "goals": "Link a vial to the note carrying its exact label on the bag date, with conflict, date-mismatch and no-note statuses and the old sibling-time fallback, one line per vial.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Handle ambiguous labels",
-      "goals": "Handle ambiguous labels. Exercise the workflow with this concrete starting case: Two specimens share a partial code.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Link exact labels.",
+      "theme": "Partial codes and review",
+      "goals": "Give suffix-only labels like 017-B their candidate vials, link unique ones, hold the rest ranked by distance and review them in the terminal with piped answers or a decisions file.",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Capture on a disconnected device",
-      "goals": "Capture on a disconnected device. Exercise the workflow with this concrete starting case: Two observed notes near a clock reset.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle ambiguous labels.",
+      "theme": "The tablet that went back to 2019",
+      "goals": "Infer real times for tablet B's notes stamped 2019 from crew B's Garmin waypoints with a median offset, keeping the original stamps and flagging the inferred ones.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Duplicates and corrections",
+      "goals": "Treat a resubmitted form from the same tablet within 50 m and 3 hours as one event where the later values win, keeping both note ids.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Reconcile repeat observations",
-      "goals": "Reconcile repeat observations. Exercise the workflow with this concrete starting case: Duplicate note and a corrected field.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Capture on a disconnected device.",
+      "theme": "Missing vs discarded",
+      "goals": "Tell vials that never came back (missing) from those thrown away in the field (discard log), and flag a discarded vial that was returned anyway.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Review a missing sample",
-      "goals": "Review a missing sample. Exercise the workflow with this concrete starting case: Expected label not present in returns.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Reconcile repeat observations.",
+      "theme": "Chile time",
+      "goals": "Compare instants instead of wall clocks across a UTC tablet and a fixed GMT-3 tablet, take a note's day in America/Santiago with the 5 April DST change, and show local times.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Release only consented records",
+      "goals": "Write a release CSV with Darwin Core column names of linked vials from consented streams only, with withheld vials in a separate internal list with reasons.",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Resolve time-zone variation",
-      "goals": "Resolve time-zone variation. Exercise the workflow with this concrete starting case: Two hours expressed under different offsets.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Review a missing sample.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Release a consented selection",
-      "goals": "Release a consented selection. Exercise the workflow with this concrete starting case: One anonymous note and one withheld record.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Resolve time-zone variation.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
-    },
-    {
-      "theme": "Reopen an interrupted batch",
-      "goals": "Reopen an interrupted batch. Exercise the workflow with this concrete starting case: App restart mid-link review.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Release a consented selection.",
+      "theme": "Interrupted review",
+      "goals": "Keep review decisions in an append-only log that survives a crash and replays on a corrected tablet export, reporting decisions that no longer apply.",
       "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export a collection register",
-      "goals": "Export a collection register. Exercise the workflow with this concrete starting case: Reviewed and unresolved associations.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Reopen an interrupted batch.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Darwin Core register",
+      "goals": "Export the Darwin Core occurrence register with link evidence and an unresolved list, remove the old by-time fallback, and write the README for next season's technician.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }

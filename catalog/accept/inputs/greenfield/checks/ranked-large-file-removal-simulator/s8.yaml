@@ -1,0 +1,41 @@
+# s8 -- Stale plans (reliability, X2). Truth: truth/truth.json (s8). Monday copy archive/, Tuesday copy archive-1208/.
+session: 8
+rules:
+  R_moved_copy: 'Turn 4 (M): a saved dry run stays valid when the same vault copy sits in another folder.'
+specs:
+- id: s8.stale_flagged
+  severity: unmissable
+  action: {name: save_and_verify, args: {store_then: '{in:m}', plan_file: '{in:b}', holds: '{in:h}', store_now: '{in:t}'}}
+  inputs: {m: samples/vaultmeta/archive, t: samples/vaultmeta/archive-1208,
+    b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)stale|out of date|outdated|changed|no longer'}
+  - {compare: contains, of: all, value: 2026-12-08_1430}
+  how_they_know: a manual snapshot landed on Tuesday afternoon and Monday's dry run still says it is fine to prune
+- id: s8.new_figure
+  action: {name: save_and_verify, args: {store_then: '{in:m}', plan_file: '{in:b}', holds: '{in:h}', store_now: '{in:t}'}}
+  inputs: {m: samples/vaultmeta/archive, t: samples/vaultmeta/archive-1208,
+    b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: numeric, of: all, truth: truth/truth.json, key: s8.monday_freed, rel_tol: 0.001, match: any}
+  - {compare: numeric, of: all, truth: truth/truth.json, key: s8.tuesday_freed, rel_tol: 0.001, match: any}
+  how_they_know: Ruud copied the Sportcampus Noord entry into a new project, so option B frees about 68 MB less now; the
+    verify output does not show Monday's and today's figure
+- id: s8.unchanged_valid
+  severity: unmissable
+  action: {name: save_and_verify, args: {store_then: '{in:m}', plan_file: '{in:b}', holds: '{in:h}', store_now: '{in:m}'}}
+  inputs: {m: samples/vaultmeta/archive, b: samples/vaultmeta/plans/option-b-old-competitions.plan, h: samples/vaultmeta/holds.txt}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: verifying Monday's dry run against the very same copy fails, so the check cries wolf every time
+- id: s8.moved_copy_valid
+  rule_id: R_moved_copy
+  action: {name: save_and_verify, args: {store_then: '{in:m}', plan_file: '{in:b}', holds: '{in:h}', store_now: '{in:m2}'}}
+  inputs: {m: samples/vaultmeta/archive, m2: check_inputs/archive-moved, b: samples/vaultmeta/plans/option-b-old-competitions.plan,
+    h: samples/vaultmeta/holds.txt}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: he rsynced the same vault copy to another disk and the dry run is called stale although nothing changed
+- id: s8.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

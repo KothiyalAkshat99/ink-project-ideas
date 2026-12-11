@@ -1,0 +1,53 @@
+# s3 -- Hunk dependencies (add). Truth: truth/truth.json (s3). Definitions as Tamar states them: hunk H of patch B
+# needs earlier patch A when H removes or changes a line that A added ("line"); from R_context also when a line A
+# added is among H's context lines ("context"). Lines of A are numbered as in the file right after A.
+session: 3
+rules:
+  R_context: 'Turn 3 (bug/ask): a hunk whose context lines include lines an earlier patch added needs that patch too; list it as a context dependency.'
+specs:
+- id: s3.p7_needs_p4_lines
+  severity: unmissable
+  action: {name: deps, args: {series: '{in:m}', bundle: '{in:b}'}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s3.hunks.7.0.needs.1.removed_lines.0, tol: 0, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s3.hunks.7.0.needs.1.removed_lines.1, tol: 0, match: any}
+  how_they_know: patch 7 rewrites the two pending_len lines patch 4 adds, which are lines 217-218 of ep0.c after patch 4; the report gives other lines (e.g. 214-215, where they sit after patch 6)
+- id: s3.graph_line_edges
+  severity: unmissable
+  action: {name: deps_graph, args: {series: '{in:m}', bundle: '{in:b}'}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: '(?<![\w.])"?(?:p|patch[ _]?)?0*7"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*4"?(?![\w])|(?<![\w.])"?(?:p|patch[ _]?)?0*4"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*7"?(?![\w])'}
+  - {compare: regex, value: '(?<![\w.])"?(?:p|patch[ _]?)?0*9"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*7"?(?![\w])|(?<![\w.])"?(?:p|patch[ _]?)?0*7"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*9"?(?![\w])'}
+  - {compare: regex, value: '(?<![\w.])"?(?:p|patch[ _]?)?0*11"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*10"?(?![\w])|(?<![\w.])"?(?:p|patch[ _]?)?0*10"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*11"?(?![\w])'}
+  - {compare: regex, value: '(?<![\w.])"?(?:p|patch[ _]?)?0*12"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*3"?(?![\w])|(?<![\w.])"?(?:p|patch[ _]?)?0*3"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*12"?(?![\w])'}
+  how_they_know: in xdot the arrows 7-4, 9-7, 11-10 and 12-3 are missing although each of those patches rewrites lines the other one adds
+  notes: truth s3.edge_list (line edges)
+- id: s3.no_false_edge_6_4
+  action: {name: deps_graph, args: {series: '{in:m}', bundle: '{in:b}'}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: '\A(?![\s\S]*(?:(?<![\w.])"?(?:p|patch[ _]?)?0*6"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*4"?(?![\w])|(?<![\w.])"?(?:p|patch[ _]?)?0*4"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*6"?(?![\w])))'}
+  - {compare: regex, value: '\A(?![\s\S]*(?:(?<![\w.])"?(?:p|patch[ _]?)?0*10"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*5"?(?![\w])|(?<![\w.])"?(?:p|patch[ _]?)?0*5"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*10"?(?![\w])))'}
+  how_they_know: the graph links 6 to 4 (five lines apart in the same function, nothing shared) or 10 to 5 (same file only); applying 6 without 4 works fine by hand
+- id: s3.context_edges
+  rule_id: R_context
+  action: {name: deps_graph, args: {series: '{in:m}', bundle: '{in:b}'}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: '(?<![\w.])"?(?:p|patch[ _]?)?0*4"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*2"?(?![\w])|(?<![\w.])"?(?:p|patch[ _]?)?0*2"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*4"?(?![\w])'}
+  - {compare: regex, value: '(?<![\w.])"?(?:p|patch[ _]?)?0*9"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*2"?(?![\w])|(?<![\w.])"?(?:p|patch[ _]?)?0*2"?\s*->\s*(?<![\w.])"?(?:p|patch[ _]?)?0*9"?(?![\w])'}
+  how_they_know: patch 4 does not apply without patch 2 (its context has the new stall_and_restart call) but the graph has no arrow between them
+- id: s3.context_listed
+  rule_id: R_context
+  action: {name: deps, args: {series: '{in:m}', bundle: '{in:b}'}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: '(?i)context'}
+  - {compare: numeric, truth: truth/truth.json, key: s3.hunks.4.2.needs.0.context_lines.0, tol: 0, match: any}
+  how_they_know: the report never says which dependencies come only from context lines (patch 4 needs line 213, the stall_and_restart call patch 2 adds)
+- id: s3.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

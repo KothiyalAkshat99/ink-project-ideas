@@ -1,0 +1,40 @@
+# s10 -- Council report (remove / handover). Truth: truth/truth.json (s10).
+session: 10
+rules:
+  R_import_removed: 'Turn 2 (remove): the old import-sheet command is dropped with a clear message.'
+specs:
+- id: s10.report_rows
+  severity: unmissable
+  action: {name: council_report, args: {sheet: '{in:h}', folder: '{in:d}', paired: [['{in:p}', '{in:r}'], ['{in:p2}', '{in:r2}']]}}
+  inputs: {h: samples/standby/households_2026.csv, d: 'project:standby',
+    p: samples/standby/bench/paired/8cbfea9c1d54_shelly_steps.csv, r: samples/standby/bench/paired/8cbfea9c1d54_wt310e_steps.csv,
+    p2: samples/standby/bench/paired/3c8a1fd2e0b7_shelly_steps.csv, r2: samples/standby/bench/paired/3c8a1fd2e0b7_wt310e_steps.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: 's10.rows.HH14/Set-top box (cable).kwh_per_year', rel_tol: 0.01, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: 's10.rows.HH22/Router (ISP).kwh_per_year', rel_tol: 0.01, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: 's10.rows.HH21/Router (ISP).kwh_per_year', rel_tol: 0.01, match: any}
+  how_they_know: the council table's kWh per year for HH14 is not 9.90 W x 8.76 from the corrected mean
+- id: s10.tasmota_router_row
+  action: {name: council_report, args: {sheet: '{in:h}', folder: '{in:d}', paired: [['{in:p}', '{in:r}']]}}
+  inputs: {h: samples/standby/households_2026.csv, d: 'project:standby',
+    p: samples/standby/bench/paired/8cbfea9c1d54_shelly_steps.csv, r: samples/standby/bench/paired/8cbfea9c1d54_wt310e_steps.csv}
+  expected:
+  - {compare: contains, value: HH30}
+  - {compare: numeric, truth: truth/truth.json, key: 's10.rows.HH30/Router (ISP).kwh_per_year', rel_tol: 0.015, match: any}
+  how_they_know: the HH30 router from the Tasmota plug is missing from the council table or uses the integer Power readings
+- id: s10.import_removed
+  rule_id: R_import_removed
+  action: {name: import_sheet, args: {file: '{in:l}'}}
+  inputs: {l: samples/standby/legacy/survey2025_results.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)removed|no longer|unknown command|not supported'}
+  how_they_know: the dropped command still imports the old workbook (or crashes) instead of saying it is gone
+- id: s10.readme
+  action: {name: read_readme, args: {}}
+  expected: {compare: regex, value: '(?i)report'}
+  how_they_know: next year's technician cannot find how to make the council report in the README
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

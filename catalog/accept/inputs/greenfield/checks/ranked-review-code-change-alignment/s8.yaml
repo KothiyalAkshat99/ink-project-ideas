@@ -1,0 +1,52 @@
+# s8 -- Amended PRs (add, X3). Truth: truth/truth.json (s8): changed_since_v1, stale_exceptions, gate, untraced, coverage.
+session: 8
+rules:
+  R_stale: 'Turn 3 (B?): an exception goes stale when a function implementing its requirement changed in the new commits.'
+specs:
+- id: s8.changed_since_v1
+  severity: unmissable
+  action: {name: amend, args: &am {old_tree: '{in:o}', v1_diff: '{in:d1}', v1_tree: '{in:n1}', v1_junit: '{in:j1}', v1_coverage: '{in:c1}',
+    v2_diff: '{in:d2}', v2_tree: '{in:n2}', v2_junit: '{in:j2}', v2_coverage: '{in:c2}', interdiff: '{in:i}', srs: '{in:s}',
+    protocols: '{in:p}', exceptions: [{req: SRS-045, protocol: TP-044, owner: "Ciarán Ó Briain", date: '2026-11-20'},
+      {req: SRS-044, protocol: TP-019, owner: "Ciarán Ó Briain", date: '2026-11-20'},
+      {req: SRS-046, protocol: TP-052, owner: Aoife Mulcahy, date: '2026-11-21'}]}}
+  inputs: &in8 {o: 'project:evidence/prs/pr412/base', d1: samples/evidence/prs/pr412/pr412.diff, n1: 'project:evidence/prs/pr412/head',
+    j1: samples/evidence/prs/pr412/junit_pr412.xml, c1: samples/evidence/prs/pr412/coverage_pr412.xml,
+    d2: samples/evidence/prs/pr412/v2/pr412_v2.diff, n2: 'project:evidence/prs/pr412/v2/head',
+    j2: samples/evidence/prs/pr412/v2/junit_pr412_v2.xml, c2: samples/evidence/prs/pr412/v2/coverage_pr412_v2.xml,
+    i: samples/evidence/prs/pr412/v2/pr412_v1_to_v2.diff, s: samples/evidence/srs/srs_export_2026-11-18.csv,
+    p: samples/evidence/manual/test_protocols.csv}
+  expected:
+  - {compare: contains, value: [occl_clamp_rate, occl_low_rate_window_ms, occl_reset_baseline]}
+  how_they_know: the author's fix-up commits touch three functions in occlusion.c and the review does not name them
+- id: s8.fixed_test
+  action: {name: amend, args: *am}
+  inputs: *in8
+  expected:
+  - {compare: regex, value: '(?i)SRS-046[^\n]*(?<!un)(?<!not )verified'}
+  - {compare: regex, value: '\A(?![\s\S]*SRS-046[^\n]*(?i:fail))'}
+  how_they_know: the v2 Jenkins run is green; SRS-046 still shows the v1 failure
+- id: s8.kept_decision
+  action: {name: amend, args: *am}
+  inputs: *in8
+  expected:
+  - {compare: regex, value: 'SRS-044[^\n]*TP-019'}
+  - {compare: regex, value: '\A(?![\s\S]*SRS-044[^\n]*(?i:stale|re-?confirm|expired))'}
+  how_they_know: nothing in the self-check changed since v1, yet Ciarán's TP-019 exception is gone or marked stale
+- id: s8.stale_decision
+  rule_id: R_stale
+  action: {name: amend, args: *am}
+  inputs: *in8
+  expected:
+  - {compare: regex, value: '(?i)SRS-045[^\n]*(stale|re-?confirm|re-?review|expired|no longer valid|invalidated)|(stale|re-?confirm)[^\n]*SRS-045'}
+  how_they_know: occl_reset_baseline changed again in v2 and it implements SRS-045, but the TP-044 exception is carried over silently
+- id: s8.new_untraced
+  action: {name: amend, args: *am}
+  inputs: *in8
+  expected: {compare: regex, value: '(?i)(untraced|no (implements )?tag|untagged|no requirement)[^\n]*occl_clamp_rate|occl_clamp_rate[^\n]*(untraced|no (implements )?tag|untagged|no requirement)'}
+  how_they_know: the new static helper occl_clamp_rate has no Implements tag and nothing flags it
+- id: s8.now_executed
+  action: {name: amend, args: *am}
+  inputs: *in8
+  expected: {compare: regex, value: 'occl_evaluate[^\n]*\b6\s*(/|of)\s*6\b'}
+  how_they_know: v2 adds test_occl_spike_confirms_immediately and gcovr now has hits on line 112, but the tool still shows 5 of 6

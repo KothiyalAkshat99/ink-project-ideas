@@ -1,0 +1,55 @@
+# s4 -- Legal holds (add). Truth: truth/truth.json (s4).
+session: 4
+rules:
+  R_unknown_hold: 'Turn 3 (B? fallback Q): a hold naming a snapshot the vault does not have is reported, not silently skipped.'
+  R_explain: 'Turn 4 (add): explain one chunk - who references it, what the selection drops, which hold or kept file keeps it.'
+specs:
+- id: s4.freed_with_holds
+  severity: unmissable
+  action: {name: plan, args: {store: '{in:v}', paths: [projects/2017-competitions/], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, h: samples/vaultmeta/holds.txt}
+  expected: {compare: numeric, truth: truth/truth.json, key: s4.c2017_holds.freed_bytes, rel_tol: 0.001, match: any}
+  how_they_know: with the 2025-06-01 snapshot on hold almost all of the 2017 folder stays; the tool still promises gigabytes
+- id: s4.held_total
+  action: {name: plan, args: {store: '{in:v}', paths: [projects/2017-competitions/], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, h: samples/vaultmeta/holds.txt}
+  expected: {compare: numeric, truth: truth/truth.json, key: s4.c2017_holds.held_bytes, rel_tol: 0.001, match: any}
+  how_they_know: freed plus held should give back the 4.95 GB of the run without holds, and it doesn't
+- id: s4.per_hold
+  action: {name: plan, args: {store: '{in:v}', paths: [projects/2017-competitions/], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, h: samples/vaultmeta/holds.txt}
+  expected:
+  - {compare: contains, value: [LH-2025-004, LH-2026-002]}
+  - {compare: numeric, truth: truth/truth.json, key: s4.c2017_holds.per_hold.LH_2025_004, rel_tol: 0.001, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s4.c2017_holds.per_hold.LH_2026_002, rel_tol: 0.001, match: any}
+  how_they_know: the office manager wants to see what each hold id protects; the ids or their byte figures are missing
+    or wrong
+- id: s4.unknown_hold
+  rule_id: R_unknown_hold
+  action: {name: plan, args: {store: '{in:v}', paths: [projects/2017-competitions/], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, h: samples/vaultmeta/holds.txt}
+  expected: {compare: contains, value: LH-2024-009}
+  how_they_know: the archive vault starts in January 2025, so hold LH-2024-009 on 2024-12-01 protects nothing here, and
+    the tool says nothing about it
+- id: s4.explain_two_holds
+  rule_id: R_explain
+  action: {name: explain, args: {store: '{in:v}', chunk: b2fd13577ff89b405275cf051602422bd3c8298dbca7d59a6af8e0dc8d6e4a26,
+    paths: [projects/2017-competitions/], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, h: samples/vaultmeta/holds.txt}
+  expected: {compare: contains, value: [LH-2025-004, LH-2026-002, Kade Oost]}
+  how_they_know: a chunk of the Kade Oost central model is kept by both the snapshot hold and the Kade Oost path hold;
+    the explanation names only one or neither
+  notes: literal chunk id = truth s4.both_holds_chunk
+- id: s4.explain_reference_copy
+  rule_id: R_explain
+  action: {name: explain, args: {store: '{in:v}', chunk: dc7f0421b9bdfec4873af89f3bca4e61060dc753859d9e44d20b3597fb9329ae,
+    paths: [projects/2017-competitions/], holds: '{in:h}'}}
+  inputs: {v: samples/vaultmeta/archive, h: samples/vaultmeta/holds.txt}
+  expected: {compare: contains, value: 2019-Bibliotheek Zuid}
+  how_they_know: this Kade Oost chunk stays because the copy in Bibliotheek Zuid's references folder still uses it, and the
+    explanation does not say so
+  notes: literal chunk id = truth s4.reference_copy_chunk
+- id: s4.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

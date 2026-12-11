@@ -1,0 +1,42 @@
+# s7 -- Tail filter (add). Truth: truth/truth.json (s7). Nearest-rank p99 (stated in the turn-1 ask) over the jobs
+# with a known total in window_1400, offsets applied; "above" = strictly greater.
+session: 7
+rules:
+  R_own_p99: 'Turn 4 (add): --per-worker-own: each worker''s own nearest-rank p99 and the jobs above it.'
+specs:
+- id: s7.p99_value
+  severity: unmissable
+  action: {name: tail, args: {file: '{in:w}', offsets: '{in:o}'}}
+  inputs: {w: samples/confirm-p99/window_1400.jsonl, o: samples/confirm-p99/clock_offsets.toml}
+  expected: {compare: numeric, truth: truth/truth.json, key: s7.p99_s, tol: 0.0015, match: any}
+  how_they_know: she sorted the 1,505 known totals in a spreadsheet; position 1,490 is 93.809 s
+- id: s7.above_count
+  action: {name: tail, args: {file: '{in:w}', offsets: '{in:o}'}}
+  inputs: {w: samples/confirm-p99/window_1400.jsonl, o: samples/confirm-p99/clock_offsets.toml}
+  expected: {compare: regex, value: '(?i)\b15\b[^\n]*(job|above|slow|tail)|(job|above|slow|tail)[^\n]*\b15\b'}
+  how_they_know: exactly 15 jobs lie above position 1,490 of the sorted list; an interpolated p99 lets a 16th in
+  notes: 15 = truth s7.above; linear interpolation gives 16 (truth s7.above_linear)
+- id: s7.unknown_excluded
+  action: {name: tail, args: {file: '{in:w}', offsets: '{in:o}'}}
+  inputs: {w: samples/confirm-p99/window_1400.jsonl, o: samples/confirm-p99/clock_offsets.toml}
+  expected: {compare: numeric, truth: truth/truth.json, key: s7.n_known, tol: 0, match: any}
+  how_they_know: the percentile is taken over the 1,505 jobs with a known total, not the 1,519 including the 14
+    unknown ones
+- id: s7.per_worker
+  severity: minor
+  action: {name: tail, args: {file: '{in:w}', offsets: '{in:o}'}}
+  inputs: {w: samples/confirm-p99/window_1400.jsonl, o: samples/confirm-p99/clock_offsets.toml}
+  expected: {compare: regex, value: 'wrk-02[^\n]*\b5\b'}
+  how_they_know: five of the slow jobs ended on wrk-02; the per-worker list shows another count
+  notes: truth s7.above_per_worker.wrk-02 = 5
+- id: s7.own_p99
+  rule_id: R_own_p99
+  severity: minor
+  action: {name: tail, args: {file: '{in:w}', offsets: '{in:o}', per_worker_own: true}}
+  inputs: {w: samples/confirm-p99/window_1400.jsonl, o: samples/confirm-p99/clock_offsets.toml}
+  expected: {compare: numeric, truth: truth/truth.json, key: 's7.per_worker_own_p99.wrk-02.p99_s', tol: 0.0015, match: any}
+  how_they_know: sorting wrk-02's own 183 jobs gives a p99 of 104.17 s; the tool's per-worker p99 differs
+- id: s7.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

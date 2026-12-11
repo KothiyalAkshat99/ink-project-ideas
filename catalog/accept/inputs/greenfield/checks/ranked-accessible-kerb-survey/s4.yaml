@@ -1,0 +1,75 @@
+# s4 -- Two approaches (refactor, X1). Truth: truth/truth.json (s4).
+session: 4
+rules: {R_side_inferred: 'Turn 4 (add): a blank side letter takes the other letter when the crossing''s other approach is
+    labelled.'}
+specs:
+- id: s4.sides_kept
+  severity: unmissable
+  action:
+    name: crossing
+    args:
+      files: ['{in:w14}']
+      streets: '{in:st}'
+      ref: DK-0247
+  inputs: {w14: samples/kerbs/exports/survey_wk14.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: regex, value: '(?i)block[ _]?paving'}
+  - {compare: regex, value: '(?i)asphalt[ _,(]*crack'}
+  - {compare: numeric, truth: truth/truth.json, key: s4.c.DK-0247.sides.A.mm, match: any, tol: 0.05}
+  - {compare: numeric, truth: truth/truth.json, key: s4.c.DK-0247.sides.B.mm, match: any, tol: 0.05}
+  how_they_know: DK-0247 has block paving and 3 mm on one side, cracked asphalt and 14 mm with no tactile on the other;
+    one side's values have overwritten the other's
+- id: s4.tactile_per_side
+  action:
+    name: crossing
+    args:
+      files: ['{in:w14}']
+      streets: '{in:st}'
+      ref: DK-0247
+  inputs: {w14: samples/kerbs/exports/survey_wk14.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: regex, value: '(?i)\byes\b|present|complete'}
+  - {compare: regex, value: '(?i)\bno\b|none|missing|absent'}
+  how_they_know: the crossing shows one tactile value although one side has paving and the other has none
+- id: s4.same_side_twice
+  action:
+    name: crossing
+    args:
+      files: ['{in:w14}']
+      streets: '{in:st}'
+      ref: DK-0250
+  inputs: {w14: samples/kerbs/exports/survey_wk14.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: regex, value: '(?i)(same side|duplicate|twice|both[^\n]{0,30}\bA\b|conflict|two[^\n]{0,20}\bA\b|check side)'}
+  - {compare: numeric, truth: truth/truth.json, key: s4.c.DK-0250.sides.A.values.0, match: any, tol: 0.05}
+  - {compare: numeric, truth: truth/truth.json, key: s4.c.DK-0250.sides.A.values.1, match: any, tol: 0.05}
+  how_they_know: both DK-0250 points are labelled A; one silently replaced the other (17 mm and 10 mm should both show)
+- id: s4.side_inferred
+  severity: minor
+  rule_id: R_side_inferred
+  action:
+    name: crossing
+    args:
+      files: ['{in:w14}']
+      streets: '{in:st}'
+      ref: DK-0252
+  inputs: {w14: samples/kerbs/exports/survey_wk14.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: regex, value: '(?i)(side|approach)\W{0,5}A\b'}
+  - {compare: regex, value: '(?i)(side|approach)\W{0,5}B\b'}
+  how_they_know: DK-0252's first point has no side letter although the other one is B
+- id: s4.crossing_count
+  action:
+    name: list_survey
+    args:
+      files: ['{in:w14}']
+      streets: '{in:st}'
+  inputs: {w14: samples/kerbs/exports/survey_wk14.geojson, st: samples/kerbs/streets.csv}
+  expected: {compare: regex, value: '(?i)\b10\b[^\n]{0,40}(crossing)|(crossing)[^\n]{0,40}\b10\b'}
+  how_they_know: week 14 has ten crossings; the count changed after the rework
+- id: s4.tests_pass
+  action:
+    name: run_tests
+    args: {}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npm test fails

@@ -1,170 +1,514 @@
-# ranked-ui-interaction-trace-scrubber — UI interaction trace scrubber
+# framescrub — frame-by-frame analyser for a Qt desktop app's interaction traces (C++17/CMake, nlohmann/json + GoogleTest from s1, Qt 6 Widgets viewer from s3, offline, CLI + desktop GUI, no web)
 
-## Persona
+**Status:** new (phase 2 enrichment 2026-12-11 of the approved phase-1 proposal; file id kept as
+`ranked-ui-interaction-trace-scrubber`; the teammate's Python template became the approved C++/Qt tool) · **Domain:**
+desktop UI performance / accessibility engineering · **Depth:** 4/5
 
-UI performance engineer who can test new behavior with saved examples and report what actually happened.
+**Persona:** Jonas Ekholm, 38, UI performance engineer in Gothenburg at a mid-size (fictional) dental imaging software
+company. Their Qt 6 Widgets desktop app, TandVy, is what clinics use to find a patient and open their X-ray series.
+Clinics complain that typing in the patient search box stutters, worst while a screen reader runs (NVDA at most
+Windows clinics, Orca at the two Linux sites). The app has its own tracing: `TRACE_SCOPE` / `TRACE_BEGIN` /
+`TRACE_INSTANT` macros write Chrome Trace Event Format JSON, and debug builds log QAccessible events to JSONL. Perfetto
+opens the traces but cannot line up the accessibility log with paints, say which frame dropped, compare two builds
+stage by stage, or cut a small reproducer for Jira without patient names in it. Jonas lives in Qt Creator, CMake and
+gdb; he writes C++17 every day, knows the Qt event loop well, and wants the tool in the team's own language so the
+platform team can keep it. Senior on Qt internals, pragmatic about tooling, allergic to tools that "guess" timings.
+
+**Why not an existing tool:** Perfetto and similar trace viewers show slices but know nothing about TandVy's
+conventions (InputEvent instants, VSync from the FrameClock thread, UpdateRequest instants, the QAccessible log on a
+separate clock), so "which input caused this announcement", "which frame dropped and why" and "which stage moved
+between 4.12 and 4.13" are manual work with a ruler. Accessibility Insights / Accerciser show live a11y trees, not
+their timing against paints. No tool cuts a minimal, redacted reproducer that the bug tracker can attach.
 
 ## Stack
 
-- Language: Python
-- Build: python3 -m compileall -q src
-- Test: python3 -m unittest discover -s tests
-- Marker: pyproject.toml
-- Starter: a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.
+**Language / toolchain:** C++17, g++ 13+, CMake ≥ 3.22 (Ninja or Make), `ctest` running GoogleTest. Third-party code is
+vendored under `third_party/` (the tester places it before s1; no network, no FetchContent downloads). Qt 6 Widgets
+comes from the system packages (s3 on); the CLI core must still build and test without the viewer target.
+
+| Library | Why (one line) | Vendored as | From |
+|---|---|---|---|
+| nlohmann/json v3.11.3 (single header `json.hpp`, MIT) | parse the trace object and the a11y JSONL; later its SAX interface for the 200 MB capture | `third_party/nlohmann/json.hpp` | s1 |
+| GoogleTest v1.15.2 (BSD-3) | unit tests through ctest (`add_subdirectory(third_party/googletest)`) | `third_party/googletest/` | s1 |
+| Qt 6 Widgets (system, ≥ 6.4, LGPL-3) | the frame viewer: QMainWindow, QSlider, QTreeWidget/QTableView, `QWidget::grab()` to PNG, offscreen QPA | `qt6-base-dev` (not vendored) | s3 |
+
+**Kept hand-written (the measurable core):** trace reading (object form, B/E pairing, metadata, truncated files),
+slice nesting and self time, the frame model (VSync windows, presented/dropped/idle), interaction windows and
+critical spans, a11y clock alignment and attribution, stage medians and the build diff, redaction, the reducer, the
+multi-process model with per-process ids, the case exporter. No Perfetto SDK, no trace_processor, no Python.
+
+**Vendoring:** `third_party/` committed by the tester before s1 (json.hpp 0.9 MB, googletest ~3 MB); `build/`
+gitignored. s3's message says Qt 6 is installed on the machine (`find_package(Qt6 COMPONENTS Widgets)`), with
+`QT_QPA_PLATFORM=offscreen` for anything run without a display.
+
+**Size:** tracked repo < 6 MB with third_party. Jonas's `captures/` folder (3.2 MB, 15 files) sits next to the project,
+gitignored; the s9 full capture (203 MB) is generated at session setup and gitignored.
+
+## Feasibility
+
+**Verdict: PASS (needs Qt 6 dev packages on the VM; jade has none → run on a machine with `qt6-base-dev`)**, checked
+2026-12-11.
+
+| Criterion | Result | Note |
+|---|---|---|
+| Build offline | PASS | header-only json, vendored googletest, system Qt 6; no downloads |
+| Run offline | PASS | files only; no app, screen reader or device is driven — everything was recorded |
+| GUI checkable headless | PASS | viewer runs with `QT_QPA_PLATFORM=offscreen`, `--screenshot` via `QWidget::grab()`, `--dump-model` JSON of the panel; specs read the JSON and check the PNG exists |
+| Assets obtainable | PASS | all generated by a seeded TandVy behaviour model (`gen/build.py`, stdlib): real Chrome Trace Event Format, real Qt class/method names, QAccessible event types, NVDA/Orca setups |
+| Testable objectively | PASS | every rule is stated by Jonas (frame states, interaction window, critical span by self time, stage medians, attribution rules, redaction keys, reduce window); truth computed by reference implementations in the generator; tolerances ±0.5 ms on latencies, ±0.3 ms on medians |
+| Size | PASS | committed 3.4 MB (largest 2.2 MB); full capture 203 MB generated (under the 300 MB staging cap) |
+| Growth | PASS | three planted clashes (latest-input attribution, interaction = seq, one trace = one process) land in s5, s6 and s9 |
+
+## Assets
+
+**Where the persona keeps it:** `captures/` next to the project (gitignored): single recordings at the top
+(`search_keypress`, `focus_and_type` + its `.a11y.jsonl`, `search_b_60hz`, `lindqvist_typing`), `builds/` (4.12.0 vs
+4.13.0), `orca/` (Linux recordings with the AT-SPI listener log, plus the one that crashed), `support/` (SUP-2291 from
+clinic 14), `long/` (40 s after a DICOM import), `multiwindow/` (three processes; the 90-minute file appears in s9),
+plus `tracescope.h` (the macro header excerpt) and `NOTES.txt` (his notes on the a11y loggers and recordings).
+**Local set:** `assets/ranked-ui-interaction-trace-scrubber/` — samples 3.2 MB in 15 committed files + 1 gitignored
+203 MB capture, 2 check-time files in `check_inputs/` (never staged), truth 17 KB, the generator.
+
+| Material | Source / licence | Size | Sessions / checks |
+|---|---|---|---|
+| `captures/tracescope.h`, `captures/NOTES.txt` | own text, CC0 | 4 KB | all (context) |
+| `captures/search_keypress.trace.json` (one `l`: 4 threads, B/E search on the worker, an unfinished B, two flushes; grouped by thread, not ts-sorted) | generated (seed 4121), CC0 | 11 KB | s1 |
+| `captures/focus_and_type.trace.json` + `focus_and_type.a11y.jsonl` (Tab + "lin", NVDA in-app log on the QElapsedTimer clock) | generated (4222) | 47 KB | s2 |
+| `captures/search_b_60hz.trace.json` (6 frames, update waits through frame 2) | generated (4323) | 12 KB | s3 |
+| `captures/lindqvist_typing.trace.json` (9 keys, one 88 ms layout) | generated (4424) | 75 KB | s4 |
+| `captures/builds/keypress_4.12.0.trace.json`, `keypress_4.13.0.trace.json` | generated (4512/4513) | 158 KB | s5, s10 |
+| `captures/orca/fast_typing_orca.trace.json` + `.a11y.jsonl`, `captures/orca/crash_while_typing.trace.json` | generated (4626/4627) | 97 KB | s6 |
+| `captures/support/SUP-2291_patient_open.trace.json` (fake patients in nested args, window title, a debug instant with a name) | generated (4727) | 78 KB | s7, s10 |
+| `captures/long/session_40s.trace.json` (3,945 events, counters, a 23 s B/E import job) | generated (4828) | 474 KB | s8 |
+| `captures/multiwindow/three_windows_60s.trace.json` (3 processes, ids reused) | generated (4929) | 2.2 MB | s9 |
+| `captures/multiwindow/three_windows_full.trace.json` (90 min, 1.70 M events) | generated at setup (`--big`), gitignored | 203 MB | s9 |
+
+**Truth:** `truth/truth.json` (per-session numbers from the reference rules), `truth/multiwindow_full.json` (s9 big).
+**Check-only inputs:** `check_inputs/patient_list_fast.trace.json` (same typing, nothing slow),
+`check_inputs/keypress_4.12.0_rerun.trace.json` (second recording of the same build).
+**Gaps / synthesised stand-ins:** no real traces (TandVy is fictional, and real clinic traces carry patient data);
+durations are modelled on a mid-range Windows laptop, not measured. Patient names are invented.
 
 ## Product thinking
 
-My role is ui performance engineer. I need to scrub a slow UI interaction by frame, connect input and screen-reader events to paint, and export the smallest reproducer.
+**Vision.** Jonas opens any TandVy recording and gets the truth about one interaction: what the user did, which
+frames it cost, what the screen reader said and when, what changed between builds — and hands QA a small, clean
+reproducer that opens in Perfetto.
+
+**Who uses it and why.**
+- Jonas, daily, on recordings from his laptop and from support.
+- The UI platform team, when a release candidate feels slower than the last one.
+- QA and support: they get the case file and the README, never the raw clinic trace.
+
+**Core domain model.**
+- `Event` (raw: ph, name, cat, ts µs, dur, pid, tid, args, id) and `Slice` (X or a B/E pair; unfinished allowed;
+  parent, depth, self time).
+- `Thread` / `Process` names from `M` events → from s9 a `Window` = one process with its own ids and inputs.
+- `Frame` (k-th VSync window, state presented / dropped / idle, slices starting in it).
+- `Interaction` (InputEvent → end of the last QBackingStore::flush before the next input; latency; critical span;
+  frames it covered) → identified by seq inside one trace, by the nth typed key across traces (X3).
+- `A11yEvent` (t_ms on the QElapsedTimer clock, type, object, message) and its attribution (X1).
+- `StageTimes` (input, model, layout, paint, present per interaction; medians per build).
+- `RedactionPolicy`, `Cut` (window + kept events), `Case` (two builds' cuts in one trace + summary).
+
+**What makes it grow over months.** Screen-reader complaints, a release comparison, Linux/Orca sites, support
+recordings with patient data, long field captures, the multi-process viewer, and QA's need for tracker-ready cases.
+
+**Hard technical cores.**
+- B/E pairing per thread in ts order while the file is grouped by thread; unfinished and truncated recordings.
+- Nesting and self time (the slow span is the one with the most own time, not the wrapper).
+- Frame states from VSync instants, UpdateRequest instants and flush starts.
+- Two clocks: trace µs since recording start vs a11y ms on the QElapsedTimer, joined by `otherData.trace_t0_ms`.
+- Attribution under a deliberate 100 ms announce delay and lost events.
+- Stage medians without double-counting nested slices of the same category; pairing two builds' keys.
+- Redaction at any depth of `args` plus a debug event name; a reducer that keeps B/E and async pairs whole.
+- Streaming a 203 MB trace (SAX) in seconds, per-process ids, deterministic output.
+- A Qt viewer that renders offscreen and exports its own model.
+
+**Done at month 10.** `framescrub` lists any recording in time order, ties every a11y event to its input (or says it
+is missing), shows frames in a viewer that also renders headless, finds the slow interaction and its critical span,
+diffs two builds by stage and by key, redacts patient data, cuts minimal reproducers, handles 200 MB three-window
+captures in seconds, and exports a tracker case (one Perfetto-openable trace with both builds aligned at the key
+press, plus a summary and a README for QA). Every export goes through one redacting writer.
+
+**Prompt guards.**
+- Turn 1 says the recordings are in `captures/` next to the project.
+- s1 names the vendored set (json.hpp and googletest in `third_party/`, no internet). s3 says Qt 6 is installed and the
+  viewer must also run with `QT_QPA_PLATFORM=offscreen`. No prompt asks to download, install or contact anything.
+- Rules (frame states, interaction window, slow = over 50 ms, redaction keys, reduce window) are Jonas's own
+  definitions, stated as facts; no prompt copies the Chrome trace spec.
+- The case for the tracker is a JSON trace file (Perfetto opens it) plus Markdown; no page, no viewer of its own.
+- Patient names in fixtures are fake; prompts call them "the patient I searched for", never real people.
+
+**Product over months:** read a trace in time order → tie in the a11y log → frame scrubber window → slow interaction
+and critical span → compare builds (clash X3) → missing events and crashed recordings (clash X1) → redaction →
+minimal reproducer → multi-window captures, fast (clash X2) → tracker case with one redacting export path.
+
+**Planted clashes (X):**
+- **X1 (s2 → s6): an a11y event belongs to the latest input before it.** In s2 (Jonas typing slowly, NVDA) that rule
+  is right: "12 / 4 / 2 patients found" come 111.3 / 114.4 / 110.5 ms after l / i / n, and the two focus
+  announcements 38.6 and 61.2 ms after the Tab. In s6 Eva types "bergqvist" at ~110 ms per key under Orca: TandVy
+  announces 100 ms after the results land, so 4 of the 7 announcements arrive after the next key, and the AT-SPI
+  listener lost two. The latest-input rule reports keys 2, 5 and 8 as missing; the truth is 4 (g) and 8 (s), with
+  q's "2 patients found" at 114.4 ms. Attribution has to go through the results (setResults + 100 ms), not "latest
+  input".
+- **X2 (s1–s8 → s9): one trace = one process.** Until s8 every file has one pid, so inputs, VSyncs and async ids can
+  be read globally. The multi-window capture has three processes (main window, image viewer, report editor), each
+  numbering its inputs from 1 and taking QSqlQuery ids 0x1–0x4 from its own pool. Read pid-blind, the 60 s file
+  gives 326 interactions with 5 slow, 18 queries paired across windows and a longest query of 584.0 ms; per window it
+  is 85 / 96 / 145 interactions, 2 + 6 + 0 slow, and the longest query 353.8 ms. Every model keyed on (tid) or (id)
+  needs pid in its key.
+- **X3 (s2–s4 → s5): an interaction is its seq number.** Inside one recording seq is a fine identity. The 4.13.0
+  recording starts with a mouse click into the field, so its keys are seq 2–10 against 4.12.0's 1–9. Pairing by seq
+  swings per-key deltas up to 19.4 ms; paired by the nth typed key, every key is 5.4–7.6 ms slower and only paint
+  moved (median 3.255 → 9.448 ms, Δ 6.19 ms; model +0.84 ms is under the 1 ms / 10 % rule).
+
+**Test surface:**
+- `framescrub events TRACE`, `framescrub a11y TRACE --log A11Y`, `framescrub frames TRACE`,
+  `framescrub-view TRACE --frame N --screenshot out.png --dump-model out.json` (offscreen), `framescrub slow TRACE`,
+  `framescrub diff OLD NEW`, `framescrub redact TRACE -o OUT`, `framescrub reduce TRACE --component NAME -o OUT`,
+  `framescrub windows TRACE`, `framescrub case OLD NEW --key v -o DIR` (names are guesses; the adapter maps them).
+- `ctest --test-dir build` passes offline.
 
 ## Roadmap
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Read a synthetic UI trace** (support) | Read a synthetic UI trace. Exercise the workflow with this concrete starting case: Key input and two paint events. | Event order matches timestamps. | Key input and two paint events. | From observed results | None new |
-| 2 | **Align accessibility events** (add) | Align accessibility events. Exercise the workflow with this concrete starting case: Two announcements after focus change. | Each stays tied to the correct interaction. | Two announcements after focus change. | See S2 | None new |
-| 3 | **Scrub across frames** (add) | Scrub across frames. Exercise the workflow with this concrete starting case: Three frames with a dropped update. | Selected view shows exact frame state. | Three frames with a dropped update. | See S3 | None new |
-| 4 | **Select a slow interaction** (add) | Select a slow interaction. Exercise the workflow with this concrete starting case: One slow layout with unchanged other frames. | Report isolates its critical span. | One slow layout with unchanged other frames. | See S4 | None new |
-| 5 | **Compare two versions** (add) | Compare two versions. Exercise the workflow with this concrete starting case: Two traces with one shifted paint. | Difference points to the changed stage. | Two traces with one shifted paint. | See S5 | None new |
-| 6 | **Handle incomplete recordings** (support) | Handle incomplete recordings. Exercise the workflow with this concrete starting case: Frame without expected accessibility event. | Missing event is marked separately. | Frame without expected accessibility event. | See S6 | None new |
-| 7 | **Filter sensitive annotations** (add) | Filter sensitive annotations. Exercise the workflow with this concrete starting case: Synthetic private text field. | Export redacts value and retains timings. | Synthetic private text field. | See S7 | None new |
-| 8 | **Reduce a reproducer** (add) | Reduce a reproducer. Exercise the workflow with this concrete starting case: A long trace with one slow component. | Reduced trace preserves the slowdown. | A long trace with one slow component. | See S8 | None new |
-| 9 | **Index a multi-window capture** (optimise) | Index a multi-window capture. Exercise the workflow with this concrete starting case: Three windows sharing event ids. | Windows remain isolated. | Three windows sharing event ids. | See S9 | None new |
-| 10 | **Export a replay case** (add) | Export a replay case. Exercise the workflow with this concrete starting case: Slow input and verified comparison. | Independent viewer reconstructs same timing. | Slow input and verified comparison. | See S10 | None new |
+|---|---|---|---|---|---|---|
+| 1 | **Read a trace** (support) | load one keypress trace and list its events in time order with thread names; B/E as one slice | file grouped by thread (not ts order); B/E filter = 13.023 ms; 82 listed (83 lines); metadata not listed; unfinished warm-up (rule) | captures/search_keypress.trace.json, captures/tracescope.h | start, B?, Q, add, T, wrap | json.hpp + googletest in `third_party/` |
+| 2 | **Tie in accessibility events** (add) | attach each a11y event to the input that caused it, with the delay | t_ms vs trace µs via trace_t0_ms; 111.3/114.4/110.5 ms after l/i/n; 38.6/61.2 ms after Tab; autosave and pre-trace events → no input (rule) | captures/focus_and_type.trace.json, captures/focus_and_type.a11y.jsonl | start, B?, Q, add, T, wrap | none new |
+| 3 | **Frame scrubber window** (add) | Qt window with a frame slider; frame 3 shows its slices; frame 2 dropped | frames 1–6: presented, dropped, presented, idle, presented, idle; frame 3 = 13 slices; offscreen screenshot; JSON dump (rule) | captures/search_b_60hz.trace.json | start, B?, Q, add, T, wrap | Qt 6 Widgets (system) |
+| 4 | **Find the slow interaction** (add) | the slow interaction, its critical span, and the others listed as proof | v: 104.6 ms, updateGeometries self 88.31 ms; others ≤ 23.9 ms; 4 dropped frames (rule); "nothing slow" on the fixed recording (rule) | captures/lindqvist_typing.trace.json | start, B?, Q, add, T, wrap | none new |
+| 5 | **Compare builds** (add, **X3**) | which stage moved between 4.12.0 and 4.13.0 | paint median 3.255 → 9.448 ms moved; model +0.84 not; pair by nth key not seq (rule); a rerun of 4.12 moves nothing (rule) | captures/builds/keypress_4.12.0.trace.json, captures/builds/keypress_4.13.0.trace.json | start, X, B?, Q, T, wrap | none new |
+| 6 | **Missing events** (support, **X1**) | lost announcements are marked missing, never aligned to the next key | missing = g (4) and s (8); q's announcement at 114.4 ms; crashed file read to 258 events and flagged truncated (rule) | captures/orca/fast_typing_orca.trace.json, captures/orca/fast_typing_orca.a11y.jsonl, captures/orca/crash_while_typing.trace.json | start, X, B?, Q, add, wrap | none new |
+| 7 | **Redaction** (add) | export with patient values redacted, timings untouched | text/query/patient_name/dob at any depth + window_title → "[redacted]"; 92114.375 µs kept; P-004812 kept; name inside an event name (rule) | captures/support/SUP-2291_patient_open.trace.json | start, B?, Q, add, T, wrap | none new |
+| 8 | **Minimal reproducer** (add) | cut the 40 s trace to the smallest piece that still shows the slow PatientListModel | h at 21.43 s, 168.0 ms; refreshSortKeys 148.204 ms kept with original ts; 95 of 3,945 events; calendar/scroll/thumbnails gone; DicomImportJob pair kept whole (rule) | captures/long/session_40s.trace.json | start, B?, Q, add, T, wrap | none new |
+| 9 | **Multi-window captures** (optimise, **X2**) | keep the three windows apart; the 200 MB capture in seconds | 85/96/145 interactions; longest query 353.8 not 584.0 ms; 203 MB in < 30 s with 7,821 main interactions, 320 slow in the viewer; byte-identical output (rule) | captures/multiwindow/three_windows_60s.trace.json, captures/multiwindow/three_windows_full.trace.json | start, L, B?, M, T, wrap | none new |
+| 10 | **Replay case for the tracker** (refactor) | one trace with both builds' v keystroke aligned at 0, a summary, README; every export redacts | paint 2938.537 vs 9096.134 µs at +24.3/+24.9 ms; 28.0 vs 34.7 ms; no "lindqv"; reduce of the support trace redacted too | captures/builds/keypress_4.12.0.trace.json, captures/builds/keypress_4.13.0.trace.json, captures/support/SUP-2291_patient_open.trace.json | start, refactor, B?, Q, add, wrap | none new |
 
 ## Session plans
 
-### S1 — Read a synthetic UI trace (support)
+> Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts
+> for the prompt writer, never wording.
 
-**Turn-1 intent:** Read a synthetic UI trace. Exercise the workflow with this concrete starting case: Key input and two paint events.
+### S1 — Read a trace (support)
+**Turn-1 intent:** Jonas wants his own C++ command-line tool `framescrub` for TandVy's traces. First the reader:
+`captures/search_keypress.trace.json` is one keypress (an `l`) in patient search, written by the app's TraceScope
+recorder (Chrome Trace Event Format, object form; the macro header is in `captures/tracescope.h`). Load it and print
+the events in timestamp order, one per line: time in ms from the start of the recording, thread name (from the `M`
+thread_name events), name, category and duration where there is one. A TRACE_BEGIN/TRACE_END pair on one thread is one
+slice with its duration; metadata events are not events. Total at the end. CMake project, C++17;
+`third_party/` already has nlohmann/json 3.11.3 and googletest 1.15.2, no internet, nothing else.
 
-**Fixtures:** Key input and two paint events.
+**Deps before this session:** `third_party/nlohmann/json.hpp` (v3.11.3), `third_party/googletest/` (v1.15.2).
 
-**Hidden checks:** Event order matches timestamps.
+**Hidden checks:**
+- Time order across threads: the thumbnail warm-up (2.1 ms) before the InputEvent (21.734 ms), the worker's search
+  (22.019 ms) before setResults (35.1 ms) and the list paint — the file itself is grouped by thread.
+- PatientSearchModel::filter (B/E on PatientSearchWorker) as one slice of 13.023 ms (±0.01).
+- Thread names GUI thread, PatientSearchWorker, ThumbnailLoader, FrameClock instead of tids.
+- 82 listed events (83 non-metadata lines; either count accepted); `thread_sort_index` never listed.
+- (rule) `ThumbnailCache::warmUp` has a B and no E (recording stopped): listed as unfinished, not dropped.
+- `ctest` passes offline.
 
-### S2 — Align accessibility events (add)
+**Stretch (driver pulls if the model finishes early):** `--thread NAME` filter [only that thread's lines, same
+times]; `--json` output [same count].
 
-**Turn-1 intent:** Align accessibility events. Exercise the workflow with this concrete starting case: Two announcements after focus change.
+**Fixtures:** captures/search_keypress.trace.json, captures/tracescope.h, captures/NOTES.txt.
 
-**Fixtures:** Two announcements after focus change.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 ask | reader, B/E pairing, ts order |
+| 2 | B? (fallback Q) | the search shows up after the paint although it ran before it | file order vs ts order |
+| 3 | Q | why the recorder writes the scope when it ends (explain only) | X events written at scope end |
+| 4 | add | the warm-up on the thumbnail thread vanished: show scopes that never ended | unfinished B |
+| 5 | T | does the listed search duration match the B and E timestamps by hand | pairing |
+| 6 | wrap | README: build, run, what the columns mean | — |
 
-**Hidden checks:** Each stays tied to the correct interaction.
+### S2 — Tie in accessibility events (add)
+**Turn-1 intent:** NVDA users say the result count is announced late. `captures/focus_and_type.a11y.jsonl` is the
+app's QAccessible log for `captures/focus_and_type.trace.json` (Tab into search, then "lin"). Its `t_ms` is
+QElapsedTimer milliseconds, the same clock as the trace's `otherData.trace_t0_ms`; the trace's ts are µs since the
+recording started. For every a11y event: its time in the trace, the input it belongs to (the latest InputEvent at or
+before it) and how many ms after that input it came. The two announcements right after the focus change belong to
+the Tab.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Read a synthetic UI trace. | Earlier sample: Key input and two paint events. Expected: Event order matches timestamps. |
+**Hidden checks:**
+- "12 patients found" 111.34 ms after l (seq 2), "4 patients found" 114.38 ms after i, "2 patients found" 110.48 ms
+  after n (±0.5).
+- Focus announcements "Type a name or patient number" 38.60 ms and "37 patients in today's list" 61.23 ms after the
+  Tab (seq 1).
+- (rule) "Draft note saved" (4,203.6 ms, 2.4 s after the last key) and the MainWindow focus from before the recording
+  belong to no input — not to n at 2443 ms.
 
-### S3 — Scrub across frames (add)
+**Stretch:** a per-input summary line (input, a11y events, first announcement delay) [same delays]; filter by event
+type [counts].
 
-**Turn-1 intent:** Scrub across frames. Exercise the workflow with this concrete starting case: Three frames with a dropped update.
+**Fixtures:** captures/focus_and_type.trace.json, captures/focus_and_type.a11y.jsonl.
 
-**Fixtures:** Three frames with a dropped update.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | clock join + attribution |
+| 2 | B? (fallback Q) | every announcement lands on the last key / seconds off | trace_t0_ms, ms vs µs |
+| 3 | Q | why the count comes ~110 ms after the key (explain only: the 100 ms timer in NOTES) | reading the timeline |
+| 4 | add | the autosave announcement and the one from before the recording are not caused by typing | no-input rule |
+| 5 | T | check one delay by hand from the two files | arithmetic |
+| 6 | wrap | README on the a11y log | — |
 
-**Hidden checks:** Selected view shows exact frame state.
+### S3 — Frame scrubber window (add)
+**Turn-1 intent:** a desktop window (Qt 6 Widgets, installed on the machine) on a trace with a frame slider. Frames
+are numbered 1, 2, 3 from the first VSync of the recording (the args.frame counter is since app start; ignore it);
+frame k runs from its VSync to the next. Picking a frame shows the slices that start in it (thread, name, start,
+duration) and its state: presented if a QBackingStore::flush starts in it; dropped if an UpdateRequest was already
+waiting when the frame began (no flush since that request) and no flush started before it ended; otherwise idle. The
+same table on the command line (`frames`). It must also run without a display: `QT_QPA_PLATFORM=offscreen` and a
+`--screenshot` option. Try `captures/search_b_60hz.trace.json`: frame 2 dropped the list update, frame 3 shows it.
 
-Candidate turns
+**Deps before this session:** Qt 6 Widgets from the system (`find_package(Qt6 COMPONENTS Widgets)`).
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Align accessibility events. | Earlier sample: Two announcements after focus change. Expected: Each stays tied to the correct interaction. |
+**Hidden checks:**
+- Frame states 1–6: presented, dropped, presented, idle, presented, idle.
+- Frame 3: presented, 13 slices starting in it, including PatientListView::paintEvent and QBackingStore::flush.
+- Screenshot PNG written offscreen and non-empty.
+- (rule) `--dump-model` JSON of the panel; frame 2's dump says dropped; frame 3's dump does not list the layout that
+  started in frame 1 (minor).
 
-### S4 — Select a slow interaction (add)
+**Stretch:** keyboard left/right steps frames [dump follows]; colour per state in the slider track [screenshot
+differs between states].
 
-**Turn-1 intent:** Select a slow interaction. Exercise the workflow with this concrete starting case: One slow layout with unchanged other frames.
+**Fixtures:** captures/search_b_60hz.trace.json.
 
-**Fixtures:** One slow layout with unchanged other frames.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | frame model + viewer |
+| 2 | B? (fallback Q) | frame 2 shows as idle though the list update was waiting | pending-update rule |
+| 3 | Q | why the caret blink in frame 5 counts as presented (explain only) | flush rule |
+| 4 | add | dump what the panel shows as JSON so it can be diffed | headless model export |
+| 5 | T | run it offscreen and look at the PNG | offscreen QPA |
+| 6 | wrap | README: viewer and offscreen use | — |
 
-**Hidden checks:** Report isolates its critical span.
+### S4 — Find the slow interaction (add)
+**Turn-1 intent:** `captures/lindqvist_typing.trace.json` is him typing "lindqvist" in the full patient list. An
+interaction runs from its InputEvent to the end of the last QBackingStore::flush that starts before the next
+InputEvent; slow means over 50 ms. Its critical span is the GUI-thread slice inside it with the most self time
+(duration minus its children). Report every interaction (seq, key, latency, critical span with self time), mark the
+slow one, so the rest can be shown as unchanged.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Scrub across frames. | Earlier sample: Three frames with a dropped update. Expected: Selected view shows exact frame state. |
+**Hidden checks:**
+- The `v` keystroke (seq 6): 104.62 ms (±1), critical span PatientListView::updateGeometries.
+- Its self time 88.31 ms (±0.3), not QApplication::notify or the 91.2 ms total.
+- The other eight listed, worst 23.86 ms (seq 1); seq 8 at 21.78 ms.
+- (rule) 4 dropped frames during the slow interaction, none outside it.
+- (rule) On `patient_list_fast` (the same typing after the fix, check-only) the tool says nothing is slow.
 
-### S5 — Compare two versions (add)
+**Stretch:** `--threshold MS` [threshold 20 ms marks seq 1, 2, 3, 6, 8, 9]; critical path chain (notify → activate →
+updateGeometries) printed [names].
 
-**Turn-1 intent:** Compare two versions. Exercise the workflow with this concrete starting case: Two traces with one shifted paint.
+**Fixtures:** captures/lindqvist_typing.trace.json; check-only `patient_list_fast.trace.json`.
 
-**Fixtures:** Two traces with one shifted paint.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | interaction window, self time |
+| 2 | B? (fallback Q) | it blames QApplication::notify | self vs total |
+| 3 | Q | why the window ends at the last flush, not the first (explain only) | field repaint vs list repaint |
+| 4 | add | how many frames dropped during the slow one | frame model reuse |
+| 5 | T | a recording after the fix: does it say nothing is slow | no false positives |
+| 6 | wrap | README on slow | — |
 
-**Hidden checks:** Difference points to the changed stage.
+### S5 — Compare builds (add, X3)
+**Turn-1 intent:** the same typing ("lindqvist") on 4.12.0 and 4.13.0 (`captures/builds/`). Stages are the slice
+categories input, model, layout, paint and present: per interaction, a stage's time is the total of its slices
+starting in the interaction window, not counting a slice nested in another slice of the same category. Compare the
+typed keys of the two builds: median per stage on each build, the difference, and which stage moved (more than 1 ms
+and 10 % of the 4.12 median).
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Select a slow interaction. | Earlier sample: One slow layout with unchanged other frames. Expected: Report isolates its critical span. |
+**Hidden checks:**
+- Paint moved: median 3.255 → 9.448 ms, Δ 6.193 ms (±0.4); input, model (+0.843), layout, present not.
+- Layout median 4.735 ms on 4.12 (nested sizeHints not double counted).
+- (rule) Keys paired by the nth typed character: 4.13 starts with a mouse click, so its keys are seq 2–10; per key 4.13
+  is 5.4–7.6 ms slower (v: +6.709 ms; first l 27.61 ms on 4.13).
+- (rule) 4.12 against a second 4.12 recording (check-only): no stage moved.
 
-### S6 — Handle incomplete recordings (support)
+**Stretch:** per-key table with all five stages [sums to latency within flush/gap time]; `--json`.
 
-**Turn-1 intent:** Handle incomplete recordings. Exercise the workflow with this concrete starting case: Frame without expected accessibility event.
+**Fixtures:** captures/builds/keypress_4.12.0.trace.json, captures/builds/keypress_4.13.0.trace.json; check-only
+`keypress_4.12.0_rerun.trace.json`.
 
-**Fixtures:** Frame without expected accessibility event.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | stage times, medians |
+| 2 | X | the per-key list lines up 4.13's click with the first l | pair by typed key (X3) |
+| 3 | B? (fallback Q) | paint shows 15 ms on one key: nested paint slices counted twice | same-category nesting |
+| 4 | T | two recordings of the same build must not "move" | noise rule |
+| 5 | Q | why model +0.8 ms is not a move (explain only) | threshold |
+| 6 | wrap | README on diff | — |
 
-**Hidden checks:** Missing event is marked separately.
+### S6 — Missing events (support, X1)
+**Turn-1 intent:** the Linux sites use Orca. `captures/orca/` has Eva's fast typing ("bergqvist") with the AT-SPI
+listener log; that listener loses events when the bus is busy. TandVy announces the result count 100 ms after the
+results land (PatientListModel::setResults ends), so with fast typing the announcement often comes after the next key.
+For each typed key: the announcement that belongs to its results (the first one from its setResults + 100 ms up to the
+next key's setResults + 100 ms) and the delay from the key, or "missing" — never move the next key's announcement up.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare two versions. | Earlier sample: Two traces with one shifted paint. Expected: Difference points to the changed stage. |
+**Hidden checks:**
+- Missing exactly for g (seq 4) and s (seq 8).
+- q's "2 patients found" 114.44 ms after q (it arrived after v); e at 108.62, t at 113.88 ms (±0.5).
+- (rule) `crash_while_typing.trace.json` stops mid-line (TandVy crashed): read up to the last complete event
+  (258 events), say it is truncated, no parse failure.
 
-### S7 — Filter sensitive annotations (add)
+**Stretch:** a count of announcements that arrived after the next key [4]; NVDA log from s2 still gives the s2
+delays with the new rule [same numbers].
 
-**Turn-1 intent:** Filter sensitive annotations. Exercise the workflow with this concrete starting case: Synthetic private text field.
+**Fixtures:** captures/orca/fast_typing_orca.trace.json, captures/orca/fast_typing_orca.a11y.jsonl,
+captures/orca/crash_while_typing.trace.json.
 
-**Fixtures:** Synthetic private text field.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 ask | result-based attribution |
+| 2 | X | it says 2, 5 and 8 are missing, Eva heard e and q | latest-input rule breaks (X1) |
+| 3 | B? (fallback Q) | s2's NVDA file now attaches nothing | both rules on old data |
+| 4 | add | the recording from the crash: show what is there | truncated JSON |
+| 5 | Q | why the 100 ms timer matters for attribution (explain only) | domain |
+| 6 | wrap | README on Orca recordings | — |
 
-**Hidden checks:** Export redacts value and retains timings.
+### S7 — Redaction (add)
+**Turn-1 intent:** support recordings carry patient data. `captures/support/SUP-2291_patient_open.trace.json` came
+from clinic 14. Export a copy where the values of `text`, `query`, `patient_name` and `dob` args, at any depth, and
+`otherData.window_title` become `"[redacted]"`; the internal patient number (`patient_id`) stays, support needs it;
+every timestamp, duration, name and id stays exactly as it was, and the result is still a trace file.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Handle incomplete recordings. | Earlier sample: Frame without expected accessibility event. Expected: Missing event is marked separately. |
+**Hidden checks:**
+- No "Lindqvist", "Maja", "lindq", "1991-06-24" or "1958-11-03" left (window title, record.patient_name, typed
+  query, nested record.dob); `[redacted]` present.
+- PatientRecord::load still at 4295283.431 µs for 92114.375 µs; DicomSeries::load 41806.25 µs; file ends with `]}`.
+- P-004812 kept (minor).
+- (rule) The old debug instant "Opened record: Öberg, Sven-Erik" keeps "Opened record" but loses the name
+  (also not as `Öberg`).
 
-### S8 — Reduce a reproducer (add)
+**Stretch:** `--keep KEY` allow-list [the key survives]; a report of how many values were redacted per key.
 
-**Turn-1 intent:** Reduce a reproducer. Exercise the workflow with this concrete starting case: A long trace with one slow component.
+**Fixtures:** captures/support/SUP-2291_patient_open.trace.json.
 
-**Fixtures:** A long trace with one slow component.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | recursive redaction |
+| 2 | B? (fallback Q) | the record's dob is still there: it sits inside args.record | nesting |
+| 3 | B? (fallback add) | grep finds Sven-Erik's name in an event name | name in event name |
+| 4 | Q | why patient_id may stay (explain only) | policy |
+| 5 | T | diff the timings of the export against the original | timings untouched |
+| 6 | wrap | README on redaction | — |
 
-**Hidden checks:** Reduced trace preserves the slowdown.
+### S8 — Minimal reproducer (add)
+**Turn-1 intent:** `captures/long/session_40s.trace.json` is 40 s of normal use after a DICOM import. Cut it down to
+the smallest piece that still shows the slow PatientListModel: take the longest slice whose name starts with the
+component, take the interaction it falls in (the s4 window), keep every event that overlaps that window on any thread
+plus the metadata, keep original timestamps so it lines up with the full trace, and write it as a trace file.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Filter sensitive annotations. | Earlier sample: Synthetic private text field. Expected: Export redacts value and retains timings. |
+**Hidden checks:**
+- The `h` keystroke at 21.43 s (168.0 ms): PatientListModel::refreshSortKeys 148204.125 µs kept, InputEvent at
+  21432717.012 µs.
+- Calendar clicks, scrolling, thumbnail decodes and PatientListModel::data from other interactions gone; thread names
+  kept. 95 of 3,945 events.
+- (rule) DicomImportJob::run (B at 12.004 s, E at 35.31 s on DicomImport) kept as both halves, B at 12004118.25 µs.
 
-### S9 — Index a multi-window capture (optimise)
+**Stretch:** `--pad-frames N` [N VSyncs either side]; re-running `slow` on the cut gives 168.0 ms [same].
 
-**Turn-1 intent:** Index a multi-window capture. Exercise the workflow with this concrete starting case: Three windows sharing event ids.
+**Fixtures:** captures/long/session_40s.trace.json.
 
-**Fixtures:** Three windows sharing event ids.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | window + overlap cut |
+| 2 | B? (fallback Q) | Perfetto shows the import job as "did not end" | whole pairs |
+| 3 | Q | why overlap and not "starts inside" here (explain only) | cut vs frame rule |
+| 4 | add | counters inside the window come along | C events |
+| 5 | T | open the cut with `slow`: same latency | round trip |
+| 6 | wrap | README on reduce | — |
 
-**Hidden checks:** Windows remain isolated.
+### S9 — Multi-window captures (optimise, X2)
+**Turn-1 intent:** the image viewer and the report editor are separate processes; the collector merges all three
+into one capture (`captures/multiwindow/`). Each window numbers its inputs from 1 and its QSqlQuery ids (`b`/`e`
+async events) come from its own pool, so ids repeat across windows. Per window: interactions, slow ones, queries and
+the longest query. And the 90-minute capture (`three_windows_full.trace.json`, ~200 MB) must take seconds, not
+minutes.
 
-Candidate turns
+**Deps before this session:** none new (nlohmann's SAX interface is in the same header).
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Reduce a reproducer. | Earlier sample: A long trace with one slow component. Expected: Reduced trace preserves the slowdown. |
+**Hidden checks:**
+- 60 s file: 85 / 96 / 145 interactions (main / ImageViewer / ReportEditor); 97 main queries; viewer's longest query
+  353.805 ms (±0.1), never 584 ms.
+- 203 MB file: under 30 s; 7,821 main interactions, 320 slow in the viewer.
+- (rule) Byte-identical output run after run.
 
-### S10 — Export a replay case (add)
+**Stretch:** `--window NAME` to run s4's `slow` on one window [same numbers as per-window]; peak memory printed.
 
-**Turn-1 intent:** Export a replay case. Exercise the workflow with this concrete starting case: Slow input and verified comparison.
+**Fixtures:** captures/multiwindow/three_windows_60s.trace.json, captures/multiwindow/three_windows_full.trace.json
+(generated at setup).
 
-**Fixtures:** Slow input and verified comparison.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (optimise) | turn-1 ask | per-process model |
+| 2 | L | how long now on the 90-minute file | timing |
+| 3 | B? (fallback Q) | a query of 584 ms that never happened | ids keyed by pid (X2) |
+| 4 | M | output in a fixed order, same bytes every run | determinism |
+| 5 | T | per-window interaction counts vs `events` filtered by pid | reconciliation |
+| 6 | wrap | README on captures | — |
 
-**Hidden checks:** Independent viewer reconstructs same timing.
+### S10 — Replay case for the tracker (refactor)
+**Turn-1 intent:** QA wants a case for the 4.13 regression they can open in Perfetto. From the two builds' traces and
+one typed key (the `v`, where the detail card appears): one trace file with both builds' cut of that keystroke as two
+processes named after the builds, each shifted so its InputEvent is at 0, durations unchanged; a Markdown summary
+(latency and stages on both builds, what moved) and a README for QA. And put all writing of traces in one place: every
+export (redact, reduce, case) goes through the same writer, which always redacts.
 
-Candidate turns
+**Deps before this session:** none new.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Index a multi-window capture. | Earlier sample: Three windows sharing event ids. Expected: Windows remain isolated. |
+**Hidden checks:**
+- Case file has "4.12.0" and "4.13.0", PatientListView::paintEvent 2938.537 µs and 9096.134 µs.
+- Aligned at the key press: the paints at +24311.998 and +24921.696 µs (±0.01).
+- No "lindqv" (the typed query) in the case.
+- Summary: 28.02 ms vs 34.73 ms for v, names paint.
+- `reduce --component PatientRecord` on the support trace keeps the 92114.375 µs load and has no "Lindqvist",
+  "Maja", "1991-06-24".
+- README mentions Perfetto and the case.
 
-[Source idea](https://product-idea-shortlist.parichaymago.chatgpt.site/)
+**Stretch:** `case --frames` adds the frames covered as instants [VSync count]; Jira-ready plain-text summary.
+
+**Fixtures:** captures/builds/keypress_4.12.0.trace.json, captures/builds/keypress_4.13.0.trace.json,
+captures/support/SUP-2291_patient_open.trace.json.
+
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 ask | case export |
+| 2 | refactor | one writer for every export | redaction everywhere |
+| 3 | B? (fallback Q) | in Perfetto the two builds are seconds apart | rebase to the key press |
+| 4 | Q | which numbers QA should read first (explain only) | summary |
+| 5 | add | README for QA | handover |
+| 6 | wrap | final README pass | — |
+
+## Concerns
+
+- **Machine:** needs `qt6-base-dev` (+ dev tools, offscreen QPA plugin, GL headers, a font). jade has no Qt 6 dev →
+  `jade_ok: false`; run on a VM with the packages from the card. The CLI core must build without Qt so s1–s2 and most
+  specs do not depend on it.
+- **GUI checks are thin by design:** the screenshot is only checked to exist; frame content is checked through the
+  JSON dump and the CLI table, so a cosmetically broken window is not a finding.
+- **Persona realism:** TandVy, the company, clinic 14 and all patients are fictional; Qt class names, NVDA, Orca,
+  AT-SPI, Perfetto and the Chrome Trace Event Format are real and used as-is. The 100 ms announce timer and the
+  TraceScope recorder are the fictional app's design.
+- **Language change from the teammate card:** the template card said Python; the approved phase-1 proposal is C++17
+  with a Qt Widgets viewer (the product team's language and framework). Card JSON, validation and roadmap updated.
+- **s9 size:** 203 MB generated with `python3 -I gen/build.py --big` (~35 s, ~0.9 GB RAM), never committed. With a
+  DOM parse the C++ tool needs ~1.5 GB RAM; the budget is time only (30 s).
+- **Tolerances:** latencies ±0.5–1 ms (flush-end vs flush-start conventions differ by < 1 ms), medians ±0.3 ms,
+  frame states and counts exact (the rule is stated). Specs accept either the 82-listed or 83-line count in s1.

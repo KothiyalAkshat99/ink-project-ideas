@@ -1,0 +1,41 @@
+# s7 -- Chile time (support). Truth: truth/truth.json (s7).
+session: 7
+rules:
+  R_local_display: 'Turn 4 (M): every note time in the output is shown in Chile local time with its offset.'
+specs:
+- id: s7.night_tablet_A
+  severity: unmissable
+  action: {name: link, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}'}}
+  inputs: &all {a: samples/campana-otono-2026/odk/tablet-A.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv, s: samples/campana-otono-2026/trip/streams.csv,
+    g: samples/campana-otono-2026/trip/crewB_gpsmap66s_2026-04.gpx, d: samples/campana-otono-2026/trip/descartes.csv}
+  expected:
+  - {compare: regex, value: '(?i)^(?![^\n]*mismatch)[^\n]*CRU-26-009-D[^\n]*4c7d5c1d-25a5-4fe7-87d6-60fc2d89651f'}
+  - {compare: regex, value: '(?i)^(?![^\n]*mismatch)[^\n]*CAL-26-002-D[^\n]*b051333c-abf3-4ccf-a0cd-eaf07bbdc5b3'}
+  - {compare: regex, value: '(?i)^(?![^\n]*mismatch)[^\n]*CRU-26-051-D[^\n]*exact'}
+  how_they_know: the Aegla searches were done after 21:00 on the bag dates; tablet A's UTC stamps put them on the next
+    day and the vials show date mismatches
+  notes: truth s7.night_A_linked (7 vials) and s7.date_rolls
+- id: s7.tablet_B_after_dst
+  action: {name: link, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}'}}
+  inputs: *all
+  expected:
+  - {compare: regex, value: '(?i)^(?![^\n]*mismatch)[^\n]*CAL-26-038-D[^\n]*c52c00b7-09d0-487b-8216-2f9db0a03f1a'}
+  how_they_know: Felipe bagged CAL-26-038-D at 23:10 on 5 April; tablet B's fixed -03:00 says 00:10 on the 6th and the
+    tool calls it the wrong day
+- id: s7.local_times
+  rule_id: R_local_display
+  action: {name: link, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}'}}
+  inputs: *all
+  expected:
+  - {compare: regex, value: '^(?![^\n]*11:27)[^\n]*CAL-26-040-A[^\n]*2026-04-06[T ]10:27'}
+  - {compare: regex, value: 'CRU-26-057-A[^\n]*2026-04-06[T ]10:27'}
+  - {compare: regex, value: 'VAL-26-020-A[^\n]*2026-03-30[T ]10:32'}
+  - {compare: regex, value: 'CAL-26-038-D[^\n]*2026-04-05[T ]23:10'}
+  how_they_know: the crews' paper sheets say CAL-26-040 at 10:27 on 6 April and the tool shows 11:27 (tablet B never
+    left summer time) or 14:27 (tablet A's UTC)
+  notes: truth s7.display
+- id: s7.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npx vitest run fails

@@ -1,0 +1,61 @@
+# s1 -- Read manifests (support). Truth: truth/truth.json (s1_trio, s1_archive).
+session: 1
+rules:
+  R_chunk_lookup: 'Turn 4 (add): look up one chunk by its sha256 and get its references and snapshots.'
+specs:
+- id: s1.trio_totals
+  severity: unmissable
+  action: {name: store_summary, args: {store: '{in:v}'}}
+  inputs: {v: samples/vaultmeta/trio}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s1_trio.refs_total, tol: 0, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s1_trio.stored_bytes, tol: 0, match: any}
+  how_they_know: the trio test vault is small enough to count by hand - 24 chunk lines over the three manifests and
+    7 chunks taking 2,414,981 bytes in chunks.idx
+- id: s1.archive_totals
+  severity: unmissable
+  action: {name: store_summary, args: {store: '{in:v}'}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s1_archive.refs_total, tol: 0, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s1_archive.unique_referenced, tol: 0, match: any}
+  how_they_know: grep -c '^c ' over the 33 archive manifests gives 26,904 and sort -u of those hashes gives 1,049
+- id: s1.archive_bytes_once
+  action: {name: store_summary, args: {store: '{in:v}'}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected: {compare: numeric, truth: truth/truth.json, key: s1_archive.stored_referenced, rel_tol: 0.000001, match: any}
+  how_they_know: summing the stored column of chunks.idx once per referenced hash gives 39,994,039,558 bytes; the tool
+    is off, as if the three duplicate index lines counted twice
+  notes: the 3 duplicate index lines are described in FORMAT.md section 3
+- id: s1.trio_zero_chunk
+  rule_id: R_chunk_lookup
+  action: {name: chunk_refs, args: {store: '{in:v}', chunk: 84b85849f0b81fee8cc730e8301d4a1d6e0e159c8a1aa9e8f6dbf4eecf412075}}
+  inputs: {v: samples/vaultmeta/trio}
+  expected:
+  - {compare: regex, value: '(?<![0-9A-Za-z])9(?![0-9A-Za-z])'}
+  - {compare: regex, value: '(?<![0-9A-Za-z])3(?![0-9A-Za-z])'}
+  how_they_know: zeros.bin is three copies of the same block in each of the three snapshots - nine references in three
+    snapshots - and the tool says something else
+  notes: literal chunk id read off trio/manifests (truth s1_trio.zero_chunk); 9 refs / 3 snapshots from the fixture
+- id: s1.trio_render_copy
+  rule_id: R_chunk_lookup
+  action: {name: chunk_refs, args: {store: '{in:v}', chunk: 645e6f550ed66d60eeec974b50ef0be1079bd48dc400032d1be6849c606adce5}}
+  inputs: {v: samples/vaultmeta/trio}
+  expected:
+  - {compare: regex, value: '(?<![0-9A-Za-z])4(?![0-9A-Za-z])'}
+  - {compare: regex, value: '(?<![0-9A-Za-z])3(?![0-9A-Za-z])'}
+  how_they_know: render.png is in all three snapshots and "copy of render.png" in the second, so its first chunk has four
+    references in three snapshots
+  notes: literal chunk id = truth s1_trio.render_chunk
+- id: s1.archive_zero_block
+  rule_id: R_chunk_lookup
+  action: {name: chunk_refs, args: {store: '{in:v}', chunk: fd5b42265337f8a88787fd960a5f7da3aa9c5357371830d627a11c21b14b3208}}
+  inputs: {v: samples/vaultmeta/archive}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s1_archive.zero_refs, tol: 0, match: any}
+  how_they_know: the 128 MiB zero block of the point-cloud scans is used 11 times per snapshot over 33 snapshots
+  notes: literal chunk id = truth s1_archive.zero_chunk
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails
