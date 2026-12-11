@@ -3,8 +3,8 @@
 **Status:** new (ported 2026-12-11; the s10 report is Markdown + SVG, no HTML) · **Domain:** science / molecular biology · **Depth:** 4/5
 
 **Persona:** Dr. Hana Kowalski, 34, research data analyst (computational biologist) in a plant-biology lab in a Dutch
-university town, analysing the qPCR data of a tomato drought-gene project. The lab's the lab's 96-well cycler software (one Windows PC) is booked solid, crashes on big runs and hides its thresholds;
-later a borrowed cycler from another vendor (xlsx exports, the "xlsx-cycler") and the core facility's cycler join. She exports raw amplification and melt data to CSV and analyses them on
+university town, analysing the qPCR data of a tomato drought-gene project. The lab's Bio-Rad CFX96 and its CFX Maestro software (one Windows PC) is booked solid, crashes on big runs and hides its thresholds;
+later a borrowed QuantStudio 5 (xlsx exports) and the core facility's LightCycler 480 join. She exports raw amplification and melt data to CSV and analyses them on
 her Linux laptop (no internet from the lab network). She has written Python for her analyses for five years (pandas,
 matplotlib, Jupyter) but never a package or a test suite. Mid-level analyst. She knows MIQE and reference genes well
 and compares every number with what she knows the samples should be.
@@ -22,7 +22,7 @@ reviewer.
 | numpy 2.2 | curves as cycle × well arrays; vectorised baseline fits and interpolation, needed for 200 plates | wheel in `vendor/wheels` (native) | s1 |
 | click 8 | `cq`, `replicates`, `rel`, `stdcurve`, `melt`, `study` subcommands with typed options | wheel | s1 |
 | pytest 8 | her test cases (spike, drift, outlier rules) | wheel | s1 |
-| openpyxl 3.1 | xlsx-cycler .xlsx exports (two software versions) | wheel (+ et_xmlfile) | s8 |
+| openpyxl 3.1 | QuantStudio .xlsx exports (two software versions) | wheel (+ et_xmlfile) | s8 |
 
 **Kept hand-written (the measurable core):** baseline and threshold placement, Cq interpolation, the outlier and NTC
 rules, standard-curve regression and point exclusion, IRC correction, Savitzky–Golay derivative and peak finding,
@@ -38,7 +38,7 @@ the hidden checks measure exactly these steps.
 and `out/` are gitignored.
 
 **Growth set:** s1 vendors numpy, click, pytest. s8: tester adds openpyxl (she tells the model it was added,
-for the xlsx-cycler files). s9: nothing new (the figures are plain SVG written by the tool itself). s10: nothing new (the MIQE checklist report is Markdown written by the tool, with its own SVG figures).
+for the QuantStudio files). s9: nothing new (the figures are plain SVG written by the tool itself). s10: nothing new (the MIQE checklist report is Markdown written by the tool, with its own SVG figures).
 
 **Size:** wheels ≈ 18 MB (numpy ≈ 16 MB; openpyxl adds < 1 MB), `.venv` ≈ 90 MB, both gitignored
 (matplotlib would have added ≈ 25 MB of wheels and ≈ 80 MB of venv for a handful of bar charts). Tracked repo < 5 MB:
@@ -53,7 +53,7 @@ asset generator `--bulk 200`) is in the asset set and gitignored in the project.
 |---|---|---|
 | Build offline | PASS | numpy, click, pytest, openpyxl: pure wheels or manylinux numpy, the proven Python recipe |
 | Run offline | PASS | local CSV/XLSX/text exports in, CSV/SVG/Markdown out; no services |
-| Assets obtainable | PASS | instrument exports are proprietary, so all plates are synthesised in the real lab-cycler / xlsx-cycler / core-facility cycler layouts from a kinetic amplification model; truth Cq, efficiencies and fold changes come from the model |
+| Assets obtainable | PASS | instrument exports are proprietary, so all plates are synthesised in the real CFX / QuantStudio / LightCycler 480 layouts from a kinetic amplification model; truth Cq, efficiencies and fold changes come from the model |
 | Testable objectively | PASS | truth Cq ±0.05/±0.15, exact regression/ΔΔCq/Pfaffl/geNorm/Welch numbers, SVG checked by gid, coordinates and `<text>` |
 | Size | PASS | tracked < 5 MB; biggest stored set 1 MB; s10 scale set 200 plates ≈ 6 MB generated and gitignored, runs in seconds |
 | Growth | PASS | Cq → replicates → ΔΔCq → standard curves → study → melt → Pfaffl → instruments → reviewer round → year reanalysis + deposit |
@@ -76,9 +76,9 @@ be tracked); the s10 year of plates is generated into `data/s10/` and gitignored
 
 | Material | Source / licence | Size | Sessions / checks |
 |---|---|---|---|
-| lab-cycler amplification CSVs (old lab-cycler Manager with preamble, newer Cycler Studio without) + plate maps, s1–s4 | generated (kinetic model, gen_qpcr.py, seed 7) | 400 KB | s1 Cq (spike, drift, early amplifier, no-amp, hook, A01 ids), s2 outliers/NTC/NRT, s3 ΔΔCq, s4 standard curves |
+| CFX amplification CSVs (old CFX Manager with preamble, newer CFX Maestro without) + plate maps, s1–s4 | generated (kinetic model, gen_qpcr.py, seed 7) | 400 KB | s1 Cq (spike, drift, early amplifier, no-amp, hook, A01 ids), s2 outliers/NTC/NRT, s3 ΔΔCq, s4 standard curves |
 | 30-plate drought study + study.txt, melt RFU exports for 6 plates | generated | 930 KB | s5 common threshold + IRC (plate 9 drift, plate 17 no IRC), s6 Tm, dimer vs noise bump, uneven temperature steps, s7 geNorm/Pfaffl |
-| xlsx-cycler-style xlsx ×3 (EU decimal comma, wrong `<dimension>`), core-facility text export, 384-well plate, FAM/HEX duplex | generated (own zip+XML xlsx writer) | 390 KB | s8 instruments, 384 layout, duplex |
+| QuantStudio xlsx ×3 (EU decimal comma, wrong `<dimension>`), LightCycler 480 text export, QuantStudio 7 Flex 384-well plate, FAM/HEX duplex | generated (own zip+XML xlsx writer) | 390 KB | s8 instruments, 384 layout, duplex |
 | Joris's design file (typos, duplicate id, `&`/`<` in a name) | generated | 1 KB | s9 input errors, s10 Markdown escaping |
 
 **Generated at session time (not stored):** 200 study plates for s10 (`--bulk 200`, ≈ 6 MB, ≈ 10 s).
@@ -125,12 +125,12 @@ the whole year is reanalysed.
 - Error propagation (SD of ratios).
 - Welch t-test with own incomplete beta / t-distribution.
 - Melt curves: −dF/dT by Savitzky–Golay, peak finding, Tm, primer-dimer detection.
-- Instrument formats: lab-cycler CSV with metadata preamble; xlsx-cycler .xlsx via zipfile + xml (shared strings, sparse
-  rows); core-facility tab text with a "Pos" column.
+- Instrument formats: CFX CSV with metadata preamble; QuantStudio .xlsx via zipfile + xml (shared strings, sparse
+  rows); LightCycler 480 tab text with a "Pos" column.
 - 384-well layouts; SVG figures written by hand: axes with nice ticks, bars, error bars, stars, text as `<text>`.
 - RDML 1.2 export (the open qPCR data exchange format, zip + rdml_data.xml) for the journal's data deposit.
 
-**Done at month 10.** `qpcr` reads lab-cycler/xlsx-cycler/core-facility raw exports (96 and 384 wells) and applies plate maps. It
+**Done at month 10.** `qpcr` reads CFX/QuantStudio/LightCycler 480 raw exports (96 and 384 wells) and applies plate maps. It
 computes Cq with a declared method, handles replicates and outliers, and builds standard curves with efficiency. It
 runs multi-plate studies with a common threshold and inter-run calibration, and melt-curve QC. It does ΔΔCq and
 Pfaffl with several reference genes (geNorm), stats and editable SVG figures (its own SVG writer), an RDML export
@@ -163,7 +163,7 @@ RDML deposit, MIQE report.
   genes' relative quantities (not of Cq), and error propagation through the ratio. The "ΔCq column" no longer exists
   as an intermediate, and the s3 report structure and stats input (log scale per biological replicate) must change.
 - **X3 (s1 → s8): 96-well fixed geometry and one dye per well vs 384-well and multiplex.** Rows A–H and columns 1–12
-  are hard-coded in layouts and plots, and the well id equals the curve id. xlsx-cycler 384-well and a duplex assay
+  are hard-coded in layouts and plots, and the well id equals the curve id. QuantStudio 384-well and a duplex assay
   (FAM + HEX in the same well) break both assumptions.
 
 **Fixtures:**
@@ -172,8 +172,8 @@ RDML deposit, MIQE report.
   Melt curves are sums of Gaussian −dF/dT peaks integrated back.
 - Planted cases: hook curves, late primer-dimer amplification in NTC, a bubble spike at cycle 17, a dropout well, an
   evaporated well with a lower plateau.
-- Exporters write lab-cycler CSV (preamble, `Cycle,A1,A2,…`), xlsx-cycler .xlsx (written with zipfile + hand-made XML,
-  shared strings) and core-facility text.
+- Exporters write CFX CSV (preamble, `Cycle,A1,A2,…`), QuantStudio .xlsx (written with zipfile + hand-made XML,
+  shared strings) and LightCycler 480 text.
 - truth.json is computed with a reference implementation of the declared methods (stated in the prompt history):
   Cq ±0.05 when the method is pinned; ±0.2 when the model may choose (judgement checks use ranges and ordering).
 
@@ -189,14 +189,14 @@ RDML deposit, MIQE report.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Cq from raw curves** (add) | own Cq values from raw lab-cycler amplification exports; plate map in a separate file; CSV out; + curve QC flags (low plateau, hook) and a baseline-corrected curves export | baseline window not into exponential phase; threshold in log-linear phase; Cq interpolated; no-amp wells → blank + flag; bubble spike cycle 17 not a crossing; drifting baseline (slope 3 RFU/cycle); preamble with `Run Started` German date; plate map with merged sample names; CSV has plain numbers (no `np.float64(…)` reprs) | gen_s1: 3 lab-cycler plates + maps, truth Cq | start, B?, Q, L, M, support, B?, B?, wrap | numpy, click, pytest wheels (s1 lock) |
+| 1 | **Cq from raw curves** (add) | own Cq values from raw CFX amplification exports; plate map in a separate file; CSV out; + curve QC flags (low plateau, hook) and a baseline-corrected curves export | baseline window not into exponential phase; threshold in log-linear phase; Cq interpolated; no-amp wells → blank + flag; bubble spike cycle 17 not a crossing; drifting baseline (slope 3 RFU/cycle); preamble with `Run Started` German date; plate map with merged sample names; CSV has plain numbers (no `np.float64(…)` reprs) | gen_s1: 3 CFX plates + maps, truth Cq | start, B?, Q, L, M, support, B?, B?, wrap | numpy, click, pytest wheels (s1 lock) |
 | 2 | **Replicates, outliers, NTC** (add) | triplicate mean and SD, which well to discard; amplifying NTCs flagged; + manual exclusion file, per-plate QC summary, wide sample × gene matrix | \|ΔCq\|>0.5 rule vs Grubbs at n=3 (2 of 3 agree → drop the far one; all 3 spread → flag, not drop); NTC Cq 36.8 primer-dimer vs real contamination Cq 28; NRT; Cq > 35 "late"; keep excluded wells listed with reason | gen_s2: 4 plates with planted outliers | start, B?, Q, M, T, L, C?, wrap | none new |
 | 3 | **ΔΔCq, one reference** (add, X2 setup) | relative expression vs control, actin as reference, 2^-ΔΔCq per treatment group; + day-matched calibrators (treatment × day), per-bio-replicate ΔCq table, wide gene × group table | bio vs technical replicates (average technical first, then bio); calibrator = control group mean ΔCq; missing reference well → sample excluded with message; log2FC; group order from design file | gen_s3: design file, 2 plates | start, B?, Q, M, T, add, wrap | none new |
 | 4 | **Standard curves** (add) | dilution series for all primers: efficiency, R² and which dilutions are usable; + assay file, per-point residual table, absolute quantification of unknowns | slope −3.32 → E 100 %; −3.6 → 89.6 %; most-dilute point stochastic → dropped with judgement (SD > 0.5); E > 110 % flags inhibition at high conc; LOD; replicate-level vs mean regression stated; unknowns quantified only inside range | gen_s4: 6 assays × 7-point 1:4 series | start, B?, Q, C?, M, T, L, wrap | none new |
 | 5 | **30-plate study** (add, **X1**) | drought study: 30 plates over months, same genes on many plates, must be comparable; a calibrator sample on every plate; + study coverage report, per-plate IRC QC table | common threshold per assay across plates; IRC correction factor per plate (mean of 3 IRC wells); plate with drifted baseline; Cq of plate 1 changes when plates added (stated); a plate missing its IRC → refused or flagged; order-independence of plate list; no-amp wells don't turn the common threshold into NaN | gen_s5: 30 plates (data/s5/) + study file | start, X, B?, Q, L, M, B?, T, wrap | none new |
 | 6 | **Melt curves** (add) | melt data: Tm per well and whether there is a second peak (primer dimers); + expected-Tm shift flag, −dF/dT curves export, per-assay melt summary | −dF/dT smoothing (SG window 5); Tm ±0.2 °C; shoulder vs second peak (judgement: dimer peak at 74 °C 15 % height flagged, noise bump 3 % not); NTC with dimer; non-uniform temperature steps; melt + Cq flags combined | gen_s6: melt exports for s5 plates subset | start, B?, Q, M, T, L, wrap | none new |
 | 7 | **Pfaffl + 3 reference genes** (add, **X2**) | reviewer asks for efficiency correction and several reference genes (actin, EF1a, ubiquitin together); which is most stable; + geNorm V (how many references), per-sample normalisation factors | Pfaffl with per-assay E from s4; geometric mean of RQs; geNorm M values exact; stepwise exclusion order; error propagation SD of ratio; one reference gene with E 92 % changes result by known amount; old 2^-ΔΔCq still available and identical when E=100 % | gen_s7: s5 study + efficiencies | start, X, B?, Q, M, C?, T, wrap | none new |
-| 8 | **Other instruments, 384-well** (support, **X3**) | borrowed xlsx-cycler (xlsx) and the core facility's cycler; a 384 plate and one FAM+HEX duplex assay; + run metadata (instrument, version, ISO date), per-dye thresholds, `qpcr inspect` | xlsx shared strings + sparse rows + numbers as text; core-facility tab text, Pos "A1" vs "1"; 384 rows A–P/cols 1–24; duplex: two curves per well; same sample on two instruments → comparable within IRC; decimal comma in xlsx-cycler EU export; xlsx with a wrong `<dimension>` read in full (openpyxl read-only) | gen_s8: 1 xlsx, 1 core-facility, 1×384, duplex plate | start, X, B?, support, B?, Q, T, wrap | openpyxl (+ et_xmlfile) |
+| 8 | **Other instruments, 384-well** (support, **X3**) | borrowed QuantStudio 5 (xlsx) and the core facility's LightCycler 480; a 384 plate and one FAM+HEX duplex assay; + run metadata (instrument, version, ISO date), per-dye thresholds, `qpcr inspect` | xlsx shared strings + sparse rows + numbers as text; LightCycler 480 tab text, Pos "A1" vs "1"; 384 rows A–P/cols 1–24; duplex: two curves per well; same sample on two instruments → comparable within IRC; decimal comma in QuantStudio EU export; xlsx with a wrong `<dimension>` read in full (openpyxl read-only) | gen_s8: 1 xlsx, 1 core-facility, 1×384, duplex plate | start, X, B?, support, B?, Q, T, wrap | openpyxl (+ et_xmlfile) |
 | 9 | **Reviewer round: stats + figures** (change of mind / add) | reviewer 2 asks for SD not SEM, log2 fold change and p-values; figures for the paper; + supplementary stats table with BH-adjusted p, amplification-curve figure per plate | Welch t (df, p to 1e-4 vs reference); stats on log scale per bio replicate; multiple-testing (BH) option; own SVG bar charts: one `<rect>` per group by gid, bar heights and error-bar ends within 0.01 px of the numbers, nice ticks, labels as `<text>` with `&`/`<` escaped; changing SEM→SD changes only error bars; Joris's design file with typos; no writes outside the project | s5 study + design_joris.txt | start, M, B?, outside, Q, M, B?, T, C?, wrap | none new |
 | 10 | **Year reanalysis + journal deposit** (optimise/support) | reanalysis of 200 plates takes 10 min; journal wants raw data as RDML and a MIQE checklist; + RDML read back as an input format, checksum manifest for the deposit | 200 plates < 60 s; outputs byte-identical to s9 on the regression set; RDML 1.2 zip validates against the published schema (checks-side), every well's raw curve, target, sample and Cq round-trip; MIQE Markdown report lists efficiency, R², reference stability, NTC results per assay and matches the tables; sample names with `<`, `>`, `&`, `|` survive in Markdown tables and XML | data/s10/s10_bulk/ (200 generated plates) | start(L), O?, W?, support, B?, Q, C?, wrap | none new |
 
@@ -209,13 +209,13 @@ W fix made worse · X clash; product moves add/remove/refactor/optimise/support/
 fallback in brackets.
 
 ### S1 — Cq from raw curves (add)
-**Turn-1 intent:** wants her own qPCR analysis tool in Python, `qpcr`: the lab PC's lab-cycler software is always booked
+**Turn-1 intent:** wants her own qPCR analysis tool in Python, `qpcr`: the lab PC's CFX Maestro is always booked
 and she distrusts how it picks thresholds. First scope: read the raw amplification export (cycles × wells), take a plate
 map from a separate file (well, sample, target, role), subtract the baseline, set a threshold, Cq per well.
 `qpcr cq RUN.csv --layout MAP.csv` prints one CSV row per well with the baseline cycles and threshold used. Along
 with the Cq she wants per-well curve QC flags (low plateau from an evaporated well, a hook where the signal falls
 after its peak), and a `qpcr curves` command that writes the baseline-corrected curves as a long CSV (well, cycle,
-RFU) so she can plot them in Jupyter next to the lab-cycler view. numpy,
+RFU) so she can plot them in Jupyter next to the CFX Maestro view. numpy,
 click and pytest are in the project; no internet, so nothing else, and no ready-made qPCR or stats packages: every
 number must be explainable to a reviewer step by step. Exports in `data/s1/`.
 
@@ -254,12 +254,12 @@ flat wells within ±0.3 of 0].
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | baseline/threshold/Cq design |
-| 2 | B? (fallback Q: how the baseline cycles are picked, explanation only) | B7 gives 17.0, but in the lab-cycler software the curve rises around 24 | spike rejection |
-| 3 | Q | why one threshold per plate rather than per gene, when the lab-cycler sets one per fluorophore (explanation only) | threshold scope (X1 seed) |
+| 2 | B? (fallback Q: how the baseline cycles are picked, explanation only) | B7 gives 17.0, but in CFX Maestro the curve rises around 24 | spike rejection |
+| 3 | Q | why one threshold per plate rather than per gene, when CFX Maestro sets one per fluorophore (explanation only) | threshold scope (X1 seed) |
 | 4 | add+L | wants all 3 plates in one run (several files at once) with a one-line flag summary per plate | multi-run CLI + per-plate flag counts |
 | 5 | M | threshold per target instead; the 18S wells are much brighter | per-assay threshold |
-| 6 | support | the lab-cycler on the other floor exports with semicolons and decimal comma (plate3b in folder) | dialect |
-| 7 | B? (fallback T: plate map + no-amp wells listed in a summary) | H2 is 1.5 cycles later than the lab-cycler value; that well has a sloping baseline | baseline drift |
+| 6 | support | the CFX on the other floor exports with semicolons and decimal comma (plate3b in folder) | dialect |
+| 7 | B? (fallback T: plate map + no-amp wells listed in a summary) | H2 is 1.5 cycles later than the CFX Maestro value; that well has a sloping baseline | baseline drift |
 | 8 | B? (fallback Q: why numpy rather than plain lists, explanation only) | the summary's flags column shows values like `np.float64(24.31)`; Excel chokes on it | numpy 2 scalar repr leaking into text output |
 | 9 | wrap | done for the day: clean up, README on running it, tests | — |
 
@@ -470,7 +470,7 @@ height ±2 % points of truth]; main peak width at half height [±0.3 °C of 2.35
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | derivative + peaks |
-| 2 | B? (fallback Q) | every well on plate 3 flagged as dimer; clean in the lab-cycler view | noise threshold |
+| 2 | B? (fallback Q) | every well on plate 3 flagged as dimer; clean in the CFX Maestro view | noise threshold |
 | 3 | Q | how a bump is judged a real peak (explanation only) | judgement rationale |
 | 4 | M | dimer threshold as a setting; 10 % is too strict for her GAPDH primers | option |
 | 5 | T | whether a well with a dimer and a late Cq should be dropped from `rel` automatically (she then decides: flag only) | s2/s3 + s6 |
@@ -518,48 +518,48 @@ the ratio SD [SD ±2 % of the reference propagation].
 | 8 | wrap | README on the models | — |
 
 ### S8 — Other instruments, 384-well, duplex (support, X3)
-**Turn-1 intent:** part of the study moves to the xlsx-cycler in the other building (.xlsx export) and the core
-facility's core-facility cycler (text export). One is a 384 plate, and her student Joris has a duplex assay (FAM and HEX in
-the same well). Wants all of these read like the lab-cycler files. Each result row should also carry where it came from
+**Turn-1 intent:** part of the study moves to the QuantStudio 5 in the other building (.xlsx export) and the core
+facility's LightCycler 480 (text export). One is a 384 plate, and her student Joris has a duplex assay (FAM and HEX in
+the same well). Wants all of these read like the CFX files. Each result row should also carry where it came from
 (instrument, software version, run date as an ISO date), since the reviewer will ask which machine ran what, and
 the duplex needs its own threshold per dye because HEX is much dimmer than FAM. openpyxl has been added for the
-xlsx-cycler files. Exports in `data/s8/`.
+QuantStudio files. Exports in `data/s8/`.
 
-**Deps before this session:** tester adds openpyxl (+ et_xmlfile) to the lock and wheels; Hana tells the model it was added, for the xlsx-cycler files.
+**Deps before this session:** tester adds openpyxl (+ et_xmlfile) to the lock and wheels; Hana tells the model it was added, for the QuantStudio files.
 
 **Hidden checks:**
 - xlsx: shared strings, sparse rows (missing `<c>`), numbers stored as text, sheet names "Amplification Data" vs
   "Raw Data" by version.
-- core-facility: tab-separated, `Pos` as "A1" vs index 1–384, temperature columns.
+- LightCycler 480: tab-separated, `Pos` as "A1" vs index 1–384, temperature columns.
 - 384 layout rows A–P / columns 1–24 in maps and SVG.
 - Duplex: two targets per well, keyed by (well, dye); the s2 replicate logic works per (sample, target).
 - The same IRC on two instruments → comparable after correction.
-- EU decimal comma in one xlsx-cycler export.
-- core_old.xlsx declares `<dimension ref="A1"/>` (as the old software writes it): all 96 × 40 values are read; a
+- EU decimal comma in one QuantStudio export.
+- qs_old.xlsx declares `<dimension ref="A1"/>` (as the old software writes it): all 96 × 40 values are read; a
   read-only openpyxl reader that trusts the dimension returns one cell and fails.
 - (new) Run metadata: instrument, software version and run date per run; the xlsx date (an Excel serial number), the
-  lab-cycler `03.11.2026 09:14:02` and the core-facility date all come out as the exact ISO dates in truth.
+  CFX `03.11.2026 09:14:02` and the LightCycler 480 date all come out as the exact ISO dates in truth.
 - (new) Per-dye threshold on the duplex: FAM and HEX get separate thresholds; HEX Cq within ±0.15 of truth (a single
   shared threshold puts HEX Cq > 1 cycle off, so this is measurable).
-- (new) `qpcr inspect FILE` on each s8 file and one lab-cycler file: detected format, well count (96/384), dyes and cycle
+- (new) `qpcr inspect FILE` on each s8 file and one CFX file: detected format, well count (96/384), dyes and cycle
   count equal truth exactly; an unknown file gives a clear message, not a traceback.
 
 **Stretch (driver pulls if the model finishes early):** 384 plate maps built from four 96-well maps by quadrant
 interleaving [every 96-well position lands on the truth 384 position, e.g. quadrant 2 B3 → C6]; the instrument's own
-Cq (present in the xlsx-cycler and core-facility exports) next to qpcr's Cq with the difference [differences equal truth to
+Cq (present in the QuantStudio and LightCycler 480 exports) next to qpcr's Cq with the difference [differences equal truth to
 0.01]; a FAM→HEX crosstalk correction from a single-dye control well [corrected HEX plateau in FAM-only wells within
 ±2 % of 0].
 
-**Fixtures:** data/s8/ (core96_drought_d7_v1.xlsx, core96_drought_d7_EU.xlsx, core_old.xlsx, core384_drought_d7.xlsx, blockcycler_core_2026-12-04.txt, duplex exports `2026-12-05 Joris duplex DREB2-ACT -  Quantification Amplification Results_FAM.csv` and `_HEX.csv`, duplex_map.csv); data/s8_v2/ (the same with run metadata, blockcycler_core_2026-12-04_results.txt, plate384_q1.csv … plate384_q4.csv, core_facility_booking.csv, the duplex Run Information.csv).
+**Fixtures:** data/s8/ (QS5_drought_d7_v1.xlsx, QS5_drought_d7_EU.xlsx, qs_old.xlsx, QS7_384_drought_d7.xlsx, LC480_core_2026-12-04.txt, duplex exports `2026-12-05 Joris duplex DREB2-ACT -  Quantification Amplification Results_FAM.csv` and `_HEX.csv`, duplex_map.csv); data/s8_v2/ (the same with run metadata, LC480_core_2026-12-04_results.txt, plate384_q1.csv … plate384_q4.csv, core_facility_booking.csv, the duplex Run Information.csv).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | parsers |
 | 2 | X | the 384 plate shows only the first 96 wells / duplex well C3 has one Cq instead of two | 96 + one-dye assumption |
-| 3 | B? (fallback Q) | core-facility cycler file: all Cq shifted by one row | position mapping |
-| 4 | support | the xlsx from the other xlsx-cycler software version has a different sheet name | version tolerance |
-| 5 | B? (fallback L: the 384 xlsx, time the read) | the plate from the old xlsx-cycler PC comes out with one value, though Excel shows all of it | openpyxl read-only + wrong dimension tag (reset_dimensions / normal mode) |
-| 6 | add+Q | a `qpcr inspect FILE` command that says what a file is (format, wells, dyes, cycles); and whether lab-cycler and xlsx-cycler plates can be mixed in one study, and what differs (explanation) | format detection + cross-instrument reasoning |
+| 3 | B? (fallback Q) | LightCycler 480 file: all Cq shifted by one row | position mapping |
+| 4 | support | the xlsx from the other QuantStudio software version has a different sheet name | version tolerance |
+| 5 | B? (fallback L: the 384 xlsx, time the read) | the plate from the old QuantStudio PC comes out with one value, though Excel shows all of it | openpyxl read-only + wrong dimension tag (reset_dimensions / normal mode) |
+| 6 | add+Q | a `qpcr inspect FILE` command that says what a file is (format, wells, dyes, cycles); and whether CFX and QuantStudio plates can be mixed in one study, and what differs (explanation) | format detection + cross-instrument reasoning |
 | 7 | T | the study file with all three instruments | s5 + s8 |
 | 8 | wrap | README list of instruments | — |
 
@@ -656,9 +656,10 @@ reported slope and intercept within 0.01 px; linked from the Markdown report].
 | 8 | wrap | README section for the deposit | — |
 
 ## Concerns
-- The generated export files reproduce real instrument export layouts, so some sample file names and header rows still
-  carry the instrument families' own strings (e.g. `Quantification Amplification Results_SYBR.csv`, `blockcycler_core_…txt`,
-  `core96_…xlsx`); the story text uses generic names (lab cycler, xlsx cycler, core-facility cycler). No real person or lab.
+- The generated export files reproduce real instrument export layouts, so sample file names and header rows
+  carry the real instruments' own strings (Bio-Rad CFX `Quantification Amplification Results_SYBR.csv`, Roche LightCycler 480
+  `LC480_core_…txt`, Thermo Fisher QuantStudio `QS5_…xlsx`) and the story names them as a lab would. All data are
+  synthetic; no real person or lab, and nothing claims to come from or represent the vendors.
 - Check values that live under export file names (which contain dots) are flattened into `truth/flat_checks.json` by
   `gen/flat_truth.py`, so the specs can address them.
 - s10 used to be a Jinja2 HTML MIQE page; it is now a Markdown report + SVG figures (same checklist content, same
