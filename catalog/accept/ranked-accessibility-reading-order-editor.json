@@ -2,150 +2,100 @@
   "version": 1,
   "id": "ranked-accessibility-reading-order-editor",
   "collection": "shortlist",
-  "title": "Accessibility reading-order editor",
+  "title": "readorder: reading order audit and safe block moves for EPUB 3",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is accessible document editor. I need to reorder figures and headings in an exported layout, preview assistive reading order, and compare before and after.",
-  "persona": "Accessible document editor who can test new behavior with saved examples and report what actually happened.",
+  "about": "Our typesetting vendor's EPUBs put sidebars and figures in the middle of sentences, so screen readers read callouts mid-paragraph. I am writing an offline TypeScript tool that shows the reading order a screen reader follows, moves blocks without orphaning captions or footnotes, carries our anchors across vendor revisions, applies the production team's move lists and writes a before/after audit.",
+  "persona": "Digital production engineer at a university press who writes TypeScript for the press's production scripts",
   "stack": {
-    "language": "TypeScript / Node.js",
+    "language": "TypeScript",
     "marker": "package.json",
-    "build": "node --check src/main.ts",
-    "test": "node --test",
-    "starter": "a Node.js package with a TypeScript entry point and a node:test smoke check. Run shared logic against recorded and synthetic host events. Stage integration with the real host when it is available."
+    "build": "npm run build --offline",
+    "test": "npm test --offline",
+    "starter": "Start with a TypeScript package with a CLI entry point that prints the project name and a node:test smoke test.",
+    "dependencies": {
+      "1": [
+        "htmlparser2 9.1.0",
+        "domhandler 5.0.3",
+        "dom-serializer 2.0.0",
+        "domutils 3.1.0",
+        "typescript 5.6.3 (dev)",
+        "@types/node 20.17.6 (dev)"
+      ],
+      "9": [
+        "jszip 3.10.1"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Read an authored document tree",
+      "theme": "Read the structure",
       "kind": "support",
-      "intent": "Read an authored document tree. Exercise the workflow with this concrete starting case: Three headings, a callout, and a figure.",
-      "fixtures": "Three headings, a callout, and a figure.",
-      "check": "All semantic roles are present."
+      "intent": "List chapter 3's headings, callouts and figures with their roles in document order.",
+      "fixtures": "epub/vendor_2026-11/; production/README_yusuf.txt",
+      "check": "16 rows with role and epub:type exact; the hidden editor heading not listed."
     },
     {
-      "theme": "Render reading order",
+      "theme": "Linear reading order",
       "kind": "add",
-      "intent": "Render reading order. Exercise the workflow with this concrete starting case: A two-column layout.",
-      "fixtures": "A two-column layout.",
-      "check": "Linear reading follows the declared order.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Read an authored document tree.",
-          "check": "Earlier sample: Three headings, a callout, and a figure. Expected: All semantic roles are present."
-        }
-      ]
+      "intent": "Print what a screen reader hears, the book's linear order, and flag interrupted paragraphs.",
+      "fixtures": "epub/vendor_2026-11/",
+      "check": "Spine order with linear=no items skipped; the field note interrupting p3-2-2 reported."
     },
     {
-      "theme": "Move one block",
+      "theme": "Move a block",
       "kind": "add",
-      "intent": "Move one block. Exercise the workflow with this concrete starting case: Callout moved below a heading.",
-      "fixtures": "Callout moved below a heading.",
-      "check": "Inherited grouping stays valid.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Render reading order.",
-          "check": "Earlier sample: A two-column layout. Expected: Linear reading follows the declared order."
-        }
-      ]
+      "intent": "Move the field note to the end of section 3.2 keeping the XHTML valid.",
+      "fixtures": "epub/vendor_2026-11/OEBPS/text/ch03.xhtml",
+      "check": "Order exact with the broken paragraph rejoined; namespaces and doctype kept."
     },
     {
-      "theme": "Keep caption associations",
+      "theme": "Captions",
       "kind": "add",
-      "intent": "Keep caption associations. Exercise the workflow with this concrete starting case: Two figures with similar captions.",
-      "fixtures": "Two figures with similar captions.",
-      "check": "Moved figure retains its own caption.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Move one block.",
-          "check": "Earlier sample: Callout moved below a heading. Expected: Inherited grouping stays valid."
-        }
-      ]
+      "intent": "Moving Figure 3.2 takes its own caption with it, not the near-identical one of Figure 3.3.",
+      "fixtures": "epub/vendor_2026-11/OEBPS/text/ch03.xhtml",
+      "check": "The aria-labelledby caption follows the figure; Figure 3.3's caption stays."
     },
     {
-      "theme": "Check hidden content",
+      "theme": "Hidden content",
       "kind": "add",
-      "intent": "Check hidden content. Exercise the workflow with this concrete starting case: One explicitly hidden annotation.",
-      "fixtures": "One explicitly hidden annotation.",
-      "check": "Hidden node does not appear in navigation.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Keep caption associations.",
-          "check": "Earlier sample: Two figures with similar captions. Expected: Moved figure retains its own caption."
-        }
-      ]
+      "intent": "Hidden editor notes stay out of the reading order and nav.",
+      "fixtures": "epub/vendor_2026-11/",
+      "check": "Visible order exact; the nav entry to the hidden heading reported; a hidden chapter 5 too."
     },
     {
-      "theme": "Compare keyboard order",
+      "theme": "Keyboard order",
       "kind": "add",
-      "intent": "Compare keyboard order. Exercise the workflow with this concrete starting case: Focused links and headings.",
-      "fixtures": "Focused links and headings.",
-      "check": "Tab and reading order differences are explicit.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Check hidden content.",
-          "check": "Earlier sample: One explicitly hidden annotation. Expected: Hidden node does not appear in navigation."
-        }
-      ]
+      "intent": "Compare the tab order of links and noterefs with the reading order.",
+      "fixtures": "epub/vendor_2026-11/OEBPS/text/ch03.xhtml",
+      "check": "Six links; the two tabindex=1 links first in tab order."
     },
     {
-      "theme": "Review a document revision",
+      "theme": "Revision mapping",
       "kind": "add",
-      "intent": "Review a document revision. Exercise the workflow with this concrete starting case: Section split and note moved.",
-      "fixtures": "Section split and note moved.",
-      "check": "Stable block anchors retain their mapping.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare keyboard order.",
-          "check": "Earlier sample: Focused links and headings. Expected: Tab and reading order differences are explicit."
-        }
-      ]
+      "intent": "Map the press's block anchors to the vendor's renumbered revision.",
+      "fixtures": "epub/vendor_rev2_2026-12/",
+      "check": "42 rows exact with edited, merged, split and gone cases."
     },
     {
-      "theme": "Support fixture-based host events",
+      "theme": "Batch edit scripts",
       "kind": "support",
-      "intent": "Support fixture-based host events. Exercise the workflow with this concrete starting case: Mock editor callbacks and document snapshot.",
-      "fixtures": "Mock editor callbacks and document snapshot.",
-      "check": "Adapter changes match the host transcript.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review a document revision.",
-          "check": "Earlier sample: Section split and note moved. Expected: Stable block anchors retain their mapping."
-        }
-      ]
+      "intent": "Apply ProdTrack's move list logged against the old anchors and report each request.",
+      "fixtures": "production/moves_2026-12-08.json",
+      "check": "Three applied; the gone and the split block refused; resulting order exact."
     },
     {
-      "theme": "Reject broken reference moves",
+      "theme": "Broken moves",
       "kind": "reliability",
-      "intent": "Reject broken reference moves. Exercise the workflow with this concrete starting case: An orphaned caption after deletion.",
-      "fixtures": "An orphaned caption after deletion.",
-      "check": "Validation catches the orphan.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Support fixture-based host events.",
-          "check": "Earlier sample: Mock editor callbacks and document snapshot. Expected: Adapter changes match the host transcript."
-        }
-      ]
+      "intent": "Refuse edits that orphan a caption or footnote, and read and write zipped EPUBs.",
+      "fixtures": "epub/field-methods_rev2.epub; production/moves_cleanup_2026-12-10.json",
+      "check": "Three refusals with reasons and one delete applied; mimetype first and stored in the written EPUB."
     },
     {
-      "theme": "Export an audit snapshot",
-      "kind": "add",
-      "intent": "Export an audit snapshot. Exercise the workflow with this concrete starting case: Before and after reading sequences.",
-      "fixtures": "Before and after reading sequences.",
-      "check": "Independent renderer obtains the intended order.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Reject broken reference moves.",
-          "check": "Earlier sample: An orphaned caption after deletion. Expected: Validation catches the orphan."
-        }
-      ]
+      "theme": "Audit snapshot",
+      "kind": "support",
+      "intent": "Before/after reading sequences and the change list as plain text for the accessibility summary; README.",
+      "fixtures": "production/a11y_summary_request.txt",
+      "check": "Deleted block and refusals present; same bytes twice; no conformance claim."
     }
   ]
 }

@@ -1,0 +1,66 @@
+# Abstract user actions for readorder (ranked-accessibility-reading-order-editor). Hand-written 2026-12-11 (phase 2).
+# Yusuf's files are in epub/ and production/ next to the project. Results are normalised by the adapter; where the
+# product writes XHTML or an EPUB, the adapter re-parses that output with its own XML parser (a block = an element
+# with an id among h1-h4, p, figure, figcaption, aside, div, li, blockquote, table, in document order).
+actions:
+  structure:
+    does: lists the chapter's headings, asides, figures and figcaptions
+    args: {doc: content document (.xhtml)}
+    result: 'CSV `id,element,role,epub_type` in document order (empty when absent)'
+  order:
+    does: the linear reading order of the whole book
+    args: {book: unzipped EPUB folder}
+    result: 'CSV `doc,pos,id` (doc = content file name, pos counted across the book)'
+  order_doc:
+    does: the reading order of one content document as read (hidden content left out)
+    args: {doc: content document}
+    result: CSV `pos,id`
+  interruptions:
+    does: paragraphs interrupted mid-sentence by other blocks
+    args: {doc: content document}
+    result: 'CSV `paragraph,interrupted_by,continues_in` (interrupting ids joined by ;)'
+  move:
+    does: moves a block after another and writes the document
+    args: {doc: content document, block: id, after: id}
+    result: 'CSV `pos,id` of all blocks in the written file (hidden included), or `NOT WELL-FORMED`'
+  move_text:
+    does: same move, then the text of one block of the written file
+    args: {doc: content document, block: id, after: id, read: id of the block to read}
+    result: the block's text, whitespace collapsed
+  move_raw:
+    does: same move, then the written file as text
+    args: {doc: content document, block: id, after: id}
+    result: the written XHTML
+  nav_hidden:
+    does: nav entries whose target is hidden
+    args: {book: unzipped EPUB folder}
+    result: CSV `nav_target` (fragment ids)
+  focus:
+    does: reading order vs tab order of the links in a document
+    args: {doc: content document}
+    result: 'CSV `id,reading_pos,tab_pos` in reading order'
+  map:
+    does: maps block anchors of one version of a document to a revision
+    args: {old: old content document, new: revised content document}
+    result: 'CSV `old_id,new_id,how` (how = same|edited|split|merged|gone; new_id - when gone; a split gives two rows)'
+  apply_status:
+    does: applies a ProdTrack move/delete list to a book and reports each request
+    args: {book: EPUB folder or .epub, moves: JSON move list, old: optional content document the anchors refer to}
+    result: 'CSV `seq,block,status,reason` (status applied|refused; reason gone|split|caption|footnote, empty when
+      applied)'
+  apply_order:
+    does: same, then the chapter order of the written book
+    args: {book: EPUB folder or .epub, moves: JSON move list, old: optional}
+    result: CSV `pos,id` of all blocks of ch03 in the written book (hidden included)
+  epub_out:
+    does: same, writing a zipped EPUB; reports its container layout
+    args: {book: .epub, moves: JSON move list}
+    result: '`mimetype first stored` when the first zip entry is mimetype without compression, else what was found'
+  audit:
+    does: applies the list and writes the before/after audit
+    args: {book: .epub, moves: JSON move list}
+    result: the audit text
+  run_tests:
+    does: runs npm test (node --test) offline
+    args: {}
+    result: test output
