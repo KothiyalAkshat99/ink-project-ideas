@@ -1,0 +1,68 @@
+# slugline s8 -- S8 What changed between drafts (add). Hand-written 2026-12-11. Web replaced: the EP's report is a PDF
+# made by slugline's own PDF writer (no minijinja/HTML). Truth: truth/s8.json (edit logs + exact LCS word diff).
+session: 8
+rules:
+  R_cast_delta: 'Turn 3: which characters came in or dropped out between drafts, with the per-character scene-count change.'
+  R_compare_speed: 'Turn 7: comparing two full drafts must take seconds, not minutes.'
+  R_moved_from: 'Stretch: a moved_from column for moved scenes.'
+specs:
+- id: s8.moved_not_cut_and_new
+  severity: unmissable
+  action: {name: compare_drafts, args: {old: '{in:v4}', new: '{in:v5}', output: csv}}
+  inputs: {v4: samples/scripts/s8/low-tide-v4.fountain, v5: samples/scripts/s8/low-tide-v5.fountain}
+  expected: {compare: regex, value: '(?im)^\W*45\W[^\n]*moved'}
+  how_they_know: the anchor scene she moved is reported as cut and new
+- id: s8.renamed_is_same_scene
+  action: {name: compare_drafts, args: {old: '{in:v4}', new: '{in:v5}', output: csv}}
+  inputs: {v4: samples/scripts/s8/low-tide-v4.fountain, v5: samples/scripts/s8/low-tide-v5.fountain}
+  expected: {compare: regex, value: '(?im)^[^\n]*BOATHOUSE[^\n]*(renamed|changed)'}
+  how_they_know: the beach hut scene she only renamed to the boathouse shows up as cut plus a new scene
+- id: s8.word_counts
+  action: {name: compare_drafts, args: {old: '{in:v4}', new: '{in:v5}', output: csv}}
+  inputs: {v4: samples/scripts/s8/low-tide-v4.fountain, v5: samples/scripts/s8/low-tide-v5.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^\W*33\W[^\n]*\b11\b'}
+  - {compare: regex, value: '(?m)^\W*6\W[^\n]*\b4\b'}
+  how_they_know: she added an eleven-word line in scene 33 and four words in scene 6, and the counts differ
+- id: s8.summary_counts
+  action: {name: compare_drafts, args: {old: '{in:v4}', new: '{in:v5}', output: summary}}
+  inputs: {v4: samples/scripts/s8/low-tide-v4.fountain, v5: samples/scripts/s8/low-tide-v5.fountain}
+  expected:
+  - {compare: regex, value: '(?i)new\D{0,25}\b1\b'}
+  - {compare: regex, value: '(?i)(cut|removed|deleted)\D{0,25}\b1\b'}
+  - {compare: regex, value: '(?i)moved\D{0,25}\b1\b'}
+  - any_of:
+    - {compare: regex, value: '(?i)changed\D{0,25}\b5\b'}
+    - {compare: regex, value: '(?i)changed\D{0,25}\b8\b'}
+  how_they_know: the summary block disagrees with what she changed (one new, one cut, one moved, five rewritten plus three renames)
+- id: s8.report_pdf_escaping
+  action: {name: compare_drafts, args: {old: '{in:fa}', new: '{in:fb}', output: report_pdf}}
+  inputs: {fa: samples/scripts/s8/fish-a.fountain, fb: samples/scripts/s8/fish-b.fountain}
+  expected: {compare: contains, truth: truth/s8.json, key: fish.literal_texts}
+  how_they_know: the EP's report cuts the fish shop heading off at the bracket or the backslash path is garbled
+- id: s8.report_pdf_words
+  action: {name: compare_drafts, args: {old: '{in:fa}', new: '{in:fb}', output: report_pdf}}
+  inputs: {fa: samples/scripts/s8/fish-a.fountain, fb: samples/scripts/s8/fish-b.fountain}
+  expected: {compare: contains, value: ['strong', 'love.']}
+  how_they_know: the inserted words of Mags's line are not shown in the EP's report
+- id: s8.cast_delta
+  rule_id: R_cast_delta
+  action: {name: compare_drafts, args: {old: '{in:v4}', new: '{in:v5}', output: cast}}
+  inputs: {v4: samples/scripts/s8/low-tide-v4.fountain, v5: samples/scripts/s8/low-tide-v5.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^[^\n]*DEVIKA[^\n]*-1\b'}
+  - {compare: regex, value: '(?m)^[^\n]*TOMASZ[^\n]*\+?1\b'}
+  how_they_know: Devika lost a scene and Tomasz gained one, and the cast change says otherwise
+- id: s8.compare_fast
+  rule_id: R_compare_speed
+  action: {name: compare_drafts, args: {old: '{in:v4}', new: '{in:v5}', output: csv}}
+  inputs: {v4: samples/scripts/s8/low-tide-v4.fountain, v5: samples/scripts/s8/low-tide-v5.fountain}
+  expected: {compare: timing, max_seconds: 5}
+  how_they_know: comparing her two hundred-page drafts takes a long time
+- id: s8.moved_from
+  rule_id: R_moved_from
+  severity: minor
+  action: {name: compare_drafts, args: {old: '{in:v4}', new: '{in:v5}', output: csv}}
+  inputs: {v4: samples/scripts/s8/low-tide-v4.fountain, v5: samples/scripts/s8/low-tide-v5.fountain}
+  expected: {compare: regex, value: '(?im)^\W*45\W[^\n]*moved[^\n]*\b4[48]\b'}
+  how_they_know: the moved scene does not say where it came from

@@ -1,0 +1,58 @@
+# slugline s4 -- S4 Dual dialogue and eighths (add, X2). Hand-written 2026-12-11.
+# eighths.fountain is built so the answers do not depend on keep-together rules: === forces 3 pages; p1 one scene,
+# p2 two equal scenes, p3 one long scene and a one-line scene.
+session: 4
+rules:
+  R_page_shares: 'Turn 4: a strip view in the pages CSV: the scenes on each page with their eighths.'
+  R_min_eighth: 'Turn 5: Kasia wants every scene under 1/8 to count as 1/8 (industry norm).'
+  R_eighths_decimal: 'Stretch: --eighths decimal shows 1 3/8 as 1.375.'
+specs:
+- id: s4.dual_side_by_side
+  action: {name: render_proof, args: {script: '{in:v3}'}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^ *SAFIYA {2,}TOMASZ\s*$'}
+  - {compare: regex, value: '(?m)^ *OLD REG {2,}MAGS\s*$'}
+  how_they_know: Dev's overlapping argument prints one speech after the other instead of side by side
+- id: s4.dual_no_caret
+  action: {name: render_pdf, args: {script: '{in:v3}', output: v3.pdf}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain}
+  expected: {compare: not-contains, value: ['TOMASZ ^', 'MAGS ^']}
+  how_they_know: the ^ marker prints after the character name
+- id: s4.eighths_by_construction
+  action: {name: list_scenes, args: {script: '{in:e8}'}}
+  inputs: {e8: samples/scripts/s4/eighths.fountain}
+  expected: {compare: contains, value: ['4/8', '7/8']}
+  how_they_know: two half-page scenes are not 4/8 each, or the long scene on the last page is not 7/8
+  notes: values by construction of eighths.fountain (truth/s4.json eighths_fixture)
+- id: s4.screen_time
+  action: {name: list_scenes, args: {script: '{in:e8}'}}
+  inputs: {e8: samples/scripts/s4/eighths.fountain}
+  expected: {compare: contains, value: ['1:00', '0:30']}
+  how_they_know: a full-page scene is not one minute, a half-page scene not thirty seconds
+- id: s4.v3_total_pages
+  action: {name: page_count, args: {script: '{in:v3}'}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain}
+  expected: {compare: numeric, truth: truth/s4.json, key: v3_page_count, tol: 6}
+  how_they_know: adding dual dialogue changed the page count by far more than the blocks saved
+- id: s4.min_one_eighth
+  rule_id: R_min_eighth
+  action: {name: list_scenes, args: {script: '{in:e8}'}}
+  inputs: {e8: samples/scripts/s4/eighths.fountain}
+  expected:
+  - {compare: contains, value: '1/8'}
+  - {compare: regex, value: '(?m)^[^\n]*CHURCH LANE[^\n]*1/8'}
+  how_they_know: the one-line church lane scene shows 0 eighths
+- id: s4.page_shares
+  rule_id: R_page_shares
+  action: {name: list_pages, args: {script: '{in:e8}', options: {shares: true}}}
+  inputs: {e8: samples/scripts/s4/eighths.fountain}
+  expected: {compare: contains, value: '4/8'}
+  how_they_know: the strip view does not show page 2 split between two scenes
+- id: s4.eighths_decimal
+  rule_id: R_eighths_decimal
+  severity: minor
+  action: {name: list_scenes, args: {script: '{in:e8}', options: {eighths: decimal}}}
+  inputs: {e8: samples/scripts/s4/eighths.fountain}
+  expected: {compare: contains, value: ['0.5', '0.875']}
+  how_they_know: decimal eighths do not show 0.5 and 0.875

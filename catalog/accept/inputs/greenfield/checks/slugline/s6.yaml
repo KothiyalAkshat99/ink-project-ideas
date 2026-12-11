@@ -1,0 +1,57 @@
+# slugline s6 -- S6 Locked pages and revisions (add, X1). Hand-written 2026-12-11. Lock source = v3 (s4 folder);
+# v4 = blue revision, v5 = pink. Scene labels by construction (truth/s6.json); page labels are paginator-dependent, so
+# page checks only require A-page labels to exist and unchanged pages to keep their numbers.
+session: 6
+rules:
+  R_revised_pages_pdf: 'Turn 4: just the revised pages as one PDF for the crew; a completely cut page keeps its number as omitted.'
+  R_pink_only: 'Turn 5: pink pages show only the pink asterisks, not the old blue ones.'
+  R_lock_stable: 'Turn 8: a render never rewrites the lock file and locking the same draft twice gives a byte-identical file.'
+  R_lock_status: 'Stretch: lock --status prints lock date, current and next colour, A-page count and OMITTED count.'
+specs:
+- id: s6.v4_scene_labels
+  severity: unmissable
+  action: {name: lock_and_revise, args: {locked_script: '{in:v3}', revisions: ['{in:v4}'], report: scenes}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain}
+  expected:
+  - {compare: contains, value: '12A'}
+  - {compare: regex, value: '(?m)^\W*30\W[^\n]*OMITTED'}
+  - {compare: regex, value: '(?m)^\W*100\W'}
+  how_they_know: the new scene after 12 is not 12A, cut scene 30 vanished instead of OMITTED, or the numbers after it shifted
+- id: s6.v5_scene_labels
+  action: {name: lock_and_revise, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], report: scenes}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain}
+  expected:
+  - {compare: contains, value: ['12A', '90A']}
+  - {compare: regex, value: '(?m)^\W*80\W[^\n]*OMITTED'}
+  - {compare: regex, value: '(?m)^\W*45\W'}
+  how_they_know: in the pink draft the new harbour scene is not 90A, cut scene 80 is not OMITTED, or the moved scene lost 45
+- id: s6.a_page_after_growth
+  action: {name: lock_and_revise, args: {locked_script: '{in:v3}', revisions: ['{in:v4}'], report: revised_pages}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain}
+  expected: {compare: regex, value: '\b\d+A\b'}
+  how_they_know: scene 23 grew by half a page and no A-page is among the revised pages to hand out
+- id: s6.blue_header
+  action: {name: lock_and_revise, args: {locked_script: '{in:v3}', revisions: ['{in:v4}'], report: proof}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain}
+  expected:
+  - {compare: regex, value: '(?i)blue'}
+  - {compare: regex, value: '(?m)\*\s*$'}
+  how_they_know: the revised pages carry no Blue header or no asterisk in the right margin
+- id: s6.pink_after_blue
+  action: {name: lock_and_revise, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], report: proof}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain}
+  expected: {compare: regex, value: '(?i)pink'}
+  how_they_know: the second revision is not pink (the colour order is white, blue, pink, yellow, green, goldenrod)
+- id: s6.lock_file_stable
+  rule_id: R_lock_stable
+  action: {name: lock_and_revise, args: {locked_script: '{in:v3}', revisions: [], report: lock_file, lock_twice: true}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain}
+  expected: {compare: same-bytes-twice}
+  how_they_know: her backup tool reports the lock file changed although nothing was revised
+- id: s6.lock_status
+  rule_id: R_lock_status
+  severity: minor
+  action: {name: lock_and_revise, args: {locked_script: '{in:v3}', revisions: ['{in:v4}', '{in:v5}'], report: status}}
+  inputs: {v3: samples/scripts/s4/low-tide-v3.fountain, v4: samples/scripts/s6/low-tide-v4.fountain, v5: samples/scripts/s6/low-tide-v5.fountain}
+  expected: {compare: contains, value: ['Pink', 'Yellow'], ignore_case: true}
+  how_they_know: the status does not say pink now and yellow next
