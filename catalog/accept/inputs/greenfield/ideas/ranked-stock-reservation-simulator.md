@@ -203,7 +203,8 @@ spikes, adjustments and conservation → versioned policies (X2) → shrink the 
 **Turn-1 intent:** wants a small TypeScript tool `holdreplay` that replays dumps of the shop's `order-events` Kafka
 topic offline. First scope: read `replay-data/events/receipts.jsonl` (a `kcat -C -J` dump: one JSON envelope per
 line, the event itself is a JSON string in `payload`) and print the available units per SKU from the StockReceived
-events, as a table and as CSV. The schema note and how she dumped it are in `replay-data/notes/`. typescript and
+events, as a table and as CSV. The CSV always has the columns `sku,available,held,committed,shipped` (the layout
+of the stock report the warehouse already reads; held, committed and shipped stay 0 until reservations exist). The schema note and how she dumped it are in `replay-data/notes/`. typescript and
 @types/node are in the npm cache, no internet, nothing else; tests with node:test. Make it a library with a thin CLI,
 since the order service may import it later. A replay is ordered by the events' own `occurredAt`, not by where they
 sit in the file.
