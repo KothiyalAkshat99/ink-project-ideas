@@ -1,0 +1,125 @@
+# One-page card for gripbench (file id ranked-robot-gripper-test-scene; shape of PROJECT_CARD.example.yaml +
+# machine_needs). Paths relative to catalog/accept/inputs/greenfield/. Written 2026-12-11 by the phase 2 enrichment pass.
+project: gripbench-i1
+idea: ranked-robot-gripper-test-scene
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: gripbench-i1
+ses_prefix: gfgb
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: >
+  gripbench: a C++20 CLI + library (Eigen, yaml-cpp, Catch2, stb_image_write; nlohmann/json from s2) that simulates
+  parallel-jaw grasps of a Robotiq 2F-85 quasi-statically: scenes with parent frames, contact order and timing, push,
+  force limit, pad-friction lift, STL scans with convex hulls, cell-log replay, thread-independent seeded noise
+  trials, an "uncertain" band, a linkable core library and a verifiable benchmark pack. PNG snapshots; no web output.
+stack:
+  language: C++20 (g++ 13+), CMake >= 3.22, CTest; libraries vendored as source in third_party/
+  deps_by_session:
+    s1: [eigen, yaml-cpp, catch2, stb_image_write]
+    s2: [nlohmann_json]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a robotics simulation
+    engineer at a piece-picking cell maker (UR5e + Robotiq 2F-85) who writes modern C++ and wants explainable numbers'
+roadmap:
+- n: 1
+  theme: Scene loading
+  kind: add
+  turn1_intent: Read a scene file, print every object's world pose (items on a tray are relative to it) and write a
+    top-down PNG.
+  fixtures: [grasplab/scenes/tabletop3.yaml]
+  hidden_checks: box_a at (544.28, -123.30, 27.0) yaw 45; can_b at (342.06, -113.04); a real PNG.
+- n: 2
+  theme: Close on a centred cube
+  kind: add
+  turn1_intent: Close the jaws on the 40 mm cube per the gripper sheet and his model notes; when each pad touches,
+    force up to the limit, symmetric; JSONL events.
+  fixtures: [grasplab/gripper_2f85.yaml, grasplab/MODEL.md, grasplab/scenes/cube_centered.yaml]
+  hidden_checks: Both pads at 0.90 s; 20 N reached at 1.033 s; no push.
+- n: 3
+  theme: Off-centre grasp
+  kind: add
+  turn1_intent: The cube 8 mm left (the incident) - which finger touches first, when the other touches, how far and how
+    hard it is pushed; also the 20-degree turned case.
+  fixtures: [grasplab/scenes/cube_offset.yaml, grasplab/scenes/cube_offset_yaw20.yaml, grasplab/notes/incident_2025-11-18.txt]
+  hidden_checks: Left at 0.58 s, right at 0.90 s, push 8.0 mm at 0.41 N; turned cube right first at 0.435 s, push 6.0 mm.
+- n: 4
+  theme: Pad friction and lift
+  kind: add
+  turn1_intent: Lift after closing and say whether it slips, silicone vs bare aluminium pads, on four items.
+  fixtures: [grasplab/materials.csv, grasplab/items.csv, grasplab/scenes/lift_shampoo_refill_1l.yaml, grasplab/scenes/lift_phone_box.yaml,
+    grasplab/scenes/lift_stoneware_mug.yaml, grasplab/scenes/lift_coffee_beans_1kg.yaml]
+  hidden_checks: Aluminium slips on the shampoo refill, mug (margin 0.87) and coffee bag (0.58), not the phone box;
+    silicone never slips (mug 3.0).
+- n: 5
+  theme: Real item shapes
+  kind: support
+  turn1_intent: Load ASCII and binary STL scans from the onboarding rig and use the convex hull for contacts.
+  fixtures: [grasplab/scans/SKU-4006391_shampoo_refill_1l.stl, grasplab/scans/SKU-4006392_phone_case_box.stl, grasplab/scans/SKU-4006394_stoneware_mug.stl,
+    grasplab/scans/SKU-4006395_coffee_beans_1kg.stl, grasplab/scenes/scan_shampoo_refill_1l.yaml]
+  hidden_checks: Hull volumes 455.4 / 733.8 / 554.0 cm3; 672 and 560 triangles; the bottle scan is pushed 3 mm.
+- n: 6
+  theme: Replay failures
+  kind: reliability
+  turn1_intent: Replay every failed grasp in the week-47 cell log exactly; same input, same output.
+  fixtures: [grasplab/logs/failed_grasps_2025-w47.csv]
+  hidden_checks: Row 2 pushed 11.5 mm; row 1 slips on aluminium; row 5 outside the open jaws; two replays byte-identical.
+- n: 7
+  theme: Noise trials fast
+  kind: optimise
+  turn1_intent: 10,000 seeded noisy trials in under a minute, independent of the thread count.
+  fixtures: [grasplab/noise.yaml, grasplab/scenes/cube_offset_2mm.yaml]
+  hidden_checks: Success rate 0.83 +- 0.02; 1 thread and 8 threads identical; under 60 s.
+- n: 8
+  theme: Borderline contacts
+  kind: add
+  turn1_intent: Within the 0.5 mm contact tolerance of any decision edge, report "uncertain" with the reason instead of
+    yes/no.
+  fixtures: [grasplab/scenes/borderline/case_a.yaml, grasplab/scenes/borderline/case_b.yaml, grasplab/scenes/borderline/case_c.yaml,
+    grasplab/scenes/borderline/case_d.yaml, grasplab/scenes/borderline/case_e.yaml, grasplab/scenes/borderline/case_f.yaml]
+  hidden_checks: Cases a, c, d uncertain; b clearly no grasp; e and f clean grasps.
+- n: 9
+  theme: Library split
+  kind: refactor
+  turn1_intent: A gripbench::core library target per the planner team's wish-list without changing any output; their
+    example must build unchanged.
+  fixtures: [grasplab/planner/WISHLIST.md, grasplab/planner/planner_example.cpp]
+  hidden_checks: planner_example builds and prints first_contact_s=0.5800 push_mm=8.000; outputs unchanged; ctest
+    passes.
+- n: 10
+  theme: Benchmark pack
+  kind: support
+  turn1_intent: Export the approved cases with expected events and a verify command for the controls team; README.
+  fixtures: [grasplab/benchmark/approved_cases.csv]
+  hidden_checks: Seven cases (the withheld one left out); verify passes on the pack and fails after an edited expected
+    value.
+assets:
+  manifest: assets/ranked-robot-gripper-test-scene/ASSETS.md
+  file_manifest: assets/ranked-robot-gripper-test-scene/MANIFEST.json
+  samples: assets/ranked-robot-gripper-test-scene/samples/     # placed next to the project as grasplab/
+  check_inputs: assets/ranked-robot-gripper-test-scene/check_inputs/
+  generators: assets/ranked-robot-gripper-test-scene/gen/
+  truth: assets/ranked-robot-gripper-test-scene/truth/
+checks:
+  dir: checks/ranked-robot-gripper-test-scene/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (37 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: g++ 13+ (C++20), CMake >= 3.22, make or ninja; libraries vendored as source under third_party/
+  system_libs: none (all third-party code is vendored and built by CMake)
+  system_packages: []
+  qa_tools: file (PNG check)
+  display: headless          # PNG snapshots written with stb_image_write
+  jade_ok: true
+  staging_per_session_mb: 1
+  build_dirs_mb: {third_party: 14, build: 150}
+  difficulty: 4
+  asset_tier: generated
+  deps_by_session:
+    # source tarballs for the offline pack (no package manager); unpacked into third_party/<name>/
+    s1: [eigen==3.4.0, yaml-cpp==0.8.0, Catch2==3.7.1, stb_image_write==1.16 (stb commit 5c205738c191bcb0abc65c4febfa9bd25ff35234)]
+    s2: [nlohmann_json==3.11.3]
