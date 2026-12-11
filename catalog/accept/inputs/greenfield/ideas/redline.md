@@ -550,8 +550,9 @@ still linked to its parent]; a switch to strip their comments for an outgoing co
 markers, text unchanged]; their formatting revisions (w:rPrChange) in the accepted view [per-character rPr equals the
 accepted formatting].
 
-**Fixtures:** `docs/s7/`: three pairs `spa_ours_v4_N.docx` (the firm's last clean version) ↔ `spa_BAP_v5_N.docx`
-(Arenal Pons's draft with their tracked changes and comments), N = 1, 2, 3: pair 1 one comment; pair 2 adds a
+**Fixtures:** `docs/s7/`: three pairs `spa_ours_v4_1.docx` / `spa_ours_v4_2.docx` / `spa_ours_v4_3.docx` (the firm's
+last clean version) ↔ `spa_BAP_v5_1.docx` / `spa_BAP_v5_2.docx` / `spa_BAP_v5_3.docx` (Arenal Pons's draft with their
+tracked changes and comments): pair 1 one comment; pair 2 adds a
 comment on deleted text (11.2); pair 3 also hides an untracked edit (14.2 three → five years). Stretch pair 4
 `spa_ours_v4_4.docx` ↔ `spa_BAP_v5_4.docx` (comment reply in commentsExtended.xml, their w:rPrChange).
 
@@ -693,7 +694,7 @@ universal lock; the tracked `requirements.txt` is still the Linux lock (making i
   and a change count equal to that pair's own `changes` row count.
 - (new) A pairing file mapping `SPA_v7.docx` to `SPA_v8 FINAL.docx` wins over the name match; a pairing line naming a
   missing file is reported, not fatal.
-- (new) On closing_theirs_bad/ the truncated file gets status error, every other pair is still written, and the exit
+- (new) On closing_theirs_resent/ the truncated file gets status error, every other pair is still written, and the exit
   code is 2 (stated).
 
 **Stretch (driver pulls if the model finishes early):** a `--jobs N` option [output folder byte-identical to the
@@ -701,10 +702,10 @@ serial run]; a zip of the output folder for e-mail [holds every redline plus the
 pairing ["ESCRITURA_v2" pairs with "Escritura"].
 
 **Fixtures:** `docs/s10/`: `closing_ours/` (11 .docx) and `closing_theirs/` (11 .docx; one unmatched on each side,
-"SPA_v8 FINAL.docx", "Disclosure Letter (2).docx", the "Side Letter SPA" trap), `closing_theirs_bad/` (the same
+"SPA_v8 FINAL.docx", "Disclosure Letter (2).docx", the "Side Letter SPA" trap), `closing_theirs_resent/` (the same
 plus a truncated `Power of attorney Buyer_v2.docx`), `pairing.csv` (header ours,theirs; SPA_v7 → SPA_v8 FINAL and a
-line naming two missing files), stretch `closing_theirs_caps/` (upper-case names). The tester vendors
-`vendor/wheels-win/` before turn 1.
+line naming two missing files), stretch `closing_theirs_caps/` (upper-case names). The tester vendors the Windows
+wheel set (vendor/wheels-win) before turn 1.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|

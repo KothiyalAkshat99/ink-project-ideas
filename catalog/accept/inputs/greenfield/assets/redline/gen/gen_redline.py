@@ -1827,15 +1827,15 @@ def enrich_s9(out, tr):
 # ------------------------------------------------------------------ s10 enrichment
 def enrich_s10(out, tr):
     base = os.path.join(out, "s10")
-    theirs, bad, caps = (os.path.join(base, x) for x in ("closing_theirs", "closing_theirs_bad", "closing_theirs_caps"))
-    os.makedirs(bad, exist_ok=True); os.makedirs(caps, exist_ok=True)
+    theirs, resent, caps = (os.path.join(base, x) for x in ("closing_theirs", "closing_theirs_resent", "closing_theirs_caps"))
+    os.makedirs(resent, exist_ok=True); os.makedirs(caps, exist_ok=True)
     s10 = json.load(open(os.path.join(tr, "truth_s10.json")))
     for f in sorted(os.listdir(theirs)):
-        shutil.copyfile(os.path.join(theirs, f), os.path.join(bad, f))
+        shutil.copyfile(os.path.join(theirs, f), os.path.join(resent, f))
     a = spa_doc("Closing", SPA); b = copy.deepcopy(a)
     set_text(b, 3, b.blocks[3].text() + " (as amended at closing)")
     buf = io.BytesIO(); save(buf, b, random.Random(1001)); raw = buf.getvalue()
-    open(os.path.join(bad, "Power of attorney Buyer_v2.docx"), "wb").write(raw[: len(raw) * 2 // 3])
+    open(os.path.join(resent, "Power of attorney Buyer_v2.docx"), "wb").write(raw[: len(raw) * 2 // 3])
     with open(os.path.join(base, "pairing.csv"), "w", newline="") as f:
         f.write("ours,theirs\r\nSPA_v7.docx,SPA_v8 FINAL.docx\r\nPower of attorney Seller.docx,Power of attorney Seller_v2.docx\r\n")
     for src, dst in (("Escritura de compraventa_v2.docx", "ESCRITURA DE COMPRAVENTA_v2.docx"),
@@ -1856,10 +1856,10 @@ def enrich_s10(out, tr):
         return rows
     changed = [p for p in s10["pairs"] if p["changed"]]
     res = {"note": ("change counts are paragraph-level rows (each changed pair has exactly one changed paragraph: block 3 gains "
-                    "' (as amended at closing)'). closing_theirs_bad/ = byte copies of closing_theirs/ plus "
+                    "' (as amended at closing)'). closing_theirs_resent/ = byte copies of closing_theirs/ plus "
                     "'Power of attorney Buyer_v2.docx' truncated to 2/3 (it pairs with the otherwise unmatched ours file)."),
            "closing_theirs": {"index": index(), "redlines_written": len(changed), "exit": 1},
-           "closing_theirs_bad": {"index": index(("Power of attorney Buyer.docx", "Power of attorney Buyer_v2.docx")),
+           "closing_theirs_resent": {"index": index(("Power of attorney Buyer.docx", "Power of attorney Buyer_v2.docx")),
                                   "redlines_written": len(changed), "exit": 2, "error_file": "Power of attorney Buyer_v2.docx"},
            "pairing_file": {"path": "s10/pairing.csv", "format": "CSV, header ours,theirs, CRLF",
                             "applied": [{"ours": "SPA_v7.docx", "theirs": "SPA_v8 FINAL.docx", "source": "pairing file"}],
