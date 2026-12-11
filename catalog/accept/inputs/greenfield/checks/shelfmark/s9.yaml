@@ -1,0 +1,108 @@
+# shelfmark s9 -- Stocktake and stats, remove (add / remove)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks, truth/ and the plans' stated rules; no LLM authoring. Every spec starts from an empty data folder.
+session: 9
+rules: {}
+specs:
+- id: s9.missing
+  rule_id: null
+  severity: unmissable
+  action:
+    name: library_replay
+    args:
+      setup: &id001
+        catalogue:
+        - '{in:bib}/donnees/export_marc21_sujets.mrc'
+        - '{in:bib}/donnees/export_unimarc.mrc'
+        lecteurs: '{in:bib}/donnees/lecteurs_v2.tsv'
+        loans: '{in:bib}/donnees/loans_excel.csv'
+      steps: []
+      show: stocktake:{in:bib}/inventaire_2026
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    truth: truth/truth.json
+    key: s9_stocktake.missing
+  how_they_know: 'the yearly scan: the 43 books that are neither on the shelf nor out'
+  notes: 'contains with a list truth: every missing barcode must appear'
+- id: s9.on_loan_but_scanned
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: stocktake:{in:bib}/inventaire_2026
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    truth: truth/truth.json
+    key: s9_stocktake.on_shelf_but_on_loan
+  how_they_know: books scanned on the shelf although the system has them out
+- id: s9.unknown
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: stocktake:{in:bib}/inventaire_2026
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - '94866348'
+  how_they_know: a barcode nobody knows
+- id: s9.wrong_section
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: stocktake:{in:bib}/inventaire_2026
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: 00001268[^\n]*\bR\b|00001268[^\n]*rayon_01
+  how_they_know: a novel scanned among the adult non-fiction shelves
+- id: s9.crlf_same
+  rule_id: null
+  severity: minor
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: stocktake:{in:bib}/inventaire_2026
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*\r)
+  how_they_know: the scanner's Windows line ends do not leak
+- id: s9.nouveautes_removed
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: nouveautes
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: regex
+      value: (?i)supprim|removed|n'existe plus|plus disponible
+      of: all
+  how_they_know: the 'nouveautés' list is gone, with a message

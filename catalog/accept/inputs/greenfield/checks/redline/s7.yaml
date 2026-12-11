@@ -1,0 +1,225 @@
+# redline s7 -- S7 — Drafts with tracked changes and comments (support, X3)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 7
+rules:
+  R_against_rejected: an option to compare against their draft with their changes rejected
+  R_comments_csv: their comments as a CSV by clause (author, clause, anchored text, comment)
+specs:
+- id: s7.accepted_pair1
+  rule_id: null
+  severity: unmissable
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_1.docx
+    new: samples/docs/s7/spa_BAP_v5_1.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: pair1_accepted.new_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: pair1_accepted.old_only
+  how_they_know: 'compared against their draft with all their changes accepted: accepting the redline must give that text'
+- id: s7.accepted_pair2
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_2.docx
+    new: samples/docs/s7/spa_BAP_v5_2.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: pair2_accepted.new_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: pair2_accepted.old_only
+  how_they_know: 'compared against their draft with all their changes accepted: accepting the redline must give that text'
+- id: s7.accepted_pair3
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_3.docx
+    new: samples/docs/s7/spa_BAP_v5_3.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: pair3_accepted.new_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: pair3_accepted.old_only
+  how_they_know: 'compared against their draft with all their changes accepted: accepting the redline must give that text'
+- id: s7.original_pair2
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: original
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_2.docx
+    new: samples/docs/s7/spa_BAP_v5_2.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: pair2_accepted.old_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: pair2_accepted.new_only
+  how_they_know: rejecting the redline gives the firm's clean version back
+- id: s7.deltext_not_current
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_1.docx
+    new: samples/docs/s7/spa_BAP_v5_1.docx
+  expected:
+  - compare: not-contains
+    value:
+    - 1.200.000 €
+    - in any market
+  how_they_know: 'clause 3.1 shows the old price twice, once as deleted and once as current: their deleted text is not text'
+- id: s7.comments_survive
+  rule_id: null
+  severity: major
+  action:
+    name: redline_part
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      part: word/comments.xml
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_2.docx
+    new: samples/docs/s7/spa_BAP_v5_2.docx
+  expected:
+  - compare: contains
+    value:
+    - We cannot accept general disclosure
+    - notarial costs to be shared
+  how_they_know: the partner answers their margin comments in the redline; both must still be there, also the one on the
+    deleted 11.2
+- id: s7.comments_anchored
+  rule_id: null
+  severity: major
+  action:
+    name: redline_part
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      part: word/document.xml
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_2.docx
+    new: samples/docs/s7/spa_BAP_v5_2.docx
+  expected:
+  - compare: regex
+    value: <w:commentRangeStart\b
+  - compare: regex
+    value: <w:commentReference\b
+  how_they_know: a comment without its anchor floats at the top of the page; it must stay on the words they commented
+- id: s7.against_rejected
+  rule_id: R_against_rejected
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+      options:
+        against: rejected
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_3.docx
+    new: samples/docs/s7/spa_BAP_v5_3.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: pair3_rejected.new_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: pair3_rejected.old_only
+  how_they_know: compared against their draft as if their changes were rejected, only their untracked edit (14.2 five years)
+    remains
+- id: s7.open_changes_listed
+  rule_id: null
+  severity: major
+  action:
+    name: their_revisions
+    args:
+      file: '{in:file}'
+  inputs:
+    file: samples/docs/s7/spa_BAP_v5_1.docx
+  expected:
+  - compare: contains
+    value:
+    - '3.1'
+    - '9.1'
+    - 1.180.000
+  - any_of:
+    - compare: regex
+      value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){6}\s*\Z
+    - compare: regex
+      value: \A\s*(?:[^\n]*\S[^\n]*\n?){6}\s*\Z
+  how_they_know: 'she lists their open proposals: 6 tracked changes (4 deletions, 2 insertions) in 3.1 and 9.1'
+  notes: 'truth_s7_enrich pair1.n_open = 6; header + 6 lines (a product printing a title line may need a header-less list:
+    allowed via the second form)'
+- id: s7.comments_csv
+  rule_id: R_comments_csv
+  severity: major
+  action:
+    name: their_comments
+    args:
+      file: '{in:file}'
+  inputs:
+    file: samples/docs/s7/spa_BAP_v5_2.docx
+  expected:
+  - compare: contains
+    value:
+    - '7.2'
+    - '11.2'
+    - Bufete Arenal Pons
+    - We cannot accept general disclosure
+  how_they_know: 'the comments by clause for the partner''s reply e-mail: 7.2 and the one on the deleted 11.2'
+- id: s7.untracked_edit_flagged
+  rule_id: null
+  severity: major
+  action:
+    name: clause_summary
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      format: text
+  inputs:
+    old: samples/docs/s7/spa_ours_v4_3.docx
+    new: samples/docs/s7/spa_BAP_v5_3.docx
+  expected:
+  - compare: contains
+    value:
+    - '14.2'
+    - five
+  - compare: regex
+    value: (?i)untracked|not tracked|without track
+  how_they_know: they changed 'three years' to 'five years' in 14.2 without tracking it; it must stand out in the summary

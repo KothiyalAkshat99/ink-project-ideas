@@ -1,0 +1,127 @@
+# traverse s10 -- Revised OSi control + the county network (support / reliability / optimise)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Tolerances: 0.1 mm coordinates, 0.1" angles unless noted.
+session: 10
+rules:
+  R_history: the full history of a control point (versions, dates, shifts)
+specs:
+- id: s10.county_revised
+  rule_id: null
+  severity: unmissable
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files:
+      - '{in:jobs}/s10/county200/dispute_network.csv'
+      options:
+        fixed: '{in:jobs}/s10/county200/fixed_revised.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 1.2248
+    tol: 0.01
+  how_they_know: 'the county network on the revised control: variance factor 1.22'
+  timeout: 300
+- id: s10.county_speed
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files:
+      - '{in:jobs}/s10/county200/dispute_network.csv'
+      options:
+        fixed: '{in:jobs}/s10/county200/fixed.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: timing
+    max_seconds: 10
+  how_they_know: 200 stations adjust in under 10 seconds
+  timeout: 300
+- id: s10.county_original
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files:
+      - '{in:jobs}/s10/county200/dispute_network.csv'
+      options:
+        fixed: '{in:jobs}/s10/county200/fixed.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 0.9314
+    tol: 0.01
+  how_they_know: on the original control the variance factor is 0.93
+  timeout: 300
+- id: s10.history
+  rule_id: R_history
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: register_history
+      files: []
+      options:
+        point: CP-ENN-02
+      register_steps:
+      - import_control: '{in:jobs}/s5/control_itm.csv'
+      - import_control: '{in:jobs}/s5/loop9_itm_control.csv'
+      - import_control: '{in:jobs}/s10/osi_revised_control.csv'
+        as_revision: true
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: contains
+    value:
+    - CP-ENN-02
+  - compare: numeric
+    value: 38.6
+    tol: 0.2
+  how_they_know: CP-ENN-02 moved 38.6 mm in the revision; its history shows both versions
+- id: s10.old_job_unchanged
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: register_job_rerun
+      files:
+      - '{in:jobs}/s2/loop9.gsi'
+      options:
+        method: bowditch
+        frame: itm
+        control_version: original
+      register_steps:
+      - import_control: '{in:jobs}/s5/control_itm.csv'
+      - import_control: '{in:jobs}/s5/loop9_itm_control.csv'
+      - import_control: '{in:jobs}/s10/osi_revised_control.csv'
+        as_revision: true
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 538376.6738
+    tol: 0.001
+  how_they_know: the old loop job reproduces exactly on the control version it used
+- id: s10.tests_pass
+  rule_id: null
+  severity: minor
+  action:
+    name: survey_task
+    args:
+      task: run_tests
+      files: []
+      options: {}
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: the test suite passes offline

@@ -1,0 +1,140 @@
+# invoicer s5 -- S5 — XRechnung for the city (add, X1)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Every spec starts from a fresh data store (replay_office).
+session: 5
+rules:
+  R_xml_terms: the XML also carries the payment terms, due date, her payment details and the service period
+  R_check_command: an `invoicer check` command that runs the same rules on any of her XML files
+specs:
+- id: s5.xml_category_vat
+  rule_id: null
+  severity: unmissable
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: &id001
+      - issue: '{in:office}/s1/inv_c.txt'
+        date: 02.02.2026
+      show: xml:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: TaxTotalAmount[^>]*>19\.00<
+  - compare: regex
+    value: GrandTotalAmount[^>]*>118\.99<
+  how_they_know: 'the portal recomputes the 3 × 33,33 invoice: VAT 19,00 per category, grand total 118,99'
+- id: s5.pdf_agrees_with_xml
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: pdf_text:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    value: '19.00'
+    tol: 0.005
+  - compare: numeric
+    value: '118.99'
+    tol: 0.005
+  - compare: not-contains
+    value:
+    - 18,99
+    - 118,98
+  how_they_know: the PDF and the XML of a new invoice must show the same VAT, 19,00, not 18,99
+- id: s5.xrechnung_ids
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: &id002
+      - take_over: '{in:office}/s4/schule_projekt.txt'
+      - final: '{in:office}/s4/schluss_entwurf.txt'
+        date: 05.05.2026
+      show: xml:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    truth: truth/truth.json
+    key: s5.leitweg_id
+  - compare: contains
+    value:
+    - urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0
+  - compare: regex
+    value: TotalPrepaidAmount[^>]*>62475\.00<
+  how_they_know: the city's final invoice carries their Leitweg-ID, the XRechnung id and the prepaid 62.475,00 gross
+- id: s5.service_period
+  rule_id: R_xml_terms
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id002
+      show: xml:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - '20250901'
+    - '20260430'
+  how_they_know: the XML carries the service period 01.09.2025 – 30.04.2026 in the portal's date format
+- id: s5.payment_means
+  rule_id: R_xml_terms
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - issue: '{in:office}/s1/inv_a.txt'
+        date: 04.05.2026
+      show: xml:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    truth: truth/enrich.json
+    key: s5.payment.BT_84
+  - compare: regex
+    value: TypeCode>58<
+  how_they_know: her account from the office details must be in the XML as a SEPA transfer
+- id: s5.check_bad_xml
+  rule_id: R_check_command
+  severity: major
+  action:
+    name: check_einvoice
+    args:
+      file: '{in:bad}'
+  inputs:
+    bad: samples/office/s5/2026-012.xml
+  expected:
+  - compare: regex
+    value: BR-CO-15
+  - compare: regex
+    value: 118[.,]9[89]
+  how_they_know: her own check on the rejected 2026-012 must name BR-CO-15 with the amounts, before the portal does
+- id: s5.check_new_doc_clean
+  rule_id: R_check_command
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: check:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: her check on a freshly issued invoice finds nothing

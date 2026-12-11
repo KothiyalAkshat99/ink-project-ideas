@@ -1,0 +1,141 @@
+# invoicer s2 -- S2 — Projects, hours and drafts (add, X2 setup)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Every spec starts from a fresh data store (replay_office).
+session: 2
+rules:
+  R_quarter_up: each time-log entry is rounded up to the next quarter hour (her rule)
+  R_phase_budget: an hours budget per HOAI phase with a warning when a phase passes 90 %
+specs:
+- id: s2.report_mehmet_jan
+  rule_id: R_quarter_up
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - timelogs: &id001
+        - '{in:office}/s2/timelog_2026-01.csv'
+        - '{in:office}/s2/timelog_2026-02.csv'
+        - '{in:office}/s2/timelog_2026-03.csv'
+      show: hours_report:2026-01
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    value: '13.75'
+    tol: 0.005
+  - compare: numeric
+    value: '8.50'
+    tol: 0.005
+  - compare: numeric
+    value: '10.50'
+    tol: 0.005
+  how_they_know: 'Mehmet''s January hours per project rounded up to quarter hours: 13,75 loft, 8,50 Krüger, 10,50 school
+    billable'
+  notes: enrich s2.monthly_report (billable hours; intern hours separate)
+- id: s2.feb_not_double_counted
+  rule_id: R_quarter_up
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - timelogs: *id001
+      show: hours_report:2026-02
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    value: '13.25'
+    tol: 0.005
+  - compare: numeric
+    value: '9.75'
+    tol: 0.005
+  how_they_know: the February file repeats late-January rows that were already billed; February must not count them again
+  notes: truth s2.already_billed_duplicates_in_feb; Mehmet Feb P-LOFT 13,25 / P-KRUEGER 9,75
+- id: s2.budget_warning
+  rule_id: R_phase_budget
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - timelogs: *id001
+      show: budget
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: (?m)^.*P-LOFT.*LPH3.*$
+  - compare: numeric
+    value: '93.36'
+    tol: 0.1
+  - compare: regex
+    value: (?im)^(?=.*P-LOFT)(?=.*LPH3).*(warn|achtung|über|!|90)
+  how_they_know: 'the loft''s design phase has used 93 % of its hours budget: it must warn; Krüger''s phase at 88 % must
+    not'
+  notes: enrich s2.phase_budget
+- id: s2.no_warning_at_88
+  rule_id: R_phase_budget
+  severity: minor
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - timelogs: *id001
+      show: budget
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: (?im)\A(?![\s\S]*^(?=.*P-KRUEGER)(?=.*LPH5).*(warn|achtung))
+  how_they_know: '88 % is below her 90 % line: no warning for Krüger LPH5'
+- id: s2.deleted_draft_burns_nothing
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - timelogs: *id001
+      - draft_hours: P-LOFT
+        from: '2026-01-01'
+        to: '2026-01-31'
+        issue: false
+      - issue: '{in:office}/s1/inv_a.txt'
+        date: 03.02.2026
+      show: list:2026
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - 2026-001
+  - compare: regex
+    value: \A(?![\s\S]*2026-002)
+  how_they_know: a draft gets no number; the first issued invoice is still 2026-001
+- id: s2.intern_not_billed
+  rule_id: R_quarter_up
+  severity: minor
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - timelogs: *id001
+      show: hours_report:2026-01
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    value: '0.75'
+    tol: 0.005
+  - compare: numeric
+    value: '1.00'
+    tol: 0.005
+  how_they_know: the internal filing and team meeting hours appear in the report but separately, never billed
+  notes: 'enrich s2 intern rows: Anja 0,75 and Mehmet 1,00 on P-SCHULE in January'

@@ -1,0 +1,146 @@
+# traverse s9 -- Setting out + simplify (add / remove)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Tolerances: 0.1 mm coordinates, 0.1" angles unless noted.
+session: 9
+rules:
+  R_offsets: offset pegs 2 m out
+  R_free_station: free station from three pegs
+specs:
+- id: s9.stakeout_hc1
+  rule_id: null
+  severity: unmissable
+  action:
+    name: survey_task
+    args:
+      task: stakeout
+      files: []
+      options: &id001
+        design: '{in:jobs}/s9/design_points.csv'
+        station: '{in:jobs}/s9/station.txt'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 12.8062
+    tol: 0.0002
+  - compare: regex
+    value: 321\D{0,3}20|321\.34|357\.04
+  how_they_know: 'HC1 from her station: turn 321°20′ from the backsight, 12.806 m'
+- id: s9.stakeout_hc2
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: stakeout
+      files: []
+      options: *id001
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 23.7857
+    tol: 0.0002
+  how_they_know: HC2 at 23.786 m
+- id: s9.check_shot_out
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: check_shots
+      files:
+      - '{in:jobs}/s9/check_shots.csv'
+      options: *id001
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: regex
+    value: HC3
+  - compare: numeric
+    value: 24
+    tol: 1.5
+  how_they_know: 'Aoife''s check on HC3 is 24 mm out: flagged'
+- id: s9.offset_pegs
+  rule_id: R_offsets
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: offset_pegs
+      files: []
+      options:
+        design: '{in:jobs}/s9/design_points.csv'
+        station: '{in:jobs}/s9/station.txt'
+        offset: 2.0
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 2015.0
+    tol: 0.0002
+  - compare: numeric
+    value: 3008.0
+    tol: 0.0002
+  how_they_know: the offset peg 2 m out from HC1 along the south wall at (2015.000, 3008.000)
+- id: s9.free_station
+  rule_id: R_free_station
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: free_station
+      files:
+      - '{in:jobs}/s9/free_station.csv'
+      options: *id001
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 2009.4362
+    tol: 0.001
+  - compare: numeric
+    value: 2995.2159
+    tol: 0.001
+  how_they_know: 'free station from three pegs: (2009.436, 2995.216) to the millimetre'
+- id: s9.pdf_sheet
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: stakeout_pdf_text
+      files: []
+      options: *id001
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: contains
+    value:
+    - HC1
+    - HC2
+  - compare: numeric
+    value: 12.8062
+    tol: 0.001
+  how_they_know: the PDF field sheet has one row per corner with its numbers as text
+- id: s9.transit_removed
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: adjust
+      files:
+      - '{in:jobs}/s2/loop9.gsi'
+      options:
+        control: '{in:jobs}/s2/control.csv'
+        method: transit
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: regex
+      value: (?i)removed|no longer|not available|unknown
+      of: all
+  how_they_know: the unused Transit option is gone, with a message

@@ -1,0 +1,108 @@
+# invoicer s3 -- S3 — A nicer PDF (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Every spec starts from a fresh data store (replay_office).
+session: 3
+rules:
+  R_phase_groups: lines grouped by HOAI phase with a subtotal each, and a one-page summary in front
+specs:
+- id: s3.loft_totals
+  rule_id: null
+  severity: unmissable
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: &id001
+      - issue: '{in:office}/s3/loft_hours.txt'
+        date: 31.03.2026
+      show: pdf_text:2026-001
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    value: '18202.75'
+    tol: 0.005
+  - any_of:
+    - compare: numeric
+      value: '21661.27'
+      tol: 0.005
+    - compare: numeric
+      value: '21661.45'
+      tol: 0.005
+  how_they_know: 'the 120-line loft invoice: net 18.202,75 and the gross on the last page'
+  notes: truth s3.loft_hours; gross per category 21.661,27 or per line 21.661,45 (X1 decided in s5)
+- id: s3.repeated_header_and_carry
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: pdf_text:2026-001
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: (?i)Übertrag
+  - compare: regex
+    value: Seite\s+2\s+von\s+\d
+  how_they_know: every page after the first starts with the carried total and says which page of how many it is
+- id: s3.page_count
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: pdf_info:2026-001
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: (?m)^Pages:\s+(?:[3-9]|\d\d)\s*$
+  how_they_know: 120 lines do not fit on one or two pages; a 1-page PDF means the table ran off the bottom
+- id: s3.group_subtotals
+  rule_id: R_phase_groups
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: pdf_text:2026-001
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s3.group_subtotals.LP2
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s3.group_subtotals.LP3
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s3.group_subtotals.LP4
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s3.group_subtotals.LP5
+    tol: 0.005
+  how_they_know: 'grouped by phase, each group has its subtotal: LP2 3.860,25, LP3 5.753,00, LP4 3.691,75, LP5 4.897,75'
+- id: s3.summary_page
+  rule_id: R_phase_groups
+  severity: minor
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: pdf_text:2026-001
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: (?s)\A.{0,4000}?LP2.{0,400}?LP3.{0,400}?LP4.{0,400}?LP5
+  how_they_know: the summary page in front lists the four phases with their subtotals before the detail pages

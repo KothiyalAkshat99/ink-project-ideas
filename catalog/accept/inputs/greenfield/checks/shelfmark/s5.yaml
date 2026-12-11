@@ -1,0 +1,202 @@
+# shelfmark s5 -- Holds and fines (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks, truth/ and the plans' stated rules; no LLM authoring. Every spec starts from an empty data folder.
+session: 5
+rules:
+  R_block: borrowing blocked from 2 € of unpaid fines
+  R_partial: partial payments
+  R_phone: a list of holds to phone with numbers
+specs:
+- id: s5.adult_fine
+  rule_id: null
+  severity: unmissable
+  action:
+    name: library_replay
+    args:
+      setup: &id001
+        catalogue:
+        - '{in:bib}/donnees/export_marc21_sujets.mrc'
+        - '{in:bib}/donnees/export_unimarc.mrc'
+        lecteurs: '{in:bib}/donnees/lecteurs_v2.tsv'
+        loans: '{in:bib}/donnees/loans_excel.csv'
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2026-11-04'
+      - retour:
+        - '00001006'
+        - '2026-12-05'
+      show: fines:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: numeric
+    value: 1.0
+    tol: 0.005
+  how_they_know: 'returned 10 days late by an adult: 1,00 €'
+- id: s5.child_no_fine
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001006'
+        - L0009
+        - '2026-11-04'
+      - retour:
+        - '00001006'
+        - '2026-12-05'
+      show: fines:L0009
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - any_of:
+    - compare: numeric
+      value: 0
+      tol: 0.005
+    - compare: regex
+      value: \A\s*\Z
+    - compare: regex
+      value: (?i)aucune|none|0,00
+  how_they_know: children pay no fines
+- id: s5.cap_5
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2026-11-04'
+      - retour:
+        - '00001006'
+        - '2027-02-03'
+      show: fines:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: numeric
+    value: 5.0
+    tol: 0.005
+  - compare: regex
+    value: \A(?![\s\S]*7[,.]00)
+  how_they_know: 70 days late is still at most 5 € per book
+- id: s5.block_at_2
+  rule_id: R_block
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2026-11-04'
+      - retour:
+        - '00001006'
+        - '2026-12-16'
+      - pret:
+        - 00001009
+        - L0002
+        - '2026-12-16'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: not-contains
+    value:
+    - 00001009
+  how_they_know: a lecteur owing 2,10 € cannot borrow until they pay
+- id: s5.partial_payment
+  rule_id: R_partial
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2026-11-04'
+      - retour:
+        - '00001006'
+        - '2026-12-29'
+      - payer:
+        - L0002
+        - '1.00'
+        - '2026-12-29'
+      show: fines:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: numeric
+    value: 2.4
+    tol: 0.005
+  how_they_know: 34 days late = 3,40 €; paying 1,00 € leaves 2,40 € on the account
+- id: s5.hold_fifo_phone
+  rule_id: R_phone
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001014'
+        - L0002
+        - '2026-11-04'
+      - reserver:
+        - '00001014'
+        - L0003
+        - '2026-11-05'
+      - reserver:
+        - '00001014'
+        - L0004
+        - '2026-11-06'
+      - retour:
+        - '00001014'
+        - '2026-11-20'
+      show: phone_list:2026-11-20
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - 03 53 01 73 96
+  - compare: regex
+    value: (?i)SCHMITT
+  how_they_know: 'Germinal comes back: the first person who reserved it (Gérard Schmitt) is on the list to phone'
+- id: s5.renew_blocked_by_hold
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001014'
+        - L0002
+        - '2026-11-04'
+      - reserver:
+        - '00001014'
+        - L0003
+        - '2026-11-05'
+      - prolonger:
+        - '00001014'
+        - '2026-11-20'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?:2026-11-25|25/11/2026)
+  how_they_know: 'Mme Roth could renew although someone had reserved the book: the due date must not move'

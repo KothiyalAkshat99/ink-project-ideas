@@ -1,0 +1,188 @@
+# mboxer s1 -- Read the old mail (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Archive specs build a fresh archive from the named folders.
+session: 1
+rules: {}
+specs:
+- id: s1.inbox_count
+  rule_id: null
+  severity: unmissable
+  action:
+    name: list_mail
+    args:
+      sources:
+      - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Inbox'
+      options: {}
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){1703}\s*\Z
+  how_they_know: Thunderbird shows 1,703 mails in the old Inbox; 12 body lines start with 'From the minutes' and are not
+    new mails
+  notes: header row + 1,703 data rows; 1,715 means the mboxo trap was missed
+- id: s1.summary_counts
+  rule_id: null
+  severity: major
+  action:
+    name: list_mail
+    args:
+      sources: &id001
+      - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Inbox'
+      - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Sent'
+      - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Casework'
+      - '{in:arch}/usb_oude_server/Maildir'
+      options:
+        summary: true
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s1.per_source.thunderbird_oude_pc/Mail/Local Folders/Sent.messages
+    tol: 0
+    match: any
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s1.per_source.thunderbird_oude_pc/Mail/Local Folders/Casework.messages
+    tol: 0
+    match: any
+  - compare: numeric
+    value: 620
+    tol: 0
+    match: any
+  - compare: numeric
+    value: 322
+    tol: 0
+    match: any
+  - compare: numeric
+    value: 283
+    tol: 0
+    match: any
+  - compare: numeric
+    value: 152
+    tol: 0
+    match: any
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s1.total_messages
+    tol: 0
+    match: any
+  how_they_know: 'per source the count he sees in Thunderbird and on the old server: 1,023 Sent, 484 Casework, 620/322/283/152
+    in the Maildir folders, 4,587 in all; the half-delivered tmp/ files are not mail'
+- id: s1.summary_dates
+  rule_id: null
+  severity: minor
+  action:
+    name: list_mail
+    args:
+      sources:
+      - '{in:arch}/usb_oude_server/Maildir'
+      options:
+        summary: true
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: contains
+    value:
+    - '2011-01-01'
+    - '2016-12-18'
+  how_they_know: the old server's INBOX runs from 1 January 2011 to 18 December 2016
+- id: s1.est_date_utc
+  rule_id: null
+  severity: major
+  action:
+    name: list_mail
+    args:
+      sources:
+      - '{in:arch}/usb_oude_server/Maildir'
+      options: {}
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: (?i)0d8caefeff3a\.1295052821[^\n]*2011-01-15[T ]00:53(?::41)?|2011-01-15[T ]00:53(?::41)?[^\n]*0d8caefeff3a\.1295052821
+  how_they_know: an old reply written with an 'EST' date must land at 2011-01-15 00:53 UTC, not five hours off
+  notes: truth messages.csv date_quirk EST; requires the Message-ID column (truth s1.message_id_column)
+- id: s1.subjects_decoded
+  rule_id: null
+  severity: major
+  action:
+    name: list_mail
+    args:
+      sources:
+      - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Inbox'
+      options: {}
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: contains
+    value:
+    - taalcafé
+  - compare: regex
+    value: \A(?![\s\S]*=\?[A-Za-z0-9_-]+\?[QqBb]\?)
+  how_they_know: 'subjects must be readable: ''taalcafé'' with its accent, no raw =?utf-8?…?= left anywhere'
+- id: s1.crlf_no_stray_cr
+  rule_id: null
+  severity: minor
+  action:
+    name: list_mail
+    args:
+      sources:
+      - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Casework'
+      options: {}
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){484}\s*\Z
+  - compare: regex
+    value: \A(?![\s\S]*\r)
+  how_they_know: the Casework file from the old PC has Windows line ends; no stray carriage returns in the list
+- id: s1.since_until_2015
+  rule_id: null
+  severity: major
+  action:
+    name: list_mail
+    args:
+      sources: *id001
+      options:
+        since: '2015-01-01'
+        until: '2015-12-31'
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){461}\s*\Z
+  how_they_know: 'mail from 2015 only: 461 messages, both ends of the year included'
+  notes: enrich s1.list_since_2015_until_2015 (461 in UTC and in Europe/Amsterdam)
+- id: s1.maildir_flags
+  rule_id: null
+  severity: minor
+  action:
+    name: list_mail
+    args:
+      sources:
+      - '{in:arch}/usb_oude_server/Maildir'
+      options: {}
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: (?i)\bunread|\bnew\b|ongelezen|\bseen\b|\bS\b
+  how_they_know: the Maildir read/replied/flagged state shows as a column
+- id: s1.mboxrd_unquote
+  rule_id: null
+  severity: minor
+  action:
+    name: list_mail
+    args:
+      sources:
+      - '{in:rd}'
+      options: {}
+  inputs:
+    arch: samples/mail_archive
+    rd: samples/extra/s1_stretch/rd_quoting.mbox
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){3}\s*\Z
+  how_they_know: the three Sent-style mails with '>From' quoting are three mails, not more
