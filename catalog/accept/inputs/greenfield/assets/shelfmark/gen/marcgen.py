@@ -104,6 +104,24 @@ AUTH_SN = ["Muller", "Schmitt", "Meyer", "Weber", "Klein", "Wolff", "Fischer", "
 AUTH_FN = ["Marie", "Jean", "Hélène", "François", "Odile", "Lucien", "Anne", "René", "Thérèse", "Jürgen", "Margot", "Joseph"]
 PUB = [("Paris", "Gallimard"), ("Paris", "Le Livre de poche"), ("Strasbourg", "La Nuée bleue"), ("Colmar", "Éd. du Rhin"),
        ("Stuttgart", "Reclam"), ("München", "dtv"), ("Strasbourg", "Oberlin"), ("Paris", "Flammarion")]
+# 2026-12-11 realism: the publisher drawn from PUB is mapped by index to one that publishes in the book's language
+# (same rng draw, so every other value stays put); the classics get the edition a library really holds.
+PUB_LANG = {
+    "fre": PUB[:4] + [("Paris", "J'ai lu"), ("Paris", "Pocket"), ("Strasbourg", "Oberlin"), ("Paris", "Flammarion")],
+    "ger": [("Frankfurt am Main", "Fischer Taschenbuch"), ("München", "dtv"), ("Zürich", "Diogenes"), ("Kehl", "Morstadt"),
+            ("Stuttgart", "Reclam"), ("München", "dtv"), ("Reinbek bei Hamburg", "Rowohlt"), ("Frankfurt am Main", "Suhrkamp")],
+    "gsw": [("Strasbourg", "Oberlin"), ("Colmar", "Alsatia"), ("Strasbourg", "La Nuée bleue"), ("Colmar", "Éd. du Rhin"),
+            ("Strasbourg", "Oberlin"), ("Colmar", "Alsatia"), ("Strasbourg", "La Nuée bleue"), ("Colmar", "Éd. du Rhin")],
+}
+CLASSIC_ED = [  # place, publisher, pages (index-aligned with CLASSICS)
+    ("Paris", "Gallimard", 97), ("Paris", "Le Livre de poche", 958), ("Paris", "Gallimard", 186), ("Paris", "Éd. de Fallois", 285),
+    ("Paris", "Le Livre de poche", 598), ("Paris", "Le Livre de poche", 634), ("Paris", "Gallimard", 512), ("Paris", "Hachette", 48),
+    ("Tournai", "Casterman", 62), ("Paris", "L'École des loisirs", 40), ("Stuttgart", "Reclam", 151), ("Frankfurt am Main", "Fischer Taschenbuch", 280),
+    ("Frankfurt am Main", "Fischer Taschenbuch", 759), ("Stuttgart", "Reclam", 352), ("Zürich", "Diogenes", 320), ("Stuttgart", "Reclam", 112),
+    ("Colmar", "Alsatia", 95), ("Strasbourg", "Oberlin", 412), ("Paris", "Larousse", 190), ("Paris", "Le Livre de poche", 445),
+    ("Paris", "Le Livre de poche", 862), ("Paris", "Gallimard", 527), ("Paris", "Le Livre de poche", 180), ("Paris", "Le Livre de poche", 190),
+    ("Paris", "Gallimard", 284), ("Paris", "Le Livre de poche", 382),
+]
 
 
 def mk_book(rng, i):
@@ -124,13 +142,17 @@ def mk_book(rng, i):
         subj, dw = rng.choice(SUBJ)
         if dw.startswith("84"):
             dw = rng.choice(["843.914", "843.92", "843.0872"])
-    place, pub = rng.choice(PUB)
+    k_pub = PUB.index(rng.choice(PUB))
+    place, pub = PUB_LANG.get(lang, PUB_LANG["fre"])[k_pub]
+    pages = None
+    if i < len(CLASSICS):
+        place, pub, pages = CLASSIC_ED[i]
     isbn = isbn10(rng, "2" if lang == "fre" else "3") if y >= 1972 and rng.random() < 0.85 else ""
     sect = "J" if rng.random() < 0.2 else ("BD" if dw.startswith("741") else ("ALS" if lang == "gsw" or "Alsace" in dw else ("R" if dw.startswith("843") or dw.startswith("833") else "")))
     cutter = unicodedata.normalize("NFD", a.split(",")[0].replace("Œ", "OE").replace("ß", "SS")).encode("ascii", "ignore").decode().upper().replace(" ", "")[:3]
     cote = f"{sect + ' ' if sect else ''}{dw if sect not in ('R', 'BD') else ''} {cutter}".replace("  ", " ").strip()
     return {"author": a, "title": t, "subtitle": st, "year": y, "lang": lang, "dewey": dw, "place": place, "pub": pub,
-            "isbn": isbn, "cote": cote, "corporate": False}
+            "isbn": isbn, "cote": cote, "corporate": False, "pages": pages}
 
 
 def marc21_fields(b, n, rng, barcodes, yearstyle):
@@ -149,10 +171,15 @@ def marc21_fields(b, n, rng, barcodes, yearstyle):
     f.append(("245", "13" if b["title"].startswith("Le ") else "10", subs))
     yr = {0: str(b["year"]), 1: f"c{b['year']}", 2: f"[{b['year']}?]", 3: f"{b['year']}."}[yearstyle]
     f.append(("264" if rng.random() < 0.2 else "260", " 1" if rng.random() < 0.2 else "  ", [("a", b["place"] + " :"), ("b", b["pub"] + ","), ("c", yr)]))
-    f.append(("300", "  ", [("a", f"{rng.randint(48, 620)} p. ;"), ("c", f"{rng.choice([18, 21, 24])} cm")]))
+    pg = rng.randint(48, 620)
+    f.append(("300", "  ", [("a", f"{b.get('pages') or pg} p. ;"), ("c", f"{rng.choice([18, 21, 24])} cm")]))
     for bc in barcodes:
         f.append(("852", "  ", [("h", b["cote"]), ("p", bc)]))
     return f
+
+
+def _pages(b, drawn):
+    return b.get("pages") or drawn
 
 
 def unimarc_fields(b, n, rng, barcodes, utf8):
@@ -160,7 +187,7 @@ def unimarc_fields(b, n, rng, barcodes, utf8):
     f = [("001", "", f"FRBNF{n:08d}"), ("010", "  ", [("a", b["isbn"])] + ([("b", "br.")] if rng.random() < .3 else [])) if b["isbn"] else None,
          ("100", "  ", [("a", f"{1990 + n % 30}0101d{b['year']}    m  y0frey{cs}    ba")]), ("101", "0 ", [("a", b["lang"])]),
          ("200", "1 ", [("a", b["title"])] + ([("e", b["subtitle"])] if b["subtitle"] else []) + [("f", b["author"].split(", ")[-1] + " " + b["author"].split(",")[0])]),
-         ("210", "  ", [("a", b["place"]), ("c", b["pub"]), ("d", str(b["year"]))]), ("215", "  ", [("a", f"{rng.randint(48, 620)} p.")]),
+         ("210", "  ", [("a", b["place"]), ("c", b["pub"]), ("d", str(b["year"]))]), ("215", "  ", [("a", f"{_pages(b, rng.randint(48, 620))} p.")]),
          ("676", "  ", [("a", b["dewey"])]), ("700", " 1", [("a", b["author"].split(",")[0]), ("b", b["author"].split(", ")[-1])])]
     f = [x for x in f if x]
     for bc in barcodes:
@@ -625,7 +652,8 @@ def main():
             b2["year"] = b["year"] + rng.randint(2, 9)
             b2["isbn"] = isbn10(rng, "2")
         elif kind == "pocket_not_dup":
-            b2["pub"] = "Le Livre de poche"
+            b2["place"], b2["pub"] = ("München", "dtv") if b["lang"] == "ger" else ("Paris", "Le Livre de poche")
+            b2["pages"] = None
             b2["isbn"] = isbn10(rng, "2")
             b2["year"] = b["year"] + 3
         n1, n2 = 5000 + 2 * g, 5001 + 2 * g
@@ -686,7 +714,10 @@ def main():
             born = dt.date(rng.randint(1940, 2006) if cat == "adulte" else rng.randint(2012, 2021), rng.randint(1, 12), rng.randint(1, 28))
             fn, sn = rng.choice(FN), rng.choice(SN)
             patrons.append(f"L{p + 1:04d}")
-            line = (f"L{p + 1:04d}\t{sn.upper()}\t{fn}\t{cat}\t{born:%d/%m/%Y}\t03 53 01 {rng.randint(0, 99):02d} {rng.randint(0, 99):02d}\t"
+            d1, d2 = rng.randint(0, 99), rng.randint(0, 99)
+            # 2026-12-11 realism: some mobiles (still ARCEP fiction ranges); no rng draw added, the prefix comes from the card number
+            tel = ("03 53 01" if p % 3 else "06 39 98") + f" {d1:02d} {d2:02d}"   # ARCEP fiction ranges (landline Est / mobile)
+            line = (f"L{p + 1:04d}\t{sn.upper()}\t{fn}\t{cat}\t{born:%d/%m/%Y}\t{tel}\t"
                     f"{fn.lower().replace('é', 'e').replace('è', 'e').replace('ï', 'i')}.{sn.lower()}{p}@example.org\n")
             fh.write(line)
             plines.append(line)
