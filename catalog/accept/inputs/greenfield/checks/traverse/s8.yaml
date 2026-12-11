@@ -1,0 +1,127 @@
+# traverse s8 -- Surfaces and volumes (add, X3)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Tolerances: 0.1 mm coordinates, 0.1" angles unless noted.
+session: 8
+rules:
+  R_outlines: volumes split per outline
+  R_spot: spot heights off the surface
+specs:
+- id: s8.combined_cut
+  rule_id: null
+  severity: unmissable
+  action:
+    name: survey_task
+    args:
+      task: volume
+      files:
+      - '{in:jobs}/s8/site_points.csv'
+      options: &id001
+        breaklines: '{in:jobs}/s8/breaklines.txt'
+        design: '{in:jobs}/s8/slab.txt'
+        outlines: '{in:jobs}/s8/outlines.txt'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 120.94
+    tol: 1.3
+  how_they_know: cut for slab and driveway together ≈ 120.9 m³ on the TIN with breaklines (±1 %)
+  notes: s8_enrich volumes.combined.tin_breaklines_cut_m3; the old 131.51 assumed the kerb's high side
+- id: s8.combined_fill
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: volume
+      files:
+      - '{in:jobs}/s8/site_points.csv'
+      options: *id001
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 98.56
+    tol: 1.0
+  how_they_know: fill ≈ 98.6 m³ (±1 %)
+- id: s8.split_volumes
+  rule_id: R_outlines
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: volume
+      files:
+      - '{in:jobs}/s8/site_points.csv'
+      options: *id001
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 107.97
+    tol: 1.1
+  - compare: numeric
+    value: 94.01
+    tol: 1.0
+  how_they_know: 'per outline: slab cut ≈ 108.0 m³, driveway fill ≈ 94.0 m³'
+- id: s8.spot_height
+  rule_id: R_spot
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: spot_height
+      files:
+      - '{in:jobs}/s8/site_points.csv'
+      options:
+        breaklines: '{in:jobs}/s8/breaklines.txt'
+        design: '{in:jobs}/s8/slab.txt'
+        outlines: '{in:jobs}/s8/outlines.txt'
+        E: 2004.116
+        N: 3028.67
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 13.1216
+    tol: 0.001
+  how_they_know: the height off the surface at (2004.116, 3028.670) is 13.122
+- id: s8.outside_hull
+  rule_id: R_spot
+  severity: minor
+  action:
+    name: survey_task
+    args:
+      task: spot_height
+      files:
+      - '{in:jobs}/s8/site_points.csv'
+      options:
+        breaklines: '{in:jobs}/s8/breaklines.txt'
+        design: '{in:jobs}/s8/slab.txt'
+        outlines: '{in:jobs}/s8/outlines.txt'
+        E: 2065.0
+        N: 3020.0
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: regex
+    value: (?i)outside|no surface|hull|not covered
+    of: all
+  how_they_know: a point outside the surveyed area gets a message, not an invented height
+- id: s8.quarry_speed
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: volume
+      files:
+      - '{in:jobs}/s8/quarry_face.csv'
+      options:
+        design_level: 40.0
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: timing
+    max_seconds: 30
+  how_they_know: the 6,000-point quarry face builds its surface in seconds
+  timeout: 300

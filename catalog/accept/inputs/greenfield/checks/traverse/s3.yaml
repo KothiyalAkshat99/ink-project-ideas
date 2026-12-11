@@ -1,0 +1,116 @@
+# traverse s3 -- Levelling (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Tolerances: 0.1 mm coordinates, 0.1" angles unless noted.
+session: 3
+rules:
+  R_two_peg: a two-peg test with pass/fail
+  R_c_and_r: a curvature-and-refraction option
+specs:
+- id: s3.house_rls
+  rule_id: null
+  severity: unmissable
+  action:
+    name: survey_task
+    args:
+      task: level
+      files:
+      - '{in:jobs}/s3/house-book.csv'
+      options:
+        benchmarks: '{in:jobs}/s3/benchmarks.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 14.556
+    tol: 0.0005
+  - compare: numeric
+    value: 13.987
+    tol: 0.0005
+  how_they_know: 'the house-site book: A 14.556, B 13.987'
+- id: s3.arith_check
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: level
+      files:
+      - '{in:jobs}/s3/house-book.csv'
+      options:
+        benchmarks: '{in:jobs}/s3/benchmarks.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 6.248
+    tol: 0.0005
+  - compare: numeric
+    value: 6.241
+    tol: 0.0005
+  - compare: numeric
+    value: 0.007
+    tol: 0.0005
+  how_they_know: ΣBS 6.248 − ΣFS 6.241 = last − first = 0.007
+- id: s3.road_fails
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: level
+      files:
+      - '{in:jobs}/s3/road-book.txt'
+      options:
+        benchmarks: '{in:jobs}/s3/benchmarks.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - any_of:
+    - compare: numeric
+      value: 18
+      tol: 0.5
+    - compare: numeric
+      value: 0.018
+      tol: 0.0005
+  - compare: regex
+    value: (?i)fail|exceed|over|toleran
+    of: all
+  how_they_know: 'the road book closes 18 mm against 11.4 mm allowed: it fails'
+- id: s3.two_peg
+  rule_id: R_two_peg
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: two_peg
+      files:
+      - '{in:jobs}/s3/two-peg.txt'
+      options: {}
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: regex
+    value: (?i)fail
+  - compare: numeric
+    value: 0.08
+    tol: 0.005
+  how_they_know: 'the two-peg test: 0.08 mm/m, 4 mm over 50 m against 3 mm: the level fails'
+- id: s3.c_and_r
+  rule_id: R_c_and_r
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: level
+      files:
+      - '{in:jobs}/s3/road-book.txt'
+      options:
+        benchmarks: '{in:jobs}/s3/benchmarks.csv'
+        sight_lengths: '{in:jobs}/s3/sight-lengths.csv'
+        curvature_refraction: true
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 10.644
+    tol: 0.0006
+  how_they_know: with curvature and refraction the river sight R4 reads 10.644
