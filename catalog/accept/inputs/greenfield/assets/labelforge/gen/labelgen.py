@@ -350,7 +350,7 @@ elements:
         with open(os.path.join(root, "templates", k), "w", encoding="utf-8") as fh:
             fh.write(v)
     D = {
-        "zebra_gk420d.yaml": "name: Zebra GK420d (almacén)\ndpi: 203\nlabel_mm: [100, 50]\ndarkness: 22\noffset_dots: [8, -4]\nmedia: thermal-direct\n",
+        "label_printer_203dpi.yaml": "name: Etiquetadora térmica 203 dpi (almacén)\ndpi: 203\nlabel_mm: [100, 50]\ndarkness: 22\noffset_dots: [8, -4]\nmedia: thermal-direct\n",
         "laser_oficina.yaml": "name: HP LaserJet oficina\nsheet: apli_70x37_3x8\ncalibration_mm: {dx: 0.8, dy: -1.2}\n",
         "apli_70x37_3x8.yaml": "# hoja A4 de 24 etiquetas 70 x 37 mm (sin márgenes laterales)\npage_mm: [210, 297]\nlabel_mm: [70, 37]\ncolumns: 3\nrows: 8\nmargin_top_mm: 0.5\nmargin_left_mm: 0\npitch_mm: [70, 37]\n",
     }

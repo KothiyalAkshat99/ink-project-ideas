@@ -18,7 +18,7 @@ python3 -I gen/enrich.py --out samples --truth truth                         # s
 | `samples/labels/old_tool_export/ARTICULOS.CSV` | product list from the expired Windows label tool: cp1252, `;`, CRLF, decimal comma, `€` in the price column, ½/ñ in names; 8 cheeses + a 12-digit code (add check digit), a 13-digit code with a wrong check digit (refuse), an EAN-8 and a UPC-A for the US importer | s1 | generated (seed 4806) | own (CC0) | 1 KB | |
 | `samples/labels/lots.txt` | internal lot codes: normal, `LAÑO-25-07` (non-ASCII → refuse/transliterate), `L25-^044`, a 25-char lot | s2 | generated | CC0 | <1 KB | |
 | `samples/labels/templates/*.yaml` (5) | label templates in mm; `lote_interno.yaml` has the typo `heigth_mm` (KnownFields error with line number); case, pallet A6, shop, QR pack | s1–s6 | generated | CC0 | 3 KB | |
-| `samples/labels/devices/*.yaml` (3) | Zebra GK420d 203 dpi profile (darkness, dot offsets), office laser with calibration dx/dy, Apli-style A4 3×8 70×37 mm sheet | s3, s5 | generated | CC0 | 1 KB | |
+| `samples/labels/devices/*.yaml` (3) | thermal label printer 203 dpi profile (darkness, dot offsets), office laser with calibration dx/dy, Apli-style A4 3×8 70×37 mm sheet | s3, s5 | generated | CC0 | 1 KB | |
 | `samples/labels/retailer/especificacion_etiqueta_caja.txt` | retailer spec: GS1-128 at X 0.42 mm, 10X quiet zones, ≤ 100 mm per symbol, two stacked symbols (01)+(15) / (3103)+(10) with the lot last | s6 (X2) | generated | CC0 | 1 KB | |
 | `samples/labels/retailer/rechazo_almacen_2025-02.txt` | warehouse rejection: missing FNC1 after the lot, symbol too wide | s6 context | generated | CC0 | 1 KB | |
 | `samples/labels/retailer/cajas_cadena_semana10.csv` | 24 case rows: GTIN-14, lot (variable), best-before YYMMDD (≈ 20 % with DD=00), net kg with 3 decimals (decimal comma) | s6 | generated | CC0 | 1 KB | |
@@ -37,7 +37,7 @@ python3 -I gen/enrich.py --out samples --truth truth                         # s
 | `samples/labels/estanterias_camara.txt` | 5 numeric rack tags, 2 of odd length | s2 stretch (ITF) | generated | CC0 | <1 KB | enrich.py |
 | `samples/labels/hoja_pedido.csv` | Friday order: 12 rows plantilla;codigo;cantidad, EAN + lot templates mixed, one 0 quantity (line 5); 70 labels | s3 (new) | generated | CC0 | <1 KB | enrich.py |
 | `samples/labels/devices/carta_3x10_67x25.yaml` | US Letter 3×10 sheet, 66.675×25.4 mm, pitch 69.85×25.4 (inch-exact) | s3 stretch | generated | CC0 | <1 KB | enrich.py |
-| `samples/labels/devices/zebra_300dpi.yaml` | 300-dpi Zebra, 100×50 mm, darkness 18, offset [12, 6], thermal-transfer, 4 ips | s5 (new) | generated | CC0 | <1 KB | enrich.py |
+| `samples/labels/devices/label_printer_300dpi.yaml` | 300-dpi label printer, 100×50 mm, darkness 18, offset [12, 6], thermal-transfer, 4 ips | s5 (new) | generated | CC0 | <1 KB | enrich.py |
 | `samples/labels/retailer/lecturas_escaner.txt` | 9 scanner reads for `check`: bracketed, raw with GS (0x1D byte), raw lot-last, wrong GTIN check, month 13, lot > 20, raw missing GS, unknown AI (05), DD=00 ok | s6 (new) | generated | CC0 | <1 KB | enrich.py |
 | `samples/labels/retailer/lecturas_escaner_fechas.txt` | AI 11/17 reads: 17 before 11, valid pair, 30 Feb | s6 stretch | generated | CC0 | <1 KB | enrich.py |
 | `samples/labels/retailer/especificacion_itf14_distribuidor2.txt` | 2nd distributor: ITF-14, X 0.50 mm, ratio 3:1, 10X quiet, 2X bearer | s6 (new) | generated | CC0 | <1 KB | enrich.py |
@@ -66,7 +66,7 @@ Hand-checked: Code 39 check of L24-117B = `/` (21+2+4+36+1+1+7+11 = 83, 83 mod 4
 300 dpi = 3.898 → 4 dots = 0.339 mm; QR `IDZ01L2503A` at H = version 2 → 33 modules with quiet → 16.5 mm; UPC-E
 085200000418 → 08504128 (rule "mfr ends 200, product 00041").
 
-Notes for checkers: 203 dpi uses Zebra's 8 dots/mm (800×400, as the check says) while the 300-dpi check uses
+Notes for checkers: 203 dpi uses the thermal printer's 8 dots/mm (800×400, as the check says) while the 300-dpi check uses
 mm × 300/25.4 (1181×591; 1200×600 if 12 dots/mm is used, also recorded). s9 dry-run truth assumes next serial 5000 and
 one SSCC per palet_A6 row (copies repeat it); the per-copy count is given as the alternative. The s10 "8.9X" is the
 program's own pre-fix output, not a fixture; `audit_muestra.zpl` gives a by-construction 9.0X case instead. The s3
@@ -90,9 +90,11 @@ sha256 + make command per file). Added:
 
 | File | What | How made |
 |---|---|---|
-| `gen/check_truth.py` | writes `truth/checks.json` (flat per-spec truth: module strings, check-digit cases, widths, QR info, grid results, label counts) and copies the hidden check-time inputs to `samples/check_inputs/` | hand-written, stdlib |
+| `gen/check_truth.py` | writes `truth/checks.json` (flat per-spec truth: module strings, check-digit cases, widths, QR info, grid results, label counts) and copies the hidden check-time inputs to `check_inputs/` | hand-written, stdlib |
 | `truth/checks.json` | flat check truth for s1–s10 | `python3 -I gen/check_truth.py --assets .` (after the four generators) |
-| `samples/check_inputs/hoja_pedido_decimal.csv`, `hoja_pedido_negativa.csv`, `audit_muestra.zpl` | copies of `truth/hidden/*` so check specs can name them as inputs (specs may only read `samples/`); inputs, not answers; never placed in Marta's `labels/` | same script |
+| `check_inputs/hoja_pedido_decimal.csv`, `hoja_pedido_negativa.csv`, `audit_muestra.zpl` | copies of `truth/hidden/*` so check specs can name them as inputs (specs may read any folder but truth/ and gen/); inputs, not answers | same script |
+
+**`check_inputs/` is never staged on the machine before checks:** it is not under `samples/`, no session lists it as a fixture, and only the hidden-check stage copies these files (into its own stage dir) when a spec names them.
 
 **Regeneration check (2026-12-11):** `labelgen.py` + `enrich.py` (stdlib) in a scratch folder reproduce every sample
 and the 1-D / enrichment truth byte for byte. `ref2d.py` / `ref2d_enrich.py` need segno 1.6.6 + ppf-datamatrix 0.2,

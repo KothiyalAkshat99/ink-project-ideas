@@ -496,14 +496,14 @@ shelf_days:
                                      "every_sheet_pages": pages(n, 1, skip_all=(7, 12))}}
 
     # ================================================================ s5
-    wtext(os.path.join(root, "devices", "zebra_300dpi.yaml"),
-          "name: Zebra 300 dpi (almacén, segunda)\ndpi: 300\nlabel_mm: [100, 50]\ndarkness: 18\noffset_dots: [12, 6]\n"
+    wtext(os.path.join(root, "devices", "label_printer_300dpi.yaml"),
+          "name: Etiquetadora térmica 300 dpi (almacén, segunda)\ndpi: 300\nlabel_mm: [100, 50]\ndarkness: 18\noffset_dots: [12, 6]\n"
           "media: thermal-transfer\nspeed_ips: 4\n")
 
     def dots(mm, dpi):
         return round_half_up_int(Fraction(str(mm)) * dpi / Fraction(254, 10))
     caja_el = [("gs1-128", (4, 18)), ("text", (4, 4))]
-    T["s5"] = {"rule_203": "203 dpi = 8 dots/mm exactly (Zebra nominal), so 100x50 mm = 800x400 dots",
+    T["s5"] = {"rule_203": "203 dpi = 8 dots/mm exactly (thermal printer nominal), so 100x50 mm = 800x400 dots",
                "rule_300": "300 dpi: dots = mm x 300 / 25.4 rounded half-up (as the check states); module = round(X dots), min 1",
                "label_dots_203": [800, 400], "label_dots_300": [dots(100, 300), dots(50, 300)],
                "label_dots_300_if_12_dots_per_mm": [1200, 600],

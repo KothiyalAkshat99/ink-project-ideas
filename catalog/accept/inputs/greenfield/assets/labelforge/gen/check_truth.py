@@ -2,7 +2,7 @@
 """Check-spec support for labelforge (2026-12-11), stdlib only, deterministic. Run after labelgen/enrich/ref2d*:
   python3 -I gen/check_truth.py --assets .
 1. truth/checks.json: one flat key per value a spec compares (the generator's truth keeps symbols in lists).
-2. samples/check_inputs/: copies of the hidden check-time inputs from truth/hidden/ (order-sheet variants with a
+2. check_inputs/ (outside samples/, never staged into the project): copies of the hidden check-time inputs from truth/hidden/ (order-sheet variants with a
    decimal and a negative quantity, the audit ZPL). They are inputs, not answers; the check host uses them, the
    tester does not put them in Marta's labels/ folder.
 """
@@ -51,7 +51,7 @@ def main():
     with open(os.path.join(a.assets, "truth", "checks.json"), "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1, sort_keys=True)
         fh.write("\n")
-    dst = os.path.join(a.assets, "samples", "check_inputs")
+    dst = os.path.join(a.assets, "check_inputs")
     os.makedirs(dst, exist_ok=True)
     for f in sorted(os.listdir(os.path.join(a.assets, "truth", "hidden"))):
         shutil.copyfile(os.path.join(a.assets, "truth", "hidden", f), os.path.join(dst, f))
