@@ -1,0 +1,45 @@
+# chanmap s5 -- Overlapping pokes (add). Hand-written 2026-12-11. Truth: truth/chanmap_truth.json (key s5.*).
+# The sequencer opens P2 then P1 200 ms later (and P3 then P4); P1/P2 are crossed at the panel. The window rule sees
+# both channels rise in both windows; only the exact valve edges separate them. The PLC log is in local time (CEST).
+session: 5
+rules:
+  R_no_log: 'Turn 3-5: without the PLC log the overlapping steps are reported as not separable, never guessed.'
+specs:
+- id: s5.exact_edges_mapping
+  severity: unmissable
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}', valves: '{in:log}'}}
+  inputs: {cap: samples/bench/2026-04-17/bench3_0417_overlap.cap, stim: samples/bench/2026-04-17/stim_0417.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini, log: samples/bench/2026-04-17/plc_valves_0417.log}
+  expected:
+  - {compare: regex, value: '\[AI1\][^\[]*Sensor\s*=\s*P1\b'}
+  - {compare: regex, value: '\[AI0\][^\[]*Sensor\s*=\s*P2\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: P1 and P2 are crossed at the panel since Thursday, and the mapping from the valve log does not show it
+- id: s5.second_pair
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}', valves: '{in:log}'}}
+  inputs: {cap: samples/bench/2026-04-17/bench3_0417_overlap.cap, stim: samples/bench/2026-04-17/stim_0417.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini, log: samples/bench/2026-04-17/plc_valves_0417.log}
+  expected:
+  - {compare: regex, value: '\[AI2\][^\[]*Sensor\s*=\s*P3\b'}
+  - {compare: regex, value: '\[AI3\][^\[]*Sensor\s*=\s*P4\b'}
+  - {compare: regex, value: '\[AI7\][^\[]*Sensor\s*=\s*T4\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: P3/P4 (opened 200 ms apart, wired straight) or the thermocouples come out on the wrong channels
+- id: s5.no_log_not_guessed
+  rule_id: R_no_log
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-17/bench3_0417_overlap.cap, stim: samples/bench/2026-04-17/stim_0417.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(ambiguous|cannot (be )?separat|can.t (be )?(separat|told apart)|overlap|both|candidates)'}
+  - {compare: not-contains, value: ['Sensor=P1']}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: without the valve log it still writes P1 onto a channel, although both channels rose inside the P1 window
+- id: s5.straight_run_still_maps
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-14/bench3_0414_swap.cap, stim: samples/bench/2026-04-14/stim_0414.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, value: '\[AI2\][^\[]*Sensor\s*=\s*P2\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the old non-overlapping run (P2/P3 swap) no longer maps after the change

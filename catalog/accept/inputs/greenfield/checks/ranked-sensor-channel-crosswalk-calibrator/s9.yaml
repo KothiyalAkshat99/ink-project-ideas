@@ -1,0 +1,46 @@
+# chanmap s9 -- Interrupted runs (reliability). Hand-written 2026-12-11. Truth: truth/chanmap_truth.json (key s9.*).
+# benchcapd was killed inside T2's hold: header frame count 0, flags bit 0 clear, 6 trailing bytes of a frame.
+session: 9
+rules:
+  R_trailing: 'Turn 3-5: the partial last frame is reported (bytes dropped), never read as data.'
+specs:
+- id: s9.info_no_crash
+  severity: unmissable
+  action: {name: capture_info, args: {capture: '{in:cap}'}}
+  inputs: {cap: samples/bench/2026-04-23/bench3_0423_cut.cap}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s9.frames_complete, tol: 0, match: any}
+  how_they_know: the cut capture is refused, crashes or shows 0 frames although 95.9 s of data are in it
+- id: s9.coverage
+  severity: unmissable
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-23/bench3_0423_cut.cap, stim: samples/bench/2026-04-23/stim_0423.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, of: all, value: '(?i)T2\b[^\n]*(partial|incomplete|cut|not settled|unverified)'}
+  - {compare: regex, of: all, value: '(?i)T3\b[^\n]*(not covered|no data|missing|after the end|not reached|unverified)'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the report says nothing about T2 being cut off mid-hold and T3/T4 never being reached
+- id: s9.no_invented_values
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-23/bench3_0423_cut.cap, stim: samples/bench/2026-04-23/stim_0423.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: not-contains, value: ['Sensor=T2', 'Sensor=T3', 'Sensor=T4']}
+  - {compare: regex, of: all, value: '(?i)T1\b[^\n]*AI4|AI4\b[^\n]*T1\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: T2, T3 or T4 end up with a channel although the capture died before they settled
+- id: s9.trailing_bytes
+  rule_id: R_trailing
+  action: {name: capture_info, args: {capture: '{in:cap}'}}
+  inputs: {cap: samples/bench/2026-04-23/bench3_0423_cut.cap}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(6\s*(trailing |extra |leftover )?bytes|partial (last )?frame|incomplete (last )?frame|truncated frame)'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the half-written last frame is not mentioned (or shows up as a sample)
+- id: s9.cut_stats_no_crash
+  action: {name: window_stats, args: {capture: '{in:cap}', stim: '{in:stim}'}}
+  inputs: {cap: samples/bench/2026-04-23/bench3_0423_cut.cap, stim: samples/bench/2026-04-23/stim_0423.csv}
+  expected: {compare: no-crash}
+  how_they_know: the stats command crashes on windows past the end of the file
