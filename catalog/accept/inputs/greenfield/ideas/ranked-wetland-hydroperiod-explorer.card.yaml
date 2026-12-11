@@ -1,0 +1,115 @@
+# One-page card for hydroperiod (file id ranked-wetland-hydroperiod-explorer; shape of PROJECT_CARD.example.yaml +
+# machine_needs). Paths relative to catalog/accept/inputs/greenfield/. Written 2026-12-11 by the phase 2 enrichment pass.
+project: hydroperiod-i1
+idea: ranked-wetland-hydroperiod-explorer
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: hydroperiod-i1
+ses_prefix: gfhp
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: >
+  hydroperiod: a Python CLI (pandas, numpy, pytest; matplotlib from s10) that turns Solinst Levelogger exports into
+  wetland water-surface elevations and days inundated with lower/upper bounds over gaps: barometric compensation,
+  unit and survey handling, threshold ranges, basin unions without double counting, drift correction from tape
+  readings, season coverage, saved scenarios, an 8-year daily batch and a self-regenerating review snapshot.
+stack:
+  language: Python 3.11+, venv from an offline wheelhouse, pytest
+  deps_by_session:
+    s1: [pandas, numpy, pytest]
+    s10: [matplotlib]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: hydrology field analyst at
+    a regional conservation authority'
+roadmap:
+- n: 1
+  theme: Import loggers
+  kind: support
+  turn1_intent: Three wells plus the barologger; compensate, convert to elevation with the survey offsets, check units
+    agree.
+  fixtures: [wetland/loggers/2026/WL01_2026.csv, wetland/loggers/2026/BARO_2026.csv, wetland/survey.csv, wetland/notes/method.md]
+  hidden_checks: WL01 at 101.308 m on 1 June noon; the feet export of WL03 converted; an unsurveyed well flagged.
+- n: 2
+  theme: Inundated intervals
+  kind: add
+  turn1_intent: Threshold 101.35 m at WL01; list intervals above it and total hours; he counted one week by hand.
+  fixtures: [wetland/thresholds.csv]
+  hidden_checks: 35 intervals and 1469.75 hours; the hand-counted week is 109.25 hours.
+- n: 3
+  theme: Gaps
+  kind: add
+  turn1_intent: WL02 died for nine days while water was rising; lower and upper hydroperiod, not an interpolated guess.
+  fixtures: [wetland/loggers/2026/WL02_2026.csv]
+  hidden_checks: WL02 between 1644.25 and 1895 hours; the 30-hour barologger gap counts as missing.
+- n: 4
+  theme: Threshold uncertainty
+  kind: add
+  turn1_intent: Two surveys give the threshold as 101.35 and 101.41; show the range of outcomes covering both.
+  fixtures: [wetland/thresholds.csv]
+  hidden_checks: From 1241.5 to 1501.75 hours.
+- n: 5
+  theme: Merge sensors
+  kind: add
+  turn1_intent: Two wells cover adjacent cells and overlap in time; combine without double counting.
+  fixtures: [wetland/loggers/2026/WL03_2026.csv]
+  hidden_checks: The basin is wet 1841.25 to 1909.5 hours, not the 2296 hours of a sum.
+- n: 6
+  theme: Drift correction
+  kind: reliability
+  turn1_intent: WL01 drifted 3 cm after the May recalibration; apply the tape readings so only later intervals change.
+  fixtures: [wetland/manual_readings.csv, wetland/notes/drift_rule.txt]
+  hidden_checks: 1525.5 hours after correction; the April interval of 992.5 hours stays the same.
+- n: 7
+  theme: Seasons by site
+  kind: add
+  turn1_intent: 2025 vs 2026 growing seasons with different coverage; coverage next to each number.
+  fixtures: [wetland/loggers/2025/WL01_2025.csv, wetland/seasons.csv]
+  hidden_checks: WL01 in 2025 61.47 to 73.30 days with 94.47 % coverage.
+- n: 8
+  theme: Saved scenarios
+  kind: refactor
+  turn1_intent: Save named threshold and gap-rule settings so last quarter's analysis reruns identically.
+  fixtures: [wetland/thresholds.csv]
+  hidden_checks: A saved scenario reruns byte-identically and gives 1895 hours for WL02 upper.
+- n: 9
+  theme: Multi-year scale
+  kind: optimise
+  turn1_intent: Eight years of 15-minute data across 12 wells; daily totals must match simple daily sums and run fast.
+  fixtures: [wetland/archive/wells.csv]
+  hidden_checks: Two spot days match their slot sums; the batch finishes within two minutes.
+- n: 10
+  theme: Review snapshot
+  kind: support
+  turn1_intent: Plots, input series, bounds and assumptions in one folder that regenerates the intervals; method note.
+  fixtures: [wetland/notes/method.md]
+  hidden_checks: The snapshot has a PNG and regenerates 1525.5 hours by itself.
+assets:
+  manifest: assets/ranked-wetland-hydroperiod-explorer/ASSETS.md
+  file_manifest: assets/ranked-wetland-hydroperiod-explorer/MANIFEST.json
+  samples: assets/ranked-wetland-hydroperiod-explorer/samples/     # placed next to the project as wetland/
+  check_inputs: assets/ranked-wetland-hydroperiod-explorer/check_inputs/
+  generators: assets/ranked-wetland-hydroperiod-explorer/gen/
+  truth: assets/ranked-wetland-hydroperiod-explorer/truth/
+checks:
+  dir: checks/ranked-wetland-hydroperiod-explorer/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (23 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.11+ venv, wheels from an offline wheelhouse (manylinux x86_64)
+  system_libs: none
+  system_packages: []
+  qa_tools: file (PNG check), grep
+  display: headless (matplotlib Agg)
+  jade_ok: true
+  staging_per_session_mb: 82
+  build_dirs_mb: {venv: 170}
+  difficulty: 3
+  asset_tier: generated
+  big_assets: samples/wetland/archive/ (76 MB, python3 -I gen/make_all.py --archive, gitignored)
+  deps_by_session:
+    s1: [pandas==2.2.3, numpy==2.1.3, pytest==8.3.3]
+    s10: [matplotlib==3.9.2]

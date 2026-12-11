@@ -2,150 +2,97 @@
   "version": 1,
   "id": "ranked-wetland-hydroperiod-explorer",
   "collection": "shortlist",
-  "title": "Wetland hydroperiod explorer",
+  "title": "hydroperiod: wetland inundation with honest gap bounds",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is hydrology field analyst. I need to load seasonal sensor records, change a wetland threshold, and compare lower and upper inundation estimates with missing data marked.",
-  "persona": "Hydrology field analyst who can test new behavior with saved examples and report what actually happened.",
+  "about": "I analyse water-level loggers for restored wetlands. Grant reviewers now reject days-inundated figures that quietly interpolate over dead loggers, so I am writing a Python tool that compensates the logger exports, applies our survey offsets and reports hydroperiod with lower and upper bounds over every gap.",
+  "persona": "Hydrology field analyst at a conservation authority who builds his own Python tool for days-inundated numbers from water-level loggers",
   "stack": {
     "language": "Python",
     "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "build": "python3 -m pip install -e . --no-index --find-links wheelhouse",
+    "test": "python3 -m pytest -q",
+    "starter": "A Python package hydroperiod with a __main__ CLI entry point, a pyproject.toml and one pytest smoke test.",
+    "dependencies": {
+      "1": [
+        "pandas",
+        "numpy",
+        "pytest"
+      ],
+      "10": [
+        "matplotlib"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Import synthetic water levels",
+      "theme": "Import loggers",
       "kind": "support",
-      "intent": "Import synthetic water levels. Exercise the workflow with this concrete starting case: Three sensors and matching reference levels.",
-      "fixtures": "Three sensors and matching reference levels.",
-      "check": "Units and sites reconcile."
+      "intent": "Three wells plus the barologger; compensate, convert to elevation with the survey offsets, check units agree.",
+      "fixtures": "wetland/loggers/2026/WL01_2026.csv; wetland/loggers/2026/BARO_2026.csv; wetland/survey.csv; wetland/notes/method.md",
+      "check": "WL01 at 101.308 m on 1 June noon; the feet export of WL03 converted; an unsurveyed well flagged."
     },
     {
-      "theme": "Calculate inundated intervals",
+      "theme": "Inundated intervals",
       "kind": "add",
-      "intent": "Calculate inundated intervals. Exercise the workflow with this concrete starting case: Known crossings around a threshold.",
-      "fixtures": "Known crossings around a threshold.",
-      "check": "Total time matches expected intervals.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Import synthetic water levels.",
-          "check": "Earlier sample: Three sensors and matching reference levels. Expected: Units and sites reconcile."
-        }
-      ]
+      "intent": "Threshold 101.35 m at WL01; list intervals above it and total hours; he counted one week by hand.",
+      "fixtures": "wetland/thresholds.csv",
+      "check": "35 intervals and 1469.75 hours; the hand-counted week is 109.25 hours."
     },
     {
-      "theme": "Represent coverage gaps",
+      "theme": "Gaps",
       "kind": "add",
-      "intent": "Represent coverage gaps. Exercise the workflow with this concrete starting case: A missing interval spanning rising water.",
-      "fixtures": "A missing interval spanning rising water.",
-      "check": "Lower and upper estimates differ visibly.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Calculate inundated intervals.",
-          "check": "Earlier sample: Known crossings around a threshold. Expected: Total time matches expected intervals."
-        }
-      ]
+      "intent": "WL02 died for nine days while water was rising; lower and upper hydroperiod, not an interpolated guess.",
+      "fixtures": "wetland/loggers/2026/WL02_2026.csv",
+      "check": "WL02 between 1644.25 and 1895 hours; the 30-hour barologger gap counts as missing."
     },
     {
-      "theme": "Compare threshold uncertainty",
+      "theme": "Threshold uncertainty",
       "kind": "add",
-      "intent": "Compare threshold uncertainty. Exercise the workflow with this concrete starting case: Two elevation estimates at same station.",
-      "fixtures": "Two elevation estimates at same station.",
-      "check": "Range contains known possible outcomes.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Represent coverage gaps.",
-          "check": "Earlier sample: A missing interval spanning rising water. Expected: Lower and upper estimates differ visibly."
-        }
-      ]
+      "intent": "Two surveys give the threshold as 101.35 and 101.41; show the range of outcomes covering both.",
+      "fixtures": "wetland/thresholds.csv",
+      "check": "From 1241.5 to 1501.75 hours."
     },
     {
-      "theme": "Merge alternative observations",
+      "theme": "Merge sensors",
       "kind": "add",
-      "intent": "Merge alternative observations. Exercise the workflow with this concrete starting case: Two sensors covering adjacent regions.",
-      "fixtures": "Two sensors covering adjacent regions.",
-      "check": "Overlapping periods do not double count.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare threshold uncertainty.",
-          "check": "Earlier sample: Two elevation estimates at same station. Expected: Range contains known possible outcomes."
-        }
-      ]
+      "intent": "Two wells cover adjacent cells and overlap in time; combine without double counting.",
+      "fixtures": "wetland/loggers/2026/WL03_2026.csv",
+      "check": "The basin is wet 1841.25 to 1909.5 hours, not the 2296 hours of a sum."
     },
     {
-      "theme": "Review drift after calibration",
+      "theme": "Drift correction",
+      "kind": "reliability",
+      "intent": "WL01 drifted 3 cm after the May recalibration; apply the tape readings so only later intervals change.",
+      "fixtures": "wetland/manual_readings.csv; wetland/notes/drift_rule.txt",
+      "check": "1525.5 hours after correction; the April interval of 992.5 hours stays the same."
+    },
+    {
+      "theme": "Seasons by site",
       "kind": "add",
-      "intent": "Review drift after calibration. Exercise the workflow with this concrete starting case: Known sensor shift in a repeat trace.",
-      "fixtures": "Known sensor shift in a repeat trace.",
-      "check": "Only affected interval updates.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Merge alternative observations.",
-          "check": "Earlier sample: Two sensors covering adjacent regions. Expected: Overlapping periods do not double count."
-        }
-      ]
+      "intent": "2025 vs 2026 growing seasons with different coverage; coverage next to each number.",
+      "fixtures": "wetland/loggers/2025/WL01_2025.csv; wetland/seasons.csv",
+      "check": "WL01 in 2025 61.47 to 73.30 days with 94.47 % coverage."
     },
     {
-      "theme": "Compare seasons by site",
-      "kind": "add",
-      "intent": "Compare seasons by site. Exercise the workflow with this concrete starting case: Two synthetic years with unequal coverage.",
-      "fixtures": "Two synthetic years with unequal coverage.",
-      "check": "Report labels coverage explicitly.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review drift after calibration.",
-          "check": "Earlier sample: Known sensor shift in a repeat trace. Expected: Only affected interval updates."
-        }
-      ]
+      "theme": "Saved scenarios",
+      "kind": "refactor",
+      "intent": "Save named threshold and gap-rule settings so last quarter's analysis reruns identically.",
+      "fixtures": "wetland/thresholds.csv",
+      "check": "A saved scenario reruns byte-identically and gives 1895 hours for WL02 upper."
     },
     {
-      "theme": "Retain selected scenarios",
-      "kind": "add",
-      "intent": "Retain selected scenarios. Exercise the workflow with this concrete starting case: Named threshold and missingness rules.",
-      "fixtures": "Named threshold and missingness rules.",
-      "check": "Prior analysis remains reproducible.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare seasons by site.",
-          "check": "Earlier sample: Two synthetic years with unequal coverage. Expected: Report labels coverage explicitly."
-        }
-      ]
-    },
-    {
-      "theme": "Scale daily estimates",
+      "theme": "Multi-year scale",
       "kind": "optimise",
-      "intent": "Scale daily estimates. Exercise the workflow with this concrete starting case: Seeded multi-year record.",
-      "fixtures": "Seeded multi-year record.",
-      "check": "Batch totals match simple daily sums.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Retain selected scenarios.",
-          "check": "Earlier sample: Named threshold and missingness rules. Expected: Prior analysis remains reproducible."
-        }
-      ]
+      "intent": "Eight years of 15-minute data across 12 wells; daily totals must match simple daily sums and run fast.",
+      "fixtures": "wetland/archive/wells.csv",
+      "check": "Two spot days match their slot sums; the batch finishes within two minutes."
     },
     {
-      "theme": "Export a review snapshot",
-      "kind": "add",
-      "intent": "Export a review snapshot. Exercise the workflow with this concrete starting case: Map, input series, bounds and assumptions.",
-      "fixtures": "Map, input series, bounds and assumptions.",
-      "check": "Independent report reconstructs intervals.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Scale daily estimates.",
-          "check": "Earlier sample: Seeded multi-year record. Expected: Batch totals match simple daily sums."
-        }
-      ]
+      "theme": "Review snapshot",
+      "kind": "support",
+      "intent": "Plots, input series, bounds and assumptions in one folder that regenerates the intervals; method note.",
+      "fixtures": "wetland/notes/method.md",
+      "check": "The snapshot has a PNG and regenerates 1525.5 hours by itself."
     }
   ]
 }
