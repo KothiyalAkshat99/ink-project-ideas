@@ -2,148 +2,373 @@
   "version": 1,
   "id": "ranked-repository-time-capsule",
   "collection": "shortlist",
-  "title": "Repository time capsule",
+  "title": "Offline capsules of old releases of a Node/TypeScript repository",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is developer onboarding lead. I need to choose a past revision, reconstruct its dependency and test bundle, and rerun the historical example in isolation.",
-  "persona": "Developer onboarding lead who can test new behavior with saved examples and report what actually happened.",
+  "about": "I look after developer experience at a company whose customers run old releases of our TypeScript SDK; I want my own offline TypeScript CLI that packs a release tag into one verified capsule (exact tree, every lockfile tarball, LFS fixtures, toolchain facts), diffs it against today, checks it after copying and opens it so support can run npm ci --offline and the old tests on a laptop with no network.",
+  "persona": "Developer-experience lead at an SDK company who writes the internal tooling in TypeScript and knows npm lockfiles and Git LFS well",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "TypeScript 5.6 / Node 22",
+    "marker": "package.json",
+    "build": "npm ci --offline --cache vendor/npm-cache && npx tsc -p .",
+    "test": "npx vitest run",
+    "starter": "Empty project folder with Elena's repos/corvane-sdk.bundle and the vendored npm cache (commander, tar, vitest, typescript) in vendor/npm-cache/; the model creates package.json, package-lock.json, tsconfig.json and the npmcapsule CLI.",
+    "dependencies": {
+      "1": [
+        "commander 12.1.0",
+        "tar 7.4.3",
+        "vitest 2.1.8",
+        "typescript 5.6.3",
+        "@types/node 22.10.2"
+      ],
+      "3": [
+        "semver 7.6.3",
+        "@types/semver 7.5.8"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Record a historical revision",
+      "theme": "Pin a revision",
       "kind": "add",
-      "intent": "Record a historical revision. Exercise the workflow with this concrete starting case: Small repo with pinned tree and notes.",
-      "fixtures": "Small repo with pinned tree and notes.",
-      "check": "Capsule identifies the exact checkout."
-    },
-    {
-      "theme": "Resolve local artifact references",
-      "kind": "add",
-      "intent": "Resolve local artifact references. Exercise the workflow with this concrete starting case: Two referenced files and one missing.",
-      "fixtures": "Two referenced files and one missing.",
-      "check": "Missing input is reported.",
+      "intent": "wants a TypeScript CLI npmcapsule. First `create`: given the SDK repository (clone repos/corvane-sdk.bundle) and a release tag, write one .tgz capsule with manifest.json at its top: the exact commit, its tree id, the tag's notes and date, and every file of the tree at that commit with its sha256. Start with v2.3.0, the release most customers run. commander, tar, vitest and typescript are in the npm cache; git is on the machine; no internet.",
+      "fixtures": "`repos/corvane-sdk.bundle`.",
+      "check": "v2.3.0: commit 714488fc35…, tree 0c49f12760…; the annotated tag object a2c9c47b… is not reported as the commit.; Tag notes first line \"2.3.0 - the release most enterprise customers run\", tagger date 2024-09-20 16:30 +02:00.; 26 files in the manifest with sha256 (README.md = c776a936…).; Lightweight v1.4.0 → commit 4f653295…, 7 files.; `npx vitest run` passes offline.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record a historical revision.",
-          "check": "Earlier sample: Small repo with pinned tree and notes. Expected: Capsule identifies the exact checkout."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the manifest's commit is the tag object id",
+          "check": "peeling"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "lightweight tags; what \"tag notes\" means for them",
+          "check": "both tag kinds"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "sha256 for every file, not one hash for the tarball",
+          "check": "per-file hashes"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "create + list tags",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README and tests",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Capture toolchain facts",
+      "theme": "Tarballs from the lockfile",
       "kind": "add",
-      "intent": "Capture toolchain facts. Exercise the workflow with this concrete starting case: Pinned version and build switches.",
-      "fixtures": "Pinned version and build switches.",
-      "check": "Manifest distinguishes versions from defaults.",
+      "intent": "the capsule must carry every package tarball the tag's package-lock.json names. The old Verdaccio is gone; what was rescued of its storage is in mirror/storage/, and a colleague saved some tarballs off a build agent in salvage/. Check each against the lockfile's integrity, take what matches, and list what is missing or corrupt.",
+      "fixtures": "`mirror/storage/`, `salvage/build-agent-07-2024/`.",
+      "check": "v2.3.0: 9 packages (lockfile v2 `packages` paths incl. the nested http-core under auth).; @corvane/log 2.2.0 in the mirror is truncated (integrity fails) → the salvaged copy.; @mosswork/argv-lite 0.3.2 missing in the mirror → the salvaged copy.; The salvaged corvane-http-core-2.0.1.tgz has a different hash → rejected, the mirror copy used.; Nothing missing; the manifest keeps each package's integrity string.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Resolve local artifact references.",
-          "check": "Earlier sample: Two referenced files and one missing. Expected: Missing input is reported."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the log tarball is in the capsule but npm says integrity mismatch",
+          "check": "verifying, not copying"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "which source wins if both match; explanation only",
+          "check": "source order"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "the salvage folder is untrusted: verify it too",
+          "check": "decoy"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "collect + create in one go",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Collect a reproducible example",
+      "theme": "Toolchain facts",
       "kind": "add",
-      "intent": "Collect a reproducible example. Exercise the workflow with this concrete starting case: Owned synthetic fixture and result.",
-      "fixtures": "Owned synthetic fixture and result.",
-      "check": "Archive can reconstruct the test.",
+      "intent": "record which Node and npm a release was built with: .nvmrc, engines, packageManager, and what the lockfile version implies; say clearly when something is not declared and only guessed. semver is vendored now.",
+      "fixtures": "none new.",
+      "check": "v2.3.0: .nvmrc 18.19.0, engines node \">=18.17 <21\", npm \">=8\"; 18.19.0 satisfies engines.; v2.0.0: .nvmrc \"lts/hydrogen\" = the Node 18 LTS line (an alias, not a version).; v1.0.0: no .nvmrc → undeclared; lockfile v1 → npm 5 or 6.; v3.0.0: packages/cli engines \">=22.12\" but .nvmrc v22.11.0 → mismatch reported.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Capture toolchain facts.",
-          "check": "Earlier sample: Pinned version and build switches. Expected: Manifest distinguishes versions from defaults."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "lts/hydrogen reported as an invalid version",
+          "check": "aliases"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "workspace packages' engines too; which one wins",
+          "check": "v3"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "declared vs implied must be separate fields",
+          "check": "provenance"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "toolchain in the capsule manifest",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Review changes since snapshot",
-      "kind": "add",
-      "intent": "Review changes since snapshot. Exercise the workflow with this concrete starting case: A modified dependency and README.",
-      "fixtures": "A modified dependency and README.",
-      "check": "Diff links to original snapshot materials.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Collect a reproducible example.",
-          "check": "Earlier sample: Owned synthetic fixture and result. Expected: Archive can reconstruct the test."
-        }
-      ]
-    },
-    {
-      "theme": "Handle moved paths",
+      "theme": "Old lockfiles",
       "kind": "support",
-      "intent": "Handle moved paths. Exercise the workflow with this concrete starting case: Old fixture renamed later.",
-      "fixtures": "Old fixture renamed later.",
-      "check": "Capsule still locates historical file.",
+      "intent": "the 1.x tags have lockfileVersion 1 (nested `dependencies`, `requires`, some sha1 integrity). Capsules for v1.0.0 and v1.4.0 must work the same way.",
+      "fixtures": "none new.",
+      "check": "v1.4.0: 7 packages, http-core 1.4.2 at the top and 1.2.0 nested under auth; both collected.; @mosswork/tint 0.2.1 is nowhere → a gap, not a crash.; v1.0.0: sha1 integrity verified with sha1 (4 packages).",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Review changes since snapshot.",
-          "check": "Earlier sample: A modified dependency and README. Expected: Diff links to original snapshot materials."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "only one http-core in the capsule",
+          "check": "nesting"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what to do when a package exists nowhere; explanation",
+          "check": "gaps"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "sha1-only entries verified with sha1",
+          "check": "algorithms"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "v1 + v2 tags in one run",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Separate optional content",
+      "theme": "Fixtures and renames",
       "kind": "add",
-      "intent": "Separate optional content. Exercise the workflow with this concrete starting case: Required fixture and optional notes.",
-      "fixtures": "Required fixture and optional notes.",
-      "check": "Opening records runtime prerequisites explicitly.",
+      "intent": "since 2.0 the test fixtures are Git LFS pointers; the copy of the old LFS object store is in fixture-store/lfs/. The capsule must include the object each pointer at the tag names. The sample fixture has since been moved to test/data/ and edited; she wants the history shown.",
+      "fixtures": "`fixture-store/lfs/objects/…`.",
+      "check": "fixtures/sample.json at v2.3.0 → object 004a9fa465ea…, not main's 2f48fe0999b0….; fixtures/legacy-export.csv's object was never uploaded → gap.; Moved to test/data/sample.json in 2ca084b (2025-02-03); `git log --follow` does not see it (pointer changed too).; fixtures/ledger-2024.json (270 KB object) included.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Handle moved paths.",
-          "check": "Earlier sample: Old fixture renamed later. Expected: Capsule still locates historical file."
+          "when": "turn 2 (X)",
+          "intent": "the capsule from s1 has 130-byte \"fixtures\"",
+          "check": "pointer vs content"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the sample fixture is today's version",
+          "check": "tag's pointer"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how to find the rename when git doesn't; explanation",
+          "check": "rename detection"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "missing objects as gaps, not errors",
+          "check": "gaps"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "fixtures + create",
+          "check": "combined"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Verify integrity after transfer",
+      "theme": "What changed since",
       "kind": "add",
-      "intent": "Verify integrity after transfer. Exercise the workflow with this concrete starting case: Bundle with one altered file.",
-      "fixtures": "Bundle with one altered file.",
-      "check": "Checksum failure identifies the file.",
+      "intent": "support asks \"what is different between the customer's 2.3.0 and today\": dependencies (added, removed, upgraded with the kind of bump) and the README, from the capsule against today's main.",
+      "fixtures": "none new.",
+      "check": "Added @mosswork/kv-cache; removed @corvane/auth, @mosswork/jsonpath-mini (and the nested http-core 1.2.0).; @corvane/schema 3.2.4 → 4.0.0 major; @corvane/log 2.2.0 → 2.3.1 minor; @mosswork/retry 1.1.3 → 1.1.4 patch.; main is a workspace repo: the workspace links are not packages.; README gained a \"Support\" section.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Separate optional content.",
-          "check": "Earlier sample: Required fixture and optional notes. Expected: Opening records runtime prerequisites explicitly."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "@corvane/sdk shows as an added package",
+          "check": "workspace links"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "README diff; how much text to show",
+          "check": "text diff"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "bump kinds with semver",
+          "check": "semver"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "diff + toolchain changes",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Open without network",
-      "kind": "add",
-      "intent": "Open without network. Exercise the workflow with this concrete starting case: Local depot and fixture-only project.",
-      "fixtures": "Local depot and fixture-only project.",
-      "check": "Reference case runs entirely locally.",
+      "theme": "Optional content",
+      "kind": "remove",
+      "intent": "capsules are mostly docs images and the example web app; leave docs/ and examples/ out unless `--with-docs`, and list in the manifest what was left out. Anything the tests need stays.",
+      "fixtures": "none new.",
+      "check": "Default v2.3.0 capsule has no docs/ (8 files) and no examples/webapp/ (5 files): 1.36 MB less.; examples/basic/config.json stays (test/run.js reads it).; `--with-docs` puts them back.; The manifest lists the optional files left out.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Verify integrity after transfer.",
-          "check": "Earlier sample: Bundle with one altered file. Expected: Checksum failure identifies the file."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the opened capsule's test fails: no example config",
+          "check": "required file"
+        },
+        {
+          "when": "turn 3 (remove)",
+          "intent": "the s1 \"every file\" promise goes; manifest says so",
+          "check": "removal"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "optional list in the manifest",
+          "check": "transparency"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "slim capsule + verify",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
-      "theme": "Publish a capsule manifest",
-      "kind": "add",
-      "intent": "Publish a capsule manifest. Exercise the workflow with this concrete starting case: Complete snapshot with known omissions.",
-      "fixtures": "Complete snapshot with known omissions.",
-      "check": "Manifest captures both artifacts and gaps.",
+      "theme": "Transfer check",
+      "kind": "reliability",
+      "intent": "the support share has silently truncated files before. `verify` a capsule after copying: every file and every tarball against the manifest; name what is wrong; a truncated capsule must give a clear message.",
+      "fixtures": "none new.",
+      "check": "One byte changed in src/index.js inside the capsule → non-zero exit naming src/index.js.; A damaged argv-lite tarball inside the capsule → named.; An untouched capsule → exit 0.; A truncated capsule → non-zero exit with a clear message, no stack trace.",
       "followups": [
         {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Open without network.",
-          "check": "Earlier sample: Local depot and fixture-only project. Expected: Reference case runs entirely locally."
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "a truncated file crashes the tool",
+          "check": "stream errors"
+        },
+        {
+          "when": "turn 3 (W? (fallback M))",
+          "intent": "faster verify skips the package tarballs",
+          "check": "completeness"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "exit codes for scripts",
+          "check": "contract"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "verify + open refuses a damaged capsule",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Offline open",
+      "kind": "add",
+      "intent": "support's runbook (support/RUNBOOK-reproduce.md): `npmcapsule open <capsule> <dir>`, then `cd <dir> && npm ci --offline && npm test` must work on a laptop with no network and no access to any registry, from the capsule alone; LFS fixtures must be real files there.",
+      "fixtures": "`support/RUNBOOK-reproduce.md`.",
+      "check": "v2.3.0 opened → `npm ci --offline` succeeds with an empty HOME and the network off; `npm test` prints `# 5 tests passed`.; fixtures/sample.json in the opened folder is the JSON, not the pointer.; v1.4.0 → says before npm runs that @mosswork/tint 0.2.1 is missing.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "how long and how big the opened folder is",
+          "check": "limits"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "npm tries to reach npm.corvane.internal",
+          "check": "cache keyed by integrity"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "smudge the LFS pointers on open",
+          "check": "fixtures"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "open + verify first",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (O? (fallback L))",
+          "intent": "the slim capsule from s7 fails its test",
+          "check": "regression"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Index and handover",
+      "kind": "support",
+      "intent": "support's checklist (support/checklist-from-support.txt): one line per release tag with its capsule, date, completeness and gaps (and whether a gap blocks `npm ci` or just one fixture), where capsules live, how to verify after copying; plus a short printable \"how support uses this\" page.",
+      "fixtures": "`support/checklist-from-support.txt`.",
+      "check": "All five tags listed; v1.0.0 and v1.4.0: tint 0.2.1 missing, blocks npm ci; v2.0.0–v3.0.0: legacy-export.csv LFS object missing, does not block install.; Published twice → identical files.; Markdown and CSV only.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the index says v1.4.0 is complete",
+          "check": "gaps carried"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "blocking vs non-blocking gaps",
+          "check": "classification"
+        },
+        {
+          "when": "turn 4 (outside)",
+          "intent": "support prints it: plain Markdown",
+          "check": "format"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README for support",
+          "check": "—"
         }
       ]
     }

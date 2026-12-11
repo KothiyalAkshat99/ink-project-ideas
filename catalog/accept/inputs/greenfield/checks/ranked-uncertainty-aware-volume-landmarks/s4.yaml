@@ -1,0 +1,73 @@
+# ranked-uncertainty-aware-volume-landmarks s4 -- Unpaired points (support)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 4
+rules: {}
+specs:
+- id: s4.unpaired
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lr_task
+    args:
+      task: fit
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s4}/landmarks/M12_w4_saki.fcsv'
+      model: rigid
+      options:
+        weights: sd
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s4: samples/s4
+  expected:
+  - compare: regex
+    value: lambda
+  - compare: regex
+    value: incisor_tip_lower
+  - compare: regex
+    value: (?i)condylion_L[^\n]*(duplicate|twice|ambiguous|2 points)|(duplicate|twice|ambiguous)[^\n]*condylion_L
+  how_they_know: 'lambda only in week 0, incisor_tip_lower only in week 4, condylion_L twice in Saki''s file: all listed'
+- id: s4.fit_on_8
+  rule_id: null
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: fit
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s4}/landmarks/M12_w4_saki.fcsv'
+      model: rigid
+      options:
+        weights: sd
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 8
+  - compare: numeric
+    value: -0.6848
+    tol: 0.003
+  - compare: numeric
+    value: 0.4314
+    tol: 0.003
+  - compare: numeric
+    value: -1.439
+    tol: 0.003
+  how_they_know: the fit uses the 8 unambiguous pairs
+- id: s4.no_guess
+  rule_id: null
+  severity: minor
+  action:
+    name: lr_task
+    args:
+      task: fit
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s4}/landmarks/M12_w4_saki.fcsv'
+      model: rigid
+      options:
+        weights: sd
+        residuals: true
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: ^(?![\s\S]*condylion_L\s*[,:|]?\s*0\.\d)
+  how_they_know: no residual is printed for the ambiguous label

@@ -1,0 +1,78 @@
+# ranked-generated-file-forensic-diff s9 -- Large tree (optimise)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 9
+rules: {}
+specs:
+- id: s9.counts
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: scan
+      a: '{in:s9}/ci-artifacts/fleet-build-2291.tar.gz'
+      b: '{in:s9}/ci-artifacts/fleet-build-2304.tar.gz'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+    s5: samples/s5
+    s6: samples/s6
+    s7: samples/s7
+    s8: samples/s8
+    s9: samples/s9
+  expected:
+  - compare: regex
+    value: (?i)identical\D{0,30}1812
+  - compare: regex
+    value: (?i)metadata\D{0,30}1111
+  - compare: regex
+    value: (?i)content\D{0,30}77\b
+  how_they_know: '3,000 outputs: 1,812 identical, 1,111 metadata, 77 content (40 headers, msgs.rs, 36 protoc outputs)'
+- id: s9.timing
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: scan
+      a: '{in:s9}/ci-artifacts/fleet-build-2291.tar.gz'
+      b: '{in:s9}/ci-artifacts/fleet-build-2304.tar.gz'
+  inputs: *id001
+  expected:
+  - compare: timing
+    max_seconds: 20
+  how_they_know: a full scan of two 3,000-file trees in seconds
+- id: s9.incremental
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: scan_incremental
+      a: '{in:s9}/ci-artifacts/fleet-build-2291.tar.gz'
+      b: '{in:s9}/ci-artifacts/fleet-build-2304.tar.gz'
+      edit: include/msgs/Sensor0007Sample.hpp
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: 'incremental==full: yes'
+  - compare: regex
+    value: (?i)content\D{0,30}78\b
+  how_they_know: 'after one header edit the incremental rescan matches a fresh full scan: 78 content'
+- id: s9.same_twice
+  rule_id: null
+  severity: minor
+  action:
+    name: gd_task
+    args:
+      task: scan
+      a: '{in:s9}/ci-artifacts/fleet-build-2291.tar.gz'
+      b: '{in:s9}/ci-artifacts/fleet-build-2304.tar.gz'
+      options:
+        json: true
+  inputs: *id001
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: two scans give identical JSON

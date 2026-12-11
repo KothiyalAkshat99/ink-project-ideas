@@ -1,0 +1,168 @@
+# ranked-civic-works-project-evidence-register s6 -- Evidence gaps (reliability, X3)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 6
+rules:
+  R_frozen: a paid estimate never changes
+specs:
+- id: s6.flags
+  rule_id: null
+  severity: unmissable
+  action:
+    name: pay_task
+    args:
+      task: flags
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      files:
+      - '{in:s6}/estimates/Draft_Estimate_04_June.csv'
+      options:
+        number: 4
+      setup: &id001
+      - &id003
+        import: '{in:s2}/dwr/2026-04'
+      - &id004
+        import: '{in:s2}/dwr/2026-05'
+      - &id005
+        paid_from_workbook: '{in:s3}/estimates/Estimate_01_workbook_export.csv'
+      - &id006
+        paid_from_workbook: '{in:s3}/estimates/Estimate_02_workbook_export.csv'
+      - &id007
+        apply_cos: '{in:s5}/change_orders/CO_log.csv'
+      - &id008
+        pay_estimate: 3
+      - &id009
+        import: '{in:s6}/dwr/2026-06'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s5: samples/s5
+    s6: samples/s6
+  expected:
+  - compare: contains
+    value:
+    - 659E10000
+    - 441E50300
+    - 203E10000
+    - 253E01000
+  how_they_know: the draft's seeding line has no report, the surface course is off, excavation is over 125 %, and an unknown
+    item was reported
+- id: s6.draft_numbers
+  rule_id: null
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: flags
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      files:
+      - '{in:s6}/estimates/Draft_Estimate_04_June.csv'
+      options:
+        number: 4
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: numeric
+    value: 1981.95
+    tol: 0.005
+  - compare: numeric
+    value: 1919.95
+    tol: 0.005
+  - compare: numeric
+    value: 130.0
+    tol: 0.05
+  how_they_know: draft 1,981.95 t vs reports 1,919.95 t; excavation at 130.0 % of its contract quantity
+- id: s6.estimate4
+  rule_id: null
+  severity: unmissable
+  action:
+    name: pay_task
+    args:
+      task: estimate
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 4
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: numeric
+    value: 1480705.71
+    tol: 0.005
+  - compare: numeric
+    value: 3433920.83
+    tol: 0.005
+  - compare: numeric
+    value: 30795.83
+    tol: 0.005
+  - compare: numeric
+    value: 1449909.88
+    tol: 0.005
+  how_they_know: 'Estimate 4: $1,480,705.71 this month, retainage only on the part below 50 % ($30,795.83), due $1,449,909.88'
+- id: s6.retainage_not_whole_month
+  rule_id: null
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: estimate
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 4
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: not-contains
+    value:
+    - '118456.46'
+    - 118,456.46
+  how_they_know: 8 % of the whole month ($118,456.46) would over-retain; the crossing estimate is split at 50 %
+- id: s6.unknown_not_paid
+  rule_id: null
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: estimate
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 4
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: not-contains
+    value: 253E01000
+  how_they_know: the 253E01000 line from report 114-0100 is not paid
+- id: s6.frozen_after_paid
+  rule_id: R_frozen
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: estimate
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 4
+      setup:
+      - *id003
+      - *id004
+      - *id005
+      - *id006
+      - *id007
+      - *id008
+      - *id009
+      - pay_estimate: 4
+      - import: '{in:late}'
+  inputs:
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s5: samples/s5
+    s6: samples/s6
+    late: check_inputs/late_june
+  expected:
+  - compare: numeric
+    value: 1480705.71
+    tol: 0.005
+  - compare: numeric
+    value: 1449909.88
+    tol: 0.005
+  how_they_know: a late June report imported after Estimate 4 was paid does not change Estimate 4

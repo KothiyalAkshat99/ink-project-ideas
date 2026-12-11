@@ -1,0 +1,138 @@
+# ranked-daylight-retrofit-scenario-lab s4 -- Electric lighting (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 4
+rules:
+  R_png: false-colour PNG of a grid
+  R_tilt: TILT=NONE only
+specs:
+- id: s4.layout_a_P2
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lumen_task
+    args:
+      task: calc
+      room: '{in:s1}/room/room214.json'
+      layout: '{in:s4}/lighting/layout-A.json'
+      points: '{in:s1}/room/control-points.json'
+      options:
+        component: electric
+        point: P2
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+  expected:
+  - compare: numeric
+    truth: truth/s4.json
+    key: layout_a.P2
+    rel_tol: 0.03
+  how_they_know: layout A at P2 with the 1.05 candela multiplier and maintenance factor 0.8
+- id: s4.layout_b_P2
+  rule_id: null
+  severity: major
+  action:
+    name: lumen_task
+    args:
+      task: calc
+      room: '{in:s1}/room/room214.json'
+      layout: '{in:s4}/lighting/layout-B.json'
+      points: '{in:s1}/room/control-points.json'
+      options:
+        component: electric
+        point: P2
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s4.json
+    key: layout_b.P2
+    rel_tol: 0.03
+  how_they_know: layout B (batwing, rotated 90 degrees, ballast factor 0.95) at P2
+- id: s4.rel_diff
+  rule_id: null
+  severity: major
+  action:
+    name: lumen_task
+    args:
+      task: compare_layouts
+      room: '{in:s1}/room/room214.json'
+      layout: '{in:s4}/lighting/layout-A.json'
+      other: '{in:s4}/lighting/layout-B.json'
+      points: '{in:s1}/room/control-points.json'
+      options:
+        point: P2
+  inputs: *id001
+  expected:
+  - any_of:
+    - compare: numeric
+      value: -0.6059
+      tol: 0.02
+    - compare: numeric
+      value: -60.6
+      tol: 2
+  how_they_know: layout B gives about 61 % less at P2
+- id: s4.grid_mean
+  rule_id: null
+  severity: major
+  action:
+    name: lumen_task
+    args:
+      task: calc
+      room: '{in:s1}/room/room214.json'
+      layout: '{in:s4}/lighting/layout-A.json'
+      options:
+        component: electric
+        summary: true
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s4.json
+    key: grid_mean_a
+    rel_tol: 0.03
+  - compare: numeric
+    truth: truth/s4.json
+    key: grid_min_a
+    rel_tol: 0.05
+  how_they_know: grid mean and minimum for layout A
+- id: s4.tilt_include
+  rule_id: R_tilt
+  severity: minor
+  action:
+    name: lumen_task
+    args:
+      task: calc
+      room: '{in:s1}/room/room214.json'
+      layout: '{in:tl}'
+      points: '{in:s1}/room/control-points.json'
+      options:
+        component: electric
+        point: P2
+  inputs:
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+    tl: check_inputs/tilt-include.ies
+  expected:
+  - compare: no-crash
+  - compare: regex
+    value: (?i)TILT
+    of: all
+  how_they_know: an IES file with TILT=INCLUDE is refused with a message naming TILT, no crash
+- id: s4.png
+  rule_id: R_png
+  severity: minor
+  action:
+    name: lumen_task
+    args:
+      task: render
+      room: '{in:s1}/room/room214.json'
+      layout: '{in:s4}/lighting/layout-A.json'
+      options:
+        component: electric
+  inputs: *id001
+  expected:
+  - compare: file-exists
+    value: '*.png'
+  how_they_know: a false-colour PNG of the grid

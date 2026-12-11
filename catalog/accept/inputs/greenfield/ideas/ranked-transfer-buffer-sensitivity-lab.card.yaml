@@ -1,0 +1,237 @@
+# ranked-transfer-buffer-sensitivity-lab: one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Roadmap is extracted from ideas/ranked-transfer-buffer-sensitivity-lab.md (the source of truth); model/machine are chosen at init.
+project: connbuf-g1
+idea: ranked-transfer-buffer-sensitivity-lab
+model: null
+machine: null
+sessions: 10
+folder: connbuf
+ses_prefix: gfcb
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: Feeder-bus to train connection analysis from GTFS and AVL actuals
+about: 'connbuf: a Go command-line tool for a bus service planner whose feeder routes meet an hourly train: reads the GTFS
+  export (service days, times past 24:00, calendar_dates), lists the planned connections at the interchanges with slack under
+  the house rule and transfers.txt, counts breaks from the AVL vendor''s bus actuals and the rail operator''s actuals, compares
+  buffer holds in lost passengers, rebooks missed passengers, flags connections at risk from GTFS-Realtime TripUpdates snapshots,
+  uses pathways and a lift outage for walking times, runs paired seeded scenarios, analyses a year of the whole 60-route network
+  in under a minute and exports a pinned decision note.
+
+  '
+stack:
+  language: Go 1.21+ (go.mod go 1.21), modules vendored, -mod=vendor, GOTOOLCHAIN=local, go test
+  deps_by_session:
+    s1:
+    - github.com/spf13/cobra v1.8.1
+    - github.com/spf13/pflag v1.0.5
+    - github.com/inconshreveable/mousetrap v1.1.0
+    s4:
+    - gopkg.in/yaml.v3 v3.0.1
+    s5:
+    - gonum.org/v1/gonum v0.15.1
+    s6:
+    - google.golang.org/protobuf v1.35.2
+  not_used:
+  - generated GTFS-RT bindings
+  - protoc
+  - any GTFS library
+  - any web framework or HTTP server
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: 'Henrik Aasland, 39, service planner at a regional bus operator in western Norway whose feeder routes meet an hourly
+    rail line at two interchanges; writes Go like the operator''s small data team, reads GTFS in a text editor, uses QGIS
+    and Excel. Wants the timetable''s promised connections checked against what really happened. Fictional.
+
+    '
+roadmap:
+- n: 1
+  theme: Trips from GTFS
+  kind: add
+  turn1_intent: 'wants a Go command-line tool, connbuf, that reads the GTFS export from the scheduling system (gtfs/rutedata-2026-vaar.zip)
+    and prints a passenger''s trip: the route 410 bus from Bjørkhaug to the 07:42 train at Vossgata, with each leg, the dwell,
+    and the minutes to change trains; trains are known by their train numbers. Times after midnight (the late train and the
+    night bus) must work. cobra is vendored; build with -mod=vendor and GOTOOLCHAIN=local; no internet.'
+  deps_before: github.com/spf13/cobra v1.8.1, github.com/spf13/pflag v1.0.5, github.com/inconshreveable/mousetrap v1.1.0 in
+    `vendor/` with go.mod / go.sum / vendor/modules.txt.
+  fixtures: '`gtfs/rutedata-2026-vaar.zip`.'
+  hidden_checks: '410-I-0705: dep Bjørkhaug 07:05, arr Vossgata 07:31; train 1807 (L4-N-0724) dep 07:42, arr Hovland 08:27;
+    11 min.; Last southbound train L4-S-2345 arrives Vossgata 24:30, night bus 410-U-2440 leaves 24:40 (service day kept).;
+    Route 412 runs 21 weekdays in March 2026 (calendar_dates removes 13 March); others 22.; A feed with calendar_dates.txt
+    only (no calendar.txt) gives the same trip.; stops.txt starts with a UTF-8 BOM; the first column still reads as stop_id.;
+    `go test ./...` passes offline.'
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s1.yaml
+- n: 2
+  theme: Planned connections
+  kind: add
+  turn1_intent: wants every planned connection at the interchanges on a weekday, with the gap, the minimum transfer time and
+    the slack, impossible ones marked. The rule the planning group uses is in notes/CONNECTIONS.txt; the transfer times come
+    from gtfs/transfers.txt, which the scheduling system exports separately.
+  deps_before: none new.
+  fixtures: '`gtfs/transfers.txt`, `notes/CONNECTIONS.txt`.'
+  hidden_checks: '155 planned connections on 2 March (both interchanges).; 17 impossible: every 412 arriving at :45 to the
+    southbound train at :52 (transfers.txt says 8 min over the footbridge, 7 min gap).; transfers.txt VSG:2 → VSG:B1 = 0 s
+    flagged as an export error; the Vossgata default (4 min) used.; L4-S-0705 → 412-U-0755: 5 min gap, 4 min default, 1 min
+    slack.; L4-S-2345 → 410-U-2440 is a connection (10 min, service day).; Same route never connects (the train with itself).'
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s2.yaml
+- n: 3
+  theme: Real delays
+  kind: add, X2
+  turn1_intent: 'wants a month of reality: the AVL vendor''s March export (avl/avl-2026-03.csv) for the buses and the rail
+    operator''s actuals (rail/togdata-2026-03.csv, by train number and station name, clock times only). How often did each
+    connection break? A day only counts if both trips ran and both times were logged.'
+  deps_before: none new.
+  fixtures: '`avl/avl-2026-03.csv`, `rail/togdata-2026-03.csv`.'
+  hidden_checks: '2,998 observed connections, 94 breaks (impossible-by-plan connections reported separately).; L4-S-0705 →
+    412-U-0755: observed 18, broke 2.; 19 March: the late train''s "00:52" is service-day 24:52 → the 24:40 night bus broke
+    (1 of 20).; 13 March: 412 cancelled → 412-I-0702 → L4-N-0724 observed 19 (one logger gap), never a break.; 25 duplicated
+    AVL rows counted once; 58 blank rows unobserved.; The bar chart is written as an SVG file.'
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s3.yaml
+- n: 4
+  theme: Buffer options
+  kind: add, X3
+  turn1_intent: 'two proposals for the autumn timetable: hold the 415 at Eikeland two minutes for the southbound train, or
+    hold the 412 at Vossgata two minutes. Which loses fewer passengers on March''s delays? The riders per connection are in
+    survey/overgang-telling-2026-02.csv and the agreed model in notes/MODEL.txt (delays replay; the connections stay the ones
+    promised today; everyone transferring misses).'
+  deps_before: gopkg.in/yaml.v3 v3.0.1 added to vendor/.
+  fixtures: '`survey/overgang-telling-2026-02.csv`, `options/a-415-hold.yaml`, `options/b-412-hold.yaml`, `notes/MODEL.txt`.'
+  hidden_checks: 'Passengers lost in March: today 652.9; 415 hold 315.5; 412 hold 355.2 → the 415 hold wins.; Breaks: 94 /
+    46 / 51.; A connection the survey did not count (412-I-0719 → 410-U-0758) has 0 riders.; The 412-only rows are unchanged
+    by the 415 option.'
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s4.yaml
+- n: 5
+  theme: Rebooking
+  kind: add
+  turn1_intent: 'when a connection breaks, what happens to the passenger: the next departure of the same route and direction
+    they can still make, and how much later than planned; when there is none (the last bus of the night), say so. A summary
+    of how late people end up (median and 90th percentile, gonum is vendored now).'
+  deps_before: gonum.org/v1/gonum v0.15.1 added to vendor/.
+  fixtures: none new.
+  hidden_checks: '94 broken instances; 3 with no alternative: 19 March 24:40 night bus; 19 and 20 March 22:38 415.; A missed
+    07:55 412 → the 08:25, 30 minutes later.; p50 and p90 of extra waiting: 60 minutes (empirical quantile).; The next departure
+    must itself be reachable (its actual time against the actual arrival).'
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s5.yaml
+- n: 6
+  theme: Realtime snapshots
+  kind: support, X2
+  turn1_intent: 'the vendor''s new GTFS-Realtime TripUpdates feed: an archive of snapshots every 30 s for the morning of 14
+    April (rt/2026-04-14/). For each connection, when did the predictions first say it would break, and when was it first
+    at risk once the uncertainty is counted (worst case both ways)? notes/gtfs-rt-fields.txt has the field numbers; protobuf
+    is vendored (wire-format level, no generated code).'
+  deps_before: google.golang.org/protobuf v1.35.2 added to vendor/ (encoding/protowire).
+  fixtures: '`rt/2026-04-14/tripupdates-*.pb`, `notes/gtfs-rt-fields.txt`.'
+  hidden_checks: 'L4-S-0705 → 415-U-0738 (Eikeland): first predicted breaking at the 07:08:00 snapshot (local); it did break.;
+    16 of the 21 connections arriving 06:40–09:00 were at risk at some point; 5 predicted breaking.; Times are local (CEST),
+    not UTC (05:08 would be wrong).; Delay-only trips (e.g. 410-U-0758) get predicted times from the schedule + delay.; The
+    stalled re-sent snapshots (same header timestamp) are noticed.'
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s6.yaml
+- n: 7
+  theme: Station walking
+  kind: add, X1
+  turn1_intent: the new export (gtfs/rutedata-2026-04.zip) has pathways.txt for Vossgata. From now on the transfer time there
+    is the shortest walk + 60 s, separately for step-free passengers (no stairs, no escalators), and the lift to platform
+    2 is out from 20 April to 15 May (notes/vossgata-heis-ute.txt).
+  deps_before: none new.
+  fixtures: '`gtfs/rutedata-2026-04.zip`, `notes/vossgata-heis-ute.txt`.'
+  hidden_checks: 'Bus bay → platform 2: 105 s by stairs, 145 s step-free, 410 s step-free during the outage (the exit gate
+    is one-way out of the platform); platform 2 → bay: 200 s step-free during the outage.; On 21 April a step-free passenger
+    from 412-I-0719 cannot make L4-S-0705 (470 s needed, 420 s gap); 17 such.; By the stairs the same change is possible (165
+    s, slack 255 s).; On 14 April (before the outage) step-free is possible.; Eikeland still uses transfers.txt.'
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s7.yaml
+- n: 8
+  theme: Paired scenarios
+  kind: reliability, X3
+  turn1_intent: 'the planning manager does not trust one month: scenarios/hold-412.yaml draws whole recorded days with replacement
+    (2000 draws, seed 4421) for before and after, and the draws must be the same for both so only the hold differs. Reruns
+    must give identical files. scenarios/replay-415.yaml is a plain replay.'
+  deps_before: none new.
+  fixtures: '`scenarios/hold-412.yaml`, `scenarios/replay-415.yaml`.'
+  hidden_checks: The 104 connections the 412 hold does not touch have identical results before and after.; Running the same
+    scenario twice gives the same bytes.; L4-S-1605 → 412-U-1655 break rate ≈ 0.21 before (March), 0 after.; replay-415 gives
+    the s4 numbers (652.9 → 315.5).
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s8.yaml
+- n: 9
+  theme: Whole network
+  kind: optimise
+  turn1_intent: 'the whole network: 60 routes (gtfs/rutedata-2025-2026-hele-nettet.zip), a year of the AVL vendor''s daily
+    files (avl/avl-YYYY-MM-DD.csv.gz, 252 of them) and the rail actuals for the year. Break counts for every connection, by
+    interchange, in under a minute on the planning PC.'
+  deps_before: none new.
+  fixtures: '`gtfs/rutedata-2025-2026-hele-nettet.zip`, `avl/` (252 `.csv.gz`), `rail/togdata-2025-04_2026-03.csv`.'
+  hidden_checks: Observed and broken totals = reference (1,033,176 observed, 106,330 broken).; Per interchange (VSG 1,821
+    broken; EIK 4,715).; 410-I-0705 → L4-N-0724 observed on 250 days (9 holidays removed, logger gaps).; Under 60 s; peak
+    memory under 1 GB.
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s9.yaml
+- n: 10
+  theme: Decision note
+  kind: support / remove
+  turn1_intent: 'the planning manager wants the decision: the chosen option with before/after numbers, the connections it
+    changes, and every input pinned by its sha256 so he can rerun it, as a Markdown note plus CSV (and the SVG chart). The
+    old single-file `--avl` reliability path from s3 goes (the daily folder replaced it). README for the next planner.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: Note says 652.9 → 315.5 passengers lost (the 415 hold).; sha256 of the feed zip and the March AVL file in
+    the note.; Exported twice → identical files.; `--avl FILE` → non-zero exit naming its replacement.; No HTML.
+  check_specs: checks/ranked-transfer-buffer-sensitivity-lab/s10.yaml
+assets:
+  manifest: assets/ranked-transfer-buffer-sensitivity-lab/ASSETS.md
+  index: assets/ranked-transfer-buffer-sensitivity-lab/MANIFEST.json
+  samples: assets/ranked-transfer-buffer-sensitivity-lab/samples/
+  check_inputs: assets/ranked-transfer-buffer-sensitivity-lab/check_inputs/
+  generators: assets/ranked-transfer-buffer-sensitivity-lab/gen/
+  truth: assets/ranked-transfer-buffer-sensitivity-lab/truth/
+  placement: samples/sN/* -> project root before turn 1 of session N (s1, s2, s3, s4, s6, s7, s8, s9); earlier files stay;
+    check_inputs never staged; samples/s9/avl is made by the generator (not committed)
+checks:
+  dir: checks/ranked-transfer-buffer-sensitivity-lab/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (48 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: go
+    version: '>=1.21'
+    tools:
+    - go
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      go:
+      - github.com/spf13/cobra v1.8.1
+      - github.com/spf13/pflag v1.0.5
+      - github.com/inconshreveable/mousetrap v1.1.0
+    s4:
+      go:
+      - gopkg.in/yaml.v3 v3.0.1
+    s5:
+      go:
+      - gonum.org/v1/gonum v0.15.1
+    s6:
+      go:
+      - google.golang.org/protobuf v1.35.2
+  vendored: 'vendor/ via go mod vendor: ≈ 2 MB before s1, + 0.3 MB s4, + ≈ 20 MB gonum s5, + ≈ 4 MB protobuf s6'
+  system_libs: []
+  check_host_tools:
+  - python3
+  display: none
+  network: none
+  staging_mb_per_session:
+    s1: 0.02
+    s2: 0.01
+    s3: 1.4
+    s4: 0.01
+    s5: 0
+    s6: 1.3
+    s7: 0.02
+    s8: 0.01
+    s9: 43
+    s10: 0
+  project_disk_mb: ≈ 200 (vendor ≈ 27, Go build cache ≈ 120, data ≈ 46)
+  peak_ram_mb: 1024
+  difficulty: 4
+  asset_tier: generated

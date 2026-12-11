@@ -1,0 +1,67 @@
+# ranked-publication-errata-dependency-map s5 -- One change, several places (add, X2)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 5
+rules: {}
+specs:
+- id: s5.change_set
+  rule_id: null
+  severity: unmissable
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: E-2023-01
+      setup: &id001
+      - import_log: '{in:s2}/errata/errata-log-2019-2024.csv'
+      - reports: '{in:s2}/errata/reader-reports-2025.csv'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: regex
+    value: commissioning\.adoc:14\b
+  - compare: regex
+    value: test-pressure\.csv:1\b
+  - compare: regex
+    value: commissioning\.adoc:25\b
+  how_they_know: the psi correction holds the sentence, the table header and the caption
+- id: s5.units_section_excluded
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: E-2023-01
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: not-contains
+    value: safety.adoc
+  how_they_know: '''14.5 psi'' in the units section is not part of the change'
+- id: s5.applied_all
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: apply_then_grep
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: E-2023-01
+        write: true
+        pattern: psi
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: not-contains
+    value:
+    - commissioning.adoc
+    - test-pressure.csv
+  - compare: contains
+    value: safety.adoc
+  how_they_know: after applying the change set no psi is left in the pressure-test places; the units section keeps its conversion

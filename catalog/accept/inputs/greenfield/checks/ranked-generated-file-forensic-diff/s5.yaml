@@ -1,0 +1,84 @@
+# ranked-generated-file-forensic-diff s5 -- Replay one change (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 5
+rules:
+  R_no_protoc: generator not available
+  R_no_mutation: replay leaves the checkout alone
+specs:
+- id: s5.limits
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: replay
+      b: '{in:s1}/builds/build-b'
+      src: '{in:s1}/r4-codegen'
+      change:
+        config/limits.yaml: '{in:s5}/changes/limits-elbow-160.yaml'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+    s5: samples/s5
+  expected:
+  - compare: contains
+    value:
+    - joint_limits.hpp
+    - params_table.csv
+  - compare: regex
+    value: robot_params\.cpp[^\n]*(?i:unchanged|identical|same)|^(?![\s\S]*robot_params\.cpp)
+  how_they_know: replaying only limits.yaml changes joint_limits.hpp and params_table.csv; robot_params.cpp does not change
+- id: s5.metadata_only
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: replay
+      b: '{in:s1}/builds/build-b'
+      src: '{in:s1}/r4-codegen'
+      change:
+        msgs/ImuSample.yaml: '{in:s5}/changes/ImuSample-comment.yaml'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)(metadata|no content change|0 content)
+  how_they_know: a comment edit in ImuSample.yaml gives a metadata-only difference
+- id: s5.protoc
+  rule_id: R_no_protoc
+  severity: minor
+  action:
+    name: gd_task
+    args:
+      task: replay
+      b: '{in:s1}/builds/build-b'
+      src: '{in:s1}/r4-codegen'
+      change:
+        proto/telemetry.proto: '{in:s1}/r4-codegen/proto/telemetry.proto'
+  inputs: *id001
+  expected:
+  - compare: no-crash
+  - compare: regex
+    value: (?i)(protoc[^\n]*(not found|not available|unavailable|missing)|cannot run)
+    of: all
+  how_they_know: 'protoc is not installed here: replay says so instead of guessing'
+- id: s5.src_untouched
+  rule_id: R_no_mutation
+  severity: minor
+  action:
+    name: gd_task
+    args:
+      task: replay
+      b: '{in:s1}/builds/build-b'
+      src: '{in:s1}/r4-codegen'
+      change:
+        config/limits.yaml: '{in:s5}/changes/limits-elbow-160.yaml'
+      options:
+        check_src_untouched: true
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: 'src untouched: yes'
+  how_they_know: replay works on a scratch copy, not the checkout

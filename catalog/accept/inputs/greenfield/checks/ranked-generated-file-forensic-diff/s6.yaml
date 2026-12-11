@@ -1,0 +1,67 @@
+# ranked-generated-file-forensic-diff s6 -- Missing provenance (support)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 6
+rules: {}
+specs:
+- id: s6.unprovenanced
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: inventory
+      a: '{in:s6}/builds/build-e'
+      options:
+        missing: true
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+    s5: samples/s5
+    s6: samples/s6
+  expected:
+  - compare: contains
+    value:
+    - gen/proto/telemetry_pb2.py
+    - include/msgs/all.hpp
+    - include/msgs/legacy/OdomCompatShim.hpp
+    - params/params_table.csv
+  - compare: numeric
+    value: 4
+  how_they_know: four files under the generated folders have no manifest entry and are listed as such
+- id: s6.ghost
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: inventory
+      a: '{in:s6}/builds/build-e'
+      options:
+        missing: true
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - OdomCompat.hpp
+  - compare: not-contains
+    value:
+    - CMakeCache.txt
+  how_they_know: a manifest entry with no file is reported; build-system files are not
+- id: s6.no_guess
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: diff
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s6}/builds/build-e'
+      options:
+        artifact: params/params_table.csv
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)(no provenance|no manifest entry|unknown generator|not in (the )?manifest)
+  how_they_know: the diff for an unprovenanced file says so rather than borrowing build-b's generator

@@ -1,62 +1,74 @@
 {
   "idea": "ranked-daylight-retrofit-scenario-lab",
   "starter": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C++17",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder with Owen's room/ files and third_party/ holding Catch2 v3.7.1 amalgamated and nlohmann/json v3.11.3; the model creates CMakeLists.txt, src/, tests/.",
+    "dependencies": {
+      "1": [
+        "Catch2 v3.7.1 amalgamated",
+        "nlohmann/json v3.11.3"
+      ],
+      "3": [
+        "tinyobjloader v2.0.0rc13"
+      ],
+      "4": [
+        "stb_image_write v1.16"
+      ]
+    }
   },
   "sessions": [
     {
       "n": 1,
-      "fixtures": "Rectangular room and two windows.",
-      "expected": "Geometry keeps stated dimensions."
+      "fixtures": "`room/room214.json`, `room/METHOD.txt`, `room/control-points.json`.",
+      "expected": "192 grid points (16 × 12), first 0.25, 0.25, last 7.75, 5.75.; Sky component: P1 767.5, P2 143.8, P6 217.2 lx (±3 %).; A room with no windows → 0 or a clear message, no crash.; `ctest` passes offline."
     },
     {
       "n": 2,
-      "fixtures": "Known solar angles by hour.",
-      "expected": "Samples use consistent timestamps."
+      "fixtures": "`room/site.json`.",
+      "expected": "12:00 GMT: altitude 35.93°, azimuth 176.27° (±0.3 / ±0.5).; Direct at P1 24,616 lx at noon (±3 %); 37 lit points at 10:00 (±2); P6 7,715 lx at 08:00.; Rays that hit the wall above the window head or below the sill give no direct light."
     },
     {
       "n": 3,
-      "fixtures": "Chair and partition blocking a reference point.",
-      "expected": "Shadow aligns with geometric target."
+      "fixtures": "`room/furniture.obj`, `room/furniture.mtl`.",
+      "expected": "The OBJ is in millimetres with Y up (header comment); read as metres / Z up nothing is shaded.; 4 grid points lose the noon sun (1.25,1.25; 1.25,1.75; 1.25,2.25; 5.25,2.25).; Sky component P2 25.0 lx (was 143.8), P6 29.3 lx."
     },
     {
       "n": 4,
-      "fixtures": "Two bulb layouts and known illuminance fixture.",
-      "expected": "Relative difference matches reference."
+      "fixtures": "`lighting/BW-PNL-600-36-840.ies`, `lighting/BW-BAT-1230-34-840.ies`, `lighting/layout-A.json`, `lighting/layout-B.json`.",
+      "expected": "Layout A at P2 281.5 lx (candela multiplier 1.05 in the IES header, maintenance factor 0.8).; Layout B at P2 110.9 lx (ballast factor 0.95, batwing with horizontal angles, luminaires rotated 90°).; Relative difference at P2 −61 %; grid mean A 201.3, min A 64.7.; PNG written."
     },
     {
       "n": 5,
-      "fixtures": "Lux readings with one insufficient sample.",
-      "expected": "Uncertain support is visible."
+      "fixtures": "`loggers/LGR-1_20391201.csv` … `LGR-4_20391204.csv`, `loggers/logger-positions.json`, `loggers/roof-sensor-2026-04-13_17.csv`.",
+      "expected": "k overall 1.219 from LGR-1..3 (±2 %); LGR-2 alone 1.221.; LGR-4 has 15 readings (stopped Monday 10:20) → untrusted, excluded.; HOBO times are GMT+01:00 (column header), US dates with AM/PM; the rooftop sensor is UTC."
     },
     {
       "n": 6,
-      "fixtures": "A partition moved sideways.",
-      "expected": "Shaded zones shift as predicted."
+      "fixtures": "`proposals/move-partition.json`.",
+      "expected": "Shaded noon points 4 → 6; newly shaded 5.75, 2.25 and 6.25, 2.25; none newly sunlit.; The cabinet's effect on P6 unchanged."
     },
     {
       "n": 7,
-      "fixtures": "Two dates with fixed occupancy.",
-      "expected": "Only solar conditions change."
+      "fixtures": "none new.",
+      "expected": "21 June 12:00 is BST: altitude 57.11°, azimuth 151.54°.; 21 December 09:00: altitude 3.28°, 13 lit points (low sun deep into the room).; The overcast sky component is the same on every date."
     },
     {
       "n": 8,
-      "fixtures": "Three workpoints with one below target.",
-      "expected": "Coverage rate counts actual eligible points."
+      "fixtures": "`desks/workstations.json`, `desks/occupancy.csv`.",
+      "expected": "Layout A on: 65 % of eligible desk-hours (desk mean of its grid points ≥ 300 lx); lights off: 28 %.; WS-4 (printer and store) is not eligible.; WS-2 behind the partition: 34 of 40 hours with layout A."
     },
     {
       "n": 9,
-      "fixtures": "One proposed and one approved renovation.",
-      "expected": "Older assumptions remain reproducible."
+      "fixtures": "`scenarios/approved-2025.json`, `scenarios/proposed-2026.json`.",
+      "expected": "Reopening the proposed scenario twice → identical output; P2 electric = layout B's 110.9.; Approved → layout A; proposed → 6 shaded noon points (with the partition move).; After the layout file changes, reopening says so (input hash)."
     },
     {
       "n": 10,
-      "fixtures": "Measured and modeled fields.",
-      "expected": "Independent run obtains identical ratios."
+      "fixtures": "none new.",
+      "expected": "Per logger: LGR-1 464.6 measured / 381.8 modelled / ratio 1.217; LGR-2 706.0 / 578.3 / 1.221; LGR-3 1.220.; LGR-4 present but marked not used (15 readings).; Exported twice → identical files; no HTML."
     }
   ]
 }

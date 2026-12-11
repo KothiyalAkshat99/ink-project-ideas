@@ -1,170 +1,409 @@
-# ranked-uncertainty-aware-volume-landmarks — Uncertainty-aware volume landmarks
+# landreg — weighted landmark registration of micro-CT time points with uncertainty, from 3D Slicer markups to ITK .tfm (C++20, CMake, GoogleTest; nlohmann/json s1, Eigen s2, stb_image_write s9)
 
-## Persona
+**Status:** new (phase 2, 2026-12-11) · **Domain:** medical / preclinical imaging · **Depth:** 4/5
+**File id:** `ranked-uncertainty-aware-volume-landmarks` (product name `landreg`; the id is kept).
 
-Scientific imaging engineer who can test new behavior with saved examples and report what actually happened.
+**Persona:** Kenji Moriyama, 39, imaging engineer at a preclinical micro-CT lab attached to a dental school
+(fictional). Students place cranial landmarks on mouse skull scans in 3D Slicer before and after orthodontic loading;
+he registers the time points to measure tooth movement. Slicer's landmark registration treats every point the same
+and some students place condyle points sloppily, so the lab writes a per-point `sd=<mm>` in each point's description.
+He writes C++ (ITK filters, some VTK) and wants a scriptable tool he can run on 200 scan pairs overnight.
+
+**Why not an existing tool:** Slicer's Fiducial Registration Wizard has no per-point weights, no model comparison,
+no TRE estimate and no batch outlier report; scripting it per pair is slow and needs a GUI session.
 
 ## Stack
 
-- Language: Python
-- Build: python3 -m compileall -q src
-- Test: python3 -m unittest discover -s tests
-- Marker: pyproject.toml
-- Starter: a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work.
+**Language / toolchain:** C++20, CMake ≥ 3.20 (default Makefile generator: Ninja is not on the machine), g++,
+GoogleTest built from vendored source, `ctest`.
+
+| Library | Why (one line) | Vendored as | From |
+|---|---|---|---|
+| GoogleTest 1.15.2 (source) | tests | third_party/googletest | s1 |
+| nlohmann/json 3.11.3 (single header) | `.mrk.json` markups, JSON output | third_party/nlohmann | s1 |
+| Eigen 3.4.0 (headers) | SVD / eigen solvers, least squares | third_party/eigen | s2 |
+| stb_image_write 1.16 | PNG slice preview | third_party/stb | s9 |
+
+**Kept hand-written (the measurable core):** `.fcsv` (4.10 `CoordinateSystem = 0` RAS and 4.11+ `LPS`), `.mrk.json`
+and voxel-index CSV readers, NRRD header parsing (space, space directions, origin, handedness), RAS/LPS conversion,
+pairing by label, weighted rigid / similarity / affine fits, AICc and leave-one-out, Monte Carlo / bootstrap / Fitzpatrick
+TRE, robust refits for outliers, the ITK `.tfm` writer (fixed → moving), slice resampling, the export.
+
+**System libraries:** none. **Vendoring:** `third_party/` ≈ 12 MB (Eigen ≈ 8 MB, GoogleTest ≈ 3 MB).
+
+**Change from the proposal:** CMake's default generator instead of Ninja (ninja is not installed on jade).
+
+## Feasibility
+
+**Verdict: PASS**, checked 2026-12-11.
+
+| Criterion | Result | Note |
+|---|---|---|
+| Build offline | PASS | g++ + cmake on jade; vendored sources |
+| Run offline | PASS | markups/headers in; text, JSON, .tfm, CSV, PNG out |
+| Assets obtainable | PASS | all generated (`gen/make_landreg.py`, seed 3912): Slicer-format markups, NRRD headers, phantom, batch of 200 pairs, a 64³ volume |
+| Testable objectively | PASS | a reference implementation (Horn quaternion fit, Umeyama scale, weighted least squares, Fitzpatrick TRE, Monte Carlo) gives values at 1e-3 mm; outlier sets exact |
+| Size | PASS | 0.8 MB samples, of which 0.5 MB the batch |
+| Growth | PASS | read → fit → weights → pairing → models → uncertainty → frames → coverage → batch → export |
+
+## Assets
+
+**Where the persona keeps it:** a `landreg` repo with `landmarks/`, `volumes/`, `phantom/`, `batch/`.
+**Local set:** `catalog/accept/inputs/greenfield/assets/ranked-uncertainty-aware-volume-landmarks/` (internal only).
+**Placement:** `samples/sN/*` → project root before session N (s1, s2, s4, s6–s9); files stay.
+
+| Material | Source / licence | Size | Sessions / checks |
+|---|---|---|---|
+| `landmarks/M12_w0_aiko.mrk.json` (Slicer markups schema v1.0.3, LPS), `landmarks/M12_w4_ren.fcsv` (Slicer 4.10 fcsv, `CoordinateSystem = 0` = RAS); 10 cranial landmarks with `sd=` descriptions | generated, CC0 | 8 KB | s1 → |
+| `volumes/M12_w0.nhdr`, `M12_w4.nhdr` (detached NRRD headers, 0.018 mm voxels; data stays on the NAS) | generated | 1 KB | s1 → |
+| `phantom/bead_phantom_a.fcsv`, `bead_phantom_b.fcsv`, `README.txt` (stage move 7.5°, 1.25 / −0.60 / 2.40 mm) | generated | 2 KB | s2 → |
+| `landmarks/M12_w4_saki.fcsv` (lambda missing, extra lower incisor, condylion_L twice) | generated | 1.3 KB | s4 → |
+| `landmarks/M12_targets_w4.mrk.json` (molar cusps, incisor tip, occiput, right condyle head) | generated | 5 KB | s6 → |
+| `landmarks/M07_w0.mrk.json`, `landmarks/M07_w4_ijk.csv` (old scanner voxel-index export), `volumes/M07_w4_oldscanner.nhdr` (RAS, z direction negative: left-handed) | generated | 10 KB | s7 → |
+| `landmarks/M31_w0/w4.mrk.json` (six landmarks, all on the left side), `M31_targets_w4.mrk.json` | generated | 18 KB | s8 → |
+| `batch/pairs.csv`, `batch/pairs/P001…P200_w0/w4.fcsv` (13 planted bad points in 11 pairs, 3 noisy decoys); `volumes/M12_w4_preview.nhdr` + `.raw` (64³ uint8) | generated | 0.76 MB | s9 → |
+| `check_inputs/no-coordsys.fcsv` (old file with no coordinate system), `check_inputs/combined.csv` (old single-file format) | generated, never staged | 1.7 KB | checks |
+| truth `s1…s10.json` | reference implementation in the generator | 6 KB | hidden checks only |
+
+**Gaps / synthesised stand-ins:** the lab, the students and the scanner software ("SkyLab CT Analyser") are
+fictional; landmark positions are an approximate mouse-skull layout with planted noise, not real specimens. The volume
+data the headers refer to is not provided (not needed for coordinates); the 64³ preview volume is a synthetic shell.
 
 ## Product thinking
 
-My role is scientific imaging engineer. I need to align two 3D views with uncertain landmarks, inspect confidence, and export the approved transform and point pairs.
+**Vision.** Register any two time points from the students' markups with the right frames and weights, and know how
+far to trust the result at the tooth being measured.
+
+**Who uses it and why.** Kenji for the lab's overnight registrations; students and the PI read the residual tables;
+reviewers get the paper export.
+
+**Core domain model.**
+- `PointSet` (labels, positions in LPS mm, sd, source frame), `VolumeHeader` (space, directions, origin, sizes).
+- `Pairing` (matched labels, only-fixed, only-moving, ambiguous).
+- `Fit` (model, matrix, translation, residuals, weights), `ModelComparison` (RMS, AICc, LOO).
+- `Uncertainty` (Monte Carlo, bootstrap, Fitzpatrick TRE at targets), `BatchResult` (per pair fit + outliers).
+
+**Hard technical cores.**
+- Frames: RAS vs LPS (including Slicer 4.10's `CoordinateSystem = 0`), voxel indices through space directions with a
+  negative determinant; refusing files without a frame.
+- Weighted closed-form fits (rigid and similarity) and weighted affine least squares.
+- ITK `.tfm` direction: the file maps fixed to moving points (the resampling direction), the inverse of the fit.
+- Model selection with few points (AICc vs AIC, leave-one-out).
+- Uncertainty propagation, seeded resampling, and geometric weakness of one-sided configurations.
+- Robust batch fitting that flags gross errors but not noisy-but-valid points, in minutes.
+
+**Done at month 10.** `landreg` reads all the lab's markup variants and headers, fits weighted rigid/similarity/
+affine transforms with comparison, estimates TRE at targets, flags weak regions, runs 200 pairs overnight with
+outlier lists and previews, and exports a paper bundle a second reader can rerun.
+
+**Session-killer guards.**
+- Turn 1 of every session: "the files are in the project folder; nothing else can be copied onto that machine" and
+  "keep build output inside the project folder".
+- Turn 1 of s1 names the vendored set (GoogleTest source, nlohmann/json in third_party/; no internet).
+- Each later dependency is in third_party/ before its session.
+
+**Product over months:** read → rigid fit → weights → pairing → model comparison → uncertainty → frames → coverage →
+batch → paper export.
+
+**Planted clashes (X):**
+- **X1 (s1 → s7): frames come from the file vs frames must be derived.** s1's markups carry a frame; s7's old scanner
+  gives voxel indices through a RAS, left-handed header, and an old file has no frame at all.
+- **X2 (s2 → s3): every point counts the same vs points have uncertainty.** s3 weights by sd; residual reporting must
+  change with it.
+- **X3 (s2 → s9): one pair interactively vs 200 pairs unattended.** s9 needs robust fits, outlier lists per pair and
+  bounded run time.
+
+**Fixtures:** see Assets; every fixture name below exists under `samples/sN/`.
+
+**Test surface:** `landreg info FILE [--header H] [--label L] [--ijk]`, `landreg fit --fixed F --moving M
+[--model rigid|similarity|affine] [--weights sd] [--residuals] [--tfm OUT] [--header H]`, `landreg compare`,
+`landreg tre --targets T [--target L] [--bootstrap N] [--seed S] [--weak]`, `landreg batch pairs.csv --out DIR`,
+`landreg preview --volume H --out DIR`, `landreg export --out DIR`, `landreg fit --pairs CSV`; `ctest` passes.
 
 ## Roadmap
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Load an original synthetic volume pair** (support) | Load an original synthetic volume pair. Exercise the workflow with this concrete starting case: Two labeled point sets. | Axes and units are preserved. | Two labeled point sets. | From observed results | None new |
-| 2 | **Fit landmark alignment** (add) | Fit landmark alignment. Exercise the workflow with this concrete starting case: Known rigid transform. | Residual falls within measurement tolerance. | Known rigid transform. | See S2 | None new |
-| 3 | **Assign confidence to landmarks** (add) | Assign confidence to landmarks. Exercise the workflow with this concrete starting case: One less precise point. | Weighting reduces its effect appropriately. | One less precise point. | See S3 | None new |
-| 4 | **Handle mismatched landmarks** (support) | Handle mismatched landmarks. Exercise the workflow with this concrete starting case: Extra reference point in one volume. | Unpaired point remains visible. | Extra reference point in one volume. | See S4 | None new |
-| 5 | **Compare transform choices** (add) | Compare transform choices. Exercise the workflow with this concrete starting case: Rigid and affine examples. | Output explains model difference. | Rigid and affine examples. | See S5 | None new |
-| 6 | **Propagate positional uncertainty** (add) | Propagate positional uncertainty. Exercise the workflow with this concrete starting case: Known symmetric error ranges. | Estimated uncertainty is symmetric as expected. | Known symmetric error ranges. | See S6 | None new |
-| 7 | **Check coordinate convention swaps** (add) | Check coordinate convention swaps. Exercise the workflow with this concrete starting case: Axis reversed in one declared frame. | Viewer corrects explicit convention. | Axis reversed in one declared frame. | See S7 | None new |
-| 8 | **Inspect residual distribution** (add) | Inspect residual distribution. Exercise the workflow with this concrete starting case: Landmark coverage clustered on one side. | Weak region is labeled. | Landmark coverage clustered on one side. | See S8 | None new |
-| 9 | **Repeat on a larger field** (add) | Repeat on a larger field. Exercise the workflow with this concrete starting case: Seeded volume with planted outliers. | Robust fit matches reference bounds. | Seeded volume with planted outliers. | See S9 | None new |
-| 10 | **Export a registration comparison** (add) | Export a registration comparison. Exercise the workflow with this concrete starting case: Selected transform and reviewed points. | Second reader reproduces correspondences. | Selected transform and reviewed points. | See S10 | None new |
+|---|---|---|---|---|---|---|
+| 1 | **Read the markups** (add) | two students' files for M12 week 0 / week 4 + headers: points in physical mm with labels | Ren's 4.10 fcsv is RAS (`= 0`): bregma 12.4428, 10.0161, 13.0338 LPS; IJK 571.82 / 610.42 / 616.48 | landmarks/M12_w0_aiko.mrk.json, M12_w4_ren.fcsv, volumes/*.nhdr | start, B?, add+Q, M, T, wrap | GoogleTest, nlohmann/json |
+| 2 | **Rigid fit** (add) | rigid fit, rotation, translation, RMS, a `.tfm` Slicer opens | phantom 7.5°; `.tfm` maps fixed→moving: translation 1.25 / −0.60 / 2.40; M12 6.34°, RMS 0.099 | phantom/* | start, B?, Q, M, T, wrap | Eigen |
+| 3 | **Weights** (add, **X2**) | per-point sd as weights; a sloppy point pulls less | 6.51°, t −0.683 / 0.438 / −1.443; bregma 0.014, condylion_L 0.111; weighted RMS 0.043 | (sd in descriptions) | start, X, B?, Q, M, T, wrap | none new |
+| 4 | **Unpaired points** (support) | pair by label, list what has no partner, don't guess | lambda only fixed; incisor_tip_lower only moving; condylion_L twice → ambiguous; fit on 8 | landmarks/M12_w4_saki.fcsv | start, B?, Q, M, T, wrap | none new |
+| 5 | **Rigid vs similarity vs affine** (add) | three fits side by side, residuals and AIC-ish numbers | RMS 0.099 / 0.095 / 0.079; LOO affine 0.140 worst; AICc picks rigid; scale 1.0044 | (none new) | start, B?, Q, M, T, C?, wrap | none new |
+| 6 | **How sure is the transform** (add) | propagate uncertainty; TRE at the molar tip; bootstrap check | MC 0.056 (Fitzpatrick 0.100); bootstrap ≈ 0.042; seeded repeatability | landmarks/M12_targets_w4.mrk.json | start, B?, Q, M, T, wrap | none new |
+| 7 | **Flipped axes** (reliability, **X1**) | LPS vs RAS, a left-handed header; derive frames, refuse if missing | IJK → LPS bregma 10.5422 / 11.8486 / 9.081; RMS 0.039 (3.9 if flip ignored); no-frame file refused | landmarks/M07_*, volumes/M07_w4_oldscanner.nhdr | start, B?, Q, M, T, O?, wrap | none new |
+| 8 | **Where are we weak** (add) | all landmarks on one side: label poorly constrained regions | incisor tip, occiput, right condyle weak (TRE > 2× best); left molar not | landmarks/M31_* | start, B?, Q, M, T, wrap | none new |
+| 9 | **Overnight batch** (optimise, **X3**) | 200 pairs, planted bad points; robust fit, outliers per pair, minutes not hours; slice preview | 13 bad points exact; 3 decoys not flagged; < 2 min; PNG 64×64 | batch/*, volumes/M12_w4_preview.* | start, B?, L, M, T, W?, wrap | stb_image_write |
+| 10 | **For the paper** (support / remove) | export transform, pairs with residuals, rerunnable CSV; drop single-file mode; README | residuals in export; rerun gives the same t; `--combined` removed; byte-identical | (none new) | start, B?, remove, add, outside, wrap | none new |
 
 ## Session plans
+> Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
 
-### S1 — Load an original synthetic volume pair (support)
+Turn-type legend (BRIEF v3.1): B bug · L limit · Q design question · M change of mind · O old thing broke · T two
+features together · C claim wrong · W fix made worse · X clash. Product moves: add / remove / refactor / optimise /
+support / reliability / outside. `B?`, `C?`, `O?`, `W?` are expected traps that must really happen; fallbacks in
+brackets.
 
-**Turn-1 intent:** Load an original synthetic volume pair. Exercise the workflow with this concrete starting case: Two labeled point sets.
+**Turn size:** each turn is a 10–15 minute job: the feature plus its output, edge cases and GoogleTest tests. Merge
+two neighbouring small turns rather than sending a five-minute one.
 
-**Fixtures:** Two labeled point sets.
+### S1 — Read the markups (add)
+**Turn-1 intent:** wants a C++ command-line tool, landreg. Two students' landmark files for mouse M12 (week 0 by
+Aiko as .mrk.json, week 4 by Ren as .fcsv) plus the NRRD headers: print the points in physical millimetres with
+labels and sd, and voxel indices from the header; Slicer's LPS vs RAS has bitten him before. GoogleTest and
+nlohmann/json are vendored; CMake; no internet.
 
-**Hidden checks:** Axes and units are preserved.
+**Deps before this session:** GoogleTest 1.15.2 source and nlohmann/json 3.11.3 in `third_party/`.
 
-### S2 — Fit landmark alignment (add)
+**Hidden checks:**
+- M12_w4_ren.fcsv is Slicer 4.10 with `CoordinateSystem = 0` (RAS): bregma in LPS is 12.4428, 10.0161, 13.0338.
+- The .mrk.json is LPS: bregma 12.3927, 9.5876, 11.5966; voxel index 571.82, 610.42, 616.48.
+- 10 labelled points; `ctest` passes.
 
-**Turn-1 intent:** Fit landmark alignment. Exercise the workflow with this concrete starting case: Known rigid transform.
+**Stretch (driver pulls if the model finishes early):** JSON output; points outside the volume flagged; distance
+between two labels.
 
-**Fixtures:** Known rigid transform.
+**Fixtures:** `landmarks/M12_w0_aiko.mrk.json`, `landmarks/M12_w4_ren.fcsv`, `volumes/M12_w0.nhdr`,
+`volumes/M12_w4.nhdr`.
 
-**Hidden checks:** Residual falls within measurement tolerance.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | readers |
+| 2 | B? (fallback Q) | Ren's points come out with the wrong sign | RAS `= 0` |
+| 3 | add+Q | voxel indices; what "space directions" mean | header |
+| 4 | M | sd parsed from descriptions | uncertainty field |
+| 5 | T | both files + headers in one listing | combined |
+| 6 | wrap | README and tests | — |
 
-Candidate turns
+### S2 — Rigid fit (add)
+**Turn-1 intent:** fit a rigid transform week 4 → week 0 from the paired points; print rotation (matrix and angle),
+translation and RMS residual; write a .tfm Slicer opens. The bead phantom (phantom/) has a known stage move to check
+against. Eigen is vendored now.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Load an original synthetic volume pair. | Earlier sample: Two labeled point sets. Expected: Axes and units are preserved. |
+**Deps before this session:** Eigen 3.4.0 headers in `third_party/eigen`.
 
-### S3 — Assign confidence to landmarks (add)
+**Hidden checks:**
+- Phantom: 7.5° recovered; the `.tfm` (ITK convention, fixed → moving) has translation 1.25 / −0.60 / 2.40.
+- M12: 6.34°, RMS 0.099 mm, translation −0.654 / 0.358 / −1.436 (moving → fixed).
 
-**Turn-1 intent:** Assign confidence to landmarks. Exercise the workflow with this concrete starting case: One less precise point.
+**Stretch (driver pulls if the model finishes early):** a single combined CSV input (label, x0…z4) for quick tests
+[removed in s10]; residual per point; the fit as JSON.
 
-**Fixtures:** One less precise point.
+**Fixtures:** `phantom/bead_phantom_a.fcsv`, `phantom/bead_phantom_b.fcsv`, `phantom/README.txt`.
 
-**Hidden checks:** Weighting reduces its effect appropriately.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | closed-form fit |
+| 2 | B? (fallback Q) | Slicer moves the scan the wrong way with the .tfm | ITK direction |
+| 3 | Q | SVD vs quaternion; reflections; explanation | method |
+| 4 | M | quick combined-CSV input | convenience |
+| 5 | T | fit + .tfm + residuals | combined |
+| 6 | wrap | README | — |
 
-Candidate turns
+### S3 — Weights (add, X2)
+**Turn-1 intent:** condyle points are hard to place: use the per-point sd (mm) as weights so a sloppy point pulls
+less, and report residuals against what each point's sd allows.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Fit landmark alignment. | Earlier sample: Known rigid transform. Expected: Residual falls within measurement tolerance. |
+**Deps before this session:** none new.
 
-### S4 — Handle mismatched landmarks (support)
+**Hidden checks:**
+- Weighted (1/sd²) fit: 6.51°, translation −0.683 / 0.438 / −1.443.
+- Residuals: bregma 0.014, condylion_L 0.111; weighted RMS 0.043 (plain 0.108).
 
-**Turn-1 intent:** Handle mismatched landmarks. Exercise the workflow with this concrete starting case: Extra reference point in one volume.
+**Stretch (driver pulls if the model finishes early):** residual / sd ratio column; points beyond 3 sd marked;
+weights from a separate CSV.
 
-**Fixtures:** Extra reference point in one volume.
+**Fixtures:** none new (sd values in the s1 files).
 
-**Hidden checks:** Unpaired point remains visible.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | weighted fit |
+| 2 | X | s2's unweighted reporting now misleads | reporting |
+| 3 | B? (fallback Q) | weights applied as 1/sd instead of 1/sd² | weighting |
+| 4 | Q | weighted RMS vs plain RMS; explanation | metric |
+| 5 | M | sd missing → default 0.05 with a warning | defaults |
+| 6 | T | weighted fit + .tfm | combined |
+| 7 | wrap | README | — |
 
-Candidate turns
+### S4 — Unpaired points (support)
+**Turn-1 intent:** Saki redid week 4 (landmarks/M12_w4_saki.fcsv) with an extra lower incisor tip: pair by label,
+list what has no partner, and don't guess.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Assign confidence to landmarks. | Earlier sample: One less precise point. Expected: Weighting reduces its effect appropriately. |
+**Deps before this session:** none new.
 
-### S5 — Compare transform choices (add)
+**Hidden checks:**
+- Only in week 0: lambda; only in week 4: incisor_tip_lower; condylion_L appears twice → ambiguous, not used.
+- Fit on 8 pairs: translation −0.685 / 0.431 / −1.439.
 
-**Turn-1 intent:** Compare transform choices. Exercise the workflow with this concrete starting case: Rigid and affine examples.
+**Stretch (driver pulls if the model finishes early):** label aliases file; minimum pair count refusal; pairing
+report as JSON.
 
-**Fixtures:** Rigid and affine examples.
+**Fixtures:** `landmarks/M12_w4_saki.fcsv`.
 
-**Hidden checks:** Output explains model difference.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 intent | pairing |
+| 2 | B? (fallback Q) | the second condylion_L silently wins | duplicates |
+| 3 | Q | case and whitespace in labels; explanation | matching |
+| 4 | M | refuse below 4 pairs | limits |
+| 5 | T | pairing + weighted fit | combined |
+| 6 | wrap | README | — |
 
-Candidate turns
+### S5 — Rigid vs similarity vs affine (add)
+**Turn-1 intent:** show rigid, similarity and affine fits side by side with residuals and AIC-style numbers so he
+can show students why affine overfits on ten points.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Handle mismatched landmarks. | Earlier sample: Extra reference point in one volume. Expected: Unpaired point remains visible. |
+**Deps before this session:** none new.
 
-### S6 — Propagate positional uncertainty (add)
+**Hidden checks:**
+- RMS 0.099 / 0.095 / 0.079; leave-one-out 0.128 / 0.127 / 0.140.
+- AICc (3n observations, k = 6/7/12) picks rigid; plain AIC would pick affine. Similarity scale 1.0044.
 
-**Turn-1 intent:** Propagate positional uncertainty. Exercise the workflow with this concrete starting case: Known symmetric error ranges.
+**Stretch (driver pulls if the model finishes early):** weighted comparison; per-point LOO table; condition number of
+the affine fit.
 
-**Fixtures:** Known symmetric error ranges.
+**Fixtures:** none new.
 
-**Hidden checks:** Estimated uncertainty is symmetric as expected.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | three models |
+| 2 | B? (fallback Q) | affine "wins" on RMS | selection |
+| 3 | Q | AIC vs AICc vs LOO with 10 points; explanation | statistics |
+| 4 | M | LOO column added | validation |
+| 5 | T | comparison + .tfm of the chosen model | combined |
+| 6 | C? (fallback L) | its claim that similarity found a real scale change | evidence |
+| 7 | wrap | README | — |
 
-Candidate turns
+### S6 — How sure is the transform (add)
+**Turn-1 intent:** propagate the landmark uncertainty to the transform and give the predicted TRE at the molar tip
+(landmarks/M12_targets_w4.mrk.json), plus a bootstrap check; a --seed so runs repeat.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Compare transform choices. | Earlier sample: Rigid and affine examples. Expected: Output explains model difference. |
+**Deps before this session:** none new.
 
-### S7 — Check coordinate convention swaps (add)
+**Hidden checks:**
+- Molar tip: about 0.056 mm by perturbing both time points with their sd and refitting (weighted), or 0.100 with
+  Fitzpatrick's closed form.
+- Bootstrap over landmarks ≈ 0.04 mm; same seed → same numbers.
 
-**Turn-1 intent:** Check coordinate convention swaps. Exercise the workflow with this concrete starting case: Axis reversed in one declared frame.
+**Stretch (driver pulls if the model finishes early):** TRE for all targets as a table; anisotropic per-axis
+uncertainty; TRE map along a line.
 
-**Fixtures:** Axis reversed in one declared frame.
+**Fixtures:** `landmarks/M12_targets_w4.mrk.json`.
 
-**Hidden checks:** Viewer corrects explicit convention.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | propagation |
+| 2 | B? (fallback Q) | the bootstrap differs every run | seeding |
+| 3 | Q | Monte Carlo vs Fitzpatrick; explanation | method |
+| 4 | M | report the 95 % radius too | reporting |
+| 5 | T | TRE + model comparison | combined |
+| 6 | wrap | README | — |
 
-Candidate turns
+### S7 — Flipped axes (reliability, X1)
+**Turn-1 intent:** mouse M07's week-4 landmarks come from the old scanner's software as voxel indices
+(landmarks/M07_w4_ijk.csv) with a RAS header whose z direction is negative; fix conventions from the files and refuse
+files that don't say.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Propagate positional uncertainty. | Earlier sample: Known symmetric error ranges. Expected: Estimated uncertainty is symmetric as expected. |
+**Deps before this session:** none new.
 
-### S8 — Inspect residual distribution (add)
+**Hidden checks:**
+- Voxel indices → RAS through the header (z direction −0.02) → LPS: bregma 10.5422, 11.8486, 9.081.
+- Rigid fit to M07_w0: RMS 0.039 mm, 4.17°; ignoring the flip gives 3.9 mm.
+- The left-handed header is reported; a markups file with no coordinate system is refused.
 
-**Turn-1 intent:** Inspect residual distribution. Exercise the workflow with this concrete starting case: Landmark coverage clustered on one side.
+**Stretch (driver pulls if the model finishes early):** `--assume-frame` override with a warning; header sanity
+checks (non-orthogonal directions); frames in every output.
 
-**Fixtures:** Landmark coverage clustered on one side.
+**Fixtures:** `landmarks/M07_w0.mrk.json`, `landmarks/M07_w4_ijk.csv`, `volumes/M07_w4_oldscanner.nhdr`.
 
-**Hidden checks:** Weak region is labeled.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (reliability) | turn-1 intent | frames |
+| 2 | B? (fallback Q) | the M07 fit is off by millimetres | flip |
+| 3 | Q | what a left-handed header means for a .tfm; explanation | handedness |
+| 4 | M | refuse rather than default | policy |
+| 5 | T | IJK input + weighted fit | combined |
+| 6 | O? (fallback L) | s1's RAS `= 0` handling broke | regression |
+| 7 | wrap | README | — |
 
-Candidate turns
+### S8 — Where are we weak (add)
+**Turn-1 intent:** in mouse M31 all landmarks are on the left side of the skull: label the target regions where the
+fit is poorly constrained.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Check coordinate convention swaps. | Earlier sample: Axis reversed in one declared frame. Expected: Viewer corrects explicit convention. |
+**Deps before this session:** none new.
 
-### S9 — Repeat on a larger field (add)
+**Hidden checks:**
+- Fitzpatrick TRE: incisor tip 0.226, occiput 0.222, right condyle head 0.230 → weak (> 2 × the best, 0.104 at the
+  left molar); M1_cusp_L and M1_cusp_R are not.
 
-**Turn-1 intent:** Repeat on a larger field. Exercise the workflow with this concrete starting case: Seeded volume with planted outliers.
+**Stretch (driver pulls if the model finishes early):** suggest where one more landmark helps most; principal axes
+printed; a warning in every fit with a weak configuration.
 
-**Fixtures:** Seeded volume with planted outliers.
+**Fixtures:** `landmarks/M31_w0.mrk.json`, `landmarks/M31_w4.mrk.json`, `landmarks/M31_targets_w4.mrk.json`.
 
-**Hidden checks:** Robust fit matches reference bounds.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (add) | turn-1 intent | weakness |
+| 2 | B? (fallback Q) | everything is flagged, or nothing | threshold |
+| 3 | Q | why distance from the principal axes matters; explanation | geometry |
+| 4 | M | thresholds relative to the best target | rule |
+| 5 | T | weakness + TRE | combined |
+| 6 | wrap | README | — |
 
-Candidate turns
+### S9 — Overnight batch (optimise, X3)
+**Turn-1 intent:** 200 pairs (batch/pairs.csv) with a few planted bad points: robust fit per pair, outlier list per
+pair (a point is bad if it is off by more than 0.5 mm after a robust refit), finishing in minutes; plus a resampled
+slice preview PNG from the small test volume. stb_image_write is vendored now.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Inspect residual distribution. | Earlier sample: Landmark coverage clustered on one side. Expected: Weak region is labeled. |
+**Deps before this session:** stb_image_write 1.16 in `third_party/stb`.
 
-### S10 — Export a registration comparison (add)
+**Hidden checks:**
+- Exactly 13 bad points in 11 pairs (e.g. P010:bregma, P010:nasion, P197:lambda).
+- P044, P079, P117 condylion_L (0.14 mm off) are not flagged.
+- Under 2 minutes; preview is a 64 × 64 PNG.
 
-**Turn-1 intent:** Export a registration comparison. Exercise the workflow with this concrete starting case: Selected transform and reviewed points.
+**Stretch (driver pulls if the model finishes early):** parallel pairs; resume after a crash; a summary CSV.
 
-**Fixtures:** Selected transform and reviewed points.
+**Fixtures:** `batch/pairs.csv`, `batch/pairs/P001_w0.fcsv` … `P200_w4.fcsv`, `volumes/M12_w4_preview.nhdr`,
+`volumes/M12_w4_preview.raw`.
 
-**Hidden checks:** Second reader reproduces correspondences.
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (optimise) | turn-1 intent | batch + robust |
+| 2 | B? (fallback Q) | a pair with two bad points loses a good one | robust refit |
+| 3 | L | how long per pair; where time goes | limits |
+| 4 | M | outliers listed per pair in a CSV | output |
+| 5 | T | batch + preview | combined |
+| 6 | W? (fallback M) | speeding it up changed results | regression |
+| 7 | wrap | README | — |
 
-Candidate turns
+### S10 — For the paper (support / remove)
+**Turn-1 intent:** export the chosen transform, the point pairs with residuals and a CSV a second reader can rerun;
+drop the old single combined-file mode; README for the student who takes this over.
 
-| When | Intent | Check |
-| --- | --- | --- |
-| After the new behavior passes on its own | Recheck the earlier workflow before advancing: Repeat on a larger field. | Earlier sample: Seeded volume with planted outliers. Expected: Robust fit matches reference bounds. |
+**Deps before this session:** none new.
 
-[Source idea](https://product-idea-shortlist.parichaymago.chatgpt.site/)
+**Hidden checks:**
+- Export shows bregma 0.014 and condylion_L 0.111 residuals and a `.tfm`.
+- Rerunning from the exported CSV gives translation −0.683 / 0.438 / −1.443.
+- `fit --combined` is gone with a message; export byte-identical twice.
+
+**Stretch (driver pulls if the model finishes early):** a methods paragraph generated from the run; version stamp;
+README commands run as written.
+
+**Fixtures:** none new.
+
+| T | Type | Intent | What it tests |
+|---|---|---|---|
+| 1 | start (support) | turn-1 intent | export |
+| 2 | B? (fallback Q) | the rerun CSV loses sd | completeness |
+| 3 | remove | combined-file mode goes | removal |
+| 4 | add | provenance (input file hashes) in the export | reproducibility |
+| 5 | outside | the journal wants mm with 3 decimals | format |
+| 6 | wrap | README | — |
+
+## Concerns
+
+- Monte Carlo and bootstrap numbers depend on the RNG; checks accept ±20 % / ±40 % or the closed form.
+- Eigen headers add compile time; turns stay at 10–15 minutes if the model keeps one translation unit for fits.
+- The `.tfm` direction is a deliberate trap stated in the hidden checks; turn 1 of s2 asks for "a .tfm Slicer
+  opens", and the phantom README gives the stage move to compare.

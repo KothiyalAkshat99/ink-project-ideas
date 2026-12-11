@@ -1,0 +1,112 @@
+# ranked-transfer-buffer-sensitivity-lab s9 -- Whole network (optimise)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 9
+rules:
+  R_memory: peak memory for the year
+specs:
+- id: s9.totals
+  rule_id: null
+  severity: unmissable
+  action:
+    name: connbuf_task
+    args:
+      task: network
+      feed: '{in:s9}/gtfs/rutedata-2025-2026-hele-nettet.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s9}/avl'
+      rail: '{in:s9}/rail/togdata-2025-04_2026-03.csv'
+      options:
+        summary: true
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s9: samples/s9
+  expected:
+  - compare: numeric
+    truth: truth/s9.json
+    key: broken_total
+  - compare: numeric
+    truth: truth/s9.json
+    key: observed_total
+  how_they_know: 'a year of the whole network: observed and broken connection counts'
+  timeout: 300
+- id: s9.speed
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: network
+      feed: '{in:s9}/gtfs/rutedata-2025-2026-hele-nettet.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s9}/avl'
+      rail: '{in:s9}/rail/togdata-2025-04_2026-03.csv'
+      options:
+        summary: true
+  inputs: *id001
+  expected:
+  - compare: timing
+    max_seconds: 60
+  how_they_know: the year runs in under a minute
+  timeout: 300
+- id: s9.holidays
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: network
+      feed: '{in:s9}/gtfs/rutedata-2025-2026-hele-nettet.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s9}/avl'
+      rail: '{in:s9}/rail/togdata-2025-04_2026-03.csv'
+      options:
+        connection: 410-I-0705>L4-N-0724
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 250
+  how_they_know: public holidays removed by calendar_dates are not observed days
+  timeout: 300
+- id: s9.per_station
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: network
+      feed: '{in:s9}/gtfs/rutedata-2025-2026-hele-nettet.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s9}/avl'
+      rail: '{in:s9}/rail/togdata-2025-04_2026-03.csv'
+      options:
+        by_station: true
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s9.json
+    key: per_station.VSG.broken
+  - compare: numeric
+    truth: truth/s9.json
+    key: per_station.EIK.broken
+  how_they_know: breaks per interchange
+  timeout: 300
+- id: s9.memory
+  rule_id: R_memory
+  severity: minor
+  action:
+    name: connbuf_task
+    args:
+      task: network
+      feed: '{in:s9}/gtfs/rutedata-2025-2026-hele-nettet.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s9}/avl'
+      rail: '{in:s9}/rail/togdata-2025-04_2026-03.csv'
+      options:
+        summary: true
+  inputs: *id001
+  expected:
+  - compare: max-rss
+    max_mb: 1024
+  how_they_know: the year fits in 1 GB
+  timeout: 300

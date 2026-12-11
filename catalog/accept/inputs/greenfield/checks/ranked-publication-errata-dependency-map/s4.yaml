@@ -1,0 +1,92 @@
+# ranked-publication-errata-dependency-map s4 -- Decoys and derived values (reliability, X2)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 4
+rules: {}
+specs:
+- id: s4.no_decoys
+  rule_id: null
+  severity: unmissable
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+      setup: &id001
+      - import_log: '{in:s2}/errata/errata-log-2019-2024.csv'
+      - reports: '{in:s2}/errata/reader-reports-2025.csv'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: not-contains
+    value:
+    - jic-torque.csv
+    - hoses.adoc:9
+    - hoses.adoc:23
+    - fluids.adoc:8
+    - flanges-and-seals.adoc:28
+    - seals.adoc:14
+    - appendix-quick-reference.adoc:10
+  how_they_know: the JIC fitting's 58 N·m, the 58 bar relief, part no. 58-1204 and 58 °C are never flagged
+- id: s4.derived_values
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: apply
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+        right: 85 N·m
+        dry_run: true
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: 63\s?lbf
+  - compare: regex
+    value: M12,85,63|85[^\n]{0,40}63
+  how_they_know: the fix preview writes 85 N·m (63 lbf·ft) in the text and 85 / 63 in the table row
+- id: s4.uses_kept
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: bolted-joints\.adoc:34\b
+  - compare: regex
+    value: appendix-quick-reference\.adoc:8\b
+  - compare: regex
+    value: flanges\.adoc:8\b
+  how_they_know: the decoy rules did not drop the caption, the quick reference or the cross-reference
+- id: s4.m10_untouched
+  rule_id: null
+  severity: minor
+  action:
+    name: erratum_task
+    args:
+      task: apply
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+        right: 85 N·m
+        dry_run: true
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: not-contains
+    value:
+    - M10,49,36,85
+    - -10,7/8-14 UNF,85
+  how_they_know: the M10 and JIC rows stay as they are

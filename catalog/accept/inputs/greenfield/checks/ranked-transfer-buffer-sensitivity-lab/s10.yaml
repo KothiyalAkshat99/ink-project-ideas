@@ -1,0 +1,125 @@
+# ranked-transfer-buffer-sensitivity-lab s10 -- Decision note (support / remove)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 10
+rules:
+  R_plain: plain files only
+specs:
+- id: s10.note_numbers
+  rule_id: null
+  severity: unmissable
+  action:
+    name: connbuf_task
+    args:
+      task: export
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      survey: '{in:s4}/survey/overgang-telling-2026-02.csv'
+      options_files: &id001
+      - '{in:s4}/options/a-415-hold.yaml'
+      - '{in:s4}/options/b-412-hold.yaml'
+      options:
+        option: a-415-hold
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+  expected:
+  - compare: numeric
+    truth: truth/s10.json
+    key: before_lost
+    tol: 0.05
+  - compare: numeric
+    truth: truth/s10.json
+    key: after_lost
+    tol: 0.05
+  how_they_know: the decision note has the before and after passengers lost
+- id: s10.inputs_pinned
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: export
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      survey: '{in:s4}/survey/overgang-telling-2026-02.csv'
+      options_files: *id001
+      options:
+        option: a-415-hold
+  inputs: *id002
+  expected:
+  - compare: contains
+    truth: truth/s10.json
+    key: feed_sha256
+  - compare: contains
+    truth: truth/s10.json
+    key: avl_sha256
+  how_they_know: every input is pinned by its sha256 so the manager can rerun it
+- id: s10.export_twice
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: export
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      survey: '{in:s4}/survey/overgang-telling-2026-02.csv'
+      options_files: *id001
+      options:
+        option: a-415-hold
+  inputs: *id002
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: exporting twice gives the same files
+- id: s10.old_flag_gone
+  rule_id: null
+  severity: minor
+  action:
+    name: connbuf_task
+    args:
+      task: old_flag
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+  inputs:
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    value: (?i)(--avl-dir|scenario|removed|replaced|use )
+    of: all
+  how_they_know: the s3 single-file --avl flag is gone with a pointer to the replacement
+- id: s10.no_html
+  rule_id: R_plain
+  severity: minor
+  action:
+    name: connbuf_task
+    args:
+      task: export
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      survey: '{in:s4}/survey/overgang-telling-2026-02.csv'
+      options_files: *id001
+      options:
+        option: a-415-hold
+  inputs: *id002
+  expected:
+  - compare: not-contains
+    value:
+    - <html
+    - <div
+  how_they_know: the note is Markdown and CSV for the manager, no HTML
