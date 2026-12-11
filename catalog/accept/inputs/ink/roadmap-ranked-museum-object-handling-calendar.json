@@ -1,9 +1,9 @@
 {
   "project": "ranked-museum-object-handling-calendar",
-  "about": "My role is exhibition registrar. I need to plan movement of museum objects, coordinate case preparation, and check whether a revised opening date still fits.",
-  "persona": "Exhibition registrar who can test new behavior with saved examples and report what actually happened.",
-  "empty": "a Python entry point and unittest smoke check. Serve only on loopback when needed. Test with local HTTP fixtures and deterministic document snapshots.",
-  "marker": "pyproject.toml",
+  "about": "I manage collections information at a city museum and keep getting pulled into exhibition installs; I want my own offline Go tool that turns the CMS export into object moves (store, condition-check room, case), schedules them with prerequisites, 48-hour case conditioning, two crews, one art lift and one gantry, tells me whether we open on time and why, routes every object through doors and lifts that fit, gives the crews a terminal planner, re-plans around a late loan crate without touching confirmed bookings, answers the insurer where an object was from plan history and scanner logs, and exports the approved schedule for the registrar.",
+  "persona": "Collections information manager at a city museum in İzmir who runs the collections management system and barcode scanners and writes Go for her own tools",
+  "empty": "Empty project folder next to Elif's install/ folder; vendor/ prepared by the tester with github.com/spf13/cobra v1.8.1 and github.com/BurntSushi/toml v1.4.0 (bubbletea v1.2.4 + lipgloss v1.0.0 re-vendored before s6). The model creates go.mod (go 1.23), cmd/objmove, packages and go tests. No servers, no browser.",
+  "marker": "go.mod",
   "total": 10,
   "min_turns": 4,
   "max_turns": 10,
@@ -12,54 +12,54 @@
   "push": false,
   "trajectories": [
     {
-      "theme": "Record proposed moves",
-      "goals": "Record proposed moves. Exercise the workflow with this concrete starting case: Three objects and two collection cases.",
+      "theme": "Moves from the CMS",
+      "goals": "wants a Go command-line tool `objmove` for exhibition installs. First: read the CMS export for 'Anatolian Textiles' (install/cms-export.csv, 46 objects) and create the moves: each object goes from its current location to TS-1 (condition check) and from TS-1 to its case, each move with a stable id she can print on a label; list them as CSV. cobra and BurntSushi/toml are vendored; nothing else, no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? fallback Q) — the sofra cloth's move id has a space in it\n- turn 3 (add) — dimensions in cm for every object; flag the missing ones\n- turn 4 (Q) — what keeps an id stable when the export is re-sorted (explain only)",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Set handling prerequisites",
-      "goals": "Set handling prerequisites. Exercise the workflow with this concrete starting case: One case requires prior installation.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Record proposed moves.",
+      "theme": "Prerequisites",
+      "goals": "the install tasks from the meeting (install/install-tasks.toml): plinths before cases, a textile case installed and conditioned 48 hours before its textiles go in, the lighting focus after a gallery's objects. Give every task its earliest start on the working calendar (weekdays 08:00-16:30, 30-minute slots, nothing runs over the end of a day), crews unlimited for now.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the saddle bag goes into case 2 the morning after the case was closed\n- turn 3 (add) — a loop in the tasks file is an error naming it",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Reserve staff and equipment",
-      "goals": "Reserve staff and equipment. Exercise the workflow with this concrete starting case: Two objects share a lifting device.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Set handling prerequisites.",
+      "theme": "Crews and kit",
+      "goals": "two crews, one art lift, one gantry (install/crews.toml); no double booking. Her rule: take tasks by earliest start, then id; each gets the first time its prerequisites are done and the crews (A before B) and kit are free; over 150 kg needs both crews; basement stores need the art lift. Plan as CSV (task, start, end, crew).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — no moves after 12:00 on Fridays\n- turn 3 (B?) — two cases glazed at once though there is one gantry",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Check gallery opening boundary",
-      "goals": "Check gallery opening boundary. Exercise the workflow with this concrete starting case: A move requiring more time than available.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Reserve staff and equipment.",
+      "theme": "Will we open on time",
+      "goals": "opening is Monday 18 October; installs must end by Friday 15 October 12:00. Before she signs off: does the plan fit, by how many working hours does it miss, and what is on the critical path.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (Q) — what the critical path means here (explain only)\n- turn 3 (add) — the registrar wants the plan in Excel",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Handle route restrictions",
-      "goals": "Handle route restrictions. Exercise the workflow with this concrete starting case: One closed door in an optional route.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Check gallery opening boundary.",
+      "theme": "Routes",
+      "goals": "the east door is closed for works; the art lift takes 1,500 kg and 2.4 m. Route every move through the building graph (install/building.toml) along the shortest way that fits (height, the smaller of width and depth, lift load); list objects with no route, and only book the art lift when a route uses it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the loan crate is routed through the boarded-up east door\n- turn 3 (add+M) — objects without dimensions cannot be routed; say so",
       "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Compare move order",
-      "goals": "Compare move order. Exercise the workflow with this concrete starting case: Two feasible alternatives.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Handle route restrictions.",
+      "theme": "Planner screen",
+      "goals": "a terminal view by day and crew where she can see the plan and move a task with the keyboard, saving back to the plan file; a moved task goes to the first time that day its crew and kit are free and its prerequisites are done, nothing else moves. bubbletea and lipgloss were added to vendor/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — refuse a move that breaks a prerequisite, with the reason\n- turn 4 (T) — tests that drive the planner with key messages",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Preserve object state",
-      "goals": "Preserve object state. Exercise the workflow with this concrete starting case: An item stays in temporary storage.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Compare move order.",
+      "theme": "Two orders compared",
+      "goals": "compare 'big objects first' against 'by gallery' (plinths, cases, then moves by weight down / by gallery and case, lighting last; id breaks ties); show how long each textile sits in TS-1 between its two moves, since textiles shouldn't be out long.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — hours each textile spends in TS-1",
       "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Replan a deferred delivery",
-      "goals": "Replan a deferred delivery. Exercise the workflow with this concrete starting case: Late incoming object and approved slots.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Preserve object state.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Late loan",
+      "goals": "the lender's email (install/lender-email-2027-10-05.txt): crate CR-07 comes Monday 11 October 08:00, four days late, and the courier must be present for unpacking. Re-plan only what has to move; the bookings she confirmed (install/confirmed-bookings.csv) stay exactly as they are.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — list exactly what changed\n- turn 3 (Q) — whether the opening still holds (explain only)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Review missing approvals",
-      "goals": "Review missing approvals. Exercise the workflow with this concrete starting case: One requested handling signoff.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Replan a deferred delivery.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Where was it",
+      "goals": "the insurer asks where 1987.114 (the cicim saddle bag) was at each point of the install. Answer from the plan history and the scanner log (install/scanner-log-2027-10.csv): scans are facts, between scans the object is where it was last scanned, a planned move with no scan yet is unconfirmed; flag gaps.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — all gaps for the install",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
     },
     {
-      "theme": "Export a movement schedule",
-      "goals": "Export a movement schedule. Exercise the workflow with this concrete starting case: Approved calendar and unresolved prerequisites.\nPossible follow-ups, only when their conditions are met:\n- After the new behavior passes on its own — Recheck the earlier workflow before advancing: Review missing approvals.",
-      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+      "theme": "Hand to the registrar",
+      "goals": "export the approved schedule with case, crew and time references for the registrar; tasks for cases without the conservator's approval (install/conservation-signoffs.csv) marked PROVISIONAL; remove the old Excel export; a short guide for Selin.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (remove) — drop the Excel export with a clear message\n- turn 3 (B?) — case 8 has a query open and shows approved",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
     }
   ]
 }
