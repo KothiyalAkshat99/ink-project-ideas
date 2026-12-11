@@ -508,7 +508,7 @@ A_chord = abs(shoelace(poly))
 theta = arc_a1 - arc_a0
 A_total = A_chord + seg_area(R_ARC, theta)   # arc bulges outward (north)
 with open(os.path.join(OUT, "jobs/s4/considine.csv"), "w", newline="") as f:
-    f.write("# Considine farm, Ballyea - boundary points (local grid), road frontage is an arc between P{len(pts4)} and P1\n")
+    f.write(f"# Considine farm, Ballyea - boundary points (local grid), road frontage is an arc between P{len(pts4)} and P1\n")
     w = csv.writer(f)
     w.writerow(["pt", "E", "N", "note"])
     for pid, p in pts4:
@@ -622,7 +622,7 @@ with open(os.path.join(OUT, "jobs/s5/control_itm.csv"), "w", newline="") as f:
     w.writerow(["name", "E", "N", "H_OD", "source"])
     for r_ in tp[:5]:
         w.writerow([r_["point"], f"{r_['E_itm']:.3f}", f"{r_['N_itm']:.3f}", f"{r_['h_ellipsoid'] - 55.0 + 55.0:.3f}",
-                    "practice control list (fictional)"])
+                    "county control list (2019 issue)"])
 with open(os.path.join(OUT, "jobs/s5/geographic_test.csv"), "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["name", "lat", "lon"])
@@ -1734,7 +1734,7 @@ def to_itm(pid):
 
 S5 = os.path.join(OUT, "jobs/s5")
 wcsv(os.path.join(S5, "loop9_itm_control.csv"),
-     [[p, f"{to_itm(p)[0]:.3f}", f"{to_itm(p)[1]:.3f}", f"{to_itm(p)[2]:.3f}", "loop9 control tied to OSi (fictional)"]
+     [[p, f"{to_itm(p)[0]:.3f}", f"{to_itm(p)[1]:.3f}", f"{to_itm(p)[2]:.3f}", "loop9 control tied to ITM (GNSS, Oct 2026)"]
       for p in ("T1", "T9")], header=["point", "E", "N", "H", "source"])
 ctl5 = read_control(os.path.join(S5, "loop9_itm_control.csv"))
 t_itm = adjust_table(o_loop, True, math.degrees(bearing(ctl5["T9"], ctl5["T1"])), ctl5["T1"], scale=CF_loop)
@@ -2348,7 +2348,7 @@ with open(os.path.join(S10, "osi_revised_control.csv"), "w", newline="") as f:
     w.writerow(["name", "E", "N", "H_OD", "revision_date", "note"])
     for p, (e, n_, h) in old_ctl.items():
         dE, dN = shift10.get(p, (0.0, 0.0))
-        w.writerow([p, f"{e + dE:.3f}", f"{n_ + dN:.3f}", h, "2026-11-02", "OSi resurvey Ennis 2026 (fictional)"])
+        w.writerow([p, f"{e + dE:.3f}", f"{n_ + dN:.3f}", h, "2026-11-02", "re-issued after Ennis resurvey 2026"])
 new_ctl = {r_[0]: (float(r_[1]), float(r_[2])) for r_ in list(csv.reader(open(os.path.join(S10, "osi_revised_control.csv"))))[1:]}
 hist = {}
 for p in old_ctl:

@@ -67,3 +67,5 @@ s10 county network on fixed_revised.csv gives σ0² 1.22 (the revision strains t
 Topcon format is a GTS-7-style synthesis; OSi control names/coordinates are fictional and the ITM test table is our own
 computation (verified independently); the old Transit job file and shuffled/one-fix variants are written by QA in
 the project's own format.
+
+**Realism pass 2026-12-11:** the control-list note columns no longer say "(fictional)" (now "county control list (2019 issue)", "loop9 control tied to ITM (GNSS, Oct 2026)", "re-issued after Ennis resurvey 2026"), and the `considine.csv` header comment now names the arc end point (`P25`) instead of an unexpanded `P{len(pts4)}`. Coordinates, observations and truth are unchanged.
