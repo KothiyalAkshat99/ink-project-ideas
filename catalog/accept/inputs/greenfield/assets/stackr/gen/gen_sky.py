@@ -5,7 +5,7 @@ Each night = a folder of FITS files named the way capture software names them, p
 star list of the reference frame, planted defects).
 
   python -I gen/gen_sky.py --night s1 --out samples/sky --truth truth [--seed 11]
-  python -I gen/gen_sky.py --night s6 --out /path/in/project/sky/s6 --truth truth   # 120 x 6.4 MP, ~1.55 GB, session time only
+  python -I gen/gen_sky.py --night s6 --out samples/sky/2026-11-20_IC1805_newcam --truth truth   # 120 x 1024x680, ~168 MB
 
 Needs numpy (assetvenv or any Python with numpy). FITS is written by hand (2880-byte blocks, big-endian).
 """
@@ -89,7 +89,7 @@ def write_fits(path, data, header, bitpix=16, extra_cards=()):
 # ---------------------------------------------------------------- sky model
 
 class Field:
-    def __init__(self, rng, w, h, nstars, margin=80, galaxy=True):
+    def __init__(self, rng, w, h, nstars, margin=80, galaxy=True, galaxy_r=30.0):
         self.rng = rng
         # sky coordinates in a frame larger than the sensor so drift/rotation stays covered
         self.cx, self.cy = w / 2, h / 2
@@ -102,6 +102,7 @@ class Field:
         self.flux[:6] = rng.uniform(1.2e6, 3e6, 6)  # a few bright stars with flat (saturated) tops
         self.color = rng.uniform(0.6, 1.5, nstars)  # B-V like: >1 redder
         self.galaxy = galaxy
+        self.galaxy_r = galaxy_r  # 2026-12-11 size cap: 30 px on the 512x384 frames (was 60 on 1024x768)
 
     def add_double(self, x, y, sep=4.0, flux=40000):
         self.x = np.append(self.x, [x, x + sep])
@@ -152,7 +153,7 @@ class Field:
             u = (X2 - gx) * math.cos(0.6 + th) + (Y2 - gy) * math.sin(0.6 + th)
             v = -(X2 - gx) * math.sin(0.6 + th) + (Y2 - gy) * math.cos(0.6 + th)
             r = np.sqrt((u / 1.0) ** 2 + (v / 0.32) ** 2)
-            img += 2600 * galaxy_scale * flux_scale * np.exp(-(r / 60.0) ** 0.6 * 3.0)
+            img += 2600 * galaxy_scale * flux_scale * np.exp(-(r / self.galaxy_r) ** 0.6 * 3.0)
         return np.minimum(img, saturate)
 
     def truth_stars(self, transform, w, h):
@@ -226,7 +227,9 @@ def ts(base_min, i, step_s):
 
 # ---------------------------------------------------------------- nights
 
-W1, H1 = 1024, 768
+# 2026-12-11 size cap: frames halved from 1024x768 to 512x384 (frame counts and every trap unchanged); star counts
+# unchanged per night (so about the same number of stars in each frame), planted positions scaled. Whole set ~0.33 GB instead of 2.2 GB.
+W1, H1 = 512, 384
 
 
 def night_s1(out, truth, rng):
@@ -260,7 +263,7 @@ def night_s1(out, truth, rng):
 
 def night_s2(out, truth, rng, n_cal=10, n_light=15):
     f = Field(rng, W1, H1, 400)
-    vig = vignette(W1, H1) * dust_donut(W1, H1, 700, 260) * dust_donut(W1, H1, 220, 600, 30, 15, 0.08)
+    vig = vignette(W1, H1) * dust_donut(W1, H1, 350, 130, 19, 10) * dust_donut(W1, H1, 110, 300, 15, 8, 0.08)
     hy, hx, ha = hot_pixel_map(rng, W1, H1, 250)
     bias_level = 500.0
 
@@ -274,7 +277,7 @@ def night_s2(out, truth, rng, n_cal=10, n_light=15):
     for i in range(n_cal):
         img = noisy(rng, bias_level + dark_current(300))
         if i == 3:
-            img[400:403, 512:530] += 9000  # cosmic ray streak
+            img[200:203, 256:274] += 9000  # cosmic ray streak
         write_fits(f"{out}/Darks_300s/" + fname(ts(320, i, 305), "DARK", 300, -10, i + 1), img,
                    common_hdr("DARK", 300, -10.0, ts(320, i, 305)))
     for i in range(n_cal):
@@ -295,7 +298,7 @@ def night_s2(out, truth, rng, n_cal=10, n_light=15):
         write_fits(f"{out}/Lights/{name}", img, common_hdr("LIGHT", 180, -5.0, date))
         tr.append({"file": name, "dx": round(t[0], 4), "dy": round(t[1], 4)})
     json.dump({"frames": tr, "bias_level": bias_level, "dark_scale_lights_over_darks": 0.6,
-               "hot_pixels": len(hy), "donuts": [[700, 260, 38], [220, 600, 30]], "vignette_strength": 0.35,
+               "hot_pixels": len(hy), "donuts": [[350, 130, 19], [110, 300, 15]], "vignette_strength": 0.35,
                "temp_mismatch": {"darks": -10, "lights": -5}, "cosmic_ray_dark": 4,
                "wrong_binning_flat": "Flats/bin2_*.fits"}, open(f"{truth}/s2.json", "w"), indent=1)
     if ENRICH:
@@ -312,7 +315,7 @@ def night_s3(out, truth, rng, n=40):
         img = f.render(W1, H1, t, 3.2, sky)
         if i in trails:
             Y, X = np.mgrid[0:H1, 0:W1]
-            a, b = (0.35, 40 + 25 * (i - 5)) if trails[i] == "plane" else (-0.8, 700)
+            a, b = (0.35, 40 + 25 * (i - 5)) if trails[i] == "plane" else (-0.8, 350)
             d = np.abs(Y - (a * X + b)) / math.sqrt(1 + a * a)
             img += (1500 if trails[i] == "plane" else 900) * np.exp(-0.5 * (d / 1.2) ** 2)
         img = noisy(rng, img)
@@ -380,12 +383,14 @@ def night_s5(out, truth, rng, n=50):
         enrich_s5(truth, f, tr)
 
 
-def night_s6(out, truth, rng, n=120, w=3096, h=2080):
-    f = Field(rng, w, h, 2500, galaxy=False)
+def night_s6(out, truth, rng, n=120, w=1024, h=680):
+    # 2026-12-11 size cap: 120 x 1024x680 (~168 MB; was 3096x2080, 1.55 GB); the f32 stack (~334 MB) still exceeds
+    # the 128 MB RSS cap, so X2 (in-memory vs streaming) stays real
+    f = Field(rng, w, h, 400, galaxy=False)
     tr = []
     for i in range(n):
         t = (rng.uniform(-12, 12), rng.uniform(-12, 12), 0.0, False)
-        img = noisy(rng, f.render(w, h, t, 3.0, 700) + 200 * np.exp(-(((np.mgrid[0:h, 0:w][1] - w / 2) / 900.0) ** 2)))
+        img = noisy(rng, f.render(w, h, t, 3.0, 700) + 200 * np.exp(-(((np.mgrid[0:h, 0:w][1] - w / 2) / 300.0) ** 2)))
         name = fname(ts(0, i, 125), "LIGHT", 120, -10, i + 1)
         write_fits(f"{out}/{name}", img, common_hdr("LIGHT", 120, -10.0, ts(0, i, 125), obj="IC 1805"))
         tr.append({"file": name, "dx": round(t[0], 4), "dy": round(t[1], 4)})
@@ -471,7 +476,7 @@ def night_s8(out, truth, rng, n=24):
 # new sample folders). `--no-enrich` reproduces the pre-enrichment output byte for byte.
 
 ENRICH = True
-S8_BAD_COLUMN, S8_BAD_COLUMN_OFFSET = 611, 300.0
+S8_BAD_COLUMN, S8_BAD_COLUMN_OFFSET = 305, 300.0
 S7_NOBAYER_SEED = 7107  # new stream for the s7 stretch set without BAYERPAT
 NIGHT_LIGHT_COUNTS = {"2026-10-03_M31": 30, "2026-10-11_M31_calibrated": 15, "2026-10-17_M31_planes": 40,
                       "2026-10-24_M31_windy": 60, "2026-11-02_NGC7000_flip": 80, "2026-11-20_IC1805_newcam": 120,
@@ -576,7 +581,7 @@ def enrich_s3(truth, f, tr, trails):
     out = []
     for i, kind in sorted(trails.items()):
         fr = tr[i]
-        a, b = (0.35, 40 + 25 * (i - 5)) if kind == "plane" else (-0.8, 700)
+        a, b = (0.35, 40 + 25 * (i - 5)) if kind == "plane" else (-0.8, 350)
         amp = 1500 if kind == "plane" else 900
         sig_bg = math.sqrt(fr["sky"] + 36.0)  # Poisson(sky) + read 6 ADU
         dmax = 1.2 * math.sqrt(2 * math.log(amp / (3 * sig_bg)))
@@ -595,10 +600,10 @@ def enrich_s3(truth, f, tr, trails):
                     "trail_pixels_3sigma_frame1_grid": int(((dr <= dmax) & cov).sum())})
     ref = f.render(W1, H1, (0, 0, 0, False), 3.2, 0)
     patches = []
-    for y0 in range(16, H1 - 80, 32):
-        for x0 in range(16, W1 - 80, 32):
-            if ref[max(0, y0 - 12):y0 + 76, max(0, x0 - 12):x0 + 76].max() < 0.5:
-                patches.append([x0, y0, 64, 64])
+    for y0 in range(16, H1 - 48, 16):  # 2026-12-11 size cap: 32 px patches on the 512x384 frames (was 64 on 1024x768)
+        for x0 in range(16, W1 - 48, 16):
+            if ref[max(0, y0 - 12):y0 + 44, max(0, x0 - 12):x0 + 44].max() < 0.5:
+                patches.append([x0, y0, 32, 32])
     _dump({"trails": out, "trail_pixel_definition": "trail adds >= 3 x background sigma (Poisson sky + 6 ADU read)",
            "star_free_patches_xywh_sky": patches[:10],
            "patch_note": "sky coords (zero transform); add a frame's dx,dy for its own pixels; 12 px margin covers |d|<=8",
@@ -666,8 +671,8 @@ def enrich_s5(truth, f, tr):
             X = -X
         xs = math.cos(th) * X - math.sin(th) * Y + f.cx + dx
         ys = math.sin(th) * X + math.cos(th) * Y + f.cy + dy
-        inside &= (xs >= 20) & (xs < W1 - 20) & (ys >= 20) & (ys < H1 - 20)
-    cand = [i for i in range(len(f.x)) if inside[i] and 800 <= f.flux[i] <= 3e5 and _isolated(f, i, 15, 0.01)]
+        inside &= (xs >= 10) & (xs < W1 - 10) & (ys >= 10) & (ys < H1 - 10)  # 2026-12-11: 10/8 px (were 20/15 on 1024x768)
+    cand = [i for i in range(len(f.x)) if inside[i] and 800 <= f.flux[i] <= 3e5 and _isolated(f, i, 8, 0.01)]
     cand.sort(key=lambda i: -f.flux[i])
     stars = [{"x": round(float(f.x[i]), 4), "y": round(float(f.y[i]), 4), "flux": round(float(f.flux[i]), 1)}
              for i in cand[:20]]
@@ -679,7 +684,7 @@ def enrich_s5(truth, f, tr):
         "canvas_union": {"jonas_flip": union(jonas), "petra_altaz_without_mirrored": union([fr for fr in petra if not fr["mirror"]]),
                          "note": "sky coords = zero transform; size is translation-invariant (±1 px rounding)"},
         "flux_stars_sky": stars,
-        "flux_stars_note": "up to 20 brightest isolated (no star >1 % within 15 px), unsaturated (flux 800-3e5) stars that are >= 20 px "
+        "flux_stars_note": "up to 20 brightest isolated (no star >1 % within 8 px), unsaturated (flux 800-3e5) stars that are >= 10 px "
                              "inside all 80 frames",
     }, f"{truth}/s5_enrich.json")
 
@@ -694,8 +699,8 @@ def enrich_s7(out, truth, f, tr):
             s = {"x": round(float(f.x[i]), 4), "y": round(float(f.y[i]), 4), "flux": round(float(f.flux[i]), 1),
                  "r_over_g": round(c, 4), "b_over_g": round(1 / c, 4)}
             stars.append(s)
-            if (2e3 <= f.flux[i] <= 3e5 and 20 <= f.x[i] < W1 - 20 and 20 <= f.y[i] < H1 - 20
-                    and _isolated(f, i, 15, 0.02)):
+            if (2e3 <= f.flux[i] <= 3e5 and 10 <= f.x[i] < W1 - 10 and 10 <= f.y[i] < H1 - 10
+                    and _isolated(f, i, 8, 0.02)):
                 cref.append(s)
                 if abs(c - 1) <= 0.05:
                     white.append(s)
@@ -715,13 +720,13 @@ def enrich_s7(out, truth, f, tr):
            "colour_check": "bright isolated unsaturated stars (flux 2e3-3e5): after balancing, median over these stars "
                            "of measured(R/G) / true(R/G) and measured(B/G) / true(B/G) = 1.00 +- 0.03; the field has "
                            "only the listed near-white star(s) bright enough for a direct 1.00 test",
-           "white_def": "|R/G-1| <= 0.05, flux 2e3-3e5, isolated 15 px, >= 20 px from edges; expect R/G, B/G = listed "
+           "white_def": "|R/G-1| <= 0.05, flux 2e3-3e5, isolated 8 px, >= 10 px from edges; expect R/G, B/G = listed "
                         "values (all within 1.00 +- 0.05) after correct balancing",
            "s7_json_colour_bug": "truth/s7.json r_over_g/b_over_g are misaligned with positions; use this file",
            "coords": "top-down sky coordinates, zero transform (as s7.json)",
            "nobayer_set": {"frames": nb, "true_pattern": "GRBG", "header": "no BAYERPAT, no ROWORDER, no flats",
                            "seed": S7_NOBAYER_SEED},
-           "superpixel": "half-res output 512x384; per-channel flux of a star = its full-res flux within 0.5 %"},
+           "superpixel": f"half-res output {W1 // 2}x{H1 // 2}; per-channel flux of a star = its full-res flux within 0.5 %"},
           f"{truth}/s7_enrich.json")
 
 
