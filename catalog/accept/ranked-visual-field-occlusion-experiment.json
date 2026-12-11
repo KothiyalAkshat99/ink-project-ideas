@@ -2,150 +2,94 @@
   "version": 1,
   "id": "ranked-visual-field-occlusion-experiment",
   "collection": "shortlist",
-  "title": "Visual field occlusion experiment",
+  "title": "fieldmask: check device screens against simulated visual-field loss",
   "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
-  "about": "My role is interface accessibility researcher. I need to rehearse display layouts under configurable visibility limits, identify missed essential information, and review the revised version.",
-  "persona": "Interface accessibility researcher who can test new behavior with saved examples and report what actually happened.",
+  "about": "I write the Qt Widgets treatment UI for a home dialysis machine. Usability engineering wants evidence that patients with retinopathy or glaucoma can still see the alarms and the stop button, so I am writing a C++/Qt tool that loads our .ui screens offscreen, applies visual-field-loss masks in degrees at real viewing distances and reports which essential controls and tasks are lost.",
+  "persona": "HMI software engineer at a maker of home dialysis machines who writes C++/Qt daily and wants visual-field-loss evidence for the usability file in CI",
   "stack": {
-    "language": "Python",
-    "marker": "pyproject.toml",
-    "build": "python3 -m compileall -q src",
-    "test": "python3 -m unittest discover -s tests",
-    "starter": "a Python entry point and unittest smoke check. Use seeded input files and deterministic view snapshots in headless sessions. Stage a locally available desktop toolkit before GUI work."
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build",
+    "test": "QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure",
+    "starter": "A CMake project fieldmask (C++17, Qt 6 Widgets + UiTools) with a main.cpp CLI, a QtTest smoke test registered with ctest.",
+    "dependencies": {
+      "1": [
+        "Qt6 Widgets",
+        "Qt6 UiTools",
+        "Qt6 Test"
+      ]
+    }
   },
   "milestones": [
     {
-      "theme": "Load an authored sample layout",
+      "theme": "Load a screen",
+      "kind": "add",
+      "intent": "Load a treatment-screen .ui offscreen at 1024x600 and list every widget with name, type and pixel rectangle.",
+      "fixtures": "hmi/ui/treatment.ui; hmi/essential.json; hmi/notes/method.md",
+      "check": "btnStop at 868,500 140x84 and lcdTmp at 200,240 with parent offsets added; stable; bad .ui files do not crash."
+    },
+    {
+      "theme": "One mask",
+      "kind": "add",
+      "intent": "Central scotoma of 5 degrees at 50 cm on the 10.1-inch panel; which essential widgets are hidden, partly or fully.",
+      "fixtures": "hmi/masks.json",
+      "check": "Time left, venous pressure and mute partly hidden; stop and alarm banner clear."
+    },
+    {
+      "theme": "Two masks compared",
+      "kind": "add",
+      "intent": "Right hemianopia vs a 10 degree tunnel on the same screen; list differing widgets with the mask hiding each.",
+      "fixtures": "hmi/masks.json",
+      "check": "Pause and bolus only to the tunnel; clock and blood flow only to the hemianopia; arterial readout to neither."
+    },
+    {
+      "theme": "Move a control",
+      "kind": "add",
+      "intent": "The alarm banner moved top-left in a variant .ui; does it come back into view; diff the two.",
+      "fixtures": "hmi/ui/treatment_banner_left.ui",
+      "check": "Back in view for right hemianopia; still partly cut by the 10 degree tunnel."
+    },
+    {
+      "theme": "Tasks",
+      "kind": "add",
+      "intent": "Tasks defined in JSON; which are still possible by sight.",
+      "fixtures": "hmi/tasks.json; hmi/ui/confirm.ui; hmi/ui/alarms.ui; hmi/ui/settings.ui",
+      "check": "Right hemianopia allows pause and mute (exact half visible) but not stop or reading the time; the tunnel blocks pause and dimming."
+    },
+    {
+      "theme": "Evidence pictures and preview",
+      "kind": "add",
+      "intent": "Annotated PNGs for the usability file and a preview window to flip through screens.",
+      "fixtures": "hmi/notes/usability_request.txt",
+      "check": "The PNG is 1024x600."
+    },
+    {
+      "theme": "Viewing conditions",
       "kind": "support",
-      "intent": "Load an authored sample layout. Exercise the workflow with this concrete starting case: Buttons and labels at known coordinates.",
-      "fixtures": "Buttons and labels at known coordinates.",
-      "check": "Rendered regions match reference geometry."
+      "intent": "Bedside, wall-mounted and the 125% build on the 12.1-inch panel; every result records the conditions.",
+      "fixtures": "hmi/conditions.csv",
+      "check": "At 80 cm mute and time left are hidden and 800 mm is recorded; the large build clears venous and mute; its PNG is 1280x800."
     },
     {
-      "theme": "Apply a synthetic visibility mask",
+      "theme": "Knob navigation",
       "kind": "add",
-      "intent": "Apply a synthetic visibility mask. Exercise the workflow with this concrete starting case: Circular field near one region.",
-      "fixtures": "Circular field near one region.",
-      "check": "Known visible labels are reported.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Load an authored sample layout.",
-          "check": "Earlier sample: Buttons and labels at known coordinates. Expected: Rendered regions match reference geometry."
-        }
-      ]
+      "intent": "Report sight and rotary-knob focus access separately.",
+      "fixtures": "hmi/ui/treatment.ui",
+      "check": "Under a 10 degree scotoma mute is lost to sight but on the knob; bolus is on neither; ctest green."
     },
     {
-      "theme": "Compare two mask settings",
-      "kind": "add",
-      "intent": "Compare two mask settings. Exercise the workflow with this concrete starting case: Same layout under different restrictions.",
-      "fixtures": "Same layout under different restrictions.",
-      "check": "Differences trace to geometry.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Apply a synthetic visibility mask.",
-          "check": "Earlier sample: Circular field near one region. Expected: Known visible labels are reported."
-        }
-      ]
+      "theme": "Regression set",
+      "kind": "optimise",
+      "intent": "All 65 screens x 8 masks x 3 conditions in CI under a minute with stable results.",
+      "fixtures": "hmi/ui/regression/scr_01.ui; hmi/ui/regression/scr_60.ui",
+      "check": "Under 60 s; identical twice; two regression screens' statuses."
     },
     {
-      "theme": "Test a moved control",
-      "kind": "add",
-      "intent": "Test a moved control. Exercise the workflow with this concrete starting case: Control relocated into visible area.",
-      "fixtures": "Control relocated into visible area.",
-      "check": "Visibility status improves as expected.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Compare two mask settings.",
-          "check": "Earlier sample: Same layout under different restrictions. Expected: Differences trace to geometry."
-        }
-      ]
-    },
-    {
-      "theme": "Measure access by task",
-      "kind": "add",
-      "intent": "Measure access by task. Exercise the workflow with this concrete starting case: Three required actions with one hidden.",
-      "fixtures": "Three required actions with one hidden.",
-      "check": "Coverage reports reachable action count.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Test a moved control.",
-          "check": "Earlier sample: Control relocated into visible area. Expected: Visibility status improves as expected."
-        }
-      ]
-    },
-    {
-      "theme": "Record display conditions",
-      "kind": "add",
-      "intent": "Record display conditions. Exercise the workflow with this concrete starting case: Two viewport sizes and zoom settings.",
-      "fixtures": "Two viewport sizes and zoom settings.",
-      "check": "Measurements retain exact configuration.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Measure access by task.",
-          "check": "Earlier sample: Three required actions with one hidden. Expected: Coverage reports reachable action count."
-        }
-      ]
-    },
-    {
-      "theme": "Try layout alternatives",
-      "kind": "add",
-      "intent": "Try layout alternatives. Exercise the workflow with this concrete starting case: Two original adaptations under same mask.",
-      "fixtures": "Two original adaptations under same mask.",
-      "check": "Previews compare consistently.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Record display conditions.",
-          "check": "Earlier sample: Two viewport sizes and zoom settings. Expected: Measurements retain exact configuration."
-        }
-      ]
-    },
-    {
-      "theme": "Distinguish visual and keyboard access",
-      "kind": "add",
-      "intent": "Distinguish visual and keyboard access. Exercise the workflow with this concrete starting case: A control offscreen but focusable.",
-      "fixtures": "A control offscreen but focusable.",
-      "check": "Both access modes are reported.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Try layout alternatives.",
-          "check": "Earlier sample: Two original adaptations under same mask. Expected: Previews compare consistently."
-        }
-      ]
-    },
-    {
-      "theme": "Run a repeatable fixture study",
-      "kind": "add",
-      "intent": "Run a repeatable fixture study. Exercise the workflow with this concrete starting case: Seeded layouts with known hidden targets.",
-      "fixtures": "Seeded layouts with known hidden targets.",
-      "check": "Reported cases match reference.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Distinguish visual and keyboard access.",
-          "check": "Earlier sample: A control offscreen but focusable. Expected: Both access modes are reported."
-        }
-      ]
-    },
-    {
-      "theme": "Export the evidence",
-      "kind": "add",
-      "intent": "Export the evidence. Exercise the workflow with this concrete starting case: Reviewed layout and simulation assumptions.",
-      "fixtures": "Reviewed layout and simulation assumptions.",
-      "check": "Another run reproduces visible targets.",
-      "followups": [
-        {
-          "when": "After the new behavior passes on its own",
-          "intent": "Recheck the earlier workflow before advancing: Run a repeatable fixture study.",
-          "check": "Earlier sample: Seeded layouts with known hidden targets. Expected: Reported cases match reference."
-        }
-      ]
+      "theme": "Usability file hand-off",
+      "kind": "remove",
+      "intent": "Evidence pack (CSV, PNGs, assumptions) another engineer can reproduce; guide; remove the pixel-only mask mode.",
+      "fixtures": "hmi/notes/method.md",
+      "check": "The pack covers every mask and condition with assumptions; the pixel mode exits non-zero."
     }
   ]
 }
