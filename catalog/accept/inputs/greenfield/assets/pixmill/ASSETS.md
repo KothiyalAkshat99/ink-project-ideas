@@ -139,3 +139,7 @@ references use Pillow BICUBIC (±1 needs the same interpolator — compare size 
   byte-identical, Pillow 12.1.1, numpy 2.3.5, about 5 minutes).
 - s8's former tile preview server is gone from the idea; no asset changes were needed (the same 6 tile masters and
   `truth/s8_dzi.csv` / `s8_api.json` serve the catalogue-folder checks).
+- s7 bulk tree digest (6,000 files in `lote_NNN/`, 812,422,785 bytes, `--corrupt 12`):
+  `3b4545a97f0e1d6aa148c53bce238f4c9270d4dc826b300e61bd69feb43fb2b2` = sha256 over the ordinal-sorted lines
+  `<path relative to bulk/>\0<sha256 of the file>\n`. Two independent generations (2026-12-11) gave the same digest,
+  the same newspaper sha256 and byte-identical `_expected*.csv`.

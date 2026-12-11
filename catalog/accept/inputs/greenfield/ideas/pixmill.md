@@ -636,7 +636,7 @@ quarter-turn detection for 4 cards scanned sideways [rotation 90/270 equals trut
 | 7 | C? (fallback M) | it claims "angle accurate to 0.1°" → measure | claim check |
 | 8 | wrap | README note on auto-crop | — |
 
-### S10 — Recipe on the society laptop (support / outside)
+### S10 — YAML recipe on the society laptop (support / outside)
 **Turn-1 intent:** Sr. Abílio (77, patient) will run pixmill on the Windows society laptop (.NET 8 runtime installed
 by the parish IT person for the accounts program). Wants one recipe file describing the copies so he runs a single
 command, and a README he can follow. The old recipe and two he started are in `masters/s10/`. YamlDotNet has been
