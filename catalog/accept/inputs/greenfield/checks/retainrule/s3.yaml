@@ -1,0 +1,62 @@
+# retainrule s3 -- Monthly proposals, approvals and direct delete (add). Truth: truth/s3_*.csv/txt, computed from the
+# schedule in force on the month's last day (revision 3) and Ilse's mapping files.
+session: 3
+rules:
+  R_open_batch_once: 'Turn 2-4: a record already in an earlier batch that is not yet disposed of is not proposed again next month.'
+  R_signed_entries: 'Turn 2-5: each approval entry records who, which role, when, and a SHA-256 digest of the batch contents it approved.'
+  R_order_enforced: 'Turn 3-5: approvals only in the order business owner, records lead, legal; nothing is disposed of before all three.'
+specs:
+- id: s3.january_proposal
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_january.scr}
+  expected: {compare: csv-equal, truth: truth/s3_proposal_2026-01.csv, header: skip}
+  how_they_know: she checks a page of January's proposal against the schedule and finds records that are not due yet, or due ones missing
+- id: s3.permanent_and_open_never_proposed
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_january.scr}
+  expected: {compare: not-contains, value: ['Finance/Accounts/', 'Finance/Payments/FY2025-26/', 'FIN-01']}
+  how_they_know: the annual accounts (permanent) and this year's open payment folders are on the disposal list
+- id: s3.financial_year_trigger
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_january.scr}
+  expected: {compare: regex, value: '(?m)^fileshare,finance/payments/FY2013-14/PV-1388,FIN-03,3,end-of-financial-year,2014-03-31,2020-03-31,destroy\s*$'}
+  how_they_know: the 2013-14 vouchers should have been due from 31 March 2020 (year end plus six years), the proposal shows another date
+- id: s3.leap_day
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_january.scr}
+  expected: {compare: regex, value: '(?m)^fileshare,Corporate/FOI/FOI-2020-099,ADM-04,3,closed,2020-02-29,2023-02-28,destroy\s*$'}
+  notes: LANGUAGE.md says 29 February plus whole years lands on 28 February
+  how_they_know: the FOI case closed on 29 February 2020 shows a due date of 1 March 2023, not the 28 February her language note says
+- id: s3.testcopy_proposal
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_full_chain.scr}
+  expected: {compare: csv-equal, truth: truth/s3_testcopy_proposal.csv, header: skip}
+  how_they_know: the pilot batch on the test copy lists the wrong Finance folders
+- id: s3.second_month_only_new
+  rule_id: R_open_batch_once
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-02'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_two_months.scr}
+  expected: {compare: csv-equal, truth: truth/s3_proposal_2026-02_after_jan.csv, header: skip}
+  how_they_know: February's proposal repeats nine hundred records that are still waiting in January's batch
+- id: s3.approval_entries_signed
+  rule_id: R_signed_entries
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'approvals:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_full_chain.scr}
+  expected:
+  - {compare: regex, value: '(?s)business-owner.*records-lead.*legal'}
+  - {compare: contains, value: ['Director of Finance', 'Ilse Vandermeer', 'Head of Legal Services']}
+  - {compare: regex, value: '(?i)\b[0-9a-f]{64}\b'}
+  how_they_know: the approval record does not say what exactly each person approved, so nobody can show the batch was not changed afterwards
+- id: s3.direct_delete_after_full_chain
+  severity: unmissable
+  action: {name: dispose_on_share, args: {project: '{in:proj}', script: '{in:scr}', show: share}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_full_chain.scr}
+  expected: {compare: set-equal, truth: truth/s3_testcopy_remaining.txt}
+  how_they_know: after the approved pilot batch the test copy still has the 2012-13 vouchers, or lost folders that were not in the batch
+- id: s3.no_disposal_out_of_order
+  rule_id: R_order_enforced
+  action: {name: dispose_on_share, args: {project: '{in:proj}', script: '{in:scr}', show: share}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s3_out_of_order.scr}
+  expected: {compare: set-equal, truth: truth/s3_testcopy_all.txt}
+  how_they_know: legal approved before the records lead and the folders were deleted anyway
