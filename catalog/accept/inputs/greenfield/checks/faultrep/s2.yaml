@@ -1,0 +1,127 @@
+# faultrep s2 -- Phasors, fault type, plots (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 2
+rules:
+  R_no_fault: 'Turn 2-4: a recording without a current step (manual or test trigger) is summarised as no fault (fault_type none), not forced into a type.'
+  R_ct_saturation: 'Turn 3-5: a fault whose CT saturates (flat-topped current) is still classified by type; its current is the one-cycle fundamental of the stated window.'
+specs:
+- id: s2.fault_types_april
+  severity: unmissable
+  action:
+    name: summarise
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-04
+  expected:
+    compare: csv-equal
+    truth: truth/s2_summary.csv
+    columns:
+    - relay
+    - trigger_time
+    - fault_type
+  how_they_know: 'he knows the April faults from the outage log: Elmwood F03 phase A to earth, Harlow Road F02 two-phase to earth; the summary calls them something else'
+- id: s2.fault_currents
+  action:
+    name: summarise
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-04
+  expected:
+    compare: csv-equal
+    truth: truth/s2_summary.csv
+    columns:
+    - relay
+    - trigger_time
+    - fault_current_a
+    tol: 100
+  how_they_know: the fault current he reads off the relay's event report differs by more than a few percent from the summary
+  notes: tol 100 A (about 3% of the smaller faults); the window is fixed by the rule (one cycle starting one cycle after inception)
+- id: s2.inception
+  action:
+    name: summarise
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-04
+  expected:
+    compare: csv-equal
+    truth: truth/s2_summary.csv
+    columns:
+    - relay
+    - trigger_time
+    - inception_ms
+    tol: 2.0
+  how_they_know: the inception he sees on the waveform is a millisecond after the trigger; the summary puts it tens of milliseconds away
+- id: s2.march_types
+  action:
+    name: summarise
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-03
+  expected:
+    compare: csv-equal
+    truth: truth/s1_summary.csv
+    columns:
+    - relay
+    - trigger_time
+    - fault_type
+  how_they_know: the ASCII recordings from March get different fault types from what the SCADA alarms said
+- id: s2.manual_trigger
+  rule_id: R_no_fault
+  action:
+    name: summarise
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-04
+  expected:
+    compare: regex
+    value: (?mi)^EWD-F02,2026-04-21 09:15:00\.000,(none|no[ _-]?fault)?,
+  how_they_know: the 21 April Elmwood F02 recording is the monthly test trigger; the summary reports it as a fault
+- id: s2.saturated_ct_typed
+  rule_id: R_ct_saturation
+  action:
+    name: summarise
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-04
+  expected:
+    compare: regex
+    value: (?m)^HRD-F06,2026-04-16 12:02:09\.444,AB,
+  how_they_know: the 7.4 kA AB fault on Harlow Road F06 saturated the CT; the summary calls it a three-phase fault or drops it
+- id: s2.plot_per_recording
+  action:
+    name: register_files
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      ask_for_plots: true
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-04
+  expected:
+    compare: regex
+    value: (?is)(\.svg\b[\s\S]*){8}
+  how_they_know: he opens the register folder and there is no plot for some of the eight April recordings

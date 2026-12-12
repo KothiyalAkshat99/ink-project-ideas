@@ -1,0 +1,126 @@
+# faultrep s1 -- COMTRADE in, register out (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 1
+rules:
+  R_missing_dat: 'Turn 2-4: a CFG whose DAT never arrived is skipped and named in the ingest report (not a crash, not a half record).'
+  R_resent: 'Turn 2-4: a recording delivered twice (the ''resent'' copies) is held once.'
+  R_bad_file: 'Turn 4-6: a truncated or malformed CFG/DAT pair is refused with a message naming the file; the rest of the drop still ingests.'
+specs:
+- id: s1.register_list
+  severity: unmissable
+  action:
+    name: register_list
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-03
+  expected:
+    compare: csv-equal
+    truth: truth/s1_register.csv
+    columns:
+    - station
+    - relay
+    - trigger_time
+  how_they_know: he lists March and checks it against the eight files the relays pushed; a relay, station or trigger time is wrong or missing
+- id: s1.resent_held_once
+  rule_id: R_resent
+  action:
+    name: register_list
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-03
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*2026-03-03 07:42:18\.406[\s\S]*2026-03-03 07:42:18\.406)
+  how_they_know: the Elmwood F02 recording appears twice in the register because the SCADA transfer re-sent it
+  notes: the resent/ folder repeats the first two recordings byte for byte
+- id: s1.missing_dat_named
+  rule_id: R_missing_dat
+  action:
+    name: ingest
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-03
+  expected:
+    compare: regex
+    value: (?is)(260330|F07).{0,200}(dat|missing|skip)|(dat|missing|skip).{0,200}(260330|F07)
+  how_they_know: the 30 March Elmwood F07 CFG has no DAT on the share; the ingest says nothing or crashes
+- id: s1.ascii_secondary_scaled
+  severity: unmissable
+  action:
+    name: channel_peak
+    args:
+      recording: '{in:rec}'
+      channel: IA
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    rec: samples/drop/2026-03/260303,074218406,+10,EWD,F02_SEL751,DNO.cfg
+  expected:
+    compare: numeric
+    truth: truth/checks.json
+    key: s1.peaks.EWD-F02.IA
+    rel_tol: 0.005
+    match: any
+  how_they_know: the SEL-751 writes secondary amps (PS flag S, CT 600/1); the peak he reads is 600 times too small or the scale factor is ignored
+- id: s1.binary_scaled
+  action:
+    name: channel_peak
+    args:
+      recording: '{in:rec}'
+      channel: IA
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    rec: samples/drop/2026-03/260312,021544018,+10,HRD,F05_SEL751,DNO.cfg
+  expected:
+    compare: numeric
+    truth: truth/checks.json
+    key: s1.peaks.HRD-F05.IA
+    rel_tol: 0.005
+    match: any
+  how_they_know: the Harlow Road F05 three-phase fault peaks above 12 kA in the relay's own viewer; the binary DAT reads as garbage or a different number
+- id: s1.voltage_scaled
+  action:
+    name: channel_peak
+    args:
+      recording: '{in:rec}'
+      channel: VA
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    rec: samples/drop/2026-03/260309,112007930,+10,HRD,F01_SEL751,DNO.cfg
+  expected:
+    compare: numeric
+    truth: truth/checks.json
+    key: s1.peaks.HRD-F01.VA
+    rel_tol: 0.005
+    match: any
+  how_they_know: an 11 kV phase voltage peaks near 9 kV primary; the tool shows 90 V or 900 kV
+- id: s1.truncated_pair
+  rule_id: R_bad_file
+  action:
+    name: ingest
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: check_inputs/drop_bad
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)260331|F02_SEL751|truncat|invalid|malformed|incomplete|short|corrupt
+  how_they_know: a half-transferred file from a failed SCADA push crashes the ingest instead of being refused by name
+  hunt_only: true

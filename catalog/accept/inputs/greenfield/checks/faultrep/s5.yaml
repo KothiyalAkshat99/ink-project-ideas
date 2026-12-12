@@ -1,0 +1,95 @@
+# faultrep s5 -- Fault events and operation review (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 5
+rules:
+  R_signoff: 'Turn 2-4: signing off an event removes it from the open queue and records who signed and when; signed events stay in the history.'
+  R_margin: 'Turn 3-5: grading margin = upstream relay''s expected time at its own measured current minus the downstream relay''s measured operate time; below 0.30 s is flagged.'
+specs:
+- id: s5.verdicts
+  severity: unmissable
+  action:
+    name: review
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    d0: samples/drop/2026-06
+  expected:
+    compare: csv-equal
+    truth: truth/s5_review.csv
+    columns:
+    - relay
+    - trigger_time
+    - verdict
+  how_they_know: 'he went through June by hand: Elmwood F05 was slow, Quarry Hill F01 never tripped and the incomer cleared it, F01 at Elmwood tripped on load; the review says otherwise'
+- id: s5.times
+  action:
+    name: review
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    d0: samples/drop/2026-06
+  expected:
+    compare: csv-equal
+    truth: truth/s5_review.csv
+    columns:
+    - relay
+    - trigger_time
+    - measured_s
+    - expected_s
+    tol: 0.03
+  how_they_know: the operate time he measures on the waveform (inception to trip bit) differs from the review's
+- id: s5.margin_flag
+  rule_id: R_margin
+  action:
+    name: review
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    d0: samples/drop/2026-06
+  expected:
+    compare: csv-equal
+    truth: truth/s5_review.csv
+    columns:
+    - relay
+    - trigger_time
+    - margin_low
+  how_they_know: after the T1 regrade the Harlow Road incomer is only 0.19 s behind F06; the review does not flag it
+- id: s5.queue_after_signoff
+  rule_id: R_signoff
+  action:
+    name: review_queue
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      signoffs:
+      - relay: EWD-F03
+        trigger_time: '2026-06-02 08:14:20.200'
+        by: AR
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    d0: samples/drop/2026-06
+  expected:
+  - compare: not-contains
+    value: EWD-F03
+  - compare: contains
+    value:
+    - EWD-F05
+    - QHL-F01
+  how_they_know: he signed off the 2 June Elmwood F03 event and it is still in the open queue, or the other events vanished with it

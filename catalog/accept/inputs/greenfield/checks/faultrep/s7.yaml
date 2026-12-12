@@ -1,0 +1,99 @@
+# faultrep s7 -- Repeat faults and slow breakers (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 7
+rules:
+  R_breaker_baseline: 'Turn 2-4: a breaker''s baseline is the median clearing time (trip bit to 52a drop) of its first five operations in the register, recent = median of its last three; slow when recent
+    > 1.2 x baseline and at least 10 ms more; at least 8 operations needed.'
+specs:
+- id: s7.repeat_faults
+  severity: unmissable
+  action:
+    name: trends
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      report: repeat
+  inputs: &id001
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    d0: samples/archive
+  expected:
+    compare: csv-equal
+    truth: truth/s7_repeat_faults.csv
+    columns:
+    - feeder_relay
+    - faults
+  how_they_know: the field crews know Harlow Road F05 (possums, January) and Elmwood F02 (October); the report misses them or lists quiet feeders
+- id: s7.energisations_not_faults
+  action:
+    name: trends
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      report: repeat
+  inputs: *id001
+  expected:
+    compare: not-contains
+    value: EWD-F06
+  how_they_know: Elmwood F06 had two faults and three re-energisations in three weeks; it is listed as a repeat-fault feeder
+- id: s7.slow_breakers
+  rule_id: R_breaker_baseline
+  action:
+    name: trends
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      report: breakers
+  inputs: *id001
+  expected:
+  - compare: csv-equal
+    truth: truth/s7_slow_breakers.csv
+    columns:
+    - breaker
+  - compare: csv-equal
+    truth: truth/s7_slow_breakers.csv
+    columns:
+    - breaker
+    - baseline_ms
+    - recent_ms
+    tol: 1.5
+  how_they_know: HRD-CB-04 went from 50 to almost 70 ms; the list misses it or flags breakers that are fine
+- id: s7.normal_drift_not_slow
+  rule_id: R_breaker_baseline
+  action:
+    name: trends
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      report: breakers
+  inputs: *id001
+  expected:
+    compare: not-contains
+    value: EWD-CB-07
+  how_they_know: EWD-CB-07 moved from 52 to 54 ms, which is normal; the slow list cries wolf
+- id: s7.no_settings
+  action:
+    name: trends
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      report: nosettings
+  inputs: *id001
+  expected:
+  - compare: contains
+    value: HRD-F07
+  - compare: not-contains
+    value:
+    - EWD-F0
+    - QHL-F0
+    - SMH-F0
+  how_they_know: the new Harlow Road F07 relay has been running without a settings record; the report does not name it

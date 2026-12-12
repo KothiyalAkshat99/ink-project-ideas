@@ -1,0 +1,79 @@
+# faultrep s6 -- Energisations are not faults (reliability). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 6
+rules:
+  R_sotf: 'Turn 2-4: a breaker closing onto a fault (low second harmonic) stays a fault event with its verdict.'
+specs:
+- id: s6.energisations
+  severity: unmissable
+  action:
+    name: review
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    d0: samples/drop/2026-07
+  expected:
+    compare: csv-equal
+    truth: truth/s6_review.csv
+    columns:
+    - relay
+    - trigger_time
+    - verdict
+  how_they_know: the 6 July re-energisations show up as faults in the review again
+- id: s6.queue_clean
+  action:
+    name: review_queue
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    d0: samples/drop/2026-07
+  expected:
+  - compare: not-contains
+    value:
+    - EWD-F02
+    - EWD-F06
+    - HRD-F03
+    - QHL-F03
+  - compare: contains
+    value:
+    - HRD-F01
+    - EWD-F04
+  how_they_know: the queue still holds Monday's energisations, or the tree contact on Harlow Road F01 disappeared with them
+- id: s6.summary_word
+  action:
+    name: summarise
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-07
+  expected:
+    compare: regex
+    value: (?mi)^EWD-F06,2026-07-06 06:04:40\.500,[^,\n]*(energi[sz]|inrush)
+  how_they_know: the summary still calls the Elmwood F06 energisation an ABC fault
+- id: s6.sotf_is_fault
+  rule_id: R_sotf
+  action:
+    name: summarise
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+  inputs:
+    rel: samples/relays.csv
+    d0: samples/drop/2026-07
+  expected:
+    compare: regex
+    value: (?m)^HRD-F01,2026-07-06 06:31:15\.000,ABC,
+  how_they_know: HRD-F01 closed onto a tree; the summary files it as an energisation
