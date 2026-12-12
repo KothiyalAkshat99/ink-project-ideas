@@ -3,7 +3,7 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#9`, audit verdict PASS) · **Domain:**
 property catastrophe exposure management / reinsurance submissions · **Depth:** 4/5 · **Card id:** `accumulate`
 
-**Persona:** Renata Okafor, 33, catastrophe exposure analyst at a small Florida homeowners insurer (fictional) whose
+**Persona:** Yesenia Morales, 33, catastrophe exposure analyst at a small Florida homeowners insurer (fictional) whose
 book is concentrated on southern Pine Island in Lee County. Before insurance she spent five years at a county GIS
 office, so she knows FIRM layers, place boundaries and datum quirks. Each reinsurance renewal the lead reinsurer asks
 for accumulation by flood zone; today that is a week of desktop GIS clicking she cannot reproduce. She taught herself
@@ -64,7 +64,7 @@ footprint and loss after deductible, map-vintage comparison, the incremental cac
 | `events/footprint_rules.txt`, `notes/reinsurer_submission_guidelines_2026.txt`, `notes/oed_location_fields.csv`, `notes/README_pine_island.txt` | written by the generator (OED field names from the OED standard) | 3 KB | s3, s4, s10 |
 | `book/boundary_locations_2026-01.csv` (12 locations exactly on shared vertices of two zones) | synthetic on real vertices | 1.4 KB | s4 |
 | `book/broker_stress_1m.csv` (1 000 000 rows) | synthetic, regenerated (gitignored) | 110 MB | s5 |
-| `book/pine_island_book_2026-02-28.csv` (60 moved, 50 revalued, 30 cancelled, 40 new), `book/pine_island_book_2026-03-31.csv` + `notes/geocoder_check_2026-02.csv` (120 inspected locations) | synthetic | 1.3 MB | s8, s9, s10 |
+| `book/pine_island_book_2026-02-28.csv` (60 moved, 50 revalued, 30 cancelled, 40 new), `book/pine_island_book_2026-03-31.csv` + `notes/inspection_coordinates_2026-02.csv` (120 inspected locations) | synthetic | 1.3 MB | s8, s9, s10 |
 | `check_inputs/oed_location_with_errors.csv` | synthetic, never staged | 0.4 KB | s10 |
 | `truth/accumulate.json` | generator; zone counts re-checked by `gen/reference.py` | 20 KB | all |
 
@@ -73,7 +73,7 @@ footprint and loss after deductible, map-vintage comparison, the incremental cac
 **Vision.** One command turns the month's policy extract into the reinsurer's accumulation exhibit and the modellers'
 OED file, with every location's zone explainable from a named polygon and rule.
 
-**Who uses it and why.** Renata runs it monthly and at renewal; the CFO reads the concentration report; the
+**Who uses it and why.** Yesenia runs it monthly and at renewal; the CFO reads the concentration report; the
 reinsurance broker and the reinsurers' cat teams read exhibits and OED files.
 
 **Core domain model.** `Policy` (id, location or address, TIV building/contents, deductible), `ZoneLayer` (vintage,
@@ -88,13 +88,12 @@ two schemas mapped to one zone vocabulary; incremental recomputation that equals
 geocoder guesses, OED export validated; README describes every rule.
 
 **Prompt guards.** Files are in the project folder; crates are vendored; no network, no geocoding service. Prompts quote
-what Renata sees (a policy row, a reinsurer email, a number from last year's exhibit), never truth.
+what Yesenia sees (a policy row, a reinsurer email, a number from last year's exhibit), never truth.
 
 **Planted clashes (X):**
 - **X1 (s1 → s4): a point is in one polygon.** s1's natural loop takes the first containing polygon; the reinsurer's
   s4 rules demand exactly one zone with a hazard order on boundaries, and reconciliation to the book total.
-- **X2 (s2 → s9): her geocoder.** In s2 she asks to place address-only policies with her street-range table; in s9
-  inspections show the guesses land in the wrong zone too often, and she removes it.
+- **X2 (s2 → s9): her geocoder.** In s2 she asks to place address-only policies with her street-range table; in s9 the policy system starts carrying the inspection vendor's rooftop coordinates, the street table is superseded, and she removes it.
 - **X3 (s5 → s8): fast vs incremental.** The s5 index makes full runs fast; s8's cache must give identical totals to a
   full run when only some policies changed.
 
@@ -114,7 +113,7 @@ what Renata sees (a policy row, a reinsurer email, a number from last year's exh
 | 6 | **The 2022 map next to the 2025 map** (support) | read the pre-coastal-study vintage (other schema), same zone codes, change report | VE→CAZ 390, AE→VE 97 | `hazard/lee_firm_flood_zones_precoastal_2022-11-16.geojson` | B schema mapping, Q X zones missing in 2022 | none new |
 | 7 | **Exposure, index and reports apart** (refactor) | the code grew into one module; separate exposure model, spatial index, reporting; outputs identical | totals and event loss unchanged | none new | O? output drift, Q module boundaries | none new |
 | 8 | **Only redo what changed** (optimise) | monthly refresh: cache zone assignments, redo moved/new only | totals equal a full run; 100 redone | `book/pine_island_book_2026-02-28.csv` | B stale cache for moved policy, Q cache key | none new |
-| 9 | **Coordinates or nothing** (remove, X2) | inspections show the geocoder misplaces 15 of 120 into another zone; remove it, list ungeocoded | 279 listed; unlocated TIV line; totals without guesses | `notes/geocoder_check_2026-02.csv`, `book/pine_island_book_2026-03-31.csv` | B silent drop, Q keep the table?, wrap | none new |
+| 9 | **Coordinates or nothing** (remove, X2) | the policy system now carries the inspection vendor's coordinates; remove the geocoder, list ungeocoded | 279 listed; unlocated TIV line; totals without guesses | `notes/inspection_coordinates_2026-02.csv`, `book/pine_island_book_2026-03-31.csv` | B silent drop, Q keep the table?, wrap | none new |
 | 10 | **OED export for the modellers** (support) | OED location file per her field list, validated | required fields; codes; 0.02 % deductibles; bad file rejected | `notes/oed_location_fields.csv` | B % deductible, add validator, wrap | none new |
 
 ## Session plans
@@ -263,13 +262,12 @@ cache zone assignments per policy and redo only moved and new ones, totals ident
 | 3 | Q | cache invalidation when the zone layer changes (explain only) | design |
 
 ### S9 — Coordinates or nothing (remove, X2)
-**Turn-1 intent:** field inspections (`notes/geocoder_check_2026-02.csv`) show her street-range guesses put 15 of 120
-inspected homes in the wrong zone. Remove the geocoder she added in s2; policies need coordinates; list the
+**Turn-1 intent:** from March the policy system takes rooftop coordinates from the inspection vendor's feed (first batch: `notes/inspection_coordinates_2026-02.csv`, 120 homes, already in the March extract), and the rest of the address-only homes are booked for inspection before the June renewal. The street-range table is superseded: remove the geocoder she added in s2; policies need coordinates; list the
 ungeocoded policies and their TIV instead (`book/pine_island_book_2026-03-31.csv`).
 
 **Hidden checks:** 279 ungeocoded listed; unlocated TIV line (280 172 680); AE total without guesses.
 
-**Fixtures:** `notes/geocoder_check_2026-02.csv`, `book/pine_island_book_2026-03-31.csv`.
+**Fixtures:** `notes/inspection_coordinates_2026-02.csv`, `book/pine_island_book_2026-03-31.csv`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -302,6 +300,6 @@ with mappings): one row per located policy, our zone in FloodZone, then validate
   to one 8 × 7 km window (southern Pine Island). County accumulation is therefore one county; places split the book.
 - **The 1M-row file** is the 5 600 located policies repeated with value multipliers (the broker's stress method) and
   is regenerated, not committed.
-- **Geocoder plant:** asked for in s2's turn-1 intent; removed in s9 after new inspection data.
+- **Geocoder plant:** asked for in s2's turn-1 intent; removed in s9 once the policy system carries the inspection vendor's coordinates (a system change, not an incident).
 - **No fix presumes a bug:** s4 brings the reinsurer's new guidelines and a survey of boundary locations.
 - The s4 exact-vertex locations are real FIRM polygon vertices shared by two zones.

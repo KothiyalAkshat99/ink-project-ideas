@@ -440,7 +440,7 @@ cat team, received 12 January 2026)
                    "tiv_by_zone": s8["tiv_by_zone"], "book_tiv": s8["book_tiv"], "moved": len(moved), "new": 40, "cancelled": len(cancelled),
                    "tiv_changed": 50, "needing_zone_assignment": len(moved) + 40}
 
-    # ---- s9 inspections and the geocoder's accuracy
+    # ---- s9 the inspection vendor's coordinate feed (first batch) and how far the street-range guesses were off
     rng9 = random.Random(99)
     checked = rng9.sample(addr_only, 120)
     wrong = 0
@@ -459,7 +459,7 @@ cat team, received 12 January 2026)
         gx, gy = geocode(p["street_no"], p["street"])
         if assign({"lat": gy, "lon": gx, "policy": "x"})[0] != assign({"lat": y, "lon": x, "policy": "x"})[0]:
             wrong += 1
-    w("notes/geocoder_check_2026-02.csv", csvtext(rows9))
+    w("notes/inspection_coordinates_2026-02.csv", csvtext(rows9))
     mar = [dict(p) for p in feb]
     have = {p["policy"] for p in mar}
     for p in mar:

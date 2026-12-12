@@ -1,4 +1,4 @@
-# accumulate assets — Renata's Pine Island folder
+# accumulate assets — Yesenia's Pine Island folder
 
 Real flood zones, boundaries and a real hurricane track; a synthetic policy book placed inside them.
 `gen/build_all.py` (stdlib only, deterministic seeds) writes `samples/`, `check_inputs/` and `truth/accumulate.json`
@@ -34,7 +34,7 @@ and code values only; nothing copied verbatim).
 | `samples/book/boundary_locations_2026-01.csv` | 12 locations on vertices shared by two different zones | s4 | synthetic on real vertices | CC0 | 1 KB | build_all.py |
 | `samples/notes/reinsurer_submission_guidelines_2026.txt`, `oed_location_fields.csv`, `README_pine_island.txt` | s4 rules, s10 field list, folder notes | s1, s4, s10 | generator | CC0 | 2 KB | build_all.py |
 | `samples/book/broker_stress_1m.csv` | 1 000 000 rows (located policies repeated with value multipliers 1.0–1.6) | s5 | synthetic | CC0 | 110 MB, **not committed** | build_all.py |
-| `samples/book/pine_island_book_2026-02-28.csv`, `..._2026-03-31.csv`, `samples/notes/geocoder_check_2026-02.csv` | refresh; inspected coordinates for 120 address-only policies | s8–s10 | synthetic | CC0 | 1.3 MB | build_all.py |
+| `samples/book/pine_island_book_2026-02-28.csv`, `..._2026-03-31.csv`, `samples/notes/inspection_coordinates_2026-02.csv` | refresh; inspected coordinates for 120 address-only policies | s8–s10 | synthetic | CC0 | 1.3 MB | build_all.py |
 | `check_inputs/oed_location_with_errors.csv` | broken OED file; never staged | s10 | synthetic | CC0 | 0.4 KB | build_all.py |
 | `truth/accumulate.json` | zones, totals, event losses, boundary zones, transitions, refresh, ungeocoded list, OED probes | all | generator | — | 20 KB | build_all.py |
 
