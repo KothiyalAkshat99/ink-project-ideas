@@ -231,7 +231,7 @@ def main():
         "operator,earfcn,pci\n" + "".join(f"{['MNO-A', 'MNO-B', 'MNO-C'][i % 3]},1300,{p}\n" for i, p in enumerate(border)))
     (out / "planning/venues.csv").write_text(
         "venue,name,kind,lte_pci_range,nr_pci_range\nARN01,Harbourside Arena,arena,252-503,504-1007\n"
-        "CMP02,Riverside Office Campus,campus,252-503,504-1007\nSTD03,Northgate Stadium,stadium,252-503,504-1007\n")
+        "CMP02,Riverside Office Campus,campus,252-503,504-1007\nSTD03,Ravensmoor Stadium,stadium,252-503,504-1007\n")
     rvn = P.conflicts(net, nbvn)
     P.write_csv(tr / "s2_conflicts_ARN01_vn.csv", conf_rows(rvn), ["cell_a", "cell_b", "type"])
     checks["s2"] = dict(totals_vn=P.totals(rvn), border_1300=[p for p in border if p >= 252],
@@ -387,6 +387,12 @@ def stadium(out, tr, checks):
     P.write_csv(tr / "s5_hard_STD03.csv", conf_rows(hard5), ["cell_a", "cell_b", "type"])
     checks["s5"] = dict(totals=P.totals(r5), totals_without_stats=P.totals(r5_cfg_vn), measured_pairs=len(mrel),
                         measured_only_hard=len(new_hard), los=[list(x) for x in los[:4]], phantom=[list(p) for p in phantom])
+    # after the s9 removal of virtual neighbours the same requests answer as without them (regression answers)
+    r5n = P.conflicts(net, net.neighbours(vn=False, measured=mrel))
+    hard5n = {r for r in r5n if r[2] in ("collision", "confusion")}
+    post_vn = dict(s2_totals=checks["s1"]["totals"], s5_totals=P.totals(r5n),
+                   s5_without_stats=P.totals(P.conflicts(net, net.neighbours(vn=False))),
+                   s5_hard_in_both=sorted([list(r) for r in hard5 if r in hard5n]))
     # ---------------- s6: optimisation with a budget and locked cells
     hard_cells = sorted({x for r in hard5 for x in r[:2]})
     locked = sorted({r[0] for r in hard5[:3]} | set(rnd.sample(sorted(C), 5)))
@@ -427,7 +433,10 @@ def stadium(out, tr, checks):
     del net7.cells[gone]
     nb7 = net7.neighbours(vn=True, measured=mrel)
     t7 = P.totals(P.conflicts(net7, nb7))
+    t7n = P.totals(P.conflicts(net7, net7.neighbours(vn=False, measured=mrel)))
     checks["s7"] = dict(removed=gone, totals_after_removal=t7, border_clash=len(clash), new_border=newb)
+    post_vn["s7_totals_after_removal"] = t7n
+    checks["post_vn_removal"] = post_vn
     # ---------------- s9: three months of measurements; virtual neighbours removed
     rnd9 = random.Random(3109)
     q2 = []
@@ -523,7 +532,7 @@ def network(out, tr, checks, write_xml):
         (out / "bulk/network_bulkcm_2027-08-31.xml").write_text(cm_xml(cells, rels, "2027-08-31T03:00:00Z", "mixed"))
         return
     P.write_csv(out / "inventory/network_cells_2027-08-31.csv", inv_rows(cells), INV_HDR)
-    places = ["Northgate", "Riverside", "Harbour Point", "Kingsway", "Elm Park", "Westbrook", "Cobalt Quay", "Ashfield",
+    places = ["Saltcote", "Riverside", "Harbour Point", "Brackwater", "Elm Park", "Westbrook", "Cobalt Quay", "Ashfield",
               "Millbank", "Southwark Lane", "Hollin Bridge", "Saltire", "Larchwood", "Fennimore", "Brightwater",
               "Oakhurst", "Calder Vale", "Stonegate", "Marlow Cross", "Ivydene"]
     kindw = {"arena": "Arena", "campus": "Business Campus", "metro": "Station", "mall": "Shopping Centre",
@@ -583,7 +592,17 @@ def network(out, tr, checks, write_xml):
         if n:
             need.append(dict(venue=code, border_cells_clashing=n))
     P.write_csv(tr / "s10_venues_to_change.csv", need, ["venue", "border_cells_clashing"])
-    checks["s10"] = dict(venues=len(need))
+    per_op = {}
+    for o in ("B", "C"):          # one operator's file on its own (layout checks)
+        po = defaultdict(set)
+        for v, p in ops[o]:
+            po[v].add(p)
+        rows = [dict(venue=code, border_cells_clashing=sum(1 for c in bc[code] if c.pci in po[code]))
+                for code, _ in venues]
+        rows = [r for r in rows if r["border_cells_clashing"]]
+        P.write_csv(tr / f"s10_venues_MNO-{o}_only.csv", rows, ["venue", "border_cells_clashing"])
+        per_op[o] = len(rows)
+    checks["s10"] = dict(venues=len(need), venues_mno_b_only=per_op["B"], venues_mno_c_only=per_op["C"])
 
 
 ALTARA = """Altara small cells - changing a PCI (from the vendor's operations guide, our summary)
@@ -601,7 +620,7 @@ The cell must be blocked before the change and unblocked after it. Three command
   UBL CELL:CELLNAME="<cell id>";
 """
 
-GOLIVE = """Northgate Stadium go-live: handover failures (field report FR-STD03-07, ops)
+GOLIVE = """Ravensmoor Stadium go-live: handover failures (field report FR-STD03-07, ops)
 Opening fixture 7 May. Handover failure rate 6.8 % in the upper tiers against 0.9 % at our other stadium. Drive and walk
 tests show phones in the north upper tier handing over to cells across the bowl (south and west upper tiers,
 200 m and more away, line of sight over the pitch). The plan only considered configured and nearby cells.
@@ -609,10 +628,10 @@ Attached: handover statistics 8-28 May per cell pair (stats/STD03_ho_2027-05-08_
 """
 
 VNMEMO = """Virtual neighbours - review after three months of measurements (planning team, September)
-Since June we have three months of handover statistics for Northgate (stats/STD03_ho_2027-06_to_08.csv).
+Since June we have three months of handover statistics for Ravensmoor (stats/STD03_ho_2027-06_to_08.csv).
 Virtual neighbours (any cell within 150 m, any floor) were a stand-in for measurements we did not have. Between the
 concourses and the bowl tiers there are concrete slabs: none of the pairs they add there shows a single handover in
-three months, yet they produce {n} hard conflicts on Northgate alone and stop the optimiser using PCIs that are
+three months, yet they produce {n} hard conflicts on Ravensmoor alone and stop the optimiser using PCIs that are
 perfectly safe. Measured relations now cover what virtual neighbours were guessing at.
 """
 

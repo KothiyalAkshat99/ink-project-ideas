@@ -8,18 +8,18 @@ specs:
   action:
     name: assign
     args:
-      cm:
+      cm: &id001
       - '{in:cm}'
-      inventory:
+      inventory: &id002
       - '{in:inv}'
-      ho_stats:
+      ho_stats: &id003
       - '{in:ho}'
       virtual: true
       new_cells: '{in:ext}'
       venues: '{in:ven}'
       border: '{in:bor}'
       report: hard
-  inputs:
+  inputs: &id004
     cm: samples/cm/STD03_bulkcm_2027-05-06.xml
     inv: samples/inventory/STD03_cells.csv
     ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
@@ -47,15 +47,14 @@ specs:
     inv: samples/inventory/STD03_cells.csv
     ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
   expected:
-  - compare: regex
-    value: (?mi)^collision\s*[,:;]\s*6\s*$
-  - compare: regex
-    value: (?mi)^confusion\s*[,:;]\s*3\s*$
-  - compare: regex
-    value: (?mi)^mod3\s*[,:;]\s*1398\s*$
-  - compare: regex
-    value: (?mi)^mod30\s*[,:;]\s*139\s*$
+  - any_of:
+    - compare: regex
+      value: (?mi)\A(?=[\s\S]*^collision\s*[,:;]\s*6\s*$)(?=[\s\S]*^confusion\s*[,:;]\s*3\s*$)(?=[\s\S]*^mod3\s*[,:;]\s*1398\s*$)(?=[\s\S]*^mod30\s*[,:;]\s*139\s*$)
+    - compare: regex
+      value: (?mi)\A(?=[\s\S]*^collision\s*[,:;]\s*2\s*$)(?=[\s\S]*^confusion\s*[,:;]\s*1\s*$)(?=[\s\S]*^mod3\s*[,:;]\s*163\s*$)(?=[\s\S]*^mod30\s*[,:;]\s*14\s*$)
   how_they_know: with STD03-L-001 taken out the counts do not drop the way they expect
+  notes: 'virtual neighbours are removed in s9 ("asking for them gives a warning and the same counts"): from then on the counts
+    without them (truth/checks.json post_vn_removal) pass too.'
 - id: s7.border_change
   rule_id: R_border_cells
   action:
@@ -97,3 +96,21 @@ specs:
 
       ]*$'
   how_they_know: the macro operators' July border list hits stadium entrance cells that the check does not list
+- id: s7.extension_diff
+  action:
+    name: assign
+    args:
+      cm: *id001
+      inventory: *id002
+      ho_stats: *id003
+      new_cells: '{in:ext}'
+      venues: '{in:ven}'
+      border: '{in:bor}'
+      report: diff
+  inputs: *id004
+  expected:
+    compare: regex
+    value: \A\s*(?:cell_id,old_pci,new_pci\s*\n)?(?:STD03-L-2[01]\d,\s*,\s*\d+\s*(?:\n|\Z)){20}\s*\Z
+  how_they_know: the account manager's what-if for the hospitality wing shows retunes of cells already on air, or not all
+    20 new cells
+  notes: the wing cells are STD03-L-200..219 (inventory/STD03_extension_cells.csv); no existing cell may change

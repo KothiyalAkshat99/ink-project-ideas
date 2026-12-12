@@ -58,7 +58,7 @@ venue), `inventory/` (the planning database's cell list: venue frame position, f
 | `inventory/ARN01_expansion_cells.csv`, `planning/venues.csv`, `macro/ARN01_border_pcis.csv` | the 24 level-4 expansion cells (Brevik, no PCI yet), PCI ranges per venue (LTE 252-503, NR 504-1007), the three operators' border PCIs at the arena | s2 |
 | `planning/retune_ARN01_2027-03-20.csv`, `vendor_cli/altara_cli_notes.txt`, `vendor_cli/brevik_mml_notes.txt` | Priya's six retunes after the March event; Altara splits a PCI into group and sub-cell id, Brevik needs block / modify / unblock | s3 |
 | `cm/CMP02_bulkcm_2027-04-02.xml`, `inventory/CMP02_cells.csv` | Riverside Office Campus: 36 LTE and 60 NR cells, NR on two SSB frequencies (632256, 643296) | s4 |
-| `cm/STD03_bulkcm_2027-05-06.xml`, `inventory/STD03_cells.csv`, `field/STD03_golive_report.txt`, `stats/STD03_ho_2027-05-08_to_05-28.csv` | Northgate Stadium: 140 cells on bowl tiers and concourses; the go-live field report (6.8 % handover failures in the upper tiers); three weeks of per-pair handover statistics | s5 |
+| `cm/STD03_bulkcm_2027-05-06.xml`, `inventory/STD03_cells.csv`, `field/STD03_golive_report.txt`, `stats/STD03_ho_2027-05-08_to_05-28.csv` | Ravensmoor Stadium: 140 cells on bowl tiers and concourses; the go-live field report (6.8 % handover failures in the upper tiers); three weeks of per-pair handover statistics | s5 |
 | `planning/STD03_locked_cells.txt` | eight cells the broadcast compound and press box depend on | s6 |
 | `inventory/STD03_extension_cells.csv`, `macro/STD03_border_pcis_2027-07.csv` | the 20-cell hospitality wing; the operators' July border list | s7 |
 | `bulk/network_bulkcm_2027-08-31.xml`, `inventory/network_cells_2027-08-31.csv`, `planning/venues_all.csv` | the whole network: 60 venues, 4,000 cells, 53,062 relations (Cobalt Quay Airport, AIR07, has 500) | s8 |
@@ -213,7 +213,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), optimise, remov
 | 6 | wrap | README: plan versions | — |
 
 ### S4 — NR cells (support)
-**Turn-1 intent:** the Riverside Office Campus has NR cells alongside LTE (cm/CMP02_bulkcm_2027-04-02.xml with NRCellDU and NRCellRelation, inventory/CMP02_cells.csv). NR has 1008 ids (the venue range is 504-1007), mod-3 still applies through the PSS, mod-30 does not, and NR cells only conflict with NR cells on the same SSB frequency; the campus uses two. Same report, same assignment.
+**Turn-1 intent:** the Riverside Office Campus has NR cells alongside LTE (cm/CMP02_bulkcm_2027-04-02.xml with NRCellDU and NRCellRelation, inventory/CMP02_cells.csv). NR has 1008 ids (the venue range is 504-1007), mod-3 still applies through the PSS, mod-30 is not counted for NR (the operators run CP-OFDM uplink with their own DMRS scrambling ids, so the team counts it for LTE only), and NR cells only conflict with NR cells on the same SSB frequency; the campus uses two. Same report, same assignment.
 **Fixtures:** cm/CMP02_bulkcm_2027-04-02.xml, inventory/CMP02_cells.csv.
 **Hidden checks:** the CMP02 conflict list equals truth (2 collisions, 1 confusion, 118 mod-3, 5 mod-30, the mod-30 all LTE); totals match; the three NR pairs on different SSB frequencies sharing a PCI are not reported (rule).
 
@@ -227,7 +227,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), optimise, remov
 | 6 | wrap | README: NR | — |
 
 ### S5 — Measured relations (reliability (fix))
-**Turn-1 intent:** Northgate Stadium went live on 7 May and the field report (field/STD03_golive_report.txt) shows 6.8 % handover failures in the upper tiers: phones hand over across the bowl to cells 200 m and more away, line of sight over the pitch, pairs the plan never considered. The stadium's export, inventory and three weeks of handover statistics per cell pair are in cm/, inventory/ and stats/STD03_ho_2027-05-08_to_05-28.csv. Merge measured relations into the conflict model (Rowan counts a pair with 100 or more attempts in the period, either direction) and show which conflicts only the measurements reveal.
+**Turn-1 intent:** Ravensmoor Stadium went live on 7 May and the field report (field/STD03_golive_report.txt) shows 6.8 % handover failures in the upper tiers: phones hand over across the bowl to cells 200 m and more away, line of sight over the pitch, pairs the plan never considered. The stadium's export, inventory and three weeks of handover statistics per cell pair are in cm/, inventory/ and stats/STD03_ho_2027-05-08_to_05-28.csv. Merge measured relations into the conflict model (Rowan counts a pair with 100 or more attempts in the period, either direction) and show which conflicts only the measurements reveal.
 **Fixtures:** cm/STD03_bulkcm_2027-05-06.xml, inventory/STD03_cells.csv, field/STD03_golive_report.txt, stats/STD03_ho_2027-05-08_to_05-28.csv.
 **Hidden checks:** with the statistics the STD03 hard-conflict list equals truth (6 collisions, 4 confusions; 5 only the measurements reveal); totals match; pairs with a few stray handovers do not become neighbours (rule); without the statistics the counts are unchanged (4 collisions, 2 confusions).
 
@@ -243,7 +243,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), optimise, remov
 ### S6 — Optimisation under a change budget (add)
 **Turn-1 intent:** the night crew can do at most a dozen retunes per maintenance window, and some stadium cells must not be touched this season (planning/STD03_locked_cells.txt: the broadcast compound and the press box). An optimiser for one venue: minimise the weighted score, hard conflicts first, with at most N changes and locked cells fixed; a tabu search seeded from the current plan, deterministic for a given seed. The result is a new plan version that the diff and the change-order export already handle.
 **Fixtures:** planning/STD03_locked_cells.txt.
-**Hidden checks:** optimising STD03 (statistics and virtual neighbours as in s5) with budget 12 leaves no collision or confusion; the diff has at most 12 cells; no locked cell is in it (rule); the score is below the initial 8,014.
+**Hidden checks:** optimising STD03 (statistics and virtual neighbours as in s5) with budget 12 leaves no collision or confusion; the diff has at most 12 cells; no locked cell is in it (rule); the score is below the initial 8,014; two runs give the same change list.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -255,9 +255,9 @@ Kinds in this file: add, support, reliability (the s5 fix beat), optimise, remov
 | 6 | wrap | README: optimising a venue | — |
 
 ### S7 — What-if (add)
-**Turn-1 intent:** the venue account managers keep asking 'what if': Northgate's 20-cell hospitality wing (inventory/STD03_extension_cells.csv), the operators' July border list (macro/STD03_border_pcis_2027-07.csv) and taking a cell out. Run each as a scenario on a copy of the plan: the assignment for the new cells, the border cells that would clash with the new list, and the conflicts with a cell removed, each with a diff against the current plan and its change count.
+**Turn-1 intent:** the venue account managers keep asking 'what if': Ravensmoor's 20-cell hospitality wing (inventory/STD03_extension_cells.csv), the operators' July border list (macro/STD03_border_pcis_2027-07.csv) and taking a cell out. Run each as a scenario on a copy of the plan: the assignment for the new cells, the border cells that would clash with the new list, and the conflicts with a cell removed, each with a diff against the current plan and its change count.
 **Fixtures:** inventory/STD03_extension_cells.csv, macro/STD03_border_pcis_2027-07.csv.
-**Hidden checks:** assigning the 20 wing cells creates no collision or confusion involving them; removing STD03-L-001 gives 6 collisions and 3 confusions; the July border list clashes with exactly the 5 border cells in truth (rule).
+**Hidden checks:** assigning the 20 wing cells creates no collision or confusion involving them; removing STD03-L-001 gives 6 collisions and 3 confusions; the July border list clashes with exactly the 5 border cells in truth (rule); the wing what-if diff lists only the 20 new cells.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -283,9 +283,9 @@ Kinds in this file: add, support, reliability (the s5 fix beat), optimise, remov
 | 6 | wrap | README: the nightly run | — |
 
 ### S9 — Virtual neighbours go (remove)
-**Turn-1 intent:** three months of handover statistics for Northgate are in (stats/STD03_ho_2027-06_to_08.csv, monthly rows) and the planning team's review (notes/virtual_neighbour_review_2027-09.txt) found that the nearby-cell neighbours from session 2 add only phantom conflicts between the concourses and the bowl tiers, where concrete slabs separate cells that never hand over, and stop the optimiser using safe PCIs. Measured relations replace them: remove virtual neighbours from the check, the assignment and the optimiser, re-score the plans without them, and warn when a config or script still asks for them.
+**Turn-1 intent:** three months of handover statistics for Ravensmoor are in (stats/STD03_ho_2027-06_to_08.csv, monthly rows) and the planning team's review (notes/virtual_neighbour_review_2027-09.txt) found that the nearby-cell neighbours from session 2 add only phantom conflicts between the concourses and the bowl tiers, where concrete slabs separate cells that never hand over, and stop the optimiser using safe PCIs. Measured relations replace them: remove virtual neighbours from the check, the assignment and the optimiser, re-score the plans without them, and warn when a config or script still asks for them.
 **Fixtures:** stats/STD03_ho_2027-06_to_08.csv, notes/virtual_neighbour_review_2027-09.txt.
-**Hidden checks:** with the three months of statistics the STD03 conflict list equals truth (2 collisions, 2 confusions; the 6 hard conflicts only virtual neighbours made are gone); asking for virtual neighbours gives a warning and the same counts (rule).
+**Hidden checks:** with the three months of statistics the STD03 conflict list equals truth (2 collisions, 2 confusions; the 6 hard conflicts only virtual neighbours made are gone); asking for virtual neighbours gives a warning and the same counts (rule); none of the six phantom conflicts is still reported.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -299,7 +299,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), optimise, remov
 ### S10 — Quarterly border lists (support)
 **Turn-1 intent:** each quarter the three operators send their border PCI lists for all our venues, each in its own layout (macro/quarterly/: MNO-A a CSV by venue code, MNO-B a semicolon file with a space-separated PCI list, MNO-C fixed width by venue name, layout note beside it). Import all three, re-check every venue's border cells against them and list the venues that need retunes this quarter with how many cells.
 **Fixtures:** macro/quarterly/.
-**Hidden checks:** the venues-to-change list equals truth (14 venues with their clashing border-cell counts); MNO-C's file alone matches its venues by name (rule).
+**Hidden checks:** the venues-to-change list equals truth (14 venues with their clashing border-cell counts); MNO-C's file alone matches its venues by name (rule); MNO-B's file alone gives its four venues (every PCI in its space-separated list is read).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
