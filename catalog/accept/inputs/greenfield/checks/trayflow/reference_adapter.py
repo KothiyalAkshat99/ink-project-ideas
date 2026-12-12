@@ -96,10 +96,6 @@ def act_packer_worklists(ctx, **kw):
     return _csv_out(ctx, [EXE, "plan"] + _plan_args(ctx, **kw), "packing.csv")
 
 
-def act_ask_worklists(ctx, **kw):
-    return _both(ctx.run([EXE, "worklists"] + _plan_args(ctx, **kw)))
-
-
 def act_replan_then_show(ctx, set, **kw):
     p = ctx.run([EXE, "plan", "--save"] + _plan_args(ctx, **kw))
     if p["rc"] != 0:

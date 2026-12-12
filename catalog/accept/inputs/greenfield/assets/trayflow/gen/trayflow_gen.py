@@ -57,11 +57,11 @@ TRAYS = [
     ("ORTH-ARTHRO", "Arthroscopy set", "Orthopaedics", "CVO", 7, 1, 1, 20, 4.0),
     ("ORTH-SPINE", "Lumbar spine set", "Orthopaedics", "CVO", 3, 2, 2, 45, 13.1),
 ]
-KESTREL_TRAYS = [
-    ("KDS-CATARACT", "Phaco cataract set (Kestrel)", "Ophthalmology", "KDS", 6, 1, 1, 18, 1.6),
-    ("KDS-MINOR", "Minor operations set (Kestrel)", "General surgery", "KDS", 6, 1, 1, 10, 2.4),
-    ("KDS-HAND", "Hand surgery set (Kestrel)", "Orthopaedics", "KDS", 3, 1, 1, 16, 3.3),
-    ("KDS-HERNIA", "Hernia set (Kestrel)", "General surgery", "KDS", 3, 1, 1, 12, 3.7),
+KELSALL_TRAYS = [
+    ("KDS-CATARACT", "Phaco cataract set (Kelsall)", "Ophthalmology", "KDS", 6, 1, 1, 18, 1.6),
+    ("KDS-MINOR", "Minor operations set (Kelsall)", "General surgery", "KDS", 6, 1, 1, 10, 2.4),
+    ("KDS-HAND", "Hand surgery set (Kelsall)", "Orthopaedics", "KDS", 3, 1, 1, 16, 3.3),
+    ("KDS-HERNIA", "Hernia set (Kelsall)", "General surgery", "KDS", 3, 1, 1, 12, 3.7),
 ]
 GROUP = {"General surgery": "general", "Gynaecology": "general", "Urology": "general", "ENT": "general",
          "Ophthalmology": "ophthalmic", "Orthopaedics": "orthopaedic"}
@@ -93,7 +93,7 @@ PROCS = [
     ("DECOMP-L", "Lumbar decompression", 150, [("ORTH-SPINE", 1), ("ORTH-BASIC", 2)]),
     ("REV-THR", "Revision total hip replacement", 180, [("ORTH-HIP-PRIM", 1), ("ORTH-BASIC", 1), ("ORTH-POWER", 1)]),
 ]
-KESTREL_PROCS = [
+KELSALL_PROCS = [
     ("KDS-PHACO", "Phacoemulsification of cataract", 25, [("KDS-CATARACT", 1)]),
     ("KDS-LESION", "Excision of skin lesion", 30, [("KDS-MINOR", 1)]),
     ("KDS-CTD", "Carpal tunnel decompression", 25, [("KDS-HAND", 1)]),
@@ -101,9 +101,9 @@ KESTREL_PROCS = [
     ("KDS-HERNIA", "Open inguinal hernia repair", 60, [("KDS-HERNIA", 1), ("KDS-MINOR", 1)]),
 ]
 
-SITES_S1 = [("NGH", "Northgate General Hospital", 45, 30, "05:30 10:30 12:30", ""),
-            ("CVO", "Calder Vale Orthopaedic Centre", 60, 20, "06:00 11:45", "")]
-SITE_KDS = ("KDS", "Kestrel Day Surgery Unit", 30, 25, "06:45 16:00", "12:00 20:30")
+SITES_S1 = [("NGH", "Norbridge General Hospital", 45, 30, "05:30 10:30 12:30", ""),
+            ("CVO", "Colne Vale Orthopaedic Centre", 60, 20, "06:00 11:45", "")]
+SITE_KDS = ("KDS", "Kelsall Day Surgery Unit", 30, 25, "06:45 16:00", "12:00 20:30")
 
 WASHERS = [("WD1", "washer-disinfector", "Getinge 46-series", 8, 55, ""), ("WD2", "washer-disinfector", "Getinge 46-series", 8, 55, ""),
            ("WD3", "washer-disinfector", "Getinge 46-series", 8, 55, ""), ("WD4", "washer-disinfector", "Steelco DS 1000", 8, 55, "")]
@@ -161,8 +161,8 @@ CVO_SESSIONS = {  # all-day lists 08:30-17:30
     "C": ["ARTHRO-KNEE", "ARTHRO-KNEE", "ACL", "ORIF-WRIST", "ARTHRO-KNEE", "ORIF-WRIST"],
     "D": ["THR", "DECOMP-L", "CTD", "CTD", "CTD"],
 }
-PMIN = {p[0]: p[2] for p in PROCS + KESTREL_PROCS}
-PTRAYS = {p[0]: p[3] for p in PROCS + KESTREL_PROCS}
+PMIN = {p[0]: p[2] for p in PROCS + KELSALL_PROCS}
+PTRAYS = {p[0]: p[3] for p in PROCS + KELSALL_PROCS}
 
 
 def ngh_cases(date, sessions, rng, ref0, extra_unknown=False):
@@ -206,7 +206,7 @@ def cvo_cases(date, sessions, rng, ref0, cancelled_at=None):
     return rows, cases
 
 
-PROC_NAME = {p[0]: p[1] for p in PROCS + KESTREL_PROCS}
+PROC_NAME = {p[0]: p[1] for p in PROCS + KELSALL_PROCS}
 
 
 def kds_cases(date, rng, ref0):
@@ -348,10 +348,10 @@ def main():
     w_csv(f"{S}/catalogue/procedure_trays.csv", ["procedure_code", "procedure_name", "tray_code", "qty"],
           [[p[0], p[1], t, q] for p in PROCS for t, q in p[3]])
     nrows, ncases = ngh_cases(D1, NGH_SESSIONS, rng, 418200, extra_unknown=True)
-    w_csv(f"{S}/lists/{D1}_northgate.csv", ["list_date", "theatre", "session", "planned_start", "list_order",
+    w_csv(f"{S}/lists/{D1}_norbridge.csv", ["list_date", "theatre", "session", "planned_start", "list_order",
                                              "procedure_code", "procedure", "case_ref"], nrows)
     crows, ccases = cvo_cases(D1, CVO_SESSIONS, rng, 77310, cancelled_at=("C", 4))
-    w_csv(f"{S}/lists/{D1}_calder.csv", ["Date", "Theatre", "Start", "Proc Code", "Procedure", "Booking No", "Status"],
+    w_csv(f"{S}/lists/{D1}_colne.csv", ["Date", "Theatre", "Start", "Proc Code", "Procedure", "Booking No", "Status"],
           crows, delim=";", crlf=True)
     cases1 = ncases + ccases
     types_all = {r[0]: r for r in TRAYS}
@@ -374,11 +374,11 @@ def main():
                                       cancelled=[r[5] for r in crows if r[6] == "CANCELLED"],
                                       total_uses=sum(uses.values()), cases=len(cases1),
                                       shortfall_types=[d[0] for d in dem if d[3] > 0]))
-    # check-only: a Calder list with a bad start time and a date from another day
+    # check-only: a Colne list with a bad start time and a date from another day
     bad = [list(r) for r in crows[:6]]
     bad[2][2] = "0860"
     bad[4][0] = "12/03/2026"
-    w_csv(f"{C}/calder_bad_rows.csv", ["Date", "Theatre", "Start", "Proc Code", "Procedure", "Booking No", "Status"],
+    w_csv(f"{C}/colne_bad_rows.csv", ["Date", "Theatre", "Start", "Proc Code", "Procedure", "Booking No", "Status"],
           bad, delim=";", crlf=True)
 
     # ---------------- s2: unit model, expected returns, shelf
@@ -430,10 +430,10 @@ def main():
         f"{s},{p},{fmt(t)}\n" for s, p, t in sorted(r3["packing"])))
     w_json(f"{T}/s3_summary.json", summary(r3))
 
-    # ---------------- s4: tray weights + Calder report; mass rules
+    # ---------------- s4: tray weights + Colne report; mass rules
     w_csv(f"{S}/catalogue/tray_weights_2026-03.csv", ["tray_code", "mass_kg", "weighed_on", "note"],
           [[r[0], f"{r[8]:.1f}", "2026-03-13", "with lid and filter" if r[3] == "CVO" else ""] for r in TRAYS])
-    w_text(f"{S}/reports/calder_theatre_report_2026-03-12.txt", CALDER_REPORT)
+    w_text(f"{S}/reports/colne_theatre_report_2026-03-12.txt", COLNE_REPORT)
     r4 = run(t0, TRAYS, SITES_S1, D1, cases1, shelf1, ret1, pk1, mass_rules=True)
     w_text(f"{T}/s4_plan.csv", plan_csv(r4))
     w_text(f"{T}/s4_coverage.csv", coverage_csv(r4))
@@ -459,7 +459,7 @@ def main():
     # ---------------- s6: what-ifs from the 23:00 state
     w_text(f"{S}/whatif/st3_revalidation.yaml", "name: ST3 annual revalidation\nmachine_down:\n  machine: ST3\n"
            f"  from: \"{D1} 02:00\"\n  to: \"{D1} 08:00\"\n")
-    w_text(f"{S}/whatif/calder_van_late.yaml", "name: Calder 06:00 van leaves late (driver shortage)\nvan_delay:\n"
+    w_text(f"{S}/whatif/colne_van_late.yaml", "name: Colne 06:00 van leaves late (driver shortage)\nvan_delay:\n"
            f"  site: CVO\n  departure: \"06:00\"\n  leaves_at: \"07:25\"\n")
     trauma = [["THR", "13:30"], ["ORIF-WRIST", "15:40"], ["ORIF-WRIST", "17:25"]]
     extra_rows, extra_cases = [], []
@@ -468,10 +468,10 @@ def main():
         extra_rows.append([f"{D1[8:10]}/{D1[5:7]}/{D1[0:4]}", "Theatre E", st.replace(":", ""), p + "  ",
                            PROC_NAME[p].upper(), bno, "Booked"])
         extra_cases.append(dict(case_ref=bno, site="CVO", start=day_min(D1, st), end=None, trays=PTRAYS[p]))
-    w_csv(f"{S}/whatif/calder_extra_trauma_list.csv", ["Date", "Theatre", "Start", "Proc Code", "Procedure",
+    w_csv(f"{S}/whatif/colne_extra_trauma_list.csv", ["Date", "Theatre", "Start", "Proc Code", "Procedure",
                                                        "Booking No", "Status"], extra_rows, delim=";", crlf=True)
-    w_text(f"{S}/whatif/extra_trauma.yaml", "name: Extra Calder trauma list in Theatre E (afternoon)\n"
-           "extra_list: calder_extra_trauma_list.csv\n")
+    w_text(f"{S}/whatif/extra_trauma.yaml", "name: Extra Colne trauma list in Theatre E (afternoon)\n"
+           "extra_list: colne_extra_trauma_list.csv\n")
     base6 = summary(r5)
     sc = {}
     rr = run(now5, TRAYS, SITES_S1, D1, cases1, shelf5, inproc["late_returns"], pk1, mass_rules=True,
@@ -480,11 +480,11 @@ def main():
     w_text(f"{T}/s6_st3_coverage.csv", coverage_csv(rr))
     rr = run(now5, TRAYS, SITES_S1, D1, cases1, shelf5, inproc["late_returns"], pk1, mass_rules=True,
              inproc=inproc["inproc"], van_delay={("CVO", day_min(D1, "06:00")): day_min(D1, "07:25")})
-    sc["Calder 06:00 van leaves late (driver shortage)"] = summary(rr)
+    sc["Colne 06:00 van leaves late (driver shortage)"] = summary(rr)
     w_text(f"{T}/s6_van_coverage.csv", coverage_csv(rr))
     rr = run(now5, TRAYS, SITES_S1, D1, cases1, shelf5, inproc["late_returns"], pk1, mass_rules=True,
              inproc=inproc["inproc"], extra_demands=extra_cases)
-    sc["Extra Calder trauma list in Theatre E (afternoon)"] = summary(rr)
+    sc["Extra Colne trauma list in Theatre E (afternoon)"] = summary(rr)
     w_text(f"{T}/s6_trauma_coverage.csv", coverage_csv(rr))
     comp = [("base", base6)] + list(sc.items())
     w_text(f"{T}/s6_compare.csv", "scenario,ok,late,missed,shortfall\n" + "".join(
@@ -494,16 +494,16 @@ def main():
     w_text(f"{C}/whatif_unknown_machine.yaml", "name: ST4 down\nmachine_down:\n  machine: ST4\n"
            f"  from: \"{D1} 01:00\"\n  to: \"{D1} 05:00\"\n")
 
-    # ---------------- s7: Kestrel joins; D2 with same-day reuse
+    # ---------------- s7: Kelsall joins; D2 with same-day reuse
     sites7 = SITES_S1 + [SITE_KDS]
     w_csv(f"{S}/sites_from_2026-03-16.csv", ["site_code", "site_name", "setup_minutes", "travel_minutes",
                                              "van_departures", "collections"], [list(r) for r in sites7])
-    w_csv(f"{S}/catalogue/trays_kestrel.csv", ["tray_code", "description", "specialty", "owner", "sets_owned",
-                                               "wash_units", "steri_units", "pack_minutes"], [r[:8] for r in KESTREL_TRAYS])
-    w_csv(f"{S}/catalogue/procedure_trays_kestrel.csv", ["procedure_code", "procedure_name", "tray_code", "qty"],
-          [[p[0], p[1], t, q] for p in KESTREL_PROCS for t, q in p[3]])
-    w_csv(f"{S}/catalogue/tray_weights_kestrel.csv", ["tray_code", "mass_kg", "weighed_on", "note"],
-          [[r[0], f"{r[8]:.1f}", "2026-03-16", "weighed at handover"] for r in KESTREL_TRAYS])
+    w_csv(f"{S}/catalogue/trays_kelsall.csv", ["tray_code", "description", "specialty", "owner", "sets_owned",
+                                               "wash_units", "steri_units", "pack_minutes"], [r[:8] for r in KELSALL_TRAYS])
+    w_csv(f"{S}/catalogue/procedure_trays_kelsall.csv", ["procedure_code", "procedure_name", "tray_code", "qty"],
+          [[p[0], p[1], t, q] for p in KELSALL_PROCS for t, q in p[3]])
+    w_csv(f"{S}/catalogue/tray_weights_kelsall.csv", ["tray_code", "mass_kg", "weighed_on", "note"],
+          [[r[0], f"{r[8]:.1f}", "2026-03-16", "weighed at handover"] for r in KELSALL_TRAYS])
     rng7 = random.Random(3407)
     ngh2 = dict(NGH_SESSIONS)
     ngh2["TH1"] = (["LAP-CHOLE", "HERNIA-TEP", "HERNIA-ING"], ["LAPAROTOMY"])
@@ -514,13 +514,13 @@ def main():
     cvo2["D"] = ["DECOMP-L", "CTD", "CTD", "REV-THR"]
     crows2, ccases2 = cvo_cases(D2, cvo2, rng7, 78390)
     krows2, kcases2 = kds_cases(D2, rng7, 10230)
-    w_csv(f"{S}/lists/{D2}_northgate.csv", ["list_date", "theatre", "session", "planned_start", "list_order",
+    w_csv(f"{S}/lists/{D2}_norbridge.csv", ["list_date", "theatre", "session", "planned_start", "list_order",
                                              "procedure_code", "procedure", "case_ref"], nrows2)
-    w_csv(f"{S}/lists/{D2}_calder.csv", ["Date", "Theatre", "Start", "Proc Code", "Procedure", "Booking No", "Status"],
+    w_csv(f"{S}/lists/{D2}_colne.csv", ["Date", "Theatre", "Start", "Proc Code", "Procedure", "Booking No", "Status"],
           crows2, delim=";", crlf=True)
-    w_csv(f"{S}/lists/{D2}_kestrel.csv", ["case_ref", "list_date", "room", "session", "planned_start", "planned_end",
+    w_csv(f"{S}/lists/{D2}_kelsall.csv", ["case_ref", "list_date", "room", "session", "planned_start", "planned_end",
                                            "procedure_code", "procedure"], krows2)
-    trays7 = TRAYS + KESTREL_TRAYS
+    trays7 = TRAYS + KELSALL_TRAYS
     coll7 = dict(collections_d0)
     coll7["KDS"] = [("20:30", 25)]
     heavy7 = dict(heavy_use)
@@ -658,7 +658,7 @@ def status_from(res, now, returns, shelf, trays_rows, rng):
         code = r["tray"]
         ra = r["arrived"]
         if ra > now:
-            # not back yet: one Calder set is running later than the tracking system expected
+            # not back yet: one Colne set is running later than the tracking system expected
             late_returns.append((ra, sid, code, "x"))
             continue
         cyc_w = 55
@@ -712,7 +712,7 @@ def status_from(res, now, returns, shelf, trays_rows, rng):
             quarantined.append(row[0])
             inproc[:] = [x for x in inproc if x["set"] != row[0]]
             break
-    # reality: two CVO sets expected 18:45-ish are still at Calder (theatre overran); they come back at 23:40
+    # reality: two CVO sets expected 18:45-ish are still at Colne (theatre overran); they come back at 23:40
     moved = 0
     for row in list(rows):
         if moved < 2 and row[0].startswith("ORTH-") and row[2] in ("wash_queue", "washing", "pack_queue") and \
@@ -739,15 +739,15 @@ def status_from(res, now, returns, shelf, trays_rows, rng):
 
 def tender(base, T, rng0):
     rng = random.Random(3409)
-    sites = [("NGH", "Northgate General Hospital", 45, 30, "05:30 10:30 12:30", ""),
-             ("CVO", "Calder Vale Orthopaedic Centre", 60, 20, "06:00 11:45", ""),
-             ("KDS", "Kestrel Day Surgery Unit", 30, 25, "06:45 16:00", "12:00 20:30"),
+    sites = [("NGH", "Norbridge General Hospital", 45, 30, "05:30 10:30 12:30", ""),
+             ("CVO", "Colne Vale Orthopaedic Centre", 60, 20, "06:00 11:45", ""),
+             ("KDS", "Kelsall Day Surgery Unit", 30, 25, "06:45 16:00", "12:00 20:30"),
              ("PWH", "Pentre Wyn Hospital", 45, 50, "05:00 10:00 12:00", ""),
              ("ASH", "Ashcombe Treatment Centre", 40, 35, "05:45 11:30", "")]
     w_csv(f"{base}/sites.csv", ["site_code", "site_name", "setup_minutes", "travel_minutes", "van_departures",
                                 "collections"], [list(s) for s in sites])
     trays = []
-    for r in TRAYS + KESTREL_TRAYS:
+    for r in TRAYS + KELSALL_TRAYS:
         trays.append(r)
     # the two bid sites own copies of the NGH/CVO trays under their own prefixes, scaled up
     for pre, owner, scale in (("PW", "PWH", 3.2), ("AS", "ASH", 2.2)):
@@ -765,7 +765,7 @@ def tender(base, T, rng0):
     w_csv(f"{base}/tray_weights.csv", ["tray_code", "mass_kg", "weighed_on", "note"],
           [[r[0], f"{r[8]:.1f}", "2026-04-01", ""] for r in trays])
     procs = []
-    for p in PROCS + KESTREL_PROCS:
+    for p in PROCS + KELSALL_PROCS:
         procs.append(p)
     for pre in ("PW", "AS"):
         for p in PROCS:
@@ -798,7 +798,7 @@ def tender(base, T, rng0):
             t = day_min(DT, start)
             e = day_min(DT, end)
             while True:
-                p = rng.choice([x[0] for x in KESTREL_PROCS])
+                p = rng.choice([x[0] for x in KELSALL_PROCS])
                 if t + pmin[p] > e:
                     break
                 ref += 1
@@ -839,7 +839,7 @@ def tender(base, T, rng0):
     w_text(f"{T}/s9_coverage.csv", coverage_csv(res))
 
 
-CALDER_REPORT = """Calder Vale Orthopaedic Centre - Theatre Department
+COLNE_REPORT = """Colne Vale Orthopaedic Centre - Theatre Department
 Incident / feedback to decontamination provider          Ref: CVO-THR-2026-031
 Date of event: 11/03/2026       Reported: 12/03/2026      Category: wet packs / warm trays
 

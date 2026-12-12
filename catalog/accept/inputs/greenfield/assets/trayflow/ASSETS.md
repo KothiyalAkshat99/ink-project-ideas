@@ -17,19 +17,19 @@ python3 -I gen/trayflow_gen.py --out samples --truth truth --check-inputs check_
 |---|---|---|---|---|---|---|
 | `samples/sterile/sites.csv` | NGH, CVO: set-up, travel, van departures | s1-s6 | generated | own work (CC0) | <1 KB | trayflow_gen.py |
 | `samples/sterile/catalogue/trays.csv`, `procedure_trays.csv` | 27 tray types; 24 procedures → trays (DECOMP-L qty 2) | s1+ | generated | CC0 | 3 KB | trayflow_gen.py |
-| `samples/sterile/lists/2026-03-11_northgate.csv` | comma export, 8 theatres, unknown code FESS-REV at line 30 | s1+ | generated (seed 3401) | CC0 | 4 KB | trayflow_gen.py |
-| `samples/sterile/lists/2026-03-11_calder.csv` | `;` + CRLF, dd/mm/yyyy, `0830`, trailing spaces, one CANCELLED | s1+ | generated (seed 3401) | CC0 | 1 KB | trayflow_gen.py |
+| `samples/sterile/lists/2026-03-11_norbridge.csv` | comma export, 8 theatres, unknown code FESS-REV at line 30 | s1+ | generated (seed 3401) | CC0 | 4 KB | trayflow_gen.py |
+| `samples/sterile/lists/2026-03-11_colne.csv` | `;` + CRLF, dd/mm/yyyy, `0830`, trailing spaces, one CANCELLED | s1+ | generated (seed 3401) | CC0 | 1 KB | trayflow_gen.py |
 | `samples/sterile/unit/machines.csv`, `stages.csv` | WD1-4, ST1-3 (ST3 P7 85 min); sort 15, cool 30 | s2+ | generated | CC0 | <1 KB | trayflow_gen.py |
 | `samples/sterile/returns/2026-03-10_due_back.csv`, `store/2026-03-10_1200_shelf.csv`, `store/out_for_repair.txt` | 135 returning sets, shelf, 2 at repair | s2+ | generated (seed 3402) | CC0 | 9 KB | trayflow_gen.py |
 | `samples/sterile/unit/roster_2026-03-10.csv` | 17 named shifts with competencies (fictional names) | s3+ | generated | CC0 | 1 KB | trayflow_gen.py |
-| `samples/sterile/catalogue/tray_weights_2026-03.csv`, `reports/calder_theatre_report_2026-03-12.txt` | weights; Calder's warm-tray report + AE rules | s4+ | generated / written | CC0 | 2 KB | trayflow_gen.py |
-| `samples/sterile/status/2026-03-10_2300_status.csv` | 23:00 tracking-system status: in-process sets, 1 quarantined, 2 still at Calder | s5+ | generated from the s4 reference plan, then perturbed (seed 3405) | CC0 | 9 KB | trayflow_gen.py |
-| `samples/sterile/whatif/*.yaml`, `whatif/calder_extra_trauma_list.csv` | ST3 down, van late, extra list | s6 | written | CC0 | <1 KB | trayflow_gen.py |
-| `samples/sterile/sites_from_2026-03-16.csv`, `catalogue/*_kestrel.csv`, `lists/2026-03-18_*.csv`, `returns/2026-03-17_due_back.csv`, `store/2026-03-17_1200_shelf.csv`, `unit/roster_2026-03-17.csv` | Kestrel joins; the 18 March day for three sites | s7+ | generated (seeds 3407, 3408) | CC0 | 20 KB | trayflow_gen.py |
+| `samples/sterile/catalogue/tray_weights_2026-03.csv`, `reports/colne_theatre_report_2026-03-12.txt` | weights; Colne's warm-tray report + AE rules | s4+ | generated / written | CC0 | 2 KB | trayflow_gen.py |
+| `samples/sterile/status/2026-03-10_2300_status.csv` | 23:00 tracking-system status: in-process sets, 1 quarantined, 2 still at Colne | s5+ | generated from the s4 reference plan, then perturbed (seed 3405) | CC0 | 9 KB | trayflow_gen.py |
+| `samples/sterile/whatif/*.yaml`, `whatif/colne_extra_trauma_list.csv` | ST3 down, van late, extra list | s6 | written | CC0 | <1 KB | trayflow_gen.py |
+| `samples/sterile/sites_from_2026-03-16.csv`, `catalogue/*_kelsall.csv`, `lists/2026-03-18_*.csv`, `returns/2026-03-17_due_back.csv`, `store/2026-03-17_1200_shelf.csv`, `unit/roster_2026-03-17.csv` | Kelsall joins; the 18 March day for three sites | s7+ | generated (seeds 3407, 3408) | CC0 | 20 KB | trayflow_gen.py |
 | `samples/sterile/loans/2026-03-18_loan_manifest.csv`, `loans/goods_in_procedure.txt` | 4 loan trays, delivery windows; goods-in rule | s8+ | written | CC0 | 2 KB | trayflow_gen.py |
 | `samples/sterile/tender/*` | tender sample day: 5 sites, 1,150 uses, 14 WD, 12 ST, 99 shifts | s9 | generated (seeds 3409, 3410) | CC0 | 145 KB | trayflow_gen.py |
 | `samples/sterile/unit/bench_capacity_2026-03-17.csv`, `unit/eroster_note.txt` | e-roster pilot export (benches per shift and competency mix), workforce note | s10 | generated / written | CC0 | 1 KB | trayflow_gen.py |
-| `check_inputs/calder_bad_rows.csv` | start 0860, a row dated 12/03 (check time only) | s1 check | generated | CC0 | <1 KB | trayflow_gen.py |
+| `check_inputs/colne_bad_rows.csv` | start 0860, a row dated 12/03 (check time only) | s1 check | generated | CC0 | <1 KB | trayflow_gen.py |
 | `check_inputs/status_unknown_set.csv` | status rows + a barcode the unit does not own | s5 check | generated | CC0 | 1 KB | trayflow_gen.py |
 | `check_inputs/whatif_unknown_machine.yaml` | scenario for ST4 | s6 check | written | CC0 | <1 KB | trayflow_gen.py |
 | `check_inputs/loan_manifest_no_window.csv` | loan line without a window | s8 check | generated | CC0 | <1 KB | trayflow_gen.py |
@@ -37,7 +37,7 @@ python3 -I gen/trayflow_gen.py --out samples --truth truth --check-inputs check_
 | `truth/s2_*` | earliest ready per set, workload | s2 | reference | — | 5 KB | trayflow_gen.py |
 | `truth/s3_*`, `s4_*`, `s5_*` | plan, coverage, packer work lists, steriliser loads, summaries (11 March) | s3-s5 | reference planner | — | 40 KB | sim.py |
 | `truth/s6_*` | scenario comparison + per-scenario coverage | s6 | reference planner | — | 12 KB | sim.py |
-| `truth/s7_*`, `s8_*`, `s10_*` | 18 March plans (Kestrel, loans, bench capacity), loan flags | s7-s10 | reference planner | — | 35 KB | sim.py |
+| `truth/s7_*`, `s8_*`, `s10_*` | 18 March plans (Kelsall, loans, bench capacity), loan flags | s7-s10 | reference planner | — | 35 KB | sim.py |
 | `truth/s9_*` | tender coverage + totals | s9 | reference planner | — | 32 KB | sim.py |
 
 Total ≈ 560 KB, all committed (largest file 47 KB). Staged per session ≤ 330 KB (`sterile/` grows by session).
