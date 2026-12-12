@@ -1,0 +1,67 @@
+# Abstract user actions for pactd. Hand-written 2026-12-12 (new50 card #37).
+# Mikkel's procurement share sits next to the project: contracts/, amendments/, calendars/, legal/, logs/, owners/, notes/, bulk/.
+actions:
+  deadlines:
+    does: loads the contract folder (and the optional calendars, amendments, service-day rules, owners) and prints every
+      contract's next notice deadline as of a date
+    args:
+      contracts: absolute path of the contracts folder (one YAML per contract)
+      today: YYYY-MM-DD
+      calendars: optional calendars folder
+      amendments: optional amendments folder
+      service_rules: optional service-day rules CSV
+      owners: optional owners CSV (schema v2)
+      migrate: 'optional true: migrate the records to schema v2 (with owners) first'
+    result: CSV id,term_end,notice_deadline,status (status open | passed)
+  query:
+    does: loads the folder like deadlines and runs one query in the product's query language
+    args:
+      contracts: path
+      today: YYYY-MM-DD
+      q: the query text, e.g. 'due within 60d where supplier.kind = maintenance and auto_renew order by notice_date'
+      calendars: optional
+      amendments: optional
+      bulk_amendments: optional .tar.gz of amendments to load as well
+      via_socket: 'optional true: start the daemon and send the query over its socket'
+      repeat: optional number of times to send it (socket)
+    result: the result rows as the product prints them (contract id on each row); parse errors on stderr
+  validate:
+    does: validates a contract folder
+    args:
+      contracts: path
+    result: the product's validation report (stdout+stderr)
+  daemon:
+    does: starts the daemon on a contract folder with a clock override, a reminder lead time and a mail command that is
+      a stub on PATH writing each message into a maildir, waits for one pass, and prints the outbox files and the maildir
+      messages
+    args:
+      contracts: path
+      today: YYYY-MM-DD
+      lead_days: integer
+      add_file: 'optional: a contract file copied into the folder while the daemon runs'
+    result: concatenated outbox files and mail messages
+  history:
+    does: loads contracts and amendments and prints the clause history of one contract
+    args:
+      contracts: path
+      amendments: path
+      id: contract id
+      today: YYYY-MM-DD
+    result: the history as the product prints it
+  migrate_dry_run:
+    does: runs the schema v2 migration as a dry run
+    args:
+      contracts: path
+      owners: owners CSV
+    result: the dry-run report (stdout+stderr)
+  ics:
+    does: migrates to schema v2 with owners, then exports one owner's calendar as ICS and counts its events
+    args:
+      contracts: path
+      owners: path
+      calendars: path
+      amendments: path
+      service_rules: path
+      today: YYYY-MM-DD
+      owner: owner name
+    result: the ICS text followed by a line 'VEVENTS <n>'
