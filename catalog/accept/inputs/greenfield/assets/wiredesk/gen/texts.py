@@ -47,7 +47,7 @@ A small number of items from the Brussels desk were sent without any offset duri
 No other changes.
 """
 
-NORTHGATE_GUIDE = """NORTHGATE NEWS SERVICE (NGS) -- TEXT WIRE FORMAT FOR SUBSCRIBERS (ISSUE 7, 2019)
+NORGROVE_GUIDE = """NORGROVE NEWS SERVICE (NGS) -- TEXT WIRE FORMAT FOR SUBSCRIBERS (ISSUE 7, 2019)
 ================================================================================
 
 The NGS text service follows the old ANPA 1312 layout. One story per file, ISO-8859-1 (Latin-1).
@@ -209,7 +209,7 @@ Weekend notes, as promised.
 
 - The held list showed every embargo in GMT/Z all weekend, so on Sunday nobody on the desk was sure whether
   "02:00" meant our 02:00 or not. Could it show our local time with GMT/BST next to it? Keep the UTC too.
-- Northgate sent a pensions story "HOLD FOR RELEASE 0130 SUNDAY MARCH 29" with no zone. 01:30 didn't exist on
+- Norgrove sent a pensions story "HOLD FOR RELEASE 0130 SUNDAY MARCH 29" with no zone. 01:30 didn't exist on
   Sunday morning (clocks jumped from 01:00 to 02:00). We guessed. We must never put a story out early, so if a time
   could mean two things, use the later one and flag it on the held list so somebody looks.
 - Same with their "0130 SUNDAY OCTOBER 25" clocks feature: that hour happens twice in October.
@@ -250,33 +250,33 @@ TIMELINES = {
  "s5_pictures.tl": """2026-03-12T09:00:00Z ingest kestrel kestrel/2026-03-12/a
 2026-03-12T09:20:00Z ingest kestrel kestrel/2026-03-12/b
 """,
- "s6_before_release.tl": """2026-03-16T14:00:00Z ingest northgate northgate/2026-03-16
+ "s6_before_release.tl": """2026-03-16T14:00:00Z ingest norgrove norgrove/2026-03-16
 2026-03-16T23:59:00Z release
 """,
- "s6_full.tl": """2026-03-16T14:00:00Z ingest northgate northgate/2026-03-16
+ "s6_full.tl": """2026-03-16T14:00:00Z ingest norgrove norgrove/2026-03-16
 2026-03-17T00:02:00Z release
-2026-03-17T06:10:00Z ingest northgate northgate/2026-03-17
+2026-03-17T06:10:00Z ingest norgrove norgrove/2026-03-17
 """,
  "s7_held_1730.tl": """2026-03-28T17:00:00Z ingest kestrel weekend-2026-03-28/kestrel
-2026-03-28T17:00:30Z ingest northgate weekend-2026-03-28/northgate
+2026-03-28T17:00:30Z ingest norgrove weekend-2026-03-28/norgrove
 2026-03-28T17:30:00Z release
 """,
  "s7_0045.tl": """2026-03-28T17:00:00Z ingest kestrel weekend-2026-03-28/kestrel
-2026-03-28T17:00:30Z ingest northgate weekend-2026-03-28/northgate
+2026-03-28T17:00:30Z ingest norgrove weekend-2026-03-28/norgrove
 2026-03-28T23:40:00Z release
 2026-03-29T00:45:00Z release
 """,
  "s7_0135.tl": """2026-03-28T17:00:00Z ingest kestrel weekend-2026-03-28/kestrel
-2026-03-28T17:00:30Z ingest northgate weekend-2026-03-28/northgate
+2026-03-28T17:00:30Z ingest norgrove weekend-2026-03-28/norgrove
 2026-03-29T01:35:00Z release
 """,
  "s7_0730.tl": """2026-03-28T17:00:00Z ingest kestrel weekend-2026-03-28/kestrel
-2026-03-28T17:00:30Z ingest northgate weekend-2026-03-28/northgate
+2026-03-28T17:00:30Z ingest norgrove weekend-2026-03-28/norgrove
 2026-03-29T02:01:00Z release
 2026-03-29T07:30:00Z release
 """,
  "s7_monday.tl": """2026-03-28T17:00:00Z ingest kestrel weekend-2026-03-28/kestrel
-2026-03-28T17:00:30Z ingest northgate weekend-2026-03-28/northgate
+2026-03-28T17:00:30Z ingest norgrove weekend-2026-03-28/norgrove
 2026-03-30T00:00:00Z release
 """,
  "s8_kestrel_first.tl": """2026-04-14T09:30:00Z ingest kestrel kestrel/2026-04-14

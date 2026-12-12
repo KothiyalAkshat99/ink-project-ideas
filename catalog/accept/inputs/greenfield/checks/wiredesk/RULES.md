@@ -23,7 +23,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_recaption | s5 | Turn 3-5: a new version of a picture replaces its caption on the story. | s5.recaption_replaces |
 | R_keyword_day | s6 | Turn 2-4: NGS reuses keywords; the same keyword on another day without a suffix is a new story (item id = mmdd-keyword). | s6.keyword_reused_next_day |
 | R_bad_category | s6 | Turn 3-5: an unknown NGS category code gives no subject and a log line, not a crash. | s6.unknown_category |
-| R_later_reading | s7 | Turn 1-3: a Northgate local time that does not exist (spring gap) or happens twice (autumn) is read as the LATER instant and flagged on the held list. | s7.nonexistent_time_not_early, s7.nonexistent_time_released_later, s7.flags_on_held_list |
+| R_later_reading | s7 | Turn 1-3: a Norgrove local time that does not exist (spring gap) or happens twice (autumn) is read as the LATER instant and flagged on the held list. | s7.nonexistent_time_not_early, s7.nonexistent_time_released_later, s7.flags_on_held_list |
 | R_no_offset_utc | s7 | Turn 2-4: Kestrel times without an offset are UTC (guide 2.4). | s7.offsetless_is_utc |
 | R_held_local | s7 | Turn 2-5: the held list shows each embargo in UK local time with GMT/BST, and the UTC instant. | s7.held_list_local_time |
 | R_unmapped | s8 | Turn 2-4: an Ostra code missing from ostra-codes.csv is reported in the log with the story, never guessed. | s8.unmapped_reported |

@@ -136,7 +136,7 @@ def kfile(folder, seq, item, ver):
     return os.path.join(folder, f"{seq:04d}_{item}_v{ver}.xml")
 
 
-# ---------------------------------------------------------------- Northgate (ANPA-1312-style text wire)
+# ---------------------------------------------------------------- Norgrove (ANPA-1312-style text wire)
 NGS_PRI = {"f": 1, "b": 2, "u": 3, "r": 4, "d": 5}
 NGS_CAT = {"a": [], "f": ["medtop:04000000"], "s": ["medtop:15000000"], "p": ["medtop:11000000"],
            "e": ["medtop:01000000"], "w": ["medtop:17000000"], "l": ["medtop:09000000"]}
@@ -411,9 +411,9 @@ def main():
                         "KW0705": "news", "KW0706": "health", "KW0707": "news"}}
     w(os.path.join(SAM, "newsroom", "desks.yaml"), DESKS_YAML)
 
-    # ------------------------------------------------ s6: Northgate legacy text wire (16-17 March)
-    fn = os.path.join(cap, "northgate", "2026-03-16")
-    fn2 = os.path.join(cap, "northgate", "2026-03-17")
+    # ------------------------------------------------ s6: Norgrove legacy text wire (16-17 March)
+    fn = os.path.join(cap, "norgrove", "2026-03-16")
+    fn2 = os.path.join(cap, "norgrove", "2026-03-17")
     rail = ["Train drivers at Severnside Rail will go ahead with a 24-hour strike on Saturday after last-ditch talks broke down, the union said.",
             "The operator said only one train an hour would run on its main lines between Birmingham and Bristol."]
     ng = [
@@ -495,7 +495,7 @@ def main():
          "HOLD FOR RELEASE 0130 SUNDAY OCTOBER 25", ""),
     ]
     for num, kw, hhmm, head, hold, _ in ngw:
-        w(os.path.join(fw, "northgate", f"NGS{num:04d}.txt"),
+        w(os.path.join(fw, "norgrove", f"NGS{num:04d}.txt"),
           ngs_file(num, "r", "a", kw, "03-28", hhmm, head, "By Grace Holloway", "LONDON", "March 28",
                    [head + ", according to figures to be published on Sunday.", "The figures cover England and Wales."], hold))
     T["s7"] = {"release_utc": {
@@ -565,7 +565,7 @@ def main():
     old = os.path.join(CHK, "s9_old_outbox")
     for it, photos, desk in (("KW0701", [("KW0701P1", "An artist's impression of the proposed stadium at Ashvale.", "Kestrel Wire / handout"),
                                          ("KW0701P2", "Vale Road, home of Ashvale Town since 1911.", "Kestrel Wire / Sam Okonjo")], "sport"),
-                             ("KW0705", [("KW0705P1", "Volunteers open the restored lock gates at Bridge End on the Calderbury canal.", "Kestrel Wire / Lena Varga")], "news"),
+                             ("KW0705", [("KW0705P1", "Volunteers open the restored lock gates at Bridge End on the Calderbury canal.", "Kestrel Wire / Agnes Moorcroft")], "news"),
                              ("KW0703", [], "politics")):
         e = st5[it]
         obj = {"agency": "KWS", "item": it, "guid": f"urn:newsml:kestrelwire.example:20260312:{it}", "version": 1,
@@ -577,13 +577,13 @@ def main():
 
     # ------------------------------------------------ shared docs and check inputs
     w(os.path.join(SAM, "docs", "kestrel-feed-guide.md"), KESTREL_GUIDE)
-    w(os.path.join(SAM, "docs", "northgate-format.txt"), NORTHGATE_GUIDE)
+    w(os.path.join(SAM, "docs", "norgrove-format.txt"), NORGROVE_GUIDE)
     w(os.path.join(SAM, "docs", "iptc-mediatopics.csv"),
       "code,label,broader\n" + "".join(f'{c},"{l}",{b}\n' for c, l, b in MEDTOP))
     w(os.path.join(SAM, "newsroom", "import-format.md"), IMPORT_V1)
     for name, text in TIMELINES.items():
         w(os.path.join(CHK, "timelines", name), text)
-    # a truncated Northgate file (no ETX) and a Northgate file with an unknown category, check time only
+    # a truncated Norgrove file (no ETX) and a Norgrove file with an unknown category, check time only
     nb = ngs_file(480, "r", "q", "BC-ODD-CATEGORY", "03-16", "1500", "Unknown category test story from the wire test channel",
                   "By Test Desk", "LONDON", "March 16", ["This is a test transmission on the NGS test channel."], None)
     w(os.path.join(CHK, "ngs-odd", "NGS0480.txt"), nb)
@@ -659,7 +659,7 @@ def election(out):
                 data = ngs_file(int(n % 10000), "u", "p", kw, "05-08", local.strftime("%H%M"), f"{wname}: {ps[0]} win",
                                 "", "LONDON", "May 8", [f"Result in {wname} ward: {res}."], None, tz="BST")
                 key = f"NGS_0508-BC-RESULT-{it}.json"
-                name = f"northgate/{n:06d}_NGS{n % 10000:04d}.txt"
+                name = f"norgrove/{n:06d}_NGS{n % 10000:04d}.txt"
             if key in newest and v < newest[key]:
                 older += 1
             else:
@@ -671,13 +671,13 @@ def election(out):
     w(os.path.join(TRU, "s10_outbox.txt"), "\n".join(sorted(newest)) + "\n")
     wj(os.path.join(TRU, "s10_facts.json"), {"files": len(events), "items": len(newest), "older_ignored": older,
                                               "kestrel_files": sum(1 for e in events if e[1] == "K"),
-                                              "northgate_files": sum(1 for e in events if e[1] == "N"),
+                                              "norgrove_files": sum(1 for e in events if e[1] == "N"),
                                               "sample": {"KWS_KW5000.json": newest["KWS_KW5000.json"],
                                                          "KWS_KW7799.json": newest["KWS_KW7799.json"]}})
 
 
 from texts import (NIGHT_DESK_0305, EMBARGO_POLICY, DESKS_YAML, CLOCKS_NOTE, KESTREL_24, OSTRA_GUIDE, IMPORT_V1,  # noqa
-                   IMPORT_V2, KESTREL_GUIDE, NORTHGATE_GUIDE, TIMELINES)
+                   IMPORT_V2, KESTREL_GUIDE, NORGROVE_GUIDE, TIMELINES)
 
 if __name__ == "__main__":
     if "--election" in sys.argv:

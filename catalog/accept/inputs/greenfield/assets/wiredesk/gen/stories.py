@@ -1,5 +1,5 @@
 # Story bank for wiredesk fixtures. All stories, places, organisations and people are fictional; agency names are
-# invented (Kestrel Wire Service, Northgate News Service, Ostra Presse). Own work, CC0.
+# invented (Kestrel Wire Service, Norgrove News Service, Ostra Presse). Own work, CC0.
 # Tuple: (item, slug, urgency, headline, byline, dateline, subjects, paragraphs)
 
 S1 = [
@@ -75,7 +75,7 @@ S1 = [
 # KW0415 is malformed (quarantined). Picture items in s1: KW0405P1, KW0406P1 (skipped until s5's caption ask).
 S1_PICTURES = [
  ("KW0405P1", "KW0405", "Ashvale Town's Vale Road ground, pictured in January.", "Kestrel Wire / Sam Okonjo"),
- ("KW0406P1", "KW0406", "The upper circle of the Grand Kingsmere Theatre, closed since 2024.", "Kestrel Wire / Lena Varga"),
+ ("KW0406P1", "KW0406", "The upper circle of the Grand Kingsmere Theatre, closed since 2024.", "Kestrel Wire / Agnes Moorcroft"),
 ]
 
 # s2 (3 March): versions. (item, version, seq order, overrides)
@@ -220,7 +220,7 @@ S5 = [
 S5_PICTURES = [
  ("KW0701P1", "KW0701", "An artist's impression of the proposed stadium at Ashvale.", "Kestrel Wire / handout", 1),
  ("KW0701P2", "KW0701", "Vale Road, home of Ashvale Town since 1911.", "Kestrel Wire / Sam Okonjo", 1),
- ("KW0705P1", "KW0705", "Volunteers at the Calderbury canal lock gates.", "Kestrel Wire / Lena Varga", 1),
- ("KW0705P1", "KW0705", "Volunteers open the restored lock gates at Bridge End on the Calderbury canal.", "Kestrel Wire / Lena Varga", 2),
+ ("KW0705P1", "KW0705", "Volunteers at the Calderbury canal lock gates.", "Kestrel Wire / Agnes Moorcroft", 1),
+ ("KW0705P1", "KW0705", "Volunteers open the restored lock gates at Bridge End on the Calderbury canal.", "Kestrel Wire / Agnes Moorcroft", 2),
  ("KW0799P1", "KW0799", "Floodwater at Calder Lane, Calderbury.", "Kestrel Wire / Sam Okonjo", 1),
 ]

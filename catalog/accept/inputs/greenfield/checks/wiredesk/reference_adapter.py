@@ -18,7 +18,7 @@ def _state(ctx, desks=None, topics=None, ostra_codes=None):
     root = os.path.join(ctx.out, "desk")
     if os.path.exists(root):
         shutil.rmtree(root)
-    for sub in ("drop/kestrel", "drop/northgate", "drop/ostra", "outbox", "notices", "quarantine", "state"):
+    for sub in ("drop/kestrel", "drop/norgrove", "drop/ostra", "outbox", "notices", "quarantine", "state"):
         os.makedirs(os.path.join(root, sub))
     cfg = [f"root: {root}", "dropRoot: drop", "outbox: outbox", "notices: notices", "quarantine: quarantine",
            "state: state"]
@@ -38,7 +38,7 @@ def _place(root, agency, src):
     if src.endswith(".tar"):
         with tarfile.open(src) as t:
             t.extractall(os.path.join(root, "drop"))
-        return ["kestrel", "northgate", "ostra"]
+        return ["kestrel", "norgrove", "ostra"]
     for name in sorted(os.listdir(src)):
         shutil.copy(os.path.join(src, name), os.path.join(root, "drop", agency, name))
     return [agency]

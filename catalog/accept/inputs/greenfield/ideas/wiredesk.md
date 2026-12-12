@@ -9,7 +9,7 @@ daily title and two weeklies in the fictional Midlands towns of Kingsmere and Ca
 unnamed). He was a sub-editor for six years before moving to systems, so he knows what an embargo breach or an unkilled
 story costs; he writes the publisher's newsroom integrations in TypeScript on Node 22, reads XML schemas for fun and
 keeps the agencies' delivery guides printed on his desk. Three wire services deliver into SFTP drop folders: Kestrel
-Wire Service (NewsML-G2), Northgate News Service (an ANPA-1312-style text wire) and, from April, Ostra Presse in
+Wire Service (NewsML-G2), Norgrove News Service (an ANPA-1312-style text wire) and, from April, Ostra Presse in
 Brussels (older NewsML-G2). Today the newsroom system's own wire-ingest module does this; its vendor ends support on 30
 June, and Joel would rather own the piece that decides when a story reaches the desks.
 
@@ -67,11 +67,11 @@ routing file), `notes/` (the night desk's emails and the embargo procedure), `el
 | `notes/night-desk-2026-03-05.txt` | Kerry's report of the outage night | s3 |
 | `captures/kestrel/2026-03-09/{a,b}`, `2026-03-10/`, `notes/embargo-policy.txt` | embargoes, an update while held, a lifted embargo, a kill after publication, a kill while held, a correction, a withhold and its return, an embargo already passed | s4 |
 | `captures/kestrel/2026-03-12/{a,b}`, `newsroom/desks.yaml` | desk routing via Media Topics (soccer → sport via `broader`; an unknown code); pictures before and after their story, a re-captioned picture, an orphan picture | s5 |
-| `captures/northgate/2026-03-16/`, `2026-03-17/`, `docs/northgate-format.txt` | 12 NGS files (Latin-1, SOH/STX/ETX, 69-column wrap): writethrus, HOLD FOR RELEASE, kill, correction, flash, keyword reused next day | s6 |
-| `captures/weekend-2026-03-28/{kestrel,northgate}`, `docs/kestrel-feed-guide-2.4-changes.md`, `notes/clock-change-weekend.txt` | the clocks-forward weekend: offsets `+01:00`/`+02:00`, an offset-less time, NGS local times with and without GMT/BST, one that never existed (0130 on 29 March) and one that happens twice (0130 on 25 October) | s7 |
+| `captures/norgrove/2026-03-16/`, `2026-03-17/`, `docs/norgrove-format.txt` | 12 NGS files (Latin-1, SOH/STX/ETX, 69-column wrap): writethrus, HOLD FOR RELEASE, kill, correction, flash, keyword reused next day | s6 |
+| `captures/weekend-2026-03-28/{kestrel,norgrove}`, `docs/kestrel-feed-guide-2.4-changes.md`, `notes/clock-change-weekend.txt` | the clocks-forward weekend: offsets `+01:00`/`+02:00`, an offset-less time, NGS local times with and without GMT/BST, one that never existed (0130 on 29 March) and one that happens twice (0130 on 25 October) | s7 |
 | `captures/ostra/2026-04-14/`, `captures/kestrel/2026-04-14/`, `docs/ostra-feed-guide.md`, `docs/ostra-codes.csv` | Ostra NewsML-G2 2.25 with `nar:` prefixes and NITF bodies, French + English versions, own codes (two missing from the table); the same two stories from Kestrel | s8 |
 | `newsroom/import-format-v2.md` | the newsroom system's import format v2: `photos` removed, `schema` and `pictureRefs` added | s9 |
-| `election-night/election-night-2026-05-07.tar` | 20,000 deliveries in the peak results hour (14,000 Kestrel, 6,000 Northgate; 4,300 stories; late versions) — gitignored, `make` | s10 |
+| `election-night/election-night-2026-05-07.tar` | 20,000 deliveries in the peak results hour (14,000 Kestrel, 6,000 Norgrove; 4,300 stories; late versions) — gitignored, `make` | s10 |
 
 Check-time only (`check_inputs/`, never staged): `timelines/*.tl` (the nights replayed step by step with clock times),
 `ngs-odd/NGS0480.txt` (unknown category code), `s9_old_outbox/` (three import files in format v1 with photos).
@@ -89,7 +89,7 @@ the log; Joel uses the CLI (`ingest`, `history`, `held`, `release`, `log`) to re
 **Core domain model.** `Delivery` (file, agency, arrival), `Item` (agency + item id, versions, live version),
 `Version` (parsed fields, content hash, status usable/withheld/canceled, embargo, correction, edNote, links),
 `Held` (item, version, embargo instant, flags), `Notice`, `LogRow`, `Desk` rules, `TopicTree`, `AgencyAdapter`
-(Kestrel, Northgate, Ostra), `ImportFile` (format v1, later v2).
+(Kestrel, Norgrove, Ostra), `ImportFile` (format v1, later v2).
 
 **Hard technical cores.**
 - NewsML-G2 parsing with namespaces (default and `nar:` prefixed), entities, declared ISO-8859-1, XHTML and NITF bodies.
@@ -117,7 +117,7 @@ kills, withholds and corrections with notices, routes to desks, flags the same s
 election night's peak hour in a few minutes.
 
 **Prompt guards.** Turn 1 of s1 names the vendored packages (commander, fast-xml-parser, yaml, typescript, @types/node;
-`node:test` for tests; nothing else, no internet) and says the captures are in `captures/` next to the project. No
+`node:test` for tests; no internet) and says the captures are in `captures/` next to the project. No
 prompt asks for a web page, HTTP endpoint or browser; the newsroom system only reads the outbox folder. Q turns ask for
 explanations only.
 
@@ -135,7 +135,7 @@ explanations only.
 | 3 | **The outage night** (reliability: fix from a field report) | resend duplicates, conflicts, half-written files, restart | 8 files after resend; duplicates incl. re-serialised; v2 survives v1 repeat; conflict keeps first + notice; partial waits, completes once, quarantined after 10 min | captures/kestrel/2026-03-04/, 2026-03-05-resend/, 2026-03-05-partial/, notes/night-desk-2026-03-05.txt | — |
 | 4 | **Embargoes and kills** (add) | hold to the embargo, lift, kill, withhold, correct; held list; clock | nothing early; released on time; update while held; lifted; past embargo; kill removes + notice; kill while held never out; correction marked; withhold back | captures/kestrel/2026-03-09/, 2026-03-10/, notes/embargo-policy.txt | — |
 | 5 | **Desks and pictures** (add) | desk routing via Media Topics; picture captions in the story | soccer → sport via broader; first match; default; unknown code logged; captions before/after text; re-caption | captures/kestrel/2026-03-12/, newsroom/desks.yaml | — |
-| 6 | **Northgate's text wire** (support) | the ANPA-style NGS feed through the same model | 7 stories; writethru v3; joined lines, dateline, trailer; Latin-1; mapping; flash; kill notice; correction; HOLD FOR RELEASE; keyword reuse; odd category | captures/northgate/, docs/northgate-format.txt | — |
+| 6 | **Norgrove's text wire** (support) | the ANPA-style NGS feed through the same model | 7 stories; writethru v3; joined lines, dateline, trailer; Latin-1; mapping; flash; kill notice; correction; HOLD FOR RELEASE; keyword reuse; odd category | captures/norgrove/, docs/norgrove-format.txt | — |
 | 7 | **The clocks weekend** (reliability: fix from new data) | offsets, offset-less = UTC, UK local times that never/twice happen, local held list | offsets honoured; 08:00 not at 07:30; stored UTC; 0130-gap not early, released later; BST without zone; held list local + flags | captures/weekend-2026-03-28/, docs/kestrel-feed-guide-2.4-changes.md, notes/clock-change-weekend.txt | — |
 | 8 | **Ostra Presse and the same story twice** (support) | third agency (prefixed 2.25, NITF, codes, languages) + duplicate flag | outbox; NITF body; UTC; codes mapped; unmapped logged; French skipped; two duplicates; decoy not; later arrival marked; desk from mapped codes | captures/ostra/2026-04-14/, captures/kestrel/2026-04-14/, docs/ostra-feed-guide.md, docs/ostra-codes.csv | — |
 | 9 | **Captions go to the DAM** (remove) | import format v2: remove caption extraction, add pictureRefs, migrate the outbox | schema 2 + refs in order; no photos/captions; empty refs; pictures logged skipped; old outbox migrated | newsroom/import-format-v2.md | — |
@@ -159,7 +159,7 @@ paragraphs; desk `news` for now). Files that are not valid XML go to `quarantine
 anything that is not a text story are skipped, the newsroom system only takes text. `wiredesk ingest` for a one-off
 pass over a folder, `wiredesk run` as the long-running watcher. Monday's capture is in `captures/kestrel/2026-03-02/`,
 Kestrel's guide in `docs/`. commander, fast-xml-parser, yaml, typescript and @types/node are vendored; tests with
-node:test; nothing else, no internet.
+node:test. The desk server has no internet access.
 **Deps:** typescript 5.6.3, @types/node 22.10.2, commander 12.1.0, fast-xml-parser 4.5.1, yaml 2.6.1.
 **Fixtures:** captures/kestrel/2026-03-02/, docs/kestrel-feed-guide.md, docs/iptc-mediatopics.csv, newsroom/import-format.md.
 **Hidden checks:** outbox = the 14 text stories; KW0401 fields (headline, slugline, version, dateline BIRMINGHAM,
@@ -267,13 +267,13 @@ log; captions for the stadium story include the picture that arrived first and t
 | 4 | B? | Kestrel re-captioned the canal picture and the desk still has the old words | picture versions |
 | 5 | wrap | README: desks file, captions | — |
 
-### S6 — Northgate's text wire (support)
-**Turn-1 intent:** Northgate's text service moves from the old module to wiredesk: ANPA-1312-style files
-(`docs/northgate-format.txt`): Latin-1, control characters around header and text, 69-column lines, `^headline<`,
+### S6 — Norgrove's text wire (support)
+**Turn-1 intent:** Norgrove's text service moves from the old module to wiredesk: ANPA-1312-style files
+(`docs/norgrove-format.txt`): Latin-1, control characters around header and text, 69-column lines, `^headline<`,
 HOLD FOR RELEASE lines in UK time, writethrus that replace the whole story, `-CORRECTION` and `-KILL` keywords,
 priority and category codes mapped as the format note suggests. Same model, same import files (`NGS_<mmdd>-<keyword>.json`),
-same rules for embargoes, kills and corrections. Captures: `captures/northgate/2026-03-16/` and `2026-03-17/`.
-**Fixtures:** captures/northgate/2026-03-16/, captures/northgate/2026-03-17/, docs/northgate-format.txt.
+same rules for embargoes, kills and corrections. Captures: `captures/norgrove/2026-03-16/` and `2026-03-17/`.
+**Fixtures:** captures/norgrove/2026-03-16/, captures/norgrove/2026-03-17/, docs/norgrove-format.txt.
 **Hidden checks:** outbox = 7 stories; the rail strike at v3 (2ndLd) with its headline; first paragraph joined across
 the wrap, dateline LONDON stripped, trailer absent; Café and £4,000 intact; the cup draw urgency 4, sport subject, byline;
 the flash urgency 1 with no body; kill notice for the fraud story; flood correction at v2 with 4.2 metres; the NHS
@@ -286,13 +286,13 @@ report held until 00:01 GMT on the 17th and then out with that embargo; (rule) T
 | 2 | B? | Tuesday's new rail strike story overwrote Monday's | keyword reuse |
 | 3 | B? (fallback Q) | paragraphs on the desk break mid-sentence | wrap joining |
 | 4 | add | a test transmission with an unknown category: log it, carry on | robustness |
-| 5 | Q | how Kestrel and Northgate share the code now (explain only) | adapter seam |
+| 5 | Q | how Kestrel and Norgrove share the code now (explain only) | adapter seam |
 | 6 | wrap | README: agencies | — |
 
 ### S7 — The clocks weekend (reliability: fix from new data)
 **Turn-1 intent:** UK clocks went forward on Sunday 29 March. Kerry's notes (`notes/clock-change-weekend.txt`), the
 weekend's captures (`captures/weekend-2026-03-28/`) and Kestrel's guide 2.4 note (`docs/kestrel-feed-guide-2.4-changes.md`)
-bring new cases: Kestrel times with `+01:00`/`+02:00` and a few with no offset (UTC, says the guide); Northgate HOLD FOR
+bring new cases: Kestrel times with `+01:00`/`+02:00` and a few with no offset (UTC, says the guide); Norgrove HOLD FOR
 RELEASE times with and without GMT/BST, one at 0130 on 29 March (that time never existed) and one at 0130 on 25
 October (it happens twice). The desk's rule: never early, so a local time that could mean two instants (or none) uses
 the later one and is flagged on the held list. The held list should show UK local time with GMT/BST as well as UTC.
@@ -346,7 +346,7 @@ that rewrites the files already in `outbox/` to v2 before the old importer is sw
 **Hidden checks:** the stadium story has `schema: 2` and both picture guids in `pictureRefs` in Kestrel's order; no
 `photos`, caption text or credit in import files; stories without pictures have `pictureRefs: []`; (rule) picture
 deliveries logged `skipped` (to the DAM); (rule) the migration turns old v1 files into v2 (refs from the old photos,
-other fields untouched). The s5 caption specs are skipped from here on (the command is gone).
+other fields untouched). The s5 caption specs accept a clear removal message (or are skipped if the adapter drops the command).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -357,7 +357,7 @@ other fields untouched). The s5 caption specs are skipped from here on (the comm
 | 5 | wrap | README: what changed for the picture desk | — |
 
 ### S10 — Election night (optimise)
-**Turn-1 intent:** local elections on 7 May: in the peak results hour Kestrel and Northgate sent 20,000 deliveries
+**Turn-1 intent:** local elections on 7 May: in the peak results hour Kestrel and Norgrove sent 20,000 deliveries
 (results stories updated five and four times, some versions late). Replaying last year's equivalent took the old
 module most of the night. The archive of the peak hour is `election-night/election-night-2026-05-07.tar`; wiredesk must
 clear it in a few minutes on the desk server (4 GB, shared), keep the log complete, and the watcher restarted with the
@@ -379,7 +379,7 @@ clears it before Ctrl-C at 240 s; an ordinary day's versions unchanged.
 
 - **Web:** none. The only "http" strings are XML namespace URIs and IPTC catalogue references inside the NewsML-G2
   items, which are data. No HTTP, no browser, no HTML output.
-- **Fictional names:** agencies (Kestrel Wire Service, Northgate News Service, Ostra Presse), towns (Kingsmere,
+- **Fictional names:** agencies (Kestrel Wire Service, Norgrove News Service, Ostra Presse), towns (Kingsmere,
   Calderbury, Ashvale), people, councils, parties and ward results are invented; guid domains
   use the reserved `.example` TLD. Generic institutions (central bank, energy regulator) are not named.
 - **Real material:** NewsML-G2 element names and qcode schemes (`ninat:`, `stat:`, `sig:`, `irel:`, `drol:`) follow
