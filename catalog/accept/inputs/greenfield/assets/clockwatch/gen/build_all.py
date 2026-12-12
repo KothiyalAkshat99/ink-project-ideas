@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """clockwatch asset generator (stdlib only, deterministic, seed 6107).
 
-Arjun's spool captures from a prop-trading firm's hosts: chrony 4.x tracking.log files (with the default 32-line
+Eoin's spool captures from a prop-trading firm's hosts: chrony 4.x tracking.log files (with the default 32-line
 banner), linuxptp ptp4l/phc2sys syslog lines, a copytruncate capture, a month of two gateways' logs (rotated daily,
 gzip), and a 200-host 1 Hz load set. Hosts, IPs and clock IDs are made up. The module's evidence functions are the
 reference engine that writes truth/clockwatch.json.
@@ -409,7 +409,7 @@ def main():
         f.write("\n")
 
 
-CAPTURE_NOTE = """How the 2025-03-05 capture was taken (Arjun)
+CAPTURE_NOTE = """How the 2025-03-05 capture was taken (Eoin)
 
 Platform switched the backoffice hosts' logrotate to copytruncate on 4 March (their log shipper keeps the file open).
 On bo-03 and bo-04 I copied tracking.log every second from 06:00 to 09:00 on 5 March.
@@ -423,7 +423,7 @@ tracking.log, append the lines of 1_ at their pace, copy the file to tracking.lo
 bytes, then append the lines of 2_.
 """
 
-RULES_TOML = """# clockwatch alert rules (Arjun's first set)
+RULES_TOML = """# clockwatch alert rules (Eoin's first set)
 # Tolerances come from the host's class in the registry.
 
 [[rule]]

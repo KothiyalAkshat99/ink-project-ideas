@@ -3,12 +3,12 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#6`, audit v3 verdict PASS) · **Domain:**
 trading infrastructure / time sync / operations evidence · **Depth:** 4/5 · **Card id:** `clockwatch`
 
-**Persona:** Arjun Mehta, 36, site reliability engineer at a 40-person proprietary trading firm in London (fictional,
+**Persona:** Eoin Prosser, 36, site reliability engineer at a 40-person proprietary trading firm in London (fictional,
 unnamed): eight order gateways and two market-data handlers disciplined by chrony from a GNSS-fed PPS, four back-office
 hosts on NTP, and an FPGA team whose hosts run linuxptp. The firm's licensed time-monitoring agent reaches end of
 support in June and the vendor has nothing for on-prem installs; its dashboards were the only record of clock offsets.
 Compliance's annual review wants a year of evidence per gateway that it stayed within 100 µs of UTC (1 ms for back
-office), every excursion explained. Arjun writes the firm's Go tooling (deploy agents, log shippers); he wants a small
+office), every excursion explained. Eoin writes the firm's Go tooling (deploy agents, log shippers); he wants a small
 daemon that reads the logs the hosts already write and keeps evidence he can query from the command line.
 
 **Why not an existing tool:** chrony and linuxptp write the numbers but keep no history; Prometheus exporters for them
@@ -76,7 +76,7 @@ against the tolerance class the host had at the time, with the reference it was 
 be shown with its worst divergence, its excursions and the raw samples around them, and the store can prove it was not
 edited.
 
-**Who uses it and why.** Arjun runs it; the on-call engineer gets its alerts (through the firm's router from s9); the
+**Who uses it and why.** Eoin runs it; the on-call engineer gets its alerts (through the firm's router from s9); the
 FPGA team reads PTP hosts' evidence; compliance gets the quarterly report and the verify output.
 
 **Core domain model.**
@@ -95,10 +95,10 @@ rotation styles, raises alerts into the firm's router, answers evidence queries 
 maintenance annotations, holds a year of 200 hosts at 1 Hz in a bounded store, and verifies its own hash chain.
 
 **Prompt guards.** Turn 1 of every session says where the files are; Go modules only from the vendor folder; no network.
-Prompts quote what Arjun sees (a log line, a status line, a report row), never truth.
+Prompts quote what Eoin sees (a log line, a status line, a report row), never truth.
 
 **Planted clashes (X):**
-- **X1 (s5 → s9): local escalation and mutes.** In s5 Arjun asks for alerts with acks, escalation of an alert nobody
+- **X1 (s5 → s9): local escalation and mutes.** In s5 Eoin asks for alerts with acks, escalation of an alert nobody
   acknowledged within 15 minutes, and a `mute` command for hosts under maintenance. In s9 the firm's central alert
   router takes over repeats, escalation and silences; clockwatch's own escalation and mutes go, alerts are handed to the
   router's inbox, configs that still set them get a warning.
@@ -140,7 +140,7 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 real captures); never a single flag.
 
 ### S1 — Evidence from a spool (add)
-**Turn-1 intent:** the vendor note (`notes/vendor_eol_2025-01.txt`) says why. Arjun wants `clockwatch`, a Go CLI, to
+**Turn-1 intent:** the vendor note (`notes/vendor_eol_2025-01.txt`) says why. Eoin wants `clockwatch`, a Go CLI, to
 read a spool laid out like `/var/log/chrony` per host (`spool_2025-03-03/chrony/<host>/tracking.log`, chrony 4.x
 format: the banner repeats every 32 lines, offsets in seconds in e-notation) and a registry
 (`registry/hosts.csv`, `registry/tolerance_classes.csv`). `clockwatch check` prints per host: samples, max |offset| in
@@ -210,7 +210,7 @@ offset lines) there is no sample. Gaps for PTP hosts are more than 4 s. Registry
 
 ### S4 — Copytruncate (reliability (fix), X2)
 **Turn-1 intent:** platform switched the back-office hosts' logrotate to copytruncate because their log shipper keeps
-files open. Arjun captured a morning on bo-03 and bo-04 (`capture_2025-03-05/`, with `HOW_CAPTURED.txt`): the file is
+files open. Eoin captured a morning on bo-03 and bo-04 (`capture_2025-03-05/`, with `HOW_CAPTURED.txt`): the file is
 copied to `tracking.log.1` and truncated to zero bytes in place, and chrony keeps appending to the same file. The daemon
 must handle this as well as rename: every sample recorded exactly once, no false gap, and the rotation noted in its log.
 
