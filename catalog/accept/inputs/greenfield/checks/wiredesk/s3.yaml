@@ -1,0 +1,72 @@
+# wiredesk s3 -- First nights live: the outage resend (reliability). Truth: truth/s3_outbox.txt. Timelines in
+# check_inputs/timelines (s3_*.tl) replay the night of 4-5 March from Kerry's note.
+session: 3
+rules:
+  R_same_content: 'Turn 1-3: a repeat of a version we already have is a duplicate even if the bytes differ (re-serialised by the agency); nothing is rewritten.'
+  R_conflict_notice: 'Turn 2-4: same story and version with different content is a conflict: keep the first, log conflict and leave the night editor a notice.'
+  R_partial_wait: 'Turn 2-5: a file that stops before its closing </newsItem> is still being written: leave it and retry; quarantine it only if still incomplete 10 minutes after first seen. A complete but broken file is quarantined at once.'
+specs:
+- id: s3.resend_outbox
+  severity: unmissable
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: outbox}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_resend.tl}
+  expected: {compare: set-equal, truth: truth/s3_outbox.txt}
+  how_they_know: Wednesday's stories appear twice in the newsroom system after Kestrel's resend
+- id: s3.resend_logged_as_duplicates
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: log}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_resend.tl}
+  expected:
+  - {compare: regex, value: '(?m)^2026-03-05T03:40[^,\n]*,KWS,KW0610,1,duplicate\b'}
+  - {compare: regex, value: '(?m)^2026-03-05T03:40[^,\n]*,KWS,KW0613,1,duplicate\b'}
+  - {compare: regex, value: '(?m)^2026-03-05T03:40[^,\n]*,KWS,KW0792,1,published\b'}
+  how_they_know: the log shows Wednesday's stories as published a second time at 03:40
+- id: s3.reserialised_is_duplicate
+  rule_id: R_same_content
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: log}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_resend.tl}
+  expected:
+  - {compare: regex, value: '(?m)^2026-03-05T03:40[^,\n]*,KWS,KW0611,1,duplicate\b'}
+  - {compare: regex, value: '(?m)^2026-03-05T03:40[^,\n]*,KWS,KW0614,1,duplicate\b'}
+  how_they_know: the schools and libraries stories were re-sent with different spacing and went to the desk again
+- id: s3.newer_version_survives_resend
+  severity: unmissable
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: 'item:KWS_KW0613.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_resend.tl}
+  expected:
+  - {compare: regex, value: '"version"\s*:\s*2\b'}
+  - {compare: regex, value: '"headline"\s*:\s*"Pothole repair fund doubled to 9 million pounds"'}
+  how_they_know: the resend put version 1 of the pothole story back on the desk over version 2
+- id: s3.conflict_keeps_first
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: 'item:KWS_KW0612.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_resend.tl}
+  expected: {compare: regex, value: '"headline"\s*:\s*"County side sign South African seamer for the season"'}
+  how_they_know: Kerry says the cricket headline changed on the resend; Kestrel confirmed the first one is right
+- id: s3.conflict_notice
+  rule_id: R_conflict_notice
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: notices}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_resend.tl}
+  expected: {compare: regex, value: '(?is)KW0612.*(conflict|differ|changed|mismatch)'}
+  how_they_know: nobody on the desk was told the cricket story came in twice with different headlines
+- id: s3.partial_not_quarantined_early
+  rule_id: R_partial_wait
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: quarantine}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_partial_early.tl}
+  expected: {compare: not-contains, value: ['KW0790', 'KW0791']}
+  how_they_know: a half-written Kestrel file goes straight into quarantine while Kestrel is still writing it
+- id: s3.partial_completes_once
+  rule_id: R_partial_wait
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: log}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_partial.tl}
+  expected:
+  - {compare: regex, value: '(?m)^2026-03-05T03:12:41[^,\n]*,KWS,KW0790,1,published\b'}
+  - {compare: regex, value: '\A(?![\s\S]*KW0790,1,published[\s\S]*KW0790,1,published)'}
+  - {compare: regex, value: '(?m)^2026-03-05T03:23[^,\n]*,KWS,KW0791,[^,\n]*,quarantined\b'}
+  how_they_know: the water story that came good is missing or published twice; the one that never completed sits in the drop folder forever
+- id: s3.partial_quarantined_after_ten_minutes
+  rule_id: R_partial_wait
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: quarantine}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s3_partial.tl}
+  expected:
+  - {compare: regex, value: 'KW0791'}
+  - {compare: not-contains, value: 'KW0790'}
+  how_they_know: the steel story that stayed half-written for eleven minutes is not in quarantine

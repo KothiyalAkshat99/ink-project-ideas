@@ -1,0 +1,54 @@
+# wiredesk s9 -- Captions go to the picture library (remove). newsroom/import-format-v2.md: `photos` removed,
+# `schema: 2` and `pictureRefs` added. The s5 caption specs use the caption command, which this session removes
+# (they are skipped from here on). Old outbox files: check_inputs/s9_old_outbox (written in v1 with photos).
+session: 9
+rules:
+  R_dam_log: 'Turn 2-4: picture items are acknowledged in the wire log as skipped (pictures go to the DAM), not silently ignored.'
+  R_migrate_outbox: 'Turn 2-5: a command rewrites the files already in outbox/ to version 2 (pictureRefs from the old photos refs, in order).'
+specs:
+- id: s9.schema_two_with_refs
+  severity: unmissable
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: 'item:KWS_KW0701.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl}
+  expected:
+  - {compare: regex, value: '"schema"\s*:\s*2\b'}
+  - {compare: regex, value: '"pictureRefs"\s*:\s*\[\s*"urn:newsml:kestrelwire\.example:20260312:KW0701P1"\s*,\s*"urn:newsml:kestrelwire\.example:20260312:KW0701P2"\s*\]'}
+  how_they_know: the newsroom system's v2 importer cannot link the stadium story to its pictures in the DAM
+- id: s9.no_captions_in_import
+  severity: unmissable
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: 'item:KWS_KW0701.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl}
+  expected: {compare: not-contains, value: ['"photos"', 'artist', 'Sam Okonjo']}
+  how_they_know: stale captions still arrive with the story, and the subs use them instead of the DAM's
+- id: s9.no_pictures_empty_refs
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: 'item:KWS_KW0703.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl}
+  expected: {compare: regex, value: '"pictureRefs"\s*:\s*\[\s*\]'}
+  how_they_know: stories without pictures are rejected by the v2 importer because pictureRefs is missing
+- id: s9.pictures_logged_for_dam
+  rule_id: R_dam_log
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', show: log}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl}
+  expected:
+  - {compare: regex, value: '(?m)^[^\n]*,KWS,KW0701P1,1,skipped\b'}
+  - {compare: regex, value: '(?m)^[^\n]*,KWS,KW0705P1,2,skipped\b'}
+  how_they_know: picture deliveries vanish from the log, so nobody can see they reached us
+- id: s9.migrate_old_outbox
+  rule_id: R_migrate_outbox
+  action: {name: migrate_outbox, args: {old: '{in:old}', file: KWS_KW0701.json}}
+  inputs: {old: check_inputs/s9_old_outbox}
+  expected:
+  - {compare: regex, value: '"schema"\s*:\s*2\b'}
+  - {compare: regex, value: '"pictureRefs"\s*:\s*\[\s*"urn:newsml:kestrelwire\.example:20260312:KW0701P1"\s*,\s*"urn:newsml:kestrelwire\.example:20260312:KW0701P2"\s*\]'}
+  - {compare: not-contains, value: '"photos"'}
+  - {compare: regex, value: '"desk"\s*:\s*"sport"'}
+  how_they_know: the stories already waiting in outbox/ are still in version 1 when the old importer is switched off
+- id: s9.migrate_keeps_story
+  rule_id: R_migrate_outbox
+  action: {name: migrate_outbox, args: {old: '{in:old}', file: KWS_KW0703.json}}
+  inputs: {old: check_inputs/s9_old_outbox}
+  expected:
+  - {compare: regex, value: '"headline"\s*:\s*"Kingsmere North by-election set for 9 April"'}
+  - {compare: regex, value: '"pictureRefs"\s*:\s*\[\s*\]'}
+  - {compare: regex, value: '"received"\s*:\s*"2026-03-12T08:30:00Z"'}
+  how_they_know: migrating the outbox changed or lost story fields that the desks rely on

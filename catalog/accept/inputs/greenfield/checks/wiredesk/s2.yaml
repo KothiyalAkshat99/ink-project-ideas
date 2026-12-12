@@ -1,0 +1,69 @@
+# wiredesk s2 -- Story versions (add). Truth: truth/s2_outbox.txt; the version order is read off the file names in
+# captures/kestrel/2026-03-03 (the archive script prefixes the arrival sequence).
+session: 2
+rules:
+  R_log_versions: 'Turn 2-4: the wire log says updated for a newer version and older-ignored for a version that arrived after a newer one.'
+  R_history_marks: 'Turn 3-5: history lists every version received with its time and headline, says which one is live and marks late arrivals as ignored.'
+specs:
+- id: s2.outbox_names
+  severity: unmissable
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: outbox}}
+  inputs: {drops: samples/captures/kestrel/2026-03-03}
+  expected: {compare: set-equal, truth: truth/s2_outbox.txt}
+  how_they_know: eleven deliveries are five stories; the outbox has a file per version or loses one
+- id: s2.newest_version_wins
+  severity: unmissable
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0521.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-03}
+  expected:
+  - {compare: regex, value: '"version"\s*:\s*4\b'}
+  - {compare: regex, value: '"headline"\s*:\s*"Kingsmere bus fare cap rise approved by combined authority"'}
+  - {compare: regex, value: 'approved by seven votes to two on Tuesday afternoon\.'}
+  how_they_know: the desk still has an earlier bus-fares version after Kestrel's version 4 came in
+- id: s2.late_older_version_ignored
+  severity: unmissable
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0521.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-03}
+  expected: {compare: not-contains, value: 'combined authority confirms'}
+  notes: v2 arrives after v3 (0106 after 0104); with the full folder v4 is live, the v2 headline must never be
+  how_they_know: version 2 turned up late and overwrote the newer story on the desk
+- id: s2.first_seen_at_v2
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0533.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-03}
+  expected:
+  - {compare: regex, value: '"version"\s*:\s*2\b'}
+  - {compare: regex, value: '"headline"\s*:\s*"Night-shift staff to park free at Calderbury General"'}
+  how_they_know: Kestrel's version 1 of the parking story never arrived; version 2 is not published because there was no version 1
+- id: s2.slugline_change
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0530.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-03}
+  expected:
+  - {compare: regex, value: '"slugline"\s*:\s*"Rail-Strike-Talks"'}
+  - {compare: regex, value: '"version"\s*:\s*2\b'}
+  how_they_know: the rail story's new slugline makes it a second story on the desk instead of replacing the first
+- id: s2.urgency_change
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0536.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-03}
+  expected:
+  - {compare: regex, value: '"version"\s*:\s*3\b'}
+  - {compare: regex, value: '"urgency"\s*:\s*3\b'}
+  - {compare: regex, value: 'investigators find faulty heater'}
+  how_they_know: the fire story still shows urgency 2 and yesterday's headline after the third version
+- id: s2.log_versions
+  rule_id: R_log_versions
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: log}}
+  inputs: {drops: samples/captures/kestrel/2026-03-03}
+  expected:
+  - {compare: regex, value: '(?m)^[^,\n]*,KWS,KW0521,2,older-ignored\b'}
+  - {compare: regex, value: '(?m)^[^,\n]*,KWS,KW0521,3,updated\b'}
+  - {compare: regex, value: '(?m)^[^,\n]*,KWS,KW0533,2,published\b'}
+  how_they_know: the log says version 2 of the bus story was published although it came in after version 3
+- id: s2.history_listing
+  rule_id: R_history_marks
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'history:KWS_KW0521'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-03}
+  expected:
+  - {compare: regex, value: '(?s)Bus fare cap to rise to 3 pounds in Kingsmere\b.*Kingsmere bus fare cap rise approved'}
+  - {compare: regex, value: '(?i)(ignored|older|late|out of order|superseded)'}
+  - {compare: regex, value: '(?i)(live|current|in outbox|published|active)'}
+  how_they_know: the night editor asks which versions of the bus story came in and which one is on the desk; history cannot tell her
