@@ -1,0 +1,160 @@
+# adjusterdesk s10 -- Eight years on the desk (optimise). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/adjusterdesk.json.
+session: 10
+rules:
+  R_archive: 'Turn 3: closed instruction years are archived to one file per year and stay searchable.'
+  R_timing: 'Turn 2: the diary can print how long it took to open (a --timing line in milliseconds).'
+specs:
+- id: s10.diary_fast
+  severity: unmissable
+  rule_id: R_timing
+  timeout: 1200
+  action:
+    name: diary_timing
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      events:
+      - '{in:ev4}'
+      cases: '{in:hcases}'
+      history_events: '{in:hev}'
+      adjuster: RB
+      now: 2025-04-30T17:00
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    ev4: samples/diary/events_2025-04.csv
+    ev5: samples/diary/events_2025-05.csv
+    ev6: samples/diary/events_2025-06.csv
+    hcases: project:history/closed_cases_2017-2024.csv
+    hev: project:history/diary_events_2017-2024.csv
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)\b([0-9]{1,2}|[12][0-9]{2}|300)(\.[0-9]+)?\s*ms\b
+  how_they_know: with eight years of closed cases loaded Rhys's diary reports more than 300 ms to open
+  notes: the diary's own --timing line; history files are made by `python3 -I gen/build_all.py --history` and staged in
+    the project
+- id: s10.diary_wall
+  timeout: 1200
+  action:
+    name: diary_timing
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      events:
+      - '{in:ev4}'
+      cases: '{in:hcases}'
+      history_events: '{in:hev}'
+      adjuster: RB
+      now: 2025-04-30T17:00
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    ev4: samples/diary/events_2025-04.csv
+    ev5: samples/diary/events_2025-05.csv
+    ev6: samples/diary/events_2025-06.csv
+    hcases: project:history/closed_cases_2017-2024.csv
+    hev: project:history/diary_events_2017-2024.csv
+  expected:
+  - compare: timing
+    max_seconds: 600
+  how_they_know: setting up the desk with the history and opening one diary takes most of a morning
+- id: s10.import_time
+  timeout: 1200
+  action:
+    name: history_search
+    args:
+      firm: '{in:firm}'
+      cases: '{in:hcases}'
+      events: '{in:hev}'
+      ref: HBL-19004417
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    hcases: project:history/closed_cases_2017-2024.csv
+    hev: project:history/diary_events_2017-2024.csv
+  expected:
+  - compare: timing
+    max_seconds: 600
+  how_they_know: importing and archiving the old system's history takes most of a morning
+- id: s10.search
+  rule_id: R_archive
+  timeout: 1200
+  action:
+    name: history_search
+    args:
+      firm: '{in:firm}'
+      cases: '{in:hcases}'
+      events: '{in:hev}'
+      ref: HBL-19004417
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    hcases: project:history/closed_cases_2017-2024.csv
+    hev: project:history/diary_events_2017-2024.csv
+  expected:
+  - compare: regex
+    value: HBL-19004417[\s\S]*2019
+  - compare: regex
+    value: \bRB\b
+  - compare: regex
+    value: 60,?000
+  how_they_know: a 2019 claim cannot be found after its year was archived, or the import count is not the 60,000 closed
+    cases
+- id: s10.current_unchanged
+  action:
+    name: sla_report
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      events:
+      - '{in:ev4}'
+      now: 2025-04-30T17:00
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    ev4: samples/diary/events_2025-04.csv
+    ev5: samples/diary/events_2025-05.csv
+    ev6: samples/diary/events_2025-06.csv
+  expected:
+  - compare: regex
+    value: NGM-77004135[^\n]*(?i:breach|late|missed)
+  - compare: regex
+    value: \A(?![\s\S]*NGM-77004143[^\n]*(?i:breach|late|missed|overdue))
+  - compare: regex
+    value: HBL-31200444[^\n]*(?i:breach|late|missed)
+  how_they_know: April's clocks changed after the storage rework
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test ./... fails

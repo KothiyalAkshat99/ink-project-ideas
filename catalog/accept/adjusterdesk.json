@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "id": "adjusterdesk",
+  "title": "adjusterdesk - case diary, SLA clocks, reserves and fee notes for an independent loss-adjusting firm",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#12",
+  "about": "I am a partner at a twelve-adjuster loss-adjusting firm and I used to be a backend developer. Our hosted case system is being withdrawn at the end of the year, and it never modelled what our insurers actually audit: first-contact clocks, Scottish versus English bank holidays, pauses while we wait for documents, reserve authority, fee scales and monthly returns in each insurer's layout. I want my own Go tool with one SQLite file and a terminal diary the adjusters open every morning, built around those contracts.",
+  "persona": "Partner at a twelve-adjuster independent loss-adjusting firm (UK household property claims for seven insurers); a former backend developer (Go, PostgreSQL) who qualified as a chartered loss adjuster and runs all of the firm's systems",
+  "stack": {
+    "language": "Go 1.23 (go test, vendored modules); cobra and modernc.org/sqlite from s1, yaml.v3 and Bubble Tea (bubbletea, lipgloss, bubbles) from s2",
+    "marker": "go.mod",
+    "build": "go build -mod=vendor -o bin/adjusterdesk ./cmd/adjusterdesk",
+    "test": "go test -mod=vendor ./...",
+    "starter": "Empty project folder with Tomasz's firm/, clients/, instructions/ and notes folders and a vendor/ directory holding cobra and modernc.org/sqlite (yaml.v3, bubbletea, lipgloss and bubbles are added to vendor/ before s2). The model creates the module (go.mod, cmd/adjusterdesk). No network.",
+    "dependencies": {
+      "1": [
+        "github.com/spf13/cobra v1.8.1",
+        "modernc.org/sqlite v1.34.4"
+      ],
+      "2": [
+        "gopkg.in/yaml.v3 v3.0.1",
+        "github.com/charmbracelet/bubbletea v1.3.4",
+        "github.com/charmbracelet/lipgloss v1.1.0",
+        "github.com/charmbracelet/bubbles v0.20.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Instructions in, cases out",
+      "kind": "add",
+      "intent": "Import Harbourline's CSV (amendments resent under the same claim number) and Northgate's fixed-length extract (amounts in pence, HDR/TRL records) into cases with states, assigned by district with backups for adjusters on leave; case list and case show.",
+      "fixtures": "instructions/HBL/HBL_instructions_20250414-17.csv; instructions/NGM/CLMX04_20250417.txt; clients/NGM/layout.txt; firm/adjusters.csv; firm/areas.csv",
+      "check": "98 cases, amendments not duplicated and carrying the new sum insured; Northgate amounts in pounds; the bad record on line 20 named and skipped; Pawel's districts go to RB; visited before contacted refused."
+    },
+    {
+      "theme": "Clocks and the morning diary",
+      "kind": "add",
+      "intent": "SLA clocks per client contract (clock hours or business days) on each contract's bank-holiday calendar, a pause while awaiting documents, an SLA report for any moment, and a Bubble Tea diary per adjuster with overdue items highlighted and a scripted dump mode.",
+      "fixtures": "clients/HBL/contract.yaml; clients/NGM/contract.yaml; firm/calendars/england-and-wales.txt; firm/calendars/scotland.txt; diary/events_2025-04.csv; diary/events_2025-05.csv",
+      "check": "27-hour call late, 22-hour call on time; Easter skipped for English visits; Easter Monday counts in Scotland (22 April call late); outstanding visits flagged; the paused report on time; the diary dump shows Grace's overdue visit."
+    },
+    {
+      "theme": "Reserves, authority and time",
+      "kind": "add",
+      "intent": "Reserve recommendations with a history per case and authority limits per adjuster: above the limit a partner signs off and the reserve does not change until then; time and expenses per case from the timesheet export.",
+      "fixtures": "reserves/recommendations_2025-04.csv; timesheets/time_2025-04.csv",
+      "check": "13 recommendations pending after one sign-off; the 18,500 recommendation leaves the 3,100 reserve in place; the history shows 42,000 and TW; HBL-31200427 has 8.25 hours and 24 miles."
+    },
+    {
+      "theme": "Calder & Wye's XML feed",
+      "kind": "support",
+      "intent": "A new client sends one namespaced XML file per instruction with its own peril codes; map them through his mapping file, hold instructions whose code is unmapped (naming the code), and show XML flags such as a vulnerable customer on the case and in the diary.",
+      "fixtures": "instructions/CWU/; clients/CWU/contract.yaml; clients/CWU/peril_codes.txt; clients/CWU/peril_map.yaml",
+      "check": "18 Calder & Wye cases next to the April ones; CW-MAL and CW-HVE named and held; CW-LEAK is escape of water; the vulnerable flag shows."
+    },
+    {
+      "theme": "Fee notes from the scales",
+      "kind": "add",
+      "intent": "Fee notes from each client's scale (bands by reserve, hourly with cap and minimum, fixed per stage) with disbursements and VAT, plus the partners' automatic interim fee note every 30 days on open cases with time on them; re-running a date never bills twice.",
+      "fixtures": "clients/HBL/fee_scale.yaml; clients/NGM/fee_scale.yaml; clients/CWU/fee_scale.yaml; notes/interim_fees.txt; reserves/recommendations_2025-05.csv; timesheets/time_2025-05.csv; diary/events_2025-05.csv",
+      "check": "Band fees 320 and 520; Northgate 250 minimum and 819 hourly; Calder & Wye 210 + 260; seven interim notes on 31 May; VAT on fee plus disbursements; no double billing on a re-run."
+    },
+    {
+      "theme": "Northgate's SLA review letter",
+      "kind": "reliability",
+      "intent": "An insurer's assurance letter sampled ten April claims and defines the awaiting-documents pause (next business day, ends at the last document, under two days ignored, chasers ignored); pause rules become per-contract settings and Harbourline keeps its own.",
+      "fixtures": "audit/NGM_sla_review_2025-06-12.txt; diary/events_2025-06.csv",
+      "check": "The unquoted sampled claims are recomputed (NGM-77004152 and 156 due 2 June, on time; 144 due 14 May); Harbourline's clocks unchanged; April's contact results unchanged."
+    },
+    {
+      "theme": "Monthly insurer returns",
+      "kind": "add",
+      "intent": "Each insurer's monthly return from its layout file: Harbourline CSV, Northgate fixed-width in pence, Calder & Wye semicolons with UK dates and a decimal comma; open and closed claims, SLA results, reserve and movement, fees billed.",
+      "fixtures": "clients/HBL/report_layout.yaml; clients/NGM/report_layout.yaml; clients/CWU/report_layout.yaml",
+      "check": "May returns: Harbourline's 58 claims with its header and no other insurer's; Northgate 67-character lines in pence; Calder & Wye's 18 claims in its own layout (470,00)."
+    },
+    {
+      "theme": "No more automatic interims",
+      "kind": "remove",
+      "intent": "Two insurers' revised panel terms bar interim invoices and their accounts teams rejected May's: remove the automatic interim fee run from s5; a manual interim request with a reason stays only where the contract allows it (Northgate).",
+      "fixtures": "notes/insurer_emails_2025-06.txt; timesheets/time_2025-06.csv",
+      "check": "The fee run raises none of the seven former interim notes; final and stage fees unchanged; a manual Northgate interim works; a Harbourline one is refused with the reason."
+    },
+    {
+      "theme": "Contracts with effective dates",
+      "kind": "support",
+      "intent": "Harbourline's renegotiated terms from 1 July (four business hours to first contact, two-day visits, fee bands up 6%) apply only to claims instructed from that date; contract diff between two dates.",
+      "fixtures": "incoming/HBL_contract_2025-07-01.yaml; instructions/HBL/HBL_instructions_20250701-03.csv; diary/events_2025-07.csv",
+      "check": "July calls late after four business hours but business hours do not run overnight; April claims keep the 24-hour rule; the diff names first contact and the visit."
+    },
+    {
+      "theme": "Eight years on the desk",
+      "kind": "optimise",
+      "intent": "Import the old system's history (60,000 closed claims, a million diary events); the diary still opens in under 300 ms, overdue lists update incrementally, closed instruction years go to yearly archive files that search still finds.",
+      "fixtures": "history/closed_cases_2017-2024.csv; history/diary_events_2017-2024.csv",
+      "check": "Diary open at most 300 ms with the history loaded; import and archive under 10 minutes; a 2019 claim found after archiving; April's SLA results unchanged."
+    }
+  ]
+}

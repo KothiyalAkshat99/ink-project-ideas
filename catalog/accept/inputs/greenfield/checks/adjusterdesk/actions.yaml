@@ -1,0 +1,173 @@
+# Abstract user actions for adjusterdesk. Hand-written 2026-12-12 (new50 carding pass).
+# Tomasz's files sit in the project folder: firm/ (adjusters.csv, areas.csv, calendars/), clients/<CODE>/ (contract,
+# layouts, fee scales, mappings), instructions/<CODE>/, diary/, reserves/, timesheets/, audit/, notes/, incoming/,
+# history/. Every action starts from a fresh, empty desk database unless it says otherwise, sets up the firm folder
+# and the listed client folders, then imports the files it is given in the order given.
+actions:
+  load_list:
+    does: sets up a fresh desk, imports the instruction files, and lists every case
+    args:
+      firm: absolute path of the firm/ folder
+      clients: list of absolute paths of client folders (clients/HBL, clients/NGM, ...)
+      instructions: list of absolute paths of instruction files or folders (CSV, fixed-layout text, XML)
+      events: optional list of diary event exports to import after the instructions
+    result: the full case list as the product prints or exports it (one line per case with reference, client,
+      peril, district, adjuster and state)
+  import_log:
+    does: the same set-up and import, keeping what the import printed (warnings, rejected lines, held instructions)
+    args:
+      firm: absolute path of the firm/ folder
+      clients: list of client folders
+      instructions: list of instruction files or folders
+    result: stdout and stderr of the import
+  case_show:
+    does: sets up, imports, then shows one case in full
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files or folders
+      events: optional list of diary event exports
+      reserves: optional list of reserve recommendation files
+      ref: the claim reference
+    result: stdout and stderr of the case view
+  advance:
+    does: sets up, imports, then moves one case through the given states with timestamps (as an adjuster does from
+      the diary)
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files
+      ref: the claim reference
+      steps: list of {state, at} in the order given
+    result: stdout and stderr of the last step and its exit code
+  sla_report:
+    does: sets up, imports instructions and diary events (and any extra contract versions), and prints the SLA
+      report for every case as at a given moment
+    args:
+      firm: firm folder
+      clients: list of client folders
+      contracts: optional list of extra contract version files to register before importing
+      instructions: list of instruction files or folders
+      events: list of diary event exports
+      now: the as-at moment, e.g. 2025-04-30T17:00
+    result: the SLA report text (one line per case or per case milestone, with due dates and met / breached /
+      open status as the product writes them)
+  diary_dump:
+    does: sets up and imports, then opens the terminal diary for one adjuster as at a moment, in the product's
+      scripted mode, and reads the dumped screen
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files
+      events: list of diary event exports
+      adjuster: initials
+      now: the as-at moment
+    result: the dumped screen text
+  reserves:
+    does: sets up, imports instructions and reserve recommendation files, applies partner sign-offs, then lists the
+      recommendations still waiting for sign-off
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files
+      events: optional list of diary event exports
+      reserves: list of recommendation files
+      approvals: optional list of {ref, by, at}
+    result: the pending sign-off list only
+  reserve_history:
+    does: the same as reserves, then prints the reserve history of one case
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files
+      events: optional list of diary event exports
+      reserves: list of recommendation files
+      approvals: optional list of {ref, by, at}
+      ref: the claim reference
+    result: the reserve history of that case
+  case_costs:
+    does: sets up, imports instructions and timesheet exports, prints time and expenses for one case
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files
+      timesheets: list of timesheet exports
+      ref: the claim reference
+    result: stdout of the cost view
+  fee_run:
+    does: sets up, imports instructions, events, reserve files (with sign-offs) and timesheets, runs the fee run as
+      of each date given in order, then lists every fee note raised
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files or folders
+      events: list of diary event exports
+      reserves: list of recommendation files
+      approvals: optional list of {ref, by, at}
+      timesheets: list of timesheet exports
+      as_of: list of run dates (yyyy-mm-dd)
+    result: the fee note list (one line per note with case, kind, net fee, disbursements and VAT) as the product prints it
+  interim_request:
+    does: the same set-up as fee_run, then asks for one manual interim fee note on one case with a reason
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files or folders
+      events: list of diary event exports
+      timesheets: list of timesheet exports
+      ref: the claim reference
+      as_of: date of the request
+      reason: free text
+    result: stdout and stderr of the request; the exit code is the product's
+  monthly_report:
+    does: the same set-up as fee_run (fee runs at each month end given), then writes one insurer's monthly report
+      for a month and reads the file back
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files or folders
+      events: list of diary event exports
+      reserves: list of recommendation files
+      approvals: optional list of {ref, by, at}
+      timesheets: list of timesheet exports
+      fee_runs: list of fee-run dates done before the report
+      client: insurer code (HBL, NGM, CWU)
+      month: yyyy-mm
+    result: the report file exactly as written
+  contract_diff:
+    does: registers an extra contract version, then asks for the differences between the client's terms on two
+      dates
+    args:
+      firm: firm folder
+      clients: list of client folders
+      contracts: list of extra contract version files
+      client: insurer code
+      from_date: yyyy-mm-dd
+      to_date: yyyy-mm-dd
+    result: stdout of the diff
+  history_search:
+    does: sets up a fresh desk, imports the old system's closed-case and diary history, archives closed years, then
+      searches for a reference
+    args:
+      firm: firm folder
+      cases: absolute path of the closed-case export
+      events: absolute path of the diary history export
+      ref: the claim reference to search for
+    result: stdout of the import, the archive step and the search, in that order
+  diary_timing:
+    does: sets up with the full history and the current files imported, then opens the diary for an adjuster in
+      scripted mode (open, dump, quit) with the product's timing line switched on
+    args:
+      firm: firm folder
+      clients: list of client folders
+      instructions: list of instruction files
+      events: list of diary event exports
+      cases: closed-case history export
+      history_events: diary history export
+      adjuster: initials
+      now: as-at moment
+    result: stdout and stderr of the timed diary open (including the product's own open-time line)
+  run_tests:
+    does: runs go test ./...
+    args: {}
+    result: the full test output
