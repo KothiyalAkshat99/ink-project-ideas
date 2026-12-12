@@ -3,12 +3,13 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#17`, audit v3 verdict PASS) ·
 **Domain:** food manufacturing traceability and recall · **Depth:** 4/5 · **Card id:** `lottrace`
 
-**Persona:** Sam Okafor, 33, traceability systems engineer at a snack manufacturer with two plants in the north of
+**Persona:** Sam Pickering, 33, traceability systems engineer at a snack manufacturer with two plants in the north of
 England (fictional, unnamed). Sam came up through the plant's engineering team, wrote the Go service that prints
 pallet labels and moves ERP exports around, and uses they/them. Last year the company bought a competitor's plant
 twenty miles away; it runs a different ERP. The first mock recall across both plants took nine hours, three exports
-and a whiteboard, and the certification scheme expects a full trace and customer notification inside four hours with
-evidence of each step's timing. Sam wants one tool that answers "where did this lot go" in seconds and runs the recall
+and a whiteboard; the certification scheme (BRCGS Food Safety) expects a full trace to be achievable within four
+hours, and the company's own recall procedure sets the same four hours for every affected customer to be notified,
+with evidence of each step's timing. Sam wants one tool that answers "where did this lot go" in seconds and runs the recall
 itself as a case. Calm, exact, allergic to "probably".
 
 **Why not an existing tool:** both ERPs track lots for stock, not genealogy; their recall reports stop at the first
@@ -145,7 +146,7 @@ cases) and a pallet label backward (batch → ingredient lots with kilograms). M
 
 **Hidden checks:**
 - Forward from R1-250303-019 (Pemberton PS-24184): its 6 batches and 15 delivery notes; cases per customer (e.g.
-  Brindle 240, Kestrel 120).
+  Brindle 240, Hawthorn 120).
 - No early-March batch and neither Moorgate Wakefield nor Corrie appear.
 - Backward from pallet 050999990001000157: batch B1-250303-L12 and its five lots, 540 kg from R1-250228-015.
 - (R_supplier_lot) tracing "PS-24184" gives the same batches.
@@ -217,7 +218,7 @@ the lot at a time, scope it by production dates, build the hold list from the WM
 (`wms/stock_snapshot_2025-03-24.csv`: pallets and lots on site), case notes, and a status per affected customer.
 
 **Hidden checks:**
-- Scope: the 16 batches; Brindle 660, Kestrel 240, Moorgate Wakefield 180 cases.
+- Scope: the 16 batches; Brindle 660, Hawthorn 240, Moorgate Wakefield 180 cases.
 - Hold list: the 112 affected pallets still on site; no pallet that already shipped.
 - (R_case_notes) every affected customer has a status (to notify).
 
@@ -357,6 +358,6 @@ closed case on today's data must show what arrived late without touching the pac
 - **No fix presumes a bug:** s3 brings the WMS relabel export, data the tool never had.
 - **Persona title** is "traceability systems engineer" to keep clear of idea 36's quality-systems persona; trigger is
   the acquisition, not an audit (the four-hour target is the certification scheme's background requirement).
-- **s2 inferred spec after s7:** `s2.inferred` expects inferred links and will fail as a regression once s7 removes
-  them, like any removed feature's spec; the planner knows s7 retires it.
+- **s2 inferred spec after s7:** `s2.inferred` accepts either the inferred links (marked) or the post-removal trace (no
+  4-7 March line-2 batch, nothing marked inferred), per the set-wide removed-feature rule.
 - **Fictional world:** suppliers, customers and lot codes are invented; SSCCs use a non-existent company prefix.

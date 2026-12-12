@@ -35,7 +35,7 @@ FG = {"FG-CRISP-PAP40": ("Ridge crisps paprika 40 g, case of 32", "SEAS-PAP"),
       "FG-STICK-PAP40": ("Potato sticks paprika 40 g, case of 32", "SEAS-PAP")}
 SUPPLIERS = {"FENLAND": "Fenland Starch Ltd", "BALTIC": "Baltic Seed Oils", "CHESHIRE": "Cheshire Brine Co",
              "PEMBERTON": "Pemberton Spice", "CALDER": "Calder Flexibles", "RIBBLE": "Ribble Board"}
-CUSTOMERS = {"C101": "Brindle Wholesale", "C102": "Kestrel Cash & Carry", "C103": "Moorgate Retail DC Wakefield",
+CUSTOMERS = {"C101": "Brindle Wholesale", "C102": "Hawthorn Cash & Carry", "C103": "Moorgate Retail DC Wakefield",
              "C104": "Moorgate Retail DC Daventry", "C105": "Halden Vending", "C106": "Pennine Foodservice",
              "C107": "Oxbow Convenience", "C108": "Larkfield Stores", "C109": "Corrie Distribution",
              "C110": "Tamsin Snacks Export"}
