@@ -176,8 +176,8 @@ system's monthly case exports (`theatres/cases/theatre_cases_2026-01.csv` … `-
 block for Q1 (1 Jan - 31 Mar): sessions that happened (closures in `closures_2026.csv` skipped), allocated minutes,
 minutes the owning service's patients were in theatre inside the session window, utilisation %, overrun minutes; and
 the same per service. Three consultants hold personal blocks: report those per surgeon too, with how much of the time
-the named surgeon operated and how much was cover by colleagues. Maven runs offline; picocli and JUnit are in the local
-repository, nothing else, no internet.
+the named surgeon operated and how much was cover by colleagues. Maven runs offline; picocli and JUnit are already in the local
+repository; the hospital network blocks the internet.
 **Deps:** info.picocli:picocli:4.7.6, org.junit.jupiter:junit-jupiter:5.11.3 (test), the pinned build plugins.
 **Fixtures:** theatres/template_2026Q1.csv, theatres/cases/theatre_cases_2026-01.csv, theatres/cases/theatre_cases_2026-02.csv,
 theatres/cases/theatre_cases_2026-03.csv, theatres/theatres.csv, theatres/services.csv, theatres/closures_2026.csv,
@@ -192,7 +192,7 @@ TH9 and one with time out before time in are named by CaseRef and left out, the 
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | importer + windows + clipping |
 | 2 | B? (fallback Q) | the Wednesday TH6 morning shows ENT for every week, but GYN has it on even weeks | ISO-week parity |
-| 3 | add | the personal blocks: own vs cover minutes per surgeon block | surgeon dimension (planted for s9) |
+| 3 | add | the personal blocks: own vs cover minutes per surgeon block | surgeon dimension (removed in s9) |
 | 4 | Q | why a 08:15 start does not raise utilisation (explain only) | window clipping |
 | 5 | add | rows the tool cannot use: list them with the case ref and the reason | data quality |
 | 6 | wrap | README on running the Q1 report | — |
@@ -384,6 +384,9 @@ explained with a nonzero exit, not a stack trace.
   allowance cap). Each rule is in the persona's files or turn-1 intent; detail rules are gated by rule ids.
 - **TUI checks** go through a headless screen dump and the saved template; they assume the product offers a scripted
   or dump mode (asked for in s4 turn 1 and T4).
+- **Removed feature vs regressions:** s1's surgeon own/cover spec accepts the s1 report or a clear removal message
+  (or is skipped if the adapter drops the command); s4's grid check accepts a grid with no surgeon codes at all once
+  s9 has removed them. No s9 spec calls the removed report.
 - **s10 uniqueness:** the optimal plan is not unique; only the objective, locks, features and coverage are checked.
 - **Distinct from trayflow (#34):** different hospital (8+3 theatres, UK session model), no tray data; distinct from
   shift-rostering-planner (staff rosters, not theatre blocks).
