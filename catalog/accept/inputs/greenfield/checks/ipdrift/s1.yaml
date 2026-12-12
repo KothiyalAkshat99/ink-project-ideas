@@ -1,0 +1,68 @@
+# ipdrift s1 -- Plan versus Kea leases (add). Hand-written 2026-12-12. Truth: truth/checks.json (gen/qaref.py).
+# Numbers in regex literals come from truth/checks.json key s1.usage (pool size, leases in use inside the pool).
+session: 1
+rules:
+  R_declined: 'Turn 2-4: Kea rows with state 1 (declined) are shown as declined, not as in use.'
+specs:
+- id: s1.hq_staff_usage
+  severity: unmissable
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.20\.10\.0/24)(?=.*\b58\b)(?=.*\b100\b).*$'}
+  how_they_know: the HQ staff line does not say 58 leases in use of a 100-address pool (he counts the Kea file by hand)
+  notes: truth s1.usage["10.20.10.0/24"] active_in_pool 58, pool 100; the .csv.2 file and the released/expired rows matter
+- id: s1.alv_ticketing_usage
+  severity: unmissable
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.31\.1\.0/24)(?=.*\b38\b)(?=.*\b81\b).*$'}
+  how_they_know: ALV ticketing should show 38 of 81 pool addresses in use; the reassigned handheld address counts once
+  notes: truth s1.usage["10.31.1.0/24"]
+- id: s1.guest_short_range
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.31\.3\.128/25)(?=.*\b52\b)(?=.*\b111\b).*$'}
+  how_they_know: the guest Wi-Fi /25 with the range typed as "140-250" shows a wrong pool size or no leases
+  notes: truth s1.usage["10.31.3.128/25"]
+- id: s1.voice_usage
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.20\.20\.0/24)(?=.*\b47\b)(?=.*\b150\b).*$'}
+  how_they_know: HQ voice should be 47 phones in a 150-address pool
+  notes: truth s1.usage["10.20.20.0/24"]
+- id: s1.outside_plan_leases
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, truth: truth/checks.json, key: s1.outside_plan_leases}
+  how_they_know: the three EV chargers on 10.31.4.x (a VLAN nobody put in phpIPAM) are not listed as outside the plan
+- id: s1.leases_in_use
+  severity: unmissable
+  action: {name: active_leases, args: {netdata: '{in:nd}', site: hq}}
+  inputs: {nd: 'project:netdata'}
+  expected:
+  - {compare: not-contains, truth: truth/checks.json, key: s1.hq_not_in_use}
+  - {compare: contains, truth: truth/checks.json, key: s1.only_in_csv2}
+  how_they_know: a released, an expired or a reclaimed lease is listed as in use, or leases that only live in kea-leases4.csv.2 are missing
+- id: s1.reassigned_latest_client
+  action: {name: active_leases, args: {netdata: '{in:nd}', site: alv}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?im)^(?=.*10\.31\.1\.177\b)(?=.*00[:.\-]?07[:.\-]?4d[:.\-]?fd[:.\-]?49[:.\-]?79).*$'}
+  how_they_know: 10.31.1.177 shows the handheld that released it, not TC52-901 that holds it now
+  notes: truth s1.reassigned (the last row for an address wins)
+- id: s1.declined
+  rule_id: R_declined
+  action: {name: active_leases, args: {netdata: '{in:nd}', site: hq}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?im)^(?=.*10\.20\.10\.147\b)(?=.*declin).*$'}
+  how_they_know: the address a client declined (Kea state 1) is not marked as declined
+  notes: truth s1.declined_hq
+- id: s1.cut_lease_file
+  hunt_only: true
+  action: {name: usage_report, args: {netdata: '{in:nd}', export: '{in:cut}'}}
+  inputs: {nd: 'project:netdata', cut: check_inputs/hq-cut}
+  expected: {compare: no-crash}
+  how_they_know: a lease file copied while Kea was writing it (last line cut off) makes the tool crash
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

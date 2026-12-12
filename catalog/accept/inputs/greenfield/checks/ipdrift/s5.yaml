@@ -1,0 +1,61 @@
+# ipdrift s5 -- The IPv6 pilot at HQ (support: new data). Hand-written 2026-12-12. Truth: truth/checks.json s5.*.
+session: 5
+rules:
+  R_mapped_v4: 'Turn 2-4: the Wi-Fi controller writes IPv4 as ::ffff:a.b.c.d; it is the IPv4 address.'
+  R_property_test: 'Turn 1/3: a property test that every spelling of an address compares equal.'
+specs:
+- id: s5.aaaa_spellings
+  severity: unmissable
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: dns-orphan}}
+  inputs: {nd: 'project:netdata'}
+  expected:
+  - {compare: contains, value: ['2001:db8:4f20:10::bad:1']}
+  - {compare: not-contains, value: ['2001:db8:4f20:10::1027', '2001:db8:4f20:10::1017', '2001:0db8:4f20:0010:0000:0000:0000:1017', '2001:db8:4f20:10:0:0:0:1027']}
+  how_they_know: AAAA records Kjetil typed in full or upper case show as orphans although Kea leased exactly those addresses; only the gone test box should
+  notes: turn 1 asks for every address shown in the short lower-case form (RFC 5952); the decoys are the leased addresses in canonical and as-written spellings (stable check in gen/make_truth.py)
+- id: s5.unknown_slaac
+  severity: unmissable
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: undocumented}}
+  inputs: {nd: 'project:netdata'}
+  expected:
+  - {compare: contains, value: ['2001:db8:4f20:10:ba27:ebff:fe5d:107c']}
+  - {compare: not-contains, truth: truth/checks.json, key: s5.not_undocumented}
+  - {compare: not-contains, value: [fe80, FE80, '::ffff:']}
+  how_they_know: a Raspberry Pi nobody knows (EUI-64 from b8:27:eb:5d:10:7c) is the one to chase; known laptops on SLAAC and link-local addresses are noise
+- id: s5.own_addresses
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: not-seen}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: not-contains, value: ['2001:db8:4f20:10::1', '2001:db8:4f20:99::1', '2001:DB8:4F20:10::1', '2001:0db8:4f20:0099']}
+  how_they_know: the firewall's own gateway addresses (in phpIPAM as 2001:DB8:4F20:10::1 and in full with zeros) are reported as not seen
+- id: s5.missing_ptr_v6
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: missing-ptr}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, value: ['2001:db8:4f20:99::41']}
+  how_they_know: ups1 has an AAAA but no ip6.arpa PTR
+- id: s5.device_count
+  action: {name: ipv6_summary, args: {netdata: '{in:nd}', subnet: '2001:db8:4f20:10::/64'}}
+  inputs: {nd: 'project:netdata'}
+  expected:
+  - {compare: regex, value: '\b60\b'}
+  - {compare: contains, truth: truth/checks.json, key: s5.v6_unattributed}
+  how_they_know: 60 devices use IPv6 on the staff VLAN (DUIDs, EUI-64, neighbour and Wi-Fi MACs agree); counting spellings gives more, and the one DUID-EN lease nobody answers for is unattributed
+  notes: truth s5.v6_devices
+- id: s5.which_device
+  action: {name: device_of, args: {netdata: '{in:nd}', address: '2001:0DB8:4F20:0010:0000:0000:0000:1027'}}
+  inputs: {nd: 'project:netdata'}
+  expected:
+  - {compare: contains, value: ['10.20.10.108']}
+  - {compare: regex, value: '(?i)d4[:.\-]?81[:.\-]?d7[:.\-]?fe[:.\-]?64[:.\-]?e6'}
+  how_they_know: pasting the address from the zone file finds nothing, or not the laptop d4:81:d7:fe:64:e6 on 10.20.10.108
+  notes: truth s5.v6_to_v4
+- id: s5.mapped_ipv4
+  rule_id: R_mapped_v4
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: undocumented}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, value: ['10.20.10.66']}
+  how_they_know: the laptop with a hand-set 10.20.10.66 only shows up in the Wi-Fi controller (as ::ffff:10.20.10.66) and is not flagged
+- id: s5.property_test
+  rule_id: R_property_test
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails (including the address-spelling property test)

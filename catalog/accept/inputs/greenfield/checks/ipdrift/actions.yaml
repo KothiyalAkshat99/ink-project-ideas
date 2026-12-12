@@ -1,0 +1,97 @@
+# Abstract user actions for ipdrift. Hand-written 2026-12-12 (new50 card #29).
+# Eirik's files are in netdata/ next to the project (address plan in netdata/ipam/, exports per site in
+# netdata/exports/<site>/ with a MANIFEST.txt, zone files in netdata/dns/, nightly copies in netdata/history/).
+# "the netdata folder" below = the folder as it is in the project at that session (later sessions add files).
+actions:
+  usage_report:
+    does: prints the per-subnet usage of the address plan against the DHCP leases (pool size, leases in use in the
+      pool, percentage, leases outside the pool, declined) and lists leases that fall in no planned subnet; each
+      export is judged at its own capture time
+    args:
+      netdata: absolute path of the netdata folder (plan + exports), or of one export folder when `export` is given
+      export: optional absolute path of a single export folder (MANIFEST.txt + lease file) to read instead of the
+        site exports, still with the plan from the netdata folder
+    result: the usage report as printed (one line per subnet), stdout and stderr
+  active_leases:
+    does: lists the leases the product considers in use at one site (address, MAC, hostname, state and anything else
+      it shows per lease, e.g. the relay circuit-id)
+    args:
+      netdata: absolute path of the netdata folder
+      site: site code as in MANIFEST.txt (hq, alv, sko, nes, lauvoy, breisund, sbkai, sbverk)
+      export: optional absolute path of a single export folder to read instead of the site's export in netdata
+    result: the lease list as printed, stdout and stderr
+  dns_records:
+    does: loads the zone files of a folder (as BIND would) and lists every A, AAAA and PTR record it found with
+      owner name and address
+    args:
+      dns: absolute path of the folder with the zone files
+    result: the record list as printed (stdout and stderr); the exit code is the product's
+  drift_report:
+    does: runs the drift report over the netdata folder (plan, all current exports, zones, neighbour tables, switch
+      data) and returns the detail lines, optionally only those of one class
+    args:
+      netdata: absolute path of the netdata folder
+      class: optional drift class name as in notes/drift-classes.md (undocumented, outside-plan, mac-conflict,
+        stale-reservation, not-seen, declined, dns-orphan, ptr-mismatch, missing-ptr)
+    result: the report's detail lines (only that class's lines when `class` is given, e.g. by the product's own class
+      filter or by keeping the lines of its CSV whose class column is that class), stdout and stderr
+  locate:
+    does: asks where a device is plugged in, by IP address (any spelling) or MAC
+    args:
+      netdata: absolute path of the netdata folder
+      address: the IP address or MAC as Eirik would type it
+    result: the answer as printed (switch, port, VLAN or whatever the product says), stdout and stderr
+  snmp_mac_table:
+    does: starts Eirik's recorded-walk responder (python3 tools/snmp_replay.py WALK --port P --community ykf-ro-2019,
+      on 127.0.0.1, a free port) and asks the product to poll that "switch" over SNMP v2c with the given community,
+      printing the MAC table it read (MAC, VLAN, port name); stops the responder afterwards
+    args:
+      walk: absolute path of the .snmprec walk
+      responder: absolute path of tools/snmp_replay.py
+      community: the community the product is told to use
+    result: the product's output (stdout and stderr); the exit code is the product's
+  ipv6_summary:
+    does: prints the IPv6 picture of one subnet, i.e. how many distinct devices use it and which addresses could not be
+      tied to any device
+    args:
+      netdata: absolute path of the netdata folder
+      subnet: the IPv6 subnet, e.g. 2001:db8:4f20:10::/64
+    result: the summary as printed, stdout and stderr
+  device_of:
+    does: asks which device holds an address given in any spelling (IPv6 full, short, upper case, with a zone id,
+      or IPv4-mapped), i.e. its MAC and the other addresses (IPv4 and IPv6) the same device uses
+    args:
+      netdata: absolute path of the netdata folder
+      address: the address exactly as Eirik pastes it
+    result: the answer as printed, stdout and stderr
+  explain:
+    does: shows everything the product knows about one address (or MAC), i.e. every observation with its source, site
+      and time, the plan row, DNS names, switch location
+    args:
+      netdata: absolute path of the netdata folder
+      address: IP address in any spelling, or a MAC
+    result: the explanation as printed, stdout and stderr
+  history_import:
+    does: imports the nightly copies under a history folder into the product's history store (optionally twice in a
+      row, as a re-run of the import job) and then shows the history of one address or MAC
+    args:
+      history: absolute path of the history folder
+      address: IP address or MAC to show afterwards
+      twice: optional true to run the same import twice before showing
+    result: the output of the show step (first seen, last seen, nights seen, addresses used), stdout and stderr
+  history_changes:
+    does: after importing the history folder, lists what is new since a date and what has gone since that date
+    args:
+      history: absolute path of the history folder
+      since: date YYYY-MM-DD
+    result: the two lists as printed (new, then gone), stdout and stderr
+  ipam_export:
+    does: builds the phpIPAM import file from the plan and the nightly history, or only prints the dry run
+    args:
+      netdata: absolute path of the netdata folder
+      dry_run: optional true for the dry run (prints what would change, writes nothing)
+    result: for a real run the text of the CSV file it wrote; for a dry run the printed summary and lines
+  run_tests:
+    does: runs cargo test --offline (vendored crates)
+    args: {}
+    result: the full test output
