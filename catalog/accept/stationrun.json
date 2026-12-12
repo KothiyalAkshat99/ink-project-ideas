@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "id": "stationrun",
+  "title": "stationrun - end-of-line test station runner for a contract manufacturer",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#19",
+  "about": "I am the test engineer at a contract manufacturer building industrial sensor boards on three end-of-line stations. A customer returned a board our station had passed, and nobody could say which limits it was tested against, because someone had edited the limits file on the station during a shortage. I am replacing the vendor's old sequencer with my own C program: plans and versioned limits, SCPI drivers, an operator screen, a written retest policy, golden-unit checks, fixture wear counters and yield reports.",
+  "persona": "Test engineer (he/him) at a contract manufacturer of industrial sensor boards; writes C for the line's fixtures and reads SCPI transcripts",
+  "stack": {
+    "language": "C11, CMake + CTest; libc and POSIX only (termios ANSI screen, no ncurses); the line's Python bench simulator drives the instrument ptys",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder with the line's bench/ simulator, plans/, limits/, config/, queues/ and notes/; the model creates the CMake project. No network.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "One board on the bench",
+      "kind": "add",
+      "intent": "Read his plan and limits files, drive the bench supply, DMM and fixture controller over SCPI on the bench's ptys, run a board and append a result record with every reading; a batch mode over a serials file.",
+      "fixtures": "bench/simbench.py; bench/README.txt; bench/boards_lot2511.csv; queues/lot2511.txt; plans/SB-200_revC.plan; limits/SB-200_revC_ALL.csv; config/station_A.ini; notes/RMA-2291_return.txt",
+      "check": "The three bad boards of lot 2511 fail at V3V3, RPU and VREF and the others pass; records keep readings; malformed plan or limits files do not crash."
+    },
+    {
+      "theme": "Serials, history and retests",
+      "kind": "add",
+      "intent": "Auto-retest for contact bounce: a failed step listed as repeatable reruns up to three times and only the final result is recorded; history per serial across stations; a retest policy with maximum attempts.",
+      "fixtures": "bench/boards_lot2512.csv; queues/lot2512.txt; queues/lot2512_iq_rescans.txt; config/retest_policy.ini; config/station_B.ini; bench/boards_lot2511_rework.csv; queues/rework_one.txt",
+      "check": "Bounce boards pass and the IQ fault fails; a reworked board's history shows the fail on one station and the pass on another; a fourth attempt is refused."
+    },
+    {
+      "theme": "The operator screen",
+      "kind": "add",
+      "intent": "An ANSI operator screen without ncurses: scan a serial, steps with readings, a big PASS/FAIL, notes, abort only with Ctrl-A and the supervisor PIN; it must work with keys piped in by the kiosk script.",
+      "fixtures": "notes/operator_screen.txt",
+      "check": "The PASS and FAIL screens show the serial and steps; the right PIN aborts and a wrong PIN does not."
+    },
+    {
+      "theme": "The new meter on EOL-C",
+      "kind": "support",
+      "intent": "A second DMM family (configure then READ?, no MEAS queries, E-notation replies) from his bench transcript; driver profiles chosen by station config.",
+      "fixtures": "config/station_C.ini; transcripts/EOL-C_VX6500_2025-05-12.log",
+      "check": "Lot 2511 on the new meter gives the same results and fail steps as on the first station."
+    },
+    {
+      "theme": "Limits versions on every result",
+      "kind": "add",
+      "intent": "Limits per product revision and customer; the SHA-256 of the plan and limits files stamped on every record; a report of results by limits version.",
+      "fixtures": "limits/SB-200_revC_NORRVIK.csv; limits/SB-200_revC_HALDEX.csv; bench/boards_lot2513.csv; queues/lot2513.txt",
+      "check": "Three boards fail only under the tighter customer limits; records carry the right hashes; the report splits 10 of 10 and 7 of 10 by version."
+    },
+    {
+      "theme": "No silent retests",
+      "kind": "remove",
+      "intent": "A second return shows a marginal board that passed on a silent third VREF read; remove auto-retest, record every attempt, count it against the policy and show the attempt number.",
+      "fixtures": "notes/RMA-2307_return.txt; queues/lot2512_rescans.txt",
+      "check": "On a single scan the marginal and bounce boards fail; rescanned, the marginal board has three recorded attempts with their readings and the last says attempt 3."
+    },
+    {
+      "theme": "Golden unit and fixture wear",
+      "kind": "add",
+      "intent": "No production until a golden unit passes tighter limits at shift start; pogo-pin cycle counter per fixture that locks the station at its service limit.",
+      "fixtures": "bench/boards_golden_ok.csv; bench/boards_golden_drifted.csv; limits/SB-200_revC_GOLDEN.csv; config/station_A_fixture_F07.ini; queues/shift_start_golden.txt; queues/shift_start_no_golden.txt",
+      "check": "No board is tested before the golden unit passes; a drifted golden stops the shift; the fixture locks after five clamps."
+    },
+    {
+      "theme": "The heavy board settles",
+      "kind": "reliability",
+      "intent": "A line log shows every heavy-variant board failing low; his scope measurement gives a settle rule: read until two consecutive readings agree within tolerance, with a timeout that fails as not settled.",
+      "fixtures": "plans/SB-200H_revA.plan; limits/SB-200H_revA_ALL.csv; bench/boards_lot2520H.csv; queues/lot2520H.txt; notes/settle_spec.txt; logs/EOL-B_2025-06-03_line.log",
+      "check": "Six heavy boards pass, the one settling at 5.16 V fails, the creeping one fails as not settled, and light lots are not slower."
+    },
+    {
+      "theme": "Yield and Pareto",
+      "kind": "add",
+      "intent": "First-pass versus final yield and a failure Pareto per station, product, limits version and day, as CSV for customer quality reviews.",
+      "fixtures": "none new (records from the earlier lots)",
+      "check": "First-pass 60 % and final 90 % on the rescanned lot, 75 % on lot 2511, VREF at the top of the Pareto."
+    },
+    {
+      "theme": "An executor for the burn-in rack",
+      "kind": "refactor",
+      "intent": "A 16-slot burn-in rack is coming: separate the plan executor from the operator screen and make it re-entrant per unit, with single stations behaving exactly as before.",
+      "fixtures": "none new",
+      "check": "Lot 2511 and the heavy lot give the same results as before and the operator screen still runs a unit."
+    }
+  ]
+}

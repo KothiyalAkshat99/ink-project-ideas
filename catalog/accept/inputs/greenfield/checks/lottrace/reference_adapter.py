@@ -68,8 +68,8 @@ def act_recall_notices(ctx, files, stock, template, lot, scope_from, scope_to, o
     out = _notify(ctx, files, stock, template, lot, scope_from, scope_to, opened_at, scoped_at, notified_at, acks)
     r = _cli(ctx, ["case", "closeout", "RC-001"])
     text = ""
-    for f in sorted(ctx.files(out)) if os.path.isdir(out) else []:
-        text += f + "\n" + ctx.read(f) + "\n"
+    for f in sorted(x for x in ctx.files() if x.startswith("notices" + os.sep)):
+        text += f + "\n" + ctx.read(os.path.join(ctx.out, f)) + "\n"
     r["result"] = text + (r.get("out") or "")
     return r
 
@@ -94,10 +94,11 @@ def act_case_pack_files(ctx, files, stock, template, lot, scope_from, scope_to, 
                         acks, closed_at, late_files):
     pack, r = _pack(ctx, files, stock, template, lot, scope_from, scope_to, opened_at, scoped_at, notified_at, acks,
                     closed_at, late_files)
-    names = sorted(ctx.files(pack)) if os.path.isdir(pack) else []
+    names = sorted(x for x in ctx.files() if x.startswith("pack" + os.sep))
     text = "\n".join(names) + "\n"
     for f in names:
-        text += ctx.read(f)
+        if not f.endswith((".gz", ".zip", ".db")):
+            text += ctx.read(os.path.join(ctx.out, f))
     r["result"] = text
     return r
 
