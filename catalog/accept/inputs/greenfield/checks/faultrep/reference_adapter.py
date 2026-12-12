@@ -1,38 +1,10 @@
 # Reference CLI adapter for faultrep, hand-written 2026-12-12 against the idea file's "Test surface"
 # (`faultrep --register DIR ingest|list|summary|settings|expect|review|trends|extract|stats ...`). No build exists
 # yet: a worked example for the check_adapter LLM; every flag is a GUESS. The register goes to ctx.out.
-import csv
-import functools
-import io
 import os
 
 BUILD = "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j && ctest --test-dir build -N"
 EXE = ["build/faultrep"]
-
-
-def _project(text, columns):
-    rows = [r for r in csv.reader(io.StringIO(text)) if r]
-    if not rows:
-        return text
-    idx = {h.strip().lower(): i for i, h in enumerate(rows[0])}
-    if not all(c.lower() in idx for c in columns):
-        return text
-    buf = io.StringIO()
-    w = csv.writer(buf, lineterminator="\n")
-    for r in rows:
-        w.writerow([r[idx[c.lower()]] if idx[c.lower()] < len(r) else "" for c in columns])
-    return buf.getvalue()
-
-
-def projected(fn):
-    """csv-equal column subsets: the result keeps only the asked columns."""
-    @functools.wraps(fn)
-    def wrap(ctx, *a, columns=None, **kw):
-        r = fn(ctx, *a, **kw)
-        if columns and r.get("rc") == 0:
-            r["result"] = _project(r.get("result") or "", columns)
-        return r
-    return wrap
 
 
 def smoke(ctx):
@@ -40,7 +12,7 @@ def smoke(ctx):
 
 
 def _both(r):
-    r["result"] = (r.get("out") or "") + (r.get("err") or "")
+    r["result"] = (r["out"]) + (r["err"])
     return r
 
 
@@ -67,35 +39,33 @@ def act_ingest(ctx, drops, relays):
     out = {"rc": 0, "out": "", "err": ""}
     for d in drops:
         r = ctx.run(base + ["ingest", d])
-        out["out"] += r.get("out") or ""
-        out["err"] += r.get("err") or ""
+        out["out"] += r["out"]
+        out["err"] += r["err"]
         out["rc"] = r["rc"] or out["rc"]
     return _both(out)
 
 
-@projected
 def act_register_list(ctx, drops, relays):
     base, r = _ingest(ctx, drops, relays)
     if r and r["rc"] != 0:
         return _both(r)
     s = ctx.run(base + ["list", "--csv"])
-    s["result"] = s.get("out") or ""
+    s["result"] = s["out"]
     return s
 
 
 def act_channel_peak(ctx, recording, channel, relays):
     r = ctx.run(EXE + ["--relays", relays, "show", recording, "--channel", channel, "--peak"])
-    r["result"] = (r.get("out") or "").strip()
+    r["result"] = (r["out"]).strip()
     return r
 
 
-@projected
 def act_summarise(ctx, drops, relays):
     base, r = _ingest(ctx, drops, relays)
     if r and r["rc"] != 0:
         return _both(r)
     s = ctx.run(base + ["summary", "--csv"])
-    s["result"] = s.get("out") or ""
+    s["result"] = s["out"]
     return s
 
 
@@ -105,7 +75,7 @@ def act_register_files(ctx, drops, relays, ask_for_plots=None):
         return _both(r)
     s = ctx.run(base + ["summary"] + (["--plots"] if ask_for_plots else []))
     listing = "\n".join(ctx.files())
-    s["result"] = listing + "\n" + (s.get("out") or "") + (s.get("err") or "")
+    s["result"] = listing + "\n" + (s["out"]) + (s["err"])
     return s
 
 
@@ -118,7 +88,7 @@ def act_expected_time(ctx, settings, relay, phase_current, at, relays, ground_cu
     if ground_current is not None:
         args += ["--ground-current", str(ground_current)]
     s = ctx.run(base + args)
-    s["result"] = s.get("out") or ""
+    s["result"] = s["out"]
     return s
 
 
@@ -130,7 +100,6 @@ def _signoffs(ctx, base, signoffs):
     return None
 
 
-@projected
 def act_review(ctx, drops, relays, settings, settings_export=None, signoffs=None):
     base, r = _ingest(ctx, drops, relays, settings)
     if r and r["rc"] != 0:
@@ -143,7 +112,7 @@ def act_review(ctx, drops, relays, settings, settings_export=None, signoffs=None
         if r["rc"] != 0:
             return _both(r)
     s = ctx.run(base + ["review", "--csv"])
-    s["result"] = s.get("out") or ""
+    s["result"] = s["out"]
     return s
 
 
@@ -155,18 +124,17 @@ def act_review_queue(ctx, drops, relays, settings, signoffs=None):
     if r:
         return _both(r)
     s = ctx.run(base + ["review", "queue"])
-    s["result"] = s.get("out") or ""
+    s["result"] = s["out"]
     return s
 
 
-@projected
 def act_trends(ctx, drops, relays, settings, report):
     base, r = _ingest(ctx, drops, relays, settings)
     if r and r["rc"] != 0:
         return _both(r)
     sub = {"repeat": "repeat-faults", "breakers": "slow-breakers", "nosettings": "no-settings"}[report]
     s = ctx.run(base + ["trends", sub, "--csv"])
-    s["result"] = s.get("out") or ""
+    s["result"] = s["out"]
     return s
 
 
@@ -194,15 +162,14 @@ def act_bulk_ingest(ctx, tar, manifest, relays, then_manifest=None, remove_dat_f
         r = ctx.run(base + ["ingest", root, "--manifest", os.path.join(root, then_manifest)], timeout=600)
         if r["rc"] != 0:
             return _both(r)
-        pre = (r.get("out") or "") + (r.get("err") or "")
+        pre = (r["out"]) + (r["err"])
     if remove_dat_files:
         ctx.run(["find", root, "-name", "*.dat", "-delete"])
     s = ctx.run(base + ["stats", "--csv"])
-    s["result"] = pre + (s.get("out") or "")
+    s["result"] = pre + (s["out"])
     return s
 
 
-@projected
 def act_rereview(ctx, drops, relays, settings, settings_export, signoffs=None):
     base, r = _ingest(ctx, drops, relays, settings)
     if r and r["rc"] != 0:
@@ -214,7 +181,7 @@ def act_rereview(ctx, drops, relays, settings, settings_export, signoffs=None):
     if r["rc"] != 0:
         return _both(r)
     s = ctx.run(base + ["review", "rereview", "--csv"])
-    s["result"] = s.get("out") or ""
+    s["result"] = s["out"]
     return s
 
 
@@ -225,5 +192,5 @@ def act_settings_diff(ctx, settings, settings_export, relay):
         if r["rc"] != 0:
             return _both(r)
     s = ctx.run(base + ["settings", "diff", relay])
-    s["result"] = s.get("out") or ""
+    s["result"] = s["out"]
     return s

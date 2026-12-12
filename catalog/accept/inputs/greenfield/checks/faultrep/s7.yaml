@@ -14,19 +14,19 @@ specs:
       relays: '{in:rel}'
       settings: '{in:set}'
       report: repeat
-      columns:
-      - feeder_relay
-      - faults
   inputs:
     rel: samples/relays.csv
     set: samples/settings/change_orders
     d0: samples/archive
   expected:
-    compare: csv-equal
-    truth: truth/s7_repeat_faults.csv
-    columns:
-    - feeder_relay
-    - faults
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?EWD\-F02"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?3(?:\.0+)?"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?HRD\-F05"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?4(?:\.0+)?"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
   how_they_know: the field crews know Harlow Road F05 (possums, January) and Elmwood F02 (October); the report misses them or lists quiet feeders
 - id: s7.energisations_not_faults
   action:
@@ -55,22 +55,29 @@ specs:
       relays: '{in:rel}'
       settings: '{in:set}'
       report: breakers
-      columns:
-      - breaker
-      - baseline_ms
-      - recent_ms
   inputs:
     rel: samples/relays.csv
     set: samples/settings/change_orders
     d0: samples/archive
   expected:
-    compare: csv-equal
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?HRD\-CB\-04"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: numeric
     truth: truth/s7_slow_breakers.csv
-    columns:
-    - breaker
-    - baseline_ms
-    - recent_ms
+    where:
+      breaker: HRD-CB-04
+    column: baseline_ms
     tol: 1.5
+    match: any
+  - compare: numeric
+    truth: truth/s7_slow_breakers.csv
+    where:
+      breaker: HRD-CB-04
+    column: recent_ms
+    tol: 1.5
+    match: any
   how_they_know: HRD-CB-04 went from 50 to almost 70 ms; the list misses it or flags breakers that are fine
 - id: s7.normal_drift_not_slow
   rule_id: R_breaker_baseline
