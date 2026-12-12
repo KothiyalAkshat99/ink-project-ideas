@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "id": "blueroom",
+  "title": "blueroom: synthetic attack range for detection testing (seeded worlds of company logs, a scenario language with exact ground truth, rule scoring, rule-change regression, a minimal query and terminal view)",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#50",
+  "about": "I'm a detection engineer at a managed security services provider and look after about 300 detection rules for client environments. We test rules against whatever logs happen to be around, so nobody can say which attack steps a rule change stopped catching. I am building a Rust tool that generates a seeded month of logs for a fictional company, hides scripted attack storylines in it with exact labels, and scores our rules against it so every rule change shows what it gains and what it breaks.",
+  "persona": "Detection engineer at a managed security services provider who maintains about 300 detection rules for client environments; they write Rust and own the team's rule tooling",
+  "stack": {
+    "language": "Rust (stable, edition 2021)",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder next to Dana's rules/ (rule sets v12 and v13), scenarios/ (packs v1 and v2), docs/ and notes/ folders; vendor/ holds the crates below with a .cargo/config.toml pointing at it. The model creates the blueroom crate: a hand-written seeded PRNG (so worlds do not change with a crate version), the scenario-language parser, a parser for the rules' YAML subset, the scorer and, in s7, a ratatui view. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "serde 1.0.215 (+ serde_derive)",
+        "serde_json 1.0.133"
+      ],
+      "7": [
+        "ratatui 0.29.0 (crossterm 0.28.1 backend)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "A world of logs",
+      "kind": "add",
+      "intent": "wants a Rust tool, blueroom, that generates a seeded world of logs for a fictional logistics company (sites, hosts, users, services): authentication, DNS, firewall and process events with office-hours and weekend rhythms, written in the format of docs/world-format.md. The same seed must give the same bytes and the scale is configurable from the start (1.0 is about 5 million events a month). Crates are in vendor/; no internet.",
+      "fixtures": "`docs/world-format.md`",
+      "check": "Same seed, same bytes; scale 0.02 over 3 days gives about 10,000 events; events follow the format.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Saturday looks like Monday",
+          "check": "weekly rhythm"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a summary per day and type",
+          "check": "stats"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "tests",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Storylines",
+      "kind": "add",
+      "intent": "wants the attack storylines written down (docs/scenario-language.md, scenarios/pack-v1/): a parser for the scenario language and injection into a world, every injected event labelled with its scenario and step in labels.csv.",
+      "fixtures": "`docs/scenario-language.md`, `scenarios/pack-v1/`",
+      "check": "The labelled events per scenario step equal what the pack v1 files define, for any seed.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "repeat 12 every 3s..9s injects 13 events",
+          "check": "repeat"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "parse errors with line numbers",
+          "check": "errors"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "tests",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Scoring rules",
+      "kind": "add",
+      "intent": "wants the team's rules (rules/v12/, a Sigma-like subset described in docs/rules-and-scoring.md) run over a world: which rules catch each scenario step, and false positives per day and rule from the background.",
+      "fixtures": "`docs/rules-and-scoring.md`, `rules/v12/`",
+      "check": "On fixed worlds the matrix and false positives equal a hand evaluation of the rules.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the NTLM count rule fires once per failure",
+          "check": "windows"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the matrix as a table in the terminal",
+          "check": "print"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "tests per modifier",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Alerts for analysts",
+      "kind": "add",
+      "intent": "analysts want a starting point (notes/alert-layer.txt): the generator also writes alerts.csv with the alerts a SIEM would have raised for each injected step.",
+      "fixtures": "`notes/alert-layer.txt`",
+      "check": "A generated world with pack v1 has alerts for all three scenarios.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "a title per alert from the step name",
+          "check": "titles"
+        }
+      ]
+    },
+    {
+      "theme": "The pilot",
+      "kind": "reliability",
+      "intent": "two analysts found the injected activity in minutes (notes/pilot-report.txt): whole-second timestamps, victim hosts with no other activity, tools nobody else runs. Fix all three and add a control for how much look-alike activity there is.",
+      "fixtures": "`notes/pilot-report.txt`",
+      "check": "Injected events carry milliseconds; admins run psexec from the jump host in the background; label counts are unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "look-alikes show up in labels.csv",
+          "check": "labels"
+        },
+        {
+          "when": "turn 3 (T)",
+          "intent": "tests",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Rule review",
+      "kind": "add",
+      "intent": "the detection lead wants every rule-set change reviewed against the current set (notes/rule-review.txt): `score --baseline` for rules/v13 against rules/v12, with the scenario steps gained and lost and how false positives move per day and rule.",
+      "fixtures": "`notes/rule-review.txt`, `rules/v13/`",
+      "check": "On world A, v13 loses phish-to-staging step 2 (R-0203) and the false-positive deltas equal the truth.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a dropped rule's false positives are not counted as removed",
+          "check": "deltas"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "whether a step caught by fewer rules should show (explain only)",
+          "check": "scope"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "tests",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Looking inside",
+      "kind": "add",
+      "intent": "wants to look inside a world: the small query language in docs/query-language.md, and a terminal view (ratatui) of a world with its events, labels and the rules that fired on them.",
+      "fixtures": "`docs/query-language.md`",
+      "check": "Three queries on world A equal the truth; the terminal view is reviewed by reading.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the 10-minute buckets start at :05",
+          "check": "buckets"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "jump to the next labelled event in the view",
+          "check": "view"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "tests",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "No more pre-built alerts",
+      "kind": "remove",
+      "intent": "rule authors tuned rules to the pre-built alerts, so coverage numbers from those worlds mean nothing (notes/alert-layer-removal.txt). Remove what s4 added: alerts come only from our own rules over a world.",
+      "fixtures": "`notes/alert-layer-removal.txt`",
+      "check": "Generated worlds contain no alerts.csv; every scoring spec still passes.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "an old world folder still carries alerts.csv into scoring",
+          "check": "old worlds"
+        }
+      ]
+    },
+    {
+      "theme": "Full scale",
+      "kind": "optimise",
+      "intent": "clients are bigger than the default (notes/scale-2026-06.txt): 30 days for 2,000 hosts, about 5 million events, generated in a few minutes, and when one scenario changes only its events regenerated, the background byte-identical.",
+      "fixtures": "`notes/scale-2026-06.txt`",
+      "check": "A full-scale month generates within 300 s with about 5 million events; regenerating one scenario reports the background unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "where the time goes",
+          "check": "profile"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "changing a scenario shifts every background event",
+          "check": "seed streams"
+        }
+      ]
+    },
+    {
+      "theme": "Pack v2",
+      "kind": "support",
+      "intent": "the team rewrote the storylines as pack v2 (scenarios/pack-v2/, with a PACK file): lateral movement over WMI, a slower spray. Load versioned packs, keep v1 working, and show which rules' coverage changes between the packs.",
+      "fixtures": "`scenarios/pack-v2/`",
+      "check": "Pack v2 injects the right steps; the pack diff for v13 equals the truth; scoring a v2 world is right.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a v1 pack without a PACK file is rejected",
+          "check": "compatibility"
+        },
+        {
+          "when": "turn 3 (T)",
+          "intent": "tests",
+          "check": "tests"
+        }
+      ]
+    }
+  ]
+}
