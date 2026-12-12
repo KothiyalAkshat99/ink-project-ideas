@@ -1,0 +1,78 @@
+# collateralloc s9 -- Retire the greedy (remove, X1). Truth: truth/collateralloc.json (s9).
+session: 9
+specs:
+- id: s9.greedy_refused
+  severity: unmissable
+  action:
+    name: plan
+    args:
+      setup:
+        positions: '{in:pos}'
+        obligations: '{in:obl}'
+        date: '2025-10-06'
+        schedules:
+        - '{in:t2}'
+        - '{in:cat}'
+        - '{in:nhb}'
+        - '{in:kvb}'
+      allocator: greedy
+  inputs:
+    t2: samples/schedules/eurosystem_table2_2023-06-29.csv
+    cat: samples/schedules/eurosystem_categories.csv
+    nhb: samples/schedules/nordhavn_schedule_2024-03-01.txt
+    kvb: samples/schedules/kvarnby_schedule_2024-09-01.txt
+    pos: samples/inventory/positions_2025-10-06.csv
+    obl: samples/obligations/obligations_2025-10-06.csv
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: exit-code
+      value: zero
+  - compare: regex
+    of: all
+    value: (?i)greedy[^\n]*(removed|no longer|retired|optimi[sz]er)|(removed|no longer|retired)[^\n]*greedy
+  how_they_know: she asks for the greedy plan as before and nothing says it was retired
+- id: s9.old_settings
+  action:
+    name: plan
+    args:
+      setup:
+        positions: '{in:pos}'
+        obligations: '{in:obl}'
+        date: '2025-10-06'
+        schedules:
+        - '{in:t2}'
+        - '{in:cat}'
+        - '{in:nhb}'
+        - '{in:kvb}'
+        yesterday: '{in:y}'
+      settings: '{in:st}'
+  inputs:
+    t2: samples/schedules/eurosystem_table2_2023-06-29.csv
+    cat: samples/schedules/eurosystem_categories.csv
+    nhb: samples/schedules/nordhavn_schedule_2024-03-01.txt
+    kvb: samples/schedules/kvarnby_schedule_2024-09-01.txt
+    pos: samples/inventory/positions_2025-10-06.csv
+    obl: samples/obligations/obligations_2025-10-06.csv
+    y: samples/state/allocation_2025-10-03.csv
+    st: check_inputs/settings_with_sticky_greedy.properties
+  expected:
+  - compare: numeric
+    truth: truth/collateralloc.json
+    key: s7.lp_objective
+    tol: 9.75
+    match: any
+  - compare: regex
+    of: all
+    value: (?i)(greedy|sticky)[^\n]*(ignored|removed|no longer|retired|deprecated)|(warn)[^\n]*(greedy|sticky)
+  how_they_know: old settings with allocator=greedy and sticky=true crash the planner or silently pick the greedy
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: mvn test fails
