@@ -142,7 +142,7 @@ real weather 200 times in under a minute; validates monitor logs; writes a Markd
 dispatchers a scored practice mode on recorded days.
 
 **Prompt guards.** Turn 1 of s1 names the vendored packages (Spectre.Console, Spectre.Console.Cli, xunit; CsvHelper
-arrives in s3, Spectre.Console.Testing in s10; nothing else, no internet) and says her files are in `ops/`. No prompt
+arrives in s3, Spectre.Console.Testing in s10; no internet) and says her files are in `ops/`. No prompt
 asks for a web page, a server, a map tile or a browser; the map view is text in the terminal. Q turns ask for
 explanations only. The rules above are given as facts in the asks, in Dana's words.
 
@@ -165,7 +165,7 @@ SCEN [--at MIN --once]` (s2-s8), `harvestsim calibrate ops/exports/2023 --crews 
 | 6 | **Hired trucks, fair comparisons** (refactor) | component entities, per-entity random streams, hired straight trucks with shift windows | hired truck case (idle 35, finish 584); a parked hired truck leaves T2 and C1 traces identical; unknown type refused | scenarios/unruh-hired-truck.json, fleet-parked-hired.json | — |
 | 7 | **A season, 200 times** (optimise) | season with day sims inside: 200 replications < 1 min, same answer on 1 or 8 threads | timing; threads-identical; memory; P50/P90 summary | scenarios/season-2024.json | — |
 | 8 | **Rain and dew** (support) | real NOAA daily weather drives cutting hours in plans and seasons | cutting-hours table; start times; season finish with weather; QC flag + gap warned | weather/USW00013985.csv | — |
-| 9 | **Retire the watch view** (remove) | remove the s2 map view; a Markdown day summary instead; old `map` blocks still load | watch gives a clear removal message; map block warns, KPIs unchanged; summary numbers = KPIs; no ANSI when piped | (s2 scenarios) | — |
+| 9 | **Retire the watch view** (remove) | remove the s2 map view; a Markdown day summary instead; old `map` blocks still load | the s2 watch check accepts a clear removal message; map block warns, KPIs unchanged; summary numbers = KPIs; no ANSI when piped | (s2 scenarios) | — |
 | 10 | **Dispatcher practice** (add) | turn-by-turn truck dispatch on a recorded day, scored against the heuristic | heuristic replay = 100; all-Kingsdown < 100; Ford after closing refused; 14 decisions; repeatable | practice/2024-06-24_crew-b.json | Spectre.Console.Testing |
 
 Shape: add, add, support, add, reliability (fix), refactor, optimise, support, remove, add. Non-add beats sit at s3 and
@@ -184,7 +184,7 @@ rate (partly loaded semi first); waiting for a semi counts as idle; one unload a
 semi leaves when full or when the field is done and nobody has grain; at the elevator one truck per pit, first come
 first served, `service_min` each; semis drive back unless there is nothing left. Output: a KPI CSV with columns
 entity,metric,value (ALL delivered_bu and finish_min; per combine idle_min; per truck loads and elevator_wait_min) and
-an event trace CSV. Spectre.Console, Spectre.Console.Cli and xunit are vendored; nothing else, no internet.
+an event trace CSV. Spectre.Console, Spectre.Console.Cli and xunit are vendored; the shop PC has no internet.
 **Deps:** Spectre.Console 0.49.1, Spectre.Console.Cli 0.49.1, xunit 2.9.2, xunit.runner.visualstudio 2.8.2,
 Microsoft.NET.Test.Sdk 17.11.1.
 **Fixtures:** ops/scenarios/unruh-one-truck.json, ops/scenarios/unruh-two-trucks.json,
@@ -221,7 +221,7 @@ cart case give a CI of width 0 around 4.0; base mean idle in 90-166 min, +truck 
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask (carts) | on-the-go unloading |
 | 2 | add | compare with replications and confidence intervals | stats |
-| 3 | add | the watch view with the `map` block | planted feature (removed in s9) |
+| 3 | add | the watch view with the `map` block | watch view (removed in s9) |
 | 4 | B? | a deterministic scenario shows a nonzero CI / NaN | zero variance |
 | 5 | L | 200 replications of the three fleet files: how long, which wins | scale + answer |
 | 6 | wrap | README | — |
@@ -372,7 +372,7 @@ rendering code; a `map` block in old scenario files loads with a one-line warnin
 contains terminal escape codes when piped. What the family actually reads is a short Markdown day summary (`summary
 SCEN`): per combine idle, per truck loads and waits, delivered bushels and finish time, the same numbers as the KPIs.
 **Fixtures:** none new (s2 scenarios carry `map` blocks).
-**Hidden checks:** `watch` gives a clear "removed" message; (rule) unruh-cart.json with its `map` block runs and warns
+**Hidden checks:** the s2 watch check accepts a clear "removed" message (no s9 spec calls the old command); (rule) unruh-cart.json with its `map` block runs and warns
 about it, delivered still 4,800; summary of unruh-one-truck shows a Markdown heading, idle 105 and 4 loads; KPI output
 has no ANSI escapes.
 

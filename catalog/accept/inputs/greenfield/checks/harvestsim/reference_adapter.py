@@ -46,10 +46,6 @@ def act_watch_frame(ctx, scenario, at_min):
     return _both(ctx.run(EXE + ["watch", scenario, "--at", str(at_min), "--once"]))
 
 
-def act_try_watch(ctx, scenario):
-    return _both(ctx.run(EXE + ["watch", scenario]))
-
-
 def act_calibrate_machines(ctx, exports, crews):
     out = os.path.join(ctx.out, "machines.csv")
     r = ctx.run(EXE + ["calibrate", exports, "--crews", crews, "--machines-csv", out])
