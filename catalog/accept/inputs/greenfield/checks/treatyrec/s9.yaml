@@ -1,0 +1,135 @@
+# treatyrec s9 -- Stop loss and commutation (add). Truth: truth/treatyrec.json (s9).
+session: 9
+specs:
+- id: s9.stop_loss
+  severity: unmissable
+  action:
+    name: stop_loss
+    args:
+      setup:
+        register: '{in:reg}'
+        premium: '{in:prem}'
+        claims:
+        - '{in:c0}'
+        - '{in:c1}'
+        events:
+        - '{in:ev24}'
+        assign: rules
+      year: 2025
+      attachment_pct: 55
+      limit_pct: 20
+  inputs:
+    reg: samples/register/programmes_2024_2025.csv
+    prem: samples/register/premium_2024_2025.csv
+    c0: samples/claims/claims_2025Q3.csv
+    c1: samples/claims/claims_uy2024_2025Q3.csv
+    ev24: samples/events/events_2024.csv
+  expected:
+  - compare: numeric
+    truth: truth/treatyrec.json
+    key: s9.stop_loss_recovery
+    tol: 0.005
+    match: any
+  - compare: numeric
+    truth: truth/treatyrec.json
+    key: s9.motor_net_loss
+    tol: 0.005
+    match: any
+  how_they_know: the motor stop loss recovers 1,262,156.40 on a net loss of 11,558,156.40
+- id: s9.commutation
+  action:
+    name: commutation
+    args:
+      setup:
+        register: '{in:reg}'
+        premium: '{in:prem}'
+        claims:
+        - '{in:c0}'
+        - '{in:c1}'
+        events:
+        - '{in:ev24}'
+        assign: rules
+      year: 2024
+      layers:
+      - C1
+      - C2
+      date: '2025-09-30'
+      amount: 1450000
+  inputs:
+    reg: samples/register/programmes_2024_2025.csv
+    prem: samples/register/premium_2024_2025.csv
+    c0: samples/claims/claims_2025Q3.csv
+    c1: samples/claims/claims_uy2024_2025Q3.csv
+    ev24: samples/events/events_2024.csv
+  expected:
+  - compare: numeric
+    truth: truth/treatyrec.json
+    key: s9.cat2024_outstanding_C1
+    tol: 0.005
+    match: any
+  - any_of:
+    - compare: numeric
+      truth: truth/treatyrec.json
+      key: s9.commutation_result
+      tol: 0.005
+      match: any
+    - compare: numeric
+      value: 660570.09
+      tol: 0.005
+      match: any
+  how_they_know: 'commuting 2024''s cat releases 2,110,570.09 outstanding on C1 for 1,450,000: a 660,570.09 shortfall'
+- id: s9.queue_closed
+  action:
+    name: reconcile
+    args:
+      setup:
+        register: '{in:reg}'
+        premium: '{in:prem}'
+        claims:
+        - '{in:c0}'
+        - '{in:c1}'
+        events:
+        - '{in:ev}'
+        - '{in:ev24}'
+        assign: rules
+        overrides: '{in:ov}'
+      statements:
+      - file: '{in:s2}'
+        claims: '{in:cq2}'
+      - file: '{in:s3}'
+        claims: '{in:cq3}'
+      commutation:
+        year: 2024
+        layers:
+        - C1
+        - C2
+        date: '2025-09-30'
+        amount: 1450000
+  inputs:
+    reg: samples/register/programmes_2024_2025.csv
+    prem: samples/register/premium_2024_2025.csv
+    c0: samples/claims/claims_2025Q2_with_events.csv
+    c1: samples/claims/claims_uy2024_2025Q3.csv
+    ev: samples/events/events_2025.csv
+    ov: samples/events/overrides_2025.csv
+    s2: samples/statements/hallam_re_2025Q2.csv
+    s3: samples/statements/hallam_re_2025Q3.csv
+    cq2: samples/claims/claims_2025Q2.csv
+    cq3: samples/claims/claims_2025Q3.csv
+    c24: samples/claims/claims_uy2024_2025Q3.csv
+    ev24: samples/events/events_2024.csv
+  expected:
+  - compare: regex
+    value: (?i)EV24-01[^\n]*commut|commut[^\n]*EV24-01
+  - compare: regex
+    value: CL2025-001503[^\n]*(?i:open|disput)
+  how_they_know: the 2024 Brennan line on Hallam's Q3 statement is closed as commuted; the 2025 items stay open
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test passes
