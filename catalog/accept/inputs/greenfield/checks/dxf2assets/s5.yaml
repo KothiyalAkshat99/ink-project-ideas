@@ -1,0 +1,60 @@
+# dxf2assets s5 -- Review lists and sign-off (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 5
+rules:
+  R_lock_message: 'Turn 3-5: converting a signed-off sheet again keeps its assets and says the sheet is locked (signed off by whom), instead of silently skipping or overwriting.'
+specs:
+- id: s5.review_lists
+  severity: unmissable
+  action:
+    name: review_lists
+    args:
+      drawings:
+      - '{in:d0}'
+      status: '{in:st}'
+  inputs:
+    d0: samples/drawings/1990s
+    st: samples/review/status.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s5_review.csv
+    columns:
+    - sheet
+    - unmapped_layers
+    - missing_attributes
+    - dangles
+    - unconnected_valves
+  how_they_know: the reviewer's list for NZ2652SE misses the unconnected valve or the main without a year
+- id: s5.locked_sheet_unchanged
+  action:
+    name: reconvert_locked
+    args:
+      drawings:
+      - '{in:d0}'
+      status: '{in:st}'
+      replacement: '{in:ed}'
+  inputs:
+    d0: samples/drawings/1990s
+    ed: check_inputs/edited/NZ2652SW.dxf
+    st: samples/review/status.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s1_summary.csv
+    tol: 0.2
+  how_they_know: NZ2652SW was signed off by K. Osei; a re-run with an edited copy changed its diameters in the register
+- id: s5.locked_message
+  rule_id: R_lock_message
+  action:
+    name: reconvert_locked
+    args:
+      drawings:
+      - '{in:d0}'
+      status: '{in:st}'
+      replacement: '{in:ed}'
+  inputs:
+    d0: samples/drawings/1990s
+    ed: check_inputs/edited/NZ2652SW.dxf
+    st: samples/review/status.csv
+  expected:
+    compare: regex
+    value: (?i)(locked|signed[ -]?off)
+  how_they_know: the re-run says nothing about the locked sheet

@@ -1,0 +1,56 @@
+# dxf2assets s4 -- Mirrored 1980s symbols (reliability). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 4
+rules:
+  R_extrusion: 'Turn 2-4: inserts with extrusion direction (0,0,-1) are mirrored through the OCS (arbitrary axis algorithm), insertion point included.'
+specs:
+- id: s4.governor_sides
+  severity: unmissable
+  action:
+    name: governors
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: &id001
+    d0: samples/drawings/1980s_batch2
+  expected:
+    compare: csv-equal
+    truth: truth/s4_governors.csv
+  how_they_know: the two mirrored district governors come out fed from the low-pressure side
+- id: s4.connected
+  action:
+    name: topology
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?mi)^components\s*[,:;]\s*1\b
+  - compare: regex
+    value: (?mi)^unconnected_fittings\s*[,:;]\s*0\b
+  how_they_know: the mirrored syphons and governors float beside their mains and the estate shows as a separate network
+- id: s4.summary
+  action:
+    name: convert_summary
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/s4_summary_batch2.csv
+    tol: 0.2
+  how_they_know: the batch 2 sheets lose the governor spurs or the mirrored symbols
+- id: s4.extrusion_insert
+  rule_id: R_extrusion
+  action:
+    name: topology
+    args:
+      drawings:
+      - '{in:f}'
+  inputs:
+    f: samples/drawings/1980s_batch2/NZ2858E.dxf
+  expected:
+    compare: regex
+    value: (?mi)^unconnected_fittings\s*[,:;]\s*0\b
+  how_they_know: the symbol flipped by view direction on NZ2858E lands at a negative easting

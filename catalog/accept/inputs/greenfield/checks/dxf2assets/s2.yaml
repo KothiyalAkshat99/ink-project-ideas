@@ -1,0 +1,75 @@
+# dxf2assets s2 -- Topology and gaps (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 2
+rules:
+  R_valve_named: 'Turn 2-4: unconnected valves are listed by their valve number.'
+specs:
+- id: s2.components
+  severity: unmissable
+  action:
+    name: topology
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: &id001
+    d0: samples/drawings/1990s
+  expected:
+  - compare: regex
+    value: (?mi)^components\s*[,:;]\s*4\b
+  - compare: regex
+    value: (?mi)^dangles\s*[,:;]\s*11\b
+  how_they_know: the network splits into a different number of pieces than the GIS team counted by hand
+- id: s2.unconnected_valves
+  action:
+    name: topology
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+    compare: regex
+    value: (?mi)^unconnected_valves\s*[,:;]\s*1\b
+  how_they_know: the valve drawn 0.6 m beside its main on NZ2652SE is reported connected, or rotated valves along north-south streets are all unconnected
+- id: s2.dangle_list
+  action:
+    name: dangles
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/s2_dangles.csv
+    columns:
+    - sheet
+    - x
+    - y
+    tol: 0.05
+  how_they_know: she checks the listed dangles on the drawing; some are tees or junctions, or the mains that stop short are missing
+- id: s2.gap_closing
+  action:
+    name: topology
+    args:
+      drawings:
+      - '{in:d0}'
+      close_gaps: true
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?mi)^connections_added\s*[,:;]\s*11\b
+  - compare: regex
+    value: (?mi)^components\s*[,:;]\s*1\b
+  how_they_know: with gap closing on, the short gaps up to 2 m are not all closed
+- id: s2.valve_named
+  rule_id: R_valve_named
+  action:
+    name: convert_report
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+    compare: contains
+    of: all
+    value: V101054
+  how_they_know: the report says one valve is unconnected but not which
+  hunt_only: false

@@ -1,0 +1,54 @@
+# dxf2assets s7 -- No automatic gap closing (remove). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 7
+rules:
+  R_gap_request: 'Turn 2-4: asking for gap closing gets a clear message that automatic connections were removed (with the incident) and that gaps are on the review list; no connection is added.'
+specs:
+- id: s7.no_invented_connections
+  severity: unmissable
+  action:
+    name: topology
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: &id001
+    d0: samples/drawings/1990s
+  expected:
+  - compare: regex
+    value: (?mi)^components\s*[,:;]\s*4\b
+  - compare: regex
+    value: (?mi)^connections_added\s*[,:;]\s*0\b
+  how_they_know: the network model still joins the LP stubs to the MP spine
+- id: s7.gap_list
+  action:
+    name: dangles
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/s2_dangles.csv
+    columns:
+    - sheet
+    - x
+    - y
+    - gap_m
+    - candidate_pressure
+    tol: 0.05
+  how_they_know: the gap list lacks the distance or the candidate main's pressure, so the reviewer cannot see the LP-to-MP traps
+- id: s7.gap_request_refused
+  rule_id: R_gap_request
+  action:
+    name: topology
+    args:
+      drawings:
+      - '{in:d0}'
+      close_gaps: true
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)(removed|no longer|not supported|review list|IR-2027-004)
+  - compare: not-contains
+    value: connections_added,11
+  how_they_know: an old batch script still asks for gap closing and silently gets 11 invented connections back

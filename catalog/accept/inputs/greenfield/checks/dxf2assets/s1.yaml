@@ -1,0 +1,85 @@
+# dxf2assets s1 -- The 1990s house standard (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 1
+rules:
+  R_unmapped: 'Turn 2-4: entities on layers the convention does not map (construction layers, materials not in DS-90) are skipped and the layer names are reported per sheet.'
+  R_missing_attr: 'Turn 3-5: a main whose tag lacks YR is still converted with an empty install year and reported, not dropped.'
+specs:
+- id: s1.summary
+  severity: unmissable
+  action:
+    name: convert_summary
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: &id001
+    d0: samples/drawings/1990s
+  expected:
+    compare: csv-equal
+    truth: truth/s1_summary.csv
+    tol: 0.2
+  how_they_know: she totals the 125 PE LP length on NZ2652SW by hand from the drawing and the summary disagrees
+- id: s1.assets
+  action:
+    name: convert_assets
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/s1_assets.csv
+    columns:
+    - sheet
+    - class
+    - material
+    - diameter_mm
+    - pressure
+    - install_year
+    - length_m
+    tol: 0.05
+  how_they_know: an asset is missing, doubled across a sheet edge, or carries the wrong diameter or year
+- id: s1.valve_refs
+  action:
+    name: convert_assets
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/s1_assets.csv
+    columns:
+    - sheet
+    - class
+    - ref
+  how_they_know: the valve numbers in the register do not match the VNO attributes on the drawing
+- id: s1.unmapped_layers
+  rule_id: R_unmapped
+  action:
+    name: convert_report
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: all
+    value: GM-LP-AC
+  - compare: regex
+    of: all
+    value: SKETCH
+  how_they_know: the asbestos-cement main on NZ2652NE and the SKETCH layer vanish without a word
+- id: s1.missing_year_kept
+  rule_id: R_missing_attr
+  action:
+    name: convert_assets
+    args:
+      drawings:
+      - '{in:d0}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?m)^NZ2652SE,main,ST,100,LP,,
+  - compare: regex
+    value: (?m)^NZ2652SW,main,PE,90,LP,,
+  how_they_know: two mains whose tag has no YR are dropped from the register instead of listed with no year
