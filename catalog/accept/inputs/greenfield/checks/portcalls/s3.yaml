@@ -1,0 +1,80 @@
+# portcalls s3 -- The port-call register and berth occupancy (add). Hand-written 2026-12-12. Truth: truth/portcalls.json.
+session: 3
+rules:
+  R_open: 'Turn 2: calls cut by the start or end of the data are marked open, without dwell.'
+specs:
+- id: s3.calls
+  severity: unmissable
+  action:
+    name: register
+    args:
+      ais: '{in:ais}'
+      zones: '{in:zones}'
+      from: '2023-01-01'
+      to: '2023-01-05'
+  inputs:
+    ais: samples/ais
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+  - compare: numeric
+    value: 21.17
+    tol: 0.05
+  - compare: numeric
+    value: 33.08
+    tol: 0.05
+  - compare: numeric
+    value: 24.56
+    tol: 0.05
+  - compare: numeric
+    value: 65.59
+    tol: 0.05
+  - compare: numeric
+    value: 69.98
+    tol: 0.05
+  - compare: numeric
+    value: 21.14
+    tol: 0.05
+  how_they_know: wait or dwell hours of GHAT, VIYADA NAREE, ASIAN MOON or CMA CGM SAMSON are wrong
+- id: s3.open
+  rule_id: R_open
+  action:
+    name: register
+    args:
+      ais: '{in:ais}'
+      zones: '{in:zones}'
+      from: '2023-01-01'
+      to: '2023-01-05'
+  inputs:
+    ais: samples/ais
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+    compare: regex
+    value: (?is)BRITTIN.{0,250}(?i:open|unknown|before the data|n/a)|(?i:open|unknown|before the data|n/a).{0,250}BRITTIN
+  how_they_know: BRITTIN, at berth before 1 January, gets an invented arrival or dwell
+- id: s3.occupancy
+  action:
+    name: occupancy
+    args:
+      ais: '{in:ais}'
+      zones: '{in:zones}'
+      from: '2023-01-01'
+      to: '2023-01-05'
+  inputs:
+    ais: samples/ais
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+  - compare: numeric
+    value: 9.15
+    tol: 0.05
+  - compare: numeric
+    value: 15.14
+    tol: 0.05
+  how_they_know: berth occupancy hours per day are wrong (TK-1 on 3 Jan, CT-1 on 4 Jan)
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails
