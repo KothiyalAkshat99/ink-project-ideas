@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "id": "breakdesk",
+  "title": "breakdesk - FIX drop-copy break reconciler and break queue for a trade support desk",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#1",
+  "about": "I am a trade support analyst at a small agency broker. Every morning before 07:30 I have to explain every execution where the venues' FIX drop copies and our OMS fills export disagree, and the OMS vendor's report matches only by ClOrdID, so the real breaks hide in noise. I want my own offline Java tool that parses the drop-copy logs itself, handles corrections, busts, resends and venue dialects, matches with tolerances, keeps a break queue my colleagues and I work in a terminal screen, explains every match, and packs evidence for compliance.",
+  "persona": "Trade support analyst on the post-trade desk of a forty-person agency broker (US equities and listed options); reads raw FIX by heart and maintains the desk's Java drop-copy capture service",
+  "stack": {
+    "language": "Java 21 (Maven offline, JUnit 5); picocli and commons-csv from s1, Lanterna and Jackson from s5, Jackson YAML from s6",
+    "marker": "pom.xml",
+    "build": "mvn -o -q -DskipTests package",
+    "test": "mvn -o -q test",
+    "starter": "Empty project folder with Noor's dropcopy/, oms/ and notes/ folders and a local Maven repository holding picocli, commons-csv, JUnit 5 and the build plugins; the model creates a single-module Maven project (pom.xml, breakdesk.Main, shaded jar). Lanterna and jackson-databind (s5) and jackson-dataformat-yaml (s6) are added to the local repository before those sessions. No network.",
+    "dependencies": {
+      "1": [
+        "info.picocli:picocli:4.7.6",
+        "org.apache.commons:commons-csv:1.12.0",
+        "org.junit.jupiter:junit-jupiter:5.11.3"
+      ],
+      "5": [
+        "com.googlecode.lanterna:lanterna:3.1.2",
+        "com.fasterxml.jackson.core:jackson-databind:2.18.2"
+      ],
+      "6": [
+        "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.18.2",
+        "org.yaml:snakeyaml:2.3"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Drop copy against the OMS",
+      "kind": "add",
+      "intent": "Parse LIT1's 10 March drop-copy log (SOH-delimited QuickFIX/J lines), take every execution, match it to the OMS fills export by venue ExecID and write the break list as CSV with her break types.",
+      "fixtures": "dropcopy/2025-03-10/LIT1.messages.log; oms/FILLS_20250310.csv; notes/break_types.txt",
+      "check": "The 9 breaks by type (3 missing in OMS, 2 missing on venue, 2 quantity, 2 price); order acks and cancels are not fills; the damaged heartbeat on line 49 is named and the run continues."
+    },
+    {
+      "theme": "Corrections, busts and partials",
+      "kind": "add",
+      "intent": "Apply trade corrections (150=G) and busts (150=H) to the execution they refer to, and match partial fills of one order to their own OMS fills.",
+      "fixtures": "dropcopy/2025-03-11/LIT1.messages.log; oms/FILLS_20250311.csv",
+      "check": "Exactly 4 breaks on 11 March including a bust the OMS kept and a correction it missed; busts and corrections the OMS already has are not breaks; an order view adds up its partial fills."
+    },
+    {
+      "theme": "The resend morning",
+      "kind": "reliability",
+      "intent": "An engine restart and a venue failover on 12 March replayed executions (PossDupFlag and PossResend) and flooded the list with phantom breaks; recognise copies without dropping the few reports seen for the first time in the resend.",
+      "fixtures": "dropcopy/2025-03-12/LIT1.messages.log; oms/FILLS_20250312.csv",
+      "check": "Only the 4 real breaks; none of the 34 PossDup or 16 PossResend copies; the 3 executions first seen in the resend are matched; a session summary names the reset."
+    },
+    {
+      "theme": "Tolerances and hand tickets",
+      "kind": "add",
+      "intent": "Desk price tolerances from config, hand-keyed OMS fills matched by symbol, side, quantity and price within a 3-second window across ET and UTC, and her own probable-match score that shows pairs at 0.80 or more as PROBABLE off the break list.",
+      "fixtures": "config/tolerances.properties; notes/probable_match.txt; dropcopy/2025-03-13/LIT1.messages.log; oms/FILLS_20250313.csv",
+      "check": "Six-decimal prices and the 10 hand tickets match; 4 PROBABLE pairs with their scores; the 0.575 typo ticket stays two breaks; earlier days unchanged."
+    },
+    {
+      "theme": "The break queue",
+      "kind": "add",
+      "intent": "A shared break queue (assign to an analyst, comment, resolve) in a versioned JSON state file that survives re-runs, and a Lanterna terminal screen for the morning that can also run from a key script and dump its screen.",
+      "fixtures": "desk/analysts.txt; dropcopy/2025-03-14/LIT1.messages.log; oms/FILLS_20250314.csv",
+      "check": "Assignment, comment and resolution survive a re-run with stable break ids; earlier days stay in the queue; the scripted screen dump lists the open breaks."
+    },
+    {
+      "theme": "The dark pool's dialect",
+      "kind": "support",
+      "intent": "ATS2's FIX 5.0SP2 drop copy (FIXT.1.1, microsecond times, half-cent prints, tag 20017, daily ExecIDs) through venue profile files she edits instead of code.",
+      "fixtures": "dropcopy/2025-03-17/LIT1.messages.log; dropcopy/2025-03-17/ATS2.messages.log; dropcopy/2025-03-18/LIT1.messages.log; dropcopy/2025-03-18/ATS2.messages.log; oms/FILLS_20250317.csv; oms/FILLS_20250318.csv; venues/ATS2_rules_of_engagement.txt",
+      "check": "Both venues' breaks on 17 and 18 March; half-cent prints clean; a two-day run keeps ATS2 ExecIDs apart by date."
+    },
+    {
+      "theme": "Rules that explain themselves",
+      "kind": "refactor",
+      "intent": "A third venue (OPT3 options, keyed by venue OrderID and OSI symbols) turns matching into an ordered rule chain per venue profile, and every match can say which rules made it; earlier days must not change.",
+      "fixtures": "dropcopy/2025-03-19/LIT1.messages.log; dropcopy/2025-03-19/OPT3.messages.log; oms/FILLS_20250319.csv; venues/OPT3_drop_copy_spec.txt",
+      "check": "OPT3's 5 breaks by fill and exec id; clean option fills not listed; explain names the order-id rule for OPT3 and the ExecID rule for LIT1; 10-18 March unchanged."
+    },
+    {
+      "theme": "Retire probable match",
+      "kind": "remove",
+      "intent": "Compliance found two of the four probable pairs of 13 March were different trades: remove the probable-match scorer she asked for in s4 and reopen everything it cleared, keeping the desk's comments.",
+      "fixtures": "audit/probable_match_audit_2025-03-13.csv",
+      "check": "13 March lists all 8 former probable ids as breaks; asking for probable pairs is refused with a removal message; the pairs are open queue items."
+    },
+    {
+      "theme": "Late prints after Good Friday",
+      "kind": "reliability",
+      "intent": "Closing-cross prints after 16:00 on 17 April were booked on Monday 21 April after the Good Friday closure; match by trade date, reading OMS exports up to the next business day from the holiday calendar.",
+      "fixtures": "dropcopy/2025-04-17/LIT1.messages.log; dropcopy/2025-04-21/LIT1.messages.log; oms/FILLS_20250417.csv; oms/FILLS_20250421.csv; calendar/us_equity_holidays_2025.txt",
+      "check": "17 April shows 2 breaks, not the 6 late prints; 21 April shows 1 break and none of the late fills as missing on venue."
+    },
+    {
+      "theme": "Evidence pack for compliance",
+      "kind": "support",
+      "intent": "Per day, the unresolved breaks as an evidence pack: break CSV, raw FIX excerpts and OMS rows per break, a SHA-256 manifest, reproducible for a given as-of time; old state files still open.",
+      "fixtures": "dropcopy/2025-03-17/LIT1.messages.log; dropcopy/2025-03-17/ATS2.messages.log; oms/FILLS_20250317.csv",
+      "check": "17 March pack holds the 6 breaks, the raw 35=8 line of 000111 and SHA-256 values; two packs are byte-identical; resolved breaks are left out."
+    }
+  ]
+}

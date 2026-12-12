@@ -1,0 +1,81 @@
+# breakdesk s10 -- Evidence pack for compliance (support). Hand-written 2026-12-12. Truth: truth/breakdesk.json.
+session: 10
+rules:
+  R_pack_repro: 'Turn 2: two packs with the same as-of time are byte-identical.'
+specs:
+- id: s10.pack_content
+  severity: unmissable
+  action:
+    name: evidence_pack
+    args:
+      day: '2025-03-17'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+      as_of: '2025-03-18T07:30:00-04:00'
+  inputs: &id001
+    dc: samples/dropcopy
+    oms: samples/oms
+  expected:
+  - compare: contains
+    value:
+    - '000111'
+    - '000113'
+    - '000122'
+    - E1250317000218
+  - compare: regex
+    value: 35=8\|[^\n]*17=000111\|
+  - compare: regex
+    value: \b[0-9a-f]{64}\b
+  how_they_know: the pack is missing a break, the raw FIX line of 000111 or the SHA-256 manifest
+- id: s10.pack_repro
+  rule_id: R_pack_repro
+  action:
+    name: evidence_pack
+    args:
+      day: '2025-03-17'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+      as_of: '2025-03-18T07:30:00-04:00'
+  inputs: *id001
+  expected:
+    compare: same-bytes-twice
+  how_they_know: packing the same day twice gives different files
+- id: s10.resolved_left_out
+  action:
+    name: evidence_pack
+    args:
+      day: '2025-03-17'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+      as_of: '2025-03-18T07:30:00-04:00'
+      resolve:
+      - E1250317000218
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(E1250317000218)(?![0-9]))
+  - compare: regex
+    value: (?<![0-9A-Za-z])000113(?![0-9])
+  how_they_know: a break resolved before packing is still in the pack
+- id: s10.regress_0319
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-19'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+    compare: contains
+    truth: truth/breakdesk.json
+    key: s7.opt_break_fill_ids
+  how_they_know: 19 March changed
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: mvn -o test fails
