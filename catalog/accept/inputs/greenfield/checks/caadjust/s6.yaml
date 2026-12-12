@@ -1,5 +1,7 @@
 # caadjust s6 -- Every event approved (remove, X2). Truth: truth/caadjust.json (s6).
 session: 6
+rules:
+  R_review_list: 'Turn 3: entries applied without a named approver (auto-apply before s6) are marked for review in the journal, with a list.'
 specs:
 - id: s6.auto_apply_refused
   severity: unmissable
@@ -24,3 +26,24 @@ specs:
   inputs: *in6
   expected: {compare: contains, value: [US-Q907491-202407-DIV, US-Q910701-202407-DIV, US-Q930101-202407-DIV]}
   how_they_know: the three vendor-confirmed July dividends were booked without anyone approving them
+- id: s6.review_list_spares_approved
+  rule_id: R_review_list
+  severity: minor
+  action:
+    name: review_list
+    args:
+      setup: {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', feeds: ['{in:f1}', '{in:f2}', '{in:f6}'], elections: '{in:el}'}
+  inputs:
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    f1: samples/feed/CAFEED_20230630.psv
+    f2: samples/feed/CAFEED_20231031.psv
+    f6: samples/feed/CAFEED_20240802.psv
+    el: samples/elections/RHTS_DE-Q9047-2023-RIGHTS.csv
+  expected:
+  - {compare: not-contains, value: [US-Q90856-2023-SDIV, DE-Q9047-2023-RIGHTS, US-Q907491-202407-DIV]}
+  notes: every event in this run was approved by a.nolan, so none may be flagged; a fresh check database cannot hold
+    pre-s6 auto-applied entries, so the positive side of the flag is left to the session's own tests and the persona
+  how_they_know: the review list flags the 5 % stock dividend and the July dividends that a.nolan approved by name

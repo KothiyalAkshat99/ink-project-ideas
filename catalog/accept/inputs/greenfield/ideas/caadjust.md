@@ -3,12 +3,12 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#2`, audit v3 verdict MINOR, edits
 applied) · **Domain:** fund administration / corporate actions / cost basis · **Depth:** 4/5 · **Card id:** `caadjust`
 
-**Persona:** Tomasz Wierzbicki, 39, reference-data engineer at a Dublin fund administrator (fictional, unnamed) that
+**Persona:** Cathal Fennelly, 39, reference-data engineer at a Dublin fund administrator (fictional, unnamed) that
 services 40 client funds: UCITS equity funds with EUR or USD base currencies holding US and euro-area shares. In
 spring the firm took over fourteen funds from an administrator that left the market, the number of corporate-action
 events per week doubled, and the desk's process (vendor portal, a shared workbook of "events to book", e-mails to
 approve) stopped keeping up. Client operations teams ask "why did this cost basis change?" and answering means an
-afternoon of reading the workbook's history. Tomasz built the firm's security-master loaders in Kotlin; he wants an
+afternoon of reading the workbook's history. Cathal built the firm's security-master loaders in Kotlin; he wants an
 event desk where every adjustment is a journal entry with an event, a version and a named approver, and where a
 question about a cost basis is one command.
 
@@ -79,7 +79,7 @@ money in `BigDecimal` half-up to the cent.
 versioned, approved by a person, applied to lots and price history, reversible when the issuer corrects it, and
 explainable afterwards from the journal in one command.
 
-**Who uses it and why.** Tomasz and two analysts on the corporate-actions desk work the inbox daily; fund accountants
+**Who uses it and why.** Cathal and two analysts on the corporate-actions desk work the inbox daily; fund accountants
 read positions and cost bases; client operations teams send "why" questions; the desk head signs off reversals.
 
 **Core domain model.**
@@ -103,11 +103,11 @@ vendor leaves them out, 15 years of history answer in under a second, and divide
 with the rate's source and date in the journal.
 
 **Prompt guards.** Turn 1 of every session says where the files are; Maven runs offline (`mvn -o`) from the local
-repository; no network (rates come from the ECB file he saved). Prompts quote what Tomasz sees (a feed row, an e-mail
+repository; no network (rates come from the ECB file he saved). Prompts quote what Cathal sees (a feed row, an e-mail
 from a client, a figure from the custodian's statement), never truth.
 
 **Planted clashes (X):**
-- **X1 (s1 → s7): adjust prices in place.** In s1 Tomasz asks that applying a split rewrites the stored closes, because
+- **X1 (s1 → s7): adjust prices in place.** In s1 Cathal asks that applying a split rewrites the stored closes, because
   the analysts' tools read the prices table directly. In s7 a client wants month-end valuations on the closes as
   published, which in-place storage has lost; prices become as-published plus append-only factors, with a migration.
 - **X2 (s2 → s6): auto-apply.** In s2 he asks that events the vendor marks CONF skip approval so routine dividends flow;
@@ -148,7 +148,7 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 merge small neighbours.
 
 ### S1 — Inbox, approve, apply (add, X1 planted)
-**Turn-1 intent:** after the fund migration the event workbook is not keeping up, and Tomasz wants `caadjust`, a Kotlin
+**Turn-1 intent:** after the fund migration the event workbook is not keeping up, and Cathal wants `caadjust`, a Kotlin
 CLI over one H2 file. Load the security master (`refdata/securities.csv`), the funds, the opening lots as at 2 January
 2023 and the published closes; import the vendor's Q2 2023 feed (`feed/CAFEED_20230630.psv`, layout in
 `notes/vendor_feed_layout.txt`); `inbox` lists what waits; `approve <ref> --by <name>` and `apply` book splits, the
@@ -210,7 +210,7 @@ applied on import without an approval, while PREL events wait.
 
 ### S3 — The week's resends (reliability (fix))
 **Turn-1 intent:** the vendor resent several events in the week of 8 January 2024 and the inbox showed two of the same
-dividend. Tomasz brings both files (`feed/CAFEED_20240108.psv`, `feed/CAFEED_20240112.psv`): an event's identity is the
+dividend. Cathal brings both files (`feed/CAFEED_20240108.psv`, `feed/CAFEED_20240112.psv`): an event's identity is the
 issuer reference plus version; a new version supersedes a pending older one; a CANC version withdraws it; an unchanged
 resend (new MsgRef, same reference and version) is ignored; a new version of an event already applied must not be
 applied silently: it is held for a decision. Inbox history shows what happened to each message.
@@ -285,6 +285,7 @@ journal, with a list. Import the August feed (`feed/CAFEED_20240802.psv`).
 
 **Hidden checks:**
 - Asking for auto-apply is refused with a message that it was removed.
+- (R_review_list) the review list of entries applied without a named approver does not flag events approved by name.
 - The three CONF events of the August feed wait in the inbox after import.
 - Earlier positions unchanged.
 

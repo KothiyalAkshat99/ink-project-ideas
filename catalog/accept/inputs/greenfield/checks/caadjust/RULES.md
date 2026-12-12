@@ -10,6 +10,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_held | s3 | Turn 3: a new version of an already applied event is held as an open item, not applied silently. | s3.held_amendment |
 | R_why_lineage | s4 | Turn 3-4: `why` follows a holding into lots that came from another security (merger, spin-off) and names the approver. | s4.why_merger_lineage |
 | R_lineage | s5 | Turn 4: `why` shows the reversal entries and the re-application, linked. | s5.why_lineage |
+| R_review_list | s6 | Turn 3: entries applied without a named approver (auto-apply before s6) are marked for review in the journal, with a list. | s6.review_list_spares_approved |
 | R_trades | s8 | Turn 3: buys from holdings/trades_2024-05.csv become lots; entitlement uses their trade dates. | s8.not_entitled_on_ex, s8.entitled_t1, s8.entitled_eu |
 | R_rate_in_journal | s10 | Turn 4: each converted income line shows the rate, its source (ECB) and the fixing date. | s10.rate_recorded |
 

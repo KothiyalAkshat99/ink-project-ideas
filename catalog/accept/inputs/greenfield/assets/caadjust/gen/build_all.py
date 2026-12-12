@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """caadjust asset generator (stdlib only, deterministic).
 
-Writes Tomasz's fund-administration files into samples/, the check-only inputs into check_inputs/, the s9 bulk set
+Writes Cathal's fund-administration files into samples/, the check-only inputs into check_inputs/, the s9 bulk set
 into samples/bulk/ (gitignored, MANIFEST committed:false) and truth/caadjust.json.
 
 Everything is fictional (funds, issuers, ISINs with valid check digits on made-up issuer codes) except the ECB euro
@@ -161,9 +161,9 @@ def isin(cc, body9):
 
 
 # ---------------------------------------------------------------- the main universe
-ISSUER_WORDS = ["Harrowgate", "Bellmont", "Quarrybank", "Tessaline", "Northcote", "Varrow", "Ostlund", "Kestrel Bay",
+ISSUER_WORDS = ["Harrowgate", "Bellmont", "Quarrybank", "Tessaline", "Northcote", "Varrow", "Ostlund", "Keswick Bay",
                 "Pemberline", "Corvane", "Halvard", "Ironvale", "Marrick", "Selwyn Rock", "Pellston", "Albury",
-                "Dunmore", "Fenwick Hill", "Garrow", "Holloway", "Innisfield", "Jarrell", "Kingsmere", "Lanyard",
+                "Dunmore", "Fenwick Hill", "Garrow", "Holloway", "Innisfield", "Jarrell", "Kingsmoor", "Lanyard",
                 "Merriton", "Newhaven", "Orrin", "Penhallow", "Quillon", "Redfern", "Stannard", "Tolliver", "Upworth",
                 "Vantry", "Westerby", "Yarrowdale"]
 US_SUFFIX = ["Industrial Corp", "Holdings Inc", "Systems Inc", "Bancorp", "Energy Co", "Therapeutics Inc",
@@ -210,7 +210,7 @@ def build_universe(rng):
 
 
 FUND_WORDS = ["Cobalt Ridge", "Larkfield", "Aldermoor", "Tamsin Point", "Greyfriars", "Holmwood", "Silverbirch",
-              "Eastwater", "Ravensworth", "Marlowe Street", "Ashcombe", "Brackenhurst", "Calder Vale", "Dunnet Head",
+              "Eastwater", "Ravensworth", "Marlowe Street", "Ashcombe", "Brackenhurst", "Carrick Vale", "Dunnet Head",
               "Elmstead", "Foxcote", "Glenwhirry", "Hartland", "Ivybridge", "Juniper Hill"]
 FUND_KINDS = ["Global Equity Fund", "US Value Fund", "European Opportunities Fund", "Dividend Income Fund",
               "Balanced Fund", "Small Cap Fund", "Quality Growth Fund", "Responsible Equity Fund"]

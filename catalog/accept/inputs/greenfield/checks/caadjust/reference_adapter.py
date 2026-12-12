@@ -106,6 +106,11 @@ def act_event_dates(ctx, setup):
     return _run(ctx, ["inbox", "--all", "--dates"])
 
 
+def act_review_list(ctx, setup):
+    _setup(ctx, setup)
+    return _run(ctx, ["journal", "review-list"])
+
+
 def act_base_income(ctx, setup, fund, isin):
     _setup(ctx, setup)
     return _run(ctx, ["income", "--fund", fund, "--isin", isin, "--base"])
