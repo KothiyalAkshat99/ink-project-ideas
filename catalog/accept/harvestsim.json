@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "id": "harvestsim",
+  "title": "harvestsim: harvest-day simulator, crew planner and dispatcher practice for a custom harvesting business",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#43",
+  "about": "I run operations for my family's custom harvesting business in western Kansas (three crews, about 40 farms, four elevators) and used to write C# for an equipment dealer. I want an offline C# tool that simulates a harvest day with combines, grain carts, semis and elevator lines, settles the cart-or-truck purchase with replications, calibrates from our combine exports and scale tickets, plans tomorrow's crew moves from tonight's progress, runs whole seasons with the real weather, and lets our dispatchers practise on recorded days.",
+  "persona": "Operations lead and former C# developer at a family custom harvesting business near Dodge City, Kansas, who writes her own harvest simulator and crew planner",
+  "stack": {
+    "language": "C# 12 / .NET 8",
+    "marker": "harvestsim.sln",
+    "build": "dotnet build --disable-build-servers -p:UseSharedCompilation=false",
+    "test": "dotnet test --disable-build-servers",
+    "starter": "Empty project folder with Dana's ops/ folder next to it and a flat vendor/nuget feed (Spectre.Console 0.49.1, Spectre.Console.Cli 0.49.1, xunit set) plus nuget.config with <clear/>; CsvHelper 33.0.1 added before s3, Spectre.Console.Testing 0.49.1 before s10. The model creates the solution (class library, console app, xunit tests). No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "Spectre.Console 0.49.1",
+        "Spectre.Console.Cli 0.49.1",
+        "xunit 2.9.2",
+        "xunit.runner.visualstudio 2.8.2",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "3": [
+        "CsvHelper 33.0.1"
+      ],
+      "10": [
+        "Spectre.Console.Testing 0.49.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "One field, one day",
+      "kind": "add",
+      "intent": "wants a C# console tool `harvestsim` (library + CLI + xunit tests) to simulate one harvest day on one field, from her own scenario files in ops/scenarios/ (JSON; format in FORMAT.txt). Rules: a combine cuts at acres_per_h x yield until its tank is full, then stops and unloads into a semi at the field edge at its unload rate (partly loaded semi first); waiting for a semi is idle; one unload at a time, first come first served; a semi leaves when full or when the field is done and nobody has grain; at the elevator one truck per pit, first come first served; semis come back unless nothing is left. Output a KPI CSV entity,metric,value (delivered_bu, finish_min, idle_min per combine, loads and elevator_wait_min per truck) and an event trace. Spectre.Console, Spectre.Console.Cli and xunit are vendored; nothing else, no internet.",
+      "fixtures": "`ops/scenarios/unruh-one-truck.json`, `ops/scenarios/unruh-two-trucks.json`, `ops/scenarios/brandt-elevator-line.json`, `ops/scenarios/FORMAT.txt`",
+      "check": "One truck: C1 idle 105.0, T1 4 loads, finish 654.0, delivered 4,800; two trucks: idle 0, finish 549.0; Brandt: T3 waits 27.0 at Kingsdown, finish 527.4, delivered 7,200; a zero tank and a missing field are refused naming the key; the same file twice gives identical bytes.",
+      "followups": [
+        {
+          "when": "turn 2 (T)",
+          "intent": "an xunit test of one combine and one truck worked by hand (tank full at 40 min)",
+          "check": "analytic case"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "two combines and a slow pit at Kingsdown: how long do the semis wait",
+          "check": "elevator queue"
+        },
+        {
+          "when": "turn 4 (B? fallback Q)",
+          "intent": "a scenario with a typo'd tank of 0 hangs",
+          "check": "validation"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what happens to a half-full semi at the end of the field (explain only)",
+          "check": "end-of-field rule"
+        }
+      ]
+    },
+    {
+      "theme": "Carts, replications and the watch view",
+      "kind": "add",
+      "intent": "the real question is the grain cart. Carts in the scenario: combines unload only into the cart; the operator radios at call_at_pct and keeps cutting; full with no cart alongside is idle; the cart takes the oldest call, drives travel_min out, unloads on the go while the combine keeps cutting, drives back after every combine and empties into the semis. Then `compare`: each file N times with a seed, printing scenario,metric,mean,ci_low,ci_high (95 %) for combine_idle_min and finish_min, labelled by file name; numbers may be {\"tri\": [min, mode, max]}. And a live text map in the terminal (`watch`) laid out from the scenario's map block, machines moving as the simulation runs, `--at MIN --once` for one frame.",
+      "fixtures": "`ops/scenarios/unruh-cart.json`, `ops/scenarios/fleet-base.json`, `ops/scenarios/fleet-plus-truck.json`, `ops/scenarios/fleet-plus-cart.json`",
+      "check": "Cart case: C1 idle about 4.0, delivered 4,800, K1 15 trips; 30 replications of the deterministic case give a zero-width CI; 200 replications: base idle 90-166 min, +truck 54-100, +cart 22-45 (the cart wins); compare with a seed is repeatable; a watch frame at minute 150 shows C1, T1 and SPV.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "compare with replications and confidence intervals",
+          "check": "stats"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the live map view from the map block (removed again in s9)",
+          "check": "watch frame"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "a scenario without random numbers shows a CI / NaN",
+          "check": "zero variance"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "200 replications of the three fleet files: how long, which purchase wins",
+          "check": "scale + answer"
+        }
+      ]
+    },
+    {
+      "theme": "Last season's real numbers",
+      "kind": "support",
+      "intent": "her rates are guesses. `calibrate` reads last season's exports in ops/exports/2023/: the John Deere machines' Operations Center harvest summary (comma CSV, MM/DD/YYYY, decimal separator hours) and the Case IH machines' AFS Connect export (semicolon, decimal commas, h:mm), mapped by display_name in crews.json; acres/h = sum of area / sum of hours. And the four elevators' ticket logs: turnaround = Time Out - Time In; a reprinted ticket counts once; out before in is past midnight if that gives <= 180 min; over 180 is an error, excluded and listed; per elevator tickets, used, excluded, mean_min, p90_min (nearest rank), net_bu (net lb / 60). Unusable rows are listed, never dropped silently. CsvHelper is now vendored.",
+      "fixtures": "`ops/exports/2023/jd_ops_center_harvest_2023.csv`, `ops/exports/2023/afs_connect_harvest_2023.csv`, `ops/exports/2023/tickets_spearville_2023.csv`, `ops/exports/2023/tickets_bucklin_2023.csv`, `ops/exports/2023/tickets_ford_2023.csv`, `ops/exports/2023/tickets_kingsdown_2023.csv`, `ops/crews.json`",
+      "check": "Acres/h per combine = truth (C3 14.47 from h:mm and decimal commas; C4 13.70 with the duplicate row once); turnaround table = truth (SPV 37 used / 1 excluded, mean 23.3, p90 38); the 23:52-00:21 ticket is 29 min; the 0.00 h and '--' rows are listed; tickets 41206 (AM/PM typo) and 7725 (overnight) listed as excluded; net bushels to the hundredth.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "elevator turnaround from the tickets",
+          "check": "time parsing"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "Spearville's mean is 40 minutes because of one ticket",
+          "check": "midnight / typo rule"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "write the calibrated numbers into a scenario",
+          "check": "round trip"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why a reprinted ticket biases the mean (explain only)",
+          "check": "-"
+        }
+      ]
+    },
+    {
+      "theme": "Tomorrow's crew plan",
+      "kind": "add",
+      "intent": "the evening job: plan tomorrow for the three crews from farms.csv, fields.csv, roads.csv, crews.json, this morning's progress (acres cut per field) and where the crews are; tomorrow starts 11:00 (dew) and stops 21:00. Her rule: finish the field you are on, then the farm's other ready fields, then move to the ready farm nobody is on with the lowest priority, then earliest ready date, then fewest road miles; a move costs miles / 25 mph + 1 h and must fit the day; a crew cuts combines x acres/h. Plan CSV crew,seq,farm,field,acres,start,end (clock; a move is field MOVE); saved plans reload identically.",
+      "fixtures": "`ops/farms.csv`, `ops/fields.csv`, `ops/roads.csv`, `ops/crews.json`, `ops/progress/2024-06-21_0600.csv`, `ops/progress/2024-06-21_crews.json`, `ops/progress/2024-06-21_1400.csv`, `ops/progress/2024-06-21_1400_crews.json`, `ops/scenarios/season-ample.json`",
+      "check": "The 2024-06-21 plan = truth (A finishes HIE-1 then moves to VOT; B moves 3.2 h to the Ostrander contract farm; C cuts 191.4 ac of REG-1); clock times of moves and cuts; the 14:00 re-plan with A and B on the road = truth (154.0 ac left on REG-1); season on season-ample.json gives each farm's finish date = truth (last 2024-07-02); a saved plan reloads byte-identical.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "crew B cuts at Ostrander while it is still on the road",
+          "check": "moves in time"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "re-plan at 14:00 from the 14:00 progress; A and B are on the road",
+          "check": "mid-day state"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "season: plan day after day until every field is cut",
+          "check": "season loop"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why priority-1 farms go before nearer ones (explain only)",
+          "check": "rule"
+        }
+      ]
+    },
+    {
+      "theme": "Ostrander 2: where the cart really is",
+      "kind": "reliability",
+      "intent": "fix from the field: Kurt's report and the minute-by-minute monitor log of 2024-06-24 say the sim was far off on a mile-long field with the semis parked 0.6 mile out on the county road. Add optional field geometry (length_ft, staging_offset_ft, ground_mph, cart empty_mph / loaded_mph): cart travel = (offset + the combine's distance along its pass) / speed, positions from serpentine passes; without those keys nothing changes. `validate SCEN --log LOG`: logged idle minutes per combine next to the model's; rows that cannot be true (a combine UNLOAD while the cart is not out at it) reported and left out. `--check` asserts the invariants on any run.",
+      "fixtures": "`ops/scenarios/ostrander-long-field.json`, `ops/telematics/2024-06-24_OST-2.csv`, `ops/notes/2024-06-24_field_report.txt`",
+      "check": "Logged idle C3 206 min, C4 198 min; C4's UNLOAD rows at 15:40-15:42 with the cart at the trucks are reported; the geometry model gives C3 and C4 idle in 150-256 min each (the fixed-travel model said about 4 and 10); the same field without geometry keys still gives about 4 / 10; --check reports no violations on the cart and Ostrander scenarios.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "validate against the monitor log",
+          "check": "log reading"
+        },
+        {
+          "when": "turn 3 (B? fallback Q)",
+          "intent": "the log says C4 unloaded with the cart up at the road",
+          "check": "impossible rows"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "--check invariants",
+          "check": "invariants"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "analytic test: one combine, one cart, plenty of semis",
+          "check": "-"
+        }
+      ]
+    },
+    {
+      "theme": "Hired trucks, fair comparisons",
+      "kind": "refactor",
+      "intent": "two things grew at once: for the peak week they hire straight trucks from a neighbour (400 bu, only 12:00-16:00: start_min / end_min, type straight; no new grain after the window), and next winter she wants other machine types, but every type is another branch in the simulation's switch. And comparisons are unfair: adding a truck reshuffles every random draw. Restructure: machines as components (cuts / carries / hauls), each entity with its own random stream from (seed, entity id), so adding a machine never changes anybody else's draws. Old scenario files run unchanged.",
+      "fixtures": "`ops/scenarios/unruh-hired-truck.json`, `ops/scenarios/fleet-parked-hired.json`",
+      "check": "Hired-truck case: C1 idle 35.0, H1 2 loads, finish 584.0; crew A with a hired truck that never arrives: T2's and C1's traces at seed 11 identical to the base fleet's; an unknown type (belly-dump) is refused naming it; the same seed twice gives identical traces; earlier sessions' checks keep passing.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "adding the parked truck changed crew A's idle",
+          "check": "common random numbers"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the hired truck's window",
+          "check": "shift rule"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "golden KPI tests of the old scenarios",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "A season, 200 times",
+      "kind": "optimise",
+      "intent": "the purchase study needs whole seasons: season season-2024.json --reps 200 (each day: plan, simulate each crew's day, cut acres become tomorrow's progress, random breakdowns) took 40 minutes on her laptop. Make 200 replications run in under a minute on all cores, identical whatever the thread count, with finish-day P50/P90 per farm and for the season.",
+      "fixtures": "`ops/scenarios/season-2024.json`",
+      "check": "200 replications within 120 s on the check host; --threads 1 and --threads 8 give identical output; peak memory under 1.5 GB; the summary names P50 and P90; s4's season-ample finish dates unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "how long now, where the time goes",
+          "check": "timing"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "8 threads give different numbers than 1",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "P50/P90 finish per farm",
+          "check": "summary"
+        }
+      ]
+    },
+    {
+      "theme": "Rain and dew",
+      "kind": "support",
+      "intent": "use the real weather: ops/weather/USW00013985.csv is NOAA's GHCN-Daily file for Dodge City (no header; PRCP in tenths of mm, T = trace). Her rule: no cutting with PRCP >= 6.4 mm; the day after >= 12.7 mm starts 14:00; otherwise 11:00 if RHMX >= 90, else 10:00; stop 21:00. `weather` prints date,start,hours; plans and seasons take --weather. A QC-flagged or missing value is reported with its date, never guessed silently.",
+      "fixtures": "`ops/weather/USW00013985.csv`",
+      "check": "Cutting hours 2024-06-10..07-20 and 2023-06-10..07-20 = truth (2024-06-18/19 rain, 06-20 from 14:00, 06-21 from 11:00); start times = truth; season-ample with 2024 weather: farm finish dates = truth (last 2024-07-09); a file with a missing RHMX day and a flagged PRCP reports both dates.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "2024-06-15 lost a day: the T flag read as rain",
+          "check": "trace precipitation"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "plans and seasons with --weather",
+          "check": "integration"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why PRCP belongs to the observation day (explain only)",
+          "check": "-"
+        }
+      ]
+    },
+    {
+      "theme": "Retire the watch view",
+      "kind": "remove",
+      "intent": "the live map she asked for in s2 goes: after the first week nobody watched it, its frame pacing slowed every run it touched, and it garbles output when the evening job runs from Task Scheduler on the shop PC. Remove watch and its rendering code; a map block in old scenario files loads with a one-line warning; plain output never has escape codes when piped. Instead, what the family actually reads: a short Markdown day summary (summary SCEN) with per-combine idle, per-truck loads and waits, delivered bushels and finish time, the same numbers as the KPIs.",
+      "fixtures": "none new (the s2 scenarios carry map blocks)",
+      "check": "watch gives a clear removal message; unruh-cart.json with its map block runs and warns, delivered still 4,800; the summary of unruh-one-truck has a Markdown heading, idle 105 and 4 loads; KPI output has no ANSI escapes.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the Markdown summary",
+          "check": "summary = KPIs"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "an old scenario now fails on the map key",
+          "check": "backward compatibility"
+        }
+      ]
+    },
+    {
+      "theme": "Dispatcher practice",
+      "kind": "add",
+      "intent": "the cousins who dispatch on the radio want to practise: practice ops/practice/2024-06-24_crew-b.json replays a recorded day; at every semi departure it asks which elevator (SPV, FRD, KDN; Ford closes 19:00; Spearville has a line of other farmers' trucks listed in the file), shows the state, and scores the player against the built-in heuristic (earliest expected dump finish): cost = combine idle minutes + 0.5 x truck minutes, score = 100 x heuristic cost / player cost, one decimal. Scriptable with --moves FILE (one elevator code per line, # comments) and --export-heuristic FILE. Spectre.Console.Testing is vendored for prompt tests.",
+      "fixtures": "`ops/practice/2024-06-24_crew-b.json`",
+      "check": "The exported heuristic moves replayed score 100.0; 14 decisions (13,200 bu in 1,000-bu semis); all-Kingsdown scores below 100; a Ford move arriving after 19:00 is refused naming Ford and closing; the same moves twice give identical output.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "--moves and --export-heuristic",
+          "check": "scripting"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "Ford accepted a load at 19:30",
+          "check": "closing time"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "prompt tests with Spectre.Console.Testing",
+          "check": "-"
+        }
+      ]
+    }
+  ]
+}

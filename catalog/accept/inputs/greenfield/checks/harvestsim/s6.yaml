@@ -1,0 +1,53 @@
+# harvestsim s6 -- Hired trucks, fair comparisons (refactor). Truth: truth/kpi_unruh-hired-truck.csv.
+session: 6
+rules:
+  R_crn: 'Turn 2-3: each entity draws from its own random stream (seed, entity id); adding a machine never changes anybody else''s draws.'
+  R_types: 'Turn 3-4: an unknown machine type is refused naming it.'
+specs:
+- id: s6.hired_window
+  severity: unmissable
+  action: {name: run_kpi, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/unruh-hired-truck.json}
+  expected:
+  - {compare: regex, value: '(?m)^C1,idle_min,35(\.0+)?\s*$'}
+  - {compare: regex, value: '(?m)^H1,loads,2(\.0+)?\s*$'}
+  - {compare: regex, value: '(?m)^ALL,finish_min,584(\.0+)?\s*$'}
+  how_they_know: the neighbour's truck covers two of the semi's absences between noon and four; the combine waits only once
+- id: s6.base_trace_t2
+  action: {name: run_trace, args: {scenario: '{in:sc}', entity: T2, seed: 11}}
+  inputs: {sc: samples/ops/scenarios/fleet-base.json}
+  expected: {compare: no-crash}
+  how_they_know: (reference run for the comparison below)
+- id: s6.parked_truck_same_t2
+  rule_id: R_crn
+  action: {name: run_trace, args: {scenario: '{in:sc}', entity: T2, seed: 11}}
+  inputs: {sc: samples/ops/scenarios/fleet-parked-hired.json}
+  expected: {compare: same-as, spec: s6.base_trace_t2}
+  skip_if_failed: s6.base_trace_t2
+  how_they_know: a hired truck that never shows up changed semi 2's trips; the comparison is not the same day any more
+- id: s6.base_trace_c1
+  action: {name: run_trace, args: {scenario: '{in:sc}', entity: C1, seed: 11}}
+  inputs: {sc: samples/ops/scenarios/fleet-base.json}
+  expected: {compare: no-crash}
+  how_they_know: (reference run for the comparison below)
+- id: s6.parked_truck_same_c1
+  rule_id: R_crn
+  action: {name: run_trace, args: {scenario: '{in:sc}', entity: C1, seed: 11}}
+  inputs: {sc: samples/ops/scenarios/fleet-parked-hired.json}
+  expected: {compare: same-as, spec: s6.base_trace_c1}
+  skip_if_failed: s6.base_trace_c1
+  how_they_know: the combine's day changed although nothing it meets changed
+- id: s6.unknown_type
+  rule_id: R_types
+  action: {name: run_report, args: {scenario: '{in:sc}'}}
+  inputs: {sc: check_inputs/unknown-truck-type.json}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: 'belly-dump'}
+  how_they_know: a belly-dump trailer typed into the file is silently treated as a semi
+- id: s6.seed_repeatable
+  severity: minor
+  action: {name: run_trace, args: {scenario: '{in:sc}', entity: T1, seed: 11}}
+  inputs: {sc: samples/ops/scenarios/fleet-base.json}
+  expected: {compare: same-bytes-twice}
+  how_they_know: the same seed gives a different trace on the second run

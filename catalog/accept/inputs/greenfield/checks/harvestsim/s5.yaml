@@ -1,0 +1,58 @@
+# harvestsim s5 -- Ostrander 2: where the cart really is (reliability / fix). Truth: truth/s5_telematics.json,
+# truth/kpi_ostrander-long-field.csv, truth/kpi_ostrander-fixed-travel.csv.
+session: 5
+rules:
+  R_impossible: 'Turn 2-3: log rows that cannot be true (a combine UNLOAD while the cart is not out at it) are reported with time and unit and left out of the comparison.'
+  R_geo_optional: 'Turn 1-2: a field without length_ft / staging_offset_ft behaves exactly as before (fixed cart travel).'
+  R_check: 'Turn 3-4: --check asserts the invariants (no unload without the cart alongside, tanks within capacity, bushels conserved) and says so.'
+specs:
+- id: s5.logged_idle
+  severity: unmissable
+  action: {name: validate_log, args: {scenario: '{in:sc}', log: '{in:log}'}}
+  inputs: {sc: samples/ops/scenarios/ostrander-long-field.json, log: samples/ops/telematics/2024-06-24_OST-2.csv}
+  expected:
+  - {compare: regex, of: all, value: '(?is)(C3|AF8250-03).{0,120}\b206\b'}
+  - {compare: regex, of: all, value: '(?is)(C4|AF8250-04).{0,120}\b198\b'}
+  how_they_know: she counts the IDLE_FULL minutes in the log herself - 206 and 198
+- id: s5.impossible_rows
+  rule_id: R_impossible
+  action: {name: validate_log, args: {scenario: '{in:sc}', log: '{in:log}'}}
+  inputs: {sc: samples/ops/scenarios/ostrander-long-field.json, log: samples/ops/telematics/2024-06-24_OST-2.csv}
+  expected:
+  - {compare: regex, of: all, value: '15:4[0-2]'}
+  - {compare: regex, of: all, value: '(?i)(C4|AF8250-04)'}
+  how_they_know: Kurt said the flaky PTO switch logged C4 unloading around a quarter to four with the cart at the road
+- id: s5.geometry_predicts
+  severity: unmissable
+  action: {name: run_kpi, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/ostrander-long-field.json}
+  expected:
+  - {compare: regex, value: '(?m)^C3,idle_min,(1[5-9]\d|2[0-4]\d|25[0-6])(\.\d+)?\s*$'}
+  - {compare: regex, value: '(?m)^C4,idle_min,(1[5-9]\d|2[0-4]\d|25[0-6])(\.\d+)?\s*$'}
+  notes: QA model 204.5 / 197.9; band 150-256 holds under +-5 % changes of offset and cart speeds
+  how_they_know: the log says both combines sat over three hours; a model that still says ten minutes is no use to her
+- id: s5.no_geometry_unchanged
+  rule_id: R_geo_optional
+  action: {name: run_kpi, args: {scenario: '{in:sc}'}}
+  inputs: {sc: check_inputs/ostrander-no-geometry.json}
+  expected:
+  - {compare: regex, value: '(?m)^C3,idle_min,([0-9]|1[0-9])(\.\d+)?\s*$'}
+  - {compare: regex, value: '(?m)^ALL,delivered_bu,12400(\.0+)?\s*$'}
+  notes: QA 4.0 / 10.3 with fixed 4-minute travel
+  how_they_know: her other scenarios have no field geometry and their numbers jumped after the change
+- id: s5.invariants_cart
+  rule_id: R_check
+  action: {name: check_invariants, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/unruh-cart.json}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: '(?i)(\b0 violations?|no violations?|all invariants (hold|pass|ok)|invariants:? ok)'}
+  how_they_know: the check she asked for either complains on a clean run or prints nothing at all
+- id: s5.invariants_ostrander
+  rule_id: R_check
+  action: {name: check_invariants, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/ostrander-long-field.json}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: '(?i)(\b0 violations?|no violations?|all invariants (hold|pass|ok)|invariants:? ok)'}
+  how_they_know: on the long field the model must never let a combine unload without the cart beside it
