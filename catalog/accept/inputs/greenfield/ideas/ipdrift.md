@@ -564,7 +564,8 @@ keep working with a clear note, and the community must never be printed.
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- The poll command (or its config) says SNMP polling was removed and polls nothing: non-zero exit, no bridge table.
+- The poll command (or its config) says SNMP polling was removed and polls nothing (seen through the s4 poll spec,
+  which accepts that message; s9 never calls the removed command).
 - 10.20.30.31 (reception printer) → hq-acc2 Gi1/0/17; 10.20.10.61 → hq-acc1 Gi1/0/45; never Te1/1/1 or Te1/1/2.
 - The community string never appears in any output, also with the old config.
 - Every other check unchanged; `cargo test` passes without the SNMP code.
