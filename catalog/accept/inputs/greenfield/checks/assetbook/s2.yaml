@@ -1,0 +1,130 @@
+# assetbook s2 -- Month-end close and Xero (add, X1 planted). Truth: truth/assetbook.json (s2).
+session: 2
+rules:
+  R_catchup: 'Turn 3: closing a month after a skipped one posts the missing months together in that journal.'
+specs:
+- id: s2.april_total
+  severity: unmissable
+  action:
+    name: month_journal
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+        close_through: 2025-04
+      month: 2025-04
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s2.apr_total
+    tol: 0.005
+    match: any
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s2.apr_by_cc.GAL-SUR
+    tol: 0.005
+    match: any
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s2.apr_by_cc.COR-DRL
+    tol: 0.005
+    match: any
+  how_they_know: April's depreciation (purchases only) should be 19,639.43, with 4,698.65 on Galway survey
+- id: s2.xero_file
+  action:
+    name: xero_export
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+        close_through: 2025-04
+      month: 2025-04
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+  - compare: contains
+    value:
+    - '*Narration,*Date,Description,*AccountCode,*TaxRate,*Amount,TrackingName1,TrackingOption1'
+    - 30/04/2025
+    - No VAT
+    - GAL-SUR
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s2.apr_by_cc.GAL-SUR
+    tol: 0.005
+    match: any
+  how_they_know: 'Xero rejects the import file: wrong header, date style or tax rate'
+- id: s2.locked
+  action:
+    name: reclose
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+        close_through: 2025-04
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: exit-code
+      value: zero
+  - compare: regex
+    of: all
+    value: (?i)(already closed|is closed|locked)
+  how_they_know: closing April a second time posts the depreciation again
+- id: s2.catchup
+  rule_id: R_catchup
+  notes: s7 removes catch-up; a refusal naming the open February passes then
+  action:
+    name: close_months
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+      months:
+      - 2025-01
+      - 2025-03
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: exit-code
+      value: zero
+  - any_of:
+    - compare: numeric
+      truth: truth/assetbook.json
+      key: s2.catchup_feb_mar
+      tol: 0.005
+      match: any
+    - compare: regex
+      of: all
+      value: (?i)(2025-02|feb(ruary)?[ -]2025)[^\n]*(open|not closed|close (it )?first)|(open|not closed|close first)[^\n]*(2025-02|feb(ruary)?[
+        -]2025)
+  how_they_know: closing March after forgetting February leaves February's depreciation out
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

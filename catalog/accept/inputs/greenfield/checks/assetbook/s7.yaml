@@ -1,0 +1,87 @@
+# assetbook s7 -- Months close in order (remove, X1). Truth: truth/assetbook.json (s7).
+session: 7
+specs:
+- id: s7.refuse_gap
+  severity: unmissable
+  notes: the first expectation accepts either exit code, so a refusal is judged on its message
+  action:
+    name: close_months
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+      months:
+      - 2025-01
+      - 2025-03
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: exit-code
+      value: zero
+  - compare: regex
+    of: all
+    value: (?i)(2025-02|feb(ruary)?[ -]2025)[^\n]*(open|not closed|close (it )?first)|(open|not closed|close first)[^\n]*(2025-02|feb(ruary)?[
+      -]2025)
+  - compare: not-contains
+    value: '18261.68'
+  - compare: not-contains
+    value: 18,261.68
+  how_they_know: closing March with February still open went through and posted both months
+- id: s7.in_order
+  action:
+    name: close_months
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+      months:
+      - 2025-01
+      - 2025-02
+      - 2025-03
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+    compare: numeric
+    truth: truth/assetbook.json
+    key: s2.mar_total
+    tol: 0.005
+    match: any
+  how_they_know: closing January, February and March in order no longer gives March 12,201.26
+- id: s7.periods
+  action:
+    name: periods
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+        close_through: 2025-03
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+    compare: contains
+    value:
+    - 2025-01
+    - 2025-02
+    - 2025-03
+  how_they_know: there is no way to see which months are closed
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails
