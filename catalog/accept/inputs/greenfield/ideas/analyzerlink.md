@@ -130,7 +130,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 |---|---|---|---|---|---|
 | 1 | **ASTM over TCP** (add) | ASTM low level over TCP, E1394 records, journal + LIS hand-off, analyser simulator | 112 results exact; long records split over frames reassembled; bad checksums NAKed and the re-sent frame taken once | captures/CHEM-01_2027-01-11.astm, analysers/analysers.csv, notes/astm_notes.txt, notes/README_share.txt | — |
 | 2 | **Learning dialects** (add) | raw session recording; learn proposes a dialect from captures; edit and approve | Hemora: six test codes and comment records; Immunix delimiters ! ~ \; results parsed with them | captures/CHEM-02_2027-02-02.astm, captures/HEM-03_2027-02-02.astm, captures/IMM-04_2027-02-02.astm, analysers/HEM-03_vendor_interface_excerpt.txt | — |
-| 3 | **Serial analysers** (support) | serial transport through the same stack; pty-pair helper for tests; no native modules | CX-200 results over the pty pair equal truth | captures/CHEM-07_2027-02-20_serial.astm | — |
+| 3 | **Serial analysers** (support) | serial transport through the same stack; pty-pair helper for tests; no native modules | CX-200 results over the pty pair equal truth; the same capture over TCP gives the same results | captures/CHEM-07_2027-02-20_serial.astm | — |
 | 4 | **Rule sets** (add) | versioned, effective-dated rule sets: hold / rerun / dilution / auto-release; results stamped | 96 decisions exact; versions by result time (feline ALT 115 held on the 14th, released on the 18th) | rules/rulesets.csv, rules/ranges_RS-2027.1.csv, rules/ranges_RS-2027.2.csv, rules/rule_policy.txt, captures/CHEM-02_2027-03-10_to_18.astm | — |
 | 5 | **The Hemora retransmit** (reliability (fix)) | (fix) per-dialect retransmit quirk (next FN after NAK); retransmit counts in stats | the afternoon's 36 results exact; 2 retransmits counted | field/HEM-03_2027-04-06_capture.astm, field/HEM-03_field_report_2027-04-07.txt | — |
 | 6 | **Auto-release goes** (remove) | remove auto-release (LIS autoverification takes over); flags passed as information; retrospective list | 79 MW-AUTO results listed; no result released by the middleware; rerun and dilution flags still sent | notes/lis_autoverification_go_live.txt, lis/lis_results_export_2027-03.csv | — |
@@ -187,7 +187,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 ### S3 — Serial analysers (support)
 **Turn-1 intent:** the two CX-200s in the chemistry room only have RS-232 ports. Same protocol stack over a serial line: the daemon opens the device as a file, line settings from the analyser list. To test without the hardware, a small pseudo-terminal pair helper (Python's os.openpty, or socat when it is there) so the simulator can sit on one end; no native Node modules. captures/CHEM-07_2027-02-20_serial.astm is a morning from one of them.
 **Fixtures:** captures/CHEM-07_2027-02-20_serial.astm.
-**Hidden checks:** replayed over a pseudo-terminal pair, the CX-200's 64 results equal truth (no result timestamps: the transfer time is used).
+**Hidden checks:** replayed over a pseudo-terminal pair, the CX-200's 64 results equal truth (no result timestamps: the order time is used); the same capture over TCP gives the same rows.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
