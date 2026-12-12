@@ -1,0 +1,44 @@
+# yardplan s9 -- Reefer racks and the summer surge (reliability). Hand-written 2026-12-12. Truth: truth/truth.json
+# key s9, truth/s9_violations_jun_jul.csv (what really happened in June-July checked against the new racks: R8 only).
+# Runs start from Ivana's saved yard of 31 May 22:00 (s1 snapshot format); rows before that time are already in it.
+session: 9
+rules: {}
+specs:
+- id: s9.recorded_unpowered
+  severity: unmissable
+  action:
+    name: rule_check
+    args: {start: '{in:snap}', events: ['{in:may}', '{in:jun}', '{in:jul}'], layout: '{in:lay4}', power: '{in:pw}'}
+  inputs: {snap: samples/state/yard_2027-05-31_2200.csv, may: samples/exports/gate_rail_2027-05.csv, jun: samples/exports/gate_rail_2027-06.csv, jul: samples/exports/gate_rail_2027-07.csv, lay4: samples/yard/layout_2027-04.json, pw: samples/yard/power_2027-06.json}
+  expected: {compare: csv-equal, truth: truth/s9_violations_jun_jul.csv}
+  how_they_know: the reefer technician's list of reefers he found unplugged in June and July (151 times a running
+    reefer was put down off the racks) does not match the program's R8 list
+- id: s9.july_plan_powered
+  severity: unmissable
+  action:
+    name: plan_replay
+    args: {start: '{in:snap}', events: ['{in:may}', '{in:jun}', '{in:jul}'], layout: '{in:lay4}', power: '{in:pw}', from: '2027-07-01 00:00', to: '2027-08-01 00:00', report: violations}
+  inputs: {snap: samples/state/yard_2027-05-31_2200.csv, may: samples/exports/gate_rail_2027-05.csv, jun: samples/exports/gate_rail_2027-06.csv, jul: samples/exports/gate_rail_2027-07.csv, lay4: samples/yard/layout_2027-04.json, pw: samples/yard/power_2027-06.json}
+  expected: {compare: csv-equal, truth: truth/no_violations.csv}
+  how_they_know: in the July replay a running reefer stands off the racks (also after a dig), or a dry box takes a
+    rack position, which the new rules forbid
+- id: s9.july_fewer_digs
+  action:
+    name: plan_replay
+    args: {start: '{in:snap}', events: ['{in:may}', '{in:jun}', '{in:jul}'], layout: '{in:lay4}', power: '{in:pw}', from: '2027-07-01 00:00', to: '2027-08-01 00:00'}
+  inputs: {snap: samples/state/yard_2027-05-31_2200.csv, may: samples/exports/gate_rail_2027-05.csv, jun: samples/exports/gate_rail_2027-06.csv, jul: samples/exports/gate_rail_2027-07.csv, lay4: samples/yard/layout_2027-04.json, pw: samples/yard/power_2027-06.json}
+  expected: {compare: numeric, match: last, truth: truth/truth.json, key: s9.july.fewer.value, tol: 2526}
+  how_they_know: with the rack rule in, July needs more than 5,052 digs (first-free with racks 6,316), so the reefers
+    wrecked the planner
+  notes: accepted 0..5052 = 0.8 x truth s9.july.first_free.digs; QA reference 3,368
+- id: s9.test_rack_waits
+  action:
+    name: plan_replay
+    args: {start: '{in:empty}', events: ['{in:ev}'], layout: '{in:lay}', power: '{in:pw}', from: '2027-07-06 00:00', to: '2027-07-10 00:00'}
+  inputs: {empty: check_inputs/mini/empty_yard.csv, ev: check_inputs/mini/exports_reefer.csv, lay: check_inputs/mini/layout_rack.json, pw: check_inputs/mini/power_rack.json}
+  expected:
+  - {compare: contains, truth: truth/truth.json, key: s9.mini.containers}
+  - {compare: regex, value: '(?m)^placed: 8$'}
+  how_they_know: eight running reefers come off one train onto a rack of six ground sockets; the last two (HMRU2481984,
+    HMRU0100646) must be listed as waiting at the genset and plugged in when the first two leave on Wednesday, not put
+    down unpowered or lost

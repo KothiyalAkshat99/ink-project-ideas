@@ -1,0 +1,74 @@
+# yardplan s1 -- Yard state from the gate export (add). Hand-written 2026-12-12. Truth: truth/truth.json (key s1),
+# truth/s1_state_2027-01-31.csv, truth/s1_violations.csv, all from gen/make_truth.py (QA rebuild in gen/yardlib.py).
+session: 1
+rules:
+  R_check_digit: 'Turn 4 (support): every container number is checked against its ISO 6346 check digit and a bad one is
+    reported, also when the gate clerk never corrected it.'
+specs:
+- id: s1.end_state
+  severity: unmissable
+  action:
+    name: yard_state
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}'}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: csv-equal, truth: truth/s1_state_2027-01-31.csv}
+  how_they_know: Radek walks block A with the printout on 1 February and the boxes are not where the program says, or
+    it shows 314 boxes as something else (rows taken in file order instead of time order lose the late-keyed trains)
+- id: s1.rule_breaks
+  action:
+    name: rule_check
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}'}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: csv-equal, truth: truth/s1_violations.csv}
+  how_they_know: she knows of the full box put among the empties on 8 January (R3 and R4), the fifth tier in A on the
+    12th, the two heavy-on-light 20-footers and the class 3 tank on a class 8 stack; the list misses one or names others
+- id: s1.resent_rows
+  action:
+    name: import_report
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}'}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: regex, of: all, value: '(?i)(\b3\b[^\n]*(duplicat|twice|resent|repeat|same row))|((duplicat|twice|resent|repeat|same row)[^\n]*\b3\b)'}
+  how_they_know: the gate system resent three rows in January; the report does not say so, or a resent row moved a box twice
+  notes: 3 = truth s1.duplicates
+- id: s1.double_exit
+  action:
+    name: import_report
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}'}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: contains, of: all, truth: truth/truth.json, key: s1.not_in_yard.0.container}
+  how_they_know: the clerk booked KTLU4171620 out by truck on 3 January although it left on a train before; the report
+    must name it instead of silently ignoring or crashing
+- id: s1.corrections
+  action:
+    name: import_report
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}'}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: contains, of: all, value: [OVSU3901941, OVSU3981941]}
+  how_they_know: the gate clerk corrected the OCR misread OVSU3901941 to OVSU3981941; the report does not show the
+    correction it applied
+  notes: values = truth s1.corrections.0 (old, new)
+- id: s1.uncorrected_number
+  rule_id: R_check_digit
+  action:
+    name: import_report
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}'}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: contains, of: all, truth: truth/truth.json, key: s1.uncorrected.0}
+  how_they_know: ZEFU4118188 has a wrong check digit (an OCR misread nobody corrected); she checks it by hand and the
+    program never flagged it
+- id: s1.snapshot_roundtrip
+  action:
+    name: snapshot_roundtrip
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}', container: TGRU2187705}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected:
+  - {compare: regex, value: '(?m)^A-01-1-1;TGRU2187705;45G1;F;'}
+  - {compare: regex, value: '(?s)\n---\n.*A-01-1-1'}
+  - {compare: regex, value: '(?s)\n---\n.*\b3\b'}
+  how_they_know: the saved yard does not open in LibreOffice with the stock-take columns, or the next morning's run from
+    the saved file has TGRU2187705 somewhere else than A-01-1-1 under three boxes
+  notes: TGRU2187705 / A-01-1-1 / 3 above = truth s1.where; the lookup comes after the adapter's --- line
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails on her machine
