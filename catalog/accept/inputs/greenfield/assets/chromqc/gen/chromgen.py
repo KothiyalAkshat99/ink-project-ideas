@@ -1,4 +1,4 @@
-"""chromqc asset generator: Kwame's HPLC batches as ANDI/AIA chromatograms (netCDF-3 classic, written by hand with
+"""chromqc asset generator: Imran's HPLC batches as ANDI/AIA chromatograms (netCDF-3 classic, written by hand with
 struct), sequence and sample sheets, method sheets, the client auditor's reference set, history for trending, plus
 check_inputs/ and truth/. Deterministic (random.Random seeds, no clock, no network). Stdlib only. From the assets folder:
     python3 -I gen/chromgen.py    # ~20 s; also writes the gitignored s8 load under samples/big/
@@ -454,8 +454,8 @@ def main(big):
     specs = [("B2601-014", date(2026, 1, 14), dict(carry=0.010)), ("B2601-021", date(2026, 1, 21), dict(fail_check=2)),
              ("B2602-003", date(2026, 2, 3), dict(carry=0.020))]
     for bid, d, kw in specs:
-        b = Batch(bid, d, col, "K.Asante", METHOD_V1, PRODUCTS, rng, **kw)
-        b.analyst = "K.Asante"
+        b = Batch(bid, d, col, "I.Qureshi", METHOD_V1, PRODUCTS, rng, **kw)
+        b.analyst = "I.Qureshi"
         write_batch_sheets(b, PRODUCTS)
         batches[bid] = b
     ev = {}
@@ -508,8 +508,8 @@ def main(big):
         if n == 18:
             col_b = cc
         bid = f"H{d.strftime('%y%m%d')}"
-        b = Batch(bid, d, cc, "K.Asante", METHOD_V1, PRODUCTS, rng, sst_only=True, folder=SAM + "/history")
-        b.analyst = "R.Ilunga" if n % 3 else "K.Asante"
+        b = Batch(bid, d, cc, "I.Qureshi", METHOD_V1, PRODUCTS, rng, sst_only=True, folder=SAM + "/history")
+        b.analyst = "R.Tregear" if n % 3 else "I.Qureshi"
         write_batch_sheets(b, PRODUCTS, folder=SAM + "/history")
         cc.inj += 40   # the column also runs other work between these batches
         sst = [i["shapes"] for i in b.inj if i["typ"] == "SST"]
@@ -533,8 +533,8 @@ def main(big):
 
     # ---------------- s9: method v2 effective 2026-06-01 and a June batch
     method_sheet(METHOD_V2, "methods/VITB-UV.v2.txt", defs=True)
-    b = Batch("B2606-008", date(2026, 6, 8), col_b, "K.Asante", METHOD_V2, PRODUCTS, rng, carry=0.0)
-    b.analyst = "K.Asante"
+    b = Batch("B2606-008", date(2026, 6, 8), col_b, "I.Qureshi", METHOD_V2, PRODUCTS, rng, carry=0.0)
+    b.analyst = "I.Qureshi"
     write_batch_sheets(b, PRODUCTS)
     e2 = evaluate(b, METHOD_V2)
     w(f"{TRU}/s9/B2606-008_results.csv", csvt("sample_id,analyte,percent_label_claim,status", e2["results"]))
@@ -555,9 +555,9 @@ def main(big):
     facts["s10"] = {"reporting_limit_area": round(0.015 * ANALYTES[3][2] * ANALYTES[3][3], 3),
                     "subtracted_batches": [bid for bid in batches if ev[bid][1]["blank_ribo"] > 0]}
     # ---------------- check-time only: an SST-only batch on a worn column, a two-version test method, scripts
-    hb = Batch("B2603-HOLD", date(2026, 3, 18), Column("C-0388", 1900), "K.Asante", METHOD_V1, PRODUCTS, rng, sst_only=True,
+    hb = Batch("B2603-HOLD", date(2026, 3, 18), Column("C-0388", 1900), "I.Qureshi", METHOD_V1, PRODUCTS, rng, sst_only=True,
                folder=CHK + "/batches")
-    hb.analyst = "K.Asante"
+    hb.analyst = "I.Qureshi"
     write_batch_sheets(hb, PRODUCTS, folder=CHK + "/batches")
     eh = suitability([i["shapes"] for i in hb.inj if i["typ"] == "SST"], None)
     rsd_h = {}
@@ -603,7 +603,7 @@ def method_sheet(m, rel, defs):
 
 def defs_note():
     w(f"{SAM}/notes/auditor-reference-set.txt", """From: client QA auditor (Northbridge Nutrition)
-To: Kwame
+To: Imran
 Date: 2 March 2026
 Subject: reference chromatograms for your suitability calculations
 
@@ -648,7 +648,7 @@ since the previous check are reported only if the check after them passes, per a
 Results file: sample_id,analyte,percent_label_claim,status (PASS / FAIL against the specification, or INVALID).
 Check file: check,analyte,deviation_pct,result. Calibration file: analyte,slope,intercept.
 """)
-    w(f"{SAM}/notes/blank-carryover.txt", """Kwame, 15 January 2026 (lab notebook)
+    w(f"{SAM}/notes/blank-carryover.txt", """Imran, 15 January 2026 (lab notebook)
 
 Riboflavin sticks in the autosampler needle: the blank after the top standard shows a small riboflavin peak, and the
 same carry-over sits under the first samples. Until the needle wash is fixed, subtract the area at riboflavin in the
@@ -685,7 +685,7 @@ VITB-UV version 2 takes effect on 1 June 2026 (methods/VITB-UV.v2.txt): weighted
 batch must come out exactly as it was approved.
 """)
     w(f"{SAM}/notes/quality-agreement-2026.txt", """From: Head of Quality
-To: Kwame
+To: Imran
 Date: 6 July 2026
 Subject: Northbridge quality agreement, schedule 3
 
@@ -713,35 +713,35 @@ def scripts():
     w(f"{S}/s2_mar.scr", reg + "2026-03-02 identify chromatograms/std_L3_2601.cdf TESTB-UV\n")
     w(f"{S}/s2_vitb.scr", f"2026-01-05 method {m1}\n2026-01-14 identify chromatograms/sample_2601.cdf VITB-UV\n")
     for bid, d in (("B2601-014", "2026-01-14"), ("B2601-021", "2026-01-21"), ("B2602-003", "2026-02-03")):
-        w(f"{S}/s3_{bid}.scr", f"2026-01-05 method {m1}\n{d} process batches/{bid} K.Asante\n")
-    w(f"{S}/s4_hold.scr", f"2026-01-05 method {m1}\n2026-03-18 process check_inputs:batches/B2603-HOLD K.Asante\n")
+        w(f"{S}/s3_{bid}.scr", f"2026-01-05 method {m1}\n{d} process batches/{bid} I.Qureshi\n")
+    w(f"{S}/s4_hold.scr", f"2026-01-05 method {m1}\n2026-03-18 process check_inputs:batches/B2603-HOLD I.Qureshi\n")
     w(f"{S}/s6_review.scr", f"""2026-01-05 method {m1}
-2026-01-21 process batches/B2601-021 K.Asante
-2026-01-22 edit B2601-021 20 riboflavin 384.0 423.0 K.Asante tail cut short by noise spike, extended to baseline
-2026-01-22 review B2601-021 K.Asante
-2026-01-23 review B2601-021 R.Ilunga
-2026-01-23 approve B2601-021 R.Ilunga
+2026-01-21 process batches/B2601-021 I.Qureshi
+2026-01-22 edit B2601-021 20 riboflavin 384.0 423.0 I.Qureshi tail cut short by noise spike, extended to baseline
+2026-01-22 review B2601-021 I.Qureshi
+2026-01-23 review B2601-021 R.Tregear
+2026-01-23 approve B2601-021 R.Tregear
 2026-01-24 approve B2601-021 M.Osei
-2026-01-26 edit B2601-021 21 riboflavin 385.0 424.0 K.Asante late change after approval
+2026-01-26 edit B2601-021 21 riboflavin 385.0 424.0 I.Qureshi late change after approval
 """)
     hist = sorted(d for d in os.listdir(f"{SAM}/history"))
     L = [f"2026-01-05 method {m1}"]
     for h in hist:
         day = f"20{h[1:3]}-{h[3:5]}-{h[5:7]}"
-        L += [f"{day} process history/{h} R.Ilunga", f"{day} review {h} K.Asante", f"{day} approve {h} M.Osei"]
+        L += [f"{day} process history/{h} R.Tregear", f"{day} review {h} I.Qureshi", f"{day} approve {h} M.Osei"]
     L.append("2026-06-05 trend VITB-UV")
     w(f"{S}/s7_trend.scr", "\n".join(L) + "\n")
     w(f"{S}/s9_v2.scr", f"""2026-01-05 method {m1}
 2026-05-20 method methods/VITB-UV.v2.txt
-2026-06-08 process batches/B2606-008 K.Asante
-2026-06-09 process batches/B2601-021 K.Asante
+2026-06-08 process batches/B2606-008 I.Qureshi
+2026-06-09 process batches/B2601-021 I.Qureshi
 """)
-    w(f"{S}/s10_B2602-003.scr", f"2026-01-05 method {m1}\n2026-07-07 process batches/B2602-003 K.Asante\n")
-    w(f"{S}/s10_B2601-014.scr", f"2026-01-05 method {m1}\n2026-07-07 process batches/B2601-014 K.Asante\n")
-    w(f"{S}/s8_big.scr", "2026-01-05 method methods/VITB-UV.v1.txt\n2026-05-13 process big/B2605-BIG K.Asante\n")
+    w(f"{S}/s10_B2602-003.scr", f"2026-01-05 method {m1}\n2026-07-07 process batches/B2602-003 I.Qureshi\n")
+    w(f"{S}/s10_B2601-014.scr", f"2026-01-05 method {m1}\n2026-07-07 process batches/B2601-014 I.Qureshi\n")
+    w(f"{S}/s8_big.scr", "2026-01-05 method methods/VITB-UV.v1.txt\n2026-05-13 process big/B2605-BIG I.Qureshi\n")
     L = [f"2026-01-05 method {m1}"]
     for h, d in big_history_dates():
-        L += [f"{d.isoformat()} process big/history/{h} R.Ilunga", f"{d.isoformat()} review {h} K.Asante",
+        L += [f"{d.isoformat()} process big/history/{h} R.Tregear", f"{d.isoformat()} review {h} I.Qureshi",
               f"{d.isoformat()} approve {h} M.Osei"]
     L.append("2026-02-02 trend VITB-UV")
     w(f"{S}/s8_history.scr", "\n".join(L) + "\n")
@@ -758,9 +758,9 @@ def big_history_dates():
 def big_load(rng, facts):
     """gitignored: a 300-injection batch and two years of history (SST-only batches)"""
     col = Column("C-0517", 200)
-    b = Batch("B2605-BIG", date(2026, 5, 12), col, "K.Asante", METHOD_V1, PRODUCTS, rng, n_samples=246,
+    b = Batch("B2605-BIG", date(2026, 5, 12), col, "I.Qureshi", METHOD_V1, PRODUCTS, rng, n_samples=246,
               folder=SAM + "/big")
-    b.analyst = "K.Asante"
+    b.analyst = "I.Qureshi"
     write_batch_sheets(b, PRODUCTS, folder=SAM + "/big")
     c = Column("C-0101", 0)
     n = 0
@@ -768,9 +768,9 @@ def big_load(rng, facts):
         if c.inj > 1600:
             n += 1
             c = Column(f"C-02{n:02d}", 0)
-        hb = Batch(hid, d, c, "K.Asante", METHOD_V1, PRODUCTS, rng, sst_only=True, sst=6,
+        hb = Batch(hid, d, c, "I.Qureshi", METHOD_V1, PRODUCTS, rng, sst_only=True, sst=6,
                    folder=SAM + "/big/history")
-        hb.analyst = "K.Asante"
+        hb.analyst = "I.Qureshi"
         write_batch_sheets(hb, PRODUCTS, folder=SAM + "/big/history")
         c.inj += 60
     e = evaluate(b, METHOD_V1, blank_subtract=True)

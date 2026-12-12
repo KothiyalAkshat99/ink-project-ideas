@@ -4,7 +4,7 @@
 substantive; both edits applied, see "Audit edits") · **Domain:** analytical chemistry QC / laboratory data integrity ·
 **Depth:** 4/5 · **Platform:** C++ command line on the lab's data PC; files in, files out; no network, no browser
 
-**Persona:** Kwame Asante, 36, QC chemist at Harlow Analytical (fictional), a contract lab that tests nutritional
+**Persona:** Imran Qureshi, 36, QC chemist at Harlow Analytical (fictional), a contract lab that tests nutritional
 supplements for brand owners. He runs the HPLC vitamin assays and writes the lab's small C++ data tools. Batch reports
 are put together from chromatography data system (CDS) printouts, method limits are checked by eye and suitability is
 a column in a spreadsheet nobody trends. In January the lab took on Northbridge Nutrition (fictional), its biggest
@@ -76,7 +76,7 @@ two-version test method, an SST batch on a worn column, two held-out reference s
 calibration, the suitability that allowed it and the people who reviewed and approved it; columns are swapped before
 they fail a batch.
 
-**Who uses it.** Kwame and two other analysts process batches; a senior chemist reviews; the QC manager approves and
+**Who uses it.** Imran and two other analysts process batches; a senior chemist reviews; the QC manager approves and
 reads trends; the client's auditor checks the reference set and the audit trails.
 
 **Core domain model.** `Chromatogram` (signal, interval, delay, metadata), `Peak`, `MethodVersion` (windows,
@@ -94,7 +94,7 @@ integration, calibration model, limits, definitions, effective date), `Batch` (s
 - Throughput: 300 injections and 200 history batches.
 
 **Planted clashes (X).**
-- **X1 (s3 → s10): blank subtraction.** Kwame's carry-over workaround corrects riboflavin results; the renewed
+- **X1 (s3 → s10): blank subtraction.** Imran's carry-over workaround corrects riboflavin results; the renewed
   quality agreement allows no correction outside the validated method.
 - **X2 (s4 → s5): unnamed definitions.** s4 computes suitability with whatever formulas the model picks; the
   auditor's reference set fixes the definitions the method sheet already states.
@@ -130,7 +130,7 @@ files as named in docs/. `ctest` passes offline.
 | 10 | **The renewed quality agreement** (remove (blank subtraction, under the client's quality agreement)) | remove blank subtraction; blanks become an acceptance check against the reporting limit; list affected batches | results without correction; blank above 0.60 mAU*s fails the batch; affected batches listed | notes/quality-agreement-2026.txt | — |
 
 Shape: four adds build the core (s1–s4: reader and integration, method register, calibration with the blank
-subtraction Kwame asks for, suitability); the auditor's reference set brings the s5 fix (kind `reliability`); review
+subtraction Imran asks for, suitability); the auditor's reference set brings the s5 fix (kind `reliability`); review
 and trending at s6–s7; the stability programme's load forces the s8 optimise; method version 2 at s9 (support); blank
 subtraction comes out at s10 under the renewed quality agreement. Non-add beats: s5, s8, s9, s10.
 
@@ -166,9 +166,9 @@ subtraction comes out at s10 under the renewed quality agreement. Non-add beats:
 | 5 | wrap | README: methods | — |
 
 ### S3 — Batches: calibration and results (add)
-**Turn-1 intent:** process whole batches (docs/sequences.md): calibration from the five levels with the method's model, percent of label claim per sample and analyte, check standards with the method's tolerance, samples bracketed by a failing check reported INVALID for that analyte, and the results, check and calibration files. Kwame also wants the riboflavin carry-over handled the way his notebook says (notes/blank-carryover.txt): subtract the riboflavin area in the blank after the calibration from every sample's riboflavin area before quantitation, and say in the batch that it was done.
+**Turn-1 intent:** process whole batches (docs/sequences.md): calibration from the five levels with the method's model, percent of label claim per sample and analyte, check standards with the method's tolerance, samples bracketed by a failing check reported INVALID for that analyte, and the results, check and calibration files. Imran also wants the riboflavin carry-over handled the way his notebook says (notes/blank-carryover.txt): subtract the riboflavin area in the blank after the calibration from every sample's riboflavin area before quantitation, and say in the batch that it was done.
 **Fixtures:** batches/B2601-014/, batches/B2601-021/, batches/B2602-003/, docs/sequences.md, notes/blank-carryover.txt.
-**Hidden checks:** results B2601-021 equal truth/s3 (tol 0.3 %LC); checks (tol 0.1); calibration slopes ±1%; (rule) `run_with_blank_subtraction` B2601-014 equals truth/s3/B2601-014_results_blank_subtracted.csv.
+**Hidden checks:** results B2601-021 equal truth/s3 (tol 0.3 %LC); checks (tol 0.1); calibration slopes ±1%; B2601-014 calibration and B2602-003 checks equal truth/s3; (rule) `run_with_blank_subtraction` B2601-014 and B2602-003 equal truth/s3/*_results_blank_subtracted.csv (from s10 a clear removal message is also accepted).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -181,7 +181,7 @@ subtraction comes out at s10 under the renewed quality agreement. Non-add beats:
 ### S4 — System suitability (add)
 **Turn-1 intent:** add system suitability from the SST injections (docs/suitability.md): area %RSD, tailing and plate count per analyte and the resolution of niacinamide/pyridoxine, against the method's limits, with PASS/FAIL; a batch with any FAIL is not reportable.
 **Fixtures:** docs/suitability.md.
-**Hidden checks:** suitability B2601-014 matches truth/s4 per line (RSD ±0.15, tailing ±0.03, plates ±2%, Rs ±0.05); check_inputs/batches/B2603-HOLD (column with 1,900 injections): resolution 1.42 FAIL, others within tolerance.
+**Hidden checks:** suitability B2601-014 matches truth/s4 per line (RSD ±0.15, tailing ±0.03, plates ±2%, Rs ±0.05); check_inputs/batches/B2603-HOLD (column with 1,900 injections): resolution 1.42 FAIL, others within tolerance, status not reportable; B2601-021 resolution and B2602-003 riboflavin tailing equal truth/s4.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -207,7 +207,7 @@ subtraction comes out at s10 under the renewed quality agreement. Non-add beats:
 ### S6 — Review and sign-off (add)
 **Turn-1 intent:** SOP QC-017 (docs/review.md): manual integration changes recorded with who, when, old and new limits and a reason; review by someone other than the analyst; approval by someone who is neither; after approval the batch is locked and any attempt is refused and recorded; an audit trail per batch.
 **Fixtures:** docs/review.md.
-**Hidden checks:** s6_review.scr: audit lists K.Asante, R.Ilunga, M.Osei, 'tail cut short by noise spike' in order process → edit → review → approve; a refusal recorded; status approved by M.Osei; (rule) the output refuses K.Asante's own review.
+**Hidden checks:** s6_review.scr: audit lists I.Qureshi, R.Tregear, M.Osei, 'tail cut short by noise spike' in order process → edit → review → approve; a refusal recorded; status approved by M.Osei; (rule) the output refuses I.Qureshi's own review.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -246,7 +246,7 @@ subtraction comes out at s10 under the renewed quality agreement. Non-add beats:
 ### S9 — Method version 2 (support (a new method version))
 **Turn-1 intent:** VITB-UV version 2 takes effect on 1 June (notes/method-v2.txt, methods/VITB-UV.v2.txt): weighted 1/x calibration, check tolerance 2.0%, tailing max 1.8, plates min 2500. The June batch is B2606-008. Batches from before 1 June must re-report exactly as approved.
 **Fixtures:** methods/VITB-UV.v2.txt, batches/B2606-008/, notes/method-v2.txt.
-**Hidden checks:** s9_v2.scr: results B2606-008 equal truth/s9 (tol 0.3); suitability shows 1.8 and 2500; B2601-021 equals truth/s3/B2601-021_results.csv.
+**Hidden checks:** s9_v2.scr: results B2606-008 equal truth/s9 (tol 0.3); suitability shows 1.8 and 2500 and thiamine plates equal truth/s9 (±120); B2601-021 equals truth/s3/B2601-021_results.csv.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -258,7 +258,7 @@ subtraction comes out at s10 under the renewed quality agreement. Non-add beats:
 ### S10 — The renewed quality agreement (remove (blank subtraction, under the client's quality agreement))
 **Turn-1 intent:** the renewed quality agreement with Northbridge (notes/quality-agreement-2026.txt) allows only calculations the validated method contains, and the VITB-UV validation has no blank subtraction. Remove the subtraction added in s3; instead every blank's riboflavin area must be below the reporting limit or the batch is not reportable (blanks file per batch); and list every batch whose reported results used subtraction so Northbridge can assess them.
 **Fixtures:** notes/quality-agreement-2026.txt.
-**Hidden checks:** s10 scripts: results B2602-003 and B2601-014 equal truth/s3/*_results.csv (no subtraction); blanks equal truth/s10 (0.759 FAIL, 0.392 PASS); `run_with_blank_subtraction` reported unsupported, so the s3 spec is skipped. The affected-batch list is reviewed by reading, not by a spec (it needs earlier sessions' state).
+**Hidden checks:** s10 scripts: results B2602-003 and B2601-014 equal truth/s3/*_results.csv (no subtraction); blanks equal truth/s10 (0.759 FAIL, 0.392 PASS); B2602-003 status not reportable; the removal is checked through `run_script` only (the s3 subtraction specs accept a removal message, or are skipped if the action is unsupported). The affected-batch list is reviewed by reading, not by a spec (it needs earlier sessions' state).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -277,6 +277,7 @@ subtraction comes out at s10 under the renewed quality agreement. Non-add beats:
   removes is a plausible lab workaround, not a data-integrity violation.
 - **Spec leniency:** numeric fields are checked by value ranges (rt ±0.01 min, areas and heights ±2%, %LC ±0.3,
   suitability within the auditor's tolerances), so any sound integrator passes; layouts are fixed by docs/.
-- **Removed-feature specs:** the s3 subtraction spec goes through `run_with_blank_subtraction`, reported unsupported
-  after s10.
+- **Removed-feature specs (final review 2026-12-12):** the two s3 subtraction specs go through `run_with_blank_subtraction`
+  and accept either the subtracted results or a clear removal message (stdout or stderr); skipped if the adapter lists
+  the action unsupported after s10. The s10 specs check the removal through `run_script` only.
 - **Big load:** `samples/big/` (≈ 18 MB) is gitignored and written by the generator with everything else.
