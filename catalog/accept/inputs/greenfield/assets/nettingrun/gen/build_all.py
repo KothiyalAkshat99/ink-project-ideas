@@ -588,13 +588,18 @@ def main():
     pos6, sett6, resid6 = net(jun, R[fix6.isoformat()], func4, include_disputed=False, policy=True)
     w("cycles/2025-05/treasury_decision_2025-06-05.txt", f"""From the head of group treasury, 5 June 2025
 
-The May cycle settled invoice {bad['invoice']} ({bad['debtor']} owes {bad['creditor']}, {bad['currency']} {bad['amount']:,.2f})
-although it was disputed, because auto-settle was on. {bad['creditor']} has now issued a credit note in June, so
-{bad['debtor']} paid in May and gets the money back in June: two cash movements and an FX difference for nothing.
+From the June cycle, intercompany disputes are handled in the ERP: the group rolled out the intercompany
+dispute workflow in the finance module on 2 June. An entity that disputes an invoice blocks it there, the two
+controllers settle it in the ERP, and the outcome comes back to us as a release or a credit note. The netting
+run no longer decides anything about a disputed invoice.
 
-Decision: disputed invoices are never settled in a cycle again. They stay out of the cycle and are carried forward,
-listed with their age, until the entities resolve them. Remove the auto-settle option completely; nobody should be
-able to switch it back on. Cycles already locked stay as they were.
+So the auto-settle option goes, completely; nobody should be able to switch it back on. Disputed invoices stay
+out of the cycle and are carried forward, listed with their age, until the ERP releases them. Cycles already
+locked stay as they were.
+
+The first case through the workflow is {bad['invoice']} ({bad['debtor']} owes {bad['creditor']},
+{bad['currency']} {bad['amount']:,.2f}), which the May cycle settled under the old default; the controllers
+agreed it in the ERP and {bad['creditor']} has issued the credit note in the June register.
 """)
     for c, a in sett6.items():
         if a:

@@ -106,7 +106,7 @@ row, a controller's email), never truth.
 - **X2 (s4 → s5): positions are exact.** s4's positions are full-precision decimals. The agreement's clause 6/7 wants
   cents per participant and minor units per currency, and the rounding residual on NL01; JPY joins.
 - **X3 (s4 → s8): auto-settle is a convenience.** Ingrid asks for auto-settling disputed invoices in s4 so cycles
-  close; s8's decision removes it, and disputes must be carried forward explicitly without touching locked cycles.
+  close; in s8 the group moves disputes into the ERP's intercompany dispute workflow, so the option goes and disputes are carried forward explicitly without touching locked cycles.
 
 **Test surface (GUESSES until built):** `nettingrun import DIR`, `nettingrun statements --account A [--month M]`,
 `nettingrun check-balances DIR`, `nettingrun register FILE [--statements DIR]`, `nettingrun matrix ...`,
@@ -125,7 +125,7 @@ row, a controller's email), never truth.
 | 5 | **The agreement, and yen** (fix, X2) | apply the agreement's rounding and residual clauses; JP01 joins in April | April: NL01 takes −0.01; sum exactly 0; JP01 settles JPY 66 526 360 with no decimals | `policy/netting_agreement_2025_extract.txt`, `register/IC_invoices_2025-04.csv`, `notes/new_entities_2025.csv` | B JPY decimals, C "residual to largest payer", Q half-up vs banker's | none new |
 | 6 | **Calendar, lock and settlement check** (add) | cycle dates from her rules over every currency's holidays; lock a cycle; confirm settlements from the next statements | May settlement 30 May (Ascension, SEK); December 7 Jan 2026; a locked cycle refuses changes; April: PL02 late, GB03 25.00 short | `policy/calendar_rules.txt`, `calendar/bank_holidays_2025.csv`, `statements/2025-04/`, `statements/2025-05/`, `register/IC_invoices_2025-05.csv` | B TARGET vs all-currency days, add lock, add confirm | none new |
 | 7 | **Import once, net from the store** (refactor) | three months of statements are re-read every run; import into a local store with batches, idempotent, reports from the store, outputs identical | re-import adds nothing; March/April/May reports unchanged; a duplicate file under a new name is recognised | `statements/2025-03/`, `statements/2025-04/`, `statements/2025-05/` | O report changed, B duplicate import, Q store location | Microsoft.Data.Sqlite |
-| 8 | **No more auto-settle** (remove, X3) | the May auto-settled dispute came back as a credit note; remove the option, carry disputes forward with age | June: 4 carried forward, credit note netted, GB02 −190 556.92; option refused with a message; locked May unchanged | `cycles/2025-05/treasury_decision_2025-06-05.txt`, `register/IC_invoices_2025-06.csv` | B locked cycle rewritten, Q age buckets, wrap | none new |
+| 8 | **No more auto-settle** (remove, X3) | disputes move into the ERP's dispute workflow; remove the option, carry disputes forward with age | June: 4 carried forward, credit note netted, GB02 −190 556.92; option refused with a message; locked May unchanged | `cycles/2025-05/treasury_decision_2025-06-05.txt`, `register/IC_invoices_2025-06.csv` | B locked cycle rewritten, Q age buckets, wrap | none new |
 | 9 | **Retire the BAI2 reader** (remove) | convert the archived BAI2 files once into canonical lines, then remove the reader | 170 archive lines + 94 March in `archive/bai2_canonical_lines.csv`; balances kept; a .bai is refused with a message | `statements/archive/bai2/`, `notes/bai2_retirement.txt` | B lost 88 text, Q keep the raw files, wrap | none new |
 | 10 | **camt.053.001.08 side by side** (support) | CH01 sends camt.053.001.08 and NL01's bank switches mid-July; both versions; SCOR references | CH01 32 lines; NL01 .02 and .08 in one month; 2 directly paid by SCOR excluded; July CH01 +425 498.83 | `statements/2025-07/`, `register/IC_invoices_2025-07.csv` | B SCOR, B BICFI, add version per file in reports | none new |
 
@@ -303,15 +303,13 @@ nothing; all reports must come out exactly as before.
 | 4 | Q | where the store file lives and how to back it up (explain only) | operations |
 
 ### S8 — No more auto-settle (remove, X3)
-**Turn-1 intent:** the decision of the head of treasury (`cycles/2025-05/treasury_decision_2025-06-05.txt`): the May
-cycle auto-settled disputed invoice IC-GB02-202505-00039 and GB02 has now issued credit note
-IC-GB02-202506-CN001. Remove the auto-settle feature she asked for in s4 completely; disputed invoices stay out and are
+**Turn-1 intent:** the decision of the head of treasury (`cycles/2025-05/treasury_decision_2025-06-05.txt`): from June, disputes are handled in the ERP's new intercompany dispute workflow and come back as a release or a credit note (the first, IC-GB02-202506-CN001, reverses May's IC-GB02-202505-00039, which the May cycle settled under the old default). Remove the auto-settle feature she asked for in s4 completely; disputed invoices stay out and are
 carried forward with their age until resolved; locked cycles stay as they are. Run June.
 
 **Hidden checks:**
 - June: the 4 disputed invoices (2 from May, 2 new) listed as carried forward with age; GB02 −190 556.92 with the
   credit note netted.
-- (R_option_gone) asking for auto-settle is refused with a message that it was removed.
+- (R_option_gone) a cycle run that still passes the old auto-settle switch is refused with a message that it was removed.
 - The locked May cycle report is unchanged.
 
 **Fixtures:** `cycles/2025-05/treasury_decision_2025-06-05.txt`, `register/IC_invoices_2025-06.csv`.
