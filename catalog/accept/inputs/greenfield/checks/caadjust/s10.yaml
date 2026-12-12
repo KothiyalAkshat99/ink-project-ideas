@@ -1,0 +1,73 @@
+# caadjust s10 -- Dividends in base currency (support). Truth: truth/caadjust.json (s10). Rates: real ECB fixings.
+session: 10
+rules:
+  R_rate_in_journal: 'Turn 4: each converted income line shows the rate, its source (ECB) and the fixing date.'
+specs:
+- id: s10.f37_pay_date
+  severity: unmissable
+  action:
+    name: base_income
+    args:
+      setup: &setup10 {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', feeds: ['{in:f1}', '{in:f2}', '{in:w1}', '{in:w2}', '{in:f4}', '{in:f8}', '{in:f5}', '{in:f6}', '{in:f10}'], elections: '{in:el}', trades: '{in:tr}', rules: '{in:rules}', calendars: ['{in:c1}', '{in:c2}', '{in:c3}'], rates: '{in:rates}', fx_policy: '{in:pol}'}
+      fund: F37
+      isin: USQ927891088
+  inputs: &in10
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    f1: samples/feed/CAFEED_20230630.psv
+    f2: samples/feed/CAFEED_20231031.psv
+    w1: samples/feed/CAFEED_20240108.psv
+    w2: samples/feed/CAFEED_20240112.psv
+    f4: samples/feed/CAFEED_20240430.psv
+    f8: samples/feed/CAFEED_20240603.psv
+    f5: samples/feed/CAFEED_20240715.psv
+    f6: samples/feed/CAFEED_20240802.psv
+    f10: samples/feed/CAFEED_20250515.psv
+    el: samples/elections/RHTS_DE-Q9047-2023-RIGHTS.csv
+    tr: samples/holdings/trades_2024-05.csv
+    rules: samples/rules/settlement_cycles.csv
+    c1: samples/calendars/XNYS_holidays_2023-2025.csv
+    c2: samples/calendars/XETR_holidays_2023-2025.csv
+    c3: samples/calendars/XPAR_holidays_2023-2025.csv
+    rates: samples/rates/eurofxref-hist_2023-2025.csv
+    pol: samples/refdata/fund_fx_policy.csv
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s10.converted.F37.S27.converted, tol: 0.005, match: any}
+  how_they_know: F37's Orrin dividend at the 24 April ECB fixing (1.1376) is EUR 59,574.79 in fund accounting's sheet
+- id: s10.f26_ex_date
+  action:
+    name: base_income
+    args: {setup: *setup10, fund: F26, isin: USQ927891088}
+  inputs: *in10
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s10.converted.F26.S27.converted, tol: 0.005, match: any}
+  how_they_know: F26 converts at the ex-date fixing (3 April, 1.1097); the tool used the pay date
+- id: s10.f40_no_fixing
+  action:
+    name: base_income
+    args: {setup: *setup10, fund: F40, isin: USQ903211020}
+  inputs: *in10
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s10.converted.F40.S03.converted, tol: 0.005, match: any}
+  how_they_know: there is no ECB fixing on 1 May; F40's income should use 30 April (1.1373) and the tool stops or uses another day
+- id: s10.f01_eur_to_usd
+  action:
+    name: base_income
+    args: {setup: *setup10, fund: F01, isin: DE000Q903819}
+  inputs: *in10
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s10.converted.F01.S38.converted, tol: 0.005, match: any}
+  how_they_know: F01 is a USD fund; its Kellermann dividend of EUR 57,147.85 shows as USD 50,382 instead of 64,822.81
+- id: s10.rate_recorded
+  rule_id: R_rate_in_journal
+  action:
+    name: base_income
+    args: {setup: *setup10, fund: F40, isin: USQ903211020}
+  inputs: *in10
+  expected:
+  - {compare: contains, value: ECB, ignore_case: true}
+  - {compare: regex, value: '2025-04-30|20250430|30/04/2025|30 Apr'}
+  - {compare: contains, value: '1.1373'}
+  how_they_know: the income line does not say which rate, from where or of which day was used
+- id: s10.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: mvn -o test fails

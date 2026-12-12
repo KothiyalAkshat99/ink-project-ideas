@@ -1,0 +1,60 @@
+# caadjust s8 -- T+1 and derived ex-dates (support, X3). Truth: truth/caadjust.json (s8).
+session: 8
+rules:
+  R_trades: 'Turn 3: buys from holdings/trades_2024-05.csv become lots; entitlement uses their trade dates.'
+specs:
+- id: s8.exdate_switch_week
+  severity: unmissable
+  action:
+    name: event_dates
+    args:
+      setup: &setup8 {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', feeds: ['{in:f8}'], trades: '{in:tr}', rules: '{in:rules}', calendars: ['{in:c1}', '{in:c2}', '{in:c3}']}
+  inputs: &in8
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    f8: samples/feed/CAFEED_20240603.psv
+    tr: samples/holdings/trades_2024-05.csv
+    rules: samples/rules/settlement_cycles.csv
+    c1: samples/calendars/XNYS_holidays_2023-2025.csv
+    c2: samples/calendars/XETR_holidays_2023-2025.csv
+    c3: samples/calendars/XPAR_holidays_2023-2025.csv
+  expected:
+  - {compare: regex, value: 'US-Q924681-202405-DIV[^\n]*(2024-05-24|20240524|24/05/2024)'}
+  - {compare: regex, value: 'US-Q925751-202405-DIV[^\n]*(2024-05-29|20240529|29/05/2024)'}
+  - {compare: regex, value: 'US-Q928961-202406-DIV[^\n]*(2024-06-03|20240603|03/06/2024)'}
+  how_they_know: the exchange's notice says ex-date 24 May for the 28 May record date (and 29 May / 3 June for the next ones)
+- id: s8.exdate_holidays
+  action: {name: event_dates, args: {setup: *setup8}}
+  inputs: *in8
+  expected:
+  - {compare: regex, value: 'US-Q931171-202401-DIV[^\n]*(2024-01-12|20240112|12/01/2024)'}
+  - {compare: regex, value: 'DE-Q90411-202405-DIV[^\n]*(2024-04-30|20240430|30/04/2024)'}
+  - {compare: regex, value: 'FR-14Q9547-202404-DIV[^\n]*(2024-03-28|20240328|28/03/2024)'}
+  how_they_know: the derived ex-dates ignore Martin Luther King Day, 1 May on Xetra and Easter in Paris
+- id: s8.not_entitled_on_ex
+  rule_id: R_trades
+  action:
+    name: fund_cash
+    args: {setup: *setup8, fund: F03, isin: USQ924681094}
+  inputs: *in8
+  expected: {compare: not-contains, value: ['1480.00', '1,480.00', '1 480.00', '1480.0 ', '1480,00']}
+  notes: F03 has no other S24 lots; a dividend of 4,000 x 0.37 = 1,480.00 means the 24 May buy was wrongly entitled
+  how_they_know: F03 bought Lanyard on the ex-date (24 May) and the tool still gives it the dividend
+- id: s8.entitled_t1
+  rule_id: R_trades
+  action:
+    name: fund_cash
+    args: {setup: *setup8, fund: F09, isin: USQ925751011}
+  inputs: *in8
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s8.cash.F09.S25, tol: 0.005, match: any}
+  how_they_know: F09's Merriton dividend should include the 2,500 shares bought on 28 May (T+1 settles on the record date)
+- id: s8.entitled_eu
+  rule_id: R_trades
+  action:
+    name: fund_cash
+    args: {setup: *setup8, fund: F31, isin: FR0014Q95478}
+  inputs: *in8
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s8.cash.F31.S54, tol: 0.005, match: any}
+  how_they_know: F31 bought Fontclair the day before the Easter ex-date and got no dividend

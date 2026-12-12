@@ -1,0 +1,98 @@
+# caadjust s1 -- Inbox, approve, apply (add). Hand-written 2026-12-12. Truth: truth/caadjust.json (s1).
+session: 1
+rules:
+  R_inplace: 'Turn 3: applying a share-changing event rewrites the stored closes before its ex-date (split-adjusted history).'
+specs:
+- id: s1.f01_s05_split
+  severity: unmissable
+  action:
+    name: position
+    args:
+      setup: &setup1 {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', feeds: ['{in:f1}']}
+      fund: F01
+      isin: USQ905351071
+      as_of: '2023-06-30'
+  inputs: &in1
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    f1: samples/feed/CAFEED_20230630.psv
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s1.positions.F01.S05.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s1.positions.F01.S05.cost, tol: 0.005, match: any}
+  how_they_know: the custodian's statement shows F01 with 8,750 Northcote shares after the 2-for-1 split, same total cost
+- id: s1.f02_s12_fraction
+  action:
+    name: position
+    args: {setup: *setup1, fund: F02, isin: USQ912841015, as_of: '2023-06-30'}
+  inputs: *in1
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s1.positions.F02.S12.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s1.positions.F02.S12.cost, tol: 0.005, match: any}
+  how_they_know: the 3-for-2 split left F02 with half a share of Ironvale, or the fraction's cost stayed in the lot
+- id: s1.f19_s40_reverse
+  action:
+    name: position
+    args: {setup: *setup1, fund: F19, isin: DE000Q904015, as_of: '2023-06-30'}
+  inputs: *in1
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s1.positions.F19.S40.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s1.positions.F19.S40.cost, tol: 0.005, match: any}
+  how_they_know: after the 1-for-10 reverse split F19 should hold 3,177 Vintrich shares; the tool shows ten times more or a fraction
+- id: s1.f19_s40_cil
+  action:
+    name: fund_cash
+    args: {setup: *setup1, fund: F19, isin: DE000Q904015}
+  inputs: *in1
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s1.cash.F19.S40.CIL, tol: 0.005, match: any}
+  how_they_know: the custodian paid EUR 14.22 cash in lieu for F19's fractional Vintrich shares; the tool has none or another amount
+- id: s1.f04_s43_dividend
+  action:
+    name: fund_cash
+    args: {setup: *setup1, fund: F04, isin: DE000Q904312}
+  inputs: *in1
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s1.cash.F04.S43.DIV, tol: 0.005, match: any}
+  how_they_know: F04's Rehmer dividend on the bank statement is EUR 114,067.20
+- id: s1.s05_adjusted_inplace
+  rule_id: R_inplace
+  action:
+    name: price_history
+    args: {setup: *setup1, isin: USQ905351071, from: '2023-03-31', to: '2023-03-31'}
+  inputs: *in1
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s1.adjusted.S05.2023-03-31, tol: 0.0005, match: any}
+  how_they_know: the analysts' chart shows Northcote halving on the split day instead of a smooth history (213.12 should read 106.56)
+- id: s1.s40_adjusted_inplace
+  rule_id: R_inplace
+  action:
+    name: price_history
+    args: {setup: *setup1, isin: DE000Q904015, from: '2023-04-21', to: '2023-04-21'}
+  inputs: *in1
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s1.adjusted.S40.2023-04-21, tol: 0.0005, match: any}
+  how_they_know: before the reverse split Vintrich closed at 1.90; adjusted it must read 19.00, not 0.19
+- id: s1.all_wait_for_approval
+  action:
+    name: open_items
+    args: {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', steps: ['import:{in:f1}']}
+  inputs: *in1
+  expected:
+  - {compare: contains, value: [US-Q90510-2023-SPLIT, US-Q91284-2023-SPLIT, DE-Q9040-2023-RS, DE-Q90431-2023-DIV2]}
+  how_they_know: after importing the June feed the splits and dividends are already booked without anyone approving them
+- id: s1.broken_feed
+  hunt_only: true
+  severity: minor
+  action:
+    name: open_items
+    args: {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', steps: ['import:{in:bad}']}
+  inputs:
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    bad: check_inputs/CAFEED_broken.psv
+  expected: {compare: no-crash}
+  how_they_know: a feed row with an unknown ISIN and 31 February crashes the import
+- id: s1.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: mvn -o test fails
