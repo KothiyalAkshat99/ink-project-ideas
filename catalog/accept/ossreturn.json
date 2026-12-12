@@ -4,7 +4,7 @@
   "title": "ossreturn: EU VAT one-stop-shop returns ledger (a finance-owned rule file, ECB conversion, filed-returns ledger, cross-quarter corrections, adviser export, marketplace reconciliation)",
   "collection": "new50",
   "source": "new-ideas-50/README.md#49",
-  "about": "I'm the finance engineer at a German online retailer of outdoor gear that ships across the EU through its own shop and two marketplaces. The quarterly EU VAT one-stop-shop return is rebuilt by hand and a correction to an old quarter took a week last year, so I am building a TypeScript tool that computes each quarter's return from our exports under a rule file finance owns, freezes every filed return, carries corrections into later returns and writes the file our tax adviser imports.",
+  "about": "I'm the finance engineer at a German online retailer of outdoor gear that ships across the EU through its own shop and two marketplaces. The quarterly EU VAT one-stop-shop return is rebuilt by hand and a correction to an old quarter took a week last year. I want the return computed from our exports under a rule file finance owns, every filed return frozen, corrections carried into later returns and the file our tax adviser imports written for them, in a TypeScript tool on the finance server.",
   "persona": "Finance engineer at a German-registered online retailer of outdoor gear selling across the EU through its own shop and two marketplaces; he owns the finance team's data tooling",
   "stack": {
     "language": "TypeScript 5.6 on Node.js 22",
@@ -26,7 +26,7 @@
       "kind": "add",
       "intent": "wants a TypeScript command-line tool, ossreturn, that computes the quarterly EU VAT one-stop-shop return from the shop and marketplace order exports (orders/orders-2024-Q3.csv) under the finance team's rule file (rules/vat-rules.txt), following the procedure in docs/return-calculation.md, and writes the review CSV of return lines. The rule file is finance's, not law: the tool reads it, never hard-codes rates. Packages are in vendor/npm-cache/; node:sqlite and node:test for the rest; no internet.",
       "fixtures": "`orders/orders-2024-Q3.csv`, `rules/vat-rules.txt`, `docs/order-exports.md`, `docs/return-calculation.md`",
-      "check": "The euro countries' Q3 return lines equal the truth; two runs give identical bytes.",
+      "check": "The euro countries' Q3 return lines equal the truth; rates follow a changed copy of the rule file; per-line half-up rounding on hand-worked orders; French guidebooks at 5.5%; two runs give identical bytes.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -48,9 +48,9 @@
     {
       "theme": "Currencies and Trailkind",
       "kind": "add",
-      "intent": "two things. Sales in PLN, SEK, DKK and CZK convert at the ECB reference rate of the quarter's last day (fx/ecb-reference-rates.csv; the next published rate if there is none that day), so the whole Q3 return can be computed. And Trailkind GmbH, the sister brand started this year with its own VAT number, needs its EU-wide distance sales tracked against the €10,000 threshold (notes/trailkind-threshold.txt): a running figure per year and the order that crosses it. Trailkind is a second entity in the same tool.",
+      "intent": "two things. Sales in PLN, SEK and DKK convert at the ECB reference rate of the quarter's last day (fx/ecb-reference-rates.csv; the next published rate if there is none that day), so the whole Q3 return can be computed. And Trailkind GmbH, the sister brand started this year with its own VAT number, needs its EU-wide distance sales tracked against the €10,000 threshold (notes/trailkind-threshold.txt): a running figure per year and the order that crosses it. Trailkind is a second entity in the same tool.",
       "fixtures": "`fx/ecb-reference-rates.csv`, `orders/orders-2024-Q4.csv`, `orders/trailkind-orders-2024.csv`, `notes/trailkind-threshold.txt`",
-      "check": "The full Q3 return equals the truth; the threshold report names TK000301 (14 July 2024) and the year's €18,340.45.",
+      "check": "The full Q3 and Q4 returns equal the truth, totals converted (not lines) and a quarter ending on a non-publication day at the next published rate; the threshold report names TK000295 (10 July 2024) and the year's €18,668.09 net of German VAT.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -74,7 +74,7 @@
       "kind": "add",
       "intent": "filing a quarter must freeze it: the lines, the rates used, the totals, a file hash and the filing date, with no edits afterwards. Q3 2024 was filed on 28 October and Q4 on 27 January; record them. An order that turns up later for a filed quarter is refused for that quarter and reported.",
       "fixtures": "`docs/corrections.md`",
-      "check": "After a late 30 September order arrives, the filed Q3 return is unchanged and the order is reported; Q4 filed equals its computation.",
+      "check": "After a late 30 September order arrives, the filed Q3 return and a recomputed Q3 are unchanged and F24-LATE01 is reported; filing Q3 twice is refused; Q4 filed equals its computation.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -98,7 +98,7 @@
       "kind": "add",
       "intent": "refunds in Q1 2025 include orders from the filed 2024 quarters (refunds/refunds-2025-Q1.csv). Following docs/corrections.md, refunds of the same quarter reduce its lines, and refunds of filed quarters become corrections declared in Q1's return, with a correction register (source refunds, declaring return, status).",
       "fixtures": "`orders/orders-2025-Q1.csv`, `refunds/refunds-2025-Q1.csv`",
-      "check": "Q1 2025's return lines and its corrections section equal the truth (20 lines over Q3 and Q4 2024).",
+      "check": "Q1 2025's return lines and its corrections section equal the truth (17 lines over Q3 and Q4 2024; zloty at the original quarter's rate; no Q1 refund as a correction); the register names its source refunds and shows them declared once Q1 is filed.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -122,7 +122,7 @@
       "kind": "remove",
       "intent": "Trailkind GmbH merged into Fjellpfad on 1 January 2025 (notes/merger-2025.txt); its sales are in our exports and our return now, and 2024 is closed with the accountant. Take out what s2 added for it: the second entity, the threshold report and its settings.",
       "fixtures": "`notes/merger-2025.txt`",
-      "check": "The Trailkind steps are refused with a clear message; every Fjellpfad spec still passes. The s2 threshold spec is skipped from here on.",
+      "check": "The Trailkind steps are refused with a clear message and an old script that still has them runs to the Q3 return; every Fjellpfad spec still passes. The s2 threshold specs accept the removal message from here on.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -136,11 +136,11 @@
       "kind": "support",
       "intent": "the tax adviser files the return from their software, which imports a fixed layout (docs/adviser-import-layout.md). Export each quarter in it, next to the review CSV, and check the file against the layout before handing it over. First: Q1 2025.",
       "fixtures": "`docs/adviser-import-layout.md`",
-      "check": "The Q1 2025 export equals the truth exactly; the review CSV is unchanged.",
+      "check": "The Q1 2025 export and the filed Q4 2024 export (no K records) equal the truth exactly; the review CSV is unchanged.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "the adviser's software rejects 5940.36",
+          "intent": "the adviser's software rejects 6202.79",
           "check": "decimal comma"
         },
         {
@@ -155,7 +155,7 @@
       "kind": "reliability",
       "intent": "the tax adviser reviewed Q2 (notes/adviser-shipping-2025-07.txt): shipping follows the goods. Orders with only maps and guidebooks get reduced-rate shipping, mixed orders split the shipping by the goods' gross. It is a rule-file setting from Q2 2025 (rules/vat-rules-2025-07.txt), not code; earlier quarters stay as they are.",
       "fixtures": "`orders/orders-2025-Q2.csv`, `rules/vat-rules-2025-07.txt`, `notes/adviser-shipping-2025-07.txt`",
-      "check": "The adviser's example orders and the whole Q2 return equal the truth.",
+      "check": "The adviser's example orders and the whole Q2 return equal the truth; Q1 2025 under the new rule file is unchanged.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -174,7 +174,7 @@
       "kind": "add",
       "intent": "accounts receivable cannot tie Trailmart's Q2 payouts to the orders we declare (notes/marketplace-recon.txt). Reconcile the settlement report against our trailmart orders and list each issue per order in their vocabulary, with fees summed per settlement.",
       "fixtures": "`marketplaces/trailmart-settlements-2025-Q2.csv`, `notes/marketplace-recon.txt`",
-      "check": "The reconciliation equals the truth: 4 missing in the settlement, 3 unknown orders, 3 amount mismatches, 24 settled in July, 3 chargebacks without refunds.",
+      "check": "The reconciliation equals the truth: 4 missing in the settlement, 3 unknown orders, 3 amount mismatches, 24 settled in July, 3 chargebacks without refunds; fees per weekly settlement equal the truth.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -198,7 +198,7 @@
       "kind": "support",
       "intent": "the adviser found that the rule file kept Finland at 24% after its rise to 25.5% on 1 September 2024 (notes/finland-rate.txt). With the corrected rule file (rules/vat-rules-2025-10.txt), produce corrections for every filed quarter: per quarter and country, the VAT recomputed minus the VAT filed, to declare in the next return. Filed returns stay frozen.",
       "fixtures": "`rules/vat-rules-2025-10.txt`, `notes/finland-rate.txt`",
-      "check": "The pending corrections are FI 2024Q3 €62.85 and FI 2024Q4 €146.82; the filed Q3 return is unchanged.",
+      "check": "The pending corrections are FI 2024Q3 €55.68 and FI 2024Q4 €150.48; the filed Q3 and Q4 returns are unchanged.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -217,7 +217,7 @@
       "kind": "optimise",
       "intent": "the auditors want the ledger rebuilt from the raw exports since July 2021 (big/, about a million lines) and a correction run over all filed quarters whenever the rule file changes (notes/history-load.txt). Make imports incremental and the correction run fast, with the same results.",
       "fixtures": "`big/`, `notes/history-load.txt`",
-      "check": "Importing 12 quarters, filing them and running corrections after a rule change finishes within 300 s.",
+      "check": "Importing 12 quarters, filing them and running corrections after a rule change finishes within 300 s with no spurious corrections; re-importing an unchanged quarter changes nothing.",
       "followups": [
         {
           "when": "turn 2 (L)",

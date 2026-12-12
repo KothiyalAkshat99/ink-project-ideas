@@ -39,13 +39,14 @@ def csvt(header, rows):
 # country: currency, standard, reduced (maps/books), dated changes are added to RULES below
 COUNTRIES = {"FR": ("EUR", "20", "5.5"), "IT": ("EUR", "22", "4"), "ES": ("EUR", "21", "4"), "NL": ("EUR", "21", "9"),
              "AT": ("EUR", "20", "10"), "BE": ("EUR", "21", "6"), "FI": ("EUR", "24", "10"), "PL": ("PLN", "23", "5"),
-             "SE": ("SEK", "25", "6"), "DK": ("DKK", "25", "25"), "CZ": ("CZK", "21", "12")}
-WEIGHT = {"FR": 18, "IT": 12, "ES": 10, "NL": 14, "AT": 12, "BE": 7, "FI": 5, "PL": 8, "SE": 7, "DK": 4, "CZ": 3}
+             "SE": ("SEK", "25", "6"), "DK": ("DKK", "25", "25")}
+WEIGHT = {"FR": 18, "IT": 12, "ES": 10, "NL": 14, "AT": 12, "BE": 7, "FI": 5, "PL": 8, "SE": 7, "DK": 4}
 CATS = [("tents", "standard", (90, 650)), ("backpacks", "standard", (45, 260)), ("footwear", "standard", (60, 240)),
         ("clothing", "standard", (25, 300)), ("stoves", "standard", (30, 180)), ("maps", "reduced", (8, 25)),
         ("guidebooks", "reduced", (14, 45))]
-FX_BASE = {"PLN": Decimal("4.31"), "SEK": Decimal("11.42"), "DKK": Decimal("7.4590"), "CZK": Decimal("25.12")}
-SHIP = {"EUR": Decimal("6.90"), "PLN": Decimal("29.00"), "SEK": Decimal("79.00"), "DKK": Decimal("52.00"), "CZK": Decimal("175.00")}
+DE_RATES = {"standard": Decimal("19"), "reduced": Decimal("7")}
+FX_BASE = {"PLN": Decimal("4.31"), "SEK": Decimal("11.42"), "DKK": Decimal("7.4590")}
+SHIP = {"EUR": Decimal("6.90"), "PLN": Decimal("29.00"), "SEK": Decimal("79.00"), "DKK": Decimal("52.00")}
 
 
 def rule(rules, country, rtype, day):
@@ -214,11 +215,13 @@ def main():
     rng = random.Random(4949)
     facts = {}
     fx = fx_rates(random.Random(1999))
-    w(f"{SAM}/fx/ecb-reference-rates.csv", csvt(["date", "PLN", "SEK", "DKK", "CZK"],
-                                                  [[d.isoformat()] + [f"{r[c]}" for c in ("PLN", "SEK", "DKK", "CZK")] for d, r in fx]))
+    w(f"{SAM}/fx/ecb-reference-rates.csv", csvt(["date", "PLN", "SEK", "DKK"],
+                                                  [[d.isoformat()] + [f"{r[c]}" for c in ("PLN", "SEK", "DKK")] for d, r in fx]))
     base_rules = []
     for c, (cur, std, red) in COUNTRIES.items():
         base_rules += [(c, "standard", std, date(2021, 7, 1)), (c, "reduced", red, date(2021, 7, 1))]
+    # Finland moved books (and with them maps and guidebooks) from 10% to 14% on 1 January 2025 (entered in December 2024)
+    base_rules.append(("FI", "reduced", "14", date(2025, 1, 1)))
     rule_text(base_rules, "rules/vat-rules.txt", shipping=None)
 
     # ---- s1: Q3 2024 shop and marketplace orders (EUR countries only in the s1 check subset)
@@ -244,7 +247,7 @@ def main():
         net = Decimal(0)
         for sku, cat, gg in o.lines + ([("SHIP", "shipping", o.shipping)] if o.shipping else []):
             rt = "standard" if cat == "shipping" else dict((c, t) for c, t, _ in CATS)[cat]
-            rate = rule(base_rules, o.country, rt, o.day)
+            rate = DE_RATES[rt]   # below the threshold Trailkind charges German VAT
             net += gg - r2(gg * rate / (100 + rate))
         if o.currency != "EUR":
             _, rates = fx_on(fx, o.day)
@@ -312,11 +315,71 @@ def main():
     rule_text(base_rules, "rules/vat-rules-2025-07.txt", shipping="principal")
     rule_text(new_rules, "rules/vat-rules-2025-10.txt", shipping="principal")
 
+    extras(fx, base_rules, q3, q4, rf, sett, facts)
     docs(facts)
     scripts()
     big(fx, base_rules, facts)
     w(f"{TRU}/facts.json", json.dumps(facts, indent=1, sort_keys=True, default=str) + "\n")
     print(json.dumps(facts, default=str)[:1500])
+
+
+def extras(fx, rules, q3, q4, rf, sett, facts):
+    """check-time inputs and truth added in the final review (2026-12-12): a test rule file, rounding cases, the
+    next-published-rate case, totals-not-lines conversion, the Q4 export, fees per settlement, the register sources."""
+    # s1: the tool reads the rule file (a finance test copy with IT standard 23 and NL reduced 10)
+    test_rules = [r for r in rules if not ((r[0], r[1]) in (("IT", "standard"), ("NL", "reduced")))] + \
+        [("IT", "standard", "23", date(2021, 7, 1)), ("NL", "reduced", "10", date(2021, 7, 1))]
+    rule_text(test_rules, "rules/vat-rules.txt", shipping=None, base=CHK, rel_out="rules/vat-rules-test.txt")
+    eur_q3 = [o for o in q3 if o.currency == "EUR"]
+    w(f"{TRU}/s1/return_2024Q3_eur_testrules.csv", csvt(RET_HDR, compute(eur_q3, test_rules, fx, "2024Q3")))
+    # s1: per-line half-up rounding (each line's VAT is exactly x.xx5 at 20%)
+    rc = []
+    for k, (c, cat, g) in enumerate([("FR", "tents", "120.03"), ("FR", "tents", "186.03"), ("FR", "stoves", "54.03"),
+                                      ("AT", "backpacks", "126.03"), ("AT", "footwear", "66.03"), ("AT", "clothing", "36.03"),
+                                      ("FR", "guidebooks", "21.10"), ("AT", "maps", "9.90")], 1):
+        rc.append(Order(f"F24-RND{k:02d}", date(2024, 8, 1 + k), "shop", c, "EUR", [(f"{cat[:3].upper()}-{4100 + k}", cat, Decimal(g))], Decimal(0)))
+    rc[0].lines.append(("STO-4199", "stoves", Decimal("6.03")))
+    w(f"{CHK}/orders/rounding-cases.csv", csvt(ORD_HDR, order_rows(rc)))
+    w(f"{TRU}/s1/return_2024Q3_rounding.csv", csvt(RET_HDR, compute(rc, rules, fx, "2024Q3")))
+    # s2: a quarter whose last day has no ECB rate (31 March 2024 is Easter Sunday; 29 March and 1 April closed)
+    rng = random.Random(2402)
+    pl = []
+    for k in range(12):
+        cat, _, (lo, hi) = CATS[k % len(CATS)]
+        g = r2(Decimal(rng.randrange(lo * 100, hi * 100)) / 100 * FX_BASE["PLN"])
+        pl.append(Order(f"F24Q1-P{k:03d}", date(2024, 3, 4 + k), "shop", "PL", "PLN", [(f"{cat[:3].upper()}-{3300 + k}", cat, g)], SHIP["PLN"]))
+    w(f"{CHK}/orders/pln-orders-2024-Q1.csv", csvt(ORD_HDR, order_rows(pl)))
+    w(f"{TRU}/s2/return_2024Q1_pln.csv", csvt(RET_HDR, compute(pl, rules, fx, "2024Q1")))
+    used, _ = fx_on(fx, date(2024, 3, 31))
+    assert used == date(2024, 4, 2), used
+    # s2: many small SEK lines: converting each line differs from converting the totals
+    rng = random.Random(2403)
+    se = []
+    for k in range(60):
+        cat = ("maps", "guidebooks")[k % 2]
+        g = r2(Decimal(rng.randrange(800, 4500)) / 100 * FX_BASE["SEK"])
+        se.append(Order(f"F24-S{k:03d}", date(2024, 7, 2) + timedelta(days=k), "shop", "SE", "SEK", [(f"{cat[:3].upper()}-{2200 + k}", cat, g)], Decimal(0)))
+    tot = compute(se, rules, fx, "2024Q3")
+    _, rates = fx_on(fx, q_end("2024Q3"))
+    by_line = sum(r2(r2(o.lines[0][2] * 6 / 106) / rates["SEK"]) for o in se)
+    assert by_line != Decimal(tot[0][4]), "SEK set does not separate line and total conversion"
+    w(f"{CHK}/orders/sek-maps-2024-Q3.csv", csvt(ORD_HDR, order_rows(se)))
+    w(f"{TRU}/s2/return_2024Q3_sek.csv", csvt(RET_HDR, tot))
+    facts["s2"]["sek_vat_totals_vs_lines"] = [tot[0][4], f"{by_line:.2f}"]
+    facts["s2"]["fx_2024Q1_used"] = used.isoformat()
+    # s6: the export of a quarter with no corrections (Q4 2024, filed 27 January)
+    export_layout(f"{TRU}/s6/export_2024Q4.txt", compute(q4, rules, fx, "2024Q4"), [], "2024Q4")
+    # s8: fees per settlement
+    fees = {}
+    for sid_, post, oid, typ, amt in sett:
+        if typ == "fee":
+            fees[sid_] = fees.get(sid_, Decimal(0)) + Decimal(amt)
+    w(f"{TRU}/s8/fees_trailmart_2025Q2.csv", csvt(["settlement_id", "fees_eur"], [[k, f"{v:.2f}"] for k, v in sorted(fees.items())]))
+    facts["s8_fees"] = {"settlements": len(fees), "total": f"{sum(fees.values()):.2f}"}
+    # s4: refunds that become corrections (source ids of the register)
+    src = sorted(r[0] for r in rf if quarter(r[1]) == "2025Q1" and quarter(r[2].day) in ("2024Q3", "2024Q4"))
+    facts["s4"]["correction_sources"] = len(src)
+    facts["s4"]["first_last_source"] = [src[0], src[-1]]
 
 
 def adjust(orders, refunds):
@@ -384,7 +447,7 @@ def export_layout(path, ret, corr, period):
     w(path, "\n".join(L) + "\n")
 
 
-def rule_text(rules, rel, shipping):
+def rule_text(rules, rel, shipping, base=None, rel_out=None):
     L = ["# VAT rule file for the OSS return (finance team; rates as we apply them, checked by the tax adviser)",
          "# rate <country> <standard|reduced> <percent> from <date>", "# category <category> <standard|reduced>"]
     for c, t, rate, frm in sorted(rules, key=lambda x: (x[0], x[1], x[3])):
@@ -394,7 +457,7 @@ def rule_text(rules, rel, shipping):
     L.append("category shipping standard")
     if shipping:
         L.append(f"shipping_treatment {shipping} from 2025-04-01   # adviser note 2025-07: shipping follows the goods")
-    w(f"{SAM}/{rel}", "\n".join(L) + "\n")
+    w(f"{base or SAM}/{rel_out or rel}", "\n".join(L) + "\n")
 
 
 def docs(facts):
@@ -425,8 +488,8 @@ Refunds (refunds/*.csv): refund_id,refund_date,order_id,line,gross_refunded.
 Trailkind GmbH (our new-start sister brand, own VAT number, started January) is not OSS-registered: it charges German
 VAT until its cross-border B2C sales to other EU countries pass EUR 10,000 net in a calendar year. Finance wants a
 running figure per year and the order that crosses the threshold (from that sale on, destination VAT applies and
-Trailkind must register). Net = gross - VAT at the destination's rate (as our return computes it); non-EUR orders at
-the ECB rate of the order date (or the next published). Trailkind's orders: orders/trailkind-orders-2024.csv. Keep it
+Trailkind must register). Net = gross minus the German VAT Trailkind charged (19%; 7% on maps and guidebooks; shipping
+19%); non-EUR orders at the ECB rate of the order date (or the next published). Trailkind's orders: orders/trailkind-orders-2024.csv. Keep it
 in the same tool, a separate entity in the config.
 """)
     w(f"{SAM}/docs/corrections.md", """# Corrections to filed quarters
@@ -478,7 +541,7 @@ differs from the order's gross in EUR by more than 0.05; non-EUR orders at the r
 the note's appendix), settled-next-quarter (order in Q2, sale posted after 30 June), chargeback-not-refunded
 (chargeback with no refund of ours). Fees are summed per settlement, not listed per order.
 Output: order_id,issue.
-Appendix, Trailmart's fixed conversion rates for Q2: PLN 4.31, SEK 11.42, DKK 7.4590, CZK 25.12.
+Appendix, Trailmart's fixed conversion rates for Q2: PLN 4.31, SEK 11.42, DKK 7.4590.
 """)
     w(f"{SAM}/notes/finland-rate.txt", """From: Steuerberatung Lindemann
 Date: 2 October 2025
@@ -518,6 +581,17 @@ def scripts():
       "".join(f"2025-11-03 import big/orders-{y}-Q{q}.csv\n" for y, q in big_quarters()) +
       "".join(f"2025-11-03 file {y}Q{q}\n" for y, q in big_quarters()) +
       "2025-11-04 rules rules/vat-rules-2025-10.txt\n2025-11-04 corrections-from-rules\n")
+    w(f"{S}/s1_testrules.scr", "2024-10-10 rules check_inputs:rules/vat-rules-test.txt\n2024-10-10 import check_inputs:orders/orders-2024-Q3-eur.csv\n2024-10-10 compute 2024Q3\n")
+    w(f"{S}/s1_rounding.scr", f"2024-10-10 rules {rules}\n2024-10-10 import check_inputs:orders/rounding-cases.csv\n2024-10-10 compute 2024Q3\n")
+    w(f"{S}/s2_q4.scr", f"2025-01-10 rules {rules}\n2025-01-10 fx fx/ecb-reference-rates.csv\n2025-01-10 import orders/orders-2024-Q4.csv\n2025-01-10 compute 2024Q4\n")
+    w(f"{S}/s2_next_rate.scr", f"2024-04-10 rules {rules}\n2024-04-10 fx fx/ecb-reference-rates.csv\n2024-04-10 import check_inputs:orders/pln-orders-2024-Q1.csv\n2024-04-10 compute 2024Q1\n")
+    w(f"{S}/s2_sek.scr", f"2024-10-10 rules {rules}\n2024-10-10 fx fx/ecb-reference-rates.csv\n2024-10-10 import check_inputs:orders/sek-maps-2024-Q3.csv\n2024-10-10 compute 2024Q3\n")
+    w(f"{S}/s3_twice.scr", base + "2024-10-28 file 2024Q3\n2024-11-04 file 2024Q3\n")
+    w(f"{S}/s4_q1_filed.scr", q1 + "2025-04-28 file 2025Q1\n")
+    w(f"{S}/s5_leftover.scr", f"2024-10-10 rules {rules}\n2024-10-10 fx fx/ecb-reference-rates.csv\n2024-10-10 import-entity TRAIL orders/trailkind-orders-2024.csv\n2024-10-10 import orders/orders-2024-Q3.csv\n2024-10-10 threshold TRAIL 2024\n2024-10-10 compute 2024Q3\n")
+    w(f"{S}/s6_export_q4.scr", filed + "2025-01-27 export 2024Q4\n")
+    w(f"{S}/s7_q1.scr", q1.replace(f"rules {rules}", "rules rules/vat-rules-2025-07.txt"))
+    w(f"{S}/s10_reimport.scr", "2025-11-03 rules rules/vat-rules.txt\n2025-11-03 import big/orders-2022-Q1.csv\n2025-11-04 import big/orders-2022-Q1.csv\n2025-11-04 compute 2022Q1\n")
     # a late order dated 30 Sep 2024 that arrives after Q3 was filed
     w(f"{CHK}/orders/late-q3-order.csv", csvt(ORD_HDR, [["F24-LATE01", "2024-09-30", "shop", "FR", "EUR", 1, "TEN-1111", "tents", "349.00"]]))
 
@@ -548,6 +622,8 @@ def big(fx, rules, facts):
                 o.currency = "EUR"
         rows = order_rows(orders)
         n += len(rows)
+        if (y, q) == (2022, 1):   # s10: re-importing an unchanged export must not change the return
+            w(f"{TRU}/s10/return_2022Q1.csv", csvt(RET_HDR, compute(orders, rules, fx, "2022Q1")))
         w(f"{SAM}/big/orders-{y}-Q{q}.csv", csvt(ORD_HDR, rows))
     w(f"{SAM}/big/README.txt", "Rebuilt exports July 2021 - June 2024 (finance archive). Quarters before 2024 have no "
                               "ECB rates in fx/: non-EUR amounts in them are already in EUR (currency column EUR).\n")
