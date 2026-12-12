@@ -1,0 +1,54 @@
+# linkpath s6 -- licence screen + rough C/I (add). Hand-written 2026-12-12.
+# Rule (screening.toml + turn 1): an existing path counts when it is co-channel (occupied bands overlap) or adjacent
+# (edges within one channel width), an end is within the band radius (11 GHz 50 km, 18 GHz 25 km) of our transmitter
+# (their receiver = victim) or our receiver (their transmitter = source), and either their antenna points at our site
+# within the ULS beamwidth (3 deg if blank) or ours points at theirs within our beamwidth; same tower (< 100 m) always.
+# Truth: gen/screen_ref.py over the swwi cut (spherical bearings, as of s6).
+session: 6
+rules:
+  R_ci: 'Turn 4 (add): a rough C/I per co-channel hit from free-space loss, EIRP and gains (25 dB off the main beam), to rank them.'
+specs:
+- id: s6.L13_cochannel
+  severity: unmissable
+  action: {name: screen, args: {link: L13, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s6.L13.co}
+  - {compare: not-contains, value: [WQYN584, WRMI545]}
+  how_they_know: Yuba-Elroy on 11155/11645 points straight at three licensed 11 GHz receivers 41 km out (WQVK740, WQWG509, WQWI554); WQYN584 at 6 km is co-channel but aimed elsewhere, WRMI545 is aimed at us but 60 km away
+- id: s6.L09_viroqua_cluster
+  action: {name: screen, args: {link: L09, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected:
+  - {compare: contains, value: [WSJL311, WSJL313, WHH671, WQMZ474]}
+  - {compare: not-contains, value: [WQUU239]}
+  how_they_know: the WSJL311/313 receivers 23 km south look straight up our Viroqua-Readstown path on 10755/11245
+- id: s6.L05_adjacent_only
+  action: {name: screen, args: {link: L05, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected:
+  - {compare: contains, value: [WRKE325, WREZ765, WRKD753, WREY487]}
+  - {compare: regex, value: '(?i)adj'}
+  - {compare: not-contains, value: [WQMB851, WPNB388]}
+  how_they_know: Ontario-Hillsboro only has adjacent-channel neighbours (WRKE325, WREZ765); calling them co-channel would make her change a clean channel
+- id: s6.L03_nothing_at_18
+  action: {name: screen, args: {link: L03, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: not-contains, value: [WSKE211, WRBT640, WRBR594]}
+  how_they_know: nobody near Norwalk-Wilton is licensed at 18 GHz; the 11 GHz neighbours on the same towers must not show up
+- id: s6.L01_both_roles
+  action: {name: screen, args: {link: L01, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected:
+  - {compare: contains, value: [WRAU794, WRAH648]}
+  - {compare: regex, of: all, value: '(?i)(victim|receiver|rx)'}
+  - {compare: regex, of: all, value: '(?i)(source|transmitter|tx)'}
+  how_they_know: Westby-Cashton both points at WRAU794's receiver and sits in the beam of WRAH648's transmitter 43 km away; the screen only looks one way
+- id: s6.L13_ci
+  rule_id: R_ci
+  action: {name: screen, args: {link: L13, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected: {compare: numeric, truth: truth/checks.json, key: s6.L13.ci.WQVK740_2_AB_victim, tol: 1.5, match: any}
+  how_they_know: her hand estimate for WQVK740's receiver is about 38 dB (their 40 km path vs our beam 41 km away)
