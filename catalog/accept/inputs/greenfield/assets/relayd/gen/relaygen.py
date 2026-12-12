@@ -265,7 +265,7 @@ def main():
     late = [(recs4[k][0], d4[k]) for k in range(len(recs4)) if recs4[k][1] == ALARM and k in d4 and recs4[k][0] >= ts("2027-03-14T15:05:00")
             and recs4[k][0] < ts("2027-03-14T17:50:00")]
     (out / "field/storm_2027-03-14/control_room_log.txt").write_text(
-        "Control room alarm log extract, Kestrel Creek (site 17), 14 March. Raised = RTU time, Shown = SCADA screen time.\n"
+        "Control room alarm log extract, Tamarack Creek (site 17), 14 March. Raised = RTU time, Shown = SCADA screen time.\n"
         + "".join(f"{iso(r)}  raised    shown {iso(s)}   ({(s - r) / 60000:.0f} min late)\n" for r, s in late[:14])
         + "Field report FR-2027-019: during the storm the link ran at a few bytes a second; alarms arrived behind trend data.\n")
     win = (ts("2027-03-14T15:05:00"), ts("2027-03-14T17:50:00"))
@@ -449,10 +449,10 @@ batch_records = 200
 priority = alarm,event,trend
 """
 
-SITE17 = """# Kestrel Creek compressor station
+SITE17 = """# Tamarack Creek compressor station
 [site]
 id = 17
-name = Kestrel Creek CS
+name = Tamarack Creek CS
 [link]
 daily_budget_bytes = 800000
 [groups]

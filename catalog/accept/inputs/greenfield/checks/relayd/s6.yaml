@@ -1,7 +1,8 @@
 # relayd s6 -- Downsampling (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
 session: 6
 rules:
-  R_deadband: 'Turn 2-4: valve intervals whose mean moved less than 2.0 from the last one sent are skipped; power tags are never downsampled.'
+  R_deadband: 'Turn 2-4: valve intervals whose mean moved less than 2.0 from the last one sent are skipped; power tags are
+    never downsampled.'
 specs:
 - id: s6.downsampled
   severity: unmissable
@@ -598,3 +599,29 @@ specs:
   - compare: regex
     value: (?mi)^\s*2027-03-04\s*,(?:[^,\n]*,){3}\s*(?:[0-9]|[1-9]\d|[1-9]\d\d|[1-9]\d\d\d|[1-9]\d\d\d\d|1[0-9]\d\d\d\d|[2-7]\d\d\d\d\d|800[0-9]\d\d|80[1-4]\d\d\d|8050[0-9]\d|805[1-1]\d\d|80520[0-9]|80521[0-2])\s*(?:,|\r?$)
   how_they_know: downsampling sends more than the day's budget
+- id: s6.quarter_hour_aligned
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      policy: '{in:pol}'
+      report: downsampled
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+    pol: samples/notes/downsampling_policy_2027-04.txt
+  expected:
+  - compare: regex
+    value: (?m)^\s*\d+\s*,\s*2027-03-0\d[T ]\d\d:(00|15|30|45)
+  - compare: regex
+    value: (?m)\A(?![\s\S]*^\s*\d+\s*,\s*\d{4}-\d\d-\d\d[T ]\d\d:(?!00|15|30|45)\d\d)
+  how_they_know: the policy says 15-minute statistics aligned to the quarter hour; some downsampled rows start at odd minutes
+  notes: notes/downsampling_policy_2027-04.txt

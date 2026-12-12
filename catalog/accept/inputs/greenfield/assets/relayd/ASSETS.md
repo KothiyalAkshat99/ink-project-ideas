@@ -18,7 +18,7 @@ python3 -I gen/relaygen.py --only-bulk --out samples                            
 
 | File(s) | Purpose / checks | Sessions | Source | Licence | Size | How made |
 |---|---|---|---|---|---|---|
-| `samples/gateway/site-17_2027-02-10.cap`, `README_frame_v1.txt`, `samples/sites/site-17_tags.csv`, `samples/links/site-17_link_2027-02-10.csv`, `samples/notes/link_model.txt`, `samples/notes/README_share.txt` | one day of Kestrel Creek (29,131 frames + 3 broken ones at the end), the frame spec, tag list, a link trace with three drops, the simulator's rules | s1 | generated | own work (CC0) | 0.8 MB | relaygen.py |
+| `samples/gateway/site-17_2027-02-10.cap`, `README_frame_v1.txt`, `samples/sites/site-17_tags.csv`, `samples/links/site-17_link_2027-02-10.csv`, `samples/notes/link_model.txt`, `samples/notes/README_share.txt` | one day of Tamarack Creek (29,131 frames + 3 broken ones at the end), the frame spec, tag list, a link trace with three drops, the simulator's rules | s1 | generated | own work (CC0) | 0.8 MB | relaygen.py |
 | `samples/sites/defaults.conf`, `site-17.conf`, `site-09.conf` | defaults and two site files (budget, contracted hours, tag groups) | s2 | written | CC0 | 1 KB | relaygen.py |
 | `samples/gateway/site-17_2027-03-01_to_04.cap`, `samples/links/site-17_link_2027-03-01_to_04.csv` | four days with a 30-hour outage (1 Mar 20:00 to 3 Mar 02:00) | s3, s6, s7, s8 | generated | CC0 | 3.0 MB | relaygen.py |
 | `samples/field/storm_2027-03-14/` (capture, modem link trace, control-room log) | the March storm: link at 12 bytes/s, alarm flood, alarms 30+ minutes late | s4 | generated | CC0 | 0.2 MB | relaygen.py |

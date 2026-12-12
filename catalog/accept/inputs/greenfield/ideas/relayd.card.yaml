@@ -57,21 +57,20 @@ roadmap:
   - sites/site-09.conf
   hidden_checks: site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four
     groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000;
-    a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule).
+    a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule); site 17 shows all four tag groups with their ranges and site 9 inherits batch 200 and ack window 8 from the defaults.
 - n: 3
   theme: The link budget
   kind: add
   turn1_intent: 'now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not
     push alarms back. Alarms always go first and are never held back by the budget; events next; trend data from what is left
-    of the UTC day''s budget; daily accounting by class. Test it on four days of Kestrel Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap,
+    of the UTC day''s budget; daily accounting by class. Test it on four days of Tamarack Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap,
     links/). After an outage the control room wants the trend gap filled quickly, so Mateus also wants a burst catch-up option
     in the site file: after an outage of ten minutes or more, ignore the budget for up to two hours to flush the backlog.'
   fixtures:
   - gateway/site-17_2027-03-01_to_04.cap
   - links/site-17_link_2027-03-01_to_04.csv
   hidden_checks: without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered
-    and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes
-    in minutes).
+    and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes); nothing is booked against 2 March, when the link was down all day.
 - n: 4
   theme: Alarms pre-empt
   kind: reliability
@@ -82,8 +81,7 @@ roadmap:
     next.'
   fixtures:
   - field/storm_2027-03-14/
-  hidden_checks: replaying the storm capture over its link trace, every alarm is delivered and the worst latency is under
-    30 s (33 minutes before); every trend record is still delivered (cut batches re-sent).
+  hidden_checks: replaying the storm capture over its link trace, every alarm is delivered and the worst latency is under 30 s (33 minutes before); every trend record is still delivered (cut batches re-sent); every event is delivered too.
 - n: 5
   theme: Operator status
   kind: add
@@ -94,8 +92,7 @@ roadmap:
   fixtures:
   - gateway/site-17_2027-03-20_morning.cap
   - links/site-17_link_2027-03-20.csv
-  hidden_checks: the status at 09:00 on 20 March shows the link down and backlogs of 13 alarms, 109 events and 10,800 trend
-    records; the oldest unsent record is 00:00:09 (rule).
+  hidden_checks: the status at 09:00 on 20 March shows the link down and backlogs of 13 alarms, 109 events and 10,800 trend records; the oldest unsent record is 00:00:09 (rule); the status shows none of today's budget used.
 - n: 6
   theme: Downsampling
   kind: add
@@ -106,13 +103,12 @@ roadmap:
     30 days.'
   fixtures:
   - notes/downsampling_policy_2027-04.txt
-  hidden_checks: for the 30-hour outage the downsampled records sent match truth (sample of 40 rows, values within 0.01);
-    no power tag is downsampled (rule); 3 and 4 March stay within the budget.
+  hidden_checks: for the 30-hour outage the downsampled records sent match truth (sample of 40 rows, values within 0.01); no power tag is downsampled (rule); 3 and 4 March stay within the budget; every downsampled row starts on a quarter hour.
 - n: 7
   theme: Burst catch-up goes
   kind: remove
   turn1_intent: 'procurement renewed the VSAT contract from 1 July (notes/vsat_contract_2027-07.txt): overage now costs ten
-    times the old rate and a terminal is throttled past 110 % of its pool. The June and July statements (billing/) show Kestrel
+    times the old rate and a terminal is throttled past 110 % of its pool. The June and July statements (billing/) show Tamarack
     Creek and Birch Flats over their pools, both after outages where burst catch-up flushed the backlog. With downsampling
     the backlog fits the budget anyway. Remove burst catch-up from session 3: the scheduler always keeps to the budget, and
     a site file or command that still asks for it gets a warning naming the setting.'
@@ -120,8 +116,7 @@ roadmap:
   - notes/vsat_contract_2027-07.txt
   - billing/statement_2027-06.csv
   - billing/statement_2027-07.csv
-  hidden_checks: asking for burst catch-up the old way, 3 March stays within 800,000 bytes plus one batch; a warning names
-    the burst setting (rule).
+  hidden_checks: asking for burst catch-up the old way, 3 March stays within 800,000 bytes plus one batch; a warning names the burst setting (rule); 4 March stays within the budget as well.
 - n: 8
   theme: Backfill
   kind: add
@@ -130,8 +125,7 @@ roadmap:
     per request how many records went.
   fixtures:
   - requests/backfill_2027-08-02.csv
-  hidden_checks: both requests are served in full from the originals (BF-0231 180 records, BF-0232 15) by 6 March; 3-5 March
-    stay within the budget.
+  hidden_checks: both requests are served in full from the originals (BF-0231 180 records, BF-0232 15) by 6 March; 3-5 March stay within the budget; alarms still go first while the backfill is queued.
 - n: 9
   theme: Forty sites
   kind: optimise
@@ -154,7 +148,7 @@ roadmap:
   - gateway/site-23_2027-10-05_mixed.cap
   - gateway/README_frame_v2.txt
   hidden_checks: after replaying site 23's mixed capture the spool holds 10 alarms, 61 events and 7,200 trend records; the
-    50 re-sent records are reported as duplicates (rule).
+    50 re-sent records are reported as duplicates (rule); a hard restart of the relay after the replay gives the same counts.
 assets:
   manifest: assets/relayd/ASSETS.md
   file_manifest: assets/relayd/MANIFEST.json
@@ -182,7 +176,9 @@ machine_needs:
     - 'Elixir 1.17.3 precompiled for OTP 27: https://github.com/elixir-lang/elixir/releases/download/v1.17.3/elixir-otp-27.zip
       (sha256 379d4d0e8215112b4a3904db1bec1ee93108c36010c81926814c741f241a3d9a); unzip to ~/opt/elixir-1.17.3, bin on PATH;
       mix local.hex is NOT needed (no hex dependencies)'
-  system_packages: []
+  system_packages:
+  - erlang-otp 27.3 (user-space bob build, see toolchain)
+  - elixir 1.17.3 (user-space precompiled zip, see toolchain)
   system_libs:
   - libssl3 and libncurses6 (already on Ubuntu 22.04/24.04; needed by the bob OTP build)
   jade_ok: false

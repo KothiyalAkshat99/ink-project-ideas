@@ -70,6 +70,38 @@ specs:
     cap: samples/gateway/site-17_2027-03-01_to_04.cap
     link: samples/links/site-17_link_2027-03-01_to_04.csv
   expected:
-    compare: regex
-    value: (?mi)^\s*2027-03-03\s*,(?:[^,\n]*,){3}\s*(?:80521[3-9]|8052[2-8]\d|80529[0-9]|805[3-8]\d\d|8059[0-9]\d|80[6-8]\d\d\d|809[0-9]\d\d|8[1-8]\d\d\d\d|89[0-9]\d\d\d|9[0-9]\d\d\d\d|[1-9]\d\d\d\d\d\d|[1-9]\d\d\d\d\d\d\d)\s*(?:,|\r?$)
+  - any_of:
+    - compare: regex
+      value: (?mi)^\s*2027-03-03\s*,(?:[^,\n]*,){3}\s*(?:80521[3-9]|8052[2-8]\d|80529[0-9]|805[3-8]\d\d|8059[0-9]\d|80[6-8]\d\d\d|809[0-9]\d\d|8[1-8]\d\d\d\d|89[0-9]\d\d\d|9[0-9]\d\d\d\d|[1-9]\d\d\d\d\d\d|[1-9]\d\d\d\d\d\d\d)\s*(?:,|\r?$)
+    - compare: regex
+      of: all
+      value: (?i)\bburst\w*[^\n]{0,120}\b(removed|no longer|ignored|not supported|unknown)\b|\b(removed|no longer|ignored|not
+        supported|unknown)\b[^\n]{0,120}\bburst
   how_they_know: with burst catch-up on, the backlog still trickles out within the budget instead of flushing after the outage
+  notes: 'burst catch-up is removed in s7: from then on the same request gets a warning naming the burst setting (and the
+    budget holds) instead.'
+- id: s3.nothing_while_down
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      report: accounting
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+  expected:
+    any_of:
+    - compare: regex
+      value: (?mi)^\s*2027-03-02\s*,(?:[^,\n]*,){3}\s*0+(?:\.0+)?\s*(?:,|\r?$)
+    - compare: regex
+      value: (?i)\A(?![\s\S]*2027-03-02)
+  how_they_know: the link was down for the whole of 2 March; the accounting books bytes against that day
+  notes: acct 2 March = 0 in truth/checks.json s3 (a missing row for the day is fine too)

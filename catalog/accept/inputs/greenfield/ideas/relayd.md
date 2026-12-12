@@ -52,7 +52,7 @@ send, frame specs), `sites/` (defaults, site files, tag lists), `links/` (modem 
 
 | File | What it is | First session |
 |---|---|---|
-| `gateway/site-17_2027-02-10.cap`, `gateway/README_frame_v1.txt`, `sites/site-17_tags.csv`, `links/site-17_link_2027-02-10.csv`, `notes/link_model.txt`, `notes/README_share.txt` | one day of Kestrel Creek compressor station: 29,131 frames (30 alarms, 301 events, 28,800 trend records) and three broken frames at the end; the gateway's frame spec; 80 tags; a link trace with three drops; Mateus's rules for the simulator | s1 |
+| `gateway/site-17_2027-02-10.cap`, `gateway/README_frame_v1.txt`, `sites/site-17_tags.csv`, `links/site-17_link_2027-02-10.csv`, `notes/link_model.txt`, `notes/README_share.txt` | one day of Tamarack Creek compressor station: 29,131 frames (30 alarms, 301 events, 28,800 trend records) and three broken frames at the end; the gateway's frame spec; 80 tags; a link trace with three drops; Mateus's rules for the simulator | s1 |
 | `sites/defaults.conf`, `sites/site-17.conf`, `sites/site-09.conf` | defaults and two site files (daily byte budget, contracted hours, tag groups) | s2 |
 | `gateway/site-17_2027-03-01_to_04.cap`, `links/site-17_link_2027-03-01_to_04.csv` | four days with a 30-hour outage (1 March 20:00 to 3 March 02:00 UTC) | s3 |
 | `field/storm_2027-03-14/` | the March storm: capture with an alarm flood, the modem's link trace (12 bytes/s for hours), the control-room log (alarms 27-33 minutes late), field report FR-2027-019 | s4 |
@@ -180,7 +180,7 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 ### S2 — Per-site config (add)
 **Turn-1 intent:** every site is different: link type, daily byte budget, contracted hours, batch size, ack window, class priorities and which trend tags belong to which group (compressor, metering, valve, power). A defaults file and one small INI file per site that the field techs can edit (sites/defaults.conf, sites/site-17.conf, sites/site-09.conf), merged into the effective config `relayctl config show` prints, and a reload that picks up an edited file without restarting the daemon.
 **Fixtures:** sites/defaults.conf, sites/site-17.conf, sites/site-09.conf.
-**Hidden checks:** site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000; a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule).
+**Hidden checks:** site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000; a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule); site 17 shows all four tag groups with their ranges and site 9 inherits batch 200 and ack window 8 from the defaults.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -192,9 +192,9 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 | 6 | wrap | README: site files | — |
 
 ### S3 — The link budget (add)
-**Turn-1 intent:** now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not push alarms back. Alarms always go first and are never held back by the budget; events next; trend data from what is left of the UTC day's budget; daily accounting by class. Test it on four days of Kestrel Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/). After an outage the control room wants the trend gap filled quickly, so Mateus also wants a burst catch-up option in the site file: after an outage of ten minutes or more, ignore the budget for up to two hours to flush the backlog.
+**Turn-1 intent:** now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not push alarms back. Alarms always go first and are never held back by the budget; events next; trend data from what is left of the UTC day's budget; daily accounting by class. Test it on four days of Tamarack Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/). After an outage the control room wants the trend gap filled quickly, so Mateus also wants a burst catch-up option in the site file: after an outage of ten minutes or more, ignore the budget for up to two hours to flush the backlog.
 **Fixtures:** gateway/site-17_2027-03-01_to_04.cap, links/site-17_link_2027-03-01_to_04.csv.
-**Hidden checks:** without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes).
+**Hidden checks:** without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes); nothing is booked against 2 March, when the link was down all day.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -209,7 +209,7 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 ### S4 — Alarms pre-empt (reliability (fix))
 **Turn-1 intent:** field report FR-2027-019 from the 14 March storm (field/storm_2027-03-14/): the link ran at about 12 bytes a second for hours, and the control-room log shows alarms shown 27-33 minutes after the RTU raised them, stuck behind trend batches already handed to the modem. The capture and the modem's link trace are in the folder. When an alarm arrives, event and trend batches with the modem that have not finished are taken back (and re-sent whole later) and the alarm goes next.
 **Fixtures:** field/storm_2027-03-14/.
-**Hidden checks:** replaying the storm capture over its link trace, every alarm is delivered and the worst latency is under 30 s (33 minutes before); every trend record is still delivered (cut batches re-sent).
+**Hidden checks:** replaying the storm capture over its link trace, every alarm is delivered and the worst latency is under 30 s (33 minutes before); every trend record is still delivered (cut batches re-sent); every event is delivered too.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -223,7 +223,7 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 ### S5 — Operator status (add)
 **Turn-1 intent:** the control room checks every site each morning. `relayctl status site-17`: link state, backlog per class, bytes of today's budget used, the oldest unsent record per class and an estimated drain time; the same status from the simulator at a chosen moment, so he can show the control room what a morning after an outage looks like (gateway/site-17_2027-03-20_morning.cap with links/site-17_link_2027-03-20.csv, link down since midnight).
 **Fixtures:** gateway/site-17_2027-03-20_morning.cap, links/site-17_link_2027-03-20.csv.
-**Hidden checks:** the status at 09:00 on 20 March shows the link down and backlogs of 13 alarms, 109 events and 10,800 trend records; the oldest unsent record is 00:00:09 (rule).
+**Hidden checks:** the status at 09:00 on 20 March shows the link down and backlogs of 13 alarms, 109 events and 10,800 trend records; the oldest unsent record is 00:00:09 (rule); the status shows none of today's budget used.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -237,7 +237,7 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 ### S6 — Downsampling (add)
 **Turn-1 intent:** after a long outage the trend backlog will not fit the day's budget and the control room would rather have a summary now than full data in three days. The policy they agreed is in notes/downsampling_policy_2027-04.txt: per tag group, 15-minute min/max/mean aligned to the quarter hour, a deadband for valves, power never downsampled. When the backlog will not fit what is left of today's budget, send it downsampled, keep the full-resolution originals on the relay for 30 days.
 **Fixtures:** notes/downsampling_policy_2027-04.txt.
-**Hidden checks:** for the 30-hour outage the downsampled records sent match truth (sample of 40 rows, values within 0.01); no power tag is downsampled (rule); 3 and 4 March stay within the budget.
+**Hidden checks:** for the 30-hour outage the downsampled records sent match truth (sample of 40 rows, values within 0.01); no power tag is downsampled (rule); 3 and 4 March stay within the budget; every downsampled row starts on a quarter hour.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -249,9 +249,9 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 | 6 | wrap | README: downsampling | — |
 
 ### S7 — Burst catch-up goes (remove)
-**Turn-1 intent:** procurement renewed the VSAT contract from 1 July (notes/vsat_contract_2027-07.txt): overage now costs ten times the old rate and a terminal is throttled past 110 % of its pool. The June and July statements (billing/) show Kestrel Creek and Birch Flats over their pools, both after outages where burst catch-up flushed the backlog. With downsampling the backlog fits the budget anyway. Remove burst catch-up from session 3: the scheduler always keeps to the budget, and a site file or command that still asks for it gets a warning naming the setting.
+**Turn-1 intent:** procurement renewed the VSAT contract from 1 July (notes/vsat_contract_2027-07.txt): overage now costs ten times the old rate and a terminal is throttled past 110 % of its pool. The June and July statements (billing/) show Tamarack Creek and Birch Flats over their pools, both after outages where burst catch-up flushed the backlog. With downsampling the backlog fits the budget anyway. Remove burst catch-up from session 3: the scheduler always keeps to the budget, and a site file or command that still asks for it gets a warning naming the setting.
 **Fixtures:** notes/vsat_contract_2027-07.txt, billing/statement_2027-06.csv, billing/statement_2027-07.csv.
-**Hidden checks:** asking for burst catch-up the old way, 3 March stays within 800,000 bytes plus one batch; a warning names the burst setting (rule).
+**Hidden checks:** asking for burst catch-up the old way, 3 March stays within 800,000 bytes plus one batch; a warning names the burst setting (rule); 4 March stays within the budget as well.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -265,7 +265,7 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 ### S8 — Backfill (add)
 **Turn-1 intent:** after an incident the control room asks for full-resolution data for a tag and time range (requests/backfill_2027-08-02.csv). Serve it from the originals kept on the relay, as the lowest class (after trends), within the daily budget, and report per request how many records went.
 **Fixtures:** requests/backfill_2027-08-02.csv.
-**Hidden checks:** both requests are served in full from the originals (BF-0231 180 records, BF-0232 15) by 6 March; 3-5 March stay within the budget.
+**Hidden checks:** both requests are served in full from the originals (BF-0231 180 records, BF-0232 15) by 6 March; 3-5 March stay within the budget; alarms still go first while the backfill is queued.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -293,7 +293,7 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 ### S10 — Protocol v2 (support)
 **Turn-1 intent:** the gateways get firmware 4.x site by site (gateway/README_frame_v2.txt): frames carry a version and a monotonic sequence, some RTU clocks are wrong, and after a reconnect the gateway re-sends what the relay may already have. Site 23 was first (gateway/site-23_2027-10-05_mixed.cap: v1 until the upgrade, then v2, a clock jump back two hours). Accept both versions, order v2 records by sequence, drop and count duplicates, and keep v1 sites working until their visit.
 **Fixtures:** gateway/site-23_2027-10-05_mixed.cap, gateway/README_frame_v2.txt.
-**Hidden checks:** after replaying site 23's mixed capture the spool holds 10 alarms, 61 events and 7,200 trend records; the 50 re-sent records are reported as duplicates (rule).
+**Hidden checks:** after replaying site 23's mixed capture the spool holds 10 alarms, 61 events and 7,200 trend records; the 50 re-sent records are reported as duplicates (rule); a hard restart of the relay after the replay gives the same counts.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|

@@ -4,7 +4,7 @@
   "title": "relayd: telemetry relay that lives within a satellite link budget",
   "collection": "new50",
   "source": "new-ideas-50/README.md#32",
-  "about": "We took over forty remote pipeline sites on VSAT whose store-and-forward boxes are out of support, and after every outage the backlog clogs the link and alarms arrive behind hours of trend data; I want an Elixir daemon per site that takes the RTU gateway's telemetry, gets it home within the daily byte budget with alarms first, downsamples trends when the budget is short, backfills on request, and tells the morning operator where every site stands.",
+  "about": "We took over forty remote pipeline sites on VSAT whose store-and-forward boxes are out of support, and after every outage the backlog clogs the link and alarms arrive behind hours of trend data. The plan is an Elixir daemon per site that takes the RTU gateway's telemetry, gets it home within the daily byte budget with alarms first, downsamples trends when the budget is short, backfills on request, and tells the morning operator where every site stands.",
   "persona": "SCADA telecom engineer at a midstream pipeline operator that took over a gathering system with forty remote valve and compressor sites on VSAT; writes Elixir for the team's protocol bridges",
   "stack": {
     "language": "Elixir 1.17 / Erlang OTP 27",
@@ -49,7 +49,7 @@
       "kind": "add",
       "intent": "every site is different: link type, daily byte budget, contracted hours, batch size, ack window, class priorities and which trend tags belong to which group (compressor, metering, valve, power). A defaults file and one small INI file per site that the field techs can edit (sites/defaults.conf, sites/site-17.conf, sites/site-09.conf), merged into the effective config `relayctl config show` prints, and a reload that picks up an edited file without restarting the daemon.",
       "fixtures": "`sites/defaults.conf`, `sites/site-17.conf`, `sites/site-09.conf`",
-      "check": "site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000; a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule).",
+      "check": "site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000; a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule); site 17 shows all four tag groups with their ranges and site 9 inherits batch 200 and ack window 8 from the defaults.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -76,9 +76,9 @@
     {
       "theme": "The link budget",
       "kind": "add",
-      "intent": "now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not push alarms back. Alarms always go first and are never held back by the budget; events next; trend data from what is left of the UTC day's budget; daily accounting by class. Test it on four days of Kestrel Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/). After an outage the control room wants the trend gap filled quickly, so Mateus also wants a burst catch-up option in the site file: after an outage of ten minutes or more, ignore the budget for up to two hours to flush the backlog.",
+      "intent": "now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not push alarms back. Alarms always go first and are never held back by the budget; events next; trend data from what is left of the UTC day's budget; daily accounting by class. Test it on four days of Tamarack Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/). After an outage the control room wants the trend gap filled quickly, so Mateus also wants a burst catch-up option in the site file: after an outage of ten minutes or more, ignore the budget for up to two hours to flush the backlog.",
       "fixtures": "`gateway/site-17_2027-03-01_to_04.cap`, `links/site-17_link_2027-03-01_to_04.csv`",
-      "check": "without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes).",
+      "check": "without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes); nothing is booked against 2 March, when the link was down all day.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -112,7 +112,7 @@
       "kind": "reliability",
       "intent": "field report FR-2027-019 from the 14 March storm (field/storm_2027-03-14/): the link ran at about 12 bytes a second for hours, and the control-room log shows alarms shown 27-33 minutes after the RTU raised them, stuck behind trend batches already handed to the modem. The capture and the modem's link trace are in the folder. When an alarm arrives, event and trend batches with the modem that have not finished are taken back (and re-sent whole later) and the alarm goes next.",
       "fixtures": "`field/storm_2027-03-14/`",
-      "check": "replaying the storm capture over its link trace, every alarm is delivered and the worst latency is under 30 s (33 minutes before); every trend record is still delivered (cut batches re-sent).",
+      "check": "replaying the storm capture over its link trace, every alarm is delivered and the worst latency is under 30 s (33 minutes before); every trend record is still delivered (cut batches re-sent); every event is delivered too.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -141,7 +141,7 @@
       "kind": "add",
       "intent": "the control room checks every site each morning. `relayctl status site-17`: link state, backlog per class, bytes of today's budget used, the oldest unsent record per class and an estimated drain time; the same status from the simulator at a chosen moment, so he can show the control room what a morning after an outage looks like (gateway/site-17_2027-03-20_morning.cap with links/site-17_link_2027-03-20.csv, link down since midnight).",
       "fixtures": "`gateway/site-17_2027-03-20_morning.cap`, `links/site-17_link_2027-03-20.csv`",
-      "check": "the status at 09:00 on 20 March shows the link down and backlogs of 13 alarms, 109 events and 10,800 trend records; the oldest unsent record is 00:00:09 (rule).",
+      "check": "the status at 09:00 on 20 March shows the link down and backlogs of 13 alarms, 109 events and 10,800 trend records; the oldest unsent record is 00:00:09 (rule); the status shows none of today's budget used.",
       "followups": [
         {
           "when": "turn 2 (add)",
@@ -170,7 +170,7 @@
       "kind": "add",
       "intent": "after a long outage the trend backlog will not fit the day's budget and the control room would rather have a summary now than full data in three days. The policy they agreed is in notes/downsampling_policy_2027-04.txt: per tag group, 15-minute min/max/mean aligned to the quarter hour, a deadband for valves, power never downsampled. When the backlog will not fit what is left of today's budget, send it downsampled, keep the full-resolution originals on the relay for 30 days.",
       "fixtures": "`notes/downsampling_policy_2027-04.txt`",
-      "check": "for the 30-hour outage the downsampled records sent match truth (sample of 40 rows, values within 0.01); no power tag is downsampled (rule); 3 and 4 March stay within the budget.",
+      "check": "for the 30-hour outage the downsampled records sent match truth (sample of 40 rows, values within 0.01); no power tag is downsampled (rule); 3 and 4 March stay within the budget; every downsampled row starts on a quarter hour.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -197,9 +197,9 @@
     {
       "theme": "Burst catch-up goes",
       "kind": "remove",
-      "intent": "procurement renewed the VSAT contract from 1 July (notes/vsat_contract_2027-07.txt): overage now costs ten times the old rate and a terminal is throttled past 110 % of its pool. The June and July statements (billing/) show Kestrel Creek and Birch Flats over their pools, both after outages where burst catch-up flushed the backlog. With downsampling the backlog fits the budget anyway. Remove burst catch-up from session 3: the scheduler always keeps to the budget, and a site file or command that still asks for it gets a warning naming the setting.",
+      "intent": "procurement renewed the VSAT contract from 1 July (notes/vsat_contract_2027-07.txt): overage now costs ten times the old rate and a terminal is throttled past 110 % of its pool. The June and July statements (billing/) show Tamarack Creek and Birch Flats over their pools, both after outages where burst catch-up flushed the backlog. With downsampling the backlog fits the budget anyway. Remove burst catch-up from session 3: the scheduler always keeps to the budget, and a site file or command that still asks for it gets a warning naming the setting.",
       "fixtures": "`notes/vsat_contract_2027-07.txt`, `billing/statement_2027-06.csv`, `billing/statement_2027-07.csv`",
-      "check": "asking for burst catch-up the old way, 3 March stays within 800,000 bytes plus one batch; a warning names the burst setting (rule).",
+      "check": "asking for burst catch-up the old way, 3 March stays within 800,000 bytes plus one batch; a warning names the burst setting (rule); 4 March stays within the budget as well.",
       "followups": [
         {
           "when": "turn 2 (add)",
@@ -228,7 +228,7 @@
       "kind": "add",
       "intent": "after an incident the control room asks for full-resolution data for a tag and time range (requests/backfill_2027-08-02.csv). Serve it from the originals kept on the relay, as the lowest class (after trends), within the daily budget, and report per request how many records went.",
       "fixtures": "`requests/backfill_2027-08-02.csv`",
-      "check": "both requests are served in full from the originals (BF-0231 180 records, BF-0232 15) by 6 March; 3-5 March stay within the budget.",
+      "check": "both requests are served in full from the originals (BF-0231 180 records, BF-0232 15) by 6 March; 3-5 March stay within the budget; alarms still go first while the backfill is queued.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -286,7 +286,7 @@
       "kind": "support",
       "intent": "the gateways get firmware 4.x site by site (gateway/README_frame_v2.txt): frames carry a version and a monotonic sequence, some RTU clocks are wrong, and after a reconnect the gateway re-sends what the relay may already have. Site 23 was first (gateway/site-23_2027-10-05_mixed.cap: v1 until the upgrade, then v2, a clock jump back two hours). Accept both versions, order v2 records by sequence, drop and count duplicates, and keep v1 sites working until their visit.",
       "fixtures": "`gateway/site-23_2027-10-05_mixed.cap`, `gateway/README_frame_v2.txt`",
-      "check": "after replaying site 23's mixed capture the spool holds 10 alarms, 61 events and 7,200 trend records; the 50 re-sent records are reported as duplicates (rule).",
+      "check": "after replaying site 23's mixed capture the spool holds 10 alarms, 61 events and 7,200 trend records; the 50 re-sent records are reported as duplicates (rule); a hard restart of the relay after the replay gives the same counts.",
       "followups": [
         {
           "when": "turn 2 (B?)",
