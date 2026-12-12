@@ -1,0 +1,76 @@
+# nettingrun s3 -- The intercompany register (add). Hand-written 2026-12-12. Truth: truth/nettingrun.json.
+session: 3
+rules:
+  R_ar_ap: 'Turn 3: invoices whose debtor''s AP amount differs or is missing are listed.'
+specs:
+- id: s3.direct_paid_out
+  severity: unmissable
+  action:
+    name: register_view
+    args:
+      register: '{in:reg}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: contains
+    truth: truth/nettingrun.json
+    key: s3.direct_paid
+  how_they_know: invoices already paid directly between subsidiaries (IC INV in the statements) are not named as left out
+- id: s3.top_cell
+  action:
+    name: register_view
+    args:
+      register: '{in:reg}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: numeric
+    value: '457810.15'
+    tol: 0.02
+  how_they_know: IT02's EUR debt to FR01 (457 810.15) is not in the matrix
+- id: s3.usd_total
+  action:
+    name: register_view
+    args:
+      register: '{in:reg}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s3.totals_by_currency.USD
+    tol: 0.02
+  how_they_know: the USD total in the cycle is wrong (a directly paid US invoice still counted?)
+- id: s3.ar_ap
+  rule_id: R_ar_ap
+  action:
+    name: register_view
+    args:
+      register: '{in:reg}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: contains
+    truth: truth/nettingrun.json
+    key: s3.unconfirmed
+  how_they_know: invoices the debtor booked at a different amount or not at all are not listed
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

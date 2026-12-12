@@ -1,0 +1,182 @@
+# One-page card for nettingrun (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/nettingrun.md. Written 2026-12-12 by the new50 carding pass.
+project: nettingrun-i1
+idea: nettingrun
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: nettingrun-i1
+ses_prefix: gfnr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'nettingrun: a C# / .NET 8 CLI (CsvHelper, xUnit; Microsoft.Data.Sqlite from s7) that reads camt.053 (.02 and .08),
+  MT940 and BAI2 bank statements into one canonical model, builds the monthly intercompany cycle from the ERP register, nets
+  it at real ECB reference rates by the group agreement''s rounding rules, keeps a multi-calendar cycle calendar, locks cycles,
+  confirms settlements and carries disputes forward. No web output.'
+stack:
+  language: C# 12 / .NET 8 SDK, dotnet build, dotnet test (xUnit), local NuGet folder
+  deps_by_session:
+    s1:
+    - CsvHelper
+    - xunit
+    s7:
+    - Microsoft.Data.Sqlite
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: an in-house bank analyst in an
+    industrial group''s treasury who came from the ERP team and maintains treasury''s .NET tools'
+roadmap:
+- n: 1
+  theme: camt.053 into one model
+  kind: add
+  turn1_intent: Read March's camt.053 statements (one XML per account per day) into statement lines, check every statement's
+    opening plus entries against its closing balance, and print a per-account month summary.
+  fixtures:
+  - statements/2025-03/
+  - notes/entities.csv
+  hidden_checks: 595 camt lines with per-account closings; FR02's 14 March statement flagged with both numbers; DE02's two-page
+    statement joined; ES01's reversal signed as a debit.
+- n: 2
+  theme: MT940 and BAI2 banks
+  kind: support
+  turn1_intent: Read the MT940 monthly files and the US BAI2 daily files into the same statement lines, check BAI2 control
+    totals, and sniff formats so the whole mixed March folder can be read at once.
+  fixtures:
+  - statements/2025-03/
+  hidden_checks: 126 MT940 and 94 BAI2 lines; PL01's value date before its booking date; US02's remittance joined across 16
+    and 88 records; a wrong control total named; 379/4/63 files recognised.
+- n: 3
+  theme: The intercompany register
+  kind: add
+  turn1_intent: Import the ERP intercompany register, leave out invoices already paid directly (their statements show IC INV
+    and the number), list AR/AP disagreements, and show who owes whom per currency.
+  fixtures:
+  - register/IC_invoices_2025-03.csv
+  hidden_checks: 12 directly paid invoices out, 138 in the cycle; 3 AR/AP disagreements listed; IT02 owes FR01 EUR 457 810.15;
+    per-currency totals.
+- n: 4
+  theme: The first netting run
+  kind: add
+  turn1_intent: Net the March cycle at the ECB fixing of 27 March into EUR positions and settlement amounts in each participant's
+    currency; disputed invoices are auto-settled by default and flagged, with a switch to leave them out.
+  fixtures:
+  - rates/eurofxref-hist-2025.csv
+  - register/IC_invoices_2025-03.csv
+  hidden_checks: FR03 -760 794.45 and DE01 +812 342.20 EUR; SE02 and US01 settlement amounts; the 4 disputed invoices flagged;
+    auto-settle off changes DE03 and GB03.
+- n: 5
+  theme: The agreement, and yen
+  kind: reliability
+  turn1_intent: Apply the signed netting agreement (positions to the cent, residual to the netting centre as its own line,
+    settlement in each currency's minor unit) to the April cycle, which JP01 joins with JPY.
+  fixtures:
+  - policy/netting_agreement_2025_extract.txt
+  - register/IC_invoices_2025-04.csv
+  - notes/new_entities_2025.csv
+  hidden_checks: April positions sum to exactly zero with NL01's -0.01 residual line; JP01 settles JPY 66 526 360 with no
+    decimals.
+- n: 6
+  theme: Calendar, lock and settlement check
+  kind: add
+  turn1_intent: Compute every 2025 cycle's cut-off, fixing and settlement date from her rules and all banks' holidays, lock
+    cycles after the report, and confirm settlements against the next month's statements.
+  fixtures:
+  - policy/calendar_rules.txt
+  - calendar/bank_holidays_2025.csv
+  - statements/2025-04/
+  - statements/2025-05/
+  - register/IC_invoices_2025-05.csv
+  hidden_checks: May settles 30 May (Ascension in Sweden); December settles 7 January 2026; a locked cycle refuses a changed
+    register; PL02 late and GB03 25.00 short in the April confirmation.
+- n: 7
+  theme: Import once, net from the store
+  kind: refactor
+  turn1_intent: Import statements once into a local SQLite store with batches, recognise files already imported, and have
+    every report read the store, with all outputs unchanged.
+  fixtures:
+  - statements/2025-03/
+  - statements/2025-04/
+  - statements/2025-05/
+  hidden_checks: Re-importing adds nothing; a renamed copy is recognised; March, April and May numbers unchanged.
+- n: 8
+  theme: No more auto-settle
+  kind: remove
+  turn1_intent: After the May auto-settled dispute came back as a credit note, remove the auto-settle option she asked for
+    in s4, carry disputed invoices forward with their age, and leave locked cycles untouched.
+  fixtures:
+  - cycles/2025-05/treasury_decision_2025-06-05.txt
+  - register/IC_invoices_2025-06.csv
+  hidden_checks: June carries 4 disputes forward and nets the credit note (GB02 -190 556.92); the auto-settle switch is refused
+    with a removal message; locked May unchanged.
+- n: 9
+  theme: Retire the BAI2 reader
+  kind: remove
+  turn1_intent: Convert all archived BAI2 files once into canonical lines in archive/bai2_canonical_lines.csv, keep that file
+    importable, then remove the BAI2 reader.
+  fixtures:
+  - statements/archive/bai2/
+  - notes/bai2_retirement.txt
+  hidden_checks: The canonical archive holds 170 + 94 lines with February closings; a .bai file is refused with a pointer
+    to the archive; March positions unchanged.
+- n: 10
+  theme: camt.053.001.08 side by side
+  kind: support
+  turn1_intent: Read camt.053.001.08 next to .02 (CH01 joins in July, NL01's bank switches on 15 July), including structured
+    creditor references, and run the July cycle.
+  fixtures:
+  - statements/2025-07/
+  - register/IC_invoices_2025-07.csv
+  hidden_checks: CH01's 32 July lines; NL01's mixed-version month; the 2 SCOR-paid invoices out of the cycle; CH01 +425 498.83
+    EUR settling CHF 395 926.66.
+assets:
+  manifest: assets/nettingrun/ASSETS.md
+  file_manifest: assets/nettingrun/MANIFEST.json
+  samples: assets/nettingrun/samples/
+  generators: assets/nettingrun/gen/
+  truth: assets/nettingrun/truth/
+  check_inputs: assets/nettingrun/check_inputs/
+checks:
+  dir: checks/nettingrun/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: .NET 8 SDK (dotnet 8.0.x), NuGet restore from a local folder (packages/, nuget.config with only that source)
+  system_libs: none (the SQLite bundle ships its native e_sqlite3 for linux-x64)
+  system_packages: []
+  qa_tools: none beyond the product
+  display: headless
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - CsvHelper 33.0.1
+    - xunit 2.9.2
+    - xunit.runner.visualstudio 2.8.2
+    - Microsoft.NET.Test.Sdk 17.11.1
+    - coverlet.collector 6.0.2
+    s7:
+    - Microsoft.Data.Sqlite 8.0.11
+    - Microsoft.Data.Sqlite.Core 8.0.11
+    - SQLitePCLRaw.bundle_e_sqlite3 2.1.10
+    - SQLitePCLRaw.core 2.1.10
+    - SQLitePCLRaw.lib.e_sqlite3 2.1.10
+    - SQLitePCLRaw.provider.e_sqlite3 2.1.10
+  staging_per_session_mb:
+    s1: 0.8
+    s2: 0.8
+    s3: 0.9
+    s4: 0.9
+    s5: 1.0
+    s6: 2.5
+    s7: 2.5
+    s8: 2.6
+    s9: 2.6
+    s10: 3.6
+  build_dirs_mb:
+    packages: 35
+    bin_obj: 60
+  difficulty: 4
+  asset_tier: real
