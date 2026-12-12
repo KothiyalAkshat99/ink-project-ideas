@@ -1,0 +1,78 @@
+# relayd s2 -- Per-site config (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 2
+rules:
+  R_bad_conf: 'Turn 2-4: a site file with an invalid value is refused naming the file, line and key; the running config stays as it was.'
+specs:
+- id: s2.effective_site17
+  severity: unmissable
+  action:
+    name: config_show
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+  expected:
+  - compare: regex
+    value: (?mi)daily_budget_bytes\W+800000\b
+  - compare: regex
+    value: (?mi)contracted_hours\W+00:00\s*-\s*24:00
+  - compare: regex
+    value: (?mi)batch_records\W+200\b
+  - compare: regex
+    value: (?mi)compressor\W+101\s*-\s*116
+  how_they_know: Kestrel Creek's effective budget is the default or the inherited settings are missing
+- id: s2.effective_site09
+  action:
+    name: config_show
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:s9}'
+  inputs:
+    defaults: samples/sites/defaults.conf
+    s9: samples/sites/site-09.conf
+  expected:
+  - compare: regex
+    value: (?mi)daily_budget_bytes\W+1500000\b
+  - compare: regex
+    value: (?mi)contracted_hours\W+06:00\s*-\s*22:00
+  how_they_know: Birch Flats shows Kestrel Creek's or the default contracted hours
+- id: s2.hot_reload
+  action:
+    name: config_show
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      reload_with: '{in:new}'
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    new: check_inputs/site-17_reload.conf
+  expected:
+    compare: regex
+    value: (?mi)daily_budget_bytes\W+650000\b
+  how_they_know: after editing the budget and reloading, the daemon still uses the old one
+- id: s2.bad_conf_refused
+  rule_id: R_bad_conf
+  action:
+    name: config_show
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      reload_with: '{in:bad}'
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    bad: check_inputs/site-17_broken.conf
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)daily_budget_bytes
+  - compare: regex
+    value: (?mi)daily_budget_bytes\W+800000\b
+  how_they_know: a typo in the budget line silently zeroes the budget
+  hunt_only: true
