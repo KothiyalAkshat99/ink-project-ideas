@@ -17,7 +17,8 @@ specs:
   action: {name: editor_splice, args: {folders: ['{in:osp}', '{in:r1}'], closure: CL-0106, tray: 1, slot: 4, a: DST-0106-1 BL BR, b: DST-0106-2 BL OR, note: express found on site}}
   inputs: {osp: samples/osp, r1: samples/osp/route01}
   expected:
-  - {compare: regex, value: '(?s)== show ==.*DST-0106-2.*DST-0106-2'}
+  - {compare: regex, value: '== show ==[\s\S]*(DST-0106-1[^\n]*DST-0106-2|DST-0106-2[^\n]*DST-0106-1)[\s\S]*(DST-0106-1[^\n]*DST-0106-2|DST-0106-2[^\n]*DST-0106-1)'}
+  notes: two DST-0106-1/DST-0106-2 splice lines after the add (slot 3 existed, slot 4 is new); a cable header naming both is not enough
   how_they_know: the splice she put in tray 1 slot 4 with the editor is not in the closure listing afterwards
 - id: s3.editor_refuses_used_end
   rule_id: R_refuse_used_end
@@ -27,17 +28,37 @@ specs:
   - {compare: regex, value: '(?i)(already|in use|used|spliced)'}
   how_they_know: DST-0106-1 blue/blue already feeds SP-0106-1; the editor let her splice it a second time
 - id: s3.checkout_blocks_office
-  action: {name: checkout_edit, args: {folders: ['{in:osp}', '{in:r1}'], closure: CL-0106, crew: B, edits: '{in:e}'}}
+  action:
+    name: checkout_edit
+    args:
+      folders: ['{in:osp}', '{in:r1}']
+      closure: CL-0106
+      crew: B
+      edits: '{in:e}'
   inputs: {osp: samples/osp, r1: samples/osp/route01, e: check_inputs/s3_crew_b_edit.csv}
-  expected: {compare: regex, of: all, value: '(?is)== office edit ==.*(checked out|locked|crew\s*B)'}
+  expected:
+  - any_of:
+    - {compare: regex, of: all, value: '(?i)== office edit ==(?:(?!== show ==)[\s\S])*(checked out|locked|crew\s*B)'}
+    - {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|needed|used)|checkouts? (are|is|has been) gone)\b'}
   how_they_know: CL-0106 is out with crew B but the office could still change it
+  notes: 'checkout removed in s7: either the old answer or the removal message.'
 - id: s3.checkin_fills_gap
   rule_id: R_checkin
-  action: {name: checkout_roundtrip, args: {folders: ['{in:osp}', '{in:r1}'], closure: CL-0106, crew: B, edits: '{in:e}', accounts: ['40145']}}
+  action:
+    name: checkout_roundtrip
+    args:
+      folders: ['{in:osp}', '{in:r1}']
+      closure: CL-0106
+      crew: B
+      edits: '{in:e}'
+      accounts: ['40145']
   inputs: {osp: samples/osp, r1: samples/osp/route01, e: check_inputs/s3_crew_b_edit.csv}
-  expected: {compare: contains, value: OLT1 1/1/3}
+  expected:
+  - any_of:
+    - {compare: contains, value: OLT1 1/1/3}
+    - {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|needed|used)|checkouts? (are|is|has been) gone)\b'}
   how_they_know: crew B found the missing express in CL-0106; after check-in customer 40145 should trace to OLT1 1/1/3
-  notes: truth/s3.json gap_after_edit
+  notes: 'truth/s3.json gap_after_edit checkout removed in s7: either the old answer or the removal message.'
 - id: s3.tests_pass
   severity: minor
   action: {name: run_tests, args: {}}

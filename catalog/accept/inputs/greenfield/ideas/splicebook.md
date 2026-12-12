@@ -429,7 +429,8 @@ back.
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- `checkout` says it is gone and points to copies/changesets; the office can edit CL-0106 directly.
+- `checkout` says it is gone and points to copies/changesets (seen through the s3 checkout specs, which accept that
+  message; s7 never calls the removed command); the office splices the CL-0106 express directly (tray 1 slot 4).
 - The office cut of the duplicate CL-0103 row (tray 2 slot 3) works without any checkout: DST-0102-1 fibre 14 goes
   only to DST-0103-1 fibre 14.
 - With copies out to A and B and A's changeset merged, the report shows B out and A back.
