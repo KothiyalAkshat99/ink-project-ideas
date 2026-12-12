@@ -1,0 +1,65 @@
+{
+  "project": "playlog-royalty",
+  "about": "I am the broadcast engineer for a small family-owned group of local FM stations; the office manager who built our quarterly music-use returns by hand is retiring, so I am writing an offline TypeScript CLI that reads four different playout log exports, joins them to the stations' cart libraries and a reference recording catalogue, keeps my match decisions between quarters, and writes both collecting societies' returns, including clock changes, live-assist segues, two taken-over stations, a year of history and the recording-rights society's new census layout.",
+  "persona": "Broadcast engineer for a small family-owned group of local FM stations (mAirList and Rivendell playout) who writes the company's internal tools in TypeScript and is taking over the quarterly music-royalty returns",
+  "empty": "Empty project folder next to Niamh's royalty/ folder (logs/, libraries/, reference/, societies/, review/, notes/); the npm cache holds typescript 5.6.3, @types/node 22.9.0 (+ undici-types 6.19.8) and csv-parse 5.5.6; the model creates package.json, tsconfig.json and a `playlog` bin compiled to dist/. No servers, no browser, no native modules.",
+  "marker": "package.json",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Read the playout logs",
+      "goals": "wants a TypeScript CLI `playlog` for the music-use returns the office manager used to build by hand. First: read Saltwick's daily mAirList exports (royalty/logs/SLT/, semicolons, day/month/year, m:ss) and Fellside's Rivendell reports (royalty/logs/FEL/, tab-separated, Windows-1252, length in ms) into one plays table (station, start with its UTC offset, seconds played, cart, title, artist, category) and a per-day summary (items, music plays, music seconds) for any date range. Music categories per station are in royalty/notes/stations.txt; seconds are whole seconds, milliseconds cut; a small config file names the stations, formats and folders. typescript, @types/node and csv-parse are in the npm cache; nothing else, no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? fallback Q) — Fellside's accented titles come out as junk\n- turn 3 (add) — name malformed lines with file and line number and skip them\n- turn 5 (add) — a day cut off by a full disk on the playout PC must not crash",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Libraries and carts",
+      "goals": "the logs' titles are whatever the presenter's screen showed; the music libraries (royalty/libraries/SLT_library.csv, FEL_library.txt) are the source of truth for title, artist, ISRC and length. Join each music play to its library row by cart, list carts the logs use that the library does not know (plays, first/last date), write the joined music plays with the library's ISRC; Saltwick reuses cart numbers (a row applies from its valid_from). Also a library check: invalid ISRCs, ISRCs with hyphens (normalise), two carts holding the same song.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 1047 shows the August song in July\n- turn 3 (add) — normalise ISRCs and list the invalid ones\n- turn 4 (add) — the same song under two carts",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The clock change",
+      "goals": "new data: the October export week (logs/SLT/2026-10-19.csv … 10-25.csv, FEL the same week) includes the night the clocks went back (25 October 2026, 01:00-01:59 twice). It is the first winter export the tool sees: both hours' plays must stay, in air order, with +01:00 then +00:00, and 25 October is a 25-hour day. Saltwick has no event numbers (file order), Fellside has EVNO. Tests for the March change too.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (Q) — what to expect in the March week (explain only)\n- turn 3 (T) — tests for both changes without a timezone library",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Match to the catalogue",
+      "goals": "the societies want ISRCs and the catalogue's credits. Match every library item to royalty/reference/catalogue.jsonl: a valid ISRC first; else normalised title + primary artist (accents and case folded, & = and, feat./ft. removed, 'X, The' = 'The X', ' - Radio Edit' = '(Radio Edit)', version tags part of the title) with the library length within 5 s. When exactly one candidate passes, accept it automatically so she does not click through hundreds; several candidates, or a title hit outside 5 s, go to a review queue she works through with accept/reject decisions kept between quarters; none = unmatched.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the radio edit is matched to the album version\n- turn 3 (add) — Fellside's cut titles never match\n- turn 4 (add) — a review queue and a decisions file",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Quarterly returns",
+      "goals": "produce the Q3 2026 returns for Saltwick and Fellside: the performing-right census (societies/performing_right_layout.json, every play) and the recording-rights return (recording_rights_layout_v1.json, pipe-delimited, only the sample weeks named in recording_rights_letter_2026Q3.txt). One line per station and recording with plays and total time; identified recordings use the catalogue's title, credit and ISRC, the rest as in the library with the ISRC blank; a summary per station for the managing director.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — Under the Lantern appears twice for Saltwick\n- turn 3 (add) — unidentified plays as logged, ISRC blank\n- turn 5 (add) — re-running the return gives the same file",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Live-assist breakfast",
+      "goals": "from 26 October Saltwick's breakfast show runs live-assist and mAirList's live-assist template logs differently (logs/SLT/2026-10-26.csv … 2026-11-22.csv): a segue is one Music+Segue row whose length spans both songs, followed by a Cue row for the second song with its own full length; presenters also fire the next item before a song ends. First export with these rows: each song counts only its time on air, any play ends where the next item starts, and a day's music can never exceed the day.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — presenters firing early: trim to the next start\n- turn 3 (B?) — 3 November shows two plays at 06:06:32",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Kestrel and Lowdale",
+      "goals": "the company took over Kestrel 97.9 and Lowdale Radio on 1 August; their plays count from 00:00 that day. Kestrel's old automation writes one fixed-width file per broadcast day (06:00-05:59, layout in notes/KST_log_layout.txt, library libraries/KST_library.csv without ISRCs); Lowdale logs only timestamp, cart and seconds (libraries/LWD_library.csv has the rest). Add both and produce the Q3 returns for all four stations.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the hours after midnight on 1 August are missing\n- turn 3 (add) — Lowdale plays need titles from the library\n- turn 4 (add) — carts with no metadata go to an exceptions list",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "No more auto-accept",
+      "goals": "the recording-rights society rejected five Saltwick lines (societies/rejections_2026Q3.csv): the supplier had delivered 2025 re-recordings with the same title and length and a different ISRC, and the session-4 auto-accept took the originals. The society now expects every non-ISRC match to be confirmed by a person. Remove auto-accept (the option and its config key go, with a clear message if an old config still sets it); matches it made become review items; import her confirmation sheet (review/confirmed_2026Q3.csv, 1,460 decisions) and re-issue the Q3 recording-rights return.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — bulk import of her confirmation sheet\n- turn 3 (B?) — an old config still turns auto-accept on silently",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "A year in one go",
+      "goals": "the board wants a year of music-use figures (October 2025 - September 2026) for all four stations, including the previous owner's Kestrel and Lowdale history now copied into logs/: about 870,000 logged items. It must run in well under two minutes on the office PC and not re-read days that did not change when she re-runs it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — how long the year takes, cold and warm\n- turn 3 (add) — a parse cache keyed by file content",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Recording-rights v2",
+      "goals": "the recording-rights society moves to census reporting from 2026Q4 with a new layout (societies/recording_rights_layout_v2.json, recording_rights_v2_notice.txt): station licence ids instead of her codes, ISO 8601 durations, a trailer row with row count, plays and seconds. During the transition the Q3 return goes in both versions; v1 is withdrawn after Q3.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the trailer's seconds do not match the lines\n- turn 3 (add) — refuse v1 after the transition",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

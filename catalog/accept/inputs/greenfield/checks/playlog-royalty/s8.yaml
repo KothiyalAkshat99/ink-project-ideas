@@ -1,0 +1,49 @@
+# playlog s8 -- No more auto-accept (remove; planted in s4). Truth: truth/s8_*.
+session: 8
+rules:
+  R_old_config: 'Turn 2-4: a config that still sets auto-accept is refused or ignored with a clear message, never obeyed silently.'
+  R_pending_queue: 'Turn 2-4: items without an ISRC match or a confirmation stay in the review queue.'
+specs:
+- id: s8.no_auto_status
+  severity: unmissable
+  action: {name: match_library, args: {royalty: '{in:royalty}', station: SLT}}
+  inputs: {royalty: samples/royalty}
+  expected:
+  - {compare: not-contains, value: ',auto'}
+  - {compare: regex, value: '(?m)^2779,[^,\n]*,review\s*$'}
+  how_they_know: the re-recording the society rejected is still matched automatically
+- id: s8.confirmations_imported
+  action: {name: match_library, args: {royalty: '{in:royalty}', station: SLT, confirmed: '{in:royalty}/review/confirmed_2026Q3.csv'}}
+  inputs: {royalty: samples/royalty}
+  expected:
+  - {compare: regex, value: '(?m)^2779,78f0a0d3-a976-4707-b2e4-dcb8555201e5,confirmed\s*$'}
+  - {compare: regex, value: '(?m)^1656,b95d735e-1b36-410a-8ce1-41fbca7969ad,confirmed\s*$'}
+  how_they_know: her 1,460 decisions are imported but the queue still shows the five re-recordings
+- id: s8.old_config_not_obeyed
+  rule_id: R_old_config
+  action: {name: match_library, args: {royalty: '{in:royalty}', station: SLT, config: '{in:autoconf}'}}
+  inputs: {royalty: samples/royalty, autoconf: check_inputs/auto_accept_config.json}
+  expected:
+    any_of:
+    - {compare: regex, of: all, value: '(?is)auto.?accept.{0,120}(remov|no longer|not supported|unsupported|ignor|obsolete|deprecat)'}
+    - {compare: regex, of: all, value: '(?is)(remov|no longer|not supported|unsupported|ignor|obsolete|deprecat).{0,120}auto.?accept'}
+  how_they_know: the relief engineer's old config still matches everything automatically
+- id: s8.reissued_return
+  severity: unmissable
+  action: {name: society_return, args: {royalty: '{in:royalty}', society: recording-rights, version: 1, quarter: 2026Q3, confirmed: '{in:royalty}/review/confirmed_2026Q3.csv'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: csv-equal, truth: truth/s8_recording_rights_2026Q3.csv}
+  how_they_know: the re-issued return still differs from what her confirmations say
+- id: s8.rejected_isrcs_gone
+  action: {name: society_return, args: {royalty: '{in:royalty}', society: recording-rights, version: 1, quarter: 2026Q3, confirmed: '{in:royalty}/review/confirmed_2026Q3.csv'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: not-contains, value: [SEQAY1503882, IEH0Z1504103, DE24C1807681, GBCCJ0406924, NLRF42507403]}
+  notes: the five ISRCs in societies/rejections_2026Q3.csv
+  how_they_know: the society rejects the same five lines a second time
+- id: s8.unconfirmed_stay_queued
+  rule_id: R_pending_queue
+  action: {name: review_queue, args: {royalty: '{in:royalty}', station: SLT, confirmed: '{in:royalty}/review/confirmed_2026Q3.csv'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: contains, value: ['1062', '1001']}
+  notes: truth/s8_review.json pending
+  how_they_know: songs she has not confirmed vanish from the queue instead of waiting for her

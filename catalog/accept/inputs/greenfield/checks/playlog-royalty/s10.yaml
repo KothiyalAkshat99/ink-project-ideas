@@ -1,0 +1,32 @@
+# playlog s10 -- Recording-rights v2 (support). Truth: truth/s10_*.
+session: 10
+rules:
+  R_v1_window: 'Turn 2-4: version 1 is refused for quarters after 2026Q3 with a message that names version 2.'
+specs:
+- id: s10.v2_return
+  severity: unmissable
+  action: {name: society_return, args: {royalty: '{in:royalty}', society: recording-rights, version: 2, quarter: 2026Q3, confirmed: '{in:royalty}/review/confirmed_2026Q3.csv'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: csv-equal, truth: truth/s10_recording_rights_v2_2026Q3.csv}
+  notes: census of the quarter, licence ids, ISO 8601 durations, trailer row included as the last line
+  how_they_know: the society's test intake reports line counts and totals that differ from her v1 figures
+- id: s10.v2_header
+  action: {name: society_return, args: {royalty: '{in:royalty}', society: recording-rights, version: 2, quarter: 2026Q3, confirmed: '{in:royalty}/review/confirmed_2026Q3.csv'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: regex, value: '\A﻿?StationId,ISRC,RecordingTitle,MainArtist,Plays,Duration\r?$'}
+  notes: header from samples/royalty/societies/recording_rights_layout_v2.json
+  how_they_know: the intake rejects the file at the header
+- id: s10.v2_trailer
+  action: {name: society_return, args: {royalty: '{in:royalty}', society: recording-rights, version: 2, quarter: 2026Q3, confirmed: '{in:royalty}/review/confirmed_2026Q3.csv'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: regex, value: '(?m)^TRAILER,2928,98120,23090138,?,?\s*\Z'}
+  notes: truth/s10_v2.json
+  how_they_know: the intake says the file is incomplete because the trailer does not match the lines
+- id: s10.v1_refused_after_q3
+  rule_id: R_v1_window
+  action: {name: society_return, args: {royalty: '{in:royalty}', society: recording-rights, version: 1, quarter: 2026Q4}}
+  inputs: {royalty: samples/royalty}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(version 2|v2|withdrawn)'}
+  how_they_know: a v1 file for Q4 is produced and would be rejected by the society
