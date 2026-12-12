@@ -1,0 +1,76 @@
+# ratebook s10 -- Three states and the filing export (support). Hand-written 2026-12-12. Truth: truth/ratebook.json.
+session: 10
+rules:
+  R_export: 'Turn 3: the filing export lists every changed table row and nothing else.'
+specs:
+- id: s10.state_territories
+  severity: unmissable
+  action:
+    name: rate_policies
+    args:
+      tables:
+      - '{in:t25}'
+      - '{in:t07}'
+      - '{in:p26}'
+      - '{in:ms}'
+      book: '{in:book}'
+      policies:
+      - BOPIN0500001
+      - BOPIN0500003
+      - BOPWI0500002
+      as_of: '2026-01-01'
+  inputs: &id001
+    t25: samples/tables/2025-01-01
+    t07: samples/tables/2025-07-01
+    p26: samples/proposals/2026-01-01
+    ms: samples/tables_multistate/2026-01-01
+    book: samples/book/inforce_multistate_2025-12-31.csv
+  expected:
+  - compare: regex
+    value: BOPIN0500001[^\n]*\b4,?560\b
+  - compare: regex
+    value: BOPIN0500003[^\n]*\b4,?378\b
+  - compare: regex
+    value: BOPWI0500002[^\n]*\b1,?975\b
+  how_they_know: Indiana and Wisconsin policies are still rated with the Illinois territory factors
+- id: s10.export_rows
+  action:
+    name: filing_export
+    args:
+      before:
+      - '{in:t25}'
+      - '{in:t07}'
+      after:
+      - '{in:t25}'
+      - '{in:t07}'
+      - '{in:p26}'
+      - '{in:ms}'
+      as_of: '2026-01-01'
+  rule_id: R_export
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - OF-110
+    - OF-120
+    - CN-401
+    - CN-415
+    - CN-430
+    - WH-501
+    - WH-520
+  - compare: contains
+    value:
+    - IN-01
+    - WI-07
+    - '10000'
+  - compare: not-contains
+    value: RT-201
+  how_they_know: the export misses changed class rates, the new deductible or the new territories, or lists unchanged rows
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the test suite fails
