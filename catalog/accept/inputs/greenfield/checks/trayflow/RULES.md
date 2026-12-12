@@ -10,10 +10,10 @@ Hand-written 2026-12-12 from the `rules:` maps of s<N>.yaml (same format as `gf.
 | R_bad_rows | s1 | Turn 4-6 (hunt): rows with an impossible start time or a date other than the planning day are reported, not planned. | s1.bad_rows_reported |
 | R_pack_split | s2 | Turn 2-3: pack minutes in the workload are split by competency (general, orthopaedic, ophthalmic). | s2.pack_minutes_by_competency |
 | R_min_loads | s2 | Turn 3-4: the workload gives the minimum number of washer loads and steriliser loads (total units / capacity, rounded up). | s2.minimum_loads |
-| R_ties | s3 | Turn 2-3: queue ties go to the set waiting longest, then barcode order; among free packers the lowest staff code. | s3.plan_ready_times |
+| R_ties | s3 | Turn 2-3: queue ties go to the set waiting longest, then barcode order; among free packers the lowest staff code. | s3.coverage, s3.plan_ready_times |
 | R_worklists | s3 | Turn 4: a work list per packer per shift (sets in start order) for the shift leads. | s3.packer_worklists, s3.hips_packed_at_night |
 | R_report_cases | s3 | Turn 4-6: the plan report names every missed, late and short case with its tray. | s3.report_names_cases |
-| R_p7_only | s4 | Turn 2-3: trays of 10 kg and over go only on a steriliser with the extended-dry program (ST3), and such a load runs the extended cycle. | s4.heavy_loads_on_st3, s4.hip_p7_and_cooling |
+| R_p7_only | s4 | Turn 1-2: trays of 10 kg and over go only on a steriliser with the extended-dry program (ST3), and such a load runs the extended cycle. | s4.heavy_loads_on_st3, s4.hip_p7_and_cooling |
 | R_show | s5 | Turn 2: `show SET` answers from the saved plan (ready time of the set). | s5.show_late_return |
 | R_unknown_barcode | s5 | Turn 4-5 (hunt): a status row with a barcode the unit does not own is reported with that barcode. | s5.unknown_barcode |
 | R_scenario_coverage | s6 | Turn 3: coverage per case for one scenario. | s6.st3_coverage |

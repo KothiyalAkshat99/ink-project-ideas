@@ -65,12 +65,12 @@ bench capacity export), `returns/` (the tracking system's expected returns), `st
 | `sterile/lists/2026-03-11_northgate.csv` | 8 theatres AM/PM, 51 rows (50 cases + the unknown one); one row with procedure `FESS-REV` (new code, not in the mapping) at line 30 | s1 |
 | `sterile/lists/2026-03-11_calder.csv` | `;`-separated, CRLF, `dd/mm/yyyy`, `0830` times, codes with trailing spaces, one CANCELLED row | s1 |
 | `sterile/unit/machines.csv`, `stages.csv` | WD1–WD4 (8 units, 55 min), ST1–ST3 (10 STU, 70 min; ST3 has the 85-min P7 extended-dry program); sort 15 min, cooling 30 min | s2 |
-| `sterile/returns/2026-03-10_expected_returns.csv`, `store/2026-03-10_1200_shelf.csv`, `store/out_for_repair.txt` | 135 sets coming back on the 10th (12:50 … 20:10), the clean shelf at 12:00, two sets at the repairer | s2 |
+| `sterile/returns/2026-03-10_due_back.csv`, `store/2026-03-10_1200_shelf.csv`, `store/out_for_repair.txt` | 135 sets coming back on the 10th (12:50 … 20:10), the clean shelf at 12:00, two sets at the repairer | s2 |
 | `sterile/unit/roster_2026-03-10.csv` | 17 shifts with staff codes, names (fictional) and competencies; the late shift has no orthopaedic packer, a twilight 18:00–22:00 one does, the night has one | s3 |
 | `sterile/catalogue/tray_weights_2026-03.csv`, `sterile/reports/calder_theatre_report_2026-03-12.txt` | weights of every tray (5 types ≥ 10 kg); Calder's warm-tray / wet-pack report with the Authorising Engineer's cooling bands and the ST3-only rule | s4 |
 | `sterile/status/2026-03-10_2300_status.csv` | the tracking system at 23:00: sets in store, sorting, queues, in washers / sterilisers / on benches, one set quarantined, two still at Calder | s5 |
 | `sterile/whatif/st3_revalidation.yaml`, `calder_van_late.yaml`, `extra_trauma.yaml` + `calder_extra_trauma_list.csv` | ST3 down 02:00–08:00; Calder's 06:00 van leaving at 07:25; an extra afternoon trauma list | s6 |
-| `sterile/sites_from_2026-03-16.csv`, `catalogue/trays_kestrel.csv`, `procedure_trays_kestrel.csv`, `tray_weights_kestrel.csv`, `lists/2026-03-18_*.csv`, `returns/2026-03-17_expected_returns.csv`, `store/2026-03-17_1200_shelf.csv`, `unit/roster_2026-03-17.csv` | Kestrel joins: midday and evening collections, AM and evening lists sharing 6 cataract and 3 hand sets; the 18 March day for all three sites | s7 |
+| `sterile/sites_from_2026-03-16.csv`, `catalogue/trays_kestrel.csv`, `procedure_trays_kestrel.csv`, `tray_weights_kestrel.csv`, `lists/2026-03-18_*.csv`, `returns/2026-03-17_due_back.csv`, `store/2026-03-17_1200_shelf.csv`, `unit/roster_2026-03-17.csv` | Kestrel joins: midday and evening collections, AM and evening lists sharing 6 cataract and 3 hand sets; the 18 March day for all three sites | s7 |
 | `sterile/loans/2026-03-18_loan_manifest.csv`, `goods_in_procedure.txt` | four loan trays from two suppliers for two Calder revision hips, with delivery windows; the unit's goods-in rule | s8 |
 | `sterile/tender/` (9 files) | the tender sample day for five sites: 1,150 tray uses, 955 sets through the unit, 14 washers, 12 sterilisers, 99 staff shifts | s9 |
 | `sterile/unit/bench_capacity_2026-03-17.csv`, `unit/eroster_note.txt` | the e-roster's pilot export (benches per shift and competency mix, no names) and the workforce lead's note | s10 |
@@ -98,8 +98,8 @@ van it needs), `Machine` (capacity, cycle, extended cycle, down windows), `Packe
 **The planning rules (stated over s1–s8; the reference planner `gen/sim.py` implements exactly these).**
 - A use needs its tray at the site by planned start − the site's set-up minutes. Its van is the latest scheduled
   departure whose arrival (departure + travel) is no later than that.
-- Sets claim uses: first the clean shelf (barcode order), then every set in the order it arrives at the unit (expected
-  return time, then barcode); a set claims the earliest unclaimed use of its tray type whose van has not left yet
+- Sets claim uses: first the clean shelf (barcode order), then every set in the order it arrives at the unit (due-back
+  time, then barcode); a set claims the earliest unclaimed use of its tray type whose van has not left yet
   (uses ordered by van, then case start, case ref, tray code). A loan tray claims only its booking's use. Uses never
   claimed are `shortfall`. Unclaimed sets are still reprocessed, last.
 - A set's urgency is its claimed use's van time (unclaimed: last). Every queue is served in urgency order, then
@@ -157,12 +157,12 @@ server. Times are local wall-clock (`YYYY-MM-DD HH:MM`), no time zones. Q turns 
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
 | 1 | **Tomorrow's tray demand** (add) | read both list exports, the catalogue and the mapping; uses per tray type vs sets owned | demand table; ORTH-POWER 12 vs 9, OPH-CATARACT 15 vs 10; cancelled row skipped; FESS-REV at line 30 reported; van loads per site | sites.csv, catalogue/trays.csv, catalogue/procedure_trays.csv, lists/2026-03-11_*.csv | cobra |
-| 2 | **The unit as stages and machines** (add) | stage times and machine capacities; earliest ready per returning set; workload per stage | earliest-ready table; 164 wash units, 158 STU, ortho pack 1372 min; at least 21 washer loads | unit/machines.csv, unit/stages.csv, returns/2026-03-10_expected_returns.csv, store/2026-03-10_1200_shelf.csv, store/out_for_repair.txt | — |
+| 2 | **The unit as stages and machines** (add) | stage times and machine capacities; earliest ready per returning set; workload per stage | earliest-ready table; 164 wash units, 158 STU, ortho pack 1372 min; at least 21 washer loads | unit/machines.csv, unit/stages.csv, returns/2026-03-10_due_back.csv, store/2026-03-10_1200_shelf.csv, store/out_for_repair.txt | — |
 | 3 | **Planning the night: loads and packers** (add) | claim sets for tomorrow's uses, build loads, allocate named packers by competency, coverage per case | coverage + plan = truth; 3 POWER shortfalls; CV-77379 missed, CV-77327 late; packer work lists | unit/roster_2026-03-10.csv | — |
 | 4 | **Warm trays from Calder** (fix) | the theatre report and the weighing data: cooling by mass, heavy trays on ST3 P7 | coverage + plan = truth; CV-77322's hip set now missed; heavy sets only on ST3; 60-min cooling | catalogue/tray_weights_2026-03.csv, reports/calder_theatre_report_2026-03-12.txt | — |
 | 5 | **Replanning from the 23:00 status** (add) | continue from the live status export; plan saved; `show` a set | coverage + plan from status = truth; quarantined basic set → shortfall; late returns; unknown barcode refused | status/2026-03-10_2300_status.csv | — |
 | 6 | **What-ifs for the night lead** (add) | scenario files; compare with the saved plan; never change it | comparison table; ST3 scenario coverage; van delay 13 late; saved plan untouched; ST4 refused | whatif/*.yaml, whatif/calder_extra_trauma_list.csv | yaml.v3 |
-| 7 | **Kestrel: one engine, same-day returns** (refactor) | one event core for plan, replan and what-if; sets that come back at noon go out again | D1 truths unchanged; 18 March coverage + plan; cataract sets used twice; K10268/K10270 missed | sites_from_2026-03-16.csv, catalogue/*_kestrel.csv, lists/2026-03-18_*.csv, returns/2026-03-17_expected_returns.csv, store/2026-03-17_1200_shelf.csv, unit/roster_2026-03-17.csv | — |
+| 7 | **Kestrel: one engine, same-day returns** (refactor) | one event core for plan, replan and what-if; sets that come back at noon go out again | D1 truths unchanged; 18 March coverage + plan; cataract sets used twice; K10268/K10270 missed | sites_from_2026-03-16.csv, catalogue/*_kestrel.csv, lists/2026-03-18_*.csv, returns/2026-03-17_due_back.csv, store/2026-03-17_1200_shelf.csv, unit/roster_2026-03-17.csv | — |
 | 8 | **Loan kits** (support) | supplier manifests with delivery windows; goods-in inspection; at-risk flags | loan table (ACET-1 at risk, PEN missed); coverage = truth; manifest without window refused | loans/2026-03-18_loan_manifest.csv, loans/goods_in_procedure.txt | — |
 | 9 | **Tender modelling at scale** (optimise) | five sites, 1,150 uses: plan in under 2 s, same output every run | < 10 s / < 500 MB on the check host; coverage = truth; 1047 ok; deterministic bytes | tender/* | — |
 | 10 | **Benches, not names** (remove) | drop named staff allocation and work lists; plan from the e-roster's bench capacity | capacity plan + coverage = truth; no names anywhere; work lists say removed; old rosters replay with a notice; PEN loan now ok | unit/bench_capacity_2026-03-17.csv, unit/eroster_note.txt | — |
@@ -201,9 +201,9 @@ CVO 06:00 35 …); (rule, hunt) a Calder row with start `0860` and one dated 12/
 **Turn-1 intent:** model the unit: receipt and sort 15 min, washer-disinfectors (capacity in wash units, 55 min),
 inspect and pack (minutes per tray type), steam sterilisers (capacity in STU, 70 min), cooling 30 min
 (`sterile/unit/machines.csv`, `stages.csv`). For the sets the tracking system expects back today
-(`sterile/returns/2026-03-10_expected_returns.csv`) print the earliest each could be ready if nothing ever waited, and
+(`sterile/returns/2026-03-10_due_back.csv`) print the earliest each could be ready if nothing ever waited, and
 a workload summary per stage (sets, wash units, STU, pack minutes).
-**Fixtures:** sterile/unit/machines.csv, sterile/unit/stages.csv, sterile/returns/2026-03-10_expected_returns.csv,
+**Fixtures:** sterile/unit/machines.csv, sterile/unit/stages.csv, sterile/returns/2026-03-10_due_back.csv,
 sterile/store/2026-03-10_1200_shelf.csv, sterile/store/out_for_repair.txt.
 **Hidden checks:** earliest-ready table = truth (135 sets, e.g. ENT-SINUS/04 20:45); workload 135 sets, 164 wash
 units, 158 STU; (rule) pack minutes split by competency (orthopaedic 1372, general 973, ophthalmic 198); (rule) the
@@ -224,7 +224,8 @@ the earliest unclaimed use of its type); every queue is served by urgency (the v
 sterilisers start a load as soon as one is free, with the most urgent waiting sets that fit; and **staff allocation**:
 each set is packed by a named packer from the roster (`sterile/unit/roster_2026-03-10.csv`) who is on shift, holds the
 competency (general, orthopaedic, ophthalmic) and can finish before the shift ends. Output: the plan per set (loads,
-packer, ready time), coverage per case tray (ok / late / missed / shortfall), and a work list per packer for the shift
+packer, ready time), coverage per case tray (ok if it arrives by start − set-up, late if after that but before the
+start, missed if after the start or no van is left, shortfall if no set), and a work list per packer for the shift
 leads. Planning starts at 2026-03-10 12:00.
 **Fixtures:** sterile/unit/roster_2026-03-10.csv.
 **Hidden checks:** coverage = truth (124 uses: 114 ok, 1 late, 1 missed, 8 shortfall); CV-77336 / CV-77356 /
@@ -257,7 +258,7 @@ loads = truth: every set of a ≥ 10 kg type on ST3, never ST1/ST2; ORTH-HIP-PRI
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (fix) | turn-1 ask | per-tray cooling |
-| 2 | add | heavy trays only on ST3 P7 | steriliser constraint |
+| 2 | add | show which program each steriliser load runs (P7 or standard) | P7 loads |
 | 3 | B? | a reamer tray still in an ST1 load | constraint applied in load building |
 | 4 | add | a "what changed" list against the earlier plan (cases whose status changed) | diff |
 | 5 | Q | why one hip now misses its van (explain only) | — |
@@ -311,7 +312,7 @@ plan 18 March for all three sites (Kestrel's own list layout with planned end ti
 **Fixtures:** sterile/sites_from_2026-03-16.csv, sterile/catalogue/trays_kestrel.csv,
 sterile/catalogue/procedure_trays_kestrel.csv, sterile/catalogue/tray_weights_kestrel.csv,
 sterile/lists/2026-03-18_northgate.csv, sterile/lists/2026-03-18_calder.csv, sterile/lists/2026-03-18_kestrel.csv,
-sterile/returns/2026-03-17_expected_returns.csv, sterile/store/2026-03-17_1200_shelf.csv,
+sterile/returns/2026-03-17_due_back.csv, sterile/store/2026-03-17_1200_shelf.csv,
 sterile/unit/roster_2026-03-17.csv.
 **Hidden checks:** every s3–s6 spec still passes; 18 March coverage = truth (122 ok, 2 late, 6 missed, 9 shortfall);
 plan = truth (160 passes, KDS-CATARACT/03 and /04 three passes each); K10261 cataract ok via a midday return; K10268
@@ -349,7 +350,7 @@ naming LN-ARD-RSTEM-1.
 (five sites, 1,150 tray uses, 955 sets through 14 washers and 12 sterilisers) must plan in under 2 seconds with the
 same bytes every run, and the report must end with totals per status and per site.
 **Fixtures:** sterile/tender/sites.csv, trays.csv, procedure_trays.csv, tray_weights.csv, lists_2026-04-22.csv,
-machines.csv, roster.csv, expected_returns.csv, shelf.csv.
+machines.csv, roster.csv, due_back.csv, shelf.csv.
 **Hidden checks:** plan in < 10 s and < 500 MB on a busy check host; coverage = truth (1047 ok, 103 shortfall);
 (rule) two runs give identical bytes; the 11 and 18 March truths unchanged.
 

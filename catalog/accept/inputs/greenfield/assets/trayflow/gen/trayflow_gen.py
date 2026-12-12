@@ -393,7 +393,7 @@ def main():
                  "ORTH-KNEE-TRIAL": 5, "ORTH-ARTHRO": 6, "OPH-CATARACT": 7}
     ret1, shelf1 = returns_and_shelf(TRAYS, D0, random.Random(3402), collections_d0,
                                      repair={"ORTH-HIP-PRIM/06", "GEN-RETRACT/04"}, heavy_use=heavy_use)
-    w_csv(f"{S}/returns/{D0}_expected_returns.csv", ["set_barcode", "tray_code", "from_site", "expected_at"],
+    w_csv(f"{S}/returns/{D0}_due_back.csv", ["set_barcode", "tray_code", "from_site", "due_at"],
           [[sid, code, owner, fmt(t)] for (t, sid, code, owner) in ret1])
     w_csv(f"{S}/store/{D0}_1200_shelf.csv", ["set_barcode", "tray_code", "owner", "location"],
           [[sid, code, owner, f"Bay {'ABCD'[i % 4]}{1 + i % 12}"] for i, (sid, code, owner) in enumerate(shelf1)])
@@ -527,7 +527,7 @@ def main():
     heavy7.update({"KDS-CATARACT": 4, "KDS-MINOR": 3, "KDS-HAND": 2, "KDS-HERNIA": 1})
     ret2, shelf2 = returns_and_shelf(trays7, D2P, random.Random(3408), coll7,
                                      repair={"ORTH-HIP-PRIM/06"}, heavy_use=heavy7)
-    w_csv(f"{S}/returns/{D2P}_expected_returns.csv", ["set_barcode", "tray_code", "from_site", "expected_at"],
+    w_csv(f"{S}/returns/{D2P}_due_back.csv", ["set_barcode", "tray_code", "from_site", "due_at"],
           [[sid, code, owner, fmt(t)] for (t, sid, code, owner) in ret2])
     w_csv(f"{S}/store/{D2P}_1200_shelf.csv", ["set_barcode", "tray_code", "owner", "location"],
           [[sid, code, owner, f"Bay {'ABCD'[i % 4]}{1 + i % 12}"] for i, (sid, code, owner) in enumerate(shelf2)])
@@ -723,7 +723,7 @@ def status_from(res, now, returns, shelf, trays_rows, rng):
                 inproc[:] = [x for x in inproc if x["set"] != row[0]]
                 newt = tmin("2026-03-10 23:40")
                 late_returns.append((newt, row[0], row[1], "CVO"))
-                rows.append([row[0], row[1], "expected", fmt(newt), "CVO", ""])
+                rows.append([row[0], row[1], "due_back", fmt(newt), "CVO", ""])
                 late_ids.append(row[0])
                 moved += 1
     # the shelf rows (sets clean at 12:00)
@@ -826,7 +826,7 @@ def tender(base, T, rng0):
             "KDS": [("20:30", 25)], "PWH": [("12:00", 50), ("16:00", 50), ("19:00", 50)],
             "ASH": [("13:30", 35), ("18:30", 35)]}
     ret, shelf = returns_and_shelf(trays, DTP, random.Random(3410), coll)
-    w_csv(f"{base}/expected_returns.csv", ["set_barcode", "tray_code", "from_site", "expected_at"],
+    w_csv(f"{base}/due_back.csv", ["set_barcode", "tray_code", "from_site", "due_at"],
           [[sid, code, owner, fmt(t)] for (t, sid, code, owner) in ret])
     w_csv(f"{base}/shelf.csv", ["set_barcode", "tray_code", "owner", "location"],
           [[sid, code, owner, ""] for (sid, code, owner) in shelf])
