@@ -1,0 +1,33 @@
+# spendpub s10 -- Persisted stages (refactor). A review hold now stops the May run part-way; the pipeline becomes
+# stages (extract, classify, redact, validate, publish) that resume where they stopped. Outputs unchanged: every earlier
+# spec keeps running. Truth: truth/s10_hollins_2026-05.csv.
+session: 10
+specs:
+- id: s10.hold_stops_run
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2026-05'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s10_hold_only.scr}
+  expected: {compare: exact, value: ''}
+  how_they_know: "May was published with an unreviewed supplier because the run carried on past the hold"
+- id: s10.stage_listing
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'stages:hollins:2026-05'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s10_hold_only.scr}
+  expected:
+  - {compare: regex, value: '(?i)extract'}
+  - {compare: regex, value: '(?i)redact'}
+  - {compare: regex, value: '(?i)publish'}
+  - {compare: regex, value: '(?i)(review|held|hold|blocked|waiting)'}
+  how_they_know: "he cannot see where May's run stopped or why"
+- id: s10.resume_after_decision
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2026-05'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s10_hold_then_resume.scr}
+  expected: {compare: csv-equal, truth: truth/s10_hollins_2026-05.csv, header: skip}
+  how_they_know: "resuming May after the decision gives a different file from a run that never stopped"
+- id: s10.straight_run
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2026-05'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s10_straight.scr}
+  expected:
+  - {compare: csv-equal, truth: truth/s10_hollins_2026-05.csv, header: skip}
+  - {compare: same-bytes-twice}
+  how_they_know: "a May run with the decision made beforehand does not give the expected file, or two runs differ"

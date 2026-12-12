@@ -1,0 +1,183 @@
+# One-page card for articulate (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/articulate.md. Written 2026-12-12 by the new50 card pass (#48).
+project: articulate-i1
+idea: articulate
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: articulate-i1
+ses_prefix: gfat
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'articulate: a Rust command-line tool (csv, serde, serde_json; proptest for tests) with a hand-written parser for the
+  registrar''s articulation rule language (one-to-one, many-to-one, grade minimums, electives, quarter-to-semester conversion)
+  that evaluates transfer transcripts with explanations, translates a 40,000-row legacy equivalency export with a report of
+  what does not translate, applies effective-dated agreements, suggests equivalents from a licensed course-description feed
+  (later removed when the licence ends), consumes each course once and then searches for the best allocation, routes unmatched
+  courses to faculty whose decisions become rules, follows the catalogue''s conversion policy and maps credit onto degree
+  requirements. No web output.'
+stack:
+  language: Rust (stable), csv, serde, serde_json, proptest (dev); hand-written parser
+  deps_by_session:
+    s1:
+    - csv 1.3.1
+    - serde 1.0.215
+    - serde_json 1.0.133
+    - proptest 1.5.0 (dev)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: the registrar''s office developer'
+roadmap:
+- n: 1
+  theme: Rules and evaluation
+  kind: add
+  turn1_intent: wants a Rust tool, articulate, that reads the partner agreements written in the office's rule syntax (docs/rule-language.md;
+    agreements/*.agr) with a hand-written parser, evaluates transfer transcripts (transcripts/transcripts-2026-spring.csv)
+    against them and writes the evaluation, summary and unmatched files the doc describes, plus an explanation per student
+    a counsellor can read. Crates are vendored (cargo build --offline); no internet.
+  fixtures:
+  - catalog/
+  - agreements/
+  - transcripts/transcripts-2026-spring.csv
+  - docs/rule-language.md
+  hidden_checks: Semester students' evaluations, summaries and unmatched lists equal the truth; quarter students get Westmark
+    credits for specific courses; identical bytes on a second run.
+- n: 2
+  theme: The legacy table
+  kind: support
+  turn1_intent: the old student system's equivalency table is the only record for 120 institutions without a written agreement
+    (legacy/equivalency-export.csv, docs/legacy-export.md). Translate it into rules, institution by institution, and report
+    every row that cannot be translated with one of the reasons in the doc, so the evaluation team can work through them.
+  fixtures:
+  - legacy/equivalency-export.csv
+  - docs/legacy-export.md
+  hidden_checks: The report equals the truth (2,023 rows over six reasons); students from a legacy-only institution are evaluated
+    correctly with the translated rules; the import prints its counts.
+- n: 3
+  theme: Agreements with dates
+  kind: add
+  turn1_intent: 'agreements change: the 2026 consolidation (agreements-2026/, docs/agreements-2026.md) adds `from` and `to`
+    terms to rules, and the term in which the student took the course decides which rule applies. Extend the language and
+    the evaluation; explanations say which dated rule was used.'
+  fixtures:
+  - agreements-2026/
+  - docs/agreements-2026.md
+  hidden_checks: Evaluations under the dated agreements equal the truth for Cedar Valley and Red Rock students; the undated
+    agreements still give s1's results.
+- n: 4
+  theme: Suggestions
+  kind: add
+  turn1_intent: 'the evaluation team asks for suggestions (notes/suggestions-request.txt): for unmatched courses that no rule
+    mentions, up to three Westmark courses scored by title and description similarity from the statewide course-description
+    feed the office licenses (feed/course-descriptions-2026.jsonl), for the evaluator to accept; an accepted suggestion becomes
+    a rule.'
+  fixtures:
+  - feed/course-descriptions-2026.jsonl
+  - docs/suggestion-stopwords.txt
+  - notes/suggestions-request.txt
+  hidden_checks: Suggestions for Red Rock's unarticulated database course and the other planted courses equal the truth.
+- n: 5
+  theme: The first appeal
+  kind: reliability
+  turn1_intent: 'an appeal (notes/appeal-2026-03.txt): a student was credited for the same chemistry course inside two combinations.
+    The associate registrar decided each course is used once, rules tried in file order. Apply it to every evaluation and
+    say in the explanation why a rule did not apply.'
+  fixtures:
+  - notes/appeal-2026-03.txt
+  hidden_checks: Overlap students' evaluations equal the truth with each course used once.
+- n: 6
+  theme: Best allocation
+  kind: add
+  turn1_intent: 'file order costs students credit when an earlier combination blocks two later rules. The registrar''s rule
+    (notes/best-allocation.txt): the set of rules, each course used once, with the most transfer credit, then the most degree-applicable
+    credit, then the sorted rule ids that come first.'
+  fixtures:
+  - notes/best-allocation.txt
+  hidden_checks: All 13 overlap students equal the truth (9 gain credit over file order); students without overlaps are unchanged.
+- n: 7
+  theme: The feed licence ends
+  kind: remove
+  turn1_intent: 'the state transfer consortium moved the course-description feed to a paid service and the office''s licence
+    was not renewed (notes/feed-licence-2026.txt): copies and anything derived from it must be deleted by 30 June. Remove
+    the suggestions added in s4 and the feed import, and delete stored descriptions; rules that evaluators already accepted
+    are the office''s own and stay.'
+  fixtures:
+  - notes/feed-licence-2026.txt
+  hidden_checks: The unmatched list is back to s1's columns with no suggestions; the s4 spec is skipped from here on.
+- n: 8
+  theme: Faculty review
+  kind: add
+  turn1_intent: 'unmatched courses now go to the departments (docs/faculty-review.md): a review queue per department from
+    docs/subject-routing.csv, and the departments'' decisions (decisions/faculty-decisions-2026-07.csv) become rules of the
+    college''s agreement with the decision id as rule id, applying from the effective term.'
+  fixtures:
+  - docs/faculty-review.md
+  - docs/subject-routing.csv
+  - decisions/faculty-decisions-2026-07.csv
+  hidden_checks: The queue for the spring transcripts equals the truth (37 items); students holding decided courses are credited
+    after the decisions.
+- n: 9
+  theme: The conversion appeal
+  kind: reliability
+  turn1_intent: 'a second appeal quotes the published catalogue (notes/appeal-2026-08.txt): quarter hours convert on the total,
+    rounded to the nearest tenth, not per course. Follow it for totals, keep per-course values on the rows for information,
+    re-evaluate stored evaluations and list the students whose total changed.'
+  fixtures:
+  - notes/appeal-2026-08.txt
+  hidden_checks: Quarter students' totals equal the truth (70 of 71 change); semester totals unchanged.
+- n: 10
+  theme: Degree requirements
+  kind: support
+  turn1_intent: 'advising wants to see which programme requirements a student''s transfer credit satisfies (docs/degree-requirements.md,
+    programs/requirements.csv, transcripts/students-programs.csv): a small second rule set on top of the evaluation.'
+  fixtures:
+  - programs/requirements.csv
+  - transcripts/students-programs.csv
+  - docs/degree-requirements.md
+  hidden_checks: The requirement mapping for a sample of students equals the truth.
+assets:
+  manifest: assets/articulate/ASSETS.md
+  file_manifest: assets/articulate/MANIFEST.json
+  samples: assets/articulate/samples/
+  generators: assets/articulate/gen/
+  truth: assets/articulate/truth/
+  check_inputs: assets/articulate/check_inputs/
+checks:
+  dir: checks/articulate/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: rust
+    version: stable >= 1.74 (jade has cargo/rustc), edition 2021
+    tools:
+    - cargo
+    - rustc
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      cargo:
+      - csv 1.3.1
+      - serde 1.0.215 (features derive; serde_derive 1.0.215)
+      - serde_json 1.0.133
+      - proptest 1.5.0 (dev-dependency)
+    s2-s10:
+      cargo: []
+  vendored: vendor/ via `cargo vendor` of the lockfile tree for the crates above (≈ 30 MB), before s1
+  check_host_tools:
+  - python3
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1-s10: 4.0
+  build_dirs_mb:
+    target: 400
+    vendor: 30
+  difficulty: 4
+  asset_tier: generated

@@ -1,0 +1,45 @@
+# Abstract user actions for blueroom. Hand-written 2026-12-12 (new50 card #50).
+# The project folder holds rules/<set>/ (one Sigma-like YAML file per rule), scenarios/pack-v<n>/ (.scn files, PACK
+# from v2), docs/ and notes/. Worlds follow docs/world-format.md. Every action starts from a fresh blueroom state.
+actions:
+  generate:
+    does: generates a world from the default company with a seed, number of days and scale (1.0 = about 5M events per
+      30 days), injecting the scenarios of a pack folder (empty = background only)
+    args:
+      project: absolute path of the project folder
+      seed: integer
+      days: integer
+      scale: number
+      pack: pack folder relative to the project, or empty
+      show: "hash (one digest of the world's files) | stats (the total number of events) | sample (the first 50 event
+        lines) | labels_summary (CSV scenario,step,events counted from labels.csv) | labelled_events (the event lines
+        that carry a label) | background:<image> (unlabelled proc events with that image, one per line) | files (the
+        world folder's file names, one per line)"
+    result: as described under `show`
+  generate_with_alerts:
+    does: as generate, then returns the pre-built alerts file Dana asked for in s4 (removed in s8)
+    args: {project: as generate, seed: as generate, days: as generate, scale: as generate, pack: as generate,
+      show: ignored}
+    result: the alerts file's text
+  regen_scenario:
+    does: generates a world, then regenerates only one scenario's events in it and reports what changed
+    args: {project: as generate, seed: as generate, days: as generate, scale: as generate, pack: as generate,
+      scenario: scenario name}
+    result: the product's report of the regeneration (must say whether the background changed)
+  score:
+    does: scores a rule set over a world (docs/rules-and-scoring.md)
+    args:
+      project: absolute path of the project folder
+      rules: rule-set folder relative to the project (the current set)
+      world: absolute path of a world folder
+      show: "matrix (scenario,step,caught_by) | fp (date,rule,false_positives) | regression_steps / regression_fp
+        (the current set against the baseline set rules/v12, notes/rule-review.txt)"
+    result: CSV text
+  query:
+    does: runs a query (docs/query-language.md) over a world
+    args: {project: absolute path, world: absolute path of a world folder, query: absolute path of a file with one query}
+    result: CSV text
+  pack_diff:
+    does: compares the rules' coverage between a world of pack v1 and a world of pack v2
+    args: {project: absolute path, rules: rule-set folder, world_v1: absolute path, world_v2: absolute path}
+    result: "CSV rule,steps_v1,steps_v2 (scenario#step, space-separated, sorted), rules whose caught steps differ"

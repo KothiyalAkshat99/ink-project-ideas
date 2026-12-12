@@ -1,0 +1,25 @@
+# blueroom s1 -- Environment model and background generators (add). Self-consistency checks on the product's own worlds.
+session: 1
+rules:
+  R_scale: "Turn 1-3: scale is configurable from the start (default about 5M events per 30 days)."
+specs:
+- id: s1.deterministic
+  severity: unmissable
+  action: {name: generate, args: {project: "{in:proj}", seed: 7, days: 3, scale: 0.02, pack: "", show: "hash"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "same-bytes-twice"}
+  how_they_know: "the same seed gives a different world, so no rule result can be reproduced"
+- id: s1.scale
+  rule_id: R_scale
+  action: {name: generate, args: {project: "{in:proj}", seed: 7, days: 3, scale: 0.02, pack: "", show: "stats"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "numeric", value: 10000, rel_tol: 0.2, match: "any"}
+  notes: "5,000,000 / 30 x 3 days x 0.02 = 10,000 events"
+  how_they_know: "scale 0.02 over 3 days is nowhere near 2% of 5M/30 days per day"
+- id: s1.format
+  action: {name: generate, args: {project: "{in:proj}", seed: 7, days: 3, scale: 0.02, pack: "", show: "sample"}}
+  inputs: {proj: "samples"}
+  expected:
+  - {compare: "regex", value: "\"ts\"\\s*:\\s*\"2026-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z\""}
+  - {compare: "regex", value: "\"type\"\\s*:\\s*\"(auth|dns|fw|proc)\""}
+  how_they_know: "events do not follow docs/world-format.md"

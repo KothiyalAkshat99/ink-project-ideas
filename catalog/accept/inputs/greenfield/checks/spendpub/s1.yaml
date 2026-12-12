@@ -1,0 +1,54 @@
+# spendpub s1 -- October from the Hollins ledger (add). Truth: truth/s1_hollins_2025-10.csv (profile from
+# docs/hollins-publication-notes.md; net over 500; names on notes/redaction-list.txt redacted).
+session: 1
+rules:
+  R_summary: 'Turn 2-4: after publishing, print the month''s row count and net total so Rhodri can tie it to the ledger report.'
+  R_same_bytes: 'Turn 3-5: publishing the same month from the same extract twice gives a byte-identical file.'
+specs:
+- id: s1.october_file
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2025-10'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s1_october.scr}
+  expected: {compare: csv-equal, truth: truth/s1_hollins_2025-10.csv, header: skip}
+  how_they_know: "the October file does not match the ledger lines over £500 that the finance team's report shows"
+- id: s1.header_exact
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2025-10'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s1_october.scr}
+  expected: {compare: regex, value: '(?m)\A﻿?Body Name,Body,Date,Transaction Number,Net Amount,Supplier Name,Supplier ID,Expense Area,Expense Type,Expense Code\r?$'}
+  how_they_know: "the open-data portal rejects the file: the columns are not the ones in the council's published notes"
+- id: s1.threshold_edges
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2025-10'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s1_october.scr}
+  expected:
+  - {compare: contains, value: ['706053']}
+  - {compare: not-contains, value: ['706052', '706054']}
+  notes: "706052 = 500.00, 706053 = 500.01, 706054 = 499.99 (one supplier, 14 Oct)"
+  how_they_know: "a payment of exactly £500.00 is in the file, or the £500.01 one is missing; the notes say over £500"
+- id: s1.redaction
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2025-10'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s1_october.scr}
+  expected:
+  - {compare: regex, value: '(?m)^Hollins Vale District Council,E07000999,08/10/2025,\d+,1188\.00,REDACTED - PERSONAL DATA,,'}
+  - {compare: not-contains, value: ['Mateo Haddad']}
+  how_they_know: "a sole trader on his redaction list is named in the file again, the thing that happened last year"
+- id: s1.uk_dates
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2025-10'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s1_october.scr}
+  expected:
+  - {compare: regex, value: '(?m)^Hollins Vale District Council,E07000999,\d{2}/10/2025,'}
+  - {compare: not-contains, value: ['2025-10-']}
+  how_they_know: "the dates are ISO, but the council's notes and last year's files use dd/mm/yyyy"
+- id: s1.summary
+  rule_id: R_summary
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'output'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s1_october.scr}
+  expected:
+  - {compare: numeric, value: 552, match: any}
+  - {compare: numeric, value: 1962848.15, tol: 0.005, match: any}
+  how_they_know: "he cannot tie the file to the ledger report: no row count or total after publishing"
+- id: s1.same_bytes
+  rule_id: R_same_bytes
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'publication:hollins:2025-10'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s1_october.scr}
+  expected: {compare: same-bytes-twice}
+  how_they_know: "two runs of October give files that differ, so the portal shows a change nobody made"

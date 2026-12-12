@@ -1,0 +1,30 @@
+# asrun s2 -- Cooking and Motoring's first real week: calendar-date as-run files vs the 06:00-05:59 broadcast day (reliability).
+session: 2
+rules:
+  R_mtr_week: "Turn 2-4: the whole week of Motoring reconciles; no night is reported missed."
+specs:
+- id: s2.ckg_day
+  severity: unmissable
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "CKG", day: "2026-03-09", kind: "spots", show: "result"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "csv-equal", truth: "truth/recon/CKG_20260309_spots.csv", header: "skip"}
+  notes: "32 spots scheduled 24:00-29:59, all aired; they sit in the 2026-03-10 as-run file"
+  how_they_know: "every spot after midnight on Cooking's 9 March is reported missed although master control played it"
+- id: s2.after_midnight
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "CKG", day: "2026-03-09", kind: "spots", show: "result"}}
+  inputs: {proj: "samples"}
+  expected:
+  - {compare: "contains", value: ["275,CKG-C-03775,24:26:50:00,24:26:44:18,-5.28,aired"]}
+  - {compare: "regex", value: "(?m)^\\d+,CKG-C-\\d+,2[4-9]:\\d\\d:\\d\\d:\\d\\d,2[4-9]:\\d\\d:\\d\\d:\\d\\d,"}
+  how_they_know: "post-midnight actual times come out as 00:26 on another day instead of 24:26 on the broadcast day"
+- id: s2.ckg_heldout
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "CKG", day: "2026-03-24", kind: "spots", show: "result"}}
+  inputs: {proj: "check_inputs/holdout-ckg"}
+  expected: {compare: "csv-equal", truth: "truth/holdout/CKG_20260324_spots.csv", header: "skip"}
+  how_they_know: "another night on Cooking still loses its small-hours spots"
+- id: s2.mtr_day
+  rule_id: R_mtr_week
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "MTR", day: "2026-03-11", kind: "spots", show: "result"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "csv-equal", truth: "truth/recon/MTR_20260311_spots.csv", header: "skip"}
+  how_they_know: "Motoring's week has nights of missed spots"

@@ -1,0 +1,38 @@
+# retainrule s7 -- Retire direct delete (remove). The security review (notes/security-review-2026-05.txt) forbids the
+# tool holding delete rights; disposal becomes a manifest for the storage team. The s3/s5 dispose_on_share specs are
+# skipped from here on (the adapter reports that action unsupported once direct deletion is gone).
+session: 7
+rules:
+  R_manifest_fields: 'Turn 2-4: the manifest carries, per item, path, size, class, schedule revision, batch and the batch''s approval digest.'
+specs:
+- id: s7.manifest_lists_batch
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'manifest:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s7_manifest.scr}
+  expected: {compare: contains, value: ['Finance/Invoices/Cobalt-Travel/FY2016-17', 'Finance/Invoices/Cobalt-Travel/FY2017-18', 'Finance/Invoices/Cobalt-Travel/FY2018-19', 'Finance/Payments/FY2012-13/PV-1203', 'Finance/Payments/FY2012-13/PV-1214', 'Finance/Payments/FY2012-13/PV-1225', 'Finance/Payments/FY2012-13/PV-1236', 'Finance/Payments/FY2012-13/PV-1247', 'Finance/Payments/FY2012-13/PV-1258', 'Finance/Payments/FY2012-13/PV-1269', 'Finance/Payments/FY2012-13/PV-1280', 'Finance/Payments/FY2013-14/PV-1303', 'Finance/Payments/FY2013-14/PV-1314', 'Finance/Payments/FY2013-14/PV-1325', 'Finance/Payments/FY2013-14/PV-1336', 'Finance/Payments/FY2013-14/PV-1347', 'Finance/Payments/FY2013-14/PV-1358', 'Finance/Payments/FY2013-14/PV-1369', 'Finance/Payments/FY2013-14/PV-1380', 'Finance/Payments/FY2014-15/PV-1403', 'Finance/Payments/FY2014-15/PV-1414', 'Finance/Payments/FY2014-15/PV-1425', 'Finance/Payments/FY2014-15/PV-1436', 'Finance/Payments/FY2014-15/PV-1447', 'Finance/Payments/FY2014-15/PV-1458', 'Finance/Payments/FY2014-15/PV-1469', 'Finance/Payments/FY2014-15/PV-1480', 'Finance/Payments/FY2015-16/PV-1503', 'Finance/Payments/FY2015-16/PV-1514', 'Finance/Payments/FY2015-16/PV-1525', 'Finance/Payments/FY2015-16/PV-1536', 'Finance/Payments/FY2015-16/PV-1547', 'Finance/Payments/FY2015-16/PV-1558', 'Finance/Payments/FY2015-16/PV-1569', 'Finance/Payments/FY2015-16/PV-1580', 'Finance/Payments/FY2016-17/PV-1603', 'Finance/Payments/FY2016-17/PV-1614', 'Finance/Payments/FY2016-17/PV-1625', 'Finance/Payments/FY2016-17/PV-1636', 'Finance/Payments/FY2016-17/PV-1647', 'Finance/Payments/FY2016-17/PV-1658', 'Finance/Payments/FY2016-17/PV-1669', 'Finance/Payments/FY2016-17/PV-1680', 'Finance/Payments/FY2017-18/PV-1703', 'Finance/Payments/FY2017-18/PV-1714', 'Finance/Payments/FY2017-18/PV-1725', 'Finance/Payments/FY2017-18/PV-1736', 'Finance/Payments/FY2017-18/PV-1747', 'Finance/Payments/FY2017-18/PV-1758', 'Finance/Payments/FY2017-18/PV-1769', 'Finance/Payments/FY2017-18/PV-1780', 'Finance/Payments/FY2018-19/PV-1803', 'Finance/Payments/FY2018-19/PV-1814', 'Finance/Payments/FY2018-19/PV-1825', 'Finance/Payments/FY2018-19/PV-1836', 'Finance/Payments/FY2018-19/PV-1847', 'Finance/Payments/FY2018-19/PV-1858', 'Finance/Payments/FY2018-19/PV-1869', 'Finance/Payments/FY2018-19/PV-1880']}
+  how_they_know: the storage team's manifest for the pilot batch is missing approved folders
+- id: s7.manifest_only_batch_items
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'manifest:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s7_manifest.scr}
+  expected: {compare: not-contains, value: ['FY2019-20', 'FY2020-21', 'FY2024-25', 'FY2025-26']}
+  how_they_know: the manifest asks the storage team to destroy vouchers that are not due until 2026 or later
+- id: s7.share_untouched
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: share}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s7_manifest.scr}
+  expected: {compare: set-equal, truth: truth/s3_testcopy_all.txt}
+  how_they_know: retainrule still deleted folders from the share after delete rights were withdrawn
+- id: s7.old_delete_refused
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: share}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s7_old_delete.scr}
+  expected: {compare: set-equal, truth: truth/s3_testcopy_all.txt}
+  how_they_know: the old direct-delete command still works and removed folders from the share
+- id: s7.manifest_fields
+  rule_id: R_manifest_fields
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'manifest:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s7_manifest.scr}
+  expected:
+  - {compare: contains, value: ['FIN-03', '2026-01']}
+  - {compare: regex, value: '(?i)\b[0-9a-f]{64}\b'}
+  - {compare: regex, value: '(?m)^.*Finance/Payments/FY2012-13/PV-1203.*\b3\b.*$'}
+  how_they_know: the storage team's change board rejects a manifest that does not show which revision and which approvals allowed each item
