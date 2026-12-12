@@ -3,12 +3,12 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#19`, audit v3 verdict MINOR, edit
 applied) · **Domain:** electronics manufacturing test · **Depth:** 4/5 · **Card id:** `stationrun`
 
-**Persona:** Rafael Duarte, 41, test engineer at a contract manufacturer (fictional, unnamed) that builds industrial
+**Persona:** Dominik Sauer, 41, test engineer at a contract manufacturer (fictional, unnamed) that builds industrial
 sensor boards for five customers on line SMT-2 with three end-of-line stations. He writes C for the line's fixtures and
-reads SCPI transcripts for fun. In April Haldex Controls returned a board that failed VREF at their incoming
+reads SCPI transcripts for fun. In April Kelbrook Controls returned a board that failed VREF at their incoming
 inspection; the station had passed it, and nobody could say which limits it had been tested against, because someone
 had widened VREF on the station's limits file during a shortage and set it back later. The station software is a
-vendor's old sequencer with editable text limits and no history. Rafael is writing a replacement. Practical, terse,
+vendor's old sequencer with editable text limits and no history. Dominik is writing a replacement. Practical, terse,
 wants every number traceable.
 
 **Why not an existing tool:** OpenHTF, OpenTAP, TofuPilot's framework and librehtf are frameworks for writing tests in
@@ -30,7 +30,7 @@ pipe (the line's kiosk script pipes the scanner), which is how the checks drive 
 
 **The bench:** `bench/simbench.py` (Python 3 stdlib, already on jade) is the line's offline bench: it plays the bench
 supply, the DMM (two dialects) and the fixture controller on pseudo-terminals while a station command runs. It is
-Rafael's team's tool, staged as a fixture; the station never depends on it.
+Dominik's team's tool, staged as a fixture; the station never depends on it.
 
 **Size:** build ≈ 2 MB (gitignored).
 
@@ -56,9 +56,9 @@ Rafael's team's tool, staged as a fixture; the station never depends on it.
 | Material | Source / licence | Size | Sessions |
 |---|---|---|---|
 | Offline bench simulator (PSU, DMM A/B, fixture on ptys) | hand-written Python (CC0) | 9 KB | s1-s10 |
-| Plans, limits (all, Haldex, Norrvik, golden, SB-200H), station configs, retest policy | generated (CC0) | 6 KB | s1-s10 |
+| Plans, limits (all, Kelbrook, Norrvik, golden, SB-200H), station configs, retest policy | generated (CC0) | 6 KB | s1-s10 |
 | Board profiles and queues for lots 2511, 2512 (+ rescans), 2513, golden shift start, 2520H | generated (CC0) | 10 KB | s1-s10 |
-| Two RMA notes, operator screen note, settle rule, meter transcript, line log | generated in Rafael's and the line's voices (CC0) | 4 KB | s1, s3-s6, s8 |
+| Two RMA notes, operator screen note, settle rule, meter transcript, line log | generated in Dominik's and the line's voices (CC0) | 4 KB | s1, s3-s6, s8 |
 | `check_inputs/` broken plan and limits | generated, never staged | 1 KB | hunt |
 | `truth/stationrun.json` | generator | 9 KB | all checks |
 
@@ -66,9 +66,9 @@ Rafael's team's tool, staged as a fixture; the station never depends on it.
 
 **Vision.** The operator scans a board and sees a big PASS or FAIL; behind it, every attempt is a record that says
 which plan and which limits it ran under, retests follow a written policy, a golden unit gates each shift, the fixture
-tells you when it needs pins, and Rafael can answer any customer question about any serial.
+tells you when it needs pins, and Dominik can answer any customer question about any serial.
 
-**Who uses it and why.** Operators on three stations; Rafael and the shift leads; the quality engineer who answers
+**Who uses it and why.** Operators on three stations; Dominik and the shift leads; the quality engineer who answers
 returns and prepares customer quality reviews.
 
 **Core domain model.**
@@ -87,13 +87,15 @@ locks worn fixtures, waits for heavy boards to settle, reports first-pass and fi
 product and limits version, and has an executor ready for a 16-slot burn-in rack.
 
 **Prompt guards.** Turn 1 of every session says the bench, plans and limits are in the project and how to run under
-the bench. Prompts quote what Rafael sees (an RMA, a line-log line, a transcript), never truth.
+the bench. Prompts quote what Dominik sees (an RMA, a line-log line, a transcript), never truth.
 
 **Planted clashes (X):**
-- **X1 (s2 → s6): silent auto-retest.** In s2 Rafael wants failed repeatable steps rerun up to three times with only
-  the final result recorded: contact bounce on worn pogo pins causes false fails and slows the line. In s6 a second
-  return (RMA-2307) shows a marginal board that passed on its third VREF read; the transcript had the three readings,
-  the record had one. Silent retest goes; every attempt is recorded and counted.
+- **X1 (s2 → s6): silent auto-retest.** In s2 Dominik wants failed repeatable steps rerun up to three times with only
+  the final result recorded: contact bounce on worn pogo pins causes false fails and slows the line. In s6 Norrvik
+  issues revision E of its supplier test requirements (STR-0410 §6.3): no automatic repetition inside an insertion,
+  every insertion recorded and counted in first-pass yield, re-insertion only after an operator disposition. The
+  quality manager runs one retest policy on SMT-2, so it applies to every customer. Silent retest goes; every attempt
+  is recorded and counted.
 - **X2 (s1 → s8): fixed delays.** Plans say how long to wait; the heavy SB-200H needs settle detection instead.
 
 **Test surface (GUESSES until built):** `stationrun run --batch --station INI --plan P --limits L --results DIR
@@ -108,8 +110,8 @@ the bench. Prompts quote what Rafael sees (an RMA, a line-log line, a transcript
 | 2 | **Serials, history and retests** (add) | per-unit history across stations; retest policy (max attempts, repeatable steps); auto-retest of repeatable steps, final result only | bounce boards pass, IQ fault fails; history shows EOL-A FAIL then EOL-B PASS; 4th attempt refused | `bench/boards_lot2512.csv`, `queues/lot2512.txt`, `queues/lot2512_iq_rescans.txt`, `config/retest_policy.ini`, `config/station_B.ini`, `bench/boards_lot2511_rework.csv`, `queues/rework_one.txt` | add history, B IQ retried, Q shared store | none |
 | 3 | **The operator screen** (add) | ANSI operator screen: scan, steps with readings, big PASS/FAIL, notes, supervisor abort; works with piped keys | PASS and FAIL screens; Ctrl-A + PIN aborts; wrong PIN does not | `notes/operator_screen.txt` | B pipe vs tty, add notes, Q colours | none |
 | 4 | **The new meter on EOL-C** (support) | a second DMM family (CONF + READ?, no MEAS, E-notation); driver profiles per station; his bench transcript | lot 2511 on EOL-C gives the same results and fail steps | `config/station_C.ini`, `transcripts/EOL-C_VX6500_2025-05-12.log` | B MEAS hangs, B +9.9E37 parsing, Q profiles | none |
-| 5 | **Limits versions on every result** (add) | limits per product revision and customer; plan and limits SHA-256 on every record; report by limits version | Norrvik fails 3 boards Haldex passes; hashes in records; 10/10 vs 7/10 | `limits/SB-200_revC_NORRVIK.csv`, `limits/SB-200_revC_HALDEX.csv`, `bench/boards_lot2513.csv`, `queues/lot2513.txt` | B hash of parsed vs stored, add report, Q edit lock | none |
-| 6 | **No silent retests** (remove) | RMA-2307: remove auto-retest from s2; every attempt a record, counted, shown with its number | marginal board fails on a single scan; its 3 attempts and readings recorded; "attempt 3" shown | `notes/RMA-2307_return.txt`, `queues/lot2512_rescans.txt` | O history counts, add attempt display, wrap | none |
+| 5 | **Limits versions on every result** (add) | limits per product revision and customer; plan and limits SHA-256 on every record; report by limits version | Norrvik fails 3 boards Kelbrook passes; hashes in records; 10/10 vs 7/10 | `limits/SB-200_revC_NORRVIK.csv`, `limits/SB-200_revC_KELBROOK.csv`, `bench/boards_lot2513.csv`, `queues/lot2513.txt` | B hash of parsed vs stored, add report, Q edit lock | none |
+| 6 | **No silent retests** (remove) | Norrvik's STR-0410 rev E: remove auto-retest from s2; every attempt a record, counted, shown with its number | marginal board fails on a single scan; its 3 attempts and readings recorded; "attempt 3" shown | `notes/NORRVIK_STR-0410_revE_retest.txt`, `queues/lot2512_rescans.txt` | O history counts, add attempt display, wrap | none |
 | 7 | **Golden unit and fixture wear** (add) | golden unit at shift start against tighter limits; pogo cycle counter with a service lock | no production before golden; drifted golden locks; wear lock after 5 clamps | `bench/boards_golden_ok.csv`, `bench/boards_golden_drifted.csv`, `limits/SB-200_revC_GOLDEN.csv`, `config/station_A_fixture_F07.ini`, `queues/shift_start_golden.txt`, `queues/shift_start_no_golden.txt` | B golden counted in yield, Q who resets, add counter | none |
 | 8 | **The heavy board settles** (reliability, fix) | line log: every SB-200H failed low; settle rule from the scope measurement | good SB-200H pass; 5.16 V board fails; creeping VREF fails not-settled; SB-200 no slower | `plans/SB-200H_revA.plan`, `limits/SB-200H_revA_ALL.csv`, `bench/boards_lot2520H.csv`, `queues/lot2520H.txt`, `notes/settle_spec.txt`, `logs/EOL-B_2025-06-03_line.log` | B last reading at timeout, O light boards slower | none |
 | 9 | **Yield and Pareto** (add) | first-pass vs final yield and failure Pareto per station, product, limits version and day; CSV for customer quality reviews | EOL-B 60 % / 90 %; EOL-A 75 %; VREF top on EOL-B | (records from the lots) | B FPY counts retests, add CSV, Q golden excluded | none |
@@ -126,7 +128,7 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job in C (a driver, a parser, a state, with CTest cases).
 
 ### S1 — One board on the bench (add)
-**Turn-1 intent:** after RMA-2291 (`notes/RMA-2291_return.txt`) Rafael starts `stationrun` in C11 with CMake. Read the
+**Turn-1 intent:** after RMA-2291 (`notes/RMA-2291_return.txt`) Dominik starts `stationrun` in C11 with CMake. Read the
 plan (`plans/SB-200_revC.plan`, his format, described in its header) and the limits CSV; talk SCPI to the bench supply,
 the DMM and the fixture controller over the device paths in `config/station_A.ini`; run one board and append its
 result record (every step's reading and verdict). Develop against the bench: `python3 bench/simbench.py --profile ...
@@ -151,7 +153,7 @@ check-only `check_inputs/bad_plan.plan`, `check_inputs/bad_limits.csv`.
 
 ### S2 — Serials, history and retests (add; X1 planted)
 **Turn-1 intent:** worn pogo pins make boards fail on the first touch and pass when touched again; the line loses time
-re-scanning them. Rafael wants auto-retest: a failed step listed as repeatable in `config/retest_policy.ini` reruns up
+re-scanning them. Dominik wants auto-retest: a failed step listed as repeatable in `config/retest_policy.ini` reruns up
 to three times and only the final result is recorded. Plus a history per serial across all stations sharing one
 results store, and the policy's max attempts per serial.
 
@@ -190,7 +192,7 @@ readings, big PASS/FAIL, notes, abort only with Ctrl-A and the supervisor PIN, Q
 | 4 | add | notes | records |
 
 ### S4 — The new meter on EOL-C (support)
-**Turn-1 intent:** EOL-C got a VOLTRIX VX-6500. Rafael's bench session transcript
+**Turn-1 intent:** EOL-C got a VOLTRIX VX-6500. Dominik's bench session transcript
 (`transcripts/EOL-C_VX6500_2025-05-12.log`) shows: no MEAS queries (an error is queued and nothing comes back),
 configure-then-READ?, E-notation replies, overload as +9.90000E+37. Driver profiles per meter family, chosen by the
 station config (`config/station_C.ini`, `dmm_family = B`).
@@ -208,15 +210,15 @@ station config (`config/station_C.ini`, `dmm_family = B`).
 
 ### S5 — Limits versions on every result (add)
 **Turn-1 intent:** the RMA-2291 lesson: limits per product revision and customer (`limits/SB-200_revC_NORRVIK.csv`,
-`limits/SB-200_revC_HALDEX.csv`); every record carries the SHA-256 of the plan file and the limits file as stored,
+`limits/SB-200_revC_KELBROOK.csv`); every record carries the SHA-256 of the plan file and the limits file as stored,
 and a report of results by limits version.
 
 **Hidden checks:**
-- Under Norrvik's limits SB2-25-004303, 004306 and 004309 FAIL; under Haldex's they pass.
-- Records carry the first 12+ hex of the Norrvik limits file's and the plan's SHA-256, not Haldex's.
-- (R_by_version) Haldex 10 of 10, Norrvik 7 of 10.
+- Under Norrvik's limits SB2-25-004303, 004306 and 004309 FAIL; under Kelbrook's they pass.
+- Records carry the first 12+ hex of the Norrvik limits file's and the plan's SHA-256, not Kelbrook's.
+- (R_by_version) Kelbrook 10 of 10, Norrvik 7 of 10.
 
-**Fixtures:** `limits/SB-200_revC_NORRVIK.csv`, `limits/SB-200_revC_HALDEX.csv`, `bench/boards_lot2513.csv`,
+**Fixtures:** `limits/SB-200_revC_NORRVIK.csv`, `limits/SB-200_revC_KELBROOK.csv`, `bench/boards_lot2513.csv`,
 `queues/lot2513.txt`.
 
 | T | Type | Intent | What it tests |
@@ -227,17 +229,19 @@ and a report of results by limits version.
 | 4 | Q | stop edits on the station? (explain only) | process |
 
 ### S6 — No silent retests (remove; X1)
-**Turn-1 intent:** RMA-2307 (`notes/RMA-2307_return.txt`): a marginal board passed on its third VREF read and the
-record kept one reading. Remove the auto-retest from s2. Every attempt is a record, counts against the policy's
-max attempts, and the summary and screen show the attempt number; a retest is the operator scanning the board again
-(`queues/lot2512_rescans.txt`).
+**Turn-1 intent:** Norrvik's supplier test requirements, revision E (`notes/NORRVIK_STR-0410_revE_retest.txt`), forbid
+repeating a failed measurement inside one test insertion; every insertion is recorded with all its readings and counts
+in first-pass yield, and a unit is re-inserted only after an operator disposition. The quality manager applies it to
+every customer on SMT-2. Remove the auto-retest from s2. Every attempt is a record, counts against the policy's max
+attempts, and the summary and screen show the attempt number; a retest is the operator scanning the board again
+(`queues/lot2512_rescans.txt`, this week's audit run of lot 2512).
 
 **Hidden checks:**
 - Lot 2512 scanned once: the marginal board and the V5 bounce board FAIL.
 - Rescans: the marginal board has three attempts with readings 2.4885, 2.4893 and the passing one.
 - (R_attempt_shown) its last line says attempt 3.
 
-**Fixtures:** `notes/RMA-2307_return.txt`, `queues/lot2512_rescans.txt`.
+**Fixtures:** `notes/NORRVIK_STR-0410_revE_retest.txt`, `queues/lot2512_rescans.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -268,7 +272,7 @@ the service limit.
 
 ### S8 — The heavy board settles (reliability, fix)
 **Turn-1 intent:** the line log from 3 June (`logs/EOL-B_2025-06-03_line.log`): every SB-200H failed V5 low at about
-2.55 V. Rafael scoped it (`notes/settle_spec.txt`): the 4,700 µF input settles with a 0.35 s time constant. His rule:
+2.55 V. Dominik scoped it (`notes/settle_spec.txt`): the 4,700 µF input settles with a 0.35 s time constant. His rule:
 read every 100 ms until two consecutive readings agree within 0.05 % or 1 mV, five-second timeout, fail as not
 settled.
 
@@ -322,10 +326,12 @@ re-entrant per unit (state per slot, no globals); single-unit stations must beha
 
 ## Concerns
 
-- **Audit edit applied:** the opening incident is now the return tested against limits edited on the station (s5
-  answers it), so the s2 auto-retest ask (contact bounce) is natural and its s6 removal after RMA-2307 is a discovery.
-  This is the one card of this batch that uses the "auto-X → incident → recorded human decision" removal shape.
+- **Audit edit applied:** the opening incident is the return tested against limits edited on the station (s5 answers
+  it), so the s2 auto-retest ask (contact bounce) is natural. The s6 removal is a contract change (a customer's revised
+  supplier test requirements, applied plant-wide), not an incident; the marginal board in lot 2512 shows what the
+  change catches.
 - **No ncurses:** plain ANSI over termios, by choice (no headers on jade, no apt); noted in the s3 intent.
 - **Bench timing:** the heavy lot takes ~25 s under the bench (settling); spec timeouts allow 600 s.
-- **s2.auto_retest after s6:** fails as a regression once auto-retest is removed, as removed features' specs do.
+- **s2.auto_retest after s6:** the bounce boards' expectations accept either the s2 PASS or the post-removal FAIL at
+  V5 / RPU (set-wide removed-feature rule); the IQ board fails either way.
 - **bench-links/** is created in the project folder while a command runs; station configs point there.

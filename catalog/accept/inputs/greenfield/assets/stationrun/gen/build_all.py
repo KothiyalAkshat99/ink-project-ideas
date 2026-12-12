@@ -24,7 +24,7 @@ def w(rel, text, base=S):
 
 
 # ---------------------------------------------------------------- plan and limits
-PLAN = """# SB-200 rev C end-of-line test - station plan v3 (R. Duarte)
+PLAN = """# SB-200 rev C end-of-line test - station plan v3 (D. Sauer)
 # step NAME  action; action; ...      actions run in order
 #   psu <SCPI>          send to the bench supply (a query's reply is the step's reading)
 #   fix <SCPI>          send to the fixture controller (TP n routes test point n to the DMM)
@@ -195,7 +195,7 @@ def main():
     t["s4"] = {"results": t["s1"]["results"], "fail_steps": t["s1"]["fail_steps"]}
     # ---- s5: limits versions per customer
     w("limits/SB-200_revC_NORRVIK.csv", limits_csv("SB-200", "C", "NORRVIK", LIM_B))
-    w("limits/SB-200_revC_HALDEX.csv", limits_csv("SB-200", "C", "HALDEX", LIM_A))
+    w("limits/SB-200_revC_KELBROOK.csv", limits_csv("SB-200", "C", "KELBROOK", LIM_A))
     L5 = lot("SB2-25-", 10, 4301, {2: {"V3V3": ("const", [3.334])}, 5: {"VREF": ("const", [2.4931])},
                                     8: {"VREF": ("const", [2.5071])}}, 5)
     w("bench/boards_lot2513.csv", profile_csv(L5))
@@ -204,14 +204,14 @@ def main():
     rA = run_queue(L5, q5, LIM_A)
     rB = run_queue(L5, q5, LIM_B)
     sha = lambda p: hashlib.sha256((S / p).read_bytes()).hexdigest()
-    t["s5"] = {"haldex": {x["serial"]: x["result"] for x in rA}, "norrvik": {x["serial"]: x["result"] for x in rB},
+    t["s5"] = {"kelbrook": {x["serial"]: x["result"] for x in rA}, "norrvik": {x["serial"]: x["result"] for x in rB},
                "differs": [x["serial"] for x, y in zip(rA, rB) if x["result"] != y["result"]],
-               "haldex_pass": sum(x["result"] == "PASS" for x in rA), "norrvik_pass": sum(x["result"] == "PASS" for x in rB),
+               "kelbrook_pass": sum(x["result"] == "PASS" for x in rA), "norrvik_pass": sum(x["result"] == "PASS" for x in rB),
                "sha256": {"limits/SB-200_revC_NORRVIK.csv": sha("limits/SB-200_revC_NORRVIK.csv"),
-                          "limits/SB-200_revC_HALDEX.csv": sha("limits/SB-200_revC_HALDEX.csv"),
+                          "limits/SB-200_revC_KELBROOK.csv": sha("limits/SB-200_revC_KELBROOK.csv"),
                           "plans/SB-200_revC.plan": sha("plans/SB-200_revC.plan")}}
     # ---- s6: auto-retest removed; operator rescans recorded; the marginal board's return
-    w("notes/RMA-2307_return.txt", RMA2)
+    w("notes/NORRVIK_STR-0410_revE_retest.txt", RMA2)
     q6 = [q2[0], bounce, bounce, q2[2], q2[3], q2[4], q2[4], q2[5], marginal, marginal, marginal, q2[7], iq, q2[9]]
     w("queues/lot2512_rescans.txt", "\n".join(q6) + "\n")
     r6 = run_queue(L2, q6, LIM_A)
@@ -295,7 +295,7 @@ id = F07
 pogo_cycles = 19995
 service_limit = 20000
 """
-POLICY = """# retest policy, SB-200 (agreed with production, Rafael)
+POLICY = """# retest policy, SB-200 (agreed with production, Dominik)
 [retest]
 max_attempts = 3            # a serial may be tested at most 3 times in total, on any station
 repeatable_steps = V5, V3V3, VREF, RPU
@@ -308,22 +308,30 @@ It makes bench-links/psu, bench-links/dmm and bench-links/fixture (pseudo-termin
 Station configs point at those links. Boards come off the queue file in order on each FIX:CLAMP. Read the docstring at
 the top of simbench.py for the instrument commands.
 """
-RMA1 = """RMA-2291 - Haldex Controls - SB-200 rev C, serial SB2-25-003877, returned 2025-04-22
+RMA1 = """RMA-2291 - Kelbrook Controls - SB-200 rev C, serial SB2-25-003877, returned 2025-04-22
 Customer finding: VREF 2.481 V at incoming inspection (spec 2.490-2.510).
 Our record: PASS on EOL-A, 2025-03-18 14:02.
 Finding: someone had widened VREF on EOL-A's limits file (2.470-2.530) during a material shortage in March and set it
 back at the end of the week. The record does not say which limits it was tested against. We cannot prove which units
 were affected.
-Action (R. Duarte): new station software. Every result must say exactly which plan and which limits it ran under.
+Action (D. Sauer): new station software. Every result must say exactly which plan and which limits it ran under.
 """
-RMA2 = """RMA-2307 - Haldex Controls - SB-200 rev C, serial SB2-25-004207, returned 2025-06-10
-Customer finding: intermittent VREF low (2.488 V) on their bench.
-Our record on EOL-B: PASS, one result.
-Failure analysis: the instrument transcript for that test shows VREF read three times: 2.4885, 2.4893, 2.4902. The
-station's auto-retest reran the step until it passed and only kept the last reading. The board is marginal, not a
-contact problem.
-Decision (quality + R. Duarte): no silent retests. Every attempt is a record; a retest is the operator's decision,
-shown on screen, and counts against the retest policy.
+RMA2 = """NORRVIK AB - Supplier Test Requirements, document STR-0410 revision E (excerpt), effective 2025-06-16
+Distributed to contract manufacturers building Norrvik product. Changes from rev D are marked |.
+
+6.3 Retest
+| 6.3.1 Automatic repetition of a failed measurement within one test insertion is not permitted. A unit that fails
+|       any step fails the insertion.
+| 6.3.2 Every insertion shall be recorded as its own attempt with all measured values, the attempt number and the
+|       limits revision, and shall be counted in first-pass yield.
+| 6.3.3 A unit may be re-inserted only after an operator disposition (re-seat, clean contacts, rework). Maximum three
+|       insertions per serial unless a deviation is approved in writing.
+6.4 Records shall be retained for 10 years and supplied on request within five working days.
+
+Note from the quality manager (SMT-2), 2025-06-11:
+We run one retest policy on SMT-2 for every customer, so rev E applies to all lines from the 16th, not only Norrvik
+lots. Dominik: the station's step-level auto-retest has to go; re-scans by the operator are the retest. Use the lot
+2512 re-scan list from this week's audit run to show it working.
 """
 SCREEN_NOTE = """Operator screen - what the line wants (from the SMT-2 shift leads)
 - Big PASS / FAIL, readable from two metres.
@@ -333,7 +341,7 @@ SCREEN_NOTE = """Operator screen - what the line wants (from the SMT-2 shift lea
 - Q quits between units.
 The kiosk script pipes the scanner into the program, so the screen has to work with keys arriving on stdin.
 """
-TRANSCRIPT = """# EOL-C bench session with the new meter (VOLTRIX VX-6500), R. Duarte 2025-05-12
+TRANSCRIPT = """# EOL-C bench session with the new meter (VOLTRIX VX-6500), D. Sauer 2025-05-12
 dmm > *IDN?
 dmm < VOLTRIX,VX-6500,VX190044,3.10
 dmm > MEAS:VOLT:DC?
