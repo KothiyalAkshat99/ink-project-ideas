@@ -148,11 +148,11 @@ class Engine:
 REGIONS = ["SW", "SE", "LON", "MID", "NW", "NE", "YH", "WAL", "SCO", "EA"]
 EVENTS = {
     2025: [("EV25-01", "Storm Ilse", "wind", datetime(2025, 1, 23, 18, 0), 72, ["SW", "WAL", "MID"]),
-           ("EV25-02", "Hollins Valley flood", "flood", datetime(2025, 6, 11, 6, 0), 168, ["YH", "NE"]),
+           ("EV25-02", "Ashbeck Valley flood", "flood", datetime(2025, 6, 11, 6, 0), 168, ["YH", "NE"]),
            ("EV25-03", "Midlands hail", "hail", datetime(2025, 7, 19, 14, 0), 48, ["MID", "EA"])],
-    2024: [("EV24-01", "Storm Brennan", "wind", datetime(2024, 11, 2, 0, 0), 72, ["SCO", "NE", "NW"])],
+    2024: [("EV24-01", "Storm Brannoc", "wind", datetime(2024, 11, 2, 0, 0), 72, ["SCO", "NE", "NW"])],
 }
-# event net sizes targeted (approx) so the layers bite: Ilse ~14.3m, Hollins ~7.3m, hail ~3.1m, Brennan ~8.6m
+# event net sizes targeted (approx) so the layers bite: Ilse ~14.3m, Ashbeck ~7.3m, hail ~3.1m, Brannoc ~8.6m
 TARGET = {"EV25-01": 14300000, "EV25-02": 7300000, "EV25-03": 3100000, "EV24-01": 8600000}
 
 

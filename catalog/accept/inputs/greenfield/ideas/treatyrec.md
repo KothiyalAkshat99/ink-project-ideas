@@ -116,7 +116,7 @@ Prompts quote what Rin sees (a claim, a layer amount, a statement line), never t
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Programme register and per-risk cessions** (add) | register by year; QS with commission and per-risk XoL per claim, in each programme's inuring order | CL2025-001505: QS 1 671 428.57, PR1 750 000, PR2 2 000 000; motor CL2025-004858: MX1 1 500 000 then QS 440 000; QS premium 14 580 000, commission 4 738 500 | `register/programmes_2024_2025.csv`, `register/premium_2024_2025.csv`, `register/treaty_notes.txt`, `claims/claims_2025Q2.csv` | B order hard-coded, B commission on gross | Expecto |
-| 2 | **Cat XoL by event** (add, X2) | cat layers per event on the net after QS and per-risk, reinstatements, RP | Ilse (handler codes): C1 5 000 000, RP 600 000; C2 3 042 082.90; Hollins C1 1 477 931.60 and no RP (reinstatement used) | `claims/claims_2025Q2_with_events.csv`, `events/events_2025.csv` | B second reinstatement charged, B aggregate limit | none new |
+| 2 | **Cat XoL by event** (add, X2) | cat layers per event on the net after QS and per-risk, reinstatements, RP | Ilse (handler codes): C1 5 000 000, RP 600 000; C2 3 042 082.90; Ashbeck C1 1 477 931.60 and no RP (reinstatement used) | `claims/claims_2025Q2_with_events.csv`, `events/events_2025.csv` | B second reinstatement charged, B aggregate limit | none new |
 | 3 | **Events by rule, IBNR line** (add, X1 planted, X3) | assignment by peril, window, region with overrides; statements with estimated IBNR recoveries | Ilse 918 claims, C2 4 366 233.70; overrides applied; Hallam IBNR PR1 708 748.49 | `events/overrides_2025.csv`, `reserving/development_factors_2025Q2.csv` | B window edge, add override reasons | Microsoft.Data.Sqlite |
 | 4 | **Reinstatement premium base** (reliability (fix), X2) | Norrland Re's clause 7.3 example; an RP-base setting per layer with worked examples as tests | example 272 633.42; C2 Ilse RP on adjusted 813 000: 333 579.06 (was 307 729.76 on deposit) | `statements/norrland_re_reinstatement_example_2025-08.txt` | B C1 changes too | none new |
 | 5 | **Statement queue** (add) | import Hallam Re's statements; line matching; items with status, owner, comments; disputes carry forward; audit trail | Q2: 5 items (2 amounts, 1 missing, 1 not ours, the C1 RP); Q3: 3 open incl. the carried RP dispute and a 2024 cat line | `statements/hallam_re_2025Q2.csv`, `statements/hallam_re_2025Q3.csv`, `claims/claims_uy2024_2025Q3.csv`, `events/events_2024.csv` | B carried item duplicated, add audit | Spectre.Console |
@@ -172,7 +172,7 @@ consume it in date order. Report per event: net, recovery per layer, reinstateme
 
 **Hidden checks:**
 - Storm Ilse (EV25-01): net 13 042 082.90; C1 5 000 000.00 with RP 600 000.00; C2 3 042 082.90.
-- Hollins Valley flood (EV25-02): C1 1 477 931.60, no reinstatement premium (the one reinstatement is used).
+- Ashbeck Valley flood (EV25-02): C1 1 477 931.60, no reinstatement premium (the one reinstatement is used).
 - Midlands hail: no cat recovery.
 
 **Fixtures:** `claims/claims_2025Q2_with_events.csv`, `events/events_2025.csv`.
@@ -180,7 +180,7 @@ consume it in date order. Report per event: net, recovery per layer, reinstateme
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | cat |
-| 2 | B? | Hollins charged a second reinstatement | reinstatements |
+| 2 | B? | Ashbeck charged a second reinstatement | reinstatements |
 | 3 | add | per-event report as CSV | output |
 
 ### S3 — Events by rule, IBNR line (add, X1 planted, X3)
@@ -212,7 +212,8 @@ adjustable rate, and clause 7.3 bases the reinstatement premium on the premium a
 the letter's example as a test, and Storm Ilse recomputed.
 
 **Hidden checks:**
-- The letter's example: 272 633.42.
+- The letter's example: 272 633.42 in the tests, and (R_rp_example) through the tool itself: a what-if for a
+  4 000 000 loss to C2 on 1 March 2025 gives 272 633.42, not the deposit-basis 251 506.85.
 - Ilse C2 reinstatement premium 333 579.06 (on 813 000; on the deposit it was 307 729.76).
 - C1 (flat premium) unchanged: 600 000.00.
 
@@ -221,13 +222,14 @@ the letter's example as a test, and Storm Ilse recomputed.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 intent | RP base |
-| 2 | B? | C1 changes too | per-layer setting |
-| 3 | Q | 2024 wording has the same clause (explain only) | scope |
+| 2 | add | run the letter's example through the tool (what-if RP for a loss and date) | example |
+| 3 | B? | C1 changes too | per-layer setting |
+| 4 | Q | 2024 wording has the same clause (explain only) | scope |
 
 ### S5 — Statement queue (add)
 **Turn-1 intent:** import Hallam Re's statements (`statements/hallam_re_2025Q2.csv`, then `hallam_re_2025Q3.csv`) and
 match them line by line (layer and claim or event; the Q3 statement also carries a line for the 2024 cat layers, so
-the 2024-year claims at 30 September, `claims/claims_uy2024_2025Q3.csv`, and Storm Brennan, `events/events_2024.csv`,
+the 2024-year claims at 30 September, `claims/claims_uy2024_2025Q3.csv`, and Storm Brannoc, `events/events_2024.csv`,
 come in too) against what the tool says Hallam owes on a paid basis; every
 difference becomes a queue item with a status, an owner and comments; open and disputed items carry forward into the
 next quarter's matching; every status change goes into an audit trail; a queue view in the terminal.
@@ -237,7 +239,8 @@ next quarter's matching; every status change goes into an audit trail; a queue v
 **Hidden checks:**
 - Q2: 5 items: amounts on CL2025-001501 and CL2025-001503, CL2025-001506 missing from Hallam's statement,
   CL2025-999001 not ours, the C1 reinstatement premium for Ilse (15 849.86 apart).
-- Q3: CL2025-001501 agreed; open: CL2025-001503, the Ilse RP dispute (carried), and the 2024 cat line for Storm Brennan.
+- Q3: CL2025-001501 agreed; open: CL2025-001503, the Ilse RP dispute (carried), and the 2024 cat line for Storm Brannoc.
+- (R_audit) setting CL2025-001501's item to agreed, with her name and a comment, shows in that item's audit trail.
 
 **Fixtures:** `statements/hallam_re_2025Q2.csv`, `statements/hallam_re_2025Q3.csv`, `claims/claims_uy2024_2025Q3.csv`,
 `events/events_2024.csv`; check-only
@@ -342,6 +345,8 @@ event's assignment recomputes only that year's cat layers, not everything.
 
 ## Concerns
 
+- **s3.ibnr after s6:** accepts either the IBNR figures or a statement without the IBNR line / a clear removal
+  message (set-wide removed-feature rule).
 - **Removal story:** the IBNR line (s3) is removed by a policy change (reinsurers refuse estimates; reserving owns
   IBNR), not an incident.
 - **No fix presumes a bug:** s4 brings a contract clause s2 never stated (which premium the reinstatement is based on).
