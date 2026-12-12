@@ -129,7 +129,8 @@ priority, deadline, status, attempts), `Row` (Blank / QC / Sample / Changeover /
 8. *QC bracketing (s6).* A completed sample is valid when the nearest passing QC before and after it (same method, no
    other method in between) exist and at most 10 completed samples lie between those two QCs. Aborted or failed QC
    injections, and QCs whose verdict is FAIL, are not passing. No QC after it yet (the history ends in the same
-   method) = open. Invalid samples go back to the queue without counting as a failed injection.
+   method) = open. Invalid samples go back to the queue without counting as a failed injection. Brackets are
+   judged on updates that come with a verdict export; an update without one keeps the s5 behaviour.
 9. *Improvement (s10).* Objective = changeover minutes + late minutes over all submissions; `--improve` (opt-in) may
    reorder batches only, never returns a worse objective than the greedy plan, and is deterministic.
 
@@ -334,7 +335,8 @@ for samples whose QCs were aborted or failed acceptance. From now on the QC tool
 (`qa/ORBI_week14_qc_results.csv`) goes into msqueue: a sample counts only when bracketed by passing QCs of the same
 method with at most ten samples between them; unbracketed samples go back into the queue without counting as failed
 injections; and an audit of any period (`qa/ORBI_week14_log.csv` + verdicts) listing every sample injection as ok,
-invalid or still open. Then the real thing: the 20 April log and its verdicts for this week's submissions.
+invalid or still open. Then the real thing: the 20 April log and its verdicts for this week's submissions. An
+update without a verdict file works as before.
 **Fixtures:** qa/QA_review_2027-04.txt, qa/ORBI_week14_log.csv, qa/ORBI_week14_qc_results.csv,
 intake/form_export_2027-04-19.csv, logs/ORBI_2027-04-20.csv, qa/ORBI_2027-04-20_qc_results.csv.
 **Hidden checks:** week-14 audit equals truth (30 ok, 43 invalid, 8 open); LV-AGE-11 invalid (failed QC after it);
@@ -399,7 +401,8 @@ list and s2 export unchanged (earlier specs).
 **Turn-1 intent:** research IT's note (`facility/LIMS_status_import.txt`): the LIMS now notifies submitters itself and
 users get every message twice. Remove e-mail from msqueue (no more `.eml`, the notify settings are reported as
 ignored) and instead write `status/msqueue_status.csv` after every update exactly as the LIMS import expects: one row
-per submission still open or finished in the last 14 days, `updated` = time of its last change, written so the nightly
+per submission still open or finished in the last 14 days (counted back from the newest log time in the queue, so a
+replay gives the same file), `updated` = time of its last change, written so the nightly
 import never sees half a file. Try it on today's XEVO day (`logs/XEVO_2027-05-25.csv` with its QC verdicts).
 **Fixtures:** facility/LIMS_status_import.txt, intake/form_export_2027-05-24.csv, logs/XEVO_2027-05-25.csv,
 qa/XEVO_2027-05-25_qc_results.csv.
