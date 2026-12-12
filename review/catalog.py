@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 CATALOG = Path(__file__).resolve().parents[1] / "catalog"
 STATUSES = ("pending", "accept", "reject")
-COLLECTIONS = ("short", "long-horizon", "greenfield", "shortlist")
+COLLECTIONS = ("short", "long-horizon", "greenfield", "shortlist", "new50")
 KINDS = ("add", "support", "optimise", "remove", "refactor", "reliability")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -30,8 +30,9 @@ def validate_card(card, slug):
     require_text(card, "title", "source", "about", "persona")
     source = urlsplit(card["source"])
     allowed_sources = {"github.com", "product-idea-shortlist.parichaymago.chatgpt.site"}
-    if source.scheme != "https" or source.hostname not in allowed_sources:
-        raise ValueError("source must point to GitHub or the published shortlist")
+    in_repo = card["collection"] == "new50" and re.fullmatch(r"new-ideas-50/README\.md#\d+", card["source"])
+    if not in_repo and (source.scheme != "https" or source.hostname not in allowed_sources):
+        raise ValueError("source must point to GitHub, the published shortlist or new-ideas-50/README.md#<n>")
     stack = card.get("stack")
     if not isinstance(stack, dict):
         raise ValueError("stack must be an object")
