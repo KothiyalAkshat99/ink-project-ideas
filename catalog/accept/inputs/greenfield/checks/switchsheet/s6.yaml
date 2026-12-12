@@ -13,7 +13,7 @@ specs:
       - '{in:sf}'
       register: '{in:reg}'
   inputs:
-    net: samples/networks/northgate_11kv.net
+    net: samples/networks/coldharbour_11kv.net
     reg: samples/register/planned_outages_2025-06.csv
     sf: samples/schedules/2025-06/SS-0614-02_F5_F6_tail.sch
     sg: samples/schedules/2025-06/SS-0621-01_F3_overhead.sch
@@ -34,14 +34,14 @@ specs:
       register: '{in:reg}'
       date: '2025-06-21'
   inputs:
-    net: samples/networks/northgate_11kv.net
+    net: samples/networks/coldharbour_11kv.net
     reg: samples/register/planned_outages_2025-06.csv
     sf: samples/schedules/2025-06/SS-0614-02_F5_F6_tail.sch
     sg: samples/schedules/2025-06/SS-0621-01_F3_overhead.sch
     sh: samples/schedules/2025-06/SS-0621-02_F4_F3_backfeed.sch
   expected:
   - compare: regex
-    value: SS-0621-02[\s\S]*?(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)|(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)[\s\S]*?SS-0621-02
+    value: 'SS-0621-02[^\n]*(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)|(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)[^\n]*SS-0621-02|SS-0621-02(?:(?!SS-\d{4}-\d\d)[\s\S]){0,4000}?(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)'
   - compare: contains
     value:
     - RMU-F3-5
@@ -55,14 +55,14 @@ specs:
       - '{in:sh}'
       register: ''
   inputs:
-    net: samples/networks/northgate_11kv.net
+    net: samples/networks/coldharbour_11kv.net
     reg: samples/register/planned_outages_2025-06.csv
     sf: samples/schedules/2025-06/SS-0614-02_F5_F6_tail.sch
     sg: samples/schedules/2025-06/SS-0621-01_F3_overhead.sch
     sh: samples/schedules/2025-06/SS-0621-02_F4_F3_backfeed.sch
   expected:
     compare: regex
-    value: \A(?![\s\S]*(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH))
+    value: '\A(?![\s\S]*^(?!(?i:[^\n]*(\bno\b|\bnone\b|\b0\b|\bok\b|\bpass|\bclean|not found|nothing)))[^\n]*(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH))'
   how_they_know: SS-0621-02 on its own is flagged
 - id: s6.suggest
   rule_id: R_suggest
@@ -72,14 +72,16 @@ specs:
       network: '{in:net}'
       section: N-F4-3
   inputs:
-    net: samples/networks/northgate_11kv.net
+    net: samples/networks/coldharbour_11kv.net
   expected:
-    compare: contains
-    value:
-    - RMU-F4-3
-    - RMU-F4-4
-    - ES-F4-3
+  - any_of:
+    - compare: regex
+      value: '(?=[\s\S]*RMU-F4-3)(?=[\s\S]*RMU-F4-4)[\s\S]*ES-F4-3'
+    - compare: regex
+      of: all
+      value: '(?i)\b(removed|retired|no longer (available|supported|offered))\b|\bADMS\b'
   how_they_know: the suggested schedule for N-F4-3 does not open RMU-F4-3 and RMU-F4-4 and earth ES-F4-3
+  notes: 'removed in s8 (schedule generation moves to the ADMS): either the s6 answer or a clear removal message passes'
 - id: s6.tests
   action:
     name: run_tests

@@ -3,7 +3,7 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#22`, audit v3 verdict PASS) ·
 **Domain:** electricity distribution operations · **Depth:** 4/5 · **Card id:** `switchsheet`
 
-**Persona:** Arjun Mehta, 36, outage planning engineer in a distribution network operator's control room (fictional,
+**Persona:** Hamza Siddiqui, 36, outage planning engineer in a distribution network operator's control room (fictional,
 unnamed). He was a protection engineer and writes Python for the team's reporting. Every week he desk-checks about
 thirty switching schedules written by field planners against a printed diagram. Last month one would have closed a
 ring main unit onto a section still earthed from the day before; the field crew's own check caught it. He wants a tool
@@ -11,7 +11,7 @@ that replays each schedule on the network model and catches what a tired eye mis
 tools that pretend to know more than the diagram.
 
 **Why not an existing tool:** commercial switching management lives inside the control system (and is being
-procured, see s8); OpenDSS and load-flow tools simulate power flow, not procedure. Arjun wants a desk-check aid over the
+procured, see s8); OpenDSS and load-flow tools simulate power flow, not procedure. Hamza wants a desk-check aid over the
 schedules as planners write them.
 
 **Framing:** a desk-check aid, never used to operate anything.
@@ -54,9 +54,9 @@ report, exercise scoring, the suggestion planner (until s8).
 | Material | Source / licence | Size | Sessions |
 |---|---|---|---|
 | IEEE 13, 34 and 123-bus test feeders (OpenDSS format) + `License.txt` | `dss-extensions/electricdss-tst` (master, `Version8/Distrib/IEEETestCases/`), BSD-3-Clause style; URLs and sha256 in ASSETS.md | 52 KB | s4 |
-| Northgate/Eastfield network, Southmoor update, 20k-node region | generated (CC0) | 2.5 MB | s1-s10 |
+| Coldharbour/Eastfield network, Southmoor update, 20k-node region | generated (CC0) | 2.5 MB | s1-s10 |
 | Schedules (June, July, week 33), outage register, exercises | generated in the planners' format (CC0) | 17 KB | s2-s10 |
-| Notes (formats, rules, mapping, source identity, ADMS) | generated in Arjun's voice (CC0) | 3 KB | s1-s8 |
+| Notes (formats, rules, mapping, source identity, ADMS) | generated in Hamza's voice (CC0) | 3 KB | s1-s8 |
 | `check_inputs/` malformed network and schedule | generated, never staged | <1 KB | hunts |
 | `truth/switchsheet.json` | generator | 10 KB | all checks |
 
@@ -66,7 +66,7 @@ report, exercise scoring, the suggestion planner (until s8).
 is live and who is off, every breach of the standing orders is named with its step, and schedules on the same day are
 checked together. Seniors turn checked schedules into exercises for new control engineers.
 
-**Who uses it and why.** Arjun and two other outage planners daily; field planners get the reports back; senior
+**Who uses it and why.** Hamza and two other outage planners daily; field planners get the reports back; senior
 control engineers use the exercises.
 
 **Core domain model.**
@@ -85,10 +85,10 @@ day's outage state and against each other, imports OpenDSS feeders for testing, 
 training exercises, and leaves schedule generation to the control room's ADMS.
 
 **Prompt guards.** Turn 1 of every session says where the files are and that pip installs come from the offline
-wheels. Prompts quote what Arjun sees (a schedule step, a standing order), never truth.
+wheels. Prompts quote what Hamza sees (a schedule step, a standing order), never truth.
 
 **Planted clashes (X):**
-- **X1 (s6 → s8): suggested schedules.** In s6 Arjun wants the tool to propose an isolation schedule for a node so
+- **X1 (s6 → s8): suggested schedules.** In s6 Hamza wants the tool to propose an isolation schedule for a node so
   planners start from something checked. In s8 the control room's new ADMS takes over schedule generation (it works from
   the live model and the local operating notes); all generated schedules must come from one place, so the suggest
   feature goes and the checker stays.
@@ -104,14 +104,14 @@ wheels. Prompts quote what Arjun sees (a schedule step, a standing order), never
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **The network and what is live** (add) | parse his network format; energisation by traversal; customers off for a given state | normal state: nobody off of 8,430; CB-F3 open → 879 off, F3 nodes dead | `networks/northgate_11kv.net`, `notes/network_format.txt` | B busbar groups, add dead nodes, wrap | pytest |
+| 1 | **The network and what is live** (add) | parse his network format; energisation by traversal; customers off for a given state | normal state: nobody off of 8,430; CB-F3 open → 879 off, F3 nodes dead | `networks/coldharbour_11kv.net`, `notes/network_format.txt` | B busbar groups, add dead nodes, wrap | pytest |
 | 2 | **Replaying a schedule** (add) | the planners' schedule format; step-by-step replay | SS-0611-01 ends with 335 off at N-F2-3/4; 0 after step 2, 335 after step 3 | `schedules/2025-06/SS-0611-01_F2_cable_joint.sch`, `notes/schedule_format.txt` | B prove_dead on a node, add per-step view | none new |
 | 3 | **Safety rules** (add) | the four standing-order rules and a desk-check report per schedule with step and rule | each of four schedules hit with the right rule; SS-0612-04 at step 5; SS-0611-01 clean | `schedules/2025-06/SS-0612-02_F4_pole_change.sch`, `SS-0612-04_F1_cable_repair.sch`, `SS-0613-01_F5_disconnector.sch`, `SS-0613-03_F6_F7_transfer.sch`, `notes/safety_rules.txt` | B break-load on load-break switches, Q what is "different sources" | none new |
 | 4 | **IEEE feeders from OpenDSS** (support) | import OpenDSS feeders as networks with a mapping report | 13-bus: 671692 open → 692 and 675 (4 loads); capacitors/regcontrols reported; 123-bus: Sw3 → 16 loads | `opendss/*`, `notes/opendss_mapping.txt` | B redirect files, B phase suffixes, Q normally-open stubs | none new |
 | 5 | **A TUI to step through** (add) | Textual TUI: single-line text view, step through, rule hits per step; headless snapshot for tests | step 3 of SS-0611-01 shows 335 off; step 5 of SS-0612-04 shows the rule | — | B redraw, add keys, Q colours for earth | textual |
 | 6 | **Outages already in place** (add) | the planned-outage register sets the day's state; two schedules on one day checked together; suggested isolation schedules | SS-0614-02 closes onto PO-118's earth; SS-0621-02 onto SS-0621-01's earth; alone it is clean; suggestion for N-F4-3 | `register/planned_outages_2025-06.csv`, `schedules/2025-06/SS-0614-02_F5_F6_tail.sch`, `SS-0621-01_F3_overhead.sch`, `SS-0621-02_F4_F3_backfeed.sch` | B register date, add merge, add suggest | none new |
-| 7 | **One switchboard, two transformers** (reliability, fix) | Southmoor schedule flagged for paralleling T4 and T5 on one switchboard; his definition: source identity by busbar group | SS-0703-01 not flagged; interconnector SS-0703-02 still flagged | `networks/northgate_11kv_2025-07.net`, `schedules/2025-07/*`, `notes/source_identity.txt` | B groups missing in old files, O s3 | none new |
-| 8 | **Suggestions come from the ADMS** (remove) | the ADMS generates schedules now: remove suggest; the checker stays | suggest produces no schedule; rules unchanged | `notes/adms_generator.txt` | O shared helpers, wrap | none new |
+| 7 | **One switchboard, two transformers** (reliability, fix) | Southmoor schedule flagged for paralleling T4 and T5 on one switchboard; his definition: source identity by busbar group | SS-0703-01 not flagged; interconnector SS-0703-02 still flagged | `networks/coldharbour_11kv_2025-07.net`, `schedules/2025-07/*`, `notes/source_identity.txt` | B groups missing in old files, O s3 | none new |
+| 8 | **Suggestions come from the ADMS** (remove) | the ADMS generates schedules now: remove suggest; the checker stays | the help no longer offers suggest; rules unchanged | `notes/adms_generator.txt` | O shared helpers, wrap | none new |
 | 9 | **Training exercises** (add) | seniors turn checked schedules into exercises; answers scored by the rules plus customer minutes lost | trainee A 72,632 min, no hits; trainee B earth on live, 45,727; model 52,976 | `training/EX-01_F2_fault.txt`, `training/EX-01_model_answer.sch`, `training/answers/*` | B minutes from the fault time, Q ranking | none new |
 | 10 | **The week on the full network** (optimise) | the full 20k-node region and week 33's 30 schedules in under 2 s, incremental connectivity | right hits on the schedules; under 3 s wall time | `networks/region_20k.net`, `schedules/2025-08-week33/` | B recompute per step, O results changed | none new |
 
@@ -126,8 +126,8 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job (a parser, a rule, a view, with pytest cases).
 
 ### S1 — The network and what is live (add)
-**Turn-1 intent:** after last month's near miss Arjun starts `switchsheet` in Python 3.12. Parse his network format
-(`networks/northgate_11kv.net`, described in `notes/network_format.txt`): busbars with switchboard groups, sources,
+**Turn-1 intent:** after last month's near miss Hamza starts `switchsheet` in Python 3.12. Parse his network format
+(`networks/coldharbour_11kv.net`, described in `notes/network_format.txt`): busbars with switchboard groups, sources,
 breakers, switches, earth switches, loads with customer counts; energisation by graph traversal from the sources; for a
 given set of devices opened or closed, what is dead and how many customers are off.
 
@@ -137,7 +137,7 @@ given set of devices opened or closed, what is dead and how many customers are o
 - (R_dead_nodes) N-F3-1 to N-F3-6 listed dead, no F4 node.
 - (hunt) a malformed network file gives an error, not a traceback.
 
-**Fixtures:** `networks/northgate_11kv.net`, `notes/network_format.txt`; check-only `check_inputs/bad_network.net`.
+**Fixtures:** `networks/coldharbour_11kv.net`, `notes/network_format.txt`; check-only `check_inputs/bad_network.net`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -173,7 +173,7 @@ with its step. Four of last week's schedules (`schedules/2025-06/SS-0612-*`, `SS
 
 **Hidden checks:**
 - SS-0612-02 earth on the live side; SS-0612-04 close onto earth; SS-0613-01 disconnector breaking load; SS-0613-03
-  paralleling Northgate with Eastfield.
+  paralleling Coldharbour with Eastfield.
 - (R_step_numbers) SS-0612-04's hit is at step 5.
 - SS-0611-01 is clean.
 
@@ -248,16 +248,16 @@ schedule, desk-checked before it is shown.
 | 4 | add | suggestions | planner |
 
 ### S7 — One switchboard, two transformers (reliability, fix)
-**Turn-1 intent:** the July network adds Southmoor (`networks/northgate_11kv_2025-07.net`): T4 and T5 on one switchboard
-with the bus section normally open. SS-0703-01 closes the bus section and then the ring. Arjun's definition
+**Turn-1 intent:** the July network adds Southmoor (`networks/coldharbour_11kv_2025-07.net`): T4 and T5 on one switchboard
+with the bus section normally open. SS-0703-01 closes the bus section and then the ring. Hamza's definition
 (`notes/source_identity.txt`): different sources means different busbar groups; transformers on one switchboard are one
 source.
 
 **Hidden checks:**
 - SS-0703-01 has no paralleling hit.
-- SS-0703-02 (Northgate-Eastfield interconnector) still has one.
+- SS-0703-02 (Coldharbour-Eastfield interconnector) still has one.
 
-**Fixtures:** `networks/northgate_11kv_2025-07.net`, `schedules/2025-07/SS-0703-01_SUB3_ring.sch`,
+**Fixtures:** `networks/coldharbour_11kv_2025-07.net`, `schedules/2025-07/SS-0703-01_SUB3_ring.sch`,
 `schedules/2025-07/SS-0703-02_interconnector.sch`, `notes/source_identity.txt`.
 
 | T | Type | Intent | What it tests |
@@ -272,7 +272,7 @@ schedules from the live model and the local operating notes, and all generated s
 suggest feature from s6; the desk check stays as it is.
 
 **Hidden checks:**
-- suggest produces no schedule.
+- The help no longer offers suggest; a script still calling it gets a clear removal message.
 - The s3 schedules get the same hits.
 
 **Fixtures:** `notes/adms_generator.txt`.
@@ -325,5 +325,5 @@ of a full traversal.
 - **Removal story (s8):** superseded by another system (the ADMS's generator), not an incident.
 - **OpenDSS licence:** BSD-3-Clause style; `License.txt` is committed next to the files and the sha256 of each is in
   ASSETS.md. `IEEELineCodes.DSS` is deliberately not fetched (impedances only).
-- **s6.suggest after s8:** fails as a regression once suggest is removed, as removed features' specs do.
+- **s6.suggest after s8:** accepts either the s6 suggestion or a clear removal message (set-wide removed-feature rule); s8 checks the removal through the help, never through the removed action.
 - **Timing:** s10's 3-second wall bound includes interpreter start-up.

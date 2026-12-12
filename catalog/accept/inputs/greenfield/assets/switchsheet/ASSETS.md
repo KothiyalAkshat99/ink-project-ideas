@@ -21,22 +21,22 @@ repository's `License.txt` (BSD-3-Clause style: Copyright (c) 2008-2024 Electric
 The 123-bus master also redirects to `IEEELineCodes.DSS` (line impedances), which is not fetched: switchsheet only
 needs connectivity, and the missing file is part of the mapping report.
 
-**Synthetic (everything else):** the Northgate / Eastfield / Southmoor networks, the 20k-node region, schedules,
+**Synthetic (everything else):** the Coldharbour / Eastfield / Southmoor networks, the 20k-node region, schedules,
 planners, the outage register and exercises are fictional. Truth comes from the generator's network model (graph
-traversal plus the four rules as Arjun's notes state them); the s4 truth comes from a minimal OpenDSS reader over the
+traversal plus the four rules as Hamza's notes state them); the s4 truth comes from a minimal OpenDSS reader over the
 real files (circuit bus1 as source, lines and transformer windings as connections, one customer per Load).
 
 Regenerate: `python3 -I gen/build_all.py` (about a second).
 
 | File(s) | Purpose / checks | Sessions | Source | Licence | Size | How made |
 |---|---|---|---|---|---|---|
-| `samples/networks/northgate_11kv.net`, `samples/notes/network_format.txt` | Northgate + Eastfield 11 kV: 8 feeders, open points, 8,430 customers | s1-s9 | generated | own (CC0) | 8 KB | build_northgate() |
+| `samples/networks/coldharbour_11kv.net`, `samples/notes/network_format.txt` | Coldharbour + Eastfield 11 kV: 8 feeders, open points, 8,430 customers | s1-s9 | generated | own (CC0) | 8 KB | build_coldharbour() |
 | `samples/schedules/2025-06/SS-0611-01_F2_cable_joint.sch`, `samples/notes/schedule_format.txt` | clean schedule with a backfeed first | s2, s3, s5 | generated | CC0 | 1 KB | sched_text() |
 | `samples/schedules/2025-06/SS-0612-*.sch`, `SS-0613-*.sch`, `samples/notes/safety_rules.txt` | four schedules, one breach each | s3, s5, s8 | generated | CC0 | 2 KB | main() |
 | `samples/opendss/*` | IEEE 13, 34 and 123-bus feeders + licence | s4 | OpenDSS test repo (see above) | BSD-3-Clause style | 52 KB | fetched |
-| `samples/notes/opendss_mapping.txt` | Arjun's mapping rules | s4 | generated | CC0 | <1 KB | DSS_NOTE |
+| `samples/notes/opendss_mapping.txt` | Hamza's mapping rules | s4 | generated | CC0 | <1 KB | DSS_NOTE |
 | `samples/register/planned_outages_2025-06.csv`, `samples/schedules/2025-06/SS-0614-02*.sch`, `SS-0621-0{1,2}*.sch` | outage PO-118 in place; two schedules on one day | s6 | generated | CC0 | 2 KB | main() |
-| `samples/networks/northgate_11kv_2025-07.net`, `samples/schedules/2025-07/*`, `samples/notes/source_identity.txt` | Southmoor: two transformers on one switchboard; interconnector | s7 | generated | CC0 | 13 KB | build_northgate(extra_sub3) |
+| `samples/networks/coldharbour_11kv_2025-07.net`, `samples/schedules/2025-07/*`, `samples/notes/source_identity.txt` | Southmoor: two transformers on one switchboard; interconnector | s7 | generated | CC0 | 13 KB | build_coldharbour(extra_sub3) |
 | `samples/notes/adms_generator.txt` | the control room's ADMS takes over generated schedules | s8 | generated | CC0 | <1 KB | ADMS_NOTE |
 | `samples/training/*` | exercise EX-01, model answer, two trainee answers | s9 | generated | CC0 | 2 KB | main() |
 | `samples/networks/region_20k.net`, `samples/schedules/2025-08-week33/*` | 20,550-node region, 30 schedules (17 with a breach) | s10 | generated | CC0 | 2.4 MB | build_big() |

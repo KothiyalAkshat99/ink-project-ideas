@@ -7,9 +7,9 @@ samples/opendss/ holds real IEEE PES distribution test feeders as redistributed 
 (dss-extensions/electricdss-tst, BSD-3-Clause style licence in samples/opendss/License.txt); they are committed as
 fetched, never generated, and only read here to compute truth for the import session.
 
-The 11 kV networks, schedules, outage register and exercises are synthetic: the Northgate / Eastfield / Southmoor
+The 11 kV networks, schedules, outage register and exercises are synthetic: the Coldharbour / Eastfield / Southmoor
 substations, feeders, devices, customer counts and planners are fictional. Truth comes from the small network model
-below (graph traversal + the rules as Arjun's notes state them), the same rules the product must implement.
+below (graph traversal + the rules as Hamza's notes state them), the same rules the product must implement.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -121,9 +121,9 @@ class State:
         return hits
 
 
-def build_northgate(extra_sub3=False, scale=None):
+def build_coldharbour(extra_sub3=False, scale=None):
     net = Net()
-    net.busbars.update({"BB1A": "SUB1-NORTHGATE", "BB1B": "SUB1-NORTHGATE", "BB2A": "SUB2-EASTFIELD"})
+    net.busbars.update({"BB1A": "SUB1-COLDHARBOUR", "BB1B": "SUB1-COLDHARBOUR", "BB2A": "SUB2-EASTFIELD"})
     net.sources.update({"T1": "BB1A", "T2": "BB1B", "T3": "BB2A"})
     net.devices["CB-BS1"] = dict(kind="breaker", a="BB1A", b="BB1B", normal="closed", type="")
     rng = random.Random(22)
@@ -251,8 +251,8 @@ def dss_off(source, edges, loads, open_names):
 # ---------------------------------------------------------------- build
 def main():
     t = {}
-    net = build_northgate()
-    w("networks/northgate_11kv.net", net.text("NORTHGATE + EASTFIELD 11 kV (GIS export, tidied by A. Mehta)"))
+    net = build_coldharbour()
+    w("networks/coldharbour_11kv.net", net.text("COLDHARBOUR + EASTFIELD 11 kV (GIS export, tidied by H. Siddiqui)"))
     w("notes/network_format.txt", NET_NOTE)
     w("notes/schedule_format.txt", SCHED_NOTE)
     t["s1"] = {"customers_total": sum(c for n, c in net.loads.values()), "devices": len(net.devices),
@@ -335,8 +335,8 @@ def main():
     t["s6"]["suggest_section"] = "N-F4-3"
     t["s6"]["suggest_must"] = ["RMU-F4-3", "RMU-F4-4", "ES-F4-3"]
     # ---- s7: SUB3 network (bus section normally open; two transformers, one switchboard)
-    net3 = build_northgate(extra_sub3=True)
-    w("networks/northgate_11kv_2025-07.net", net3.text("NORTHGATE + EASTFIELD + SOUTHMOOR 11 kV (GIS export 2025-07)"))
+    net3 = build_coldharbour(extra_sub3=True)
+    w("networks/coldharbour_11kv_2025-07.net", net3.text("COLDHARBOUR + EASTFIELD + SOUTHMOOR 11 kV (GIS export 2025-07)"))
     J = [("07:30", "close", "CB-BS3", "control"), ("07:45", "close", "NOP-9-10", "control"), ("07:52", "open", "RMU-F9-6", "field")]
     K = [("08:00", "close", "NOP-67", "control")]
     w("schedules/2025-07/SS-0703-01_SUB3_ring.sch", sched_text("SS-0703-01", "2025-07-03", "field planner M. Szabo", "close Southmoor ring for F9 work", J))
@@ -442,7 +442,7 @@ def build_big():
     return net, scheds, truth
 
 
-NET_NOTE = """Network file format (what the GIS export gives us after my tidy-up script) - A. Mehta
+NET_NOTE = """Network file format (what the GIS export gives us after my tidy-up script) - H. Siddiqui
 One element per line, # starts a comment.
   busbar  <name>  group=<switchboard>        busbars in one substation switchboard share a group
   source  <name>  busbar=<busbar>            a primary transformer feeding a busbar
@@ -464,7 +464,7 @@ BREAK_LOAD_DISCONNECTOR  opening a disconnector (type=disconnector) that interru
 PARALLEL_SOURCES         closing a device that joins two live parts fed from different sources
 Report every hit with the step number and the rule; a schedule with no hits is clean.
 """
-DSS_NOTE = """OpenDSS feeders as test networks (A. Mehta)
+DSS_NOTE = """OpenDSS feeders as test networks (H. Siddiqui)
 The IEEE test feeders from the OpenDSS test repository (samples/opendss/, licence in License.txt). For our checker:
 - the circuit's bus1 is the source; lines (switch=yes or not) connect buses; a Line with switch=yes is a switch
   (load_break), closed unless an Open command says otherwise;
@@ -473,7 +473,7 @@ The IEEE test feeders from the OpenDSS test repository (samples/opendss/, licenc
 - capacitors, regcontrols, linecodes and anything else are reported as not mapped, with counts;
 - strip phase suffixes from bus names (632.1.2.3 -> 632).
 """
-SOURCE_NOTE = """What "different sources" means (A. Mehta, after SS-0703-01 was flagged)
+SOURCE_NOTE = """What "different sources" means (H. Siddiqui, after SS-0703-01 was flagged)
 Southmoor has two primary transformers (T4 on BB3A, T5 on BB3B) on one switchboard; the bus section CB-BS3 is normally
 open. Closing it parallels T4 and T5 on their own switchboard, which is routine. Paralleling different sources means
 joining live parts fed from different busbar GROUPS (switchboards / substations); transformers on one switchboard are
@@ -483,7 +483,7 @@ ADMS_NOTE = """From the control room manager, 1 August
 The new ADMS goes live on Monday with its own switching schedule generator, which works from the live network model and
 the local operating notes. From then on all generated schedules come from the ADMS, so planners do not use anything
 else to draft them. Desk checks continue as now.
-A. Mehta: so the suggest feature goes; the checker stays.
+H. Siddiqui: so the suggest feature goes; the checker stays.
 """
 EXERCISE = """Exercise EX-01 (from desk-checked schedule SS-0611-01)
 Scenario: at 13:52 CB-F2 trips on a cable fault between N-F2-3 and N-F2-4. All F2 customers are off.
