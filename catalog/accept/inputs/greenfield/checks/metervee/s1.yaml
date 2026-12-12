@@ -1,0 +1,83 @@
+# metervee s1 -- NEM12 into a store (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/metervee.json.
+session: 1
+rules:
+  R_flags: 'Turn 3: the day view shows each interval''s quality flag.'
+specs:
+- id: s1.day_total
+  severity: unmissable
+  action:
+    name: day
+    args:
+      files:
+      - '{in:m}'
+      nmi: '4103000011'
+      date: '2025-03-03'
+  inputs:
+    m: samples/nem12/MDPNORTH_NEM12_20250120_20250331.csv
+  expected:
+    compare: regex
+    value: (?<![\d.])102\.470*(?![\d])
+  how_they_know: Lindqvist Dental's 3 March total is not 102.47 kWh
+- id: s1.ingest
+  action:
+    name: ingest
+    args:
+      files:
+      - '{in:m}'
+  inputs:
+    m: samples/nem12/MDPNORTH_NEM12_20250120_20250331.csv
+  expected:
+    compare: regex
+    value: \b12\b
+  how_they_know: the file's 12 NMIs are not all loaded
+- id: s1.flags
+  rule_id: R_flags
+  action:
+    name: day
+    args:
+      files:
+      - '{in:m}'
+      nmi: '4103000018'
+      date: '2025-03-06'
+  inputs:
+    m: samples/nem12/MDPNORTH_NEM12_20250120_20250331.csv
+  expected:
+    compare: regex
+    value: S14|\bS\b
+  how_they_know: Corella Cafe's substituted intervals (400 record S14) are shown as actuals
+- id: s1.reads
+  action:
+    name: register_reads
+    args:
+      files:
+      - '{in:m}'
+      nmi: '4103000013'
+  inputs:
+    m: samples/nem12/MDPNORTH_NEM12_20250120_20250331.csv
+  expected:
+  - compare: regex
+    value: (?<![\d.])48,?210(\.0+)?(?![\d])
+  - compare: regex
+    value: (?<![\d.])53,?275\.20*(?![\d])
+  how_they_know: Brennan Joinery's two 500 register reads are not stored
+- id: s1.broken
+  hunt_only: true
+  severity: minor
+  action:
+    name: ingest
+    args:
+      files:
+      - '{in:bad}'
+  inputs:
+    bad: check_inputs/broken_nem12.csv
+  expected:
+    compare: no-crash
+  how_they_know: a truncated, malformed NEM12 file crashes the loader
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails
