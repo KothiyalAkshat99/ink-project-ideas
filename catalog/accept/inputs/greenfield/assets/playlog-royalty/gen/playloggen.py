@@ -280,7 +280,7 @@ def add_version(rng, cat, base, kind):
 STATIONS = {
     "SLT": {"name": "Saltwick Radio", "system": "mAirList (as-played log, custom export template)", "ncarts": 880},
     "FEL": {"name": "Fellside 103", "system": "Rivendell (as-played report, tab-separated)", "ncarts": 820},
-    "KST": {"name": "Kestrel 97.9", "system": "2008 automation PC (vendor gone), fixed-width as-run", "ncarts": 640},
+    "KST": {"name": "Kirkstead 97.9", "system": "2008 automation PC (vendor gone), fixed-width as-run", "ncarts": 640},
     "LWD": {"name": "Lowdale Radio", "system": "transmitter-site automation, cart-only CSV", "ncarts": 560},
 }
 MUSIC_CATS = {"SLT": ["MUS-A", "MUS-B", "MUS-C", "MUS-G"], "FEL": ["CURRENT", "RECURRENT", "GOLD", "GOLD"],
@@ -407,7 +407,7 @@ def build_libraries(rng, cat):
         for _ in range(nloc):
             art = f"{rng.choice(FIRST)} {rng.choice(LAST)}" if rng.random() < 0.5 else f"The {rng.choice(LAST)} {rng.choice(['Sessions', 'Collective', 'Trio', 'Brothers'])}"
             t = rng.choice(["Live in Studio 2", "Shoreline (Demo)", "Saturday at the Quay", "Moorland Song",
-                            "Harbour Lights (Acoustic)", "Market Day", "Fellwalker", "Kestrel Hill", "Pit Village"])
+                            "Harbour Lights (Acoustic)", "Market Day", "Fellwalker", "Kirkstead Hill", "Pit Village"])
             loc = {"id": "", "title": t, "artist_credit": [{"name": art, "joinphrase": ""}], "isrcs": [],
                    "length_ms": rng.randint(160, 300) * 1000, "_kind": "local"}
             items.append({"cart": nextcart(), "rec": loc, "cls": "local", "category": cats[1]})
@@ -459,7 +459,7 @@ NONMUSIC = {
     "FEL": [("9", "JINGLE", "FELLSIDE ID", 6), ("9", "SWEEP", "FELLSIDE SWEEPER", 9), ("8", "NEWS", "NEWS ON THE HOUR", 150),
             ("7", "SPOTS", "COMMERCIAL", 30), ("7", "SPOTS", "COMMERCIAL", 40), ("7", "SPOTS", "COMMERCIAL", 60),
             ("6", "VOICE", "VOICE TRACK", 0), ("5", "PROMO", "PROMO", 20)],
-    "KST": [("J", "JIN", "KESTREL ID", 8), ("J", "JIN", "KESTREL SWEEP", 10), ("N", "NWS", "NEWS", 160),
+    "KST": [("J", "JIN", "KIRKSTEAD ID", 8), ("J", "JIN", "KIRKSTEAD SWEEP", 10), ("N", "NWS", "NEWS", 160),
             ("A", "ADV", "ADVERT", 30), ("A", "ADV", "ADVERT", 40), ("A", "ADV", "ADVERT", 60), ("L", "LNK", "LINK", 0),
             ("P", "PRO", "PROMO", 20)],
     "LWD": [("J", "JINGLE", "Lowdale ID", 6), ("J", "JINGLE", "Lowdale Sweeper", 9), ("N", "NEWS", "News", 120),
@@ -475,7 +475,7 @@ def nonmusic_carts(code):
         for v in range(6 if catn in ("ADV", "SPOTS", "ADVERT") else 2):
             n = base + k * 10 + v
             cart = {"SLT": f"{pfx}{n % 10000:04d}", "FEL": f"{n:06d}", "KST": f"{pfx}{n % 10000:04d}", "LWD": f"N{n % 10000:04d}"}[code]
-            ttl = title if catn not in ("ADV", "SPOTS", "ADVERT") else f"{title} {['Moor Motors', 'Quayside Fish Bar', 'Dale Carpets', 'Northgate Opticians', 'Harbour Dental', 'Tyneview Plumbing'][v]}"
+            ttl = title if catn not in ("ADV", "SPOTS", "ADVERT") else f"{title} {['Moor Motors', 'Quayside Fish Bar', 'Dale Carpets', 'Westgarth Opticians', 'Harbour Dental', 'Tyneview Plumbing'][v]}"
             out.append({"cart": cart, "title": ttl, "category": catn, "dur": dur})
     return out
 
@@ -654,7 +654,7 @@ def write_fel(path, d, ev, libfields, bad_line=None):
 
 
 def write_kst(path, bd, ev, libfields):
-    lines = [f"KESTREL 97.9 AS-RUN   BROADCAST DAY {bd.strftime('%d/%m/%Y')}   06:00-05:59", "-" * 94]
+    lines = [f"KIRKSTEAD 97.9 AS-RUN   BROADCAST DAY {bd.strftime('%d/%m/%Y')}   06:00-05:59", "-" * 94]
     for e in ev:
         lt, _ = to_local(e["start"])
         title, artist = (libfields[e["cart"]][:2]) if e.get("item") else (e["title"], e["artist"])
@@ -1029,11 +1029,19 @@ def main():
             it = [x for x in libs[code] if x["cart"] == cart][0]
             note = ""
             if it["cls"] == "rerec":
-                note = "supplier delivered the 2025 re-recording (see rejections)"
+                note = "2025 re-recording delivered by the supplier, not the original"
             elif it["cls"] == "live":
                 note = "live version, length matches"
             w.writerow([code, cart, rid, "NC", crng.choice(["2026-10-12", "2026-10-13", "2026-10-14"]), note])
     write_csv(f"{T}/s8_recording_rights_2026Q3.csv", RR_H, rr_rows(report(sample, "confirmed", "rr")), "|")
+    # regressions after s8: auto-accept is gone and the s5/s7 checks pass no confirmation sheet, so the
+    # items auto-accept used to match are pending (reported as in the library, ISRC blank)
+    _saved = dict(confirmations)
+    confirmations.clear()
+    write_csv(f"{T}/s5_recording_rights_2026Q3_after_s8.csv", RR_H, rr_rows(report(sam_sf, "confirmed", "rr")), "|")
+    write_csv(f"{T}/s5_performing_right_2026Q3_after_s8.csv", PR_H, pr_rows(report(q3sf, "confirmed", "pr")))
+    write_csv(f"{T}/s7_recording_rights_2026Q3_after_s8.csv", RR_H, rr_rows(report(sample, "confirmed", "rr")), "|")
+    confirmations.update(_saved)
     pend = [{"station": c, "cart": k} for c, k in pending_left]
     json.dump({"pending": pend, "rerec": [{"cart": i["cart"], "wrong_id": i["match"], "wrong_isrc": by_id[i["match"]]["isrcs"][0],
                                           "right_id": i["actual"]["id"], "right_isrc": i["actual"]["isrcs"][0], "title": i["rec"]["title"],
@@ -1090,14 +1098,18 @@ def main():
                 "recording once per station with\nits total play count and total seconds broadcast in the sample weeks. Where you "
                 "cannot identify the\nrecording, report the title and artist as logged and leave the ISRC blank.\n\n"
                 "Returns are due within 30 days of the quarter end.\n\nMusic Reporting Team\n")
-    # rejections: the society found the auto-accepted re-recording lines wrong
-    with open(f"{soc}/rejections_2026Q3.csv", "w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f, lineterminator="\n")
-        w.writerow(["station_code", "reported_isrc", "reported_title", "reported_artist", "reason"])
-        for it in [i for i in libs["SLT"] if i["cls"] == "rerec"]:
-            r = by_id[it["match"]]
-            w.writerow(["SLT", r["isrcs"][0], r["title"], credit_str(r["artist_credit"]),
-                        "ISRC does not match the recording your supplier delivered to this station in 2025 (re-recorded version); please identify and resubmit"])
+    # the society's new matching terms (s8): no automated title matching on lines it receives
+    with open(f"{soc}/recording_rights_matching_terms_2026.txt", "w", encoding="utf-8", newline="\n") as f:
+        f.write("Identification of sound recordings in music returns: revised terms from the 2026Q3 return\n\n"
+                "Dear licensee,\n\nFrom the July-September 2026 return onwards we identify unmatched lines ourselves. Please send\n"
+                "every line for which your station library holds no ISRC with the title and artist as logged and the\n"
+                "ISRC blank, unless a named person at your station has checked the recording and confirmed the ISRC.\n"
+                "Identifications made by software alone (title, artist and length matching) are no longer accepted:\n"
+                "an ISRC on such a line must come from your library or from a confirmation you can show us on request\n"
+                "(who confirmed it and when).\n\n"
+                "Lines with an ISRC taken from your own library are not affected.\n\n"
+                "If you have already prepared the 2026Q3 return, please check it against these terms before sending.\n\n"
+                "Music Reporting Team\n")
     json.dump({"society": "recording-rights", "version": 2, "from_quarter": "2026Q4",
                "transition": "the 2026Q3 return may be sent in version 1 (sample) and must also be sent in version 2 as a trial",
                "return": "census of all plays in the quarter (no sample weeks)", "file": "CSV, UTF-8, comma, header row, trailer row",
@@ -1115,7 +1127,7 @@ def main():
                 "and ends with a trailer row so that we can confirm the file arrived complete.\n\n"
                 "During the transition please send your 2026Q3 return in version 1 as usual, and the same quarter again\n"
                 "in version 2 so that we can test our intake. Version 1 is withdrawn after the 2026Q3 return.\n\n"
-                "Licence ids: Saltwick Radio RS-004417, Fellside 103 RS-004418, Kestrel 97.9 RS-005102,\n"
+                "Licence ids: Saltwick Radio RS-004417, Fellside 103 RS-004418, Kirkstead 97.9 RS-005102,\n"
                 "Lowdale Radio RS-005103.\n\nMusic Reporting Team\n")
     notes = f"{root}/notes"
     os.makedirs(notes, exist_ok=True)
@@ -1128,7 +1140,7 @@ def main():
                 "Exports land in logs/<code>/ once a day. SLT = one CSV per day (semicolons, d/m/y). FEL = one TSV per day\n"
                 "(EVNO = running event number in the day). KST and LWD came with the August 2026 takeover.\n")
     with open(f"{notes}/KST_log_layout.txt", "w", encoding="utf-8", newline="\n") as f:
-        f.write("Kestrel as-run file layout (copied from the binder next to the old automation PC)\n\n"
+        f.write("Kirkstead as-run file layout (copied from the binder next to the old automation PC)\n\n"
                 "One file per BROADCAST DAY: BDyyyymmdd.LOG, 06:00:00 to 05:59:59 the next morning.\n"
                 "Line 1 header, line 2 dashes, last line 'END OF DAY' with the event count. Windows-1252, CRLF.\n\n"
                 "cols  1-6   start time HHMMSS (local)\n"

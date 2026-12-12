@@ -5,7 +5,7 @@ broadcast operations · **Depth:** 4/5 · **Platform:** Node 22 command-line too
 
 **Persona:** Niamh Crossley, 41, the one full-time broadcast engineer of a family-owned company (fictional, unnamed)
 that runs local FM stations on the north-east coast of England: Saltwick Radio (playout on mAirList) and Fellside 103
-(playout on Rivendell), plus, after an August takeover, Kestrel 97.9 (a 2008 automation PC whose vendor is gone) and
+(playout on Rivendell), plus, after an August takeover, Kirkstead 97.9 (a 2008 automation PC whose vendor is gone) and
 Lowdale Radio (transmitter-site automation that logs cart numbers only). She looks after playout PCs, codecs, the
 studio network and the scheduling database, and writes the company's small internal tools in TypeScript on Node.
 The quarterly music-use returns to the two collecting societies (a performing-right society that wants a census of
@@ -61,7 +61,7 @@ work from the lockfile.
 `logs/SLT/` (one semicolon CSV per day), `logs/FEL/` (one TSV per day), `logs/KST/` (fixed-width broadcast-day
 files), `logs/LWD/` (cart-only CSV), `libraries/` (each station's music library export), `reference/catalogue.jsonl`
 (the reference recording catalogue from the music supplier's metadata feed), `societies/` (layouts and letters),
-`review/` (her confirmation sheet), `notes/` (station list, music categories, the Kestrel file layout).
+`review/` (her confirmation sheet), `notes/` (station list, music categories, the Kirkstead file layout).
 
 | File | What it is | First session |
 |---|---|---|
@@ -73,9 +73,9 @@ files), `logs/LWD/` (cart-only CSV), `libraries/` (each station's music library 
 | `reference/catalogue.jsonl` | 2,333 recordings shaped like a MusicBrainz extract: `id` (UUID), `title`, `artist_credit` (names + join phrases, e.g. " feat. "), `isrcs`, `length_ms`, `release_group`, `first_release_date`; radio edits, club mixes, live versions and 2025 re-recordings planted | s4 |
 | `societies/performing_right_layout.json`, `recording_rights_layout_v1.json`, `recording_rights_letter_2026Q3.txt` | both layouts; the letter names the sample weeks (w/c 13 July, w/c 24 August) | s5 |
 | `logs/SLT/2026-10-26.csv` … `2026-11-22.csv` | Saltwick after the breakfast show went live-assist: `Music+Segue` rows spanning two songs + `Cue` rows; early fades | s6 |
-| `logs/KST/BD20260731.LOG` … `BD20260930.LOG`, `notes/KST_log_layout.txt`, `libraries/KST_library.csv` | Kestrel: broadcast day 06:00–05:59, fixed columns, upper case, no ISRCs | s7 |
+| `logs/KST/BD20260731.LOG` … `BD20260930.LOG`, `notes/KST_log_layout.txt`, `libraries/KST_library.csv` | Kirkstead: broadcast day 06:00–05:59, fixed columns, upper case, no ISRCs | s7 |
 | `logs/LWD/lwd_2026-08-01.csv` … `09-30.csv`, `libraries/LWD_library.csv` | Lowdale: `timestamp,cart,secs` only; titles from the library; one cart missing from it | s7 |
-| `societies/rejections_2026Q3.csv`, `review/confirmed_2026Q3.csv` | the recording-rights society rejects five Saltwick lines; her confirmation sheet (station, cart, recording_id, decided_by, decided_on, note) | s8 |
+| `societies/recording_rights_matching_terms_2026.txt`, `review/confirmed_2026Q3.csv` | the recording-rights society's revised identification terms (no software-only matches from the Q3 return); her confirmation sheet (station, cart, recording_id, decided_by, decided_on, note) | s8 |
 | `logs/*/` Oct 2025 – Jun 2026 (+ KST/LWD July) | a year of history for all four stations (≈ 870,000 items), generated | s9 |
 | `societies/recording_rights_layout_v2.json`, `recording_rights_v2_notice.txt` | v2: census, licence ids, ISO 8601 durations, trailer row; Q3 in both versions | s10 |
 
@@ -111,7 +111,7 @@ status isrc / auto / confirmed / review / unmatched), `Decision` (who, when, why
 - Returns group plays by station + recording; plays of unidentified carts are reported as logged (library title and
   artist, ISRC blank); a cart with no title anywhere goes to the exceptions list, not into a return.
 - Overlaps (s6): a play ends where the next item starts if that is earlier than its logged end.
-- Takeover (s7): Kestrel and Lowdale count for the group's returns from 00:00 on 1 August 2026.
+- Takeover (s7): Kirkstead and Lowdale count for the group's returns from 00:00 on 1 August 2026.
 
 **Hard technical cores.**
 - Four log formats with their own quirks: BOM, CRLF, d/m/y, ms, Windows-1252, fixed columns, broadcast days.
@@ -126,10 +126,11 @@ status isrc / auto / confirmed / review / unmatched), `Decision` (who, when, why
 - **X1 (s1 → s3): a day is 24 hours of local time.** s1's week is in summer; s3's week contains the night the clocks
   go back, where local times repeat and a day has 25 hours. Every "sort by local time" shortcut breaks.
 - **X2 (s4 → s8): auto-accept.** s4 asks for fuzzy matches with exactly one candidate to be accepted automatically.
-  In s8 the recording-rights society rejects five lines where the supplier had delivered 2025 re-recordings with the
-  same title and length; the society says matches must be confirmed. The auto-accept option goes; auto matches
-  become review items; confirmations are imported in bulk.
-- **X3 (s1–s5 → s6/s7): one row = one play.** Live-assist segues put two plays in one row with a cue row; Kestrel's
+  In s8 the recording-rights society's revised identification terms take effect: it matches unidentified lines
+  itself and accepts a catalogue ISRC on a non-ISRC library line only when a named person confirmed it. The
+  auto-accept option goes; auto matches become review items; confirmations are imported in bulk (and her sheet shows
+  five songs the supplier had delivered as 2025 re-recordings, which the old auto-accept had put on the originals).
+- **X3 (s1–s5 → s6/s7): one row = one play.** Live-assist segues put two plays in one row with a cue row; Kirkstead's
   files run 06:00–05:59 so a file holds two calendar dates; Lowdale's rows carry only a cart.
 
 **Done at month 10.** `playlog` reads four playout formats, joins time-dependent libraries, matches to a reference
@@ -158,8 +159,8 @@ Every command accepts `--root` (the `royalty/` folder) so it runs against a copy
 | 4 | **Match to the catalogue** (add) | ISRC, then normalised title/artist + 5 s; one candidate is auto-accepted; review queue | radio edit / club mix land on their version; feat/“, The” variants; invalid ISRC falls back; 30-char prefix; live version → review; locals unmatched | reference/catalogue.jsonl | — |
 | 5 | **Quarterly returns** (add) | both societies' Q3 returns from their layouts and letter | sample return = truth; census = truth; header; duplicate carts merged (328); unidentified as logged; stable bytes | societies/*_layout*.json, societies/recording_rights_letter_2026Q3.txt | — |
 | 6 | **Live-assist breakfast** (reliability) | Saltwick's new live-assist export with segues and cue rows | day totals for four weeks; 3 Nov table; segue split 262/175; early fade trimmed to 198 | logs/SLT/2026-10-26…2026-11-22.csv | — |
-| 7 | **Kestrel and Lowdale** (support) | two taken-over stations: broadcast-day files, cart-only logs; Q3 for four | KST/LWD day summaries; 1 Aug 00:00–05:59 from BD0731; LWD titles from library; D0999 exception; four-station sample return | logs/KST/*, logs/LWD/*, libraries/KST_library.csv, libraries/LWD_library.csv, notes/KST_log_layout.txt | — |
-| 8 | **No more auto-accept** (remove) | society rejected five auto-matched lines: remove auto-accept, import confirmations | no `auto` status; old config refused; re-recordings confirmed to 2025 ids; return = truth; rejected ISRCs gone; pending in queue | societies/rejections_2026Q3.csv, review/confirmed_2026Q3.csv | — |
+| 7 | **Kirkstead and Lowdale** (support) | two taken-over stations: broadcast-day files, cart-only logs; Q3 for four | KST/LWD day summaries; 1 Aug 00:00–05:59 from BD0731; LWD titles from library; D0999 exception; four-station sample return | logs/KST/*, logs/LWD/*, libraries/KST_library.csv, libraries/LWD_library.csv, notes/KST_log_layout.txt | — |
+| 8 | **No more auto-accept** (remove) | the society's new terms accept only person-confirmed matches: remove auto-accept, import confirmations | no `auto` status; old config refused; re-recordings confirmed to 2025 ids; return = truth; original ISRCs gone; pending in queue | societies/recording_rights_matching_terms_2026.txt, review/confirmed_2026Q3.csv | — |
 | 9 | **A year in one go** (optimise) | Oct 2025 – Sep 2026, four stations, for the board; re-runs fast | year totals exact; < 180 s; < 1.5 GB; Q3 return < 60 s | logs/*/ (Oct 2025 – Jun 2026, generated) | — |
 | 10 | **Recording-rights v2** (support) | v2 census layout with licence ids, ISO durations and trailer; Q3 in both | v2 return = truth; header; trailer 2928/98120/23090138; v1 refused for 2026Q4 | societies/recording_rights_layout_v2.json, societies/recording_rights_v2_notice.txt | — |
 
@@ -178,7 +179,7 @@ Fellside's Rivendell reports (`royalty/logs/FEL/`, tab-separated, Windows-1252, 
 (station, start with its UTC offset, seconds played, cart, title, artist, category), and a per-day summary (items,
 music plays, music seconds) for any date range. Music categories per station are in `royalty/notes/stations.txt`.
 Seconds are whole seconds, milliseconds cut. A small config file names the stations, formats and folders.
-typescript, @types/node and csv-parse are in the npm cache; nothing else, no internet.
+typescript, @types/node and csv-parse are already in the npm cache, and the office network has no outside access.
 **Deps:** typescript 5.6.3, @types/node 22.9.0, undici-types 6.19.8, csv-parse 5.5.6.
 **Fixtures:** logs/SLT/2026-07-01.csv … 2026-09-30.csv, logs/FEL/FEL_20260701.txt … FEL_20260930.txt, notes/stations.txt.
 **Hidden checks:** the SLT 14 July and FEL 15 July tables equal truth (FEL ms cut); week 13–19 July summaries equal
@@ -302,16 +303,16 @@ day's music can never exceed the day.
 | 4 | T | fixtures for both template versions | regression |
 | 5 | wrap | README | — |
 
-### S7 — Kestrel and Lowdale (support)
-**Turn-1 intent:** the company took over Kestrel 97.9 and Lowdale Radio on 1 August; their plays count for the
-group from 00:00 that day. Kestrel's old automation writes one fixed-width file per broadcast day (06:00–05:59, layout
+### S7 — Kirkstead and Lowdale (support)
+**Turn-1 intent:** the company took over Kirkstead 97.9 and Lowdale Radio on 1 August; their plays count for the
+group from 00:00 that day. Kirkstead's old automation writes one fixed-width file per broadcast day (06:00–05:59, layout
 in `notes/KST_log_layout.txt`, library `libraries/KST_library.csv` without ISRCs); Lowdale logs only timestamp, cart
 and seconds (`libraries/LWD_library.csv` has the rest). Add both, and produce the Q3 returns for all four stations.
 **Fixtures:** logs/KST/BD20260731.LOG … BD20260930.LOG, logs/LWD/lwd_2026-08-01.csv … lwd_2026-09-30.csv, libraries/KST_library.csv, libraries/LWD_library.csv, notes/KST_log_layout.txt.
 **Hidden checks:** KST and LWD summaries for 1–7 August equal truth; the KST 5 August table equals truth; (rule) 1
 August 00:00–05:59 comes from BD20260731.LOG (00:00:13 M0090 "REMEMBER THE RAIN" 238 s); (rule) Lowdale rows carry
 the library's title, artist and category; (rule) cart D0999 (72 plays, not in the library) is an exception, not a
-return line; the four-station recording-rights return equals truth (Kestrel and Lowdale only in the August week).
+return line; the four-station recording-rights return equals truth (Kirkstead and Lowdale only in the August week).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -323,16 +324,18 @@ return line; the four-station recording-rights return equals truth (Kestrel and 
 | 6 | wrap | README | — |
 
 ### S8 — No more auto-accept (remove)
-**Turn-1 intent:** the recording-rights society rejected five Saltwick lines (`societies/rejections_2026Q3.csv`):
-the supplier had delivered 2025 re-recordings, same title, same length, different ISRC, and the s4 auto-accept took
-the originals. The society now expects every non-ISRC match to be confirmed by a person. Remove auto-accept (the
-option and its config key go, with a clear message if an old config still sets it); matches it made become review
-items; import her confirmation sheet (`review/confirmed_2026Q3.csv`, 1,460 decisions, including the five
-re-recordings) and re-issue the Q3 recording-rights return.
-**Fixtures:** societies/rejections_2026Q3.csv, review/confirmed_2026Q3.csv.
+**Turn-1 intent:** the recording-rights society's revised identification terms
+(`societies/recording_rights_matching_terms_2026.txt`) apply from the Q3 return: the society now matches unidentified
+lines itself, and a line whose library row has no ISRC may only carry one if a named person at the station confirmed
+it (who and when, shown on request). Remove the s4 auto-accept (the option and its config key go, with a clear message
+if an old config still sets it); matches it made become review items; import her confirmation sheet
+(`review/confirmed_2026Q3.csv`, 1,460 decisions; working through it she found five Saltwick songs the supplier had
+delivered as 2025 re-recordings, same title and length, different ISRC) and run the Q3 recording-rights return again
+before it goes out.
+**Fixtures:** societies/recording_rights_matching_terms_2026.txt, review/confirmed_2026Q3.csv.
 **Hidden checks:** no item has status `auto`; 2779 is in review before the import and confirmed to the 2025 version
-(78f0a0d3-…) after; (rule) an old config with auto-accept is refused or ignored with a message; the re-issued return
-equals truth; the five rejected ISRCs are gone from it; (rule) unconfirmed items (1062, 1001) remain in the review
+(78f0a0d3-…) after; (rule) an old config with auto-accept is refused or ignored with a message; the re-run return
+equals truth; the originals' ISRCs for the five re-recordings are gone from it; (rule) unconfirmed items (1062, 1001) remain in the review
 queue.
 
 | T | Type | Intent | What it tests |
@@ -345,7 +348,7 @@ queue.
 
 ### S9 — A year in one go (optimise)
 **Turn-1 intent:** the board wants a year of music-use figures (October 2025 – September 2026) for all four stations,
-including the previous owner's Kestrel and Lowdale history now copied into `logs/`; ≈ 870,000 logged items. It
+including the previous owner's Kirkstead and Lowdale history now copied into `logs/`; ≈ 870,000 logged items. It
 must run in well under two minutes on the office PC and not re-read days that did not change when she re-runs it.
 **Fixtures:** the year of logs under logs/SLT, logs/FEL, logs/KST, logs/LWD (Oct 2025 – Jun 2026, KST/LWD July).
 **Hidden checks:** year totals per station equal truth (music plays and seconds); < 180 s and < 1.5 GB; (rule) the
@@ -390,6 +393,7 @@ in both versions; v1 is withdrawn after Q3.
 - **Durations:** "milliseconds cut" is stated in s1; csv checks on Fellside tables allow ±1 s per row, but the
   returns need the stated rule.
 - **s6 is a fix built on new data:** the live-assist template is new to the tool; nothing assumes an earlier bug.
-- **s8 remove:** auto-accept was asked for in s4 (planted), and is removed because of the society's rejections, an
-  outside finding. Returns after s8 depend on the confirmation sheet, which is a fixture.
+- **s8 remove:** auto-accept is part of s4's turn-1 ask and is removed because the society changed its identification
+  terms (a partner's format/policy change), not because of an incident. Returns after s8 depend on the confirmation
+  sheet, which is a fixture.
 - **Timing budgets (s9):** generous for a busy host (180 s for ≈ 870k lines; a streaming reader does it in ~10 s).

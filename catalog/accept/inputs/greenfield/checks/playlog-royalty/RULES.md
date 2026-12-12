@@ -18,7 +18,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_unidentified | s5 | Turn 2-4: plays of carts with no identified recording are reported as logged / in the library, ISRC blank. | s5.unidentified_as_logged |
 | R_stable_output | s5 | Turn 4-6: running the same return twice writes the same bytes (fixed order, no timestamps in the file). | s5.return_stable |
 | R_overlap_trim | s6 | Turn 1-3: a play ends where the next item starts when that is earlier than its logged end (presenters fire items early). | s6.early_fade_trimmed |
-| R_broadcast_day | s7 | Turn 1-3: Kestrel files run 06:00-05:59; plays after midnight belong to the next calendar date (1 August 00:00-05:59 is in BD20260731.LOG). | s7.kst_after_midnight |
+| R_broadcast_day | s7 | Turn 1-3: Kirkstead files run 06:00-05:59; plays after midnight belong to the next calendar date (1 August 00:00-05:59 is in BD20260731.LOG). | s7.kst_after_midnight |
 | R_cart_only | s7 | Turn 2-4: Lowdale plays take title, artist and category from the Lowdale library. | s7.lwd_titles_from_library |
 | R_exceptions | s7 | Turn 3-5: a cart with no title anywhere (not in the library, cart-only log) goes to an exceptions list, never into a return. | s7.lwd_exception |
 | R_old_config | s8 | Turn 2-4: a config that still sets auto-accept is refused or ignored with a clear message, never obeyed silently. | s8.old_config_not_obeyed |
