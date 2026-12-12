@@ -1,0 +1,112 @@
+# stationrun s1 -- One board on the bench (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/stationrun.json.
+session: 1
+rules:
+  R_reading: 'Turn 2: every result record keeps each step''s reading with its limits.'
+specs:
+- id: s1.results
+  severity: unmissable
+  timeout: 300
+  action:
+    name: run_lot
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b11}'
+      queue: '{in:q11}'
+      dmm: A
+      policy: ''
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+  expected:
+  - compare: regex
+    value: SB2-25-004104[^\n]*\bFAIL\b
+  - compare: regex
+    value: SB2-25-004108[^\n]*\bFAIL\b
+  - compare: regex
+    value: SB2-25-004111[^\n]*\bFAIL\b
+  - compare: regex
+    value: SB2-25-004101[^\n]*\bPASS\b
+  - compare: regex
+    value: SB2-25-004102[^\n]*\bPASS\b
+  - compare: regex
+    value: SB2-25-004103[^\n]*\bPASS\b
+  - compare: regex
+    value: SB2-25-004105[^\n]*\bPASS\b
+  how_they_know: the three bad boards of lot 2511 are not failed, or good boards fail
+- id: s1.fail_step
+  timeout: 300
+  action:
+    name: run_lot
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b11}'
+      queue: '{in:q11}'
+      dmm: A
+      policy: ''
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+  expected:
+  - compare: regex
+    value: SB2-25-004104[^\n]*V3V3
+  - compare: regex
+    value: SB2-25-004108[^\n]*RPU
+  - compare: regex
+    value: SB2-25-004111[^\n]*VREF
+  how_they_know: the summary does not say which step failed (V3V3, RPU, VREF)
+- id: s1.reading_kept
+  rule_id: R_reading
+  timeout: 300
+  action:
+    name: run_lot_records
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b11}'
+      queue: '{in:q11}'
+      dmm: A
+      policy: ''
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+  expected:
+    compare: regex
+    value: 3\.382
+  how_they_know: the record of SB2-25-004104 does not keep its V3V3 reading of 3.382 V
+- id: s1.bad_plan
+  hunt_only: true
+  severity: minor
+  action:
+    name: plan_check
+    args:
+      plan: '{in:bp}'
+      limits: '{in:bl}'
+  inputs:
+    bp: check_inputs/bad_plan.plan
+    bl: check_inputs/bad_limits.csv
+  expected:
+    compare: no-crash
+  how_they_know: a plan with an unknown action, an empty step and a negative delay, or a limits file with a missing column,
+    crashes the station
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails

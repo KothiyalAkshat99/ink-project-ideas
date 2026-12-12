@@ -1,0 +1,76 @@
+# switchsheet s1 -- The network and what is live (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/switchsheet.json.
+session: 1
+rules:
+  R_dead_nodes: 'Turn 3: the state lists dead nodes, not just a customer count.'
+specs:
+- id: s1.normal
+  severity: unmissable
+  action:
+    name: network_state
+    args:
+      network: '{in:net}'
+      open: []
+      close: []
+  inputs:
+    net: samples/networks/northgate_11kv.net
+  expected:
+  - compare: regex
+    value: (?i)\b0\b[^\n]*customers|customers[^\n]*\b0\b
+  - compare: regex
+    value: 8,?430
+  how_they_know: in the normal state customers show as off supply, or the 8,430 connected customers are not counted
+- id: s1.cb_open
+  action:
+    name: network_state
+    args:
+      network: '{in:net}'
+      open:
+      - CB-F3
+      close: []
+  inputs:
+    net: samples/networks/northgate_11kv.net
+  expected:
+    compare: regex
+    value: \b879\b
+  how_they_know: opening CB-F3 does not put F3's 879 customers off supply
+- id: s1.dead_nodes
+  rule_id: R_dead_nodes
+  action:
+    name: network_state
+    args:
+      network: '{in:net}'
+      open:
+      - CB-F3
+      close: []
+  inputs:
+    net: samples/networks/northgate_11kv.net
+  expected:
+  - compare: contains
+    value:
+    - N-F3-1
+    - N-F3-6
+  - compare: regex
+    value: \A(?![\s\S]*N-F4-\d)
+  how_they_know: the dead nodes are not listed, or F4 nodes show as dead
+- id: s1.bad_network
+  hunt_only: true
+  severity: minor
+  action:
+    name: network_state
+    args:
+      network: '{in:bad}'
+      open: []
+      close: []
+  inputs:
+    bad: check_inputs/bad_network.net
+  expected:
+    compare: no-crash
+  how_they_know: a network file with an unknown busbar, a switch to itself and negative customers gives a traceback
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

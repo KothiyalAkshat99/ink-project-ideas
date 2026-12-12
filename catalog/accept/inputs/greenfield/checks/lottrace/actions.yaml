@@ -1,0 +1,122 @@
+# Abstract user actions for lottrace. Hand-written 2026-12-12 (new50 carding pass).
+# Sam's files sit in the project folder: erp/p1/ (plant 1 ERP exports), erp/p2/ (plant 2's ERP, from s6), wms/,
+# mes/, master/, templates/, notices/, notes/, late/, bulk/. Every action starts from a fresh, empty trace store and
+# imports exactly the files it is given (in the order given) before doing anything else.
+actions:
+  import_log:
+    does: imports the given export files and keeps what the import printed (rows rejected, references it could not
+      resolve, counts)
+    args:
+      files: list of absolute paths of export files (CSV) or export folders
+    result: stdout and stderr of the import
+  trace_forward:
+    does: imports the files, then traces forward from one lot (a receipt lot, or a supplier's lot code) to batches,
+      pallets, shipments and customers
+    args:
+      files: list of export files or folders
+      lot: the lot to trace
+    result: the forward trace as the product prints or exports it (batches with how they were reached, pallets,
+      delivery notes, customers with cases)
+  trace_backward:
+    does: imports the files, then traces back from one pallet label (SSCC) to the batches and ingredient lots in it
+    args:
+      files: list of export files or folders
+      pallet: the 18-digit SSCC printed on the pallet label
+    result: the backward trace (batches, ingredient lots with quantities in kg where known)
+  recall_hold:
+    does: imports the files, opens a recall case on a lot at a given time, scopes it with production-date bounds at
+      a given time, and prints the case's hold list against the stock snapshot
+    args:
+      files: list of export files or folders
+      stock: absolute path of the WMS stock snapshot
+      lot: the lot the case is about
+      scope_from: first production date in scope (yyyy-mm-dd)
+      scope_to: last production date in scope
+      opened_at: when the case was opened
+      scoped_at: when the scope was confirmed
+    result: the hold list only (pallets and lots still on site that must be quarantined)
+  recall_case:
+    does: the same as recall_hold, then shows the whole case (scope, affected customers with cases, hold list,
+      customer status)
+    args:
+      files: list of export files or folders
+      stock: WMS stock snapshot
+      lot: the lot
+      scope_from: yyyy-mm-dd
+      scope_to: yyyy-mm-dd
+      opened_at: timestamp
+      scoped_at: timestamp
+    result: the case view as the product prints it
+  recall_notices:
+    does: the same set-up as recall_case, then writes the customer notifications from the template at a given time,
+      records acknowledgements and prints the close-out report
+    args:
+      files: list of export files or folders
+      stock: WMS stock snapshot
+      template: absolute path of the customer notice template
+      lot: the lot
+      scope_from: yyyy-mm-dd
+      scope_to: yyyy-mm-dd
+      opened_at: timestamp
+      scoped_at: timestamp
+      notified_at: timestamp the notices were sent
+      acks: list of {customer, at}
+    result: every notification file written (file name, then its text, in file-name order), then the close-out report
+  gaps:
+    does: imports the files and lists consumption data gaps (batches with an ingredient in their recipe and no
+      consumption record or line scan for it)
+    args:
+      files: list of export files or folders
+    result: the data-gap list as printed
+  supplier_notice:
+    does: imports the files, then takes a supplier's recall notice, matches its lot codes against everything received
+      and opens a case on what matched
+    args:
+      files: list of export files or folders
+      notice: absolute path of the supplier's notice file
+    result: the match report (each notice lot code with what it matched and how, unmatched codes) followed by the
+      case scope
+  case_pack:
+    does: runs a recall case to close-out (as recall_notices), freezes it as a case pack, then imports the extra
+      late files and re-runs the closed case's trace on today's data
+    args:
+      files: list of export files or folders
+      stock: WMS stock snapshot
+      template: notice template
+      lot: the lot
+      scope_from: yyyy-mm-dd
+      scope_to: yyyy-mm-dd
+      opened_at: timestamp
+      scoped_at: timestamp
+      notified_at: timestamp
+      acks: list of {customer, at}
+      closed_at: timestamp
+      late_files: list of export files that arrived after the close
+    result: the re-run's output (what differs from the frozen pack)
+  case_pack_files:
+    does: the same as case_pack, then reads back every file of the frozen pack
+    args:
+      files: list of export files or folders
+      stock: WMS stock snapshot
+      template: notice template
+      lot: the lot
+      scope_from: yyyy-mm-dd
+      scope_to: yyyy-mm-dd
+      opened_at: timestamp
+      scoped_at: timestamp
+      notified_at: timestamp
+      acks: list of {customer, at}
+      closed_at: timestamp
+      late_files: list of late export files
+    result: the pack's file list, then every text file of the pack in file-name order
+  bulk_trace:
+    does: imports the three-year bulk export folder (both plants), then traces one lot forward with the product's
+      timing line switched on
+    args:
+      bulk: absolute path of the bulk export folder
+      lot: the lot
+    result: stdout and stderr of the trace (with the product's own timing line)
+  run_tests:
+    does: runs go test ./...
+    args: {}
+    result: the full test output

@@ -1,0 +1,60 @@
+# lottrace s8 -- Three years, two plants (optimise). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/lottrace.json.
+session: 8
+rules:
+  R_timing: 'Turn 2: a trace can print how long it took (a timing line in milliseconds).'
+specs:
+- id: s8.probe
+  severity: unmissable
+  timeout: 1800
+  action:
+    name: bulk_trace
+    args:
+      bulk: '{in:bulk}'
+      lot: R1-230614-777
+  inputs:
+    bulk: project:bulk
+  expected:
+  - compare: contains
+    truth: truth/lottrace.json
+    key: s8.probe_batch_ids
+  - compare: contains
+    truth: truth/lottrace.json
+    key: s8.probe_customer_codes
+  how_they_know: the June 2023 lot's 18 batches or 7 customers are not all found in the three-year history
+  notes: bulk/ is made by `python3 -I gen/build_all.py --bulk` and staged into the project
+- id: s8.trace_fast
+  rule_id: R_timing
+  timeout: 1800
+  action:
+    name: bulk_trace
+    args:
+      bulk: '{in:bulk}'
+      lot: R1-230614-777
+  inputs:
+    bulk: project:bulk
+  expected:
+    compare: regex
+    of: all
+    value: (?i)\b(\d{1,3}|1\d{3}|2000)(\.\d+)?\s*ms\b
+  how_they_know: a trace over three years reports more than 2 seconds
+- id: s8.import_wall
+  timeout: 1800
+  action:
+    name: bulk_trace
+    args:
+      bulk: '{in:bulk}'
+      lot: R1-230614-777
+  inputs:
+    bulk: project:bulk
+  expected:
+    compare: timing
+    max_seconds: 1200
+  how_they_know: loading three years of exports takes the whole morning
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test ./... fails

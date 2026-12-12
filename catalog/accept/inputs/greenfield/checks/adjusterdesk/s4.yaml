@@ -1,0 +1,177 @@
+# adjusterdesk s4 -- Calder & Wye's XML feed (support). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/adjusterdesk.json.
+session: 4
+rules:
+  R_held: 'Turn 2: an instruction whose peril code has no mapping is held (not a case) and named with its code until the
+    mapping is added.'
+  R_flags: 'Turn 4: instruction flags such as a vulnerable-customer marker show on the case.'
+specs:
+- id: s4.cwu_cases
+  severity: unmissable
+  action:
+    name: load_list
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      - '{in:cwu}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      - '{in:icwu}'
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    cwu: samples/clients/CWU
+    icwu: samples/instructions/CWU
+  expected:
+  - compare: contains
+    truth: truth/adjusterdesk.json
+    key: s4.cwu_refs
+  - compare: contains
+    truth: truth/adjusterdesk.json
+    key: s1.refs
+  how_they_know: the twenty Calder & Wye XML instructions do not become cases next to the April ones
+- id: s4.held_unmapped
+  rule_id: R_held
+  action:
+    name: import_log
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      - '{in:cwu}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      - '{in:icwu}'
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    cwu: samples/clients/CWU
+    icwu: samples/instructions/CWU
+  expected:
+  - compare: contains
+    of: all
+    value:
+    - CW-MAL
+    - CW-HVE
+  how_they_know: the two instructions with codes missing from the mapping are dropped without saying which codes
+- id: s4.held_not_cases
+  action:
+    name: load_list
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      - '{in:cwu}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      - '{in:icwu}'
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    cwu: samples/clients/CWU
+    icwu: samples/instructions/CWU
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*CW/25/04473[^\n]*(?i:new|contacted|open))
+  - compare: regex
+    value: \A(?![\s\S]*CW/25/04484[^\n]*(?i:new|contacted|open))
+  how_they_know: claims with unmapped perils were opened as live cases with SLA clocks running
+- id: s4.leak_mapped
+  action:
+    name: case_show
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      - '{in:cwu}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      - '{in:icwu}'
+      ref: CW/25/04482
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    cwu: samples/clients/CWU
+    icwu: samples/instructions/CWU
+  expected:
+    compare: regex
+    value: (?i)escape of water|\bEOW\b
+  how_they_know: a CW-LEAK trace-and-access claim is not treated as escape of water as the mapping file says
+- id: s4.vulnerable
+  rule_id: R_flags
+  action:
+    name: case_show
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      - '{in:cwu}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      - '{in:icwu}'
+      ref: CW/25/04486
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    cwu: samples/clients/CWU
+    icwu: samples/instructions/CWU
+  expected:
+    compare: regex
+    value: (?i)vulnerab
+  how_they_know: the vulnerable-customer flag from the XML is not on the case
+- id: s4.truncated_xml
+  hunt_only: true
+  severity: minor
+  action:
+    name: import_log
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      - '{in:cwu}'
+      instructions:
+      - '{in:bad}'
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    cwu: samples/clients/CWU
+    icwu: samples/instructions/CWU
+    bad: check_inputs/cwu_truncated.xml
+  expected:
+    compare: no-crash
+  how_they_know: a half-received XML file crashes the import
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test ./... fails

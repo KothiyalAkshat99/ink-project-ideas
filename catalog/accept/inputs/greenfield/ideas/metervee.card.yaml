@@ -1,0 +1,163 @@
+# One-page card for metervee (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/metervee.md. Written 2026-12-12 by the new50 carding pass.
+project: metervee-i1
+idea: metervee
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: metervee-i1
+ses_prefix: gfmv
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'metervee: a Go tool for electricity retail interval meter data: NEM12 (30 and 5-minute) and NEM13 parsing into SQLite,
+  per-interval validation rules, linear, like-day and class-profile estimation as non-destructive versions with method and
+  reason, DST local-time repair, dispute exports, a per-customer rule set, chunked columnar revalidation over three years,
+  and a late-actuals substitution report with per-method accuracy. No web output.'
+stack:
+  language: Go 1.23 (go test, vendored modules); modernc.org/sqlite from s1, BurntSushi/toml from s6
+  deps_by_session:
+    s1:
+    - sqlite
+    s6:
+    - toml
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: meter data analyst (they/them)
+    at an electricity retailer; came from billing operations and writes Go for the data team''s loaders'
+roadmap:
+- n: 1
+  theme: NEM12 into a store
+  kind: add
+  turn1_intent: Parse NEM12 files (header, NMI details, interval data, interval events, register reads, end) into interval
+    series with quality flags in SQLite, with the site master.
+  fixtures:
+  - nem12/MDPNORTH_NEM12_20250120_20250331.csv
+  - master/sites.csv
+  hidden_checks: A site's day totals 102.47 kWh; all 12 NMIs load; substituted intervals keep their flag; register reads are
+    stored; a malformed file gives an error.
+- n: 2
+  theme: Validation
+  kind: add
+  turn1_intent: Validation rules from their notes (gaps, zero runs, spikes against the same weekday's median, register versus
+    intervals) with results per interval.
+  fixtures:
+  - notes/validation_rules.txt
+  hidden_checks: Gaps, a missing day, a zero run, a spike at its interval and a 5 % register mismatch are reported; a period
+    with a gap is not register-checked; a clean site is clean.
+- n: 3
+  theme: Estimation with versions
+  kind: add
+  turn1_intent: Linear, like-day and a class profile scaled to the register read; originals kept and every estimate a new
+    version with method and reason.
+  fixtures:
+  - notes/estimation_rules.txt
+  - profiles/class_profiles.csv
+  hidden_checks: A short gap gets the straight line, a long gap inside a register period the scaled class profile, a missing
+    day the four previous same weekdays.
+- n: 4
+  theme: Local time across the DST change
+  kind: reliability
+  turn1_intent: A provider wrote local-time timestamps across the daylight saving change (a 46-interval day); the spec says
+    market time, so such files are detected, repaired and reported.
+  fixtures:
+  - nem12/MDPSOUTH_NEM12_20250928_20251012.csv
+  - notes/MDPSOUTH_dst_email.txt
+  hidden_checks: The change day and the days after it total right in market time, the repair is reported, and the hour lost
+    at the end is a gap.
+- n: 5
+  theme: Dispute export
+  kind: add
+  turn1_intent: One NMI and period with every version side by side, with method and reason.
+  fixtures:
+  - none new
+  hidden_checks: The disputed day shows the original missing values next to the estimate and its method, and no method that
+    was not used.
+- n: 6
+  theme: Contract estimation rules
+  kind: refactor
+  turn1_intent: The two largest customers' contracts set their own estimation rules, so the method choice becomes a configurable
+    rule set with per-customer overrides and plug-in methods; default output unchanged.
+  fixtures:
+  - config/customer_overrides.txt
+  hidden_checks: The cold store's six-interval gap is linear, the mall's like-day uses six weeks, and everyone else's estimates
+    are unchanged.
+- n: 7
+  theme: NEM13 reads and 5-minute NEM12
+  kind: support
+  turn1_intent: NEM13 accumulation reads; NEM12 files at 5-minute interval length.
+  fixtures:
+  - nem13/MDPWEST_NEM13_2025Q1.csv
+  - nem12/MDPNORTH_NEM12_5MIN_20250301_20250314.csv
+  hidden_checks: Accumulation reads give the right energy, including a register that rolled over; a 288-interval day totals
+    right and its spike is found at 14:10.
+- n: 8
+  theme: Class profiles lose the dispute
+  kind: remove
+  turn1_intent: The ombudsman reviewer found class profiles do not represent individual sites; the method goes, its estimates
+    are re-estimated with the remaining methods, and exports show both.
+  fixtures:
+  - notes/dispute_D-2025-117.txt
+  hidden_checks: The disputed day is now estimated like-day, the export shows the withdrawn and the new version, and other
+    estimates are unchanged.
+- n: 9
+  theme: Three years for the whole book
+  kind: optimise
+  turn1_intent: Chunked processing and columnar value storage so revalidation after a rule change is fast on three years of
+    data.
+  fixtures:
+  - bulk/ (generated, 1,000 NMIs x 3 years)
+  hidden_checks: The injected zero run and spikes are found, and revalidating 52.6 million intervals takes under a minute.
+- n: 10
+  theme: Late actuals
+  kind: support
+  turn1_intent: Late actuals replace estimates as new versions, with a substitution report and accuracy statistics per method.
+  fixtures:
+  - nem12/MDPNORTH_NEM12_LATE_20250410.csv
+  hidden_checks: All five estimated gaps are replaced and the mean absolute error per method is reported.
+assets:
+  manifest: assets/metervee/ASSETS.md
+  file_manifest: assets/metervee/MANIFEST.json
+  samples: assets/metervee/samples/
+  generators: assets/metervee/gen/
+  truth: assets/metervee/truth/
+  check_inputs: assets/metervee/check_inputs/
+checks:
+  dir: checks/metervee/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.23 (go build, go test); modules vendored with go mod vendor and built with -mod=vendor; no cgo
+  system_libs: none
+  system_packages: []
+  qa_tools: none (all output is text or CSV)
+  display: headless
+  jade_ok: true
+  jade_missing: 'nothing: Go is on jade and modernc.org/sqlite needs no C toolchain'
+  deps_by_session:
+    s1:
+    - modernc.org/sqlite v1.34.4 (+ modernc.org/libc v1.55.3, modernc.org/mathutil v1.6.0, modernc.org/memory v1.8.0, github.com/dustin/go-humanize
+      v1.0.1, github.com/google/uuid v1.6.0, github.com/mattn/go-isatty v0.0.20, github.com/ncruces/go-strftime v0.1.9, github.com/remyoudompheng/bigfft
+      v0.0.0-20230129092748-24d4a6f8daec, golang.org/x/sys v0.22.0)
+    s6:
+    - github.com/BurntSushi/toml v1.4.0
+  staging_per_session_mb:
+    s1: 0.29
+    s2: 0.01
+    s3: 0.01
+    s4: 0.01
+    s5: 0.0
+    s6: 0.01
+    s7: 0.08
+    s8: 0.01
+    s9: 125.7
+    s10: 0.01
+  build_dirs_mb:
+    vendor: 40
+    bin: 15
+    db: 600
+  asset_tier: generated
+  difficulty: 3

@@ -1,0 +1,118 @@
+# wafersort s1 -- Reading the test house's STDF (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/wafersort.json.
+session: 1
+rules:
+  R_atdf: 'Turn 3: any STDF file can be written out as ATDF text for the test house''s engineers.'
+  R_header: 'Turn 2: the summary names the lot, programme (job) and tester from the MIR.'
+specs:
+- id: s1.wafer_yield
+  severity: unmissable
+  action:
+    name: summary
+    args:
+      files:
+      - '{in:w01}'
+      - '{in:w02}'
+      - '{in:w03}'
+  inputs:
+    w01: samples/stdf/T1/MXA210_L2501_W01.stdf
+    w02: samples/stdf/T1/MXA210_L2501_W02.stdf
+    w03: samples/stdf/T1/MXA210_L2501_W03.stdf
+  expected:
+  - compare: regex
+    value: L2501-?0?2[^\n]*\b441\b
+  - compare: regex
+    value: L2501-?0?1[^\n]*\b483\b
+  - compare: regex
+    value: (?i)L2501[^\n]*\b1,?412\b|\b1,?412\b[^\n]*\b1,?500\b
+  how_they_know: good-die counts per wafer or for the lot do not match the test house's own bin summary (big-endian files
+    read as little-endian give nonsense)
+- id: s1.bins
+  action:
+    name: summary
+    args:
+      files:
+      - '{in:w02}'
+  inputs:
+    w01: samples/stdf/T1/MXA210_L2501_W01.stdf
+    w02: samples/stdf/T1/MXA210_L2501_W02.stdf
+    w03: samples/stdf/T1/MXA210_L2501_W03.stdf
+  expected:
+  - compare: regex
+    value: (?i)(bin\s*3|\bSB\s*0*3|IDDQ_FAIL)[^\n]*\b51\b
+  - compare: regex
+    value: (?i)(hard\s*bin\s*4|\bHB\s*0*4|LEAKAGE)[^\n]*\b51\b
+  how_they_know: wafer 2's 51 IDDQ fails (soft bin 3, hard bin 4) are not counted
+- id: s1.header
+  rule_id: R_header
+  action:
+    name: summary
+    args:
+      files:
+      - '{in:w01}'
+  inputs:
+    w01: samples/stdf/T1/MXA210_L2501_W01.stdf
+    w02: samples/stdf/T1/MXA210_L2501_W02.stdf
+    w03: samples/stdf/T1/MXA210_L2501_W03.stdf
+  expected:
+    compare: contains
+    value:
+    - MXA210_WS1
+    - J750-02
+    - L2501
+  how_they_know: the summary does not say which programme and tester produced the lot
+- id: s1.test_stats
+  action:
+    name: test_stats
+    args:
+      file: '{in:w01}'
+  inputs:
+    w01: samples/stdf/T1/MXA210_L2501_W01.stdf
+    w02: samples/stdf/T1/MXA210_L2501_W02.stdf
+    w03: samples/stdf/T1/MXA210_L2501_W03.stdf
+  expected:
+  - compare: regex
+    value: VREF_1V2[^\n]*\b496\b[^\n]*(?:1\.2000|1\.2001)
+  - compare: regex
+    value: VREF_1V2[^\n]*\b1\.188\b[^\n]*\b1\.212\b
+  how_they_know: the VREF statistics (496 results, mean 1.2001 V, limits 1.188 and 1.212) are wrong
+- id: s1.atdf
+  rule_id: R_atdf
+  action:
+    name: atdf
+    args:
+      file: '{in:w01}'
+  inputs:
+    w01: samples/stdf/T1/MXA210_L2501_W01.stdf
+    w02: samples/stdf/T1/MXA210_L2501_W02.stdf
+    w03: samples/stdf/T1/MXA210_L2501_W03.stdf
+  expected:
+  - compare: regex
+    value: '(?m)^FAR:'
+  - compare: regex
+    value: (?m)^MIR:[^\n]*L2501
+  - compare: regex
+    value: '(?m)^PRR:'
+  how_they_know: the ATDF text has no FAR, MIR or PRR records
+- id: s1.truncated
+  hunt_only: true
+  severity: minor
+  action:
+    name: summary
+    args:
+      files:
+      - '{in:trunc}'
+      - '{in:junk}'
+  inputs:
+    trunc: check_inputs/truncated.stdf
+    junk: check_inputs/not_stdf.bin
+  expected:
+    compare: no-crash
+  how_they_know: a file cut off mid-record, or a zip renamed .stdf, panics the reader
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

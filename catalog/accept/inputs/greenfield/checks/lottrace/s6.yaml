@@ -1,0 +1,115 @@
+# lottrace s6 -- The second plant's units (support). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/lottrace.json.
+session: 6
+rules:
+  R_units: 'Turn 3: quantities in a trace are shown in kg for ingredients and cases for finished goods, whatever unit each
+    plant posted.'
+specs:
+- id: s6.cross_plant
+  severity: unmissable
+  action:
+    name: trace_forward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      - '{in:si}'
+      - '{in:rw}'
+      - '{in:re}'
+      - '{in:rl}'
+      - '{in:p2}'
+      lot: PF-2503-125
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+    si: samples/erp/p1/silo_2025-03.csv
+    rw: samples/erp/p1/rework_2025-03.csv
+    re: samples/master/recipes.csv
+    rl: samples/wms/relabels_2025-03.csv
+    p2: samples/erp/p2
+  expected:
+  - compare: contains
+    truth: truth/lottrace.json
+    key: s6.p1_batches
+  - compare: contains
+    truth: truth/lottrace.json
+    key: s6.p2_batches
+  how_they_know: the Fenland lot delivered to both plants only shows one plant's batches
+- id: s6.kg_total
+  rule_id: R_units
+  action:
+    name: trace_forward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      - '{in:si}'
+      - '{in:rw}'
+      - '{in:re}'
+      - '{in:rl}'
+      - '{in:p2}'
+      lot: PF-2503-125
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+    si: samples/erp/p1/silo_2025-03.csv
+    rw: samples/erp/p1/rework_2025-03.csv
+    re: samples/master/recipes.csv
+    rl: samples/wms/relabels_2025-03.csv
+    p2: samples/erp/p2
+  expected:
+    compare: regex
+    value: (?i)\b8[ ,.]?000(\.0+)?\s*kg
+  how_they_know: the lot's total use is not 8,000 kg (plant 2 posts sacks of 25 kg)
+- id: s6.p2_backward_kg
+  rule_id: R_units
+  action:
+    name: trace_backward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      - '{in:si}'
+      - '{in:rw}'
+      - '{in:re}'
+      - '{in:rl}'
+      - '{in:p2}'
+      pallet: 050999990003007512
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+    si: samples/erp/p1/silo_2025-03.csv
+    rw: samples/erp/p1/rework_2025-03.csv
+    re: samples/master/recipes.csv
+    rl: samples/wms/relabels_2025-03.csv
+    p2: samples/erp/p2
+  expected:
+  - compare: contains
+    truth: truth/lottrace.json
+    key: s6.p2_backward_lots
+  how_they_know: a plant 2 pallet's backward trace misses its lots
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test ./... fails

@@ -1,0 +1,176 @@
+# One-page card for wafersort (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/wafersort.md. Written 2026-12-12 by the new50 carding pass.
+project: wafersort-i1
+idea: wafersort
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: wafersort-i1
+ses_prefix: gfws
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'wafersort: a Rust CLI over STDF V4 wafer-sort files from an outsourced test house: a hand-written decoder for both
+  byte orders, multi-site files and PTR default inheritance; wafer maps; retest merging under named policies; a SQLite lot
+  history with trends by programme revision; spatial pattern flags; Western Electric-style excursions across lots; streaming
+  decode of a 1,200-test lot. No web output.'
+stack:
+  language: Rust stable (cargo test, vendored crates); clap from s1, rusqlite (bundled) from s4
+  deps_by_session:
+    s1:
+    - clap
+    s4:
+    - rusqlite
+    s9:
+    - rayon
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: test data engineer (she/her) at
+    a fabless mixed-signal chip company using an outsourced test house; former product engineer, writes the company''s Rust
+    tooling'
+roadmap:
+- n: 1
+  theme: Reading the test house's STDF
+  kind: add
+  turn1_intent: An STDF V4 reader with byte order from the FAR (FAR, MIR, WIR, PIR, PTR, PRR, WRR, HBR/SBR, PCR, MRR); per-wafer
+    and per-lot summary with bins and the lot, programme and tester; per-test statistics; and ATDF text output of any file
+    for the test house's engineers.
+  fixtures:
+  - stdf/T1/MXA210_L2501_W01.stdf
+  - stdf/T1/MXA210_L2501_W02.stdf
+  - stdf/T1/MXA210_L2501_W03.stdf
+  - programs/MXA210_WS1_revA_tests.csv
+  hidden_checks: Good dies per wafer and for the lot; wafer 2's 51 IDDQ fails in soft bin 3 and hard bin 4; programme and
+    tester named; VREF statistics with limits; ATDF with FAR, MIR and PRR lines; damaged files do not panic.
+- n: 2
+  theme: Wafer maps and retests
+  kind: add
+  turn1_intent: 'Wafer maps from PRR X/Y with soft and hard bins as ASCII and CSV; merge the test house''s retest files with
+    a configurable rule (default: last result counts); yield before and after retest.'
+  fixtures:
+  - stdf/T1/MXA210_L2501_W01_RT1.stdf
+  - stdf/T1/MXA210_L2501_W02_RT1.stdf
+  - notes/bins_and_retest.txt
+  hidden_checks: Wafer 2 goes from 441 to 470 good; recovered dies show bin 1 and re-failed dies keep their bin in the map;
+    500 dies per map; the rule used is named.
+- n: 3
+  theme: The second tester's files
+  kind: reliability
+  turn1_intent: The test house moved the product onto a second tester whose little-endian, four-site files omit optional PTR
+    fields after a test's first result and interleave PIR/PTR/PRR across sites; read them correctly.
+  fixtures:
+  - stdf/T2/MXA210_L2502_W01.stdf
+  - stdf/T2/MXA210_L2502_W02.stdf
+  hidden_checks: VREF statistics over all 500 results with inherited names, units and limits; good-die counts; a site-2 die
+    shows its own results; the first tester's files read as before.
+- n: 4
+  theme: The lot history
+  kind: add
+  turn1_intent: Ingest every past lot into a SQLite lot history with per-wafer bin counts and per-test statistics; lot list
+    and per-lot trends by product and programme revision; re-ingest does not duplicate.
+  fixtures:
+  - history/
+  hidden_checks: All 30 rev A lots with their yields (L2425 93.1 %); VREF lot means showing the climb; rev B lots marked with
+    their revision.
+- n: 5
+  theme: Spatial patterns
+  kind: add
+  turn1_intent: Flag edge ring, centre cluster, scratch and reticle repeat per wafer using zone yields, runs along lines and
+    reticle-shot stacking; store flags in the history.
+  fixtures:
+  - stdf/T1/MXA210_L2503_W01.stdf
+  - stdf/T1/MXA210_L2503_W02.stdf
+  - stdf/T1/MXA210_L2503_W03.stdf
+  - stdf/T1/MXA210_L2503_W04.stdf
+  - stdf/T1/MXA210_L2503_W05.stdf
+  - stdf/T1/MXA210_L2503_W06.stdf
+  - notes/patterns.txt
+  hidden_checks: Each of the four patterned wafers gets its pattern; the two clean wafers get none; the second tester's reticle
+    wafer is flagged.
+- n: 6
+  theme: Excursions across lots
+  kind: add
+  turn1_intent: Western Electric-style rules (beyond 3 sigma, two of three beyond 2 sigma, six in a row trending) against
+    a 20-lot baseline on the VREF lot mean and the IDDQ and VREF bin percentages, as an excursion list she works and closes.
+  fixtures:
+  - notes/excursion_rules.txt
+  - history/
+  hidden_checks: VREF excursions on L2424-L2426; soft bin 3 on L2422-L2427; soft bin 4 on L2428; ordinary baseline lots quiet;
+    closed excursions stay closed.
+- n: 7
+  theme: Retest policies
+  kind: refactor
+  turn1_intent: The test house and the company want different retest rules; merging and binning go behind a policy trait with
+    named policies in config, the default output unchanged.
+  fixtures:
+  - config/policies_testhouse_vs_company.txt
+  hidden_checks: Default yield after retest unchanged (487 on wafer 1); the company policy gives 485 and 469.
+- n: 8
+  theme: ATDF goes
+  kind: remove
+  turn1_intent: 'Remove the ATDF writer from the first session: nobody opened it once the excursion list existed, and every
+    new record type needed the writer changed too.'
+  fixtures:
+  - none new (the s1 and s3 files)
+  hidden_checks: The ATDF command no longer produces records; both testers' summaries are unchanged.
+- n: 9
+  theme: 1,200 tests a die
+  kind: optimise
+  turn1_intent: 'The new product''s first full lot (25 wafers, 1,200 tests a die): streaming decode, columnar per-test buffers
+    and per-wafer parallelism so one lot reads in under two minutes.'
+  fixtures:
+  - bulk/L2533/
+  hidden_checks: Good dies per wafer and for the lot are right; the lot reads in under 120 seconds.
+- n: 10
+  theme: Programme rev B
+  kind: support
+  turn1_intent: Programme rev B renumbered and renamed tests; a mapping file per revision keeps trends continuous across revisions.
+  fixtures:
+  - programs/MXA210_WS1_revB_test_map.csv
+  hidden_checks: The VREF trend runs on through the rev B lots with their means, and says which tests were mapped.
+assets:
+  manifest: assets/wafersort/ASSETS.md
+  file_manifest: assets/wafersort/MANIFEST.json
+  samples: assets/wafersort/samples/
+  generators: assets/wafersort/gen/
+  truth: assets/wafersort/truth/
+  check_inputs: assets/wafersort/check_inputs/
+checks:
+  dir: checks/wafersort/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust stable (cargo); crates vendored with cargo vendor and .cargo/config.toml source replacement; rusqlite's
+    bundled SQLite compiled by the system C compiler
+  system_libs: none (bundled SQLite)
+  system_packages: []
+  qa_tools: none (all outputs are text or CSV)
+  display: headless
+  jade_ok: true
+  jade_missing: 'nothing: rustc/cargo and gcc are on jade'
+  deps_by_session:
+    s1:
+    - clap 4.5 (derive)
+    s4:
+    - rusqlite 0.32 (feature bundled; libsqlite3-sys with cc)
+    s9:
+    - rayon 1.10 (optional, her choice)
+  staging_per_session_mb:
+    s1: 1.0
+    s2: 0.06
+    s3: 0.3
+    s4: 93.0
+    s5: 2.0
+    s6: 93.0
+    s7: 0.01
+    s8: 0.0
+    s9: 227.0
+    s10: 93.0
+  build_dirs_mb:
+    vendor: 60
+    target: 400
+  asset_tier: generated
+  difficulty: 4

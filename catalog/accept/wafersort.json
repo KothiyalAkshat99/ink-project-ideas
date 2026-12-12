@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "id": "wafersort",
+  "title": "wafersort - STDF wafer-sort yield history, patterns and excursions",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#18",
+  "about": "I am the test data engineer at a small fabless mixed-signal company; our sensor chip is probed at an outsourced test house that sends STDF every week. The free viewers open one file at a time, and at the last quarterly review the foundry showed me that edge yield had slid for six lots and nobody on our side noticed. I want my own Rust tool: read every tester's files, merge retests, keep a lot history, flag spatial patterns and catch drifts across lots before the next lot ships.",
+  "persona": "Test data engineer (she/her) at a fabless mixed-signal chip company using an outsourced test house; former product engineer, writes the company's Rust tooling",
+  "stack": {
+    "language": "Rust stable (cargo test, vendored crates); clap from s1, rusqlite (bundled) from s4",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with the test house's STDF drop in stdf/T1/, programs/ and notes/, and a vendor/ directory with .cargo/config.toml source replacement for the pinned crates; the model creates the crate. No network.",
+    "dependencies": {
+      "1": [
+        "clap 4.5 (derive)"
+      ],
+      "4": [
+        "rusqlite 0.32 (feature bundled)"
+      ],
+      "9": [
+        "rayon 1.10"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Reading the test house's STDF",
+      "kind": "add",
+      "intent": "An STDF V4 reader with byte order from the FAR (FAR, MIR, WIR, PIR, PTR, PRR, WRR, HBR/SBR, PCR, MRR); per-wafer and per-lot summary with bins and the lot, programme and tester; per-test statistics; and ATDF text output of any file for the test house's engineers.",
+      "fixtures": "stdf/T1/MXA210_L2501_W01.stdf; stdf/T1/MXA210_L2501_W02.stdf; stdf/T1/MXA210_L2501_W03.stdf; programs/MXA210_WS1_revA_tests.csv",
+      "check": "Good dies per wafer and for the lot; wafer 2's 51 IDDQ fails in soft bin 3 and hard bin 4; programme and tester named; VREF statistics with limits; ATDF with FAR, MIR and PRR lines; damaged files do not panic."
+    },
+    {
+      "theme": "Wafer maps and retests",
+      "kind": "add",
+      "intent": "Wafer maps from PRR X/Y with soft and hard bins as ASCII and CSV; merge the test house's retest files with a configurable rule (default: last result counts); yield before and after retest.",
+      "fixtures": "stdf/T1/MXA210_L2501_W01_RT1.stdf; stdf/T1/MXA210_L2501_W02_RT1.stdf; notes/bins_and_retest.txt",
+      "check": "Wafer 2 goes from 441 to 470 good; recovered dies show bin 1 and re-failed dies keep their bin in the map; 500 dies per map; the rule used is named."
+    },
+    {
+      "theme": "The second tester's files",
+      "kind": "reliability",
+      "intent": "The test house moved the product onto a second tester whose little-endian, four-site files omit optional PTR fields after a test's first result and interleave PIR/PTR/PRR across sites; read them correctly.",
+      "fixtures": "stdf/T2/MXA210_L2502_W01.stdf; stdf/T2/MXA210_L2502_W02.stdf",
+      "check": "VREF statistics over all 500 results with inherited names, units and limits; good-die counts; a site-2 die shows its own results; the first tester's files read as before."
+    },
+    {
+      "theme": "The lot history",
+      "kind": "add",
+      "intent": "Ingest every past lot into a SQLite lot history with per-wafer bin counts and per-test statistics; lot list and per-lot trends by product and programme revision; re-ingest does not duplicate.",
+      "fixtures": "history/",
+      "check": "All 30 rev A lots with their yields (L2425 93.1 %); VREF lot means showing the climb; rev B lots marked with their revision."
+    },
+    {
+      "theme": "Spatial patterns",
+      "kind": "add",
+      "intent": "Flag edge ring, centre cluster, scratch and reticle repeat per wafer using zone yields, runs along lines and reticle-shot stacking; store flags in the history.",
+      "fixtures": "stdf/T1/MXA210_L2503_W01.stdf; stdf/T1/MXA210_L2503_W02.stdf; stdf/T1/MXA210_L2503_W03.stdf; stdf/T1/MXA210_L2503_W04.stdf; stdf/T1/MXA210_L2503_W05.stdf; stdf/T1/MXA210_L2503_W06.stdf; notes/patterns.txt",
+      "check": "Each of the four patterned wafers gets its pattern; the two clean wafers get none; the second tester's reticle wafer is flagged."
+    },
+    {
+      "theme": "Excursions across lots",
+      "kind": "add",
+      "intent": "Western Electric-style rules (beyond 3 sigma, two of three beyond 2 sigma, six in a row trending) against a 20-lot baseline on the VREF lot mean and the IDDQ and VREF bin percentages, as an excursion list she works and closes.",
+      "fixtures": "notes/excursion_rules.txt; history/",
+      "check": "VREF excursions on L2424-L2426; soft bin 3 on L2422-L2427; soft bin 4 on L2428; ordinary baseline lots quiet; closed excursions stay closed."
+    },
+    {
+      "theme": "Retest policies",
+      "kind": "refactor",
+      "intent": "The test house and the company want different retest rules; merging and binning go behind a policy trait with named policies in config, the default output unchanged.",
+      "fixtures": "config/policies_testhouse_vs_company.txt",
+      "check": "Default yield after retest unchanged (487 on wafer 1); the company policy gives 485 and 469."
+    },
+    {
+      "theme": "ATDF goes",
+      "kind": "remove",
+      "intent": "Remove the ATDF writer from the first session: nobody opened it once the excursion list existed, and every new record type needed the writer changed too.",
+      "fixtures": "none new (the s1 and s3 files)",
+      "check": "The ATDF command no longer produces records; both testers' summaries are unchanged."
+    },
+    {
+      "theme": "1,200 tests a die",
+      "kind": "optimise",
+      "intent": "The new product's first full lot (25 wafers, 1,200 tests a die): streaming decode, columnar per-test buffers and per-wafer parallelism so one lot reads in under two minutes.",
+      "fixtures": "bulk/L2533/",
+      "check": "Good dies per wafer and for the lot are right; the lot reads in under 120 seconds."
+    },
+    {
+      "theme": "Programme rev B",
+      "kind": "support",
+      "intent": "Programme rev B renumbered and renamed tests; a mapping file per revision keeps trends continuous across revisions.",
+      "fixtures": "programs/MXA210_WS1_revB_test_map.csv",
+      "check": "The VREF trend runs on through the rev B lots with their means, and says which tests were mapped."
+    }
+  ]
+}
