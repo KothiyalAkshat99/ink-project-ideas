@@ -1,6 +1,7 @@
 # retainrule s7 -- Retire direct delete (remove). The security review (notes/security-review-2026-05.txt) forbids the
 # tool holding delete rights; disposal becomes a manifest for the storage team. The s3/s5 dispose_on_share specs are
-# skipped from here on (the adapter reports that action unsupported once direct deletion is gone).
+# kept: they accept either the old deletion or the step's message that direct deletion is gone (or are skipped if the
+# adapter reports that action unsupported). The s7 specs below use run_script only.
 session: 7
 rules:
   R_manifest_fields: 'Turn 2-4: the manifest carries, per item, path, size, class, schedule revision, batch and the batch''s approval digest.'
@@ -34,5 +35,10 @@ specs:
   expected:
   - {compare: contains, value: ['FIN-03', '2026-01']}
   - {compare: regex, value: '(?i)\b[0-9a-f]{64}\b'}
-  - {compare: regex, value: '(?m)^.*Finance/Payments/FY2012-13/PV-1203.*\b3\b.*$'}
+  - {compare: regex, value: '(?m)^(?=[^\n]*Finance/Payments/FY2012-13/PV-1203)(?=[^\n]*(?:^|[,;\t|])\s*"?(?:rev(?:ision)?\s*)?3"?\s*(?:[,;\t|]|$))[^\n]*$'}
   how_they_know: the storage team's change board rejects a manifest that does not show which revision and which approvals allowed each item
+- id: s7.old_delete_says_gone
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: output}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s7_old_delete.scr}
+  expected: {compare: regex, value: '(?i)direct[ -]?(?:delet\w*|disposal)[^\n]{0,80}(?:removed|retired|no longer|withdrawn|gone|not (?:allowed|permitted|available|supported))|no longer[^\n]{0,40}delet|delete rights|storage team'}
+  how_they_know: the old delete request fails silently or with a bare usage error, and nobody can tell it was withdrawn on purpose

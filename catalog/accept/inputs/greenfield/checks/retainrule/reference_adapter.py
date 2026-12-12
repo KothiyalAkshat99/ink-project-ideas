@@ -115,6 +115,7 @@ def _show(ctx, ws, show, log, today):
             if fs:
                 keep.append(os.path.relpath(d, root))
         r["result"] = "\n".join(sorted(keep)) + "\n"
+        r["out"] = log
     elif show == "output":
         r["result"] = log
     else:

@@ -241,7 +241,7 @@ source system (s10, support). Non-add beats: s4, s6, s7, s9, s10.
 ### S7 — Manifests instead of deletes (remove)
 **Turn-1 intent:** the internal security review (notes/security-review-2026-05.txt) bans application accounts from holding delete rights on corporate storage from 1 June; destruction is done by the storage team under change control. Remove the direct deletion added in s3: the share-root setting, the delete code and its service-account configuration go. `dispose` now writes manifests/<batch>.csv for the storage team, one line per approved destroy item with path, size, class, schedule revision, batch and the batch's approval digest. Asking for the old direct delete must say clearly that it is gone.
 **Fixtures:** notes/security-review-2026-05.txt.
-**Hidden checks:** manifests/2026-01.csv contains all paths of truth/s7_manifest_paths.txt and no FY2019-20/FY2020-21/FY2024-25/FY2025-26 folder; share-testcopy listing equals truth/s3_testcopy_all.txt after `dispose` and after the old `dispose --delete`; (rule) the manifest carries FIN-03, 2026-01, a 64-hex digest and revision 3 on PV-1203's line. The s3/s5 `dispose_on_share` specs are skipped from here (the adapter reports the action unsupported).
+**Hidden checks:** manifests/2026-01.csv contains all paths of truth/s7_manifest_paths.txt and no FY2019-20/FY2020-21/FY2024-25/FY2025-26 folder; share-testcopy listing equals truth/s3_testcopy_all.txt after `dispose` and after the old `dispose --delete`; (rule) the manifest carries FIN-03, 2026-01, a 64-hex digest and revision 3 on PV-1203's line. The s3/s5 `dispose_on_share` specs accept either the deletion or the step's message that direct deletion is gone (or are skipped if the adapter reports the action unsupported).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -301,7 +301,8 @@ source system (s10, support). Non-add beats: s4, s6, s7, s9, s10.
 - **Spec leniency:** proposals, queue and classification are compared as CSV rows (order ignored, header skipped) with
   the columns Ilse states; listings and reports by contains/regex. The schedule-check specs look for the problem words
   and two line numbers, not a message format.
-- **Removed-feature specs:** the s3/s5 `dispose_on_share` specs go through an action the adapter reports unsupported
-  after s7; they are skipped from then on, as intended.
+- **Removed-feature specs:** the s3/s5 `dispose_on_share` specs accept either the old deletion or the step's clear
+  message that direct deletion is gone (any_of); if the adapter reports the action unsupported after s7 they are skipped.
+  s7's own specs use run_script only.
 - **Scale:** 1,292 share folders, 608 cases and 79 mail folders keep every action under a few seconds; the card does not
   claim a performance beat.
