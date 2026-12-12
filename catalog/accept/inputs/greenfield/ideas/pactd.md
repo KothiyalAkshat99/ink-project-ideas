@@ -130,7 +130,7 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 | 7 | **Free-text search goes** (remove) | remove the ~ operator (unused, slow); parse error pointing to grep; notes kept | ~ query refused with a pointer to grep; other queries unchanged | logs/query_log_2027-03_to_06.csv | — |
 | 8 | **Planner and indexes** (refactor) | query planner over date and field indexes, maintained incrementally; same results | with 5,000 amendments: 50 socket queries < 60 s including start-up; same rows | bulk/amendments_archive_2020-2026.tar.gz, notes/fleet_scripts_queries.txt | — |
 | 9 | **Schema v2** (support) | schema v2 obligations with owners; migration with dry run; owner queries | dry run reports all 900; deadlines unchanged after migration | owners/contract_owners.csv, notes/schema_v2.txt | — |
-| 10 | **Owner calendars** (add) | ICS per owner (next 12 months); weekly digest per owner | Lars Brandt's ICS: 118 events, first 10 Sep 2027 (C-1515) | owners/contract_owners.csv (from s9) | — |
+| 10 | **Owner calendars** (add) | ICS per owner (next 12 months); weekly digest per owner | Lars Brandt's ICS: 118 events, first 10 Sep 2027 (C-1515); his weekly digest has C-1515, not C-1141 | owners/contract_owners.csv (from s9) | — |
 
 **Arc notes (audit v3: MINOR, edit applied).**
 - *Mail (audit edit).* A configurable mail command; tests and checks use a stub `sendmail` on PATH writing a maildir.
@@ -276,7 +276,7 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 ### S10 — Owner calendars (add)
 **Turn-1 intent:** owners want deadlines in their own calendar: an ICS export per owner with the next twelve months of their obligations, and a weekly digest file per owner.
 **Fixtures:** owners/contract_owners.csv (from s9).
-**Hidden checks:** as of 6 September 2027 Lars Brandt's ICS has 118 events, the first on 2027-09-10 for C-1515.
+**Hidden checks:** as of 6 September 2027 Lars Brandt's ICS has 118 events, the first on 2027-09-10 for C-1515; his digest for that week lists C-1515 and not C-1141 (due 20 September).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|

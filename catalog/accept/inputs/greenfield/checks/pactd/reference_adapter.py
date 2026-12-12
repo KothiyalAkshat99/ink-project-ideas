@@ -106,3 +106,11 @@ def act_ics(ctx, contracts, owners, calendars, amendments, service_rules, today,
               f"{PY} -m pactd ics" + _common(d, today, calendars, amendments, service_rules) + f" --owner {_q(owner)} --out {_q(ics)} && "
               f"cat {_q(ics)} && echo VEVENTS $(grep -c BEGIN:VEVENT {_q(ics)})")
     return _sh(ctx, script)
+
+
+def act_digest(ctx, contracts, owners, calendars, amendments, service_rules, today, owner):
+    d, cp = _copy(ctx, contracts)
+    out = os.path.join(ctx.out, "digest.txt")
+    script = (f"{cp} && {PY} -m pactd migrate --contracts {_q(d)} --owners {_q(owners)} >/dev/null && "
+              f"{PY} -m pactd digest" + _common(d, today, calendars, amendments, service_rules) + f" --owner {_q(owner)} --out {_q(out)} && cat {_q(out)}")
+    return _sh(ctx, script)
