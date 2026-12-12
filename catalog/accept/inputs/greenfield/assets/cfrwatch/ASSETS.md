@@ -39,6 +39,7 @@ python3 -I gen/cfrgen.py --only-bulk --out samples                              
 | `samples/bulk/ecfr_title21_12parts_2017-2025.tar.gz` | all 74 change-dated versions of the twelve parts (32.6 MB of XML) + INDEX.csv with source URLs | s9 | eCFR | public domain | 6.4 MB, **not committed** (MANIFEST make) | cfrgen.py --only-bulk |
 | `samples/register/procedure_crosswalk_2026-01.csv`, `samples/notes/qms_renumbering_2026.txt` | procedure renumbering (two procedures merge) | s10 | written | CC0 | 1 KB | cfrgen.py |
 | `check_inputs/obligations_with_errors.csv` | a register with a mistyped citation and an unknown procedure | s2 check | written | CC0 | <1 KB | cfrgen.py |
+| `check_inputs/obligations_citation_forms.csv` | register lines with the citation typed four ways ('112.42 (c)', '§ 112.41', '21 C.F.R. ...') | s2 check | written | CC0 | <1 KB | cfrgen.py |
 | `truth/checks.json`, `s1_sections.csv`, `s3_items.csv`, `s4_alignment.csv`, `s5_carried.csv` | counts, texts, review items, alignment, carried tags, report scope, annual-edition diffs | s1-s10 | reference | — | 30 KB | cfrgen.py + cfrref.py |
 
 Committed about 7 MB (largest file 3.5 MB: the annual edition). Staged per session at most 4 MB except s9 (6.4 MB).

@@ -195,6 +195,13 @@ def main():
         w = csv.writer(f, lineterminator="\n")
         w.writerow(["citation", "procedure", "note"])
         w.writerows(bad)
+    # the same paragraphs as the register, typed the way people type citations in the spreadsheet
+    forms = [("112.42 (c)", "AG-WTR-03", "wells and sources"), ("§ 112.41", "AG-WTR-01", "water quality"),
+             ("21 CFR 112.42(d)", "AG-WTR-04", "pooled water"), ("21 C.F.R. 112.42(a)", "AG-WTR-02", "annual inspection")]
+    with open(ck / "obligations_citation_forms.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["citation", "procedure", "note"])
+        w.writerows(forms)
     # ---------- s3: review items between 1 July 2022 and 31 Dec 2023
     pairs3 = {"7": ["asof_part-7_2022-07-01.xml", "part-7_2022-10-28.xml", "part-7_2023-07-14.xml"],
               "11": ["asof_part-11_2022-07-01.xml", "part-11_2023-03-02.xml"],
