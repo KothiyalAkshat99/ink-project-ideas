@@ -190,11 +190,11 @@ the Monday refresh from the daily files → coordination sheets, and the C/I est
 | 2 | **Fresnel clearance** (add) | clearance per link with k, F1 fraction and tree clutter from criteria.toml; the worst point with its numbers; pass or fail | `k = "4/3"` as a string; L04 fails 11 km out by about 12 m; L11 passes at about 98 % F1; L13 fails only because of the trees; bulge 11.0 m and F1 13.5 m at L04's middle; SVG profile picture | paths/criteria.toml | start, B?, Q, T, add, C?, wrap | tester adds toml (re-vendor) |
 | 3 | **West batch across tiles** (reliability (fix)) | the west and north batch: three more tiles from the old GIS share, links across seams, sites on edges, holes in the data, a tile she does not have | W01 across -91 with small holes; W02 through three tiles; W05 crosses 2.7 km of holes and is flagged; W07 names N42W091 and the rest still run; a hole point plausible; Sparta on lat 44, Bangor on lon -91 | paths/srtm/N43W092.hgt, paths/srtm/N44W091.hgt, paths/srtm/N44W092.hgt, paths/sites_west.csv, paths/plan/west_links.csv | start(field), B?, Q, B?, T, hunt, wrap | none new |
 | 4 | **Minimum antenna heights** (add) | lowest heights that meet both 2027 criteria: equal, one end fixed, lowest total within the towers' mount limits | L11 51 m with k=2/3 governing; L01 18 m; L05 Hillsboro 85.5 m with Ontario at 30; L10 cannot (tank max 29 m) and names it; L01 within limits | paths/criteria_2027.toml, paths/towers.csv | start, B?, Q, add+M, T, L, wrap | none new |
-| 5 | **ULS microwave import** (support) | read her cut of the FCC weekly microwave file (seven record types) and list licensed paths near a site; show one licence | 24 paths within 10 km of Richland, the right call signs, the near misses outside; Viroqua's cluster; WRBT639 at 43.745944 -90.560361, 11075/11245, 80 MHz; licensed gear 335 m from Ontario; a messy older cut | paths/uls/swwi_2026-12-06/ | start, B?, Q, add, M, outside, wrap | none new |
-| 6 | **Licence screen** (add) | screen each planned link on its channels: co- and adjacent-channel licensed paths whose antennas point at ours or that ours point at, both directions, radius by band; a rough C/I per co-channel hit | L13's three receivers 41 km out; decoys aimed elsewhere or beyond 50 km; Viroqua cluster on L09; L05 adjacent only; nothing at 18 GHz on L03; both roles on L01; C/I about 38 dB for WQVK740 | paths/plan/channels.csv, paths/plan/equipment.csv, paths/screening.toml | start, B?, Q, add, T, C?, wrap | none new |
+| 5 | **ULS microwave import** (support) | read her cut of the FCC weekly microwave file (seven record types) and list licensed paths near a site; show one licence | 24 paths within 10 km of Richland, the right call signs, the near misses outside; Viroqua's cluster; WXQW168 at 43.745944 -90.560361, 11075/11245, 80 MHz; licensed gear 335 m from Ontario; a messy older cut | paths/uls/swwi_2026-12-06/ | start, B?, Q, add, M, outside, wrap | none new |
+| 6 | **Licence screen** (add) | screen each planned link on its channels: co- and adjacent-channel licensed paths whose antennas point at ours or that ours point at, both directions, radius by band; a rough C/I per co-channel hit | L13's three receivers 41 km out; decoys aimed elsewhere or beyond 50 km; Viroqua cluster on L09; L05 adjacent only; nothing at 18 GHz on L03; both roles on L01; C/I about 38 dB for WWTI797 | paths/plan/channels.csv, paths/plan/equipment.csv, paths/screening.toml | start, B?, Q, add, T, C?, wrap | none new |
 | 7 | **One geodesy module** (refactor) | the coordinator's numbers are ellipsoidal and the tower company sends DMS and feet: one geodesy and coordinate module used everywhere, tested against known values | L11 31.042 km (not 31.068); L05 125.20 degrees; Westby-Galesville 65.221 km / 320.67; DMS in four styles and feet; Grandad Bluff moved 50 m warned; direct problem; s2 verdicts unchanged | paths/coordinator/pcn_reply_2027-02-11.txt, paths/coordinator/towerco_sites_2027-02.csv | start, Q, refactor, B?, add, T, wrap | none new |
 | 8 | **Three-year plan at speed** (optimise) | the 300-link plan (profiles, clearance, screen) against the state cut in seconds; a re-run after one edit faster still | under the time budget; about 2,024 hits in total; P287's co-channel neighbours kept; byte-identical re-runs; memory under 1 GB; one-link screen unchanged on the bigger cut | paths/uls/wi_2026-12-06/, paths/sites_all.csv, paths/plan/build_2027_2029.csv | start, L, B?, O?, C?, L, wrap | tester adds rayon (re-vendor) |
-| 9 | **Weekly ULS refresh** (support) | apply the FCC daily files to her weekly cut; what changed, what was cancelled, what is new; re-screen only links near a change | WQYL368 and WRAH945 changed, KOO54/WRZM398 cancelled, WSQA920 new; about 51 of 314 links re-screened; 86 renewals listed separately; the next Monday file names L05 and P244 | paths/uls/daily/ | start, B?, Q, T, M, outside, wrap | none new |
+| 9 | **Weekly ULS refresh** (support) | apply the FCC daily files to her weekly cut; what changed, what was cancelled, what is new; re-screen only links near a change | WWDY609 and WXXZ242 changed, KZS25/WXTV479 cancelled, WYFA017 new; about 51 of 314 links re-screened; 86 renewals listed separately; the next Monday file names L05 and P244 | paths/uls/daily/ | start, B?, Q, T, M, outside, wrap | none new |
 | 10 | **Coordination sheets, C/I removed** (remove) | after a neighbour quoted the C/I back as if it were a study, remove it; write the coordinator's data sheet per path; reports say "screening aid" | no C/I in screens (hits unchanged); the old flag explains it was removed; the banner; L05 sheet with DMS to 0.1", 125.20 deg, 23.235 km, 10835/11325, 80M0D7W, EIRP 58.8 dBm, ground 397/393 m | paths/coordinator/neighbour_reply_2027-05.txt, paths/coordinator/pcn_fields.txt | start(remove), B?, Q, M, add, T, wrap | none new |
 
 ## Session plans
@@ -360,13 +360,13 @@ distance, frequencies, bandwidth from the emission designator), and everything a
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- 24 licensed paths have an end within 10 km of RICHLAND-RIDGE; WSKJ645/647/649, WRAH647, WSIB771 and WQYQ296 are
-  listed; WQXD463, WREY487 and WRAH648 (just outside) are not.
-- Within 5 km of VIROQUA-WT: WSJL310/311/313, WQXL381, WREB708; WRKE299 and WRAV934 are just outside.
-- WRBT639: transmitter at 43.745944, -90.560361 (from 43-44-45.4 N 90-33-37.3 W), 11075 and 11245 MHz, 80 MHz.
-- Licensed gear within 500 m of our sites: WRBR607, WRBT639, WRBT640 next to ONTARIO-RIDGE, WPSS233 at the La Farge
+- 24 licensed paths have an end within 10 km of RICHLAND-RIDGE; WYRQ542 / WYZS000 / WYHT458, WXTQ000, WYSW396 and WWQD121 are
+  listed; WWLH864, WXVU360 and WXXQ729 (just outside) are not.
+- Within 5 km of VIROQUA-WT: WYPI327 / WYTJ056 / WYBK514, WWDI086, WXVC469; WXLT308 and WXEF223 are just outside.
+- WXQW168: transmitter at 43.745944, -90.560361 (from 43-44-45.4 N 90-33-37.3 W), 11075 and 11245 MHz, 80 MHz.
+- Licensed gear within 500 m of our sites: WXVW840, WXQW168, WXUW897 next to ONTARIO-RIDGE, WVML194 at the La Farge
   elevator (rule R_colocated).
-- A colleague's older cut with a county name broken over two lines and a location with blank coordinates (WRKD753)
+- A colleague's older cut with a county name broken over two lines and a location with blank coordinates (WXWL274)
   still imports and says what it skipped (rule R_messy, hunt; check-time input only).
 
 **Stretch (driver pulls if the model finishes early):** the licensee's own other licences by FRN-free grouping on the
@@ -378,7 +378,7 @@ from a "lat,lon" instead of a site name [same list for the site's own coordinate
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | ULS parsing and joins |
-| 2 | B? (fallback Q) | WRBT639 shows up near Ontario but with the receive site's coordinates as its transmitter | location/antenna/path joins |
+| 2 | B? (fallback Q) | WXQW168 shows up near Ontario but with the receive site's coordinates as its transmitter | location/antenna/path joins |
 | 3 | Q | what the 80M0 in 80M0D7W means (explain only) | emission designator |
 | 4 | add | licensed gear already on or next to our towers | short-radius search per site |
 | 5 | M | the distance column in km with one decimal, nearest first | output shape |
@@ -398,14 +398,14 @@ with call sign, path, role, co/adjacent, distance and both off-axis angles.
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- L13 Yuba-Elroy on 11155/11645: WQVK740, WQWG509 and WQWI554 (41 km out, straight down our beam) are co-channel
-  hits; WQYN584 (co-channel, 6 km, aimed elsewhere) and WRMI545 (aimed at us, 60 km) are not.
-- L09 Viroqua-Readstown: WSJL311 and WSJL313 (their receivers look up our path), WHH671 and WQMZ474; not WQUU239.
-- L05 Ontario-Hillsboro: only adjacent-channel hits (WRKE325, WREZ765, WRKD753, WREY487); decoys WQMB851/WPNB388 absent.
+- L13 Yuba-Elroy on 11155/11645: WWTI797, WWHS398 and WWDB203 (41 km out, straight down our beam) are co-channel
+  hits; WWMC073 (co-channel, 6 km, aimed elsewhere) and WXIU642 (aimed at us, 60 km) are not.
+- L09 Viroqua-Readstown: WYTJ056 and WYBK514 (their receivers look up our path), WZR492 and WWBL883; not WWIR568.
+- L05 Ontario-Hillsboro: only adjacent-channel hits (WXMM262, WXVQ022, WXWL274, WXVU360); decoys WWHC716/WVPD189 absent.
 - L03 at 18 GHz: no hits; the 11 GHz neighbours on the same towers do not appear.
-- L01 Westby-Cashton has hits in both roles (WRAU794 receiver, WRAH648 transmitter).
+- L01 Westby-Cashton has hits in both roles (WXOG163 receiver, WXXQ729 transmitter).
 - A rough C/I per co-channel hit (free-space loss, EIRP, gains, 25 dB off the main beam): about 37.8 dB for
-  WQVK740's receiver on L13 (rule R_ci, turn 4). **This is the feature s10 removes.**
+  WWTI797's receiver on L13 (rule R_ci, turn 4). **This is the feature s10 removes.**
 
 **Stretch (driver pulls if the model finishes early):** suggest the cleanest channel pair for a link [fewest co-channel
 hits, ties by adjacent]; the screen for all links as one CSV [one row per hit]; polarisation from AN shown next to
@@ -473,7 +473,7 @@ edits one link should be quicker still. rayon was vendored for this.
 **Hidden checks:**
 - The full plan run finishes within 45 s on the check host (release build).
 - About 2,024 hits in total (within 4 %): the fast path loses nothing the per-link screen finds.
-- P287's six co-channel neighbours (WPOQ346, WQHE465, WQQA664, WQQA808, WQRY799, WRAB903) are still listed.
+- P287's six co-channel neighbours (WVZN571, WWBK322, WWNV393, WWVW369, WWRN808, WXWO624) are still listed.
 - Two runs give byte-identical reports (rule R_stable_order).
 - Peak memory under 1 GB (rule R_memory).
 - The one-link screen of L13 against the state cut still shows its three co-channel receivers.
@@ -504,10 +504,10 @@ the three-year plan) within reach of a change, and show which links' hits change
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- The week: WQYL368 (McGregor) and WRAH945 (Bridgeport) changed, KOO54 and WRZM398 cancelled, WSQA920 new.
+- The week: WWDY609 (McGregor) and WXXZ242 (Bridgeport) changed, KZS25 and WXTV479 cancelled, WYFA017 new.
 - About 51 of the 314 planned links are re-screened (within 6), inside 30 s.
 - 86 paperwork-only updates (renewals) are listed separately and trigger no re-screen (rule R_admin).
-- The next Monday file (check-time input, QA-made from WSKE211's real records plus one new path toward Hillsboro on
+- The next Monday file (check-time input, QA-made from WYVH156's real records plus one new path toward Hillsboro on
   11325 MHz) names L05 and P244 as links whose hits changed (rule R_next_week).
 
 **Stretch (driver pulls if the model finishes early):** the refreshed cut written back as a new weekly-style folder [same
@@ -569,8 +569,9 @@ from the sheets [heights per site, sorted].
   banner check. The C/I estimate is planted in s6 (rule R_ci) so that s10 can remove it for a real reason.
 - **Real data and personal fields:** ULS EN rows other than the licensee row are dropped; licensee names are replaced by
   the call sign; contact names, addresses, phones, emails, FRNs, licensee ids, certifier names and demographic flags,
-  site street addresses and site names are blanked (ASSETS.md lists every field). Call signs and the technical fields
-  are public licence data and are kept.
+  site street addresses and site names are blanked (ASSETS.md lists every field). Call signs, system identifiers and
+  file numbers are replaced by fictional ones in valid ULS shapes (unissued blocks WU-WY, KZ/WZ for old signs;
+  gen/fictional_ids.py), so no record leads back to a real licensee; the technical fields are kept.
 - **Voids are stamped:** the public SRTM-derived tiles are void-filled; the s3 holes mimic the original unfilled release
   (positions in gen/plan_data.py). Fill accuracy is checked only for plausibility (between the surrounding posts).
 - **Sampling sensitivity:** worst points and minimum heights move by up to a few metres with the step; the checks use
@@ -578,6 +579,6 @@ from the sheets [heights per site, sorted].
   are not used for height checks.
 - **Spherical vs ellipsoidal:** s1-s6 checks accept both; s7 onwards demands the ellipsoid (tolerances smaller than the
   difference). The s6 hit lists hold under both (verified by the truth generator).
-- **The real week changes nothing near her links:** the s9 "next Monday" daily file is QA-made from WSKE211's real
+- **The real week changes nothing near her links:** the s9 "next Monday" daily file is QA-made from WYVH156's real
   records with one added path; it is a check-time input only and documented in ASSETS.md.
 - **Check host:** the s8 timing budget (45 s) assumes a release build; the reference adapter builds with `--release`.

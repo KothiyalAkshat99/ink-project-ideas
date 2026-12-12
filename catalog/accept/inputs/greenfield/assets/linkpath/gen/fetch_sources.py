@@ -7,7 +7,8 @@ Expects RAW_DIR with exactly these downloads (sha256 checked; see ASSETS.md for 
 Writes:
   _sources/srtm3/<tile>.hgt.gz   SRTM3 grid (1201x1201) by the standard SRTM3 subsampling: every third row and column of
                                  the 1" grid (rows/cols 0,3,...,3600, so tile edges are kept and adjacent tiles share them)
-  _sources/uls/wi_2026-12-06/<T>.dat.gz   Wisconsin-and-margins cut of the weekly file, personal fields stripped (uls_strip.py)
+  _sources/uls/wi_2026-12-06/<T>.dat.gz   Wisconsin-and-margins cut of the weekly file, personal fields stripped (uls_strip.py),
+                                 then call signs / system ids / file numbers made fictional (fictional_ids.py)
   _sources/uls/daily/<date>_<day>/<T>.dat.gz   the six daily files after the weekly file, same cut and stripping
 Usage: python3 -I gen/fetch_sources.py RAW_DIR --out .   (run from the assets dir; needs ~2 GB free scratch)
 """
@@ -16,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import uls_strip  # noqa: E402
+import fictional_ids  # noqa: E402
 
 SHA = {
     "skadi/N43W091.hgt.gz": "1fb5f701c47d5a63eafd05b4453eed693b04fa6f5a6454fd091a111b8649c8f5",
@@ -42,6 +44,12 @@ def gz_write(path, data):
         g.write(data)
 
 
+def fictional(data):
+    """real call signs, system ids and file numbers -> fictional ones (fictional_ids.py), CRLF latin-1 kept"""
+    lines = data.decode("latin-1").split("\r\n")
+    return "\r\n".join("|".join(fictional_ids.record(l.split("|"))) if l else l for l in lines).encode("latin-1")
+
+
 def main():
     raw = Path(sys.argv[1]).resolve()
     out = Path(sys.argv[sys.argv.index("--out") + 1]).resolve() / "_sources"
@@ -62,7 +70,7 @@ def main():
                 z.extract(f"{t}.dat", td / "weekly")
         uls_strip.cut(td / "weekly", td / "wi", BOX)
         for t in uls_strip.TYPES:
-            gz_write(out / "uls" / "wi_2026-12-06" / f"{t}.dat.gz", (td / "wi" / f"{t}.dat").read_bytes())
+            gz_write(out / "uls" / "wi_2026-12-06" / f"{t}.dat.gz", fictional((td / "wi" / f"{t}.dat").read_bytes()))
         shutil.rmtree(td / "weekly")
         for day, date in DAILY:
             with zipfile.ZipFile(raw / "daily" / f"l_mw_{day}.zip") as z:
@@ -71,7 +79,8 @@ def main():
                         z.extract(f"{t}.dat", td / day)
             uls_strip.cut(td / day, td / f"cut_{day}", BOX, daily_base=td / "wi")
             for t in uls_strip.TYPES:
-                gz_write(out / "uls" / "daily" / f"{date}_{day}" / f"{t}.dat.gz", (td / f"cut_{day}" / f"{t}.dat").read_bytes())
+                gz_write(out / "uls" / "daily" / f"{date}_{day}" / f"{t}.dat.gz",
+                         fictional((td / f"cut_{day}" / f"{t}.dat").read_bytes()))
 
 
 if __name__ == "__main__":

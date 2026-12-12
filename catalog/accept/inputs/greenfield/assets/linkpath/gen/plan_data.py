@@ -362,18 +362,18 @@ def check_input_files():
         lines = text.split("\r\n")
         if t == "LO":
             for i, l in enumerate(lines):
-                if "|WRBT639|" in l and "|T|1|" in l:
+                if "|WXQW168|" in l and "|T|1|" in l:
                     r = l.split("|"); r[13] = "VERNON\r\nCOUNTY"; lines[i] = "|".join(r)  # county split over two lines
                     break
             for i, l in enumerate(lines):
-                if "|WRKD753|" in l:
+                if "|WXWL274|" in l:
                     r = l.split("|"); r[19:27] = [""] * 8; lines[i] = "|".join(r)
                     break
         out[f"uls_messy/{t}.dat"] = "\r\n".join(lines)
-    # s9: a later daily file (QA-made from WSKE211's real records): the licensee adds path 9 from its tower near
+    # s9: a later daily file (QA-made from WYVH156's real records): the licensee adds path 9 from its tower near
     # Ontario to a new receive site 2.5 km past Hillsboro, on 11325 MHz, which our L05 transmits from Hillsboro
     fri = ROOT / "samples" / "paths" / "uls" / "daily" / "2026-12-11_fri"
-    rec = {t: [l for l in (fri / f"{t}.dat").read_bytes().decode("latin-1").split("\r\n") if l.split("|")[1:2] == ["5202615"]]
+    rec = {t: [l for l in (fri / f"{t}.dat").read_bytes().decode("latin-1").split("\r\n") if l.split("|")[1:2] == ["9697672"]]
            for t in ("HD", "EN", "LO", "AN", "FR", "PA", "EM")}
     lo1 = next(l.split("|") for l in rec["LO"] if l.split("|")[8] == "1")
     la1, lon1 = L.parse_dms(*lo1[19:23]), L.parse_dms(*lo1[23:27])

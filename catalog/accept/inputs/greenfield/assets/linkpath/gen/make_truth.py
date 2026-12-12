@@ -186,11 +186,11 @@ def main():
         if cs:
             colo[n] = cs
     T["s5.colocated_500m"] = colo
-    lic = next(v for v in U.values() if v["cs"] == "WRBT639")
-    T["s5.WRBT639.loc1"] = [r(lic["locs"]["1"]["lat"], 6), r(lic["locs"]["1"]["lon"], 6)]
-    T["s5.WRBT639.ground1"] = lic["locs"]["1"]["ground"]
-    T["s5.WRBT639.paths"] = len(lic["paths"])
-    T["s5.WRBT639.freqs"] = sorted({c[0] for p in Ps if p["cs"] == "WRBT639" for c in p["chans"]})
+    lic = next(v for v in U.values() if v["cs"] == "WXQW168")
+    T["s5.WXQW168.loc1"] = [r(lic["locs"]["1"]["lat"], 6), r(lic["locs"]["1"]["lon"], 6)]
+    T["s5.WXQW168.ground1"] = lic["locs"]["1"]["ground"]
+    T["s5.WXQW168.paths"] = len(lic["paths"])
+    T["s5.WXQW168.freqs"] = sorted({c[0] for p in Ps if p["cs"] == "WXQW168" for c in p["chans"]})
 
     # ---------------- s6: screening (sphere bearings as of s6) + the C/I estimate
     EQ = {b: (pw, g, bw) for b, _r, pw, _a, g, bw in P.EQUIP}
@@ -356,7 +356,7 @@ def main():
     sub = [r for r in every if r[0] in rescreen]
     b0 = screen_rows(W, sub); b1 = screen_rows(new, sub)
     T["s9.affected_real_week"] = affected_of(b0, b1)
-    # the QA-made later daily (check_inputs/daily_extra): WSKE211 path 9 toward Hillsboro on 11325
+    # the QA-made later daily (check_inputs/daily_extra): WYVH156 path 9 toward Hillsboro on 11325
     extra = sorted((root / "check_inputs" / "daily_extra").iterdir())
     new2, changes2 = SR.apply_dailies(new, extra)
     lics2 = [u for u in list(new.values()) + list(new2.values()) if u["cs"] in {c[1] for c in changes2 if c[2] != "administrative"}]

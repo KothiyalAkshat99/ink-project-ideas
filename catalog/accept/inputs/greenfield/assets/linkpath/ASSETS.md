@@ -78,9 +78,21 @@ Real pipe-delimited ULS layout kept, field count unchanged, CRLF, latin-1. 1-bas
 | AN | 30 location name blanked |
 | FR, PA, EM | technical only; kept as filed |
 
-Kept: unique system identifier, call sign, status and dates, radio service, location coordinates/ground/structure
-heights, antenna heights/gain/beamwidth/azimuth/polarisation, frequencies, EIRP, paths, emission designators. No person,
-company name, address, phone, email or FRN appears anywhere in this card.
+### Real identifiers made fictional (gen/fictional_ids.py, applied once to _sources/ on 2026-12-12 and built into
+`fetch_sources.py`)
+
+Call signs (field 5 of every record, EN 8 entity name, PA 17 receiver call sign), unique system identifiers (field 2)
+and ULS file numbers (HD 3) are replaced, so no record can be looked up in the live ULS. Call signs keep the ULS shapes
+and move into blocks the FCC has not issued: the sequential microwave signs W N/P/Q/R/S + 2 letters + 3 digits become
+W U/V/W/X/Y + 2 letters + 3 digits (block order kept, so a WY sign is newer than a WW sign; the tail is permuted), the
+old 5- and 6-character K/W signs become K/W + Z + letter + 2/3 digits. Numbers keep their digit count. The mapping is
+pure (same input, same output) and collision-free on this cut, so joins between record types and between the weekly
+and daily files still work; every truth and spec value was regenerated from the fictional cut (geometry, frequencies,
+counts and distances are unchanged).
+
+Kept: status and dates, radio service, location coordinates/ground/structure heights, antenna heights/gain/beamwidth/
+azimuth/polarisation, frequencies, EIRP, paths, emission designators. No person, company name, address, phone, email,
+FRN or real call sign appears anywhere in this card.
 
 ## Generated material (gen/plan_data.py, seed 3030)
 
@@ -94,8 +106,8 @@ company name, address, phone, email or FRN appears anywhere in this card.
 ## Check-only inputs (check_inputs/, never staged)
 
 - `s1_points.csv`: query points for s1.
-- `uls_messy/`: the area cut with WRBT639's LO record broken over two lines and WRKD753's LO coordinates blanked.
-- `daily_extra/2026-12-14_mon/`: **QA-made**, not real: WSKE211's real records from the weekly cut plus one added path
+- `uls_messy/`: the area cut with WXQW168's LO record broken over two lines and WXWL274's LO coordinates blanked.
+- `daily_extra/2026-12-14_mon/`: **QA-made**, not real: WYVH156's real records from the weekly cut plus one added path
   (path 9) to a new receive location 2.5 km past HILLSBORO-RIDGE on 11325 MHz. The real week changes nothing near her
   links, so this file gives the s9 "next Monday" check a real affected link (L05).
 
