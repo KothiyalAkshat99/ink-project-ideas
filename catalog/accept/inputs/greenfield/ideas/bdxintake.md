@@ -55,7 +55,7 @@ logs), `responses/`, `claims/<yyyy-mm>/`, `history/`, `notes/`.
 | Material | Source / licence | Size | Sessions |
 |---|---|---|---|
 | `partners/coverholders.csv` | 30 coverholders: binder UMRs, binding-authority period, class, currency, due days, commission | generated, CC0 | 3 KB | s1– |
-| `standard/risk_bordereau_standard_v1.md`, `…_v2.md` | Kwame's field standard; v2 renames and splits fields | written, CC0 | 3 KB | s1, s10 |
+| `standard/risk_bordereau_standard_v1.md`, `…_v2.md` | Kwame's field standard (a trimmed subset of the Lloyd's Coverholder Reporting Standards v5.2 risk fields, desk names); v2 renames and splits fields | written, CC0 | 3 KB | s1, s10 |
 | `bdx/2025-05/C03_…csv`, `C11_…csv`, `C17_…csv` | three partners' May CSVs: own headers, `;` with `dd-Mon-yyyy`, UTF-8 BOM | generated | 40 KB | s1 |
 | `bdx/2025-05/*.xlsx` (C05, C21, C26) | real .xlsx: two-row merged header; totals row and notes under the data; title block with text dates and `1,234.56` amounts | generated | 25 KB | s2 |
 | `bdx/2025-06/*` | June files for 27 partners and `_received.csv` (C09, C10, C24 never arrived) | generated | 300 KB | s3, s4, s5, s8 |
@@ -119,7 +119,7 @@ FILE --out F`, `corrections log`; `dotnet test`.
 | 5 | **Rejections and responses** (add) | rejection packs per partner, response files, open items with age | after C03's response: 2 open (one unanswered 27 days on 5 Aug, one explained awaiting underwriter) | `responses/C03_response_2025-07-21.csv` | B corrected value not revalidated | none new |
 | 6 | **Date policy** (reliability (fix), X2) | Tamar's July file is day-first; per-partner date order with effective month, each file checked against its unambiguous dates, mismatch holds the file, explicit override | July file with the June profile: held, no rows loaded; with dmy: first inception 2025-07-01; June: 2025-06-01 | `bdx/2025-06/C14_risk_2025-06.csv`, `bdx/2025-07/C14_risk_2025-07.csv` | B silent misparse, Q effective dates | none new |
 | 7 | **Claims** (add) | claims bordereaux linked to risks; unknown certificates flagged; paid and outstanding movements | C03: CL-C03-0107 unmatched; paid in June 20 701.00; outstanding 147 992.00 | `claims/2025-05/C03_claims_2025-05.csv`, `claims/2025-05/C17_claims_2025-05.csv`, `claims/2025-06/C03_claims_2025-06.csv`, `claims/2025-06/C17_claims_2025-06.csv` | B movement from zero | none new |
-| 8 | **No more auto-correction** (remove, X1) | clause 4.6: remove auto-correction; those rows rejected; keep the log of earlier corrections | C03 June: 5 rejected, 0 corrected; corrections log still lists -01515 and -01538 | `notes/binding_authority_2026_wording.txt` | B log dropped with feature, O s5 packs | none new |
+| 8 | **No more auto-correction** (remove, X1) | clause 4.6: remove auto-correction; those rows rejected; keep the log of earlier corrections | C03 June: 5 rejected, 0 corrected; the corrections log stays (earlier entries kept, June adds none) | `notes/binding_authority_2026_wording.txt` | B log dropped with feature, O s5 packs | none new |
 | 9 | **Three years** (optimise) | load 2023–2024 history plus 2025 into the store; indexed queries; timings | 720 files, 64 229 rows; C08 Q2 2024 risks over 10 000: 98; C08 2024 gross 8 432 743.29 | `history/` | L load time, B duplicates on reload | none new |
 | 10 | **Standard v2** (support, X3) | accept v1 and v2, same rules on both; a v1→v2 converter | each v2 file 35 rows, 1 rejected; converted C03 June has CommissionRate 0.275, GBR | `standard/risk_bordereau_standard_v2.md`, `bdx/2025-09/C03_risk_2025-09_v2.csv`, `bdx/2025-09/C11_risk_2025-09_v2.csv`, `bdx/2025-09/C17_risk_2025-09_v2.csv` | B rate as percent, Q both at once | none new |
 
@@ -136,7 +136,7 @@ files); never a single flag.
 
 ### S1 — CSV + profiles (add)
 **Turn-1 intent:** after the growth note (`notes/growth_2025.txt`) Kwame wants `bdxintake`, a .NET 8 console tool, to
-read the May risk bordereaux from Pennine (C03), Kestrel (C11) and Eskdale (C17) through a profile per partner (their
+read the May risk bordereaux from Pennine (C03), Kittiwake (C11) and Eskdale (C17) through a profile per partner (their
 column names to his standard `standard/risk_bordereau_standard_v1.md`, delimiter, encoding, date format), check
 mandatory fields, expiry after inception and negative premium outside cancellations, and print a per-file report with
 rejected rows by certificate.
@@ -288,7 +288,8 @@ listed.
 
 **Hidden checks:**
 - C03 June now: 5 rejected (adds -01515 and -01538), 0 corrected.
-- The corrections log still lists C03-2025-01515 and C03-2025-01538.
+- The corrections log command stays; validating June adds no corrections (the two rows are rejected). The
+  corrections made before s8 stay listed (seen in the session; a fresh check store cannot hold them).
 
 **Fixtures:** `notes/binding_authority_2026_wording.txt`.
 

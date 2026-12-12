@@ -33,7 +33,7 @@ def q2(x):
 
 # ------------------------------------------------------------------------------------------- partners
 PREFIX = ["Albion", "Harbour", "Pennine", "Severn", "Thameside", "Cairn", "Wessex", "Lowther", "Marlow", "Bramley",
-          "Kestrel", "Fenwick", "Ashdown", "Tamar", "Calder", "Holloway", "Eskdale", "Brockley", "Wyvern", "Ribble",
+          "Kittiwake", "Fenwick", "Ashdown", "Tamar", "Cheviot", "Holloway", "Eskdale", "Brockley", "Wyvern", "Ribble",
           "Mercia", "Hartland", "Dunmore", "Sefton", "Corrie", "Greystone", "Medway", "Quantock", "Arden", "Tyne"]
 SUFFIX = ["Underwriting Agency Ltd", "MGA Ltd", "Specialty Underwriting Ltd", "Insurance Services Ltd",
           "Commercial Underwriters Ltd"]
@@ -41,7 +41,7 @@ CLASSES = ["Property - SME", "Property - Let", "Liability - Trades", "Contractor
 BIZ = ["Bakery", "Joinery", "Dental Practice", "Garage", "Print Works", "Florist", "Kitchens", "Scaffolding",
        "Fabrications", "Logistics", "Café", "Electrical", "Plumbing", "Veterinary Clinic", "Hardware", "Brewery",
        "Upholstery", "Signs", "Removals", "Pharmacy", "Tiles", "Glazing", "Opticians", "Hire", "Textiles"]
-PLACE = ["Northgate", "Riverside", "Old Mill", "Station Road", "Kingsway", "Harbour", "Market Street", "Westfield",
+PLACE = ["Sandgate", "Riverside", "Old Mill", "Station Road", "Kirkgate", "Harbour", "Market Street", "Westfield",
          "Abbey", "Priory", "Castle", "Bridge End", "Hillside", "Meadow", "Quayside", "Chapel Lane", "Orchard"]
 
 
