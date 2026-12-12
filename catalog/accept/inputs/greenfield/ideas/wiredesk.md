@@ -392,5 +392,5 @@ clears it before Ctrl-C at 240 s; an ordinary day's versions unchanged.
   word, those regex specs are the only ones affected.
 - **Removed-feature specs:** the s5 caption specs go through the `captions` action; after s9 the adapter reports it
   unsupported and they are skipped (metric only), as intended.
-- **s10 budgets:** 180 s / 1 GB are generous for 20,000 small files; the dry run of the Python QA reference (not
-  shipped) took longer than that only because of its naive duplicate scan.
+- **s10 budgets:** 180 s / 1 GB are generous for 20,000 small files in Node. A deliberately plain Python QA reference
+  (scratch only, not shipped) passed all 93 specs in a dry run, taking about 2 minutes per election-night replay.
