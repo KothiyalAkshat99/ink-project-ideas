@@ -222,8 +222,9 @@ def main():
             f.write(text)
     os.makedirs(CI, exist_ok=True)
     with zipfile.ZipFile(os.path.join(CI, "broken_quarter.zip"), "w") as zo:
-        zo.writestr("sub.txt", "adsh\tcik\tname\tform\n0000000000-24-000001\t1\tTRUNCATED")
-        zo.writestr("num.txt", "adsh\ttag\tversion\tddate\n0000000000-24-000001\tAssets\tus-gaap/2024\t2024")
+        for name, body in (("sub.txt", "adsh\tcik\tname\tform\n0000000000-24-000001\t1\tTRUNCATED"),
+                           ("num.txt", "adsh\ttag\tversion\tddate\n0000000000-24-000001\tAssets\tus-gaap/2024\t2024")):
+            zo.writestr(zipfile.ZipInfo(name, date_time=(2025, 1, 1, 0, 0, 0)), body)
     with open(os.path.join(CI, "config_with_dump.toml"), "w") as f:
         f.write('[load]\ndump_per_company_csv = true\ndump_dir = "dumps"\n')
     os.makedirs(T, exist_ok=True)
