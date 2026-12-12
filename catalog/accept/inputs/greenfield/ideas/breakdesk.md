@@ -138,7 +138,7 @@ line with `|` for SOH, an OMS row, a colleague's message), never truth.
 | 5 | **The break queue** (add) | a shared queue with assign/comment/resolve, saved state, a Lanterna TUI with a scripted mode | assignment and resolution survive a re-run; stable ids across days; TUI dump shows the open breaks | `desk/analysts.txt`, `dropcopy/2025-03-14/` | B ids change on re-run, add history, T TUI + CLI agree | Lanterna, jackson-databind |
 | 6 | **The dark pool's dialect** (support) | ATS2's FIX 5.0SP2 drop copy through venue profiles | 17/18 March breaks per venue; µs and half-cent prints clean; a two-day run keeps ExecIDs apart by date | `dropcopy/2025-03-17/`, `dropcopy/2025-03-18/`, `venues/ATS2_rules_of_engagement.txt` | B 000111 on both days, add profile file, Q tag 20017 | jackson-dataformat-yaml, snakeyaml |
 | 7 | **Rules that explain themselves** (refactor) | the options venue keys by OrderID; one rule chain per venue profile, each match explained | OPT3: 2 missing in OMS, 1 missing on venue, a qty and a price break by fill id; explain names the rule; earlier days unchanged | `dropcopy/2025-03-19/`, `venues/OPT3_drop_copy_spec.txt` | B OSI key, O old day changed, add explain | none new |
-| 8 | **Retire probable match** (remove) | the audit found 2 of 4 probable pairs were different trades; remove the scorer, reopen its pairs | 13 March shows all 8 ids as breaks; `probable` refused with a message; reopened items keep comments | `audit/probable_match_audit_2025-03-13.csv` | B comments lost, Q what to keep, wrap | none new |
+| 8 | **Retire probable match** (remove) | the audit found 2 of 4 probable pairs were different trades; remove the scorer, reopen its pairs | 13 March shows all 8 ids as breaks; no PROBABLE pairs left with a message; reopened items keep comments | `audit/probable_match_audit_2025-03-13.csv` | B comments lost, Q what to keep, wrap | none new |
 | 9 | **Late prints after Good Friday** (fix) | prints after 16:00 on 17 April are booked on Monday 21 April; match by trade date with the holiday calendar | 17 April: 2 breaks, not the 6 late prints; 21 April: 1 break, late fills not missing on venue | `dropcopy/2025-04-17/`, `dropcopy/2025-04-21/`, `calendar/us_equity_holidays_2025.txt` | B Monday shows them, C weekend only, Q booking date column | none new |
 | 10 | **Evidence pack for compliance** (support) | unresolved breaks of a day with raw FIX excerpts and a hashed manifest, reproducible | 17 March pack: 6 breaks, excerpts with the raw `35=8` lines, SHA-256 manifest, same bytes twice; old state files still open | `dropcopy/2025-03-17/` | B timestamps differ, add README, Q what compliance keeps | none new |
 
@@ -343,7 +343,7 @@ saved state, reopen anything it had cleared as an open break with a note, keepin
 
 **Hidden checks:**
 - 13 March now lists E1250313000123, ...130, ...235, ...152 and F0313003, F0313010, F0313115, F0313032 as breaks.
-- (R_probable_gone) asking for probable pairs is refused with a message that it was removed.
+- (R_probable_gone) the 13 March output has no PROBABLE pairs or scores left (checked through the break list, not the retired command).
 - In a fresh queue the 13 March pairs are open items.
 - Every other day unchanged.
 

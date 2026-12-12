@@ -14,7 +14,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_two_days | s6 | Turn 2: two days reconciled in one run keep ATS2's daily ExecIDs apart by trade date. | s6.two_days |
 | R_profile_file | s6 | Turn 3: venue differences live in profile files under venues/. | — |
 | R_explain | s7 | Turn 4: explain one execution or fill: which rules matched it. | s7.explain_opt3, s7.explain_lit1 |
-| R_probable_gone | s8 | Turn 1: the probable-match feature is removed; asking for it says so. | s8.probable_refused |
+| R_probable_gone | s8 | Turn 1: the probable-match feature is removed; no PROBABLE pairs or scores are left in the 13 March output. | s8.no_probable_left |
 | R_pack_repro | s10 | Turn 2: two packs with the same as-of time are byte-identical. | s10.pack_repro |
 
 Specs per session: s1 8, s2 5, s3 6, s4 7, s5 6, s6 6, s7 7, s8 5, s9 5, s10 5 (total 60).
