@@ -32,7 +32,7 @@ def ts(t):
 
 
 # ---------------------------------------------------------------- recipes (Kerstin's draft language)
-LANG = """Recipe language - draft (K. Holm). One statement per line, # starts a comment.
+LANG = """Recipe language - draft (K. Albrecht). One statement per line, # starts a comment.
   recipe <NAME>
   version <n>
   approved <initials> <yyyy-mm-dd>
@@ -329,7 +329,7 @@ shall not be extended, resumed or restarted; the lot is nonconforming and shall 
 with the recorder data within 2 working days."
 Kerstin: this goes for every customer from now on - one rule on the shop floor. No more extending.
 """
-CLASSES = """Furnace classes (K. Holm, our own - generic, not taken from any paid pyrometry standard)
+CLASSES = """Furnace classes (K. Albrecht, our own - generic, not taken from any paid pyrometry standard)
 class A   uniformity within +/- 5 C    hardening of alloy steel fasteners
 class B   uniformity within +/- 8 C    hardening of carbon steel
 class C   uniformity within +/- 12 C   tempering

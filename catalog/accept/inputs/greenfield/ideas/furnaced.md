@@ -3,7 +3,7 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#21`, audit v3 verdict PASS) ·
 **Domain:** heat treatment of fasteners · **Depth:** 4/5 · **Card id:** `furnaced`
 
-**Persona:** Kerstin Holm, 46, heat-treat process engineer at a fastener supplier (fictional, unnamed) with five
+**Persona:** Kerstin Albrecht, 46, heat-treat process engineer at a fastener supplier (fictional, unnamed) with five
 furnaces: three sealed-quench hardening furnaces, a temper furnace and an older one with its own controller. She was a
 controls engineer before moving to process, and writes C. The plant is adding a night shift that will run the furnaces
 with no engineer on site, and the way things work now cannot survive that: recipes live as controller programs nobody
@@ -324,5 +324,6 @@ semicolons, dd.mm.yyyy, its own channel order, `siteB/B1_channel_map.txt`). Reco
   the record, not a review queue.
 - **Trigger:** growth (a night shift without an engineer), not an audit finding.
 - **Generic tolerances:** classes A/B/C and their tolerances are Kerstin's own; AMS2750 is paid and not used.
-- **s5.extended after s8:** fails as a regression once extension is removed, as removed features' specs do.
+- **s5.extended after s8:** accepts either the extended soak end (08:18) or the post-removal NONCONFORMING verdict
+  (set-wide removed-feature rule).
 - **Daemon in checks:** each action starts its own daemon on a socket in the action's output folder and shuts it down.
