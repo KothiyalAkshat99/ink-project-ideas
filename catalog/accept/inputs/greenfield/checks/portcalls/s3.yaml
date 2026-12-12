@@ -49,7 +49,7 @@ specs:
     zones: samples/zones/berths_anchorages.geojson
   expected:
     compare: regex
-    value: (?is)BRITTIN.{0,250}(?i:open|unknown|before the data|n/a)|(?i:open|unknown|before the data|n/a).{0,250}BRITTIN
+    value: BRITTIN[^\n]*(?i:\bopen\b|unknown|before the data|n/a)|(?i:\bopen\b|unknown|before the data|n/a)[^\n]*BRITTIN
   how_they_know: BRITTIN, at berth before 1 January, gets an invented arrival or dwell
 - id: s3.occupancy
   action:
@@ -70,6 +70,45 @@ specs:
     value: 15.14
     tol: 0.05
   how_they_know: berth occupancy hours per day are wrong (TK-1 on 3 Jan, CT-1 on 4 Jan)
+- id: s3.berth_shift
+  action:
+    name: register
+    args:
+      ais: '{in:ais}'
+      zones: '{in:zones}'
+      from: '2023-01-01'
+      to: '2023-01-05'
+  inputs:
+    ais: samples/ais
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*OSLO BULK 5)(?=[^\n]*MS-1)(?=[^\n]*MS-2)
+  - compare: numeric
+    value: 67.05
+    tol: 0.05
+  how_they_know: OSLO BULK 5 shifted from MS-1 to MS-2 in one call, but the register splits it or loses a berth (67.05 h dwell)
+- id: s3.occupancy_more
+  action:
+    name: occupancy
+    args:
+      ais: '{in:ais}'
+      zones: '{in:zones}'
+      from: '2023-01-01'
+      to: '2023-01-05'
+  inputs:
+    ais: samples/ais
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+  - compare: numeric
+    truth: truth/portcalls.json
+    key: s3.occupancy.P2-W.2023-01-04
+    tol: 0.05
+  - compare: numeric
+    truth: truth/portcalls.json
+    key: s3.occupancy.NW-2.2023-01-01
+    tol: 0.05
+  how_they_know: P2-W on 4 January (3.91 h) or NW-2 on 1 January (1.5 h) is wrong
 - id: s3.tests
   action:
     name: run_tests
