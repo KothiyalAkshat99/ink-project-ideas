@@ -96,11 +96,11 @@ def add_business_hours(t, hours, cal, start=time(9, 0), end=time(17, 30)):
 
 # ---------------------------------------------------------------- firm
 ADJ = [  # initials, name, grade, authority limit GBP, home area, backup
-    ("TW", "Tomasz Wierzbicki", "partner", 100000, "", ""),
+    ("KA", "Kieran Ashworth", "partner", 100000, "", ""),
     ("HO", "Helen Osei", "partner", 100000, "", ""),
-    ("RB", "Rhys Bowen", "senior", 25000, "", "HO"),
-    ("SK", "Sunita Kapoor", "senior", 25000, "", "TW"),
-    ("DM", "Duncan McAra", "senior", 25000, "", "HO"),
+    ("RB", "Rory Bowen", "senior", 25000, "", "HO"),
+    ("SK", "Sunita Kapoor", "senior", 25000, "", "KA"),
+    ("DM", "Duncan Muir", "senior", 25000, "", "HO"),
     ("PK", "Pawel Kaczmarek", "adjuster", 10000, "", "RB"),
     ("LF", "Lucy Fenwick", "adjuster", 10000, "", "SK"),
     ("AA", "Amir Aziz", "adjuster", 10000, "", "DM"),
@@ -172,7 +172,7 @@ def firm_files():
     w("firm/areas.csv", "district,adjuster\n" + "".join(f"{d},{a}\n" for d, a in AREAS.items()))
     for cal in ("england-and-wales", "scotland"):
         src = EW if cal == "england-and-wales" else SC
-        lines = [f"# UK bank holidays: {NAMES[cal]} (from gov.uk/bank-holidays, copied by TW)"]
+        lines = [f"# UK bank holidays: {NAMES[cal]} (from gov.uk/bank-holidays, copied by KA)"]
         for y in sorted(src):
             if y < 2025 and cal == "scotland":
                 continue
@@ -783,7 +783,7 @@ def build(history=False):
             code = {9: "CW-MAL", 15: "CW-HVE"}[i]
             unmapped[c.ref] = code
         w(f"instructions/CWU/{c.ref.replace('/', '-')}.xml", cwu_xml(c, rng, code, i % 3))
-    w("clients/CWU/peril_map.yaml", "# CWU code -> our peril. TW: started from their onboarding pack, unmapped ones go "
+    w("clients/CWU/peril_map.yaml", "# CWU code -> our peril. KA: started from their onboarding pack, unmapped ones go "
       "to the gaps list\nclient: CWU\nmap:\n" + "".join(f"  {k}: {v}\n" for k, v in CWU_CODES.items()))
     cwu_mapped = [c for c in cwu if c.ref not in unmapped]
 
@@ -820,7 +820,7 @@ def build(history=False):
     big = [c for c in allc if c.adj in ("PK", "LF", "AA", "JC", "MN", "OE", "GV")]
     over = [c for c in big if first(c, "visited") and first(c, "visited").month == 4][:3]
     forced[over[0].ref] = 18500.0      # above a 10k adjuster's authority -> pending
-    forced[over[1].ref] = 42000.0      # pending, later approved by TW
+    forced[over[1].ref] = 42000.0      # pending, later approved by KA
     forced[over[2].ref] = 9800.0       # within authority
     recs4 = reserve_recs(allc, rng, 4, forced)
     recs5 = reserve_recs(allc + cwu_mapped, rng, 5, {})
@@ -830,7 +830,7 @@ def build(history=False):
         f"{r},{a},{amt:.2f},{why},{ts(at)}\n" for at, r, a, amt, why in recs4))
     w("reserves/recommendations_2025-05.csv", rec_hdr + "".join(
         f"{r},{a},{amt:.2f},{why},{ts(at)}\n" for at, r, a, amt, why in recs5))
-    approvals = {over[1].ref: (datetime(2025, 4, 30, 16, 0), "TW")}
+    approvals = {over[1].ref: (datetime(2025, 4, 30, 16, 0), "KA")}
     pend_all = [(r, a, amt) for at, r, a, amt, _ in recs if amt > AUTH[a]]
 
     tr4 = time_rows(everyone, rng, date(2025, 4, 1), date(2025, 4, 30))
@@ -977,7 +977,7 @@ def build(history=False):
         build_history()
 
 
-INTERIM_NOTE = """Interim fees -- what the partners agreed on Monday (TW)
+INTERIM_NOTE = """Interim fees -- what the partners agreed on Monday (KA)
 
 Cash flow on the long subsidence and fire files is the problem: we carry 60-90 days of adjuster time before the
 report fee. Every 30 days the fee run should raise an interim fee note on every open case that has time on it:
@@ -995,7 +995,7 @@ Date: 2025-06-23
 Re: invoice batch 2025-05
 Our fixed-fee schedule is billed at stage completion only. Interim invoices will not be paid and will be returned.
 
-From: TW (to the team)
+From: KA (to the team)
 Date: 2025-06-24
 Northgate still takes interim notes, but only when we ask for one on a specific claim with a reason (their terms
 section 9). From July the fee run must stop raising them on its own.

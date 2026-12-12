@@ -4,12 +4,12 @@
 applied) · **Domain:** insurance claims handling (independent loss adjusting, UK property) · **Depth:** 4/5 ·
 **Card id:** `adjusterdesk`
 
-**Persona:** Tomasz Wierzbicki, 41, one of two partners at a twelve-adjuster independent loss-adjusting firm in
+**Persona:** Kieran Ashworth, 41, one of two partners at a twelve-adjuster independent loss-adjusting firm in
 Manchester with a small Scottish team (fictional, unnamed). Before he qualified as a chartered loss adjuster he spent
 eight years as a backend developer (Go services and PostgreSQL at a payments processor), and he still runs every
 system the firm has. The firm handles household property claims for seven insurers; three of them send instructions
 electronically, the others email PDFs the office keys in. The hosted case-management product the firm rents is being
-withdrawn by its vendor at the end of the year, and Tomasz will not buy another one: the last panel audit cost the firm
+withdrawn by its vendor at the end of the year, and Kieran will not buy another one: the last panel audit cost the firm
 an appointment because nobody could show when first contacts were made, and every insurer's terms (clocks, pauses,
 fee scales, monthly returns) live in a different PDF that the old product never modelled. He writes Go at weekends,
 reads the panel agreements line by line and is patient with adjusters, impatient with software that guesses.
@@ -81,7 +81,7 @@ adjuster opens a diary that shows today's calls, visits and reports with anythin
 adjuster's authority wait for a partner; fees come straight from each insurer's scale; and the monthly return for each
 insurer is written in its own layout from the same data.
 
-**Who uses it and why.** Twelve adjusters open the diary every morning; Tomasz and the other partner sign off reserves
+**Who uses it and why.** Twelve adjusters open the diary every morning; Kieran and the other partner sign off reserves
 and run the fee notes; the office manager sends the returns; insurers' assurance teams audit the clocks.
 
 **Core domain model.**
@@ -109,7 +109,7 @@ renegotiated terms apply only to July's claims, and eight years of closed files 
 search in a second.
 
 **Prompt guards.** Turn 1 of every session says his files are in the project folder (`instructions/`, `clients/`,
-...) and that modules are vendored (`go build -mod=vendor`, nothing to download). Prompts quote what Tomasz sees (an
+...) and that modules are vendored (`go build -mod=vendor`, nothing to download). Prompts quote what Kieran sees (an
 instruction line, a diary row, a paragraph of a letter), never truth.
 
 **Planted clashes (X):**
@@ -154,7 +154,7 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 tests); merge small neighbours.
 
 ### S1 — Instructions in, cases out (add)
-**Turn-1 intent:** the vendor is switching off the hosted system at the end of the year, so Tomasz starts the
+**Turn-1 intent:** the vendor is switching off the hosted system at the end of the year, so Kieran starts the
 replacement: a Go CLI `adjusterdesk` with one SQLite file. First, the two electronic instruction feeds: Harbourline's
 CSV (`instructions/HBL/HBL_instructions_20250414-17.csv`, CRLF, amended instructions are resent with the same claim
 number) and Northgate's fixed-length extract (`instructions/NGM/CLMX04_20250417.txt`, layout in
@@ -228,10 +228,10 @@ does not change until then. Time and expenses per case come from the timesheet e
 (`timesheets/time_2025-04.csv`: hours, miles, expenses).
 
 **Hidden checks:**
-- After Tomasz signs off HBL-31200429 (42,000), the pending list is exactly the 13 recommendations still above
+- After Kieran signs off HBL-31200429 (42,000), the pending list is exactly the 13 recommendations still above
   authority on 30 April; HBL-31200429 and the within-limit HBL-31200457 are not on it.
 - HBL-31200401 still has its 3,100 reserve and shows Amir's 18,500 waiting.
-- (R_history) HBL-31200429's history shows 42,000 and TW.
+- (R_history) HBL-31200429's history shows 42,000 and KA.
 - (R_costs) HBL-31200427: 8.25 hours and 24 miles in April.
 - s2 results unchanged.
 
@@ -248,7 +248,7 @@ does not change until then. Time and expenses per case come from the timesheet e
 ### S4 — Calder & Wye's XML feed (support)
 **Turn-1 intent:** the firm won a third electronic client in May. Calder & Wye send one XML file per instruction
 (namespaced, schema 2.1, 20 samples in `instructions/CWU/`) with their own peril codes (`clients/CWU/peril_codes.txt`);
-Tomasz wrote a mapping file (`clients/CWU/peril_map.yaml`). Their contract has a four-business-hour first contact.
+Kieran wrote a mapping file (`clients/CWU/peril_map.yaml`). Their contract has a four-business-hour first contact.
 An instruction whose code is not mapped must not become a live case with clocks running: hold it and say which code.
 Flags in the XML (a vulnerable customer) show on the case and in the diary.
 
@@ -390,7 +390,7 @@ in under 300 ms, overdue lists must update incrementally rather than by rescanni
 one archive file per year that `search` still finds.
 
 **Hidden checks:**
-- (R_timing) with the history loaded, Rhys's scripted diary open reports ≤ 300 ms on its own `--timing` line;
+- (R_timing) with the history loaded, Rory's scripted diary open reports ≤ 300 ms on its own `--timing` line;
   setting up with the history and opening the diary stays under 10 minutes of wall time.
 - Import + archive of the history finishes in under 10 minutes; the import reports 60,000 cases.
 - (R_archive) HBL-19004417 (2019, RB) is found after archiving.
@@ -409,7 +409,9 @@ one archive file per year that `search` still finds.
 
 ## Concerns
 
-- **Persona is visibly technical (audit fix):** Tomasz is a former backend developer turned chartered loss adjuster
+- **s5.interim after s8:** accepts either the seven interim notes or the post-removal fee run with none of them
+  (set-wide removed-feature rule); s8 checks the removal through the fee run and the manual request.
+- **Persona is visibly technical (audit fix):** Kieran is a former backend developer turned chartered loss adjuster
   who runs the firm's systems; the trigger is a vendor withdrawing the hosted product, with the lost panel appointment
   as background rather than an audit opening the story.
 - **The s4 XML client is in the s7 returns (audit fix):** the CWU layout, claims and fees are checked in s7.
@@ -420,6 +422,6 @@ one archive file per year that `search` still finds.
   even if s2's pause was implemented perfectly.
 - **Domain facts:** England and Wales vs Scotland bank holidays (Easter Monday, 2 January, August, St Andrew's Day) are
   real; fee scales, terms and letters are invented but typical of UK panel agreements.
-- **s10 timing:** the 300 ms target is read from the diary's own `--timing` line (Tomasz asks for it to watch the
+- **s10 timing:** the 300 ms target is read from the diary's own `--timing` line (Kieran asks for it to watch the
   office server); a wall-time spec guards the whole set-up. The history files are generated on the controller from
   the manifest and staged into the project (`project:history/...`).
