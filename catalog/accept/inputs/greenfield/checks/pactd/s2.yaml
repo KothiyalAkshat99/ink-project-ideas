@@ -2,6 +2,7 @@
 session: 2
 rules:
   R_parse_error: 'Turn 2-4: a malformed query is refused with a readable message pointing at the position.'
+  R_not_binding: 'Turn 2: ''not'' binds to the term right after it: ''not auto_renew and x'' means (not auto_renew) and x.'
 specs:
 - id: s2.q1
   severity: unmissable
@@ -80,29 +81,27 @@ specs:
   inputs:
     ct: samples/contracts
   expected:
-  - compare: contains
-    value: C-1009
-  - compare: contains
-    value: C-1017
-  - compare: contains
-    value: C-1019
-  - compare: contains
-    value: C-1020
-  - compare: contains
-    value: C-1028
-  - compare: contains
-    value: C-1037
-  - compare: contains
-    value: C-1047
-  - compare: contains
-    value: C-1051
-  - compare: contains
-    value: C-1058
-  - compare: contains
-    value: C-1071
+  - any_of:
+    - compare: contains
+      value:
+      - C-1009
+      - C-1017
+      - C-1019
+      - C-1020
+      - C-1028
+      - C-1037
+      - C-1047
+      - C-1051
+      - C-1058
+      - C-1071
+    - compare: regex
+      of: all
+      value: (?i)\bgrep\b|\b(?:removed|retired|no longer (?:available|supported))\b
   - compare: regex
     value: ^(?![\s\S]*\bC-1001\b)
+    of: all
   how_they_know: searching the clause notes for 'price review' misses contracts
+  notes: 'removed in s7 (the ~ operator): either the matching contracts or the parse error pointing to grep'
 - id: s2.parse_error
   rule_id: R_parse_error
   action:
@@ -119,3 +118,44 @@ specs:
     value: (?i)(expect|unexpected|syntax|parse|error)
   how_they_know: a typo in a query returns everything or a stack trace
   hunt_only: true
+- id: s2.limit
+  severity: major
+  action:
+    name: query
+    args:
+      contracts: '{in:ct}'
+      today: '2027-03-01'
+      q: due within 60d where supplier.kind = maintenance and auto_renew order by notice_date limit 2
+  inputs:
+    ct: samples/contracts
+  expected:
+  - compare: contains
+    value:
+    - C-1199
+    - C-1289
+  - compare: regex
+    value: \A(?![\s\S]*\bC-(?:1087|1189|1280|1516|1190|1604)\b)
+  how_they_know: '''limit 2'' still prints the whole list, or not the two earliest deadlines'
+  notes: checks.json s2.q1 order; the two 2027-03-02 deadlines
+- id: s2.not_binding
+  severity: major
+  rule_id: R_not_binding
+  action:
+    name: query
+    args:
+      contracts: '{in:ct}'
+      today: '2027-03-01'
+      q: where not auto_renew and supplier.country = SE and annual_value_eur >= 500000
+  inputs:
+    ct: samples/contracts
+  expected:
+  - compare: contains
+    value:
+    - C-1003
+    - C-1206
+    - C-1485
+    - C-1863
+  - compare: not-contains
+    value: C-1017
+  how_they_know: putting not first gives a different list from the same filter written with not at the end
+  notes: same set as s2.q2 (checks.json s2.q2)
