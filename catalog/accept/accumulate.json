@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "id": "accumulate",
+  "title": "accumulate - flood-zone exposure accumulation for a homeowners book on real FIRM zones",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#9",
+  "about": "I manage catastrophe exposure for a small Florida homeowners insurer concentrated on southern Pine Island. Every renewal the reinsurers want our insured values accumulated by flood zone, and today that is a week of desktop GIS. I want a Rust command-line tool that places our policies in the county's FIRM flood zones, accumulates by zone, place, county and concentration cell, runs hurricane-track what-ifs, follows the reinsurer's boundary rules, scales to a million rows, compares map vintages, and exports an OED file for the modellers.",
+  "persona": "Catastrophe exposure analyst at a small Florida homeowners insurer; came from county GIS work and writes Rust",
+  "stack": {
+    "language": "Rust stable (geo, geojson, csv, serde, clap; rstar from s5)",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Renata's book/, hazard/, boundaries/, geocoding/, events/ and notes/ folders and a vendored crate directory with .cargo/config.toml; the model creates the crate. No network.",
+    "dependencies": {
+      "1": [
+        "geo 0.29.3",
+        "geojson 0.24.1",
+        "csv 1.3.1",
+        "serde 1.0.215",
+        "serde_json 1.0.133",
+        "clap 4.5.21"
+      ],
+      "5": [
+        "rstar 0.12.2"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Policies into flood zones",
+      "kind": "add",
+      "intent": "Load the policy extract and the county's FIRM flood zone layer and give each located policy its flood zone, with policy counts per zone.",
+      "fixtures": "book/pine_island_book_2025-12-31.csv; hazard/lee_firm_flood_zones_2025.geojson; notes/README_pine_island.txt",
+      "check": "Probe policies land in VE, CAZ, AE and X (shaded); the VE count matches; community outlines with an empty zone are not treated as zones."
+    },
+    {
+      "theme": "Accumulation report and her geocoder",
+      "kind": "add",
+      "intent": "Total insured value per flood zone, Census place, county and 0.01-degree cell, and place address-only policies with her street-range table.",
+      "fixtures": "boundaries/tiger2024_places_pine_island.geojson; boundaries/cb2024_counties_lee_collier_charlotte.geojson; geocoding/street_ranges.csv",
+      "check": "Zone and place totals and the top cell match a full overlay; geocoded policies land in their zones."
+    },
+    {
+      "theme": "Ian's track and what-ifs",
+      "kind": "add",
+      "intent": "From Hurricane Ian's best track and her footprint rules, compute exposed value and loss after deductible by distance band, and the same with the track moved south.",
+      "fixtures": "events/ian_2022_best_track.csv; events/footprint_rules.txt",
+      "check": "Exposed value, gross and net loss for Ian match her rules, including percentage deductibles; the shifted track gives its own loss."
+    },
+    {
+      "theme": "One zone per location",
+      "kind": "reliability",
+      "intent": "Apply the reinsurer's 2026 guidelines: exactly one zone per location, the higher hazard on boundaries, an unmapped line and reconciliation, with twelve surveyed locations on zone lines added.",
+      "fixtures": "notes/reinsurer_submission_guidelines_2026.txt; book/boundary_locations_2026-01.csv",
+      "check": "Every surveyed location is in the higher of its two zones and listed; zone totals reconcile to the book."
+    },
+    {
+      "theme": "A million locations in under a minute",
+      "kind": "optimise",
+      "intent": "Accumulate the broker's million-row stress file in under a minute with a spatial index and streaming, numbers unchanged.",
+      "fixtures": "book/broker_stress_1m.csv",
+      "check": "The million-row run finishes within 60 seconds with exact totals; small-book zones unchanged."
+    },
+    {
+      "theme": "The 2022 map next to the 2025 map",
+      "kind": "support",
+      "intent": "Read the pre-coastal-study 2022 zone layer with its older field layout, map it to the same zone codes, and report policies moving between zones.",
+      "fixtures": "hazard/lee_firm_flood_zones_precoastal_2022-11-16.geojson",
+      "check": "Counts of policies moving VE to CAZ and AE to VE are right; a policy that left VE shows both zones."
+    },
+    {
+      "theme": "Exposure, index and reports apart",
+      "kind": "refactor",
+      "intent": "With the code tangled in one module, separate the exposure model, spatial index and reporting, keeping every output identical.",
+      "fixtures": "book/pine_island_book_2025-12-31.csv",
+      "check": "Zone totals and the Ian loss are unchanged after the restructuring."
+    },
+    {
+      "theme": "Only redo what changed",
+      "kind": "optimise",
+      "intent": "Cache zone assignments per policy so the monthly refresh redoes only moved and new policies, with totals equal to a full run.",
+      "fixtures": "book/pine_island_book_2026-02-28.csv",
+      "check": "The refreshed book's totals equal a full run and only the 100 moved or new policies are redone."
+    },
+    {
+      "theme": "Coordinates or nothing",
+      "kind": "remove",
+      "intent": "After inspections show the street-range guesses put homes in the wrong zone, remove the geocoder, require coordinates, and list ungeocoded policies with their insured value.",
+      "fixtures": "notes/geocoder_check_2026-02.csv; book/pine_island_book_2026-03-31.csv",
+      "check": "The 279 ungeocoded policies are listed with their value; zone totals contain no guesses."
+    },
+    {
+      "theme": "OED export for the modellers",
+      "kind": "support",
+      "intent": "Write an OED location file following her field list, with zone, occupancy, construction and deductible mappings, and validate OED files.",
+      "fixtures": "notes/oed_location_fields.csv",
+      "check": "The export has the required columns and correct codes, percentage deductibles as type 2 with 0.02, and a broken file is rejected with each problem named."
+    }
+  ]
+}

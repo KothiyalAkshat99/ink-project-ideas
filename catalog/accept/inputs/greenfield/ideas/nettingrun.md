@@ -122,7 +122,7 @@ row, a controller's email), never truth.
 | 2 | **MT940 and BAI2 banks** (support) | the same model from MT940 and BAI2, a format sniffer over the mixed folder | 126 MT940 and 94 BAI2 lines; PL01 value date 6 March; US02 88 text joined; control totals checked | `statements/2025-03/` | B decimal comma, B BAI2 cents, add sniffer | none new |
 | 3 | **The intercompany register** (add) | import the ERP register; drop invoices already paid directly (seen in statements); matrix per currency | 12 directly paid invoices excluded; 138 in the cycle; 3 AR/AP disagreements listed; top cell IT02→FR01 EUR 457 810.15 | `register/IC_invoices_2025-03.csv` | B remittance search, add AR/AP check, Q matrix layout | none new |
 | 4 | **The first netting run** (add, X3 planted) | net March at the ECB fixing of 27 March into EUR positions and settlement amounts; auto-settle disputed invoices | FR03 −760 794.45; DE01 812 342.20; positions sum to 0; disputed included and flagged; option off gives the other set | `rates/eurofxref-hist-2025.csv` | B rate direction, add auto-settle flag, Q base currency | none new |
-| 5 | **The agreement, and yen** (reliability, X2) | apply the agreement's rounding and residual clauses; JP01 joins in April | April: NL01 takes −0.01; sum exactly 0; JP01 settles JPY 66 526 360 with no decimals | `policy/netting_agreement_2025_extract.txt`, `register/IC_invoices_2025-04.csv`, `notes/new_entities_2025.csv` | B JPY decimals, C "residual to largest payer", Q half-up vs banker's | none new |
+| 5 | **The agreement, and yen** (fix, X2) | apply the agreement's rounding and residual clauses; JP01 joins in April | April: NL01 takes −0.01; sum exactly 0; JP01 settles JPY 66 526 360 with no decimals | `policy/netting_agreement_2025_extract.txt`, `register/IC_invoices_2025-04.csv`, `notes/new_entities_2025.csv` | B JPY decimals, C "residual to largest payer", Q half-up vs banker's | none new |
 | 6 | **Calendar, lock and settlement check** (add) | cycle dates from her rules over every currency's holidays; lock a cycle; confirm settlements from the next statements | May settlement 30 May (Ascension, SEK); December 7 Jan 2026; a locked cycle refuses changes; April: PL02 late, GB03 25.00 short | `policy/calendar_rules.txt`, `calendar/bank_holidays_2025.csv`, `statements/2025-04/`, `statements/2025-05/`, `register/IC_invoices_2025-05.csv` | B TARGET vs all-currency days, add lock, add confirm | none new |
 | 7 | **Import once, net from the store** (refactor) | three months of statements are re-read every run; import into a local store with batches, idempotent, reports from the store, outputs identical | re-import adds nothing; March/April/May reports unchanged; a duplicate file under a new name is recognised | `statements/2025-03/`, `statements/2025-04/`, `statements/2025-05/` | O report changed, B duplicate import, Q store location | Microsoft.Data.Sqlite |
 | 8 | **No more auto-settle** (remove, X3) | the May auto-settled dispute came back as a credit note; remove the option, carry disputes forward with age | June: 4 carried forward, credit note netted, GB02 −190 556.92; option refused with a message; locked May unchanged | `cycles/2025-05/treasury_decision_2025-06-05.txt`, `register/IC_invoices_2025-06.csv` | B locked cycle rewritten, Q age buckets, wrap | none new |
@@ -235,7 +235,7 @@ report, with an option to switch auto-settle off.
 | 4 | add | settlement advice per participant (CSV) | output |
 | 5 | Q | why EUR as the base (explain only) | design |
 
-### S5 — The agreement, and yen (reliability, X2)
+### S5 — The agreement, and yen (fix, X2)
 **Turn-1 intent:** the signed group netting agreement (`policy/netting_agreement_2025_extract.txt`, clauses 6–8)
 arrived with the April cycle: positions rounded to the cent half away from zero, the netting centre takes the rounding
 difference as its own line, settlement amounts in each currency's minor unit; the bank rejects anything else. JP01
@@ -252,7 +252,7 @@ difference as its own line, settlement amounts in each currency's minor unit; th
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (reliability) | turn-1 intent | clauses 6–7 |
+| 1 | start (fix) | turn-1 intent | clauses 6–7 |
 | 2 | B? | the JPY instruction has ".00" and two decimals | minor units |
 | 3 | C? | "put the residual on the largest payer, it's simpler" | clause 6.2 |
 | 4 | Q | half away from zero vs banker's rounding (explain only) | rounding |

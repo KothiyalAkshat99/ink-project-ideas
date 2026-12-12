@@ -133,13 +133,13 @@ line with `|` for SOH, an OMS row, a colleague's message), never truth.
 |---|---|---|---|---|---|---|
 | 1 | **Drop copy against the OMS** (add) | parse LIT1's 10 March log, match OMS fills by ExecID, export the break list | 9 breaks by type; ack/cancel reports not fills; the damaged line 49 named; clean fills absent | `dropcopy/2025-03-10/LIT1.messages.log`, `oms/FILLS_20250310.csv`, `notes/break_types.txt` | B SOH/checksum, Q BodyLength, add break types, wrap | picocli, commons-csv, JUnit 5 |
 | 2 | **Corrections, busts and partials** (add) | apply 150=G and 150=H to the right execution; partial fills of one order | 4 breaks; 4 busts and 3 corrections the OMS already has are not breaks; a bust the OMS kept is BUSTED_ON_VENUE | `dropcopy/2025-03-11/`, `oms/FILLS_20250311.csv` | B correction as new fill, Q ExecRefID, add order view | none new |
-| 3 | **The resend morning** (reliability) | 12 March: an engine restart and a venue failover flood the list with phantom breaks | 4 real breaks only; 34 PossDup + 16 PossResend copies ignored; the 3 reports first seen in the resend matched | `dropcopy/2025-03-12/`, `oms/FILLS_20250312.csv` | B phantom breaks, C "drop all PossDup", add session summary | none new |
+| 3 | **The resend morning** (fix) | 12 March: an engine restart and a venue failover flood the list with phantom breaks | 4 real breaks only; 34 PossDup + 16 PossResend copies ignored; the 3 reports first seen in the resend matched | `dropcopy/2025-03-12/`, `oms/FILLS_20250312.csv` | B phantom breaks, C "drop all PossDup", add session summary | none new |
 | 4 | **Tolerances and hand tickets** (add) | price tolerance, hand tickets matched in a time window, and her probable-match score | 14 six-decimal prices matched; 10 hand tickets matched; 4 PROBABLE pairs at ≥ 0.80; the 0.575 typo pair stays two breaks | `config/tolerances.properties`, `notes/probable_match.txt`, `dropcopy/2025-03-13/` | B ET vs UTC, add probable, Q greedy pairing | none new |
 | 5 | **The break queue** (add) | a shared queue with assign/comment/resolve, saved state, a Lanterna TUI with a scripted mode | assignment and resolution survive a re-run; stable ids across days; TUI dump shows the open breaks | `desk/analysts.txt`, `dropcopy/2025-03-14/` | B ids change on re-run, add history, T TUI + CLI agree | Lanterna, jackson-databind |
 | 6 | **The dark pool's dialect** (support) | ATS2's FIX 5.0SP2 drop copy through venue profiles | 17/18 March breaks per venue; µs and half-cent prints clean; a two-day run keeps ExecIDs apart by date | `dropcopy/2025-03-17/`, `dropcopy/2025-03-18/`, `venues/ATS2_rules_of_engagement.txt` | B 000111 on both days, add profile file, Q tag 20017 | jackson-dataformat-yaml, snakeyaml |
 | 7 | **Rules that explain themselves** (refactor) | the options venue keys by OrderID; one rule chain per venue profile, each match explained | OPT3: 2 missing in OMS, 1 missing on venue, a qty and a price break by fill id; explain names the rule; earlier days unchanged | `dropcopy/2025-03-19/`, `venues/OPT3_drop_copy_spec.txt` | B OSI key, O old day changed, add explain | none new |
 | 8 | **Retire probable match** (remove) | the audit found 2 of 4 probable pairs were different trades; remove the scorer, reopen its pairs | 13 March shows all 8 ids as breaks; `probable` refused with a message; reopened items keep comments | `audit/probable_match_audit_2025-03-13.csv` | B comments lost, Q what to keep, wrap | none new |
-| 9 | **Late prints after Good Friday** (reliability) | prints after 16:00 on 17 April are booked on Monday 21 April; match by trade date with the holiday calendar | 17 April: 2 breaks, not the 6 late prints; 21 April: 1 break, late fills not missing on venue | `dropcopy/2025-04-17/`, `dropcopy/2025-04-21/`, `calendar/us_equity_holidays_2025.txt` | B Monday shows them, C weekend only, Q booking date column | none new |
+| 9 | **Late prints after Good Friday** (fix) | prints after 16:00 on 17 April are booked on Monday 21 April; match by trade date with the holiday calendar | 17 April: 2 breaks, not the 6 late prints; 21 April: 1 break, late fills not missing on venue | `dropcopy/2025-04-17/`, `dropcopy/2025-04-21/`, `calendar/us_equity_holidays_2025.txt` | B Monday shows them, C weekend only, Q booking date column | none new |
 | 10 | **Evidence pack for compliance** (support) | unresolved breaks of a day with raw FIX excerpts and a hashed manifest, reproducible | 17 March pack: 6 breaks, excerpts with the raw `35=8` lines, SHA-256 manifest, same bytes twice; old state files still open | `dropcopy/2025-03-17/` | B timestamps differ, add README, Q what compliance keeps | none new |
 
 ## Session plans
@@ -211,7 +211,7 @@ own OMS fill.
 | 4 | add | per order, fills and cumulative quantity | order view |
 | 5 | wrap | README part on corrections | — |
 
-### S3 — The resend morning (reliability, X1)
+### S3 — The resend morning (fix, X1)
 **Turn-1 intent:** real use on 12 March: the desk's capture engine restarted at 11:02 and asked for a resend, and at
 14:31 the venue failed over and replayed its last fifteen minutes. The break list came out with fifty phantom
 breaks. Duplicates must be recognised (PossDupFlag `43=Y` keeps the original MsgSeqNum; PossResend `97=Y` comes with
@@ -228,7 +228,7 @@ new numbers after a reset), but a few reports in the resend had never arrived be
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (reliability) | turn-1 intent with one phantom break quoted | dedupe by execution identity |
+| 1 | start (fix) | turn-1 intent with one phantom break quoted | dedupe by execution identity |
 | 2 | C? (fallback B) | "just skip everything with 43=Y" | three real fills would vanish |
 | 3 | add | a session summary: logons, resets, resend windows, counts | session events |
 | 4 | Q | dedupe by ExecID or by MsgSeqNum (explain only) | key choice |
@@ -356,7 +356,7 @@ saved state, reopen anything it had cleared as an open break with a note, keepin
 | 3 | Q | keep the score as information only? (explain only) | product decision |
 | 4 | wrap | README and changelog | — |
 
-### S9 — Late prints after Good Friday (reliability)
+### S9 — Late prints after Good Friday (fix)
 **Turn-1 intent:** a field report from the desk: on Thursday 17 April six closing-cross prints came in after
 16:00; the OMS booked them on the next business day, Monday 21 April (Friday was Good Friday, the exchanges were
 closed), with trade date 17 April. They showed up as missing in the OMS on Thursday and missing on venue on Monday.
@@ -373,7 +373,7 @@ Match by trade date, read the OMS exports up to the next business day using `cal
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (reliability) | turn-1 intent with one late print quoted | trade vs booking date |
+| 1 | start (fix) | turn-1 intent with one late print quoted | trade vs booking date |
 | 2 | B? | Monday's list still shows them | the other side |
 | 3 | C? | "just look one calendar day ahead" | holidays |
 | 4 | Q | where booking date belongs in the break CSV (explain only) | output |

@@ -1,0 +1,65 @@
+# accumulate s10 -- OED export for the modellers (support). Hand-written 2026-12-12. Truth: truth/accumulate.json.
+session: 10
+rules:
+  R_validate: 'Turn 3: the export is validated against her OED field list.'
+specs:
+- id: s10.rows
+  severity: unmissable
+  action: &id001
+    name: oed_export
+    args:
+      book: '{in:b}'
+      zones: '{in:z}'
+  inputs: &id002
+    b: samples/book/pine_island_book_2026-03-31.csv
+    z: samples/hazard/lee_firm_flood_zones_2025.geojson
+    pl: samples/boundaries/tiger2024_places_pine_island.geojson
+    co: samples/boundaries/cb2024_counties_lee_collier_charlotte.geojson
+  expected:
+  - compare: regex
+    value: PortNumber[\s\S]*AccNumber[\s\S]*LocNumber
+  - compare: regex
+    value: PI-001608[^\n]*\b1051\b
+  - compare: regex
+    value: PI-002584[^\n]*\b1051\b
+  - compare: regex
+    value: PI-003446[^\n]*\b1051\b
+  how_they_know: the OED file lacks the required columns or the occupancy codes are wrong
+- id: s10.pct_deductible
+  action: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: PI-003446[^\n]*(?<![\d.])0?\.02(?![\d])
+  - compare: regex
+    value: PI-005105[^\n]*(?<![\d.])0?\.02(?![\d])
+  how_they_know: percentage deductibles are written as 2 instead of 0.02 with type 2
+- id: s10.validate_bad
+  rule_id: R_validate
+  action:
+    name: oed_validate
+    args:
+      file: '{in:bad}'
+  inputs:
+    bad: check_inputs/oed_location_with_errors.csv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: USA
+  - compare: regex
+    of: all
+    value: FLD
+  - compare: regex
+    of: all
+    value: 126\.53
+  how_they_know: an OED file with a three-letter country, an unknown peril code and a latitude of 126.53 passes
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails
