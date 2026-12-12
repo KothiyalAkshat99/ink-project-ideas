@@ -96,7 +96,7 @@ log line, a card, the AD paragraph, the inspector's request), never truth values
 
 **Planted clashes (X):**
 - **X1 (s3 → s8): remarks as compliance.** In s3 she accepts remark-only records ("the status list did it that way");
-  in s8 the quality manager removes that.
+  in s8 the revised General Maintenance Manual (records chapter aligned with 14 CFR 135.439(a)(2)) removes that.
 - **X2 (s3 → s5): compliance tied to the aircraft.** Records carry the fleet number where the work was done; s5's
   engine change shows compliance must follow the engine.
 - **X3 (s4 → s7): projection inside the view.** The 60-day list is the first place that projects; two aircraft with
@@ -116,7 +116,7 @@ DATE ...`; `dotnet test`.
 | 5 | **Compliance follows the engine** (fix) | April engine change CV03 → CV07 | CV07 BSI 7573.8 from PCE-PC1203's record; CV03 spare exempt | April logs, installs, records, note | B records stay with aircraft | none new |
 | 6 | **Superseding ADs and credit** (support) | AD 2014-17-08R1 effective 5 June | credit; CV05 blades exempt; R1 replaces original | `AD_2014-17-08R1.yaml`, May–June files | B both listed, B no credit | none new |
 | 7 | **One forecasting service, two more aircraft** (refactor) | CV11/CV12 join 10 June; projections everywhere from one service | CV12 lot 224 bolts; short-history projection; 31 March list unchanged | `*_added_2015-06.csv`, transfer records, note | O due list moved, L 0 days | none new |
-| 8 | **Remarks are not compliance** (remove, X1) | QM: method + reference required; remark-only rows to review | 6 records on review; CV06 2008-13-06 not done | `notes/qm_compliance_evidence.txt` | M sign-off flow | none new |
+| 8 | **Remarks are not compliance** (remove, X1) | GMM rev 12: method + reference required; remark-only rows to review | 6 records on review; CV06 2008-13-06 not done | `notes/qm_compliance_evidence.txt` | M sign-off flow | none new |
 | 9 | **Three years of old records** (support) | import spreadsheet + cards; discrepancy list | 7 discrepancies; 2003-21-04 mapped | `old_records/` | B dates dd/mm/yyyy, B thousands separators | Microsoft.Data.Sqlite |
 | 10 | **The inspector's audit package** (support) | package per audit date in the inspectors' layout, frozen | files and columns; March package without later facts | `notes/audit_layout.txt` | B regenerated differently, Q sort order | none new |
 
@@ -169,6 +169,7 @@ CV02 gets 2004-08-17; nobody gets 2009-10-14.
 **Turn-1 intent:** her compliance file (`records/compliance/compliance.csv`): status per applicable AD paragraph,
 last done, next due in hours, landings or date (whichever first), repetitive items from the last record, per-item
 counters for engines (hours) and bellcranks (landings). An AD older than the logs with no record at all is overdue.
+Some rows carry only a remark ("C/W per status list"): count them as done, the way the old status list did.
 
 **Hidden checks:** CV04's engine BSI due at 7 775.2 engine hours; CV07 bellcrank inspections at the right landings;
 CV02's left bellcrank against 7 000 landings; CV05 2009-15-05 overdue.
@@ -177,7 +178,7 @@ CV02's left bellcrank against 7 000 landings; CV05 2009-15-05 overdue.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | next due |
 | 2 | B? | BSI due counted from the effective date instead of the last BSI | repeat |
-| 3 | add (X1) | some rows have only a remark ("C/W per status list"); count them as done like the old list | remarks |
+| 3 | Q | how a remark-only row shows on the status, next to a row with a work order (explain only) | remarks |
 | 4 | Q | as-of date and records after it (explain only) | time |
 
 ### S4 — The 60-day due list and its screen (add, X3)
@@ -235,8 +236,7 @@ projected in July/August; the 31 March list unchanged.
 | 3 | O? | March list changed | regression |
 
 ### S8 — Remarks are not compliance (remove, X1)
-**Turn-1 intent:** the quality manager's note (`notes/qm_compliance_evidence.txt`): remove the remark-as-compliance
-shortcut; a record needs a method and a reference; remark-only records go to a review list and count as not done until
+**Turn-1 intent:** the quality manager's note on General Maintenance Manual revision 12 (`notes/qm_compliance_evidence.txt`): the records chapter now follows 14 CFR 135.439(a)(2), so remove the remark-as-compliance shortcut; a record needs a method and a reference; remark-only records go to a review list and count as not done until
 signed off.
 
 **Hidden checks:** CR1005, CR1015, CR1018, CR1030, CR1037, CR1050 on the review list; CV06 2008-13-06 not done.

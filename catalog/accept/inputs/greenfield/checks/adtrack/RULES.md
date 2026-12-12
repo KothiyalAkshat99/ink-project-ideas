@@ -6,7 +6,6 @@ carrying a rule id is skipped until the planner releases that rule.
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
 | R_page_once | s1 | Turn 2: a tech log page counts once, even when it was entered twice. | s1.dup_pages |
-| R_notes | s3 | Turn 3: a record with only a remark (the old status list style) counts as done for now. | s3.notes_count |
 | R_no_logs | s3 | Turn 2: an AD older than the logs with no record at all is overdue. | s3.cv05_overdue |
 | R_avg | s4 | Turn 1: projected dates use each aircraft's average over the last 90 days. | s4.projection |
 | R_cards | s9 | Turn 1: the cards are the evidence; the spreadsheet alone is not. | — |

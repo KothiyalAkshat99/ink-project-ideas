@@ -907,10 +907,16 @@ CV11 {ADDED[0][1]} and CV12 {ADDED[1][1]}. Hours and landings at handover are in
 The previous operator's AD records are in compliance/transfer_CV11_CV12.csv (their last BSIs and bellcrank inspection).
 Flight logs start on the in-service date.
 """)
-    w("records/notes/qm_compliance_evidence.txt", """From the quality manager, after the audit:
-A compliance entry with only a remark ("C/W per status list", "see card") is not evidence. Every compliance record needs a
-method and a reference (work order, work card or delivery document). Records without them go on a review list for me;
-until I sign them off the AD counts as not done.
+    w("records/notes/qm_compliance_evidence.txt", """From the quality manager: General Maintenance Manual revision 12, chapter 9 (maintenance records),
+effective 1 July 2015
+
+Chapter 9 now follows 14 CFR 135.439(a)(2) word for word: the AD status record shows, for each AD, the date and the
+method of compliance, and for repetitive ADs when the next action is due. We are bringing every records task in line
+with the revision, including the new AD tracking tool.
+
+What changes for the tool: a compliance entry with only a remark ("C/W per status list", "see card") no longer
+counts. Every compliance record needs a method and a reference (work order, work card or delivery document). Records
+without them go on a review list for me; until I sign them off the AD counts as not done.
 """)
     w("records/notes/audit_layout.txt", """Inspector's AD status package (what the authority's inspectors ask us for at each audit)
 
