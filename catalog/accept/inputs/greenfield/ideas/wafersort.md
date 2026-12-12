@@ -84,7 +84,7 @@ engineers get her questions with numbers attached.
 
 **Hard technical cores.** A correct STDF V4 decoder for both byte orders with optional trailing fields and per-test
 default inheritance; multi-site interleaving; merge rules; spatial statistics that tell an edge ring, a centre cluster,
-a scratch and a reticle repeat from random fails; Western Electric-style rules against a baseline; streaming decode of
+a scratch and a reticle repeat from random fails; Western Electric and Nelson run rules against a baseline; streaming decode of
 ~15 M PTRs a lot.
 
 **Done at month 10.** `wafersort` reads both testers' files, merges retests under named policies, keeps a history of
@@ -117,7 +117,7 @@ words), never truth.
 | 5 | **Spatial patterns** (add) | flag edge ring, centre cluster, scratch and reticle repeat per wafer; store flags | the four patterned wafers flagged; two clean wafers not; tester 2's reticle wafer | `stdf/T1/MXA210_L2503_W0{1..6}.stdf`, `notes/patterns.txt` | C? "any 3 fails in a row is a scratch", B random fails flagged, add storage | none new |
 | 6 | **Excursions across lots** (add) | rules R1/R2/R4 against a 20-lot baseline on VREF mean and IDDQ/VREF bin percentages; an excursion list to work and close | VREF L2424-L2426; soft bin 3 L2422-L2427; soft bin 4 L2428; baseline lots quiet | `notes/excursion_rules.txt`, `history/` | B baseline includes the drift, add close, Q rolling vs fixed | none new |
 | 7 | **Retest policies** (refactor) | the test house and the company disagree on retests: policies behind a trait, named in config, default unchanged | default 487 on wafer 1; company 485 and 469 | `config/policies_testhouse_vs_company.txt` | O default changed, Q per-product policy | none new |
-| 8 | **ATDF goes** (remove) | remove the ATDF writer from s1 | atdf no longer produces records; reading unaffected | — | O reader broke, wrap | none new |
+| 8 | **ATDF goes** (remove) | remove the ATDF writer from s1 | the help no longer offers atdf; reading unaffected | — | O reader broke, wrap | none new |
 | 9 | **1,200 tests a die** (optimise) | the new product's first full lot: streaming decode, columnar per-test buffers, per-wafer parallelism | good per wafer and lot; one lot under 2 minutes | `bulk/L2533/` | B memory blow-up, add parallelism, O stats changed | rayon (optional) |
 | 10 | **Programme rev B** (support) | rev B renumbered and renamed tests; a mapping file keeps trends continuous | VREF trend runs through L2431-L2434; mapping named | `programs/MXA210_WS1_revB_test_map.csv` | B mapped twice, Q unmapped tests | none new |
 
@@ -277,7 +277,7 @@ trait with named policies in config; the default output does not change.
 the excursion list existed, and each record type she added to the decoder needed the writer changed too.
 
 **Hidden checks:**
-- The atdf command produces no records.
+- The help no longer offers the ATDF writer; a script still calling it gets a clear removal message.
 - Summaries of both testers' files unchanged.
 
 **Fixtures:** none new.
@@ -328,5 +328,6 @@ VREF_1V2 1002 → VREF_BG 2002, ...); a mapping file per revision keeps trends c
 - **Removal story (s8):** unused output plus maintenance cost, not an incident; ATDF is her own ask in s1.
 - **Second s3 quirk added (audit option):** four-site interleaving next to PTR default inheritance, so s3 cannot be
   empty even if the s1 decoder already inherited defaults.
-- **s1.atdf after s8:** fails as a regression once ATDF is removed, as removed features' specs do.
+- **s1.atdf after s8:** accepts either the s1 ATDF text or a clear removal message (set-wide removed-feature rule); s8
+  checks the removal through the help, never through the removed action.
 - **History staging:** s4, s6 and s10 stage 93 MB; s9 stages 227 MB; nothing else above 4 MB.
