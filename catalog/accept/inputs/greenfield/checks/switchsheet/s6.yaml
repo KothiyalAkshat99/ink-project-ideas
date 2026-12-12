@@ -1,0 +1,90 @@
+# switchsheet s6 -- Outages already in place (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/switchsheet.json.
+session: 6
+rules:
+  R_suggest: 'Turn 4: suggest a schedule to isolate and earth a node.'
+specs:
+- id: s6.register_state
+  severity: unmissable
+  action:
+    name: desk_check
+    args:
+      network: '{in:net}'
+      schedules:
+      - '{in:sf}'
+      register: '{in:reg}'
+  inputs:
+    net: samples/networks/northgate_11kv.net
+    reg: samples/register/planned_outages_2025-06.csv
+    sf: samples/schedules/2025-06/SS-0614-02_F5_F6_tail.sch
+    sg: samples/schedules/2025-06/SS-0621-01_F3_overhead.sch
+    sh: samples/schedules/2025-06/SS-0621-02_F4_F3_backfeed.sch
+  expected:
+    compare: regex
+    value: (?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)
+  how_they_know: SS-0614-02 closes RMU-F5-4 onto PO-118's earth at N-F5-3 and the check, starting from the normal state,
+    misses it
+- id: s6.cross
+  action:
+    name: day_check
+    args:
+      network: '{in:net}'
+      schedules:
+      - '{in:sg}'
+      - '{in:sh}'
+      register: '{in:reg}'
+      date: '2025-06-21'
+  inputs:
+    net: samples/networks/northgate_11kv.net
+    reg: samples/register/planned_outages_2025-06.csv
+    sf: samples/schedules/2025-06/SS-0614-02_F5_F6_tail.sch
+    sg: samples/schedules/2025-06/SS-0621-01_F3_overhead.sch
+    sh: samples/schedules/2025-06/SS-0621-02_F4_F3_backfeed.sch
+  expected:
+  - compare: regex
+    value: SS-0621-02[\s\S]*?(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)|(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)[\s\S]*?SS-0621-02
+  - compare: contains
+    value:
+    - RMU-F3-5
+  how_they_know: 'two schedules on 21 June are not checked together: SS-0621-02 closes RMU-F3-5 onto SS-0621-01''s earth'
+- id: s6.h_alone_clean
+  action:
+    name: desk_check
+    args:
+      network: '{in:net}'
+      schedules:
+      - '{in:sh}'
+      register: ''
+  inputs:
+    net: samples/networks/northgate_11kv.net
+    reg: samples/register/planned_outages_2025-06.csv
+    sf: samples/schedules/2025-06/SS-0614-02_F5_F6_tail.sch
+    sg: samples/schedules/2025-06/SS-0621-01_F3_overhead.sch
+    sh: samples/schedules/2025-06/SS-0621-02_F4_F3_backfeed.sch
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH))
+  how_they_know: SS-0621-02 on its own is flagged
+- id: s6.suggest
+  rule_id: R_suggest
+  action:
+    name: suggest
+    args:
+      network: '{in:net}'
+      section: N-F4-3
+  inputs:
+    net: samples/networks/northgate_11kv.net
+  expected:
+    compare: contains
+    value:
+    - RMU-F4-3
+    - RMU-F4-4
+    - ES-F4-3
+  how_they_know: the suggested schedule for N-F4-3 does not open RMU-F4-3 and RMU-F4-4 and earth ES-F4-3
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails
