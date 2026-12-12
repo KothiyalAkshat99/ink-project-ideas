@@ -1,0 +1,64 @@
+# caadjust s7 -- Prices as published (refactor, X1). Truth: truth/caadjust.json (s7).
+session: 7
+specs:
+- id: s7.f12_as_published
+  severity: unmissable
+  action:
+    name: holdings_report
+    args:
+      setup: &setup7 {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', feeds: ['{in:f1}', '{in:f2}', '{in:w1}', '{in:w2}', '{in:f4}', '{in:f5}', '{in:f6}'], elections: '{in:el}'}
+      fund: F12
+      as_of: '2023-03-31'
+  inputs: &in7
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    f1: samples/feed/CAFEED_20230630.psv
+    f2: samples/feed/CAFEED_20231031.psv
+    w1: samples/feed/CAFEED_20240108.psv
+    w2: samples/feed/CAFEED_20240112.psv
+    f4: samples/feed/CAFEED_20240430.psv
+    f5: samples/feed/CAFEED_20240715.psv
+    f6: samples/feed/CAFEED_20240802.psv
+    el: samples/elections/RHTS_DE-Q9047-2023-RIGHTS.csv
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s7.F12.2023-03-31.holdings.S05.close, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s7.F12.2023-03-31.holdings.S05.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s7.F12.2023-03-31.holdings.S05.mv, tol: 0.005, match: any}
+  how_they_know: the client's own March 2023 file shows Northcote at 213.12 for 4,851 shares; the report shows the split-adjusted 106.56
+- id: s7.f12_usd_total
+  action:
+    name: holdings_report
+    args: {setup: *setup7, fund: F12, as_of: '2023-03-31'}
+  inputs: *in7
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s7.F12.2023-03-31.mv_usd_securities, tol: 0.01, match: any}
+  how_they_know: F12's US holdings on 31 March 2023 add up to USD 57,335,285.50 in the client's file
+- id: s7.f12_after_spin
+  action:
+    name: holdings_report
+    args: {setup: *setup7, fund: F12, as_of: '2024-06-28'}
+  inputs: *in7
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s7.F12.2024-06-28.mv_usd_securities, tol: 0.01, match: any}
+  how_they_know: the June 2024 valuation of F12's US holdings does not match the client's file
+- id: s7.adjusted_unchanged_s05
+  action:
+    name: price_history
+    args: {setup: *setup7, isin: USQ905351071, from: '2023-03-31', to: '2023-03-31'}
+  inputs: *in7
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s7.adjusted_unchanged.S05.2023-03-31, tol: 0.0005, match: any}
+  how_they_know: the analysts' adjusted Northcote history changed after the migration
+- id: s7.adjusted_unchanged_s15
+  action:
+    name: price_history
+    args: {setup: *setup7, isin: USQ915051091, from: '2024-03-28', to: '2024-03-28'}
+  inputs: *in7
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s7.adjusted_unchanged.S15.2024-03-28, tol: 0.0005, match: any}
+  how_they_know: the adjusted Pellston close before the spin-off moved after the migration
+- id: s7.published_s15
+  action:
+    name: price_history
+    args: {setup: *setup7, isin: USQ915051091, from: '2024-03-28', to: '2024-03-28', as_published: true}
+  inputs: *in7
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s7.published.S15.2024-03-28, tol: 0.005, match: any}
+  how_they_know: Pellston closed at 142.30 on 28 March 2024 on the exchange; the as-published history says otherwise

@@ -1,0 +1,96 @@
+# Abstract user actions for caadjust. Hand-written 2026-12-12 (new50 carding pass, round 2).
+# Tomasz's files sit in the project folder: refdata/, holdings/, prices/, feed/, elections/, notes/, rules/, calendars/,
+# rates/, bulk/. Every action starts from a FRESH database: it loads the book (securities, funds, opening lots,
+# published closes), then any optional files it is given (trades, settlement rules + calendars, rates + FX policy,
+# rights elections), then imports the feeds in the order given and, after EACH feed, approves every open inbox item as
+# approver "a.nolan" and applies (the desk works feed by feed; an approval the product refuses is ignored), and then
+# answers the question.
+# Shared setup args (all absolute paths): securities, funds, lots, prices, feeds (ordered list); optional elections,
+# trades, rules, calendars (list), rates, fx_policy.
+actions:
+  open_items:
+    does: loads the book, then runs the steps in order (import a feed file, or approve and apply one event by its issuer
+      reference), optionally with auto-apply switched on, and lists the inbox's open items (everything waiting for a
+      decision, with version, status, dates and why it waits)
+    args:
+      securities: absolute path of refdata/securities.csv
+      funds: absolute path of refdata/funds.csv
+      lots: absolute path of the opening lots
+      prices: absolute path of the closes file
+      steps: ordered list of "import:<absolute feed path>" or "apply:<issuer reference>"
+      auto_apply: optional true/false (s2 setting, removed in s6)
+    result: stdout and stderr of every step, then the open-items listing
+  position:
+    does: after the shared setup, prints one fund's position in one security as of a date (shares and total cost)
+    args:
+      setup: the shared setup args (see header)
+      fund: fund id (e.g. F01)
+      isin: ISIN of the security
+      as_of: date yyyy-mm-dd
+    result: the position line(s) the product prints
+  fund_cash:
+    does: after the shared setup, lists the cash entries a fund received or paid for one security (dividends, cash in
+      lieu, merger proceeds, rights subscriptions) with amounts, currency and dates
+    args:
+      setup: the shared setup args
+      fund: fund id
+      isin: ISIN
+    result: the cash entries as printed or exported
+  why:
+    does: after the shared setup, explains a fund's holding in a security as of a date from the journal (each event,
+      version, approver, before and after, reversals)
+    args:
+      setup: the shared setup args
+      fund: fund id
+      isin: ISIN
+      as_of: date
+    result: the explanation text
+  price_history:
+    does: after the shared setup, prints a security's closes for a date range, adjusted (default) or as published
+    args:
+      setup: the shared setup args
+      isin: ISIN
+      from: date
+      to: date
+      as_published: optional true (s7 feature)
+    result: the date/close rows
+  holdings_report:
+    does: after the shared setup, writes a fund's holdings as of a date valued at the closes as published that day
+      (quantity, close, market value, currency per holding)
+    args:
+      setup: the shared setup args
+      fund: fund id
+      as_of: date
+    result: stdout plus the report file it wrote
+  event_dates:
+    does: after loading the book (no approval), imports the feeds and lists every event with its ex-date, record date
+      and pay date (derived ex-dates marked as derived if the product does so)
+    args:
+      setup: the shared setup args
+    result: the event listing
+  base_income:
+    does: after the shared setup (with rates and the FX policy), lists one fund's dividend income for one security in
+      the fund's base currency with the rate, its source and its date
+    args:
+      setup: the shared setup args
+      fund: fund id
+      isin: ISIN
+    result: the income lines as printed or exported
+  bulk_query:
+    does: loads the 15-year bulk copy (securities, lots, gzipped closes, applied events with approvals) into a fresh
+      database, then runs ONE query and returns that query's run (its time is the query's time, not the load's)
+    args:
+      securities: absolute path of bulk/securities_bulk.csv
+      funds: absolute path of refdata/funds.csv
+      lots: absolute path of bulk/lots_2011-01-03.csv
+      prices: absolute path of bulk/closes_2011-2025.csv.gz
+      events: absolute path of bulk/events_applied_2011-2025.psv
+      query: position | why
+      fund: fund id
+      isin: ISIN
+      as_of: date
+    result: the query's output
+  run_tests:
+    does: runs the test suite (mvn -o -q test)
+    args: {}
+    result: the full test output

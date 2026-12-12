@@ -1,0 +1,77 @@
+# restatewatch s7 -- Export instead of the dump (remove). Truth: truth/restatewatch.json (s7).
+session: 7
+rules:
+  R_parquet: 'Turn 3: export can also write Parquet.'
+specs:
+- id: s7.no_dump
+  severity: unmissable
+  action:
+    name: dump_count
+    args:
+      zips:
+      - '{in:z2024q3}'
+  inputs:
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: contains
+    value: 'dump files: 0'
+  how_they_know: a load no longer writes per-company CSVs
+- id: s7.old_config
+  action:
+    name: dump_count
+    args:
+      zips:
+      - '{in:z2024q3}'
+      config: '{in:cfg}'
+  inputs:
+    cfg: check_inputs/config_with_dump.toml
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: contains
+    value: 'dump files: 0'
+  - compare: regex
+    value: (?i)warn|deprecat|no longer|removed|ignored
+  - compare: not-contains
+    value: Traceback
+  how_they_know: the old config with the dump option loads with a warning and writes no dump
+- id: s7.export_csv
+  action:
+    name: export
+    args:
+      zips:
+      - '{in:z2024q3}'
+      cik: 1000697
+      format: csv
+  inputs:
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: numeric
+    truth: truth/restatewatch.json
+    key: s1.lookups.assets.value
+    tol: 0.5
+    match: any
+  how_they_know: exporting Waters gives its 4,449,047,000 assets
+- id: s7.export_parquet
+  rule_id: R_parquet
+  action:
+    name: export
+    args:
+      zips:
+      - '{in:z2024q3}'
+      cik: 1000697
+      format: parquet
+  inputs:
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: contains
+    value: 'parquet: ok'
+  how_they_know: the export can be Parquet
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest passes

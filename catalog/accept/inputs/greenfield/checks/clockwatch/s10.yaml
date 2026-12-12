@@ -1,0 +1,74 @@
+# clockwatch s10 -- Tamper-evident store (support). Truth: truth/clockwatch.json (s10).
+session: 10
+specs:
+- id: s10.verify_ok
+  severity: unmissable
+  action:
+    name: verify
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+  expected:
+  - compare: exit-code
+    value: zero
+  - compare: regex
+    value: (?i)(ok|valid|verified|intact)
+  how_they_know: verify fails on a store nobody touched
+- id: s10.tamper
+  action:
+    name: tamper_verify
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      host: gw-03
+      value: '212.4'
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+  expected:
+  - compare: exit-code
+    value: nonzero
+  how_they_know: an export with an edited offset still verifies
+- id: s10.evidence_same
+  action:
+    name: check
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      host: gw-03
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+  expected:
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s1.gw-03.max_abs_us
+    tol: 0.05
+    match: any
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s1.gw-03.out_samples
+    tol: 0
+    match: any
+  how_they_know: gw-03's evidence changed after the store moved to v2
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails

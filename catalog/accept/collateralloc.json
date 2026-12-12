@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "id": "collateralloc",
+  "title": "collateralloc - daily collateral allocation planner for a mortgage bank's treasury",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#7",
+  "about": "I build the treasury's Java services at a mortgage bank. Every morning two people allocate our bonds to the Eurosystem credit pool, bilateral repos and margin calls by hand, and the one who knows all the rules retires this year. I want a planner the desk runs at 08:00: the real Eurosystem haircut table and our two agreements, an explanation for every \"not eligible\", Ritva's greedy rules first, a TUI, daily state, dated schedules, then an exact LP optimiser with ojAlgo, what-if scenarios, and a full-book solve in seconds.",
+  "persona": "Collateral management engineer in the treasury of a Finnish mortgage bank; Java developer of the treasury's services, automating the morning collateral allocation before the senior allocator retires",
+  "stack": {
+    "language": "Java 21 (Temurin), Maven 3.9.9 offline, JUnit 5; picocli and commons-csv from s1, Lanterna from s3, ojAlgo from s6",
+    "marker": "pom.xml",
+    "build": "mvn -o -q -DskipTests package",
+    "test": "mvn -o -q test",
+    "starter": "Empty project folder next to Kaisa's files (inventory/, obligations/, schedules/, notes/, later state/, scale/). Temurin JDK 21 and Maven 3.9.9 are installed; ~/.m2/repository is pre-filled offline with picocli 4.7.6, commons-csv 1.12.0, junit-jupiter 5.11.3, lanterna 3.1.2, ojalgo 53.3.0 and the Maven plugins (compiler, resources, jar, surefire, shade, install, clean). The model writes pom.xml (shaded jar target/collateralloc.jar). No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "info.picocli:picocli:4.7.6",
+        "org.apache.commons:commons-csv:1.12.0",
+        "org.junit.jupiter:junit-jupiter:5.11.3 (test)"
+      ],
+      "3": [
+        "com.googlecode.lanterna:lanterna:3.1.2"
+      ],
+      "6": [
+        "org.ojalgo:ojalgo:53.3.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Inventory, schedules, feasibility",
+      "kind": "add",
+      "intent": "Kaisa wants `collateralloc`, a Java 21 CLI built with Maven offline, to load the morning files: positions (`inventory/positions_2025-10-06.csv`), obligations (`obligations/obligations_2025-10-06.csv`), the Eurosystem haircut table (`schedules/eurosystem_table2_2023-06-29.csv` with `eurosystem_categories.csv`) and the two bilateral agreements as written (`schedules/nordhavn_schedule_2024-03-01.txt`, `kvarnby_schedule_2024-09-01.txt`). For every position and obligation: eligible or not with the rule that says so, the haircut, the value after haircut; per obligation the capacity if it had the whole free inventory to itself. Pledged positions are not available. Residual maturity buckets by calendar anniversaries of the plan date.",
+      "fixtures": "inventory/positions_2025-10-06.csv; obligations/obligations_2025-10-06.csv; schedules/eurosystem_table2_2023-06-29.csv; schedules/eurosystem_categories.csv; schedules/nordhavn_schedule_2024-03-01.txt; schedules/kvarnby_schedule_2024-09-01.txt",
+      "check": "covered 2056 bond ECB 10.0 / Kvarnby 12.0; CQS-3 sovereign ECB 8.5; zero 2056 ECB 9.0; own issue (close link), USD bond, CQS 4 named; ECB capacity 2 213 554 808.00",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a bond maturing exactly five years after the plan date is in the 3–5 bucket",
+          "check": "bucket edge"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the zero-coupon sovereign gets the fixed-coupon haircut",
+          "check": "coupon column"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "`explain ISIN` for every obligation",
+          "check": "reasons"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Morning greedy and sticky",
+      "kind": "add",
+      "intent": "Ritva wrote her rules down (`notes/allocation_rules_from_ritva.txt`): obligations by priority, cheapest-to-deliver by opportunity cost per euro after haircut, ties by ISIN, steps of 1,000 nominal rounding up. Make that the allocator: a plan per obligation with nominal, value and daily cost (market value × bps / 10 000 / 360), any shortfall named. The desk hates re-booking: with Friday's plan (`state/allocation_2025-10-03.csv`) as yesterday, a sticky setting keeps every bond where it was if it is still eligible, and only tops up an obligation that is short.",
+      "fixtures": "notes/allocation_rules_from_ritva.txt; state/allocation_2025-10-03.csv",
+      "check": "greedy cost 4 105.22/day, 48 lines, ECB 860 000 171.34; sticky cost 4 223.45, 6 lines changed",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "equal keys come out in a different order every run",
+          "check": "ties"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the sticky setting",
+          "check": "X1 planted"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "MARGIN-KVB over-delivered by a whole bond",
+          "check": "rounding"
+        }
+      ]
+    },
+    {
+      "theme": "The desk's TUI",
+      "kind": "add",
+      "intent": "the allocators work in a terminal: a Lanterna TUI with the plan as a grid by obligation (bond, nominal, value, haircut, cost), keys to pin a bond to an obligation or lock a line before re-planning, and an explain pane for the selected bond (\"not eligible for REPO-NHB-1: credit quality step 3\"). Everything the TUI does is also a CLI command so it can be scripted.",
+      "fixtures": "state/allocation_2025-10-03.csv",
+      "check": "pinned bond appears in its obligation; explain names the rule",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the grid breaks when the terminal is narrow",
+          "check": "layout"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "which keys (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "Day to day",
+      "kind": "add",
+      "intent": "plans are saved per day; Tuesday (`inventory/positions_2025-10-07.csv`, `obligations/obligations_2025-10-07.csv`) starts from Monday's saved plan: a sold bond leaves, a new purchase is available, prices moved, the Eurosystem need rose to 905 M. Count and list substitutions (lines that changed) per obligation.",
+      "fixtures": "inventory/positions_2025-10-07.csv; obligations/obligations_2025-10-07.csv",
+      "check": "sold XS0931048994 replaced in ECB-CREDIT; 9 lines changed; cost 4 314.44",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the sold bond is still allocated",
+          "check": "inventory change"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "substitution report",
+          "check": "output"
+        }
+      ]
+    },
+    {
+      "theme": "Dated schedules",
+      "kind": "support",
+      "intent": "Nordhavn sent an amendment (`notes/nordhavn_amendment_2025-10-08.txt`): from 15 October covered bonds are eligible, maturity under 7 years, new haircuts. Agreements become dated schedule files in a small rule language (eligibility conditions, haircut table, limits, effective date), the Eurosystem table included; a plan uses the version in force on its date.",
+      "fixtures": "notes/nordhavn_amendment_2025-10-08.txt",
+      "check": "Nordhavn capacity 403 308 256.50 on 14 Oct, 587 717 223.00 on 15 Oct; covered XS7881417822 not eligible → 3.5 %",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the 15th still uses the old table",
+          "check": "boundary"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "rule-language syntax (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "Optimiser",
+      "kind": "add",
+      "intent": "an exact optimiser next to the greedy one, with ojAlgo: an LP over continuous nominal allocations minimising daily funding cost plus a substitution penalty of 20 EUR per EUR million moved from yesterday's plan (|x − x_yesterday| linearised), every obligation met, inventory respected, the agreements' concentration limits as linear constraints. A comparison report: greedy vs optimiser cost, bonds moved, limits.",
+      "fixtures": "state/allocation_2025-10-03.csv",
+      "check": "objective 9 744.77 (limits on haircut value; 9 773.30 market, 9 816.98 nominal accepted); no limits 4 675.91 vs greedy 5 505.24",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the penalty rewards moving bonds",
+          "check": "sign"
+        },
+        {
+          "when": "turn 3 (L)",
+          "intent": "the solve takes a minute",
+          "check": "model size"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "comparison report",
+          "check": "output"
+        }
+      ]
+    },
+    {
+      "theme": "Limits on the right value",
+      "kind": "reliability",
+      "intent": "internal audit's finding (`notes/internal_audit_2025-11-04.txt`) quotes both agreements: limits apply to haircut-adjusted value, Nordhavn's across all its transactions, Kvarnby's per transaction. Apply them that way in the optimiser and in a limits report for any plan, and re-run saved scenarios.",
+      "fixtures": "notes/internal_audit_2025-11-04.txt",
+      "check": "greedy Monday plan breaches Nordhavn: Nordic Infrastructure Bank 60.95 %, Merovia 26.97 %; optimiser 9 744.77",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the two Nordhavn repos are limited separately",
+          "check": "aggregation"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "re-run of saved scenarios with a diff",
+          "check": "scenarios"
+        }
+      ]
+    },
+    {
+      "theme": "What-ifs",
+      "kind": "add",
+      "intent": "\"what does a downgrade mean before lunch\": scenarios in the TUI and CLI: an issuer's credit quality step changes (haircut rows move, eligibility may go), a haircut add-on, a new obligation; each re-plans from the base and shows the diff.",
+      "fixtures": "inventory/positions_2025-10-06.csv",
+      "check": "Merovia to step 3: ECB 1.5 → 8.5 on XS5162409021, out of Nordhavn and Kvarnby; plan infeasible (Nordhavn limits) and says so",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "unchanged lines shown as changed",
+          "check": "diff"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "save and reload scenarios",
+          "check": "persistence"
+        }
+      ]
+    },
+    {
+      "theme": "Retire the greedy",
+      "kind": "remove",
+      "intent": "the desk's review (`notes/optimiser_review_2026-01-12.txt`): over 60 days the optimiser never lost to the greedy and its penalty keeps yesterday's bonds better than the sticky rule. Remove the greedy allocator and the sticky setting entirely; settings and saved scenarios that name them are migrated with a warning.",
+      "fixtures": "notes/optimiser_review_2026-01-12.txt",
+      "check": "`--allocator greedy` refused with a message; old settings load with a warning; optimiser objective unchanged",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "an old scenario file crashes on load",
+          "check": "migration"
+        },
+        {
+          "when": "turn 3 (wrap)",
+          "intent": "README and changelog",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Seconds, not minutes",
+      "kind": "optimise",
+      "intent": "the full book: `scale/positions_5000.csv` and `scale/obligations_40.csv`. Warm start from yesterday's solution and decomposition by obligation family where families share no bonds; the warm solve within 30 seconds and at least five times faster than cold, with the same objective.",
+      "fixtures": "scale/positions_5000.csv; scale/obligations_40.csv",
+      "check": "warm ≤ 30 s; warm objective equals cold (0.1 %)",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "decomposition splits families that share bonds",
+          "check": "correctness"
+        },
+        {
+          "when": "turn 3 (L)",
+          "intent": "memory of the model",
+          "check": "size"
+        }
+      ]
+    }
+  ]
+}

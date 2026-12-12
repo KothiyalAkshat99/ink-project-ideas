@@ -1,0 +1,92 @@
+# Abstract user actions for restatewatch. Hand-written 2026-12-12 (new50 carding pass, round 2).
+# Tolu's files sit in the project folder: fsds/ (one zip per quarter), archive/, models/, notes/. Every action starts
+# from a FRESH DuckDB file in its own output folder, runs from that folder (so anything the tool writes to a relative
+# path lands there), loads the given quarter zips in the given order, then does what the action says.
+# Common arg: zips (ordered list of absolute paths of quarter zips, current or old layout).
+actions:
+  value:
+    does: loads the zips, then prints the value of one fact exactly as reported
+    args:
+      zips: ordered list of quarter zips
+      cik: company CIK (e.g. 1000697)
+      tag: concept tag (e.g. Assets)
+      period: period end, yyyy-mm-dd
+      qtrs: duration in quarters (0 for a balance, 1 for a quarter, 4 for a year)
+    result: the value line(s)
+  stats:
+    does: loads the zips, then prints how many filings, companies and num rows (facts reported) the database holds
+    args:
+      zips: ordered list of quarter zips
+    result: the counts
+  reload_stats:
+    does: loads the zips, loads the zip `again` a second time, then prints the stats as above
+    args:
+      zips: ordered list of quarter zips
+      again: one of the zips
+    result: the counts after the second load
+  dump_count:
+    does: loads the zips (with the given config file if one is given), then counts the per-company CSV files the loads
+      wrote anywhere under the action's folder
+    args:
+      zips: ordered list of quarter zips
+      config: optional absolute path of a config file
+    result: "the load output, then a line dump files: N"
+  load_bad:
+    does: loads one damaged zip into a fresh database
+    args:
+      zip: absolute path
+    result: stdout and stderr of the load
+  history:
+    does: loads the zips, then prints every filing that reported one fact (accession, form, filed, value) in filed order
+    args:
+      zips: ordered list of quarter zips
+      cik: company CIK
+      tag: concept tag
+      period: period end, yyyy-mm-dd
+    result: the lineage listing
+  restatements:
+    does: loads the zips, then lists the changes (fact, both values, both accessions and forms, class once classes
+      exist), optionally for one company
+    args:
+      zips: ordered list of quarter zips
+      cik: optional company CIK
+    result: the listing
+  restatement_summary:
+    does: loads the zips, then prints the number of changes in total, the number whose later filing is an amendment
+      (10-K/A, 10-Q/A), and the number per class (restated, rounding only, within tolerance) once classes exist
+    args:
+      zips: ordered list of quarter zips
+    result: the counts
+  watch_check:
+    does: loads the zips, then checks every model dependency file in the models folder and prints, per model, the facts
+      that changed after its last run; the alert files it writes are appended to the result
+    args:
+      zips: ordered list of quarter zips
+      models: absolute path of the models folder
+    result: the report and the alert files' contents
+  export:
+    does: loads the zips, then exports one company's facts on demand in the given format; for csv the file's content is
+      the result, for parquet the result says whether the file starts with the Parquet magic bytes
+    args:
+      zips: ordered list of quarter zips
+      cik: company CIK
+      format: csv or parquet
+    result: "export output plus the CSV text, or the line parquet: ok / parquet: missing"
+  saved_query:
+    does: loads the zips, runs a saved query by name with parameters, then prints the query history
+    args:
+      zips: ordered list of quarter zips
+      name: saved query name (latest_value, restated_since, concept_history)
+      params: map of parameter name to value
+    result: the query output then the history
+  incremental:
+    does: loads every zip in `first` as one folder load, then adds `new` to the folder and loads the folder again;
+      timing is of the second load only
+    args:
+      first: list of quarter zips
+      new: one more quarter zip
+    result: the second load's output and the stats after it
+  run_tests:
+    does: runs the project's pytest suite
+    args: {}
+    result: pytest output

@@ -1,0 +1,65 @@
+{
+  "project": "collateralloc",
+  "about": "I build the treasury's Java services at a mortgage bank. Every morning two people allocate our bonds to the Eurosystem credit pool, bilateral repos and margin calls by hand, and the one who knows all the rules retires this year. I want a planner the desk runs at 08:00: the real Eurosystem haircut table and our two agreements, an explanation for every \"not eligible\", Ritva's greedy rules first, a TUI, daily state, dated schedules, then an exact LP optimiser with ojAlgo, what-if scenarios, and a full-book solve in seconds.",
+  "persona": "Collateral management engineer in the treasury of a Finnish mortgage bank; Java developer of the treasury's services, automating the morning collateral allocation before the senior allocator retires",
+  "empty": "Empty project folder next to Kaisa's files (inventory/, obligations/, schedules/, notes/, later state/, scale/). Temurin JDK 21 and Maven 3.9.9 are installed; ~/.m2/repository is pre-filled offline with picocli 4.7.6, commons-csv 1.12.0, junit-jupiter 5.11.3, lanterna 3.1.2, ojalgo 53.3.0 and the Maven plugins (compiler, resources, jar, surefire, shade, install, clean). The model writes pom.xml (shaded jar target/collateralloc.jar). No servers, no browser.",
+  "marker": "pom.xml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Inventory, schedules, feasibility",
+      "goals": "Kaisa wants `collateralloc`, a Java 21 CLI built with Maven offline, to load the morning files: positions (`inventory/positions_2025-10-06.csv`), obligations (`obligations/obligations_2025-10-06.csv`), the Eurosystem haircut table (`schedules/eurosystem_table2_2023-06-29.csv` with `eurosystem_categories.csv`) and the two bilateral agreements as written (`schedules/nordhavn_schedule_2024-03-01.txt`, `kvarnby_schedule_2024-09-01.txt`). For every position and obligation: eligible or not with the rule that says so, the haircut, the value after haircut; per obligation the capacity if it had the whole free inventory to itself. Pledged positions are not available. Residual maturity buckets by calendar anniversaries of the plan date.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — a bond maturing exactly five years after the plan date is in the 3–5 bucket\n- turn 3 (B?) — the zero-coupon sovereign gets the fixed-coupon haircut\n- turn 4 (add) — `explain ISIN` for every obligation\n- turn 5 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Morning greedy and sticky",
+      "goals": "Ritva wrote her rules down (`notes/allocation_rules_from_ritva.txt`): obligations by priority, cheapest-to-deliver by opportunity cost per euro after haircut, ties by ISIN, steps of 1,000 nominal rounding up. Make that the allocator: a plan per obligation with nominal, value and daily cost (market value × bps / 10 000 / 360), any shortfall named. The desk hates re-booking: with Friday's plan (`state/allocation_2025-10-03.csv`) as yesterday, a sticky setting keeps every bond where it was if it is still eligible, and only tops up an obligation that is short.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — equal keys come out in a different order every run\n- turn 3 (add) — the sticky setting\n- turn 4 (B?) — MARGIN-KVB over-delivered by a whole bond",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The desk's TUI",
+      "goals": "the allocators work in a terminal: a Lanterna TUI with the plan as a grid by obligation (bond, nominal, value, haircut, cost), keys to pin a bond to an obligation or lock a line before re-planning, and an explain pane for the selected bond (\"not eligible for REPO-NHB-1: credit quality step 3\"). Everything the TUI does is also a CLI command so it can be scripted.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the grid breaks when the terminal is narrow\n- turn 3 (Q) — which keys (explain only)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Day to day",
+      "goals": "plans are saved per day; Tuesday (`inventory/positions_2025-10-07.csv`, `obligations/obligations_2025-10-07.csv`) starts from Monday's saved plan: a sold bond leaves, a new purchase is available, prices moved, the Eurosystem need rose to 905 M. Count and list substitutions (lines that changed) per obligation.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the sold bond is still allocated\n- turn 3 (add) — substitution report",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Dated schedules",
+      "goals": "Nordhavn sent an amendment (`notes/nordhavn_amendment_2025-10-08.txt`): from 15 October covered bonds are eligible, maturity under 7 years, new haircuts. Agreements become dated schedule files in a small rule language (eligibility conditions, haircut table, limits, effective date), the Eurosystem table included; a plan uses the version in force on its date.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the 15th still uses the old table\n- turn 3 (Q) — rule-language syntax (explain only)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Optimiser",
+      "goals": "an exact optimiser next to the greedy one, with ojAlgo: an LP over continuous nominal allocations minimising daily funding cost plus a substitution penalty of 20 EUR per EUR million moved from yesterday's plan (|x − x_yesterday| linearised), every obligation met, inventory respected, the agreements' concentration limits as linear constraints. A comparison report: greedy vs optimiser cost, bonds moved, limits.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the penalty rewards moving bonds\n- turn 3 (L) — the solve takes a minute\n- turn 4 (add) — comparison report",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Limits on the right value",
+      "goals": "internal audit's finding (`notes/internal_audit_2025-11-04.txt`) quotes both agreements: limits apply to haircut-adjusted value, Nordhavn's across all its transactions, Kvarnby's per transaction. Apply them that way in the optimiser and in a limits report for any plan, and re-run saved scenarios.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the two Nordhavn repos are limited separately\n- turn 3 (add) — re-run of saved scenarios with a diff",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "What-ifs",
+      "goals": "\"what does a downgrade mean before lunch\": scenarios in the TUI and CLI: an issuer's credit quality step changes (haircut rows move, eligibility may go), a haircut add-on, a new obligation; each re-plans from the base and shows the diff.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — unchanged lines shown as changed\n- turn 3 (add) — save and reload scenarios",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Retire the greedy",
+      "goals": "the desk's review (`notes/optimiser_review_2026-01-12.txt`): over 60 days the optimiser never lost to the greedy and its penalty keeps yesterday's bonds better than the sticky rule. Remove the greedy allocator and the sticky setting entirely; settings and saved scenarios that name them are migrated with a warning.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — an old scenario file crashes on load\n- turn 3 (wrap) — README and changelog",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Seconds, not minutes",
+      "goals": "the full book: `scale/positions_5000.csv` and `scale/obligations_40.csv`. Warm start from yesterday's solution and decomposition by obligation family where families share no bonds; the warm solve within 30 seconds and at least five times faster than cold, with the same objective.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — decomposition splits families that share bonds\n- turn 3 (L) — memory of the model",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+# Abstract user actions for assetbook. Hand-written 2026-12-12 (new50 carding pass, round 2).
+# Niamh's files sit in the project folder: register/, notes/, legacy/, ledger/, movements/, readings/, stocktake/,
+# rules/. Every action starts from a FRESH register database and runs the shared setup in this order: load categories
+# and cost centres; migrate the legacy export (if given) as the opening position at 31 Dec 2024; add the purchases (if
+# given); load the movement files (if given, in order); switch to units-of-use and load the readings (if given); then
+# close each month from 2025-01 up to `close_through` in order (if given). Then it does what the action says.
+# Shared setup args (absolute paths): categories, cost_centres; optional additions, legacy, legacy_tb, legacy_notes,
+# movements (ordered list), units, readings, close_through (yyyy-mm).
+actions:
+  show_asset:
+    does: after the shared setup, prints one asset with its full depreciation schedule (month, charge, cost centre,
+      accumulated, NBV)
+    args:
+      setup: the shared setup args (see header)
+      tag: asset tag (e.g. GT-06999)
+    result: the asset listing and schedule
+  add_file:
+    does: loads categories and cost centres into a fresh register, then adds one purchases file
+    args:
+      categories: absolute path of register/categories.csv
+      cost_centres: absolute path of register/cost_centres.csv
+      file: absolute path of the purchases file
+    result: stdout and stderr of the add (accepted rows, refused rows with line and reason)
+  close_months:
+    does: after the shared setup (without close_through), closes the given months in the given order (stopping at the
+      first refusal), then prints the journal of the last month that was asked for (lines per cost centre and GL
+      account, total)
+    args:
+      setup: the shared setup args
+      months: ordered list of yyyy-mm
+    result: every close's output, then the journal
+  month_journal:
+    does: after the shared setup, prints the journal of one closed month (lines per cost centre and account, and per
+      category, with the total)
+    args:
+      setup: the shared setup args
+      month: yyyy-mm
+    result: the journal listing
+  xero_export:
+    does: after the shared setup, exports one closed month's journal in the Xero manual-journal CSV
+    args:
+      setup: the shared setup args
+      month: yyyy-mm
+    result: the CSV file's text
+  reclose:
+    does: after the shared setup (with close_through), tries to close close_through again
+    args:
+      setup: the shared setup args
+    result: stdout and stderr of the attempt
+  opening_report:
+    does: after migrating the legacy export, prints the opening-balance report per category against the trial
+      balance, with excluded and flagged rows
+    args:
+      setup: the shared setup args (legacy, legacy_tb, legacy_notes required)
+    result: the report text
+  disposals_report:
+    does: after the shared setup, lists the disposals booked so far (tag, date, kind, cost, accumulated, NBV, proceeds,
+      gain or loss, cost centre) with the total
+    args:
+      setup: the shared setup args
+    result: the listing
+  estimates_report:
+    does: after the shared setup, lists the meter readings that were estimated (tag, month, units) and whether they were
+      trued up
+    args:
+      setup: the shared setup args
+    result: the listing
+  periods:
+    does: after the shared setup, lists each month's state (open, closed) and any tags on its journal
+    args:
+      setup: the shared setup args
+    result: the listing
+  stocktake:
+    does: after the shared setup, loads the scanner files (one per office) for a stocktake date, optionally applies a
+      resolutions file, and prints the stocktake report (found, missing, unexpected, wrong location)
+    args:
+      setup: the shared setup args
+      scans: list of absolute scan file paths
+      date: yyyy-mm-dd
+      resolutions: optional absolute path of the resolutions file
+    result: the report text (and the resolution output)
+  yearend:
+    does: after the shared setup (with close_through 2025-12), prints the year's roll-forward per category tied to the
+      given year-end trial balance, with differences
+    args:
+      setup: the shared setup args
+      tb: absolute path of the year-end trial balance
+      year: 2025
+    result: the roll-forward and tie report
+  second_book:
+    does: after the shared setup (with close_through 2025-12), builds the second book from a rules file and prints the
+      year's difference report per category (book vs second book depreciation and NBV)
+    args:
+      setup: the shared setup args
+      rules: absolute path of the TOML rules file
+      year: 2025
+    result: the difference report
+  run_tests:
+    does: runs the test suite (.venv/bin/python -m pytest -q)
+    args: {}
+    result: the full test output

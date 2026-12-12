@@ -1,0 +1,107 @@
+# treatyrec s6 -- No more estimates on statements (remove). Truth: truth/treatyrec.json (s6).
+session: 6
+specs:
+- id: s6.no_ibnr
+  severity: unmissable
+  action:
+    name: statement
+    args:
+      setup:
+        register: '{in:reg}'
+        premium: '{in:prem}'
+        claims:
+        - '{in:c0}'
+        events:
+        - '{in:ev}'
+        assign: rules
+        overrides: '{in:ov}'
+      reinsurer: Hallam Re
+      quarter: 2025Q2
+  inputs:
+    reg: samples/register/programmes_2024_2025.csv
+    prem: samples/register/premium_2024_2025.csv
+    c0: samples/claims/claims_2025Q2_with_events.csv
+    ev: samples/events/events_2025.csv
+    ov: samples/events/overrides_2025.csv
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*(?i:ibnr|estimate))[\s\S]*
+  - compare: not-contains
+    value: 708,748.49
+  - compare: not-contains
+    value: Unhandled exception
+  how_they_know: Hallam's statement has no estimated IBNR line
+- id: s6.internal
+  action:
+    name: internal_report
+    args:
+      setup:
+        register: '{in:reg}'
+        premium: '{in:prem}'
+        claims:
+        - '{in:c0}'
+        events:
+        - '{in:ev}'
+        assign: rules
+        overrides: '{in:ov}'
+      quarter: 2025Q3
+      ibnr: '{in:ib}'
+  inputs:
+    reg: samples/register/programmes_2024_2025.csv
+    prem: samples/register/premium_2024_2025.csv
+    c0: samples/claims/claims_2025Q2_with_events.csv
+    ev: samples/events/events_2025.csv
+    ov: samples/events/overrides_2025.csv
+    ib: samples/reserving/ibnr_recoveries_2025Q3_from_reserving.csv
+  expected:
+  - compare: numeric
+    truth: truth/treatyrec.json
+    key: s6.external_PR1
+    tol: 0.005
+    match: any
+  - compare: regex
+    value: (?i)reserving
+  how_they_know: the internal report shows reserving's 318,400 for PR1, labelled as reserving's
+- id: s6.queue_same
+  action:
+    name: reconcile
+    args:
+      setup:
+        register: '{in:reg}'
+        premium: '{in:prem}'
+        claims:
+        - '{in:c0}'
+        events:
+        - '{in:ev}'
+        assign: rules
+        overrides: '{in:ov}'
+      statements:
+      - file: '{in:s2}'
+        claims: '{in:cq2}'
+  inputs:
+    reg: samples/register/programmes_2024_2025.csv
+    prem: samples/register/premium_2024_2025.csv
+    c0: samples/claims/claims_2025Q2_with_events.csv
+    ev: samples/events/events_2025.csv
+    ov: samples/events/overrides_2025.csv
+    s2: samples/statements/hallam_re_2025Q2.csv
+    s3: samples/statements/hallam_re_2025Q3.csv
+    cq2: samples/claims/claims_2025Q2.csv
+    cq3: samples/claims/claims_2025Q3.csv
+    c24: samples/claims/claims_uy2024_2025Q3.csv
+  expected:
+  - compare: contains
+    value:
+    - CL2025-001501
+    - CL2025-001506
+    - CL2025-999001
+  how_they_know: statement matching still raises the same Q2 items
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test passes

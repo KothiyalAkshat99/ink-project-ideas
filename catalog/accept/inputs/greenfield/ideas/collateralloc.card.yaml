@@ -1,0 +1,184 @@
+# One-page card for collateralloc (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/collateralloc.md. Written 2026-12-12 for the new50 set (#7, round 2).
+project: collateralloc-i1
+idea: collateralloc
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: collateralloc-i1
+ses_prefix: gfcl
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'collateralloc: an offline Java 21 planner (Maven, picocli, commons-csv; Lanterna TUI from s3; ojAlgo LP from s6) that
+  allocates a bank''s bonds to Eurosystem credit, bilateral repos and margin calls under the real Eurosystem haircut table
+  (Guideline (EU) 2016/65, Table 2) and two bilateral agreements: eligibility with reasons, greedy cheapest-to-deliver, daily
+  state and substitutions, dated schedules in a small rule language, an LP with a linearised substitution penalty and concentration
+  limits, what-if scenarios, and warm-started decomposed solves for 5,000 x 40. No web output.'
+stack:
+  language: Java 21 (Temurin), Maven 3.9.9 offline, JUnit 5; picocli and commons-csv from s1, Lanterna from s3, ojAlgo from
+    s6
+  deps_by_session:
+    s1:
+    - info.picocli:picocli:4.7.6
+    - org.apache.commons:commons-csv:1.12.0
+    - org.junit.jupiter:junit-jupiter:5.11.3
+    s3:
+    - com.googlecode.lanterna:lanterna:3.1.2
+    s6:
+    - org.ojalgo:ojalgo:53.3.0
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Kaisa Lehtonen, 41, collateral
+    management engineer at a Finnish mortgage bank''s treasury, Java developer, turning a retiring allocator''s morning rules
+    into a planner'
+roadmap:
+- n: 1
+  theme: Inventory, schedules, feasibility
+  kind: add
+  turn1_intent: load positions, obligations, the Eurosystem table and two agreements; haircut per position and obligation;
+    capacity per obligation; "not eligible" with the rule
+  fixtures:
+  - inventory/positions_2025-10-06.csv
+  - obligations/obligations_2025-10-06.csv
+  - schedules/eurosystem_table2_2023-06-29.csv
+  - schedules/eurosystem_categories.csv
+  - schedules/nordhavn_schedule_2024-03-01.txt
+  - schedules/kvarnby_schedule_2024-09-01.txt
+  hidden_checks: covered 2056 bond ECB 10.0 / Kvarnby 12.0; CQS-3 sovereign ECB 8.5; zero 2056 ECB 9.0; own issue (close link),
+    USD bond, CQS 4 named; ECB capacity 2 213 554 808.00
+- n: 2
+  theme: Morning greedy and sticky
+  kind: add
+  turn1_intent: Ritva's rules as the allocator; plan with cost; Friday's plan as yesterday; sticky setting
+  fixtures:
+  - notes/allocation_rules_from_ritva.txt
+  - state/allocation_2025-10-03.csv
+  hidden_checks: greedy cost 4 105.22/day, 48 lines, ECB 860 000 171.34; sticky cost 4 223.45, 6 lines changed
+- n: 3
+  theme: The desk's TUI
+  kind: add
+  turn1_intent: Lanterna grid by obligation, pin/lock, explain view
+  fixtures:
+  - state/allocation_2025-10-03.csv
+  hidden_checks: pinned bond appears in its obligation; explain names the rule
+- n: 4
+  theme: Day to day
+  kind: add
+  turn1_intent: saved state; Tuesday starts from Monday; substitutions counted and listed
+  fixtures:
+  - inventory/positions_2025-10-07.csv
+  - obligations/obligations_2025-10-07.csv
+  hidden_checks: sold XS0931048994 replaced in ECB-CREDIT; 9 lines changed; cost 4 314.44
+- n: 5
+  theme: Dated schedules
+  kind: support
+  turn1_intent: schedules as dated files in a small rule language; Nordhavn's amendment from 15 October
+  fixtures:
+  - notes/nordhavn_amendment_2025-10-08.txt
+  hidden_checks: Nordhavn capacity 403 308 256.50 on 14 Oct, 587 717 223.00 on 15 Oct; covered XS7881417822 not eligible →
+    3.5 %
+- n: 6
+  theme: Optimiser
+  kind: add
+  turn1_intent: 'ojAlgo LP: cost + substitution penalty (20 EUR per EUR m moved), limits; comparison report vs greedy'
+  fixtures:
+  - state/allocation_2025-10-03.csv
+  hidden_checks: objective 9 744.77 (limits on haircut value; 9 773.30 market, 9 816.98 nominal accepted); no limits 4 675.91
+    vs greedy 5 505.24
+- n: 7
+  theme: Limits on the right value
+  kind: reliability
+  turn1_intent: 'audit excerpts: limits on haircut-adjusted value; recompute, report, re-run saved scenarios'
+  fixtures:
+  - notes/internal_audit_2025-11-04.txt
+  hidden_checks: 'greedy Monday plan breaches Nordhavn: Nordic Infrastructure Bank 60.95 %, Merovia 26.97 %; optimiser 9 744.77'
+- n: 8
+  theme: What-ifs
+  kind: add
+  turn1_intent: downgrade, haircut add-on, new obligation; diff against base
+  fixtures:
+  - inventory/positions_2025-10-06.csv
+  hidden_checks: 'Merovia to step 3: ECB 1.5 → 8.5 on XS5162409021, out of Nordhavn and Kvarnby; plan infeasible (Nordhavn
+    limits) and says so'
+- n: 9
+  theme: Retire the greedy
+  kind: remove
+  turn1_intent: 'the optimiser review: remove the greedy allocator and the sticky setting; migrate settings and scenarios'
+  fixtures:
+  - notes/optimiser_review_2026-01-12.txt
+  hidden_checks: '`--allocator greedy` refused with a message; old settings load with a warning; optimiser objective unchanged'
+- n: 10
+  theme: Seconds, not minutes
+  kind: optimise
+  turn1_intent: warm start from yesterday, decomposition by obligation family; 5 000 × 40
+  fixtures:
+  - scale/positions_5000.csv
+  - scale/obligations_40.csv
+  hidden_checks: warm ≤ 30 s; warm objective equals cold (0.1 %)
+assets:
+  manifest: assets/collateralloc/ASSETS.md
+  file_manifest: assets/collateralloc/MANIFEST.json
+  samples: assets/collateralloc/samples/
+  generators: assets/collateralloc/gen/
+  truth: assets/collateralloc/truth/
+  check_inputs: assets/collateralloc/check_inputs/
+checks:
+  dir: checks/collateralloc/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: java
+    version: Eclipse Temurin JDK 21 (21.0.5+)
+    tools:
+    - Apache Maven 3.9.9
+    - offline local repository (~/.m2/repository) with every artefact and plugin below (mvn dependency:go-offline once)
+  system_packages:
+  - temurin-21-jdk (or a user-space Temurin 21 tarball on PATH / JAVA_HOME)
+  - maven 3.9.9 (user-space tarball is fine)
+  system_libs: []
+  jade_ok: false
+  jade_missing:
+  - JDK 21
+  - Maven
+  - offline Maven repository
+  deps_by_session:
+    s1:
+      maven:
+      - info.picocli:picocli:4.7.6
+      - org.apache.commons:commons-csv:1.12.0
+      - org.junit.jupiter:junit-jupiter:5.11.3 (test)
+      - + their transitive dependencies (dependency:go-offline)
+      maven_plugins:
+      - org.apache.maven.plugins:maven-compiler-plugin:3.13.0
+      - org.apache.maven.plugins:maven-resources-plugin:3.3.1
+      - org.apache.maven.plugins:maven-jar-plugin:3.4.2
+      - org.apache.maven.plugins:maven-surefire-plugin:3.5.2
+      - org.apache.maven.plugins:maven-shade-plugin:3.6.0
+      - org.apache.maven.plugins:maven-install-plugin:3.1.3
+      - org.apache.maven.plugins:maven-clean-plugin:3.4.0
+    s2:
+      maven: []
+    s3:
+      maven:
+      - com.googlecode.lanterna:lanterna:3.1.2
+    s4-s5:
+      maven: []
+    s6:
+      maven:
+      - org.ojalgo:ojalgo:53.3.0
+    s7-s10:
+      maven: []
+  check_host_tools:
+  - java 21 (runs the shaded jar)
+  - mvn -o (builds the snapshot)
+  display: headless (the Lanterna TUI runs in a terminal; checks use the CLI)
+  staging_per_session_mb:
+    s1-s9: 0.02
+    s10: 0.5
+  difficulty: 4
+  asset_tier: real+generated

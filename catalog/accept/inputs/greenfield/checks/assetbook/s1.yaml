@@ -1,0 +1,102 @@
+# assetbook s1 -- Register and schedules (add). Truth: truth/assetbook.json (s1).
+session: 1
+specs:
+- id: s1.ts16_schedule
+  severity: unmissable
+  action:
+    name: show_asset
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+      tag: GT-06999
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s1.GT-06999.monthly
+    tol: 0.005
+    match: any
+  - compare: regex
+    value: 2025-04|04/2025|Apr(il)?[ -]2025
+  - compare: regex
+    value: 2030-03|03/2030|Mar(ch)?[ -]2030
+  how_they_know: the Leica TS16 bought on 14 March should cost 640.83 a month from April 2025 to March 2030
+- id: s1.toughbook_start
+  action:
+    name: show_asset
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+      tag: GT-06997
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+  - compare: regex
+    value: 2025-02|02/2025|Feb(ruary)?[ -]2025
+  - compare: regex
+    value: \A(?![\s\S]*(2025-01|01/2025|Jan(uary)?[ -]2025)[^\n]*111\.08)[\s\S]*
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s1.GT-06997.last_charge
+    tol: 0.005
+    match: any
+  how_they_know: the Toughbook put into service on 31 January is charged in January, or its last month is not 111.20
+- id: s1.rig_residual
+  action:
+    name: show_asset
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        additions: '{in:add}'
+      tag: GT-06057
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    add: samples/register/additions_2025-H1.csv
+  expected:
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s1.rig_add.GT-06057.monthly
+    tol: 0.005
+    match: any
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s1.rig_add.GT-06057.residual
+    tol: 0.005
+    match: any
+  how_they_know: the new rig ignores the 10 % residual for rigs
+- id: s1.bad_additions
+  hunt_only: true
+  severity: minor
+  action:
+    name: add_file
+    args:
+      categories: '{in:cats}'
+      cost_centres: '{in:ccs}'
+      file: '{in:bad}'
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    bad: check_inputs/additions_bad.csv
+  expected:
+    compare: no-crash
+  how_they_know: a purchases file with a negative cost, an unknown category and 31/02/2025 crashes the add
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "id": "assetbook",
+  "title": "assetbook - fixed-asset register and month-end depreciation for a geotechnical consultancy",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#5",
+  "about": "I'm the only systems engineer at a 90-person geotechnical consultancy with rigs, survey kit, vehicles and a soils lab in three offices. Since we took in a Limerick drilling contractor, the accountant's register and our booking board disagree and nobody trusts the depreciation journal. I want my own Python register: schedules, a monthly close that exports to Xero, the old register migrated and tied to the trial balance, disposals and transfers, units-of-use for rigs and vehicles, scanner stocktakes, a year-end roll-forward and a second book for our lender.",
+  "persona": "The one systems engineer at a 90-person geotechnical consultancy (Cork, Galway and, since a 2024 merger, Limerick); writes the firm's internal Python tools and is taking over the fixed-asset register from the accountant's workbook",
+  "stack": {
+    "language": "Python 3.12 (stdlib sqlite3, decimal, csv, tomllib), .venv from vendored wheels, pytest",
+    "marker": "pyproject.toml",
+    "build": ".venv/bin/python -m pytest -q --co",
+    "test": ".venv/bin/python -m pytest -q",
+    "starter": "Empty project folder next to Niamh's files (register/, notes/, later legacy/, ledger/, movements/, readings/, stocktake/, rules/). Python 3.12 with a vendor/wheels folder holding pytest 8.3.3, iniconfig, pluggy and packaging; the model creates the .venv (pip --no-index --find-links vendor/wheels) and the package assetbook (python -m assetbook). Standard library otherwise. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "pytest==8.3.3",
+        "iniconfig==2.0.0",
+        "pluggy==1.5.0",
+        "packaging==24.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Register and schedules",
+      "kind": "add",
+      "intent": "Niamh wants `assetbook`, a Python CLI over one SQLite file, to become the firm's fixed-asset register. Start with the categories (`register/categories.csv`: GL accounts, method, life in months, residual percent; cost centres in `register/cost_centres.csv`) and the 2025 purchases (`register/additions_2025-H1.csv`, dates `dd/mm/yyyy`). Straight-line monthly schedules by the firm's policy (`notes/depreciation_policy.txt`: from the month after in service, (cost − residual) / life rounded to the cent, the last month takes what is left); `show <tag>` prints the asset and its full schedule; bad rows are refused with the line and the reason. Decimal money, pytest from the vendored wheels.",
+      "fixtures": "register/categories.csv; register/cost_centres.csv; register/additions_2025-H1.csv; notes/depreciation_policy.txt",
+      "check": "GT-06999 640.83 a month Apr 2025–Mar 2030; GT-06997 (31 Jan) starts Feb, last month 111.20; rig residual 10 %",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the Toughbook bought on 31 January starts in January",
+          "check": "start month"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the TS16 ends at 0.03 instead of 0.00",
+          "check": "last-month remainder"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "per-asset life override and a register listing by category",
+          "check": "defaults"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README with the monthly routine",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Month-end close and Xero",
+      "kind": "add",
+      "intent": "close a month: depreciate every asset for the period, write journal lines per cost centre and GL account (expense debit, accumulated credit), lock the period so nothing in it changes, and export the journal in the Xero manual-journal CSV the accountant imports (`notes/xero_manual_journal_layout.txt`: exact header, `dd/mm/yyyy`, \"No VAT\", debits positive, credits negative, tracking \"Cost Centre\"). And because someone always forgets a month: closing a month when an earlier one was never closed posts all the missing months together in that one journal, so the close never blocks.",
+      "fixtures": "notes/xero_manual_journal_layout.txt",
+      "check": "April 19 639.43; GAL-SUR 4 698.65; Xero header and zero sum; locked month refuses; Feb+Mar catch-up 18 261.68",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Xero says \"journal does not balance",
+          "check": "credit sign"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "catch-up posting for a skipped month",
+          "check": "X1 planted"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what a lock should allow (explain only)",
+          "check": "locking"
+        }
+      ]
+    },
+    {
+      "theme": "Bringing in the old register",
+      "kind": "support",
+      "intent": "the accountant's register is a workbook; her export (`legacy/fixed_asset_register_export_2025-01-08.csv`) has a title row and a merged group header above the real header, `dd/mm/yyyy` dates for Cork and Galway but ISO dates for the Limerick rows, money as `\"€326,882.77\"` or `\"326,882.77\"`, and a TOTAL row. Migrate it as the opening position at 31 December 2024 by her notes (`notes/merger_register_notes.txt`): sold rows stay out and are listed, scrapped-but-not- written-off rows come in flagged, and each asset's remaining depreciation is spread over its remaining months. The opening-balance report per category must tie to `ledger/trial_balance_2024-12-31_fixed_assets.csv`. The closes from s2 were dry runs; the register goes live from January.",
+      "fixtures": "legacy/fixed_asset_register_export_2025-01-08.csv; ledger/trial_balance_2024-12-31_fixed_assets.csv; notes/merger_register_notes.txt",
+      "check": "2 591 imported, GT-00185 listed as sold; RIG cost 15 668 285.85 / accum 10 735 852.95 tie; 14 flagged; LDS1003 Jan 3 958.46; Jan 270 820.38",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Cork rigs cost 100 times too little",
+          "check": "thousands separators"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "3 April read as 4 March for Limerick",
+          "check": "date styles"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the opening-balance tie report",
+          "check": "tie-out"
+        }
+      ]
+    },
+    {
+      "theme": "Disposals and transfers",
+      "kind": "add",
+      "intent": "the first half-year's movements: `movements/disposals_2025-H1.csv` (sale, scrap, trade-in, with proceeds; a Percent column for partial disposals, e.g. 40 % of a lab bench sold) and `movements/transfers_2025-H1.csv` (cost centre and location changes between offices). A disposal month is not charged; gain or loss = proceeds − NBV; a partial disposal removes that share of cost, residual and accumulated depreciation and scales the monthly charge. A transfer month is split between the two cost centres by days (the sending centre has the days before the transfer date). Close January to June.",
+      "fixtures": "movements/disposals_2025-H1.csv; movements/transfers_2025-H1.csv",
+      "check": "GT-00245 gain 6 226.88; GT-00871 40 % loss −7 145.62; H1 net −35 484.05; GT-00111 March 1 207.15 / 2 535.02",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the scrapped kit still depreciates in February",
+          "check": "status"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "transfers with day proration",
+          "check": "split"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "days vs whole-month rule (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "Units of use for rigs and vehicles",
+      "kind": "add",
+      "intent": "from May 2025 rigs depreciate by metres drilled and vehicles by km (`register/units_of_use.csv`: life in units). At the switch, the rate per unit = what is left to depreciate / units left (life units − the counter on 30 April), kept to six decimals; each month charges rate × units (counter difference) to the cent, never below the residual. Readings come monthly (`readings/meter_readings_2025.csv`, cumulative counters); a missing month is estimated from the average of the previous three months, flagged, and trued up when the next reading comes.",
+      "fixtures": "register/units_of_use.csv; readings/meter_readings_2025.csv",
+      "check": "GT-00121 rate 2.573805, May 1 976.68; GT-00113 July estimated; May 269 245.95",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the counter itself was used as the month's units",
+          "check": "deltas"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "estimates report",
+          "check": "flags"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "August charged the July estimate twice",
+          "check": "true-up"
+        }
+      ]
+    },
+    {
+      "theme": "Who owns the month",
+      "kind": "reliability",
+      "intent": "the Galway yard's September log (`movements/galway_yard_log_2025-09.csv`) has assets transferred to another office and then sold or traded in within the same month; under the s4 rules the month is half charged to the sending centre and the disposal says it isn't charged at all. Niamh's rule: if an asset is disposed of in a month, that month is not charged even if it moved earlier in the month, and the gain or loss belongs to the centre holding it on the disposal date; a plain transfer is still split by days. Close September.",
+      "fixtures": "movements/galway_yard_log_2025-09.csv",
+      "check": "GT-00841 no September charge, loss −1 798.01 at LIM-DRL; GT-02043 −4 082.74 at COR-DRL; GT-01963 160.57/183.51; Sept 258 458.93",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "GT-00841's loss went to Galway",
+          "check": "holder at disposal"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the yard log importer (one file for all movements)",
+          "check": "input"
+        }
+      ]
+    },
+    {
+      "theme": "Months close in order",
+      "kind": "remove",
+      "intent": "the finance manager's note (`notes/finance_manager_2025-07-01.txt`): the bank now gets monthly management accounts, so every month's depreciation must sit in its own month. Remove the catch-up posting from s2 completely: closing a month while an earlier month is open is refused and the open months are listed; combined journals already in the history are tagged so she can point the bank at them; a `periods` listing shows each month's state.",
+      "fixtures": "notes/finance_manager_2025-07-01.txt",
+      "check": "close March with February open: refused naming 2025-02; monthly journals unchanged",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the old setting still posts two months",
+          "check": "config"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "`periods` and the tag on old combined journals",
+          "check": "history"
+        },
+        {
+          "when": "turn 4 (wrap)",
+          "intent": "README and changelog",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Stocktake",
+      "kind": "add",
+      "intent": "the November stocktake: each office scanned every tagged item with a Zebra TC21 (`stocktake/2025-11-14_{COR,GAL,LIM}_scan.csv`: time, device, barcode, location). Rigs and vehicles are checked from the fleet list, so only the other categories are expected. Report found, missing (expected, not scanned), unexpected (scanned, not in the register or disposed) and wrong location; a tag scanned twice counts once. Then apply her resolutions (`stocktake/resolutions_2025-11-21.csv`: relocate, write-off, register) with an audit trail on each asset.",
+      "fixtures": "stocktake/2025-11-14_COR_scan.csv; stocktake/2025-11-14_GAL_scan.csv; stocktake/2025-11-14_LIM_scan.csv; stocktake/resolutions_2025-11-21.csv",
+      "check": "23 missing, 11 wrong location, 5 unexpected, GT-00281 scanned twice counted once; after resolutions 19 missing, 5 wrong",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "disposed kit is listed as missing",
+          "check": "status"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "resolutions with the trail",
+          "check": "audit trail"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "write-off as a disposal? (explain only)",
+          "check": "accounting"
+        }
+      ]
+    },
+    {
+      "theme": "Year-end roll-forward",
+      "kind": "support",
+      "intent": "the external accountants want the 2025 roll-forward per category (opening, additions, disposals, depreciation, closing for cost and accumulated depreciation, NBV) tied to the year-end ledger (`ledger/trial_balance_2025-12-31_fixed_assets.csv`), with differences listed, frozen as a dated snapshot that later changes can't alter. The register schema moves to v2 (snapshot and trail tables), and older backups are migrated when opened.",
+      "fixtures": "ledger/trial_balance_2025-12-31_fixed_assets.csv",
+      "check": "SUR 10 536 914.59 + 598 160.38 − 251 988.24 = 10 883 086.73; depreciation 3 228 886.26; SUR tie difference 27 840.00",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "partial disposals missing from the disposals column",
+          "check": "columns"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "snapshot and schema v2",
+          "check": "migration"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how to explain the 27 840 (explain only)",
+          "check": "tie-out"
+        }
+      ]
+    },
+    {
+      "theme": "A second book for the lender",
+      "kind": "add",
+      "intent": "the lender's covenant model values the kit with longer lives and declining balance for vehicles and site kit; Niamh owns those rules in `rules/second_book.toml` (not tax law). Keep a second book next to the main one, recomputed from cost and in-service date under its rules, and a 2025 difference report per category (book vs second book depreciation and NBV).",
+      "fixtures": "rules/second_book.toml",
+      "check": "RIG 813 358.82 vs 909 278.42 (−95 919.60); VEH declining balance; ITE 48 months",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "declining balance on cost",
+          "check": "DB base"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "difference report as CSV",
+          "check": "output"
+        }
+      ]
+    }
+  ]
+}

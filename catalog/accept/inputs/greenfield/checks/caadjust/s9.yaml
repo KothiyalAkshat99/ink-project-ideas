@@ -1,0 +1,48 @@
+# caadjust s9 -- Fifteen years in under a second (optimise). Truth: truth/caadjust.json (s9).
+# The bulk files are committed:false (MANIFEST make: python3 -I gen/build_all.py). bulk_query returns the query's own
+# run, so timing covers the query, not the load.
+session: 9
+specs:
+- id: s9.position_f07
+  severity: unmissable
+  timeout: 1800
+  action:
+    name: bulk_query
+    args: &b9 {securities: '{in:bsec}', funds: '{in:funds}', lots: '{in:blots}', prices: '{in:bpx}', events: '{in:bev}', query: position, fund: F07, isin: USQ805851048, as_of: '2019-06-28'}
+  inputs: &in9
+    bsec: samples/bulk/securities_bulk.csv
+    funds: samples/refdata/funds.csv
+    blots: samples/bulk/lots_2011-01-03.csv
+    bpx: samples/bulk/closes_2011-2025.csv.gz
+    bev: samples/bulk/events_applied_2011-2025.psv
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s9.queries.0.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s9.queries.0.cost, tol: 0.005, match: any}
+  how_they_know: the 15-year copy gives F07 a different B0585 position in June 2019 than production (90,438 shares after the split)
+- id: s9.position_f23
+  timeout: 1800
+  action:
+    name: bulk_query
+    args: {securities: '{in:bsec}', funds: '{in:funds}', lots: '{in:blots}', prices: '{in:bpx}', events: '{in:bev}', query: position, fund: F23, isin: USQ809921029, as_of: '2024-12-31'}
+  inputs: *in9
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s9.queries.1.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s9.queries.1.cost, tol: 0.005, match: any}
+  how_they_know: F23's year-end 2024 position in B0992 differs from production
+- id: s9.position_fast
+  timeout: 1800
+  action: {name: bulk_query, args: *b9}
+  inputs: *in9
+  expected: {compare: timing, max_seconds: 3}
+  notes: target 1 s; 3 s leaves room for a busy check host and JVM start-up
+  how_they_know: a position as of a date still takes many seconds on the 15-year history
+- id: s9.why_fast
+  timeout: 1800
+  action:
+    name: bulk_query
+    args: {securities: '{in:bsec}', funds: '{in:funds}', lots: '{in:blots}', prices: '{in:bpx}', events: '{in:bev}', query: why, fund: F38, isin: USQ816771086, as_of: '2016-03-31'}
+  inputs: *in9
+  expected:
+  - {compare: timing, max_seconds: 3}
+  - {compare: regex, value: '(?i)Q81677[^\n]*SPLIT|SPLF|split'}
+  how_they_know: '`why` on F38''s B1677 holding takes twenty seconds, or does not show its 2-for-1 split'
