@@ -1,0 +1,93 @@
+# pciplan s1 -- Conflicts from the CM export (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 1
+rules:
+  R_interfreq: 'Turn 2-4: relations between cells on different carriers (or technologies) never make a PCI conflict.'
+  R_weights: 'Turn 3-5: the score weights are collision 100, confusion 50, mod-3 5, mod-30 1 per pair.'
+specs:
+- id: s1.conflicts
+  severity: unmissable
+  action:
+    name: conflicts
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+  inputs:
+    cm: samples/cm/ARN01_bulkcm_2027-02-14.xml
+    inv: samples/inventory/ARN01_cells.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s1_conflicts_ARN01.csv
+  how_they_know: 'they hand-check the arena''s export: pairs they know clash are missing, or pairs that are fine are listed'
+- id: s1.totals
+  action:
+    name: totals
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+  inputs:
+    cm: samples/cm/ARN01_bulkcm_2027-02-14.xml
+    inv: samples/inventory/ARN01_cells.csv
+  expected:
+  - compare: regex
+    value: (?mi)^collision\s*[,:;]\s*3\s*$
+  - compare: regex
+    value: (?mi)^confusion\s*[,:;]\s*2\s*$
+  - compare: regex
+    value: (?mi)^mod3\s*[,:;]\s*127\s*$
+  - compare: regex
+    value: (?mi)^mod30\s*[,:;]\s*9\s*$
+  how_they_know: the counts disagree with the listed rows they just went through
+- id: s1.hard_only
+  action:
+    name: conflicts
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      types:
+      - collision
+      - confusion
+  inputs:
+    cm: samples/cm/ARN01_bulkcm_2027-02-14.xml
+    inv: samples/inventory/ARN01_cells.csv
+  expected:
+    compare: regex
+    value: (?m)^ARN01-L-\d{3},ARN01-L-\d{3},(collision|confusion)
+  how_they_know: the arena's known collision between neighbouring concourse cells is not in the report
+- id: s1.interfreq_not_conflict
+  rule_id: R_interfreq
+  action:
+    name: conflicts
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+  inputs:
+    cm: samples/cm/ARN01_bulkcm_2027-02-14.xml
+    inv: samples/inventory/ARN01_cells.csv
+  expected:
+    compare: not-contains
+    value: ARN01-L-001,ARN01-L-081
+  how_they_know: ARN01-L-001 and the VIP-box cell ARN01-L-081 share a PCI on different carriers; the report calls it a collision
+- id: s1.score
+  rule_id: R_weights
+  action:
+    name: totals
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+  inputs:
+    cm: samples/cm/ARN01_bulkcm_2027-02-14.xml
+    inv: samples/inventory/ARN01_cells.csv
+  expected:
+    compare: regex
+    value: (?mi)^score\s*[,:;]\s*1044\s*$
+  how_they_know: the score does not follow the weights they gave

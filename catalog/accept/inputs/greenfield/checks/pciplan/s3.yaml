@@ -1,0 +1,84 @@
+# pciplan s3 -- Plan versions and change orders (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 3
+rules:
+  R_altara_split: 'Turn 2-4: Altara cells take the PCI as physicalLayerCellIdGroup and physicalLayerSubCellId (two commands); Brevik cells are blocked, modified, unblocked.'
+specs:
+- id: s3.version_diff
+  severity: unmissable
+  action:
+    name: retune
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      new_cells: '{in:new}'
+      venues: '{in:ven}'
+      border: '{in:bor}'
+      virtual: true
+      retune_list: '{in:ret}'
+      report: diff
+  inputs:
+    cm: samples/cm/ARN01_bulkcm_2027-02-14.xml
+    inv: samples/inventory/ARN01_cells.csv
+    new: samples/inventory/ARN01_expansion_cells.csv
+    ven: samples/planning/venues.csv
+    bor: samples/macro/ARN01_border_pcis.csv
+    ret: samples/planning/retune_ARN01_2027-03-20.csv
+  expected:
+    compare: regex
+    value: \A\s*(?:cell_id,old_pci,new_pci\s*\n)?(?:ARN01-L-\d{3},\d+,\d+\s*(?:\n|\Z)){6}\s*\Z
+  how_they_know: the diff between the two plan versions is not the six cells of Priya's retune list
+- id: s3.change_orders
+  rule_id: R_altara_split
+  action:
+    name: retune
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      new_cells: '{in:new}'
+      venues: '{in:ven}'
+      border: '{in:bor}'
+      virtual: true
+      retune_list: '{in:ret}'
+      report: orders
+  inputs:
+    cm: samples/cm/ARN01_bulkcm_2027-02-14.xml
+    inv: samples/inventory/ARN01_cells.csv
+    new: samples/inventory/ARN01_expansion_cells.csv
+    ven: samples/planning/venues.csv
+    bor: samples/macro/ARN01_border_pcis.csv
+    ret: samples/planning/retune_ARN01_2027-03-20.csv
+  expected:
+    compare: set-equal
+    truth: truth/s3_change_orders.txt
+  how_they_know: the command file would not run on the vendors' consoles as their notes describe
+- id: s3.retune_values
+  action:
+    name: retune
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      new_cells: '{in:new}'
+      venues: '{in:ven}'
+      border: '{in:bor}'
+      virtual: true
+      retune_list: '{in:ret}'
+      report: diff
+  inputs:
+    cm: samples/cm/ARN01_bulkcm_2027-02-14.xml
+    inv: samples/inventory/ARN01_cells.csv
+    new: samples/inventory/ARN01_expansion_cells.csv
+    ven: samples/planning/venues.csv
+    bor: samples/macro/ARN01_border_pcis.csv
+    ret: samples/planning/retune_ARN01_2027-03-20.csv
+  expected:
+  - compare: regex
+    value: (?m)^ARN01-L-006,\d+,300\s*$
+  - compare: regex
+    value: (?m)^ARN01-L-102,\d*,357\s*$
+  how_they_know: a retuned cell does not carry the PCI from the list

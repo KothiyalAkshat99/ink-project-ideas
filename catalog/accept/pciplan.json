@@ -1,0 +1,314 @@
+{
+  "version": 1,
+  "id": "pciplan",
+  "title": "pciplan: PCI planner for a neutral host's indoor and small-cell networks",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#31",
+  "about": "I plan the physical cell IDs for our indoor small cells across sixty venues and every retune is still done by hand in a spreadsheet; I want a C++ command-line planner that reads the OSS configuration exports, finds collisions, confusions and mod-3/mod-30 clashes, assigns IDs to new cells without touching the ones on air, keeps every plan as a version with vendor change orders, and later optimises within a retune budget.",
+  "persona": "RF optimisation engineer at a neutral-host operator running indoor and small-cell networks in sixty venues for three mobile operators, who came up through small-cell commissioning and writes C++ for the team's planning tools",
+  "stack": {
+    "language": "C++20",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder next to Rowan's planning share (cm/, inventory/, planning/, macro/, stats/, vendor_cli/, field/, notes/, bulk/ arrive with their sessions). vendor/ holds pugixml 1.14 (source release) and doctest 2.4.11 (single header). The model creates CMakeLists.txt, the pciplan sources and doctest tests run by CTest. No other libraries.",
+    "dependencies": {
+      "1": [
+        "pugixml 1.14 (vendored source)",
+        "doctest 2.4.11 (vendored header)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Conflicts from the CM export",
+      "kind": "add",
+      "intent": "the arena's handover failures after the last expansion came from PCI confusion, and Rowan wants every venue's plan checked properly instead of eyeballing the spreadsheet. Start with Harbourside Arena: the OSS export cm/ARN01_bulkcm_2027-02-14.xml (bulk CM XML: EUtranCellFDD with pci and earfcnDl, EUtranRelation pointing at its neighbour's DN) and the planning database's cell list inventory/ARN01_cells.csv. A C++20 CLI `pciplan` that loads both into a plan-state folder and reports collisions, confusions and mod-3 / mod-30 clashes per neighbour pair, with a weighted score and totals, as CSV and as a readable table. CMake, CTest with doctest, pugixml and doctest from vendor/, nothing else, no internet.",
+      "fixtures": "`cm/ARN01_bulkcm_2027-02-14.xml`, `inventory/ARN01_cells.csv`, `notes/README_planning_share.txt`",
+      "check": "the conflict list for ARN01 equals truth (3 collisions, 2 confusions, 127 mod-3, 9 mod-30); totals match; the pair ARN01-L-001 / ARN01-L-081 (same PCI, different carriers) is not reported (rule); score 1044 with weights 100/50/5/1 (rule).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the VIP-box cell on 3050 shows as colliding with a concourse cell on 1300",
+          "check": "same carrier only"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the score: collision 100, confusion 50, mod-3 5, mod-30 1",
+          "check": "weights"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why confusion is about a common neighbour, not the pair itself (explain only)",
+          "check": "confusion"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "doctest tests with a five-cell hand-made export",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Assigning new cells",
+      "kind": "add",
+      "intent": "the arena's level-4 expansion adds 24 Brevik cells (inventory/ARN01_expansion_cells.csv, no PCI yet). Assign their PCIs with the fewest changes: cells already on air keep theirs, PCIs come from the venue's range (planning/venues.csv) and never from the macro operators' border list (macro/ARN01_border_pcis.csv). The new cells have no configured relations yet, so for this Rowan wants any cell of the same carrier within 150 m, on any floor, counted as a neighbour, in the check as well as the assignment; most-constrained cell first.",
+      "fixtures": "`inventory/ARN01_expansion_cells.csv`, `planning/venues.csv`, `macro/ARN01_border_pcis.csv`",
+      "check": "with virtual neighbours ARN01's totals equal truth (7 collisions, 0 confusions); after assigning the 24 cells no collision or confusion involves a new cell; the plan diff lists only the 24 new cells with no old PCI; every assigned PCI is in 252-503 and not on the border list (rule).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a level-4 cell got a PCI MNO-B uses outside gate 2",
+          "check": "border list"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the check with nearby cells counted, as an option",
+          "check": "virtual neighbours in check"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "two existing cells were retuned to make room",
+          "check": "existing cells fixed"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: a fully constrained cell, a border PCI",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Plan versions and change orders",
+      "kind": "add",
+      "intent": "Priya, the other optimisation engineer, sent six retunes after the March event (planning/retune_ARN01_2027-03-20.csv). Every plan should be a dated version (the previous one plus its changes and why), with a diff between any two versions, and the change orders for the night crew in each vendor's syntax: Rowan's notes in vendor_cli/ (Altara splits the PCI into group and sub-cell id, Brevik cells are blocked, modified and unblocked).",
+      "fixtures": "`planning/retune_ARN01_2027-03-20.csv`, `vendor_cli/altara_cli_notes.txt`, `vendor_cli/brevik_mml_notes.txt`",
+      "check": "the diff between the expansion version and Priya's version lists exactly six cells; the exported commands equal truth as a set (Altara group/sub-cell lines for L-006..008, Brevik BLK/MOD/UBL for L-100..102) (rule); ARN01-L-006 carries 300 and ARN01-L-102 357.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the Altara commands carry the PCI itself instead of group and sub-cell id",
+          "check": "split"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "plan list with dates and reasons",
+          "check": "history"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why Brevik needs the cell blocked (explain only)",
+          "check": "vendor notes"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: export of a two-vendor diff",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "NR cells",
+      "kind": "support",
+      "intent": "the Riverside Office Campus has NR cells alongside LTE (cm/CMP02_bulkcm_2027-04-02.xml with NRCellDU and NRCellRelation, inventory/CMP02_cells.csv). NR has 1008 ids (the venue range is 504-1007), mod-3 still applies through the PSS, mod-30 does not, and NR cells only conflict with NR cells on the same SSB frequency; the campus uses two. Same report, same assignment.",
+      "fixtures": "`cm/CMP02_bulkcm_2027-04-02.xml`, `inventory/CMP02_cells.csv`",
+      "check": "the CMP02 conflict list equals truth (2 collisions, 1 confusion, 118 mod-3, 5 mod-30, the mod-30 all LTE); totals match; the three NR pairs on different SSB frequencies sharing a PCI are not reported (rule).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "NR pairs get mod-30 clashes",
+          "check": "LTE only"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "cells on 632256 and 643296 collide in the report",
+          "check": "SSB rule"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "assignment uses 504-1007 for NR",
+          "check": "NR range"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: an LTE and an NR cell with the same number",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Measured relations",
+      "kind": "reliability",
+      "intent": "Northgate Stadium went live on 7 May and the field report (field/STD03_golive_report.txt) shows 6.8 % handover failures in the upper tiers: phones hand over across the bowl to cells 200 m and more away, line of sight over the pitch, pairs the plan never considered. The stadium's export, inventory and three weeks of handover statistics per cell pair are in cm/, inventory/ and stats/STD03_ho_2027-05-08_to_05-28.csv. Merge measured relations into the conflict model (Rowan counts a pair with 100 or more attempts in the period, either direction) and show which conflicts only the measurements reveal.",
+      "fixtures": "`cm/STD03_bulkcm_2027-05-06.xml`, `inventory/STD03_cells.csv`, `field/STD03_golive_report.txt`, `stats/STD03_ho_2027-05-08_to_05-28.csv`",
+      "check": "with the statistics the STD03 hard-conflict list equals truth (6 collisions, 4 confusions; 5 only the measurements reveal); totals match; pairs with a few stray handovers do not become neighbours (rule); without the statistics the counts are unchanged (4 collisions, 2 confusions).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a pair with 12 handovers in three weeks became a neighbour",
+          "check": "threshold"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a column: configured, measured, nearby",
+          "check": "relation source"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why the cross-bowl pairs were invisible before (explain only)",
+          "check": "line of sight"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: statistics in both directions summed",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Optimisation under a change budget",
+      "kind": "add",
+      "intent": "the night crew can do at most a dozen retunes per maintenance window, and some stadium cells must not be touched this season (planning/STD03_locked_cells.txt: the broadcast compound and the press box). An optimiser for one venue: minimise the weighted score, hard conflicts first, with at most N changes and locked cells fixed; a tabu search seeded from the current plan, deterministic for a given seed. The result is a new plan version that the diff and the change-order export already handle.",
+      "fixtures": "`planning/STD03_locked_cells.txt`",
+      "check": "optimising STD03 (statistics and virtual neighbours as in s5) with budget 12 leaves no collision or confusion; the diff has at most 12 cells; no locked cell is in it (rule); the score is below the initial 8,014.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the optimiser retuned a broadcast-compound cell",
+          "check": "locked"
+        },
+        {
+          "when": "turn 3 (L)",
+          "intent": "how long STD03 takes and where",
+          "check": "timing"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the same seed gives the same plan",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: a three-cell triangle solved within budget 1",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "What-if",
+      "kind": "add",
+      "intent": "the venue account managers keep asking 'what if': Northgate's 20-cell hospitality wing (inventory/STD03_extension_cells.csv), the operators' July border list (macro/STD03_border_pcis_2027-07.csv) and taking a cell out. Run each as a scenario on a copy of the plan: the assignment for the new cells, the border cells that would clash with the new list, and the conflicts with a cell removed, each with a diff against the current plan and its change count.",
+      "fixtures": "`inventory/STD03_extension_cells.csv`, `macro/STD03_border_pcis_2027-07.csv`",
+      "check": "assigning the 20 wing cells creates no collision or confusion involving them; removing STD03-L-001 gives 6 collisions and 3 confusions; the July border list clashes with exactly the 5 border cells in truth (rule).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the what-if changed the live plan",
+          "check": "copy"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "border clashes only for border=yes cells",
+          "check": "border flag"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "the removed cell's confusions are still counted",
+          "check": "removal"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: each scenario on a small venue",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Sixty venues",
+      "kind": "optimise",
+      "intent": "Rowan now loads the whole network every night: the OSS's full export (bulk/network_bulkcm_2027-08-31.xml, 60 venues, 4,000 cells, about 53,000 relations) with inventory/network_cells_2027-08-31.csv and planning/venues_all.csv. The check of everything should take seconds, not minutes, and replanning the 500-cell Cobalt Quay Airport (AIR07) inside its budget should come back in about five seconds: incremental conflict scoring inside the search instead of re-checking the venue after every move.",
+      "fixtures": "`bulk/network_bulkcm_2027-08-31.xml`, `inventory/network_cells_2027-08-31.csv`, `planning/venues_all.csv`",
+      "check": "the network check with virtual neighbours gives 19 collisions, 5 confusions, 37,968 mod-3 and 3,394 mod-30 in under 60 s and 2 GB RSS; optimising AIR07 with budget 40 leaves no hard conflict in under 20 s including the load; two runs give the same bytes.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "where the time goes on the full export",
+          "check": "profiling"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "two runs list the conflicts in different orders",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "per-venue totals for the morning report",
+          "check": "per venue"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: incremental score equals a full re-score",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Virtual neighbours go",
+      "kind": "remove",
+      "intent": "three months of handover statistics for Northgate are in (stats/STD03_ho_2027-06_to_08.csv, monthly rows) and the planning team's review (notes/virtual_neighbour_review_2027-09.txt) found that the nearby-cell neighbours from session 2 add only phantom conflicts between the concourses and the bowl tiers, where concrete slabs separate cells that never hand over, and stop the optimiser using safe PCIs. Measured relations replace them: remove virtual neighbours from the check, the assignment and the optimiser, re-score the plans without them, and warn when a config or script still asks for them.",
+      "fixtures": "`stats/STD03_ho_2027-06_to_08.csv`, `notes/virtual_neighbour_review_2027-09.txt`",
+      "check": "with the three months of statistics the STD03 conflict list equals truth (2 collisions, 2 confusions; the 6 hard conflicts only virtual neighbours made are gone); asking for virtual neighbours gives a warning and the same counts (rule).",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "re-score every saved plan version and list what changed",
+          "check": "re-score"
+        },
+        {
+          "when": "turn 3 (B? (fallback L))",
+          "intent": "the nightly script still passes the old option",
+          "check": "warning"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the monthly statistics layout is read as one period",
+          "check": "monthly rows"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: the option is gone",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Quarterly border lists",
+      "kind": "support",
+      "intent": "each quarter the three operators send their border PCI lists for all our venues, each in its own layout (macro/quarterly/: MNO-A a CSV by venue code, MNO-B a semicolon file with a space-separated PCI list, MNO-C fixed width by venue name, layout note beside it). Import all three, re-check every venue's border cells against them and list the venues that need retunes this quarter with how many cells.",
+      "fixtures": "`macro/quarterly/`",
+      "check": "the venues-to-change list equals truth (14 venues with their clashing border-cell counts); MNO-C's file alone matches its venues by name (rule).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "MNO-C's names are cut at 24 characters and do not match",
+          "check": "name matching"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the list per operator as well",
+          "check": "per operator"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why only border cells are checked (explain only)",
+          "check": "border flag"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: one row per layout",
+          "check": "tests"
+        }
+      ]
+    }
+  ]
+}

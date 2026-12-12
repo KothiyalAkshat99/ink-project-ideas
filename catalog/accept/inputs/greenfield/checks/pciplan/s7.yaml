@@ -1,0 +1,81 @@
+# pciplan s7 -- What-if (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 7
+rules:
+  R_border_cells: 'Turn 2-4: the border check flags only cells marked border=yes in the inventory.'
+specs:
+- id: s7.extension
+  severity: unmissable
+  action:
+    name: assign
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      ho_stats:
+      - '{in:ho}'
+      virtual: true
+      new_cells: '{in:ext}'
+      venues: '{in:ven}'
+      border: '{in:bor}'
+      report: hard
+  inputs:
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+    ext: samples/inventory/STD03_extension_cells.csv
+    ven: samples/planning/venues.csv
+    bor: samples/macro/STD03_border_pcis_2027-07.csv
+  expected:
+    compare: not-contains
+    value: STD03-L-2
+  how_they_know: the 20 cells of the new hospitality wing come with a collision or confusion
+- id: s7.removed_cell
+  action:
+    name: totals
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      ho_stats:
+      - '{in:ho}'
+      virtual: true
+      remove_cell: STD03-L-001
+  inputs:
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+  expected:
+  - compare: regex
+    value: (?mi)^collision\s*[,:;]\s*6\s*$
+  - compare: regex
+    value: (?mi)^confusion\s*[,:;]\s*3\s*$
+  - compare: regex
+    value: (?mi)^mod3\s*[,:;]\s*1398\s*$
+  - compare: regex
+    value: (?mi)^mod30\s*[,:;]\s*139\s*$
+  how_they_know: with STD03-L-001 taken out the counts do not drop the way they expect
+- id: s7.border_change
+  rule_id: R_border_cells
+  action:
+    name: border_check
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      border:
+      - '{in:bor}'
+      report: cells
+  inputs:
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+    ext: samples/inventory/STD03_extension_cells.csv
+    ven: samples/planning/venues.csv
+    bor: samples/macro/STD03_border_pcis_2027-07.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s7_border_clash_STD03.csv
+  how_they_know: the macro operators' July border list hits stadium entrance cells that the check does not list
