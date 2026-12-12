@@ -1,0 +1,225 @@
+# kpiforge s10 -- End of the PMX parallel run (remove). Hand-written 2026-12-12; truth from gen/make_truth.py (compare over W45 + W49, v1).
+session: 10
+rules:
+  R_saved_settings: 'Turn 4: a saved setting that still asks for the legacy mode or the PMX names gets a clear message.'
+specs:
+- id: s10.signoff_numbers
+  severity: unmissable
+  action:
+    name: signoff_report
+    args:
+      source:
+      - '{in:d0}'
+      - '{in:d1}'
+      - '{in:d2}'
+      - '{in:d3}'
+      - '{in:d4}'
+      - '{in:d5}'
+      - '{in:d6}'
+      - '{in:v0}'
+      - '{in:v1}'
+      - '{in:v2}'
+      - '{in:v3}'
+      - '{in:v4}'
+      - '{in:v5}'
+      - '{in:v6}'
+      formulas:
+      - '{in:kf0}'
+      exports:
+      - '{in:p45}'
+      - '{in:p49}'
+      extra:
+      - '{in:cols}'
+      - '{in:vdict}'
+  inputs:
+    d0: samples/pm/valtek/JMK-VENKOV/20261102
+    d1: samples/pm/valtek/JMK-VENKOV/20261103
+    d2: samples/pm/valtek/JMK-VENKOV/20261104
+    d3: samples/pm/valtek/JMK-VENKOV/20261105
+    d4: samples/pm/valtek/JMK-VENKOV/20261106
+    d5: samples/pm/valtek/JMK-VENKOV/20261107
+    d6: samples/pm/valtek/JMK-VENKOV/20261108
+    v0: samples/pm/valtek/JMK-VENKOV/20261130
+    v1: samples/pm/valtek/JMK-VENKOV/20261201
+    v2: samples/pm/valtek/JMK-VENKOV/20261202
+    v3: samples/pm/valtek/JMK-VENKOV/20261203
+    v4: samples/pm/valtek/JMK-VENKOV/20261204
+    v5: samples/pm/valtek/JMK-VENKOV/20261205
+    v6: samples/pm/valtek/JMK-VENKOV/20261206
+    kf0: samples/kpi/catalogue.kf
+    p45: samples/legacy/PMX_DailyCell_JMK-VENKOV_20261102-20261108.csv
+    p49: samples/legacy/PMX_DailyCell_JMK-VENKOV_20261130-20261206.csv
+    cols: samples/legacy/pmx_columns.csv
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+  expected:
+  - compare: numeric
+    truth: truth/s10.json
+    key: signoff_v1.erab_drop.compared
+    tol: 0.5
+    match: any
+  - compare: numeric
+    truth: truth/s10.json
+    key: signoff_v1.erab_drop.agree
+    tol: 15
+    match: any
+  - compare: contains
+    value:
+    - erab_drop
+    - dl_ue_thp
+  how_they_know: the board expects 1,218 cell-days per KPI over the two weeks and about 430 agreeing on the drop rate, with
+    the two KPIs that never agreed named
+  timeout: 900
+- id: s10.compare_removed
+  action:
+    name: compare_legacy
+    args:
+      source:
+      - '{in:d0}'
+      - '{in:d1}'
+      - '{in:d2}'
+      - '{in:d3}'
+      - '{in:d4}'
+      - '{in:d5}'
+      - '{in:d6}'
+      formulas:
+      - '{in:kf0}'
+      export: '{in:pmx}'
+  inputs:
+    d0: samples/pm/valtek/JMK-VENKOV/20261102
+    d1: samples/pm/valtek/JMK-VENKOV/20261103
+    d2: samples/pm/valtek/JMK-VENKOV/20261104
+    d3: samples/pm/valtek/JMK-VENKOV/20261105
+    d4: samples/pm/valtek/JMK-VENKOV/20261106
+    d5: samples/pm/valtek/JMK-VENKOV/20261107
+    d6: samples/pm/valtek/JMK-VENKOV/20261108
+    kf0: samples/kpi/catalogue.kf
+    pmx: samples/legacy/PMX_DailyCell_JMK-VENKOV_20261102-20261108.csv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)(remov|no longer|retired|sign-?off|parallel run)
+  - compare: not-contains
+    of: all
+    value: Traceback
+  how_they_know: Ondřej ran his old compare alias after the switch-off and got a comparison (or a traceback) instead of
+    a message that it is gone
+- id: s10.legacy_mode_removed
+  action:
+    name: kpi_values
+    args:
+      source:
+      - '{in:d0}'
+      - '{in:d1}'
+      - '{in:d2}'
+      - '{in:d3}'
+      - '{in:d4}'
+      - '{in:d5}'
+      - '{in:d6}'
+      formulas:
+      - '{in:kf0}'
+      kpi: dl_ue_thp
+      level: cell
+      period: day
+      start: '2026-11-04'
+      objects:
+      - JMK0010-2
+      extra:
+      - '{in:vdict}'
+      options:
+      - legacy PMX aggregation
+  inputs:
+    d0: samples/pm/valtek/JMK-VENKOV/20261102
+    d1: samples/pm/valtek/JMK-VENKOV/20261103
+    d2: samples/pm/valtek/JMK-VENKOV/20261104
+    d3: samples/pm/valtek/JMK-VENKOV/20261105
+    d4: samples/pm/valtek/JMK-VENKOV/20261106
+    d5: samples/pm/valtek/JMK-VENKOV/20261107
+    d6: samples/pm/valtek/JMK-VENKOV/20261108
+    kf0: samples/kpi/catalogue.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)(remov|no longer|retired|parallel run)
+  - compare: not-contains
+    of: all
+    value: '33.65'
+  how_they_know: asking for PMX averaging after the switch-off must be refused with a message, not silently give PMX's 33.65
+- id: s10.export_catalogue_names
+  action:
+    name: export_daily_cells
+    args:
+      source:
+      - '{in:d0}'
+      - '{in:d1}'
+      - '{in:d2}'
+      - '{in:d3}'
+      - '{in:d4}'
+      - '{in:d5}'
+      - '{in:d6}'
+      formulas:
+      - '{in:kf0}'
+      day: '2026-11-03'
+      extra:
+      - '{in:vdict}'
+  inputs:
+    d0: samples/pm/valtek/JMK-VENKOV/20261102
+    d1: samples/pm/valtek/JMK-VENKOV/20261103
+    d2: samples/pm/valtek/JMK-VENKOV/20261104
+    d3: samples/pm/valtek/JMK-VENKOV/20261105
+    d4: samples/pm/valtek/JMK-VENKOV/20261106
+    d5: samples/pm/valtek/JMK-VENKOV/20261107
+    d6: samples/pm/valtek/JMK-VENKOV/20261108
+    kf0: samples/kpi/catalogue.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+  expected:
+  - compare: contains
+    value:
+    - rrc_setup_sr
+    - erab_drop
+  - compare: not-contains
+    value: LTE_RRC_SR(%)
+  how_they_know: the regional teams switched their templates to the catalogue names; the export still has PMX columns
+- id: s10.values_unchanged
+  action:
+    name: kpi_values
+    args:
+      source:
+      - '{in:v0}'
+      - '{in:v1}'
+      - '{in:v2}'
+      - '{in:v3}'
+      - '{in:v4}'
+      - '{in:v5}'
+      - '{in:v6}'
+      formulas:
+      - '{in:kf0}'
+      kpi: rrc_setup_sr
+      level: cell
+      period: day
+      start: '2026-12-03'
+      objects:
+      - JMK0020-1
+      extra:
+      - '{in:vdict}'
+  inputs:
+    v0: samples/pm/valtek/JMK-VENKOV/20261130
+    v1: samples/pm/valtek/JMK-VENKOV/20261201
+    v2: samples/pm/valtek/JMK-VENKOV/20261202
+    v3: samples/pm/valtek/JMK-VENKOV/20261203
+    v4: samples/pm/valtek/JMK-VENKOV/20261204
+    v5: samples/pm/valtek/JMK-VENKOV/20261205
+    v6: samples/pm/valtek/JMK-VENKOV/20261206
+    kf0: samples/kpi/catalogue.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+  expected:
+    compare: numeric
+    truth: truth/s10.json
+    key: rrc_sr_JMK0020-1_d1203
+    tol: 0.005
+    match: any
+  how_they_know: 'removing the PMX parts must not change any KPI: JMK0020-1 on 3 Dec stays 99.411 %'
