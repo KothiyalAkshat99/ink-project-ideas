@@ -129,7 +129,8 @@ price; open bushels), `PricingRequest`, `Statement` + `LedgerLine`, `Deduction`,
   delivered. What is left is sold SPOT at the day's cash bid of that elevator. A basis contract without a futures price
   takes the bushels with no price or amount until priced. Statement net = Σ amounts − drying − discounts of the run.
 - Storage lots (disposition S) are charged `storage_cents_per_day` per bushel per day after `storage_free_until`;
-  delayed-price lots (D) `dp_flat_cents` once plus `dp_cents_per_day` from the delivery date. Pricing requests consume a
+  delayed-price lots (D) `dp_flat_cents` once plus `dp_cents_per_day` from the delivery date (days = pricing date −
+  free date, or − delivery date; 31 January after a 31 December free date is 31 days). Pricing requests consume a
   member's lots of that crop and kind oldest first, at the request day's bid of the lot's elevator.
 - Crop year: wheat from 1 June, fall crops from 1 September; a ticket uses its own crop year's schedule.
 - Payments: checkoff per crop (percent of each line's amount or cents per bushel, each to the cent); a lien on the
@@ -179,7 +180,7 @@ passes.
 
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
-| 1 | **Scale tickets, bushels and grades** (add) | read the four scale houses' exports, bushels per ticket, US grade, daily receipts | 453-ticket register; Wexford dialect; Pine Ridge trailer; receipts; duplicate 42632 reported; tare>gross 21969 refused; SG and US4 | coop/scale/2025-10-06/E1-E4.csv, coop/grades/usda_grade_limits.txt, coop/office-notes.txt | kotlin-stdlib, clikt, commons-csv, JUnit 5 |
+| 1 | **Scale tickets, bushels and grades** (add) | read the four scale houses' exports, bushels per ticket, US grade, daily receipts | 453-ticket register; Wexford dialect; Pine Ridge trailer; receipts; duplicate 42632 reported; tare>gross 21969 refused; SG and US4 | coop/scale/2025-10-06/E1.csv, E2.csv, E3.csv, E4.csv, coop/grades/usda_grade_limits.txt, coop/office-notes.txt | kotlin-stdlib, clikt, commons-csv, JUnit 5 |
 | 2 | **Shrink, drying and discounts** (add) | the board's schedule file and a per-ticket worksheet | week worksheet; at-base load no charges; one step each; SG 88 ¢; wheat dockage halves; below-floor 23 ¢; typo key named | coop/schedules/cy2025.txt, coop/scale/2025-07-wheat/E1.csv, E3.csv | — |
 | 3 | **Re-grades and corrected tickets** (fix) | the scale office's correction records and the auditor's letter | corrected worksheet; 21865 = 811.42; 21852 twice; re-tare/void/re-issue; listing; 20999 reported | coop/scale/2025-10-06/corrections_E2.csv, coop/audit/regrade_letter_2025-10-28.txt | — |
 | 4 | **Contracts, splits and settlement statements** (add) | settle the week against contracts and spot bids, crop-share splits, statements; best-price option planted | FIFO settlement; split 492.33/246.13; unpriced basis; 1008 net 22,466.31; best-price for 1008; unknown member refused | coop/farms.csv, coop/contracts.csv, coop/basis_pricing.csv, coop/bids/cash_bids_2025.csv | — |
