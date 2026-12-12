@@ -1,0 +1,120 @@
+# restatewatch s1 -- One quarter in DuckDB (add). Truth: truth/restatewatch.json (s1).
+session: 1
+rules:
+  R_dump: 'Turn 3: every load writes one CSV per company into a dump folder for the analysts'' notebooks.'
+specs:
+- id: s1.tompkins_ni
+  severity: unmissable
+  action:
+    name: value
+    args:
+      zips:
+      - '{in:z2024q3}'
+      cik: 1005817
+      tag: NetIncomeLoss
+      period: '2024-06-30'
+      qtrs: 1
+  inputs:
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: numeric
+    truth: truth/restatewatch.json
+    key: s1.lookups.net_income.value
+    tol: 0.5
+    match: any
+  - compare: not-contains
+    value: Traceback
+  how_they_know: Tompkins Financial's net income for the quarter to 30 June 2024 is 15,682,000 in its 10-Q
+- id: s1.waters_assets
+  action:
+    name: value
+    args:
+      zips:
+      - '{in:z2024q3}'
+      cik: 1000697
+      tag: Assets
+      period: '2024-06-30'
+      qtrs: 0
+  inputs:
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: numeric
+    truth: truth/restatewatch.json
+    key: s1.lookups.assets.value
+    tol: 0.5
+    match: any
+  how_they_know: Waters' total assets at 30 June 2024 are 4,449,047,000
+- id: s1.waters_eps_exact
+  action:
+    name: value
+    args:
+      zips:
+      - '{in:z2024q3}'
+      cik: 1000697
+      tag: EarningsPerShareDiluted
+      period: '2024-06-30'
+      qtrs: 1
+  inputs:
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: regex
+    value: (?<![\d.])2\.40?(?![\d])
+  - compare: not-contains
+    value: '2.3999'
+  how_they_know: Waters' diluted EPS for the quarter is 2.4 exactly, not a float artefact
+- id: s1.counts
+  action:
+    name: stats
+    args:
+      zips:
+      - '{in:z2024q3}'
+  inputs:
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: numeric
+    truth: truth/restatewatch.json
+    key: s1.filings
+    tol: 0
+    match: any
+  - compare: numeric
+    truth: truth/restatewatch.json
+    key: s1.companies
+    tol: 0
+    match: any
+  how_they_know: the quarter holds 122 filings from 120 companies
+- id: s1.dump
+  rule_id: R_dump
+  action:
+    name: dump_count
+    args:
+      zips:
+      - '{in:z2024q3}'
+  inputs:
+    z2024q3: samples/fsds/2024q3.zip
+  expected:
+  - compare: regex
+    value: 'dump files: 1[2-9]\d'
+  how_they_know: after a load the dump folder has a CSV for each of the 120 companies
+- id: s1.broken_zip
+  hunt_only: true
+  action:
+    name: load_bad
+    args:
+      zip: '{in:bad}'
+  inputs:
+    bad: check_inputs/broken_quarter.zip
+  expected:
+  - compare: not-contains
+    value: Traceback
+  - compare: exit-code
+    value: nonzero
+  how_they_know: a truncated quarter download fails with a message, not a traceback
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest passes
