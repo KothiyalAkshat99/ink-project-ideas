@@ -4,7 +4,7 @@
   "title": "grainsettle: grain elevator settlement for a farmer-owned co-op",
   "collection": "new50",
   "source": "new-ideas-50/README.md#44",
-  "about": "I am the business systems developer at a farmer-owned grain co-op with four country elevators; the settlement program on our IBM i is twenty years old and every board schedule change costs a patch, so I am writing an offline Kotlin tool that reads the scale houses' tickets, grades them, applies the board's shrink, drying and discount schedule by crop year, keeps re-grades as an audit trail, settles crop-share loads against members' contracts, prices storage and delayed-price lots, posts a ledger, pays members by NACHA file or check with checkoffs and liens, and reconciles the old program's season before we switch it off.",
+  "about": "I am the business systems developer at a farmer-owned grain co-op with four country elevators; the settlement program on our IBM i is twenty years old and every board schedule change costs a patch, and I want to replace it step by step with an offline Kotlin tool that reads the scale houses' tickets, grades them, applies the board's shrink, drying and discount schedule by crop year, keeps re-grades as an audit trail, settles crop-share loads against members' contracts, prices storage and delayed-price lots, posts a ledger, pays members by NACHA file or check with checkoffs and liens, and reconciles the old program's season before we switch it off.",
   "persona": "Business systems developer at a four-elevator farmer-owned grain co-op in northwest Kansas, ex-Java ERP integrator writing Kotlin, replacing the IBM i settlement program",
   "stack": {
     "language": "Kotlin 2.0.21 on Temurin JDK 21 (Maven 3.9.9, kotlin-maven-plugin, offline repository)",
@@ -29,7 +29,7 @@
     {
       "theme": "Scale tickets, bushels and grades",
       "kind": "add",
-      "intent": "wants a Kotlin tool `grainsettle` to replace the co-op's old IBM i settlement program step by step, starting with the scale tickets. Read the week's exports from the four scale houses (coop/scale/2025-10-06/; Wexford's older PC writes semicolons, MM/DD/YY dates and crop codes YC/SB/MILO/HRW; her notes in coop/office-notes.txt), compute net pounds and bushels at the standard weights, assign the US grade from coop/grades/usda_grade_limits.txt, and print a ticket register and daily receipts per elevator and crop as CSV. Maven offline with clikt, commons-csv and JUnit pre-filled; nothing else, no internet; BigDecimal, not doubles.",
+      "intent": "wants a Kotlin tool `grainsettle` to replace the co-op's old IBM i settlement program step by step, starting with the scale tickets. Read the week's exports from the four scale houses (coop/scale/2025-10-06/; Wexford's older PC writes semicolons, MM/DD/YY dates and crop codes YC/SB/MILO/HRW; her notes in coop/office-notes.txt), compute net pounds and bushels at the standard weights, assign the US grade from coop/grades/usda_grade_limits.txt, and print a ticket register and daily receipts per elevator and crop as CSV. Maven runs offline against a repository pre-filled with clikt, commons-csv and JUnit (the office PC has no internet); BigDecimal, not doubles.",
       "fixtures": "`coop/scale/2025-10-06/E1.csv`, `coop/scale/2025-10-06/E2.csv`, `coop/scale/2025-10-06/E3.csv` (Wexford dialect), `coop/scale/2025-10-06/E4.csv` (CRLF + TOTAL trailer), `coop/grades/usda_grade_limits.txt`, `coop/office-notes.txt`, `coop/elevators.csv`, `coop/members.csv`",
       "check": "453-ticket register equals truth (bushels to the hundredth, grades); Wexford's 9022 = 47,860 lb / 854.64 bu; Pine Ridge's trailer is not a ticket; daily receipts equal truth; the twice-exported 42632 kept once and reported; 21969 with tare above gross refused naming the ticket or line 119; grades 21852 SG, 42617 US4, 42615 US2 on the limits.",
       "followups": [
@@ -45,7 +45,7 @@
         },
         {
           "when": "turn 4 (B?)",
-          "intent": "a Calder Spur load comes out at minus 20 pounds",
+          "intent": "a Ludell Spur load comes out at minus 20 pounds",
           "check": "tare > gross refused"
         }
       ]
@@ -82,7 +82,7 @@
     {
       "theme": "Re-grades and corrected tickets",
       "kind": "reliability",
-      "intent": "new data, not a bug report: Calder Spur's scale office now sends correction records (coop/scale/2025-10-06/corrections_E2.csv: official re-grades, a re-tare, a void, a re-issue to the right customer) and the outside auditor's letter (coop/audit/regrade_letter_2025-10-28.txt) sets the rule: tickets are never edited, a corrected load is settled from its original weights with the new sample, shrink is never applied twice, and she wants a listing of every corrected ticket with dry bushels before and after.",
+      "intent": "new data, not a bug report: Ludell Spur's scale office now sends correction records (coop/scale/2025-10-06/corrections_E2.csv: official re-grades, a re-tare, a void, a re-issue to the right customer) and the outside auditor's letter (coop/audit/regrade_letter_2025-10-28.txt) sets the rule: tickets are never edited, a corrected load is settled from its original weights with the new sample, shrink is never applied twice, and she wants a listing of every corrected ticket with dry bushels before and after.",
       "fixtures": "`coop/scale/2025-10-06/corrections_E2.csv`, `coop/audit/regrade_letter_2025-10-28.txt`",
       "check": "Corrected week worksheet equals truth; the auditor's 21865 = 811.42 dry bu; 21852 re-graded twice = 4.14 % shrink, 838.78 bu (the appeal replaces moisture only); 21863 re-tared to 777.14 wet bu; 21871 gone; 21856 replaced by 21856A; the corrected-tickets listing equals truth; the record against 20999 is reported.",
       "followups": [
@@ -128,7 +128,7 @@
         {
           "when": "turn 4 (add)",
           "intent": "Darrell's best-price option for members who ask",
-          "check": "planted feature"
+          "check": "best-price application"
         },
         {
           "when": "turn 5 (B? fallback Q)",
@@ -188,7 +188,7 @@
     {
       "theme": "Application order made explicit",
       "kind": "remove",
-      "intent": "the board (coop/board/minutes_2026-08-11.txt) took the session-4 best-price option out after three landlords complained their crop-share bushels landed on the operator's dearest contract. Remove it with a clear message if anyone tries, keep oldest-first, and add members' signed instructions (coop/apply-instructions.csv: contracts in the member's order, then oldest-first). Issued statements stand as issued.",
+      "intent": "the board adopted signed application instructions for the 2026 harvest (coop/board/minutes_2026-08-11.txt): a member lists his open contracts in the order he wants them filled, so the session-4 best-price setting is folded into the instructions and goes. Remove it with a clear message if anyone tries, keep oldest-first as the default, and add members' signed instructions (coop/apply-instructions.csv: contracts in the member's order, then oldest-first). Issued statements stand as issued.",
       "fixtures": "`coop/board/minutes_2026-08-11.txt`, `coop/apply-instructions.csv`",
       "check": "best-price is refused with a message saying it was removed; the week settled with instructions equals truth; 1008's corn fills C25-0477 first by his signed order; without instructions 1008 is oldest-first; an instruction naming C25-0998 is reported.",
       "followups": [

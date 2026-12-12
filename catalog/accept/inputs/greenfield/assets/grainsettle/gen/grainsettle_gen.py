@@ -36,7 +36,7 @@ def fmt(x):
 
 STD_WT = {"CORN": 56, "SORGHUM": 56, "SOYBEANS": 60, "WHEAT": 60}
 COMMS = ["CORN", "SOYBEANS", "SORGHUM", "WHEAT"]
-ELEVATORS = [("E1", "Hadley", "main house, 2 truck scales"), ("E2", "Calder Spur", "shuttle loader, 2 scales"),
+ELEVATORS = [("E1", "Hadley", "main house, 2 truck scales"), ("E2", "Ludell Spur", "shuttle loader, 2 scales"),
              ("E3", "Wexford", "older scale PC, semicolon export"), ("E4", "Pine Ridge", "seasonal, 1 scale")]
 TKT_BASE = {"E1": 41000, "E2": 20100, "E3": 7300, "E4": 88000}
 
@@ -649,7 +649,7 @@ def main():
         s2["planted"][f"{t['elevator']}-{t['ticket']}"] = {k: fmt(w[k]) for k in ("wet_bu", "deduct_bu", "dry_bu", "disc_cents")}
     write(T("s2_planted.json"), json.dumps(s2, indent=1) + "\n")
 
-    # ---------------- s3: corrections from the Calder Spur scale office + the auditor's letter
+    # ---------------- s3: corrections from the Ludell Spur scale office + the auditor's letter
     e2w = wk("E2")
     crng = random.Random(4403)
     corr = []
@@ -710,7 +710,7 @@ To: the general manager and the board                                   2025-10-
 
 Re: re-graded loads, interim review of the fall 2025 settlements
 
-During our interim review we traced the re-grades the Calder Spur scale office keys after an official resample.
+During our interim review we traced the re-grades the Ludell Spur scale office keys after an official resample.
 The scale software sends them as correction records against the original ticket number; the original ticket is
 never edited. The board's rule, as we read it, is that a re-graded load is settled as if the new sample had been
 on the ticket: start again from the ticket's original gross and tare, take the new moisture, test weight and
@@ -938,12 +938,12 @@ payable              2110      Grain settlements payable
     write(T("s7_settle_instructions_member.csv"), settle_csv([r for r in rows_i if r["member"] == best_member]))
     minutes7 = f"""Board of directors, regular meeting 2026-08-11 (extract)
 
-7. Contract application. Following the complaints from three landlords over the spring (their crop-share bushels
-were put on the operator's highest-priced contract by the office's "best price" option), the board resolves that
-from the 2026 harvest delivered bushels are applied in contract-date order (oldest open contract first) unless the
-member has signed written application instructions, which list contracts in the order the member wants them
-filled. The "best price" option is to be taken out of the settlement program. Settlement statements already issued
-stand as issued. Motion carried 7-0.
+7. Contract application. The board adopts the marketing committee's proposal for the 2026 harvest: every member
+may sign written application instructions listing his open contracts in the order he wants them filled; a member
+who wants his highest-priced contract filled first lists it first. Without signed instructions, delivered bushels are
+applied in contract-date order (oldest open contract first). The office's separate "best price" setting is replaced
+by the instructions and is to be taken out of the settlement program, so that every application can be traced to a
+signed instruction or to the default order. Settlement statements already issued stand as issued. Motion carried 7-0.
 """
     write(S("board/minutes_2026-08-11.txt"), minutes7)
 
@@ -952,7 +952,7 @@ stand as issued. Motion carried 7-0.
 # kind = percent: percent of the gross value of each settlement line, to the cent half up
 # kind = per_bushel: cents per settled bushel, to the cent half up
 soybeans   percent      0.5    national soybean checkoff
-sorghum    percent      0.6    state grain sorghum checkoff
+sorghum    percent      0.6    national sorghum checkoff
 corn       per_bushel   1.0    state corn checkoff
 wheat      per_bushel   2.0    state wheat assessment
 """
@@ -1127,7 +1127,7 @@ One record per line, CRLF, 86 characters, no header. Numbers are unsigned, zero-
 
  pos  len  field
    1    2  record type: ST = ticket settlement, AJ = manual adjustment keyed by the office
-   3    2  elevator number (01 Hadley, 02 Calder Spur, 03 Wexford, 04 Pine Ridge); 00 on AJ
+   3    2  elevator number (01 Hadley, 02 Ludell Spur, 03 Wexford, 04 Pine Ridge); 00 on AJ
    5    8  scale ticket number; 0 on AJ
   13    8  date YYYYMMDD (ticket date; keying date on AJ)
   21    6  member number
@@ -1162,7 +1162,7 @@ One record per line, CRLF, 86 characters, no header. Numbers are unsigned, zero-
     write(T("s10_expect.json"), json.dumps(s10, indent=1) + "\n")
     write(S("office-notes.txt"), """Notes for the new settlement program (Lena)
 
-- Four elevators: E1 Hadley, E2 Calder Spur, E3 Wexford, E4 Pine Ridge. Each scale house PC exports the day's tickets.
+- Four elevators: E1 Hadley, E2 Ludell Spur, E3 Wexford, E4 Pine Ridge. Each scale house PC exports the day's tickets.
   Wexford's PC is the old one: semicolons, MM/DD/YY dates, crop codes YC / SB / MILO / HRW.
 - Ticket numbers are per elevator. Weights in pounds. Standard bushel weights: corn and sorghum 56 lb, soybeans and
   wheat 60 lb. Bushels to the hundredth.

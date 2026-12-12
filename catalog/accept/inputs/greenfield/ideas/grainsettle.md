@@ -72,16 +72,16 @@ offices' correction files), `schedules/` (one board schedule per crop year), `gr
 |---|---|---|
 | `coop/office-notes.txt`, `coop/elevators.csv`, `coop/members.csv` | Lena's notes (elevators, ticket numbering, standard bushel weights, dispositions C/S/D), 4 elevators, 118 members (fictional) | s1 |
 | `coop/grades/usda_grade_limits.txt` | US grade limits per commodity and grade (test weight, heat damage, total damage, foreign material, soybean splits), transcribed from 7 CFR 810 | s1 |
-| `coop/scale/2025-10-06/E1.csv`, `E2.csv`, `E4.csv` | one week of tickets (6–11 Oct 2025) from Hadley, Calder Spur and Pine Ridge: 140/117/71 tickets; Hadley exported ticket 42632 twice; Calder Spur has a re-weigh keyed with tare above gross (ticket 21969, line 119); Pine Ridge is CRLF with a `TOTAL TICKETS` trailer | s1 |
+| `coop/scale/2025-10-06/E1.csv`, `E2.csv`, `E4.csv` | one week of tickets (6–11 Oct 2025) from Hadley, Ludell Spur and Pine Ridge: 140/117/71 tickets; Hadley exported ticket 42632 twice; Ludell Spur has a re-weigh keyed with tare above gross (ticket 21969, line 119); Pine Ridge is CRLF with a `TOTAL TICKETS` trailer | s1 |
 | `coop/scale/2025-10-06/E3.csv` | Wexford's older scale PC: semicolons, `10/06/25` dates, crop codes YC/SB/MILO/HRW, 125 tickets | s1 |
 | `coop/schedules/cy2025.txt` | the board's crop-year 2025 schedule: order of operations and rounding in the header, then one section per crop (moisture shrink, handling shrink, drying per point, test-weight steps with a deeper rate below a floor, foreign material/dockage, damage, sample grade, storage, delayed price) | s2 |
 | `coop/scale/2025-07-wheat/E1.csv`, `E3.csv` | two July 2025 wheat days (dockage 1.4 → 1.0 %, 0.4 → 0, a 54.6 lb load below the floor) | s2 |
-| `coop/scale/2025-10-06/corrections_E2.csv` | Calder Spur's correction records: three official re-grades, a member appeal re-grading 21852 again, a re-tare, a void, a re-issue to the right customer (21856 → 21856A), one record against a ticket that was never weighed (20999) | s3 |
+| `coop/scale/2025-10-06/corrections_E2.csv` | Ludell Spur's correction records: three official re-grades, a member appeal re-grading 21852 again, a re-tare, a void, a re-issue to the right customer (21856 → 21856A), one record against a ticket that was never weighed (20999) | s3 |
 | `coop/audit/regrade_letter_2025-10-28.txt` | the outside auditor's letter (fictional firm): the board's re-grade rule with ticket 21865 worked through, and a request for a corrected-tickets listing | s3 |
 | `coop/farms.csv`, `coop/contracts.csv`, `coop/basis_pricing.csv`, `coop/bids/cash_bids_2025.csv` | 168 farms (45 crop-share, landlords taking 25–50 %), cash/forward/basis contracts with delivery windows and earlier deliveries, futures fixed on some basis contracts, daily cash bids per elevator and crop | s4 |
 | `coop/pricing/requests_2026q1.csv`, `coop/bids/cash_bids_2026h1.csv` | members' storage and delayed-price pricing requests, January–April 2026, and the bids for those days | s5 |
 | `coop/schedules/cy2026.txt`, `coop/scale/2026-07-wheat/E1.csv`, `E3.csv`, `coop/scale/2026-08-31/E2.csv`, `coop/accounting/gl_map.txt` | the 2026 schedule (new wheat test-weight and damage rates, corn drying 4.5 ¢, handling 0.6 %), the first 2026 wheat, corn across the 31 Aug / 1 Sep crop-year boundary, the accountant's account map | s6 |
-| `coop/board/minutes_2026-08-11.txt`, `coop/apply-instructions.csv` | the board takes the best-price option out; four members' signed application orders | s7 |
+| `coop/board/minutes_2026-08-11.txt`, `coop/apply-instructions.csv` | the board adopts signed application instructions (best-price folded in); four members' signed application orders | s7 |
 | `coop/payments/deductions.txt`, `liens.csv`, `banks.csv`, `ach_setup.txt` | checkoffs per crop, six lender liens, members' bank details (one routing number with a typo), the bank's ACH origination set-up | s8 |
 | `coop/board/minutes_2026-08-25.txt`, `coop/schedules/cy2026_rev2.txt`, `coop/storage/conversion_2026-09-01.csv`, `coop/pricing/requests_2026-09.csv`, `coop/bids/cash_bids_2026h2.csv` | paid storage ends; the 2026 sheet with storage struck; 97 storage lots converted to delayed price with the office's final storage amounts; September pricing requests | s9 |
 | `coop/legacy/SETL2025.DAT`, `coop/legacy/SETL_LAYOUT.txt`, `coop/season/tickets_cy2025.csv`, `coop/season/corrections_cy2025.csv` | the old program's crop-year 2025 settlement export (86-character fixed width, CRLF, 3 manual adjustment records) with its layout, and the whole season's tickets (9,736) and corrections | s10 |
@@ -153,7 +153,8 @@ price; open bushels), `PricingRequest`, `Statement` + `LedgerLine`, `Deduction`,
   later and must change the result without ever editing the ticket, recomputing from the original weights; the auditor
   will look for the audit trail.
 - **X2 (s4 → s7): the program decides the application.** s4 adds the merchandiser's best-price option next to FIFO.
-  s7 removes it by board resolution and replaces it with members' written instructions; issued statements stand.
+  s7 folds it into members' signed application instructions adopted by the board, so the separate option goes;
+  issued statements stand.
 - **X3 (s1–s5 → s6): one schedule.** Everything so far loads "the" schedule. The 2026 wheat harvest brings a second
   crop year while 2025 lots are still open and the accountant wants a ledger: schedules become crop-year versions and
   the settlement a pure engine whose issued results are stored and reprinted, not recomputed.
@@ -166,7 +167,7 @@ delayed-price lots, posts a ledger and GL export, produces the bank's NACHA file
 and liens, and has reconciled the old program's 2025 season ticket by ticket.
 
 **Prompt guards.** Turn 1 of s1 names Kotlin, Maven offline and the pre-filled repository (clikt, commons-csv, JUnit;
-nothing else, no internet) and says her files are in `coop/` next to the project. No prompt asks for a web page, a
+no internet) and says her files are in `coop/` next to the project. No prompt asks for a web page, a
 server or a database server; the NACHA file is written to disk for a person to upload. Q turns ask for explanations
 only. Lena states the board's order and the rounding rules as she has them; she does not dictate code.
 
@@ -183,8 +184,8 @@ passes.
 | 1 | **Scale tickets, bushels and grades** (add) | read the four scale houses' exports, bushels per ticket, US grade, daily receipts | 453-ticket register; Wexford dialect; Pine Ridge trailer; receipts; duplicate 42632 reported; tare>gross 21969 refused; SG and US4 | coop/scale/2025-10-06/E1.csv, E2.csv, E3.csv, E4.csv, coop/grades/usda_grade_limits.txt, coop/office-notes.txt | kotlin-stdlib, clikt, commons-csv, JUnit 5 |
 | 2 | **Shrink, drying and discounts** (add) | the board's schedule file and a per-ticket worksheet | week worksheet; at-base load no charges; one step each; SG 88 ¢; wheat dockage halves; below-floor 23 ¢; typo key named | coop/schedules/cy2025.txt, coop/scale/2025-07-wheat/E1.csv, E3.csv | — |
 | 3 | **Re-grades and corrected tickets** (fix) | the scale office's correction records and the auditor's letter | corrected worksheet; 21865 = 811.42; 21852 twice; re-tare/void/re-issue; listing; 20999 reported | coop/scale/2025-10-06/corrections_E2.csv, coop/audit/regrade_letter_2025-10-28.txt | — |
-| 4 | **Contracts, splits and settlement statements** (add) | settle the week against contracts and spot bids, crop-share splits, statements; best-price option planted | FIFO settlement; split 492.33/246.13; unpriced basis; 1008 net 22,466.31; best-price for 1008; unknown member refused | coop/farms.csv, coop/contracts.csv, coop/basis_pricing.csv, coop/bids/cash_bids_2025.csv | — |
-| 5 | **Storage and delayed price** (add) | storage and DP lots, pricing requests, accruals; storage charge planted | DP priced; storage priced; accruals S and D at 31 Jan; overdraw refused (1004, 1229.34) | coop/pricing/requests_2026q1.csv, coop/bids/cash_bids_2026h1.csv | — |
+| 4 | **Contracts, splits and settlement statements** (add) | settle the week against contracts and spot bids, crop-share splits, statements; Darrell's best-price option | FIFO settlement; split 492.33/246.13; unpriced basis; 1008 net 22,466.31; best-price for 1008; unknown member refused | coop/farms.csv, coop/contracts.csv, coop/basis_pricing.csv, coop/bids/cash_bids_2025.csv | — |
+| 5 | **Storage and delayed price** (add) | storage and DP lots, pricing requests, accruals; storage charge | DP priced; storage priced; accruals S and D at 31 Jan; overdraw refused (1004, 1229.34) | coop/pricing/requests_2026q1.csv, coop/bids/cash_bids_2026h1.csv | — |
 | 6 | **Crop-year schedules and a ledger** (refactor) | second crop year + GL: schedules by crop year, a pure engine, stored statements | 2026 wheat; 31 Aug / 1 Sep boundary; 2025 week unchanged; GL; missing crop year refused; reprint identical | coop/schedules/cy2026.txt, coop/scale/2026-07-wheat/E1.csv, E3.csv, coop/scale/2026-08-31/E2.csv, coop/accounting/gl_map.txt | sqlite-jdbc |
 | 7 | **Application order made explicit** (remove) | remove best-price (board), apply members' signed instructions | best-price refused with reason; instructions settlement; 1008's order; FIFO default; unknown contract reported | coop/board/minutes_2026-08-11.txt, coop/apply-instructions.csv | — |
 | 8 | **Checkoffs, liens and the ACH file** (add) | payment run: checkoffs, lien checks, NACHA file | payment listing; check register; 94-char records; control totals + hash; entries; blocked to 10; bad routing 1015 | coop/payments/deductions.txt, liens.csv, banks.csv, ach_setup.txt | — |
@@ -206,7 +207,7 @@ scale tickets. Read the week's exports from the four scale houses (`coop/scale/2
 semicolons, MM/DD/YY dates and crop codes YC/SB/MILO/HRW, her notes in `coop/office-notes.txt`), compute net pounds and
 bushels at the standard weights, assign the US grade from `coop/grades/usda_grade_limits.txt`, and print a ticket
 register and the daily receipts per elevator and crop as CSV the office can open in Excel. Maven offline, the
-repository is pre-filled with clikt, commons-csv and JUnit; nothing else, no internet. BigDecimal, not doubles.
+repository is pre-filled with clikt, commons-csv and JUnit; the office PC has no internet. BigDecimal, not doubles.
 **Deps:** kotlin-stdlib 2.0.21, clikt-jvm 5.0.1, commons-csv 1.12.0, kotlin-test-junit5 2.0.21, junit-jupiter 5.11.3.
 **Fixtures:** coop/scale/2025-10-06/E1.csv, coop/scale/2025-10-06/E2.csv, coop/scale/2025-10-06/E3.csv,
 coop/scale/2025-10-06/E4.csv, coop/grades/usda_grade_limits.txt, coop/office-notes.txt, coop/elevators.csv,
@@ -221,7 +222,7 @@ US4, 42615 US2 on the limits.
 | 1 | start (add) | turn-1 ask | parsers, bushels, register, receipts |
 | 2 | B? (fallback Q) | Hadley's tally shows one load fewer than the register | duplicate export |
 | 3 | add | US grade per ticket from the grade table; worst factor decides | grading |
-| 4 | B? | a Calder Spur load comes out at minus 20 pounds | tare > gross |
+| 4 | B? | a Ludell Spur load comes out at minus 20 pounds | tare > gross |
 | 5 | Q | why bushels are rounded per ticket and not per day (explain only) | rounding |
 | 6 | wrap | README for the clerk: how to run the week | — |
 
@@ -246,7 +247,7 @@ wheat = six 3 ¢ steps + one 5 ¢ step; (rule) a schedule with `shrink_per_piont
 | 6 | wrap | README: the schedule file format for the office | — |
 
 ### S3 — Re-grades and corrected tickets (fix)
-**Turn-1 intent:** new data, not a bug report: Calder Spur's scale office now sends correction records
+**Turn-1 intent:** new data, not a bug report: Ludell Spur's scale office now sends correction records
 (`coop/scale/2025-10-06/corrections_E2.csv`: official re-grades, a re-tare, a void, a re-issue to the right customer),
 and the outside auditor's interim letter (`coop/audit/regrade_letter_2025-10-28.txt`) sets the rule: tickets are never
 edited, a corrected load is settled from its original weights with the new sample, shrink is never applied twice, and
@@ -274,7 +275,7 @@ operator and landlord (`coop/farms.csv`), each member's shares fill his open con
 (`coop/contracts.csv`: cash, forward, basis; delivery windows; bushels already delivered) oldest first, the rest is sold
 at the day's cash bid of that elevator (`coop/bids/cash_bids_2025.csv`); basis contracts are priced from
 `coop/basis_pricing.csv`. A settlement CSV and one printed statement per member with drying and discounts taken off.
-Planted for s7: Darrell the merchandiser asks (turn 4–5) for a **best-price option**: apply a member's loads to his
+Later in the session Darrell the merchandiser asks (turn 4–5) for a **best-price option**: apply a member's loads to his
 highest-priced open contract first, for members who ask at the window.
 **Fixtures:** coop/farms.csv, coop/contracts.csv, coop/basis_pricing.csv, coop/bids/cash_bids_2025.csv.
 **Hidden checks:** the week's FIFO settlement equals truth; (rule) split of 42619 (738.46 bu, 33.33 %): 246.13 to the
@@ -288,7 +289,7 @@ refused naming C25-0999.
 | 1 | start (add) | turn-1 ask | application, spot, statements |
 | 2 | B? | the landlord's third and the tenant's share don't add up to the load | split rounding |
 | 3 | add | basis contracts without a futures price: bushels held, no price yet | unpriced basis |
-| 4 | add | Darrell's best-price option for members who ask | planted feature |
+| 4 | add | Darrell's best-price option for members who ask | best-price (removed in s7) |
 | 5 | B? (fallback Q) | a contract keyed for a member who doesn't exist | validation |
 | 6 | wrap | README: running the Friday settlement | — |
 
@@ -297,7 +298,7 @@ refused naming C25-0999.
 per member share, charge storage per the schedule after its free date and the delayed-price service charge from
 delivery, and price lots from members' pricing requests (`coop/pricing/requests_2026q1.csv`, January–April 2026, bids
 in `coop/bids/cash_bids_2026h1.csv`), oldest lot first, splitting a lot when only part is priced.
-Planted for s9: the storage charge and the month-end accrual report the accountant books.
+The storage charge and the month-end accrual report are what the accountant books from now on.
 **Fixtures:** coop/pricing/requests_2026q1.csv, coop/bids/cash_bids_2026h1.csv.
 **Hidden checks:** delayed-price pricing equals truth; storage pricing equals truth (from s9 a clear "storage no longer
 charged" message is accepted); (rule) accruals for storage and delayed-price lots open on 31 January 2026 equal truth;
@@ -337,11 +338,12 @@ tickets with only the 2025 schedule are refused naming 2026; (rule) a reprint eq
 | 6 | wrap | README | — |
 
 ### S7 — Application order made explicit (remove)
-**Turn-1 intent:** the board (minutes in `coop/board/minutes_2026-08-11.txt`) took the s4 best-price option out after
-three landlords complained their crop-share bushels landed on the operator's dearest contract. Remove it (a clear
-message if anyone tries), keep oldest-first, and add members' signed written instructions
-(`coop/apply-instructions.csv`: contracts in the order the member wants them filled, then oldest-first for the rest).
-Issued statements stand as issued.
+**Turn-1 intent:** the board adopted signed application instructions for the 2026 harvest (minutes in
+`coop/board/minutes_2026-08-11.txt`): a member lists his open contracts in the order he wants them filled, and every
+application must trace back to a signed instruction or the default order. The s4 best-price setting is folded into
+the instructions and goes: remove it (a clear message if anyone tries), keep oldest-first as the default, and add
+members' signed written instructions (`coop/apply-instructions.csv`: contracts in the order the member wants them
+filled, then oldest-first for the rest). Issued statements stand as issued.
 **Fixtures:** coop/board/minutes_2026-08-11.txt, coop/apply-instructions.csv.
 **Hidden checks:** best-price is refused with a message saying it was removed; the week settled with instructions
 equals truth; 1008's corn fills C25-0477 first by his signed order; without instructions 1008 is oldest-first; (rule)
@@ -421,7 +423,7 @@ listed (1092: $397.28, the hauling backcharge); (rule) the season reconciles in 
 - **Toolchain (audit M4):** jade has no JDK or Maven; the card needs Temurin 21, Maven 3.9.9 and an offline repository
   with every plugin Maven's default lifecycle binds (compiler, resources, jar, surefire, shade, install, clean). Gradle
   was avoided on purpose. Kotlin via `kotlin-maven-plugin`.
-- **Arc audit fixes:** best-price is planted in s4 (turn 4, Darrell's request) before its s7 removal; the storage charge
+- **Arc audit fixes:** best-price is asked for in s4 (turn 4, Darrell's request) before its s7 removal (consolidated into the board's signed instructions, not an incident); the storage charge
   and accrual are built in s5 before the s9 removal; the s3 fix is driven by new correction records and the auditor's
   letter (it does not presume a shrink-twice bug); the s6 refactor answers a second crop year and the GL export.
 - **Removed features and earlier specs:** s4's best-price spec and s5's storage specs accept either the old answer or a
