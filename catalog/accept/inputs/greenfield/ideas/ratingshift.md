@@ -10,7 +10,7 @@ transducers, collected with LoggerNet; discharge measurements with a SonTek Flow
 M9 (high water). Flow records are still computed by `rtgcomp`, a Fortran 77 program her predecessor wrote in 1998,
 plus a pile of awk; ratings live in files in the USGS RDB layout that program writes. She wrote the C side of the
 firm's logger tooling for years and is fluent in C, Make and CMake, careful about numbers and used to reading the
-USGS techniques manuals (Rantz; Kennedy's TWRI 3-A10 on shifts). Senior, terse, wants to see the numbers.
+USGS techniques manuals (Rantz; Kennedy's TWRI 3-A10 on ratings and 3-A13 on shifts). Senior, terse, wants to see the numbers.
 
 **Why she starts now:** the town's new augmentation decree makes the water commissioner accept only approved records
 whose every shift and correction is documented, and `rtgcomp` cannot say which shift was in effect when, or what an
@@ -233,7 +233,7 @@ Patapsco 01-08 −0.07, 07-16 −0.02, 09-02 −0.09).
 | 2 | B? | 2023-02-01 at Terre Haute has two discharges in one visit; only one shows | pairing by time |
 | 3 | add | apply the shift file with hold vs prorate | proration |
 | 4 | Q | what a variable shift means (explain only) | — |
-| 5 | add | auto-shift into the file, marked auto | planted feature (removed in s8) |
+| 5 | add | auto-shift into the file, marked auto | auto-shift lines written (removed in s8) |
 | 6 | wrap | README | — |
 
 ### S4 — The reviewer's note (fix)
@@ -326,10 +326,12 @@ single high-water measurement. Remove the automatic shift option; shifts marked 
 workspace become drafts that do not count until a hydrographer signs them (initials and reason); keep showing the
 shift a measurement suggests.
 **Fixtures:** shifts/reference_shifts_2026-11.txt, review/commissioner_review_2026-11-30.txt.
-**Hidden checks:** Patapsco published series with the 2026-11 file = truth (the auto lines ignored); `--auto-shift`
-gives a clear "removed" message and nonzero exit; (rule) after signing the 2 Sep draft the series = signed truth;
-(rule) the measurement table still has the measured (suggested) shift column; Wabash identical to published again.
-Planted: s3 asked for `--auto-shift`; the decree is the reason.
+**Hidden checks:** Wabash published series with the 2026-11 file = the s4 truth (the auto lines ignored, so the
++0.53 ft draft from 28 May does not count); Wabash identical to published from 6 Oct again; an old `--auto-shift` call
+gets a clear "removed" message (checked on the s3 spec; the s8 checks never call the removed option); (rule) after
+signing the 28 May draft on a scratch copy the series = signed truth; (rule) the measurement table still has the
+measured (suggested) shift column. s3 asked for `--auto-shift`; the commissioner's finding under the decree is the
+reason.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|

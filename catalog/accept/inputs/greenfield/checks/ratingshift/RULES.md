@@ -10,7 +10,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_missing_published | s2 | Turn 3-4: times without a published discharge are skipped in the comparison, never counted as zero. | s2.missing_published_skipped |
 | R_pair_by_time | s3 | Turn 2-3: each Discharge pairs with the MeanGageHeight of the same visit AND time; a visit with two discharges gives two rows. | s3.two_discharges_one_visit |
 | R_no_rating | s3 | Turn 2-4: a measurement made before the rating's begin time is listed with status "no rating", not compared. | s3.wabash_table, s3.patapsco_table, s3.orin_table |
-| R_auto_shift | s3 | Turn 4-6: --auto-shift adds one shift per 2026 measurement outside its band where no shift of hers lies within an hour, written into the shift file marked auto. | s3.auto_shift_creates_four |
+| R_auto_shift | s3 | Turn 4-6: --auto-shift adds one shift per 2026 measurement outside its band where no shift of hers lies within an hour, written into the shift file marked auto. | s3.auto_shift_patapsco |
 | R_compare_published | s4 | Turn 1-2: the comparison uses the published (rounded) values when asked to publish. | s4.wabash_identical_from_6_oct |
 | R_round_edges | s4 | Turn 2-3: rounding is half away from zero: 999.5 -> 1000, 0.005 -> 0.01; never more than two decimals. | s4.rounding_points, s4.rounding_small_values |
 | R_lock | s5 | Turn 3-4: approving a period (from, to, by) locks it: a change that would alter it is refused with a message; changes outside it are saved. | s5.locked_edit_refused, s5.edit_outside_saved |
