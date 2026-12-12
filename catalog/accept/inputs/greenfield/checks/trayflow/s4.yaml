@@ -1,0 +1,90 @@
+# trayflow s4 -- Warm trays from Calder (fix). Hand-written 2026-12-12 (new50). Truth: truth/s4_plan.csv, s4_coverage.csv, s4_steri_loads.csv, s4_summary.json.
+session: 4
+rules:
+  R_p7_only: 'Turn 2-3: trays of 10 kg and over go only on a steriliser with the extended-dry program (ST3), and such a load runs the extended cycle.'
+specs:
+- id: s4.coverage
+  severity: unmissable
+  action:
+    name: coverage
+    args: &id001
+      date: '2026-03-11'
+      lists:
+      - '{in:ngl}'
+      - '{in:cvl}'
+      trays:
+      - '{in:trays}'
+      procedures:
+      - '{in:procs}'
+      sites: '{in:sites}'
+      machines: '{in:machines}'
+      stages: '{in:stages}'
+      returns: '{in:returns}'
+      shelf: '{in:shelf}'
+      roster: '{in:roster}'
+      from: 2026-03-10 12:00
+      weights:
+      - '{in:weights}'
+  inputs: &id002
+    ngl: samples/sterile/lists/2026-03-11_northgate.csv
+    cvl: samples/sterile/lists/2026-03-11_calder.csv
+    trays: samples/sterile/catalogue/trays.csv
+    procs: samples/sterile/catalogue/procedure_trays.csv
+    sites: samples/sterile/sites.csv
+    machines: samples/sterile/unit/machines.csv
+    stages: samples/sterile/unit/stages.csv
+    returns: samples/sterile/returns/2026-03-10_expected_returns.csv
+    shelf: samples/sterile/store/2026-03-10_1200_shelf.csv
+    roster: samples/sterile/unit/roster_2026-03-10.csv
+    weights: samples/sterile/catalogue/tray_weights_2026-03.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s4_coverage.csv
+  how_they_know: after the cooling change Calder still gets warm hip sets, or the plan does not show the case that now misses
+- id: s4.first_hip_missed
+  action:
+    name: coverage
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^CV-77322,ORTH-HIP-PRIM,missed\s*$
+  how_they_know: with 60 minutes on the racks and ST3 only, the second hip's set cannot make the 06:00 van; the plan still says ok
+- id: s4.heavy_loads_on_st3
+  rule_id: R_p7_only
+  action:
+    name: steri_loads
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/s4_steri_loads.csv
+  how_they_know: a reamer tray is planned into an ST1 load, which has no extended-dry program
+- id: s4.hip_p7_and_cooling
+  rule_id: R_p7_only
+  action:
+    name: steri_loads
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^ST3,2026-03-11 01:23,ORTH-HIP-PRIM/05\s*$
+  how_they_know: the first hip set should be in the 01:23 ST3 load
+- id: s4.hip_ready_after_60
+  action:
+    name: plan
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^ORTH-HIP-PRIM/05,ORTH-HIP-PRIM,2026-03-11 03:48\s*$
+  how_they_know: 85 minutes of P7 plus an hour on the racks puts that hip set at 03:48; the plan says earlier
+- id: s4.plan_ready_times
+  action:
+    name: plan
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/s4_plan.csv
+  how_they_know: the racks empty at other times than the plan says

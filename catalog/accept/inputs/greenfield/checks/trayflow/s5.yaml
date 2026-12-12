@@ -1,0 +1,116 @@
+# trayflow s5 -- Replanning from the 23:00 status (add). Hand-written 2026-12-12 (new50). Truth: truth/s5_plan.csv, s5_coverage.csv, s5_summary.json.
+session: 5
+rules:
+  R_show: 'Turn 2: `show SET` answers from the saved plan (ready time of the set).'
+  R_unknown_barcode: 'Turn 4-5 (hunt): a status row with a barcode the unit does not own is reported with that barcode.'
+specs:
+- id: s5.coverage_from_status
+  severity: unmissable
+  action:
+    name: coverage
+    args: &id001
+      date: '2026-03-11'
+      lists: &id003
+      - '{in:ngl}'
+      - '{in:cvl}'
+      trays: &id004
+      - '{in:trays}'
+      procedures: &id005
+      - '{in:procs}'
+      sites: '{in:sites}'
+      machines: '{in:machines}'
+      stages: '{in:stages}'
+      status: '{in:status}'
+      roster: '{in:roster}'
+      weights: &id006
+      - '{in:weights}'
+      from: 2026-03-10 23:00
+  inputs: &id002
+    ngl: samples/sterile/lists/2026-03-11_northgate.csv
+    cvl: samples/sterile/lists/2026-03-11_calder.csv
+    trays: samples/sterile/catalogue/trays.csv
+    procs: samples/sterile/catalogue/procedure_trays.csv
+    sites: samples/sterile/sites.csv
+    machines: samples/sterile/unit/machines.csv
+    stages: samples/sterile/unit/stages.csv
+    status: samples/sterile/status/2026-03-10_2300_status.csv
+    roster: samples/sterile/unit/roster_2026-03-10.csv
+    weights: samples/sterile/catalogue/tray_weights_2026-03.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s5_coverage.csv
+  how_they_know: the 23:00 replan ignores what is already in the machines and promises sets that are quarantined
+- id: s5.quarantine_shortfall
+  action:
+    name: coverage
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^CV-77388,ORTH-BASIC,shortfall\s*$
+  how_they_know: the basic set put in quarantine at 22:50 leaves the last basic use without a set; the plan still covers it
+- id: s5.plan_from_status
+  action:
+    name: plan
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/s5_plan.csv
+  how_they_know: a washer load that started at 22:40 is planned to start again; ready times are off
+- id: s5.show_late_return
+  rule_id: R_show
+  action:
+    name: replan_then_show
+    args:
+      date: '2026-03-11'
+      lists: *id003
+      trays: *id004
+      procedures: *id005
+      sites: '{in:sites}'
+      machines: '{in:machines}'
+      stages: '{in:stages}'
+      status: '{in:status}'
+      roster: '{in:roster}'
+      weights: *id006
+      from: 2026-03-10 23:00
+      set: ORTH-ARTHRO/02
+  inputs: *id002
+  expected:
+    compare: regex
+    value: 2026-03-11 12:55
+    of: all
+  how_they_know: the arthroscopy set still at Calder until 23:40 cannot be ready before 12:55; `show` says otherwise or nothing
+- id: s5.unknown_barcode
+  rule_id: R_unknown_barcode
+  action:
+    name: plan_report
+    args:
+      date: '2026-03-11'
+      lists: *id003
+      trays: *id004
+      procedures: *id005
+      sites: '{in:sites}'
+      machines: '{in:machines}'
+      stages: '{in:stages}'
+      status: '{in:bad}'
+      roster: '{in:roster}'
+      weights: *id006
+      from: 2026-03-10 23:00
+  inputs:
+    ngl: samples/sterile/lists/2026-03-11_northgate.csv
+    cvl: samples/sterile/lists/2026-03-11_calder.csv
+    trays: samples/sterile/catalogue/trays.csv
+    procs: samples/sterile/catalogue/procedure_trays.csv
+    sites: samples/sterile/sites.csv
+    machines: samples/sterile/unit/machines.csv
+    stages: samples/sterile/unit/stages.csv
+    status: samples/sterile/status/2026-03-10_2300_status.csv
+    roster: samples/sterile/unit/roster_2026-03-10.csv
+    weights: samples/sterile/catalogue/tray_weights_2026-03.csv
+    bad: check_inputs/status_unknown_set.csv
+  expected:
+    compare: regex
+    value: ORTH-HIP-PRIM/09
+    of: all
+  how_they_know: a sixth hip set we do not own appears in the export and is planned silently

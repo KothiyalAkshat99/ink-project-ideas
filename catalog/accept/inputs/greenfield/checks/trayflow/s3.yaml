@@ -1,0 +1,116 @@
+# trayflow s3 -- Planning the night: loads and packers (add). Hand-written 2026-12-12 (new50). Truth: truth/s3_plan.csv, s3_coverage.csv, s3_packing.csv, s3_summary.json.
+session: 3
+rules:
+  R_ties: 'Turn 2-3: queue ties go to the set waiting longest, then barcode order; among free packers the lowest staff code.'
+  R_worklists: 'Turn 4: a work list per packer per shift (sets in start order) for the shift leads.'
+  R_report_cases: 'Turn 4-6: the plan report names every missed, late and short case with its tray.'
+specs:
+- id: s3.coverage
+  severity: unmissable
+  action:
+    name: coverage
+    args: &id001
+      date: '2026-03-11'
+      lists:
+      - '{in:ngl}'
+      - '{in:cvl}'
+      trays:
+      - '{in:trays}'
+      procedures:
+      - '{in:procs}'
+      sites: '{in:sites}'
+      machines: '{in:machines}'
+      stages: '{in:stages}'
+      returns: '{in:returns}'
+      shelf: '{in:shelf}'
+      roster: '{in:roster}'
+      from: 2026-03-10 12:00
+  inputs: &id002
+    ngl: samples/sterile/lists/2026-03-11_northgate.csv
+    cvl: samples/sterile/lists/2026-03-11_calder.csv
+    trays: samples/sterile/catalogue/trays.csv
+    procs: samples/sterile/catalogue/procedure_trays.csv
+    sites: samples/sterile/sites.csv
+    machines: samples/sterile/unit/machines.csv
+    stages: samples/sterile/unit/stages.csv
+    returns: samples/sterile/returns/2026-03-10_expected_returns.csv
+    shelf: samples/sterile/store/2026-03-10_1200_shelf.csv
+    roster: samples/sterile/unit/roster_2026-03-10.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s3_coverage.csv
+  notes: 'status per case tray: ok / late / missed / shortfall, by the stated rules'
+  how_they_know: Calder's 07:30 phone call names cases the plan said were covered
+- id: s3.power_shortfall
+  action:
+    name: coverage
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: (?m)^CV-77336,ORTH-POWER,shortfall\s*$
+  - compare: regex
+    value: (?m)^CV-77388,ORTH-POWER,shortfall\s*$
+  how_they_know: nine power trays cannot cover twelve uses; the plan pretends they can
+- id: s3.power_missed
+  action:
+    name: coverage
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^CV-77379,ORTH-POWER,missed\s*$
+  how_they_know: the power tray for Theatre C's ACL only comes on the 11:45 van after the case started; the plan calls it fine
+- id: s3.power_late
+  action:
+    name: coverage
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^CV-77327,ORTH-POWER,late\s*$
+  how_they_know: 'the third hip''s power tray arrives at 12:05 for a 12:50 start: inside set-up time; the plan says ok or missed'
+- id: s3.plan_ready_times
+  rule_id: R_ties
+  action:
+    name: plan
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/s3_plan.csv
+  how_they_know: the night lead follows the plan and the sets come off the racks at other times than it says
+- id: s3.packer_worklists
+  rule_id: R_worklists
+  action:
+    name: packer_worklists
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/s3_packing.csv
+  how_they_know: the work lists give a packer two trays at once or an ortho tray to a general-only packer
+- id: s3.hips_packed_at_night
+  rule_id: R_worklists
+  action:
+    name: packer_worklists
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^ORTH-HIP-PRIM/05,T12,2026-03-10 23:30\s*$
+  how_they_know: the night's ortho packer (T12) should start on the first hip set at 23:30; the list gives it to someone untrained
+- id: s3.report_names_cases
+  rule_id: R_report_cases
+  action:
+    name: plan_report
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: CV-77379
+    of: all
+  - compare: regex
+    value: CV-77336
+    of: all
+  how_they_know: the report says 'all covered' while Calder's ACL and knee cases are short
