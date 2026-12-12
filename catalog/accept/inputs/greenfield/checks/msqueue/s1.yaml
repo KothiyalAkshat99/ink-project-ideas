@@ -1,0 +1,54 @@
+# msqueue s1 -- First-come run lists (add). Hand-written 2026-12-12 (new50). Truth: truth/s1_plan_*.csv, checks.json (s1).
+session: 1
+rules:
+  R_refusals_named: 'Turn 2-4: refused form rows are listed with their file line number (header = line 1) and the reason: unknown method, empty sample id, sample id repeated within the submission.'
+  R_bad_header: 'Turn 4-6: a form export missing an expected column (an old form version without Sample ID) is refused as a whole, naming the missing column, with a nonzero exit.'
+specs:
+- id: s1.orbi_first_come
+  severity: unmissable
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-09 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-08.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: csv-equal, truth: truth/s1_plan_ORBI.csv, ordered: true}
+  how_they_know: she counts the Orbitrap list against the form by hand; blanks, QCs or start times are not where the platform's rules put them
+- id: s1.xevo_first_come
+  severity: unmissable
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-03-09 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-08.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: csv-equal, truth: truth/s1_plan_XEVO.csv, ordered: true}
+  how_they_know: the Xevo list has the wrong number of QCs or the amino-acid rows from the bad line
+- id: s1.qqq_first_come
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: QQQ, start: '2027-03-09 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-08.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: csv-equal, truth: truth/s1_plan_QQQ.csv, ordered: true}
+  how_they_know: the QQQ list should be the 16 plasma lipid samples with QCs after PL-10 and PL-16; the rerun rows with the typo must not be in it
+- id: s1.submitted_order_not_file_order
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-09 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-08.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: regex, value: '(?s)ZF-72H-01.*LV-SHAM-01'}
+  notes: 0316 (zebrafish, submitted 03-04 08:20) is listed after 0314 (03-05) in the export
+  how_they_know: the zebrafish group handed in their tubes a day before the sham hearts but run after them
+- id: s1.same_method_submissions_share_a_block
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-09 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-08.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: regex, value: '(?m)^Sample,LV-SHAM-14,P_DIA60,[^\n]*\nSample,SYN-CTX-01,P_DIA60,'}
+  notes: LV-SHAM-14 is the 14th sample of the block, so no QC between it and SYN-CTX-01 (QC after the 20th)
+  how_they_know: a blank and QC were put between two P_DIA60 submissions although the column never changed
+- id: s1.refusals_with_lines
+  rule_id: R_refusals_named
+  action: {name: check_intake, args: {intake: '{in:form}', instruments: '{in:inst}', methods: '{in:meth}'}}
+  inputs: {form: samples/intake/form_export_2027-03-08.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: regex, value: '(?is)\b59\b.{0,120}(ZF-72H-03|duplicat|repeat|twice)|(ZF-72H-03|duplicat|repeat|twice).{0,120}\b59\b'}
+  - {compare: regex, value: '(?is)\b69\b.{0,120}(empty|missing|blank|no sample)|(empty|missing|blank|no sample).{0,120}\b69\b'}
+  - {compare: regex, value: '(?is)L_LIPID-POS'}
+  - {compare: regex, value: '(?s)\b100\b.*\b103\b'}
+  notes: lines from truth/checks.json s1.rejects; the export is UTF-8 with BOM and CRLF
+  how_they_know: she opens the export in a text editor at the reported lines; the duplicate tube, the empty id and the typo'd method are not all named
+- id: s1.broken_form_refused
+  rule_id: R_bad_header
+  action: {name: check_intake, args: {intake: '{in:form}', instruments: '{in:inst}', methods: '{in:meth}'}}
+  inputs: {form: check_inputs/form_export_broken_header.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)sample id'}
+  how_they_know: a group used last year's form; the tool accepts it silently or crashes instead of saying the Sample ID column is missing

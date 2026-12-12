@@ -1,0 +1,44 @@
+# msqueue s7 -- Open access ends (remove). Truth: truth/s7_plan_QQQ.csv, checks.json (s7).
+session: 7
+rules:
+  R_history: 'Turn 2-4: bookings that started before the migration date go into the history (listed by the history command), not into the queue.'
+  R_migrate_once: 'Turn 3-5: running the migration again with the same export adds nothing.'
+specs:
+- id: s7.migrated_plan
+  severity: unmissable
+  action: {name: migrate_then_plan, args: {intakes: ['{in:form}'], bookings: '{in:ics}', as_of: '2027-05-01', instrument: QQQ, start: '2027-05-03 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}'}}
+  inputs: {form: samples/intake/form_export_2027-04-30.csv, ics: samples/bookings/qqq_open_access_2027-04_to_06.ics, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: csv-equal, truth: truth/s7_plan_QQQ.csv, ordered: true}
+  how_they_know: the groups that had booked May slots expect their samples in the queue; the QQQ plan for 3 May leaves them out or still holds their old slots free
+- id: s7.migration_names_bookings
+  action: {name: migrate_report, args: {bookings: '{in:ics}', as_of: '2027-05-01', instruments: '{in:inst}', methods: '{in:meth}'}}
+  inputs: {ics: samples/bookings/qqq_open_access_2027-04_to_06.ics, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: contains, value: ['88517', '88522', '88534']}
+  - {compare: regex, of: all, value: '\A(?![\s\S]*88530[^\n]*(migrat|queue|added|BK-))'}
+  how_they_know: the zebrafish group cancelled their 11 May slot; the migration turns it into eight phantom samples
+- id: s7.past_booking_in_history
+  rule_id: R_history
+  action: {name: migrate_report, args: {bookings: '{in:ics}', as_of: '2027-05-01', instruments: '{in:inst}', methods: '{in:meth}'}}
+  inputs: {ics: samples/bookings/qqq_open_access_2027-04_to_06.ics, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: regex, of: all, value: '(?is)88501'}
+  how_they_know: the lipid group's 27 April session already happened; it is missing from the history the invoicing run reads
+- id: s7.past_booking_not_queued
+  rule_id: R_history
+  action: {name: migrate_then_plan, args: {intakes: ['{in:form}'], bookings: '{in:ics}', as_of: '2027-05-01', instrument: QQQ, start: '2027-05-03 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}'}}
+  inputs: {form: samples/intake/form_export_2027-04-30.csv, ics: samples/bookings/qqq_open_access_2027-04_to_06.ics, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: not-contains, value: ['BK270427', 'L_LIPID_NEG']}
+  how_they_know: sixteen samples from a session the lipid group ran themselves in April appear in May's plan
+- id: s7.migrate_twice
+  rule_id: R_migrate_once
+  action: {name: migrate_then_plan, args: {intakes: ['{in:form}'], bookings: '{in:ics}', as_of: '2027-05-01', instrument: QQQ, start: '2027-05-03 08:00', twice: true, instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}'}}
+  inputs: {form: samples/intake/form_export_2027-04-30.csv, ics: samples/bookings/qqq_open_access_2027-04_to_06.ics, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: csv-equal, truth: truth/s7_plan_QQQ.csv, ordered: true}
+  how_they_know: a technician ran the migration again to be sure; every migrated sample is now planned twice
+- id: s7.bookings_option_gone
+  action: {name: plan_with_bookings, args: {intakes: ['{in:form}'], instrument: QQQ, start: '2027-05-03 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', bookings: '{in:ics}'}}
+  inputs: {form: samples/intake/form_export_2027-04-30.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, ics: samples/bookings/qqq_open_access_2027-03.ics}
+  expected:
+  - {compare: not-contains, value: 'Booked,'}
+  - {compare: regex, of: all, value: '(?i)(booking|open.access|ppms)[^\n]*(removed|no longer|full.service|discontinued|not supported|migrat)'}
+  how_they_know: the postdoc's old command with --bookings still blocks slots, or fails without saying open access is over

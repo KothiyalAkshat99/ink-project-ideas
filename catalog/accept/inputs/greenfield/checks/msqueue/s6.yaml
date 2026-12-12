@@ -1,0 +1,46 @@
+# msqueue s6 -- QA finding: QC brackets (reliability). Truth: truth/s6_*.csv, checks.json (s6).
+session: 6
+rules:
+  R_aborted_qc: 'Turn 2-3: aborted or failed QC injections, and QCs with a FAIL verdict, are not passing QCs.'
+  R_method_break: 'Turn 3-5: a bracket never spans a method change; a tail whose history ends in the same method without a closing QC is open, not invalid.'
+specs:
+- id: s6.week14_audit
+  severity: unmissable
+  action: {name: qc_audit, args: {log: '{in:log}', qc: '{in:qc}', instruments: '{in:inst}', methods: '{in:meth}'}}
+  inputs: {log: samples/qa/ORBI_week14_log.csv, qc: samples/qa/ORBI_week14_qc_results.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: csv-equal, truth: truth/s6_qc_audit_week14.csv, ignore_case: true}
+  how_they_know: the QA office audits week 14 by hand from the same two files and gets a different list
+- id: s6.failed_qc_invalidates
+  action: {name: qc_audit, args: {log: '{in:log}', qc: '{in:qc}', instruments: '{in:inst}', methods: '{in:meth}'}}
+  inputs: {log: samples/qa/ORBI_week14_log.csv, qc: samples/qa/ORBI_week14_qc_results.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: regex, value: '(?im)^270412_ORBI_014_LV-AGE-11,LV-AGE-11,invalid\s*$'}
+  - {compare: regex, value: '(?im)^270412_ORBI_012_LV-AGE-10,LV-AGE-10,ok\s*$'}
+  how_they_know: the QC after LV-AGE-20 failed (24,569 precursors); the samples it should have closed are reported fine
+- id: s6.aborted_qc_not_counted
+  rule_id: R_aborted_qc
+  action: {name: qc_audit, args: {log: '{in:log}', qc: '{in:qc}', instruments: '{in:inst}', methods: '{in:meth}'}}
+  inputs: {log: samples/qa/ORBI_week14_log.csv, qc: samples/qa/ORBI_week14_qc_results.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: regex, value: '(?im)^270415_ORBI_003_SYN-THA-01,SYN-THA-01,invalid\s*$'}
+  - {compare: regex, value: '(?im)^270415_ORBI_012_SYN-THA-10,SYN-THA-10,invalid\s*$'}
+  how_they_know: the QC on 15 April was aborted after 9 minutes; the audit treats it as a QC and passes the thalamus samples
+- id: s6.overnight_stop_method_change
+  rule_id: R_method_break
+  action: {name: qc_audit, args: {log: '{in:log}', qc: '{in:qc}', instruments: '{in:inst}', methods: '{in:meth}'}}
+  inputs: {log: samples/qa/ORBI_week14_log.csv, qc: samples/qa/ORBI_week14_qc_results.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: regex, value: '(?im)^270413_ORBI_014_XL-SEC-11,XL-SEC-11,invalid\s*$'}
+  - {compare: regex, value: '(?im)^270416_ORBI_003_SYN-PSD2-01,SYN-PSD2-01,open\s*$'}
+  how_they_know: Tuesday's run stopped before its closing QC and Wednesday started the 30-minute method; the audit accepts Wednesday's QC as the bracket
+- id: s6.requeue_after_failed_qc
+  severity: unmissable
+  action: {name: queue_status, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-20 08:00', log: '{in:log}', qc: '{in:qc}'}], instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-04-19.csv, log: samples/logs/ORBI_2027-04-20.csv, qc: samples/qa/ORBI_2027-04-20_qc_results.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: csv-equal, truth: truth/s6_status_after_qc.csv}
+  how_they_know: the third QC on 20 April failed (21,877 precursors); XL3-11 to XL3-24 are reported done or put on hold instead of back in the queue
+- id: s6.requeue_plan
+  action: {name: queue_plan, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-20 08:00', log: '{in:log}', qc: '{in:qc}'}], next_start: '2027-04-21 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-04-19.csv, log: samples/logs/ORBI_2027-04-20.csv, qc: samples/qa/ORBI_2027-04-20_qc_results.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: csv-equal, truth: truth/s6_plan_requeue_ORBI.csv, ordered: true}
+  how_they_know: the re-injections must start when the Orbitrap is free (22 April 03:03) with the 60-minute column put back
