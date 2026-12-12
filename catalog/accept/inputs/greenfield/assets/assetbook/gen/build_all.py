@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """assetbook asset generator (stdlib only, deterministic, seed 9025).
 
-Niamh's files for a 90-person geotechnical consultancy (three offices after a merger): categories, the accountant's
+Clodagh's files for a 90-person geotechnical consultancy (three offices after a merger): categories, the accountant's
 legacy register export, 2025 additions, movements, meter readings, a field log, tag-scanner files, trial balances and
 the second-book rules. The `Book` class is the reference engine that writes truth/assetbook.json.
 All names, tags, suppliers and staff IDs are fictional. Run from the assets folder: python3 -I gen/build_all.py
@@ -670,7 +670,7 @@ def main():
     # s10: second book (lender's covenant view), rules file
     rules = {"RIG": ("SL", 180, 10), "VEH": ("DB", 25, 0), "SUR": ("SL", 96, 0), "LAB": ("SL", 120, 0),
              "SIT": ("DB", 20, 0), "ITE": ("SL", 48, 0), "FFE": ("SL", 120, 0)}
-    toml = ["# Second book: the lender's covenant view (Niamh's rules, agreed with the finance manager).",
+    toml = ["# Second book: the lender's covenant view (Clodagh's rules, agreed with the finance manager).",
             "# Not tax law. SL = straight line monthly from the month after in service, life in months;",
             "# DB = declining balance, annual rate in percent applied monthly (rate/12) to the NBV at the start of",
             "# the year; the disposal month is not charged; rounding to the cent each month.", "",
@@ -768,7 +768,7 @@ def main():
         f.write("\n")
 
 
-POLICY = """Depreciation policy (Niamh's summary of what the accountant does, agreed 2025)
+POLICY = """Depreciation policy (Clodagh's summary of what the accountant does, agreed 2025)
 
 - Straight line, monthly. Depreciation starts on the first day of the month AFTER the asset is put into service.
 - Monthly charge = (cost - residual) / life in months, rounded to the cent; the last month takes whatever is left so
@@ -801,7 +801,7 @@ order; nothing posts two months into one period any more, and the old combined j
 the history so I can explain them to the bank.
 """
 
-MERGER_NOTE = """Register notes (Niamh, January 2025)
+MERGER_NOTE = """Register notes (Clodagh, January 2025)
 
 - The Limerick drilling contractor joined on 1 May 2024. Their assets came into the accountant's register with their
   own LDS tags and ISO dates; their old system charged depreciation from the month of purchase, not the month after,

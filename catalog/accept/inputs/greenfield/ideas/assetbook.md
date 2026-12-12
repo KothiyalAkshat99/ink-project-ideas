@@ -3,12 +3,12 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#5`, audit v3 verdict PASS; replaces
 crystallise) · **Domain:** fixed assets / month-end close / stocktake · **Depth:** 4/5 · **Card id:** `assetbook`
 
-**Persona:** Niamh Gallagher, 34, the one systems engineer at a 90-person geotechnical consultancy in the west and
+**Persona:** Clodagh Brennan, 34, the one systems engineer at a 90-person geotechnical consultancy in the west and
 south of Ireland (fictional, unnamed): drill rigs, survey instruments, vehicles, site kit and a soils laboratory across
 offices in Cork and Galway. In May 2024 the firm took in a small Limerick drilling contractor, whose 700 assets arrived
 with their own LDS tags and their own idea of when depreciation starts. Since then the accountant's register workbook
 and the equipment-booking board disagree about where half the kit is, nobody trusts the monthly depreciation journal,
-and the finance manager wants the register to stand on its own. Niamh writes Python for the firm's internal tools (the
+and the finance manager wants the register to stand on its own. Clodagh writes Python for the firm's internal tools (the
 booking board's sync, the lab's data loggers); she wants one register she can close every month, export to Xero, and
 reconcile against the yards and offices.
 
@@ -76,7 +76,7 @@ estimated readings and true-up, the stocktake reconciliation, the roll-forward, 
 depreciation by asset, and ties to the ledger at any month end; the yards and offices can be reconciled against it with
 a scanner in an afternoon.
 
-**Who uses it and why.** Niamh runs it; the accountant imports the journals into Xero; office managers do the
+**Who uses it and why.** Clodagh runs it; the accountant imports the journals into Xero; office managers do the
 stocktake; the finance manager reports to the bank monthly; the external accountants get the year-end pack.
 
 **Core domain model.**
@@ -98,10 +98,10 @@ handles disposals, transfers and metered kit, reconciles stocktakes with an audi
 roll-forward tied to the ledger, and keeps a second book for the lender.
 
 **Prompt guards.** Turn 1 of every session says where the files are; pip installs only from the vendored wheels; no
-network. Prompts quote what Niamh sees (a row of the export, a Xero import error, a yard log line), never truth.
+network. Prompts quote what Clodagh sees (a row of the export, a Xero import error, a yard log line), never truth.
 
 **Planted clashes (X):**
-- **X1 (s2 → s7): catch-up posting.** In s2 Niamh asks that closing a month after a skipped one posts every missing month
+- **X1 (s2 → s7): catch-up posting.** In s2 Clodagh asks that closing a month after a skipped one posts every missing month
   in one journal, so a forgotten month never blocks the close. In s7 the finance manager's covenant reporting needs
   every month in its own period; catch-up goes, close refuses while an earlier month is open, and old combined journals
   are tagged.
@@ -142,7 +142,7 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 her real files); never a single flag.
 
 ### S1 — Register and schedules (add)
-**Turn-1 intent:** Niamh wants `assetbook`, a Python CLI over one SQLite file, to become the firm's fixed-asset register.
+**Turn-1 intent:** Clodagh wants `assetbook`, a Python CLI over one SQLite file, to become the firm's fixed-asset register.
 Start with the categories (`register/categories.csv`: GL accounts, method, life in months, residual percent; cost
 centres in `register/cost_centres.csv`) and the 2025 purchases (`register/additions_2025-H1.csv`, dates `dd/mm/yyyy`).
 Straight-line monthly schedules by the firm's policy (`notes/depreciation_policy.txt`: from the month after in service,
@@ -267,7 +267,7 @@ from the average of the previous three months, flagged, and trued up when the ne
 ### S6 — Who owns the month (reliability (fix), X2)
 **Turn-1 intent:** the Galway yard's September log (`movements/galway_yard_log_2025-09.csv`) has assets transferred to
 another office and then sold or traded in within the same month; under the s4 rules the month is half charged to the
-sending centre and the disposal says it isn't charged at all. Niamh's rule: if an asset is disposed of in a month, that
+sending centre and the disposal says it isn't charged at all. Clodagh's rule: if an asset is disposed of in a month, that
 month is not charged even if it moved earlier in the month, and the gain or loss belongs to the centre holding it on the
 disposal date; a plain transfer is still split by days. Close September.
 
@@ -350,7 +350,7 @@ opened.
 
 ### S10 — A second book for the lender (add)
 **Turn-1 intent:** the lender's covenant model values the kit with longer lives and declining balance for vehicles and
-site kit; Niamh owns those rules in `rules/second_book.toml` (not tax law). Keep a second book next to the main one,
+site kit; Clodagh owns those rules in `rules/second_book.toml` (not tax law). Keep a second book next to the main one,
 recomputed from cost and in-service date under its rules, and a 2025 difference report per category (book vs second
 book depreciation and NBV).
 
