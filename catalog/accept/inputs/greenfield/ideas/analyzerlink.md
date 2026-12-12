@@ -33,8 +33,9 @@ pty,raw,echo=0 pty,raw,echo=0` does; socat is used if present) that prints the t
 opens its end as an ordinary file (`fs.open` with `O_RDWR | O_NOCTTY`, streams on the fd) and the simulator the other
 end. Real ports (`/dev/ttyS*`, `/dev/ttyUSB*`) open the same way; line settings come from `stty`.
 
-**Offline:** `npm ci --offline` against the pack with the two dev packages. No prompt asks for an HTTP server, HL7
-library, database or serial package.
+**Offline:** `npm ci --offline` against the pack with the two dev packages. Nothing in the product is web: its only
+listeners are raw ASTM sockets (TCP) and serial lines, plus a local CLI; no prompt asks for an HTTP server, web page,
+HL7 library, database or serial package.
 
 **Size:** `node_modules` about 25 MB. Share 0.15 MB committed.
 
@@ -134,7 +135,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 | 4 | **Rule sets** (add) | versioned, effective-dated rule sets: hold / rerun / dilution / auto-release; results stamped | 96 decisions exact; versions by result time (feline ALT 115 held on the 14th, released on the 18th) | rules/rulesets.csv, rules/ranges_RS-2027.1.csv, rules/ranges_RS-2027.2.csv, rules/rule_policy.txt, captures/CHEM-02_2027-03-10_to_18.astm | — |
 | 5 | **The Hemora retransmit** (reliability (fix)) | (fix) per-dialect retransmit quirk (next FN after NAK); retransmit counts in stats | the afternoon's 36 results exact; 2 retransmits counted | field/HEM-03_2027-04-06_capture.astm, field/HEM-03_field_report_2027-04-07.txt | — |
 | 6 | **Auto-release goes** (remove) | remove auto-release (LIS autoverification takes over); flags passed as information; retrospective list | 79 MW-AUTO results listed; no result released by the middleware; rerun and dilution flags still sent | notes/lis_autoverification_go_live.txt, lis/lis_results_export_2027-03.csv | — |
-| 7 | **Host query** (add) | answer analyser host queries from LIS order files | S27-0401 and S27-0403 answered with their tests; no other sample's tests | orders/lis_orders_2027-05-03.csv, captures/CHEM-01_2027-05-03_host_query.astm | — |
+| 7 | **Host query** (add) | answer analyser host queries from LIS order files | S27-0401 and S27-0403 answered with their tests (S27-0403 as STAT); S27-0999 gets the no-information reply; no other sample's tests | orders/lis_orders_2027-05-03.csv, captures/CHEM-01_2027-05-03_host_query.astm | — |
 | 8 | **Sample history** (add) | history of a sample from frames to hand-off; traffic statistics | S27-0053: ALT 130 held under RS-2027.1; CHEM-02 shows 12 transfers | captures/CHEM-02_2027-03-10_to_18.astm (from s4) | — |
 | 9 | **Crash and replay** (support) | crash recovery from the journal; replay --from for the LIS team | kill -9 mid-run: 128 results, none lost or doubled; replay from 11:00 = 64 results only | notes/lis_outage_2027-06-02.txt, captures/CHEM-01_2027-06-02.astm | — |
 | 10 | **Firmware drift** (add) | drift check: new captures vs the approved dialect, differences listed | RETIC-HE, unit strings and version 2.4 reported; an old-firmware day reports no drift | captures/HEM-03_2027-09-14_fw2.4.astm, notes/hem03_firmware_2.4_release_note.txt | — |
@@ -243,7 +244,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 ### S7 — Host query (add)
 **Turn-1 intent:** the CX-400s can ask the host for a sample's work when a tube is loaded (a Q record) instead of the tech typing it. Answer from the LIS order files (orders/lis_orders_2027-05-03.csv) with O records for the ordered tests, and the standard 'no orders' answer for an unknown accession. The analyser side is in captures/CHEM-01_2027-05-03_host_query.astm.
 **Fixtures:** orders/lis_orders_2027-05-03.csv, captures/CHEM-01_2027-05-03_host_query.astm.
-**Hidden checks:** the answers carry GLU, ALT, CREA for S27-0401 and UREA, CREA, TP, ALB for S27-0403; nothing from another order.
+**Hidden checks:** the answers carry GLU, ALT, CREA for S27-0401 and UREA, CREA, TP, ALB for S27-0403 (STAT, sent with priority S); the unknown S27-0999 gets the standard no-information reply; nothing from another order.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -257,7 +258,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 ### S8 — Sample history (add)
 **Turn-1 intent:** the most common phone call from the bench is 'what happened to this sample?'. `history <sample>` shows every frame, record, rule decision (with the rule-set version), hold, rerun and hand-off with times; traffic statistics per analyser for the weekly review.
 **Fixtures:** captures/CHEM-02_2027-03-10_to_18.astm (from s4).
-**Hidden checks:** the history of S27-0053 shows its ALT of 130 held under RS-2027.1; the statistics show 12 transfers from CHEM-02.
+**Hidden checks:** the history of S27-0053 shows its ALT of 130 held under RS-2027.1, and S27-0064's canine glucose of 3.45 held under RS-2027.2; the statistics show 12 transfers from CHEM-02.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|

@@ -317,7 +317,7 @@ def main():
     (out / "orders").mkdir(exist_ok=True)
     orders = [("S27-0401", "Canine", ["GLU", "ALT", "CREA"]), ("S27-0402", "Feline", ["T4"]), ("S27-0403", "Equine", ["UREA", "CREA", "TP", "ALB"])]
     (out / "orders/lis_orders_2027-05-03.csv").write_text("accession,species,animal_id,tests,priority\n" + "".join(
-        f"{a},{sp},A27-{5000 + k},{' '.join(t)},{'STAT' if k == 1 else 'R'}\n" for k, (a, sp, t) in enumerate(orders)))
+        f"{a},{sp},A27-{5000 + k},{' '.join(t)},{'STAT' if k == 2 else 'R'}\n" for k, (a, sp, t) in enumerate(orders)))
     d = DIALECT["vantis"]
     q = b""
     for acc in ("S27-0401", "S27-0403", "S27-0999"):
