@@ -143,7 +143,7 @@ priority, deadline, status, attempts), `Row` (Blank / QC / Sample / Changeover /
 - A migration that turns calendar bookings into queue records and history without double counting.
 - A plugin seam (layouts, strategies) and a local search that keeps determinism.
 
-**Planted clashes (X).**
+**Built-in clashes (X).**
 - **X1 (s1 → s3): first come.** s1's blocks follow submission order, so one Orbitrap list swaps columns four times.
   s3 batches by method with costed changeovers, but the technicians still want the first-come list to compare.
 - **X2 (s4 → s5): a plan is a list.** Until s4 every plan is computed from intake files. s5 needs a queue that
@@ -160,7 +160,7 @@ instruments' logs with QC verdicts, audits QC brackets, migrated the QQQ's booki
 LIMS status file, and plans a 2,000-sample backlog in seconds. Adding a fifth instrument is a drop-in TOML file and,
 for a new vendor, one layout class.
 
-**Prompt guards.** Turn 1 of s1 says: Python 3.12 standard library, pytest vendored, nothing else, no internet, files
+**Prompt guards.** Turn 1 of s1 says: Python 3.12 standard library, pytest vendored, nothing beyond the standard library, the platform PC offline, files
 in `facility/` and `intake/` next to the project. No prompt asks to send mail, open a browser, talk to an instrument
 PC or a LIMS: everything is files. Q turns ask for explanations only.
 
@@ -189,7 +189,7 @@ Non-add sessions: s2, s6, s7, s8, s9, s10.
 | 10 | **The June backlog** (optimise) | `--improve` local search; 2,000 samples fast and deterministic | small case objective 165 (greedy 466), late 0; backlog greedy objective 26951; 2,000 samples; < 20 s; same bytes twice | bulk/xevo_backlog_2027-06.csv, intake/small_reorder_2027-06-07.csv | — |
 
 **Arc notes (audit M1/M2/M3 and set-level findings).**
-- *Removes are planted.* Booking windows are asked for in s3 (turn 1, the open-access slots the QQQ still has during
+- *Removed features are asked for first.* Booking windows are asked for in s3 (turn 1, the open-access slots the QQQ still has during
   the transition) and removed in s7 when the board ends open access on 1 May; future bookings become queue records,
   past ones history. E-mail notifications are asked for in s5 (turn 1, `.eml` files in the relay's outbox) and
   removed in s9 because research IT's LIMS now notifies submitters and users received every message twice. The

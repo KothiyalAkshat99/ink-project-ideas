@@ -864,7 +864,7 @@ def main():
         inj = assign_files(lay.rows, "ORBI", INSTRUMENTS["ORBI"], t)
         for r in inj:
             seq.append(r)
-    # planted events: QC failures, an aborted QC, a stop before the closing QC (continued next morning, same method)
+    # scripted events: QC failures, an aborted QC, a stop before the closing QC (continued next morning, same method)
     status = {}
     qc_list = [r for r in seq if r["type"] == "QC"]
     fail_qc = {qc_list[2]["file"], qc_list[9]["file"]}
