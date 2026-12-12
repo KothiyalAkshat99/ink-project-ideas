@@ -1,0 +1,65 @@
+{
+  "project": "cfrwatch",
+  "about": "I inherited our register of which 21 CFR paragraphs each food-safety procedure answers to, as a spreadsheet; I want a Go CLI that keeps the eCFR text by date, holds the register as tags on paragraphs, opens a review item for the owner whenever a tagged paragraph changes, follows tags when text moves, and gives the QA director a quarterly impact report.",
+  "persona": "QMS engineer at a fresh-cut produce and juice company with its own farms, responsible for the register of twelve parts of 21 CFR the food safety system answers to; writes Go for the quality team's tools",
+  "empty": "Empty project folder next to Jun's QMS regulatory share (ecfr/, annual/, register/, notes/, bulk/ arrive with their sessions). The model creates the Go module: the cfrwatch CLI, a file-based store under a home directory, and go test tests. Standard library only (encoding/xml, encoding/csv, archive/tar, compress/gzip, crypto/sha256).",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "eCFR text store",
+      "goals": "the regulatory affairs manager retired in January and left Jun the register spreadsheet; before the register can point at anything, the tool needs the text. Parse the eCFR XML downloads (ecfr/, one file per part and date) into sections and paragraphs with their CFR ids, keep each version by date in a local store, and `show` a citation as of a date or a part's section list. Go with the standard library, go test, no internet: the files are already on the share.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — '(c) Heading. (1) text' paragraphs lose their (1)\n- turn 3 (add) — as-of lookup between stored dates\n- turn 4 (H) — 11.10 has an unlabelled lead-in paragraph and (h)-(i)-(j) letters\n- turn 5 (T) — tests on hand-cut XML snippets",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Obligation register",
+      "goals": "now the register itself: register/obligations_2023-03.csv (citation, procedure, note) and register/procedures.csv (procedure, title, owner) from the spreadsheet. Import them as tags on paragraphs of the stored text, `obl list` by owner or procedure, and report lines whose citation is not in the text or whose procedure is unknown, so the spreadsheet's typos come out now.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — '21 CFR 112.42(c)' and '112.42 (c)' do not match the same paragraph\n- turn 3 (add) — a tag on a whole section\n- turn 4 (Q) — what happens to a tag when its paragraph is later removed (explain only)\n- turn 5 (T) — tests: import and list",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Review items",
+      "goals": "the point of the register: when a tagged paragraph changes, its owner reviews it. A section-level diff between two dates (a component), and a review item per affected obligation with the owner, the change date, status, comments and sign-off. Changes nobody tagged, or only in notes, open nothing. Most changes in a year are typo fixes and renumbered cross-references, and the owners will stop reading if every one lands on them, so items whose change is only whitespace, punctuation, case, a renumbered cross-reference or one misspelt word close themselves as editorial. The versions from July 2022 to July 2023 for parts 7, 11 and 117 are in ecfr/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the em-dash change in part 7's subpart headings opens items\n- turn 3 (add) — comments and sign-off on an item\n- turn 4 (Q) — what 'editorial' cannot catch (explain only)\n- turn 5 (T) — tests: one item per kind of change",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Moved paragraphs",
+      "goals": "FDA's pre-harvest agricultural water rule changed part 112 subpart E on 5 July 2024 (notes/ag_water_rule_2024.txt, both versions in ecfr/). Treatment moved from 112.43 to 112.46, harvest water from 112.48 into 112.44, the public-water exemption from 112.46 to 112.44, and the diff made nearly every paragraph look rewritten, so every water owner got items for text that had only moved. Align paragraphs by content before diffing (text first, then word similarity) and report moves as moves.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — two identical short paragraphs ('(A) Vegetable;') match each other across sections\n- turn 3 (add) — the align command for a part between dates\n- turn 4 (L) — where the time goes aligning a whole subpart\n- turn 5 (T) — tests: moved, changed, removed, added",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Carried tags",
+      "goals": "after the water rule, half of Pontus's tags point at paragraphs that now say something else. When a tagged paragraph moves, the tag follows its best match if the match scores at least 0.85, with the confidence recorded; weaker matches go on a review list and stay put. The labelling obligations (register/obligations_labelling_2025-01.csv) join the register now, just in time for the 'healthy' claim rule in part 101 (ecfr/, 27 and 28 April 2025).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — a tag is carried twice when two changes are in the range\n- turn 3 (add) — accept or re-point from the review list\n- turn 4 (Q) — why 0.85 and not lower (explain only)\n- turn 5 (T) — tests: carried, review, unchanged",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Quarterly impact report",
+      "goals": "the QA director wants a change-impact report for each quarter's management review (notes/quarterly_report_request.txt): the changes in the quarter, the obligations and procedures they touch, the owners, each item's review status, and sign-offs overdue (open more than 30 days after the change). The first is Q3 2024.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — the report as CSV for the management-review pack\n- turn 3 (B?) — a change on the last day of the quarter falls out\n- turn 4 (Q) — how to read 'overdue' for a moved paragraph (explain only)\n- turn 5 (T) — tests: one quarter end to end",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Editorial auto-close goes",
+      "goals": "the company's largest retail customer revised its supplier quality manual (notes/customer_supplier_manual_2025_excerpt.txt): every change to an applicable regulation must be reviewed by a named person and recorded, and automatic closure, editorial or not, is not acceptable at the supplier audit. Remove editorial auto-close from session 3: every item waits for a sign-off. Items that closed themselves are reopened and listed for the owners.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — the reopened list with the original change and date\n- turn 3 (B? (fallback Q)) — the editorial label disappears too; owners want to see it as a hint\n- turn 4 (Q) — what the owners' load becomes (explain only)\n- turn 5 (T) — tests: no item closes without a sign-off",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Annual editions",
+      "goals": "the register's history should go back to when the Produce Safety and preventive-controls rules were first codified, and the eCFR's point-in-time versions start in 2017. Read the govinfo annual edition (annual/CFR-2016-title21-vol2.xml, revised as of 1 April 2016: a different XML schema) into the same store as dated versions, so `show` and `changes` work across the two sources.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the thin space in '§ 117.1' breaks section numbers\n- turn 3 (add) — load only the parts in scope from a volume\n- turn 4 (Q) — which differences between schemas are not real changes (explain only)\n- turn 5 (T) — tests: the same section from both schemas",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Content-addressed store",
+      "goals": "Jun downloaded every change-dated version of the twelve parts since 2017 (bulk/ecfr_title21_12parts_2017-2025.tar.gz: 74 versions, 32 MB of XML) and the store of whole-part copies is getting unwieldy. Store sections by content hash so unchanged text is kept once, load the tar.gz directly, convert the existing store, and prove diffs come out the same.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — how much of the 32 MB is repeated text\n- turn 3 (B?) — two sections with the same text in different parts share one entry and lose their ids\n- turn 4 (add) — a store check that verifies every hash\n- turn 5 (T) — tests: old and new store give the same diffs",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Procedure renumbering",
+      "goals": "the QMS moves to one numbering scheme in January (notes/qms_renumbering_2026.txt, register/procedure_crosswalk_2026-01.csv), and two labelling procedures merge. Re-point every obligation, keep an audit trail of what each pointed to before and when it changed, and keep open review items with their new procedure.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the merged labelling procedures end up with duplicate obligations\n- turn 3 (add) — obl list accepts old ids with a pointer to the new one\n- turn 4 (Q) — what an auditor will ask about the merge (explain only)\n- turn 5 (T) — tests: crosswalk with a merge",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+# Abstract user actions for analyzerlink. Hand-written 2026-12-12 (new50 card #35).
+# Ngozi's share sits next to the project: captures/, analysers/, rules/, field/, lis/, orders/, notes/.
+# Each action runs a FRESH middleware (journal and hand-off files in its out dir).
+actions:
+  replay:
+    does: starts the middleware with the analyser list, replays a capture into it the way the analyser sends it (the product's
+      analyser simulator), and prints one report
+    args:
+      capture: 'absolute path of the capture (.astm: the bytes the analyser sends)'
+      analyser: analyser id (as in analysers.csv)
+      analysers: absolute path of analysers.csv
+      transport: 'tcp or serial (serial: the product''s pseudo-terminal pair)'
+      learn_from: 'optional list of captures: learn this analyser''s dialect from them and approve it before the replay'
+      rules: optional absolute path of the rules folder (rulesets.csv, ranges per version)
+      orders: optional absolute path of the LIS order file (host queries)
+      crash_after: optional number of transfers after which the daemon is killed hard (SIGKILL), restarted, and the replay
+        continues
+      report: results = the result hand-off as CSV analyser,sample_id,species,test,value,units,time (from s4 also rule_set,decision);
+        stats = the product's traffic statistics per analyser; history:<sample id> = the product's history of that sample;
+        responses = what the middleware sent back to the analyser (host-query answers); replay_from:<ISO time> = the hand-off
+        records the product re-sends from that time (its replay command)
+    result: as chosen by report
+  learn:
+    does: runs the product's dialect learning on captures of one analyser and prints the proposed dialect
+    args:
+      captures: list of absolute paths of captures
+      analyser: analyser id
+    result: the proposed dialect as the product prints it (delimiters, records seen, test codes, comment records, ...)
+  drift:
+    does: learns and approves an analyser's dialect from older captures, then runs the product's drift check on a new capture
+    args:
+      approved_from: list of absolute paths of captures for the approved dialect
+      new_capture: absolute path of the new capture
+      analyser: analyser id
+    result: the product's drift report
+  retrospective:
+    does: runs the product's retrospective-review listing over the LIS results export
+    args:
+      lis_export: absolute path of the LIS export CSV
+    result: CSV sample_id,test,value of the results the middleware released on its own

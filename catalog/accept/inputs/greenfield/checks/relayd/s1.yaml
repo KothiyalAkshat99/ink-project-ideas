@@ -1,0 +1,96 @@
+# relayd s1 -- Framed ingest and the simulator (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 1
+rules:
+  R_rejects: 'Turn 2-4: a frame with an invalid class or a length that does not match its version is rejected and counted; a frame cut off at the end is discarded; the rest of the stream ingests.'
+specs:
+- id: s1.spool_counts
+  severity: unmissable
+  action:
+    name: replay_counts
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      capture: '{in:cap}'
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-02-10.cap
+    link: samples/links/site-17_link_2027-02-10.csv
+  expected:
+  - compare: regex
+    value: (?mi)^\s*alarm\s*[,;:]\s*30\s*(?:[,;]|\r?$)
+  - compare: regex
+    value: (?mi)^\s*event\s*[,;:]\s*301\s*(?:[,;]|\r?$)
+  - compare: regex
+    value: (?mi)^\s*trend\s*[,;:]\s*28800\s*(?:[,;]|\r?$)
+  how_they_know: the spool holds a different number of alarms, events or trend records than the gateway sent that day
+- id: s1.rejects
+  rule_id: R_rejects
+  action:
+    name: replay_counts
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      capture: '{in:cap}'
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-02-10.cap
+    link: samples/links/site-17_link_2027-02-10.csv
+  expected:
+    compare: regex
+    of: all
+    value: (?is)(reject|invalid|discard|bad)[^\n]{0,80}\b3\b|\b3\b[^\n]{0,80}(reject|invalid|discard|bad)
+  how_they_know: three broken frames at the end of the capture disappear without a word
+- id: s1.survives_kill
+  action:
+    name: replay_counts
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      capture: '{in:cap}'
+      restart: true
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-02-10.cap
+    link: samples/links/site-17_link_2027-02-10.csv
+  expected:
+  - compare: regex
+    value: (?mi)^\s*alarm\s*[,;:]\s*30\s*(?:[,;]|\r?$)
+  - compare: regex
+    value: (?mi)^\s*event\s*[,;:]\s*301\s*(?:[,;]|\r?$)
+  - compare: regex
+    value: (?mi)^\s*trend\s*[,;:]\s*28800\s*(?:[,;]|\r?$)
+  how_they_know: after the box lost power (kill -9) the spool lost or doubled records
+- id: s1.all_delivered
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      report: classes
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-02-10.cap
+    link: samples/links/site-17_link_2027-02-10.csv
+  expected:
+  - compare: regex
+    value: (?mi)^\s*alarm\s*,\s*30\s*,\s*30\s*,
+  - compare: regex
+    value: (?mi)^\s*event\s*,\s*301\s*,\s*301\s*,
+  - compare: regex
+    value: (?mi)^\s*trend\s*,\s*28800\s*,\s*28800\s*,
+  how_they_know: over a link that drops three times, some records never arrive or arrive twice

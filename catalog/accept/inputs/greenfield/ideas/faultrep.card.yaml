@@ -1,0 +1,212 @@
+# One-page card for faultrep (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/faultrep.md. Written 2026-12-12 (new50 card #25).
+project: faultrep-i1
+idea: faultrep
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: faultrep-i1
+ses_prefix: gffr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'faultrep: an offline C11 CLI (CMake + CTest, libm only) for a distribution protection engineer: ingests COMTRADE 1999/2013
+  recordings (ASCII, BINARY, BINARY32, FLOAT32, CFF) from two relay vendors into a register, computes phasors, inception,
+  fault type and currents, keeps a dated settings register with IEC/IEEE curves, groups events and reviews each operation
+  (verdict, grading margin) in a sign-off queue, separates energisations by second harmonic, trends repeat faults and breaker
+  clearing times, extracts channels (SVG plots until s8), ingests a decade incrementally, and re-reviews history from settings-database
+  corrections. No web.'
+stack:
+  language: C11, gcc 13+, CMake 3.28, CTest, libm
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: protection engineer at a distribution
+    network operator who writes C for the team''s relay tools and inherited the review of disturbance recordings after a senior
+    colleague retired'
+roadmap:
+- n: 1
+  theme: COMTRADE in, register out
+  kind: add
+  turn1_intent: the SEL-751 roll-out now pushes every disturbance recording to the share (drop/2026-03/, names in the C37.232
+    style, see README_share.txt) and nobody reads them since the senior engineer retired. Wants a C11 CLI `faultrep` that
+    reads COMTRADE 1999 (CFG plus ASCII or BINARY DAT), scales every analogue channel to primary units using relays.csv and
+    the CFG's own a, b, ratios and PS flag, and ingests a drop folder into a register folder indexed by station, feeder, relay
+    and trigger time; a list command and a channel peak/inspect command. Re-sent duplicates are held once, a CFG without its
+    DAT is skipped and named. CMake + CTest, libm, no third-party libraries, no internet.
+  fixtures:
+  - relays.csv
+  - README_share.txt
+  - drop/2026-03/
+  hidden_checks: register list equals truth (8 recordings, station, relay, trigger time); IA peak of the ASCII EWD-F02 recording
+    in primary amps (PS flag S, CT 600/1) within 0.5 %; IA peak of the BINARY HRD-F05 recording and VA peak of HRD-F01 within
+    0.5 %; the resent copies are held once; the 30 March EWD-F07 CFG without DAT is named in the ingest report; a truncated
+    CFG/DAT pair is refused by name (hunt).
+- n: 2
+  theme: Phasors, fault type, plots
+  kind: add
+  turn1_intent: 'for each recording he wants what the retired engineer used to write on the printout: one-cycle DFT phasors,
+    the fault inception (cycle-to-cycle current change above 10 % of the CT rating), the fault type from which phases (and
+    earth) are involved, fault and prefault current, written as a summary per recording and a CSV for the month; recordings
+    without a fault (the monthly test triggers) say so. The review team never opens the relay software, so each summary also
+    gets an SVG plot of the three currents and voltages with the inception and trip marked. The April drop (drop/2026-04/)
+    has the hard ones: heavy DC offset, a saturated CT on a 7.4 kA fault, a late inception.'
+  fixtures:
+  - drop/2026-04/
+  hidden_checks: 'April summary: fault types equal truth (AG, BC, BCG, ABC, CG, AB, none, AC), fault currents within 100 A,
+    inception within 2 ms of truth; March types equal truth; the 21 April EWD-F02 test trigger is ''none''; the CT-saturated
+    HRD-F06 fault is still AB; one SVG per April recording in the register.'
+- n: 3
+  theme: Settings register and curves
+  kind: add
+  turn1_intent: 'the settings team''s change orders (settings/change_orders/, one text file per order, issued ahead of their
+    effective date) and his curve sheet (settings/curves.txt, IEC 60255-151 and IEEE C37.112 equations): load them into a
+    dated settings register per relay (51P, 50P, 51G with curve, pickup, TMS/time dial, delay), show what was in force at
+    any date, and compute the expected operate time for a fault current at a given time: phase elements on the fault current,
+    earth elements on the residual, fastest element wins.'
+  fixtures:
+  - settings/change_orders/
+  - settings/curves.txt
+  hidden_checks: 'expected times equal truth within 5 ms (30 ms for the incomer''s 4.45 s): EWD-F03 at 2400 A on 10 April
+    (old settings, 0.384 s) and 20 April (CO-2026-014, 0.514 s); HRD-F04 at 4 kA is instantaneous (0 s); EWD-INC1 at 2400
+    A 4.447 s; QHL-F01 on the IEEE MI curve 0.419 s; QHL-F02 after the 20 May curve change 0.897 s; HRD-F04 with 900 A residual
+    trips on 51G in 0.423 s.'
+- n: 4
+  theme: The REF615 substations
+  kind: support
+  turn1_intent: 'Quarry Hill and Saltmarsh have ABB REF615 relays, and their recordings start arriving in May (drop/2026-05/):
+    COMTRADE 2013 with BINARY32 and FLOAT32 DAT files in primary units, upper-case .CFG/.DAT, and from Saltmarsh the single-file
+    .cff form with CFG, INF, HDR and DAT sections. The commissioning notes (vendor_notes/REF615_channels.txt) map IL1/IL2/IL3/Io/U1-U3
+    and TRIP_OUT/CB_CLOSED/START to our names. Same register, same summaries, both vendors side by side.'
+  fixtures:
+  - drop/2026-05/
+  - vendor_notes/REF615_channels.txt
+  hidden_checks: 'May summary types equal truth and currents within 100 A (primary already: no second CT ratio); IL2 peak
+    of the FLOAT32 QHL-F03 file within 0.3 %; IL2 of the binary QHL-F02 .cff and IL1 of the ASCII SMH-F01 .cff within 0.5
+    %; after ingesting April and May the register lists both EWD-F03 and QHL-F01 recordings.'
+- n: 5
+  theme: Fault events and operation review
+  kind: add
+  turn1_intent: 'now the point of it all: group the recordings of one station that see the same fault (within a second) into
+    an event; for each relay compare the measured operate time (inception to trip bit) with the expected time under the settings
+    in force that day: correct within max(40 ms, 7.5 %), slow, fast, tripped without a fault (unwanted), did not trip although
+    it should have (failed), or no settings in force; the grading margin between a feeder and its upstream incomer (flag under
+    0.30 s). Events go into a review queue he and the technologists sign off (who, when). June''s drop (drop/2026-06/) has
+    the full mix.'
+  fixtures:
+  - drop/2026-06/
+  hidden_checks: June review verdicts equal truth (EWD-F05 slow, QHL-F01 failed with QHL-INC1 correct as backup, EWD-F01 unwanted,
+    QHL-F02 fast, HRD-F07 no-settings, incomers no-op-ok); measured and expected times within 30 ms; the HRD-F06 event's margin
+    (0.19 s after the T1 regrade) is flagged and no other; after signing off the 2 June EWD-F03 event it is gone from the
+    open queue while EWD-F05 and QHL-F01 remain.
+- n: 6
+  theme: Energisations are not faults
+  kind: reliability
+  turn1_intent: 'field report FR-2026-031 (field/energisation_report_2026-07.txt): after the 4 July storm the crews re-energised
+    feeders that had been off for two days, every re-energisation produced a recording, and the register filed them as three-phase
+    faults in the queue and the fault counts. The recordings are in drop/2026-07/. Use the second-harmonic content in the
+    first cycle (15 % or more is inrush) to file them as energisations: kept in the register, out of the review queue and
+    the fault statistics. HRD-F01 at 06:31 closed onto a tree and tripped: that one stays a fault.'
+  fixtures:
+  - field/energisation_report_2026-07.txt
+  - drop/2026-07/
+  hidden_checks: 'July review equals truth: EWD-F02, EWD-F06, HRD-F03, QHL-F03 are energisations, HRD-F01 (switch onto fault)
+    and EWD-F04 correct; the open queue lists HRD-F01 and EWD-F04 and none of the four; the summary marks EWD-F06 as an energisation/inrush;
+    HRD-F01 stays an ABC fault.'
+- n: 7
+  theme: Repeat faults and slow breakers
+  kind: add
+  turn1_intent: 'the asset manager wants the maintenance list from the recordings. Ingest the year''s archive (archive/, July
+    2025 to June 2026) and report: feeders with three or more fault events within 30 days (energisations do not count), breaker
+    clearing times (trip bit to the breaker-closed contact dropping) against each breaker''s own baseline with the slow ones
+    listed, and relays in relays.csv that have no settings record at all. CSV reports the crews and the asset manager can
+    open.'
+  fixtures:
+  - archive/
+  hidden_checks: repeat-fault report equals truth (EWD-F02 3, HRD-F05 4) and does not list EWD-F06 (2 faults + 3 energisations);
+    slow breakers = HRD-CB-04 only, baseline and recent within 1.5 ms (50.0 → 66.9 ms); EWD-CB-07 (51.9 → 54.4) is not slow;
+    relays without settings = HRD-F07 only.
+- n: 8
+  theme: Plots go, extracts come
+  kind: remove
+  turn1_intent: 'the register folder is close to a gigabyte and the SVG plots are 60 % of it (notes/register_disk_usage_2026-09.txt);
+    nobody opens them, everyone looks at recordings in SynchroWAVe or the REF615 tool. Remove the per-recording plots from
+    session 2 (no more SVGs, delete the existing ones and say how much space came back, asking for plots gets a clear message).
+    What the team does need is a quick CSV of two or three channels over a time window around the trigger, in primary units,
+    for reports and settings studies: add `extract`.'
+  fixtures:
+  - notes/register_disk_usage_2026-09.txt
+  hidden_checks: ingest + summary writes no .svg anywhere; extract of IA and VA for the April EWD-F03 recording from -0.02
+    to 0.06 s equals truth (128 rows, primary units, within 0.6); extract of IL1 and Io from the QHL-F02 .cff equals truth;
+    a request for plots the old way gets a message that plots are gone (pointing to extract) and writes no SVG.
+- n: 9
+  theme: Ten years of recordings
+  kind: optimise
+  turn1_intent: 'the archive team sent a sample of the decade (bulk/archive_sample_2016-2026.tar: 6,000 recordings plus the
+    archive server''s file listing manifest_2026-10.csv) and will send a new listing every month. Ingest through the listing
+    so a monthly run reads only new or changed files (manifest_2026-11.csv adds 40), keep everything the summaries, trends
+    and review need in the register index so queries never reopen DAT files (old DATs move to tape), and make the first ingest
+    of the decade fast and the memory flat. A statistics command (recordings, fault recordings, energisations).'
+  fixtures:
+  - bulk/archive_sample_2016-2026.tar
+  hidden_checks: ingesting the 6,000-recording sample through manifest_2026-10.csv takes under 240 s and 1 GB RSS and the
+    stats say 6000 recordings and 4808 fault recordings; ingesting manifest_2026-11.csv afterwards reports 40 new and 6040
+    in total; with every .dat deleted after the ingest the stats still say 4808.
+- n: 10
+  theme: Settings database as the source
+  kind: support
+  turn1_intent: 'the settings team moved to a settings database and sends an export (settings/settings_db_export_2026-11-09.csv,
+    README beside it): every change order as rows, plus CORRECTED rows where an order was entered wrongly and fixed later,
+    and change orders that never reached the share. Import it as the source from now on, show what changed between versions
+    of a relay''s settings, and when a correction changes settings for a past period, re-review the events in that period
+    and list what changed (expected time, verdict). Events already signed off keep their sign-off as it was; the re-review
+    opens a new item.'
+  fixtures:
+  - settings/settings_db_export_2026-11-09.csv
+  - settings/settings_db_export_README.txt
+  hidden_checks: after importing the export over the June drop the re-review list equals truth (EWD-F05 slow → correct, EWD-F03
+    0.313 → 0.317 s, verdict unchanged) with times within 30 ms; a sign-off on the EWD-F05 event made before the import is
+    still shown (AR); the diff for EWD-F05 shows TMS 0.10 → 0.18 under CO-2026-015; HRD-F07's first record (effective 1 August)
+    does not apply to its June event (still no-settings).
+assets:
+  manifest: assets/faultrep/ASSETS.md
+  file_manifest: assets/faultrep/MANIFEST.json
+  samples: assets/faultrep/samples/
+  generators: assets/faultrep/gen/
+  truth: assets/faultrep/truth/
+  check_inputs: assets/faultrep/check_inputs/
+checks:
+  dir: checks/faultrep/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: c
+    version: C11, gcc 13 or newer
+    tools:
+    - cmake 3.28
+    - ctest
+    - make or ninja
+  system_packages: []
+  system_libs:
+  - libm (glibc)
+  jade_ok: true
+  deps_by_session:
+    s1-s10:
+      none: []
+  check_host_tools:
+  - tar (s9 adapter unpacks the archive sample)
+  - find
+  display: headless
+  staging_per_session_mb:
+    s1-s8: 7
+    s9: 90
+    s10: 7
+  vendored_mb: 0
+  build_dirs_mb:
+    build: 5
+  difficulty: 4
+  asset_tier: generated

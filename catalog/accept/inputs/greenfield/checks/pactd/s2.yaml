@@ -1,0 +1,121 @@
+# pactd s2 -- Query language (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 2
+rules:
+  R_parse_error: 'Turn 2-4: a malformed query is refused with a readable message pointing at the position.'
+specs:
+- id: s2.q1
+  severity: unmissable
+  action:
+    name: query
+    args:
+      contracts: '{in:ct}'
+      today: '2027-03-01'
+      q: due within 60d where supplier.kind = maintenance and auto_renew order by notice_date
+  inputs:
+    ct: samples/contracts
+  expected:
+  - compare: contains
+    value: C-1199
+  - compare: contains
+    value: C-1289
+  - compare: contains
+    value: C-1087
+  - compare: contains
+    value: C-1189
+  - compare: contains
+    value: C-1280
+  - compare: contains
+    value: C-1516
+  - compare: contains
+    value: C-1190
+  - compare: contains
+    value: C-1604
+  - compare: regex
+    value: C-1087[\s\S]*C-1280[\s\S]*C-1516[\s\S]*C-1604
+  how_they_know: the maintenance renewals due in the next 60 days are missing or out of date order
+- id: s2.q2
+  action:
+    name: query
+    args:
+      contracts: '{in:ct}'
+      today: '2027-03-01'
+      q: where supplier.country = SE and annual_value_eur >= 500000 and not auto_renew
+  inputs:
+    ct: samples/contracts
+  expected:
+  - compare: contains
+    value: C-1003
+  - compare: contains
+    value: C-1206
+  - compare: contains
+    value: C-1276
+  - compare: contains
+    value: C-1305
+  - compare: contains
+    value: C-1381
+  - compare: contains
+    value: C-1384
+  - compare: contains
+    value: C-1401
+  - compare: contains
+    value: C-1459
+  - compare: contains
+    value: C-1468
+  - compare: contains
+    value: C-1477
+  - compare: contains
+    value: C-1485
+  - compare: contains
+    value: C-1490
+  - compare: not-contains
+    value: C-1017
+  how_they_know: a filter with numbers, 'not' and 'and' gives the wrong contracts
+- id: s2.fulltext
+  action:
+    name: query
+    args:
+      contracts: '{in:ct}'
+      today: '2027-03-01'
+      q: where notes ~ "price review"
+  inputs:
+    ct: samples/contracts
+  expected:
+  - compare: contains
+    value: C-1009
+  - compare: contains
+    value: C-1017
+  - compare: contains
+    value: C-1019
+  - compare: contains
+    value: C-1020
+  - compare: contains
+    value: C-1028
+  - compare: contains
+    value: C-1037
+  - compare: contains
+    value: C-1047
+  - compare: contains
+    value: C-1051
+  - compare: contains
+    value: C-1058
+  - compare: contains
+    value: C-1071
+  - compare: regex
+    value: ^(?![\s\S]*\bC-1001\b)
+  how_they_know: searching the clause notes for 'price review' misses contracts
+- id: s2.parse_error
+  rule_id: R_parse_error
+  action:
+    name: query
+    args:
+      contracts: '{in:ct}'
+      today: '2027-03-01'
+      q: due within 60 where supplier.kind = = maintenance
+  inputs:
+    ct: samples/contracts
+  expected:
+    compare: regex
+    of: all
+    value: (?i)(expect|unexpected|syntax|parse|error)
+  how_they_know: a typo in a query returns everything or a stack trace
+  hunt_only: true

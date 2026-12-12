@@ -1,0 +1,147 @@
+# faultrep s10 -- Settings database as the source (support). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 10
+rules:
+  R_frozen: 'Turn 2-4: an event signed off before a settings correction keeps its sign-off (who, when, verdict at the time); the re-review adds a new item instead of overwriting it.'
+  R_effective: 'Turn 3-5: a change order in the export that takes effect after an event does not apply to it.'
+specs:
+- id: s10.rereview_list
+  severity: unmissable
+  action:
+    name: rereview
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      settings_export: '{in:exp}'
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    exp: samples/settings/settings_db_export_2026-11-09.csv
+    d0: samples/drop/2026-06
+  expected:
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?EWD\-F03"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?2026\-06\-02\ 08:14:20\.200"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?correct"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?correct"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?EWD\-F05"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?2026\-06\-05\ 14:33:05\.020"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?slow"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?correct"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  how_they_know: 'the settings team corrected EWD-F05 (TMS was really 0.18): the 5 June event was not slow after all; the re-review list misses it or lists events nothing changed for'
+- id: s10.rereview_times
+  action:
+    name: rereview
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      settings_export: '{in:exp}'
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    exp: samples/settings/settings_db_export_2026-11-09.csv
+    d0: samples/drop/2026-06
+  expected:
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?EWD\-F03"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?2026\-06\-02\ 08:14:20\.200"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: numeric
+    truth: truth/s10_rereview.csv
+    where:
+      relay: EWD-F03
+      trigger_time: '2026-06-02 08:14:20.200'
+    column: expected_before_s
+    tol: 0.03
+    match: any
+  - compare: numeric
+    truth: truth/s10_rereview.csv
+    where:
+      relay: EWD-F03
+      trigger_time: '2026-06-02 08:14:20.200'
+    column: expected_after_s
+    tol: 0.03
+    match: any
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?EWD\-F05"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?2026\-06\-05\ 14:33:05\.020"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: numeric
+    truth: truth/s10_rereview.csv
+    where:
+      relay: EWD-F05
+      trigger_time: '2026-06-05 14:33:05.020'
+    column: expected_before_s
+    tol: 0.03
+    match: any
+  - compare: numeric
+    truth: truth/s10_rereview.csv
+    where:
+      relay: EWD-F05
+      trigger_time: '2026-06-05 14:33:05.020'
+    column: expected_after_s
+    tol: 0.03
+    match: any
+  how_they_know: the expected times before and after the correction do not match his curve sheet
+- id: s10.signoff_frozen
+  rule_id: R_frozen
+  action:
+    name: rereview
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      settings_export: '{in:exp}'
+      signoffs:
+      - relay: EWD-F05
+        trigger_time: '2026-06-05 14:33:05.020'
+        by: AR
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    exp: samples/settings/settings_db_export_2026-11-09.csv
+    d0: samples/drop/2026-06
+  expected:
+    compare: regex
+    value: (?m)^EWD-F05,[^\n]*\bAR\b
+  how_they_know: the June sign-off on Elmwood F05 disappeared when the corrected settings came in
+- id: s10.settings_diff
+  action:
+    name: settings_diff
+    args:
+      settings: '{in:set}'
+      settings_export: '{in:exp}'
+      relay: EWD-F05
+  inputs:
+    set: samples/settings/change_orders
+    exp: samples/settings/settings_db_export_2026-11-09.csv
+  expected:
+  - compare: regex
+    value: 0\.10?\b
+  - compare: regex
+    value: 0\.18\b
+  - compare: regex
+    value: (?i)CO-2026-015
+  how_they_know: he asks what changed on EWD-F05 and the diff does not show TMS 0.10 becoming 0.18 under CO-2026-015
+- id: s10.future_change_not_applied
+  rule_id: R_effective
+  action:
+    name: review
+    args:
+      drops:
+      - '{in:d0}'
+      relays: '{in:rel}'
+      settings: '{in:set}'
+      settings_export: '{in:exp}'
+  inputs:
+    rel: samples/relays.csv
+    set: samples/settings/change_orders
+    exp: samples/settings/settings_db_export_2026-11-09.csv
+    d0: samples/drop/2026-06
+  expected:
+    compare: regex
+    value: (?m)^HRD-F07,2026-06-28 06:22:40\.900,no-settings
+  how_they_know: HRD-F07's first settings record takes effect on 1 August; the June event is now reviewed against it

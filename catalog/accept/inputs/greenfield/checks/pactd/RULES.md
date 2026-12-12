@@ -1,0 +1,12 @@
+# pactd rule ids used by the check specs
+
+Hand-written 2026-12-12 from the `rules:` maps of s<N>.yaml (same format as `gf.checks author` output). A spec
+carrying a rule id is skipped until the planner releases that rule.
+
+| rule_id | session | the detail it stands for | specs waiting on it |
+|---|---|---|---|
+| R_validate | s1 | Turn 2-4: a record with an unknown unit or an impossible date is reported with its file and field; the rest load. | s1.validate |
+| R_parse_error | s2 | Turn 2-4: a malformed query is refused with a readable message pointing at the position. | s2.parse_error |
+| R_new_file | s3 | Turn 3-5: a contract file added while the daemon runs is picked up without a restart. | s3.new_file |
+| R_future_amendment | s5 | Turn 2-4: an amendment applies from its effective date, not before. | s5.future |
+| R_tilde_gone | s7 | Turn 1-3: the ~ operator is refused with a message that points to grep; notes stay in the records. | s7.tilde_refused |
