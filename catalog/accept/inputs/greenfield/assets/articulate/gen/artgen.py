@@ -552,6 +552,84 @@ def tail(rng, ours, colleges, rules, studs, facts):
             out.append([s[0]["student"], prog_of[s[0]["student"]], rq, hit])
     w(f"{TRU}/s10/requirements.csv", csvt(["student_id", "program", "requirement", "satisfied_by"], out))
     facts["s10"] = {"students": len(s10), "satisfied": sum(1 for r in out if r[3])}
+    # ---- final review (2026-12-12): more check-time inputs and truth
+    # s1: grade minimums (P meets C / C- / D and none; W, F, I never; D- fails D)
+    gr = []
+    single = [r for r in rules["CVCC"] if len(r.sources) == 1 and "XXX" not in r.target]
+    plan = [("P", "C"), ("P", None), ("P", "D"), ("W", None), ("F", "D"), ("I", None), ("D", "C-"), ("D-", "D"),
+            ("C-", "C-"), ("C", "C"), ("D", "D"), ("B", "C")]
+    used_r = set()
+    for k, (g, mn) in enumerate(plan):
+        if k % 4 == 0:
+            used_r = set()
+        r = next(x for x in single if x.minimum == mn and x.rid not in used_r)
+        used_r.add(r.rid)
+        crs = r.sources[0]
+        gr.append(dict(student=str(7990001 + k // 4), college="CVCC", course=crs, term="2024FA", grade=g,
+                       credits=str(colleges["CVCC"]["cat"][crs][0].credits)))
+    gs = [[x for x in gr if x["student"] == sid_] for sid_ in sorted({x["student"] for x in gr})]
+    w(f"{CHK}/transcripts/s1-grades.csv", tr_csv(gs))
+    w(f"{TRU}/s1/evaluation_grades.csv", csvt(EV_HDR, ev_rows(gs, rules, colleges, ours, "any")))
+    w(f"{TRU}/s1/unmatched_quarter_specific.csv", csvt(["student_id", "course"],
+                                                       [[s[0]["student"], c] for s in s1b for _, c in evaluate(s, rules, colleges, ours, "any")[1]]))
+    w(f"{TRU}/s1/summary_quarter_specific.csv", csvt(["student_id", "total_credits"], sum_rows(s1b, rules, colleges, ours, "any", "per-course")))
+    # s1: an agreement file with a typo on line 9 (no "=>")
+    L = open(f"{SAM}/agreements/cvcc.agr").read().split("\n")
+    assert ": " in L[8] and "=>" in L[8], L[8]
+    L[8] = L[8].replace(" => ", " ")
+    w(f"{CHK}/agreements-typo/cvcc.agr", "\n".join(L))
+    facts["s1"]["typo_line"] = [9, L[8]]
+    # s3: the explanation names the dated rule; quarter college under dated rules (WI terms)
+    ex3 = next((s[0]["student"], c[0].rid) for s in s3 for c in evaluate(s, dated, colleges, ours, "any")[0] if c[0].rid.endswith("B"))
+    s3q = [s for s in studs if s[0]["college"] == "LKCC" and not overlap(s)]
+    w(f"{CHK}/transcripts/s3-dated-quarter.csv", tr_csv(s3q))
+    w(f"{TRU}/s3/evaluation_dated_quarter.csv", csvt(EV_HDR, ev_rows(s3q, dated, colleges, ours, "any")))
+    facts["s3"]["explain"] = list(ex3)
+    facts["s3"]["quarter_students"] = len(s3q)
+    facts["s3"]["quarter_wi_rows"] = sum(1 for s in s3q for r in s if r["term"].endswith("WI"))
+    # s5: the explanation of a blocked rule names the rule that used the course first; unmatched after consume-once
+    ex5 = None
+    for s in same:
+        held, cand = candidates(s, rules)
+        chosen, _ = evaluate(s, rules, colleges, ours, "once")
+        for rule, rows in cand:
+            if (rule, rows) in chosen:
+                continue
+            ks = {(rule.college, x["course"]) for x in rows}
+            blocker = next(c[0].rid for c in chosen if ks & {(c[0].college, x["course"]) for x in c[1]})
+            ex5 = (s[0]["student"], rule.rid, blocker)
+            break
+        if ex5:
+            break
+    facts["s5"]["explain"] = list(ex5)
+    w(f"{TRU}/s5/unmatched_once.csv", csvt(["student_id", "course"],
+                                            [[s[0]["student"], c] for s in same for _, c in evaluate(s, rules, colleges, ours, "once")[1]]))
+    # s6: totals of the semester overlap students (best allocation; s9 does not touch semester totals)
+    ovs = [s for s in ov if sem(s)]
+    w(f"{CHK}/transcripts/s6-overlap-semester.csv", tr_csv(ovs))
+    w(f"{TRU}/s6/summary_best_semester_overlap.csv", csvt(["student_id", "total_credits"], sum_rows(ovs, rules, colleges, ours, "best", "per-course")))
+    # s7: the unarticulated students' unmatched list without suggestions
+    w(f"{TRU}/s7/unmatched_s4.csv", csvt(["student_id", "course"],
+                                         [[s[0]["student"], c] for s in s4 for _, c in evaluate(s, rules, colleges, ours, "best")[1]]))
+    # s8: the queue after the decisions (decided items, NO CREDIT included, leave the queue)
+    decided = {(d_[1], d_[2]) for d_ in dec}
+    w(f"{TRU}/s8/queue_after_decisions.csv", csvt(["department", "college", "course", "title", "students"],
+                                                  [r for r in qrows if (r[1], r[2]) not in decided]))
+    facts["s8"]["queue_after"] = sum(1 for r in qrows if (r[1], r[2]) not in decided)
+    # s9: rows keep per-course values
+    w(f"{TRU}/s9/evaluation_quarter_electives.csv", csvt(EV_HDR, ev_rows(s9, rules, colleges, ours, "best")))
+    # s10: requirements for overlap students (best allocation first, then one course per requirement)
+    out2 = []
+    for s in ovs:
+        ch, _ = evaluate(s, rules, colleges, ours, "best")
+        have = [c[0].target for c in ch]
+        used = set()
+        for rq, opts in progs[prog_of[s[0]["student"]]]:
+            hit = next((o for o in opts if o in have and o not in used), "")
+            if hit:
+                used.add(hit)
+            out2.append([s[0]["student"], prog_of[s[0]["student"]], rq, hit])
+    w(f"{TRU}/s10/requirements_overlap.csv", csvt(["student_id", "program", "requirement", "satisfied_by"], out2))
     docs(colleges, ours, facts, same)
     w(f"{TRU}/facts.json", json.dumps(facts, indent=1, sort_keys=True) + "\n")
     print(json.dumps(facts)[:1500])

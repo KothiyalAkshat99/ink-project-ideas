@@ -4,16 +4,16 @@
 **Domain:** higher-education registrar operations · **Depth:** 4/5 · **Platform:** Rust command line on the
 registrar's office server; files in, files out; no network, no browser
 
-**Persona:** Maren Halvorsen, 41, developer in the registrar's office at Westmark State University (fictional), which
+**Persona:** Joanna Fairbairn, 41, developer in the registrar's office at Westmark State University (fictional), which
 takes about 3,000 transfer students a year from community colleges. She maintains the student-records integrations
 and writes Rust for the office's batch jobs. Transfer evaluations come from a 40,000-row equivalency table in the old
 student system plus agreements in PDFs, appeals land on decisions nobody can explain, and the evaluation team keeps a
-spreadsheet of exceptions. The office is moving off the old system this year, and Maren wants the agreements written
+spreadsheet of exceptions. The office is moving off the old system this year, and Joanna wants the agreements written
 down as rules the tool can explain.
 
-**Why not an existing tool:** a Salesforce community-sprint prototype (transfer-equivalency-credits-eda) and hosted
-services (Transfer Explorer, CourseWise) exist; none is an open articulation engine with explanations, dated rules and
-an allocation search.
+**Why not an existing tool:** CollegeSource's TES and Transferology, CUNY's Transfer Explorer and the
+student system's own articulation tables exist; none is an articulation engine the office owns, with explanations,
+dated rules and an allocation search.
 
 ## Stack
 
@@ -48,7 +48,7 @@ decision rules, conversion policy and the requirement mapping.
 ## Assets
 
 **Where the persona keeps it:** in the project folder: `catalog/` (Westmark's course list and the six partners'),
-`agreements/` (the rule files the evaluation team and Maren wrote from the PDFs), `transcripts/`, `legacy/`, later
+`agreements/` (the rule files the evaluation team and Joanna wrote from the PDFs), `transcripts/`, `legacy/`, later
 `agreements-2026/`, `feed/`, `decisions/`, `programs/`, plus `docs/` and `notes/`.
 
 | File | What it is | First session |
@@ -74,7 +74,7 @@ requirements and `facts.json`.
 **Vision.** Every transfer decision is a rule that can be read, dated and explained; appeals are answered from the
 explanation; what the rules cannot decide goes to the department that can, and comes back as a rule.
 
-**Who uses it.** Maren maintains it; the transfer evaluation team runs evaluations and answers appeals; departments
+**Who uses it.** Joanna maintains it; the transfer evaluation team runs evaluations and answers appeals; departments
 decide unmatched courses; advisers read the requirement mapping.
 
 **Core domain model.** `Course`, `Agreement` (college, system), `Rule` (id, sources, target, minimum, from/to),
@@ -136,7 +136,7 @@ s7, s9, s10.
 **Turn-1 intent:** wants a Rust tool, articulate, that reads the partner agreements written in the office's rule syntax (docs/rule-language.md; agreements/*.agr) with a hand-written parser, evaluates transfer transcripts (transcripts/transcripts-2026-spring.csv) against them and writes the evaluation, summary and unmatched files the doc describes, plus an explanation per student a counsellor can read. Crates are vendored (cargo build --offline); no internet.
 **Deps:** csv 1.3.1, serde 1.0.215, serde_json 1.0.133, proptest 1.5.0 (dev).
 **Fixtures:** catalog/, agreements/, transcripts/transcripts-2026-spring.csv, docs/rule-language.md.
-**Hidden checks:** check_inputs/transcripts/s1-semester.csv (237 students without combination overlaps): evaluation, summary (rule) and unmatched (rule) equal truth/s1; s1-quarter-specific.csv (49) evaluation equals truth; same bytes twice.
+**Hidden checks:** check_inputs/transcripts/s1-semester.csv (237 students without combination overlaps): evaluation, summary (rule) and unmatched (rule) equal truth/s1; s1-quarter-specific.csv (49) evaluation, unmatched (rule) and summary (rule) equal truth; same bytes twice; (rule) s1-grades.csv (P under min C / C- / D, W, F, I, D under min C-, D- under min D) equals truth/s1/evaluation_grades.csv; (rule) check_inputs/agreements-typo/ (line 9 of the Cedar Valley file lost its `=>`): the error names line 9.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -150,7 +150,7 @@ s7, s9, s10.
 ### S2 — The legacy table (support (import the old system's export))
 **Turn-1 intent:** the old student system's equivalency table is the only record for 120 institutions without a written agreement (legacy/equivalency-export.csv, docs/legacy-export.md). Translate it into rules, institution by institution, and report every row that cannot be translated with one of the reasons in the doc, so the evaluation team can work through them.
 **Fixtures:** legacy/equivalency-export.csv, docs/legacy-export.md.
-**Hidden checks:** report equals truth/s2/legacy_report.csv (bad-term 415, combo-mismatch 240, duplicate 3, needs-review 526, no-target 452, unknown-target 387); check_inputs/transcripts/s2-legacy-I017.csv evaluation equals truth; (rule) 2023 printed.
+**Hidden checks:** report equals truth/s2/legacy_report.csv (bad-term 415, combo-mismatch 240, duplicate 3, needs-review 526, no-target 452, unknown-target 387); check_inputs/transcripts/s2-legacy-I017.csv evaluation equals truth; (rule) 2023 printed; (rule) the bad-term count 415 printed on its reason's line.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -164,7 +164,7 @@ s7, s9, s10.
 ### S3 — Agreements with dates (add)
 **Turn-1 intent:** agreements change: the 2026 consolidation (agreements-2026/, docs/agreements-2026.md) adds `from` and `to` terms to rules, and the term in which the student took the course decides which rule applies. Extend the language and the evaluation; explanations say which dated rule was used.
 **Fixtures:** agreements-2026/, docs/agreements-2026.md.
-**Hidden checks:** check_inputs/transcripts/s3-dated.csv (119 students) with agreements-2026/ equals truth/s3; 21 rules split at 2023FA with a raised minimum; s1 specs run as regressions.
+**Hidden checks:** check_inputs/transcripts/s3-dated.csv (119 students) with agreements-2026/ equals truth/s3; 21 rules split at 2023FA with a raised minimum; s3-dated-quarter.csv (60 Lakeshore students, 73 winter-quarter rows) equals truth/s3/evaluation_dated_quarter.csv; (rule) `explain` for student 7000123 names CVCC-0016B; s1 specs run as regressions.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -177,7 +177,7 @@ s7, s9, s10.
 ### S4 — Suggestions (add)
 **Turn-1 intent:** the evaluation team asks for suggestions (notes/suggestions-request.txt): for unmatched courses that no rule mentions, up to three Westmark courses scored by title and description similarity from the statewide course-description feed the office licenses (feed/course-descriptions-2026.jsonl), for the evaluator to accept; an accepted suggestion becomes a rule.
 **Fixtures:** feed/course-descriptions-2026.jsonl, docs/suggestion-stopwords.txt, notes/suggestions-request.txt.
-**Hidden checks:** check_inputs/transcripts/s4-unarticulated.csv (7 students): suggestions equal truth/s4 (CSC 211 → CS 2010 first); (rule) through `suggest`, unsupported after s7.
+**Hidden checks:** check_inputs/transcripts/s4-unarticulated.csv (7 students): suggestions equal truth/s4; (rule) CSC 211 → CS 2010 ranked first. Both go through `suggest` and accept the old answer or a clear removal message (removed in s7).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -190,7 +190,7 @@ s7, s9, s10.
 ### S5 — The first appeal (reliability (fix from an appeal decision))
 **Turn-1 intent:** an appeal (notes/appeal-2026-03.txt): a student was credited for the same chemistry course inside two combinations. The associate registrar decided each course is used once, rules tried in file order. Apply it to every evaluation and say in the explanation why a rule did not apply.
 **Fixtures:** notes/appeal-2026-03.txt.
-**Hidden checks:** check_inputs/transcripts/s5-overlap.csv (4 students for whom file order and the s6 allocation agree, the appeal's student among them) equals truth/s5.
+**Hidden checks:** check_inputs/transcripts/s5-overlap.csv (4 students for whom file order and the s6 allocation agree, the appeal's student among them) equals truth/s5, and its unmatched list equals truth/s5/unmatched_once.csv; (rule) `explain` for 7000432 names NPCC-0282 as blocked by NPCC-0280.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -202,7 +202,7 @@ s7, s9, s10.
 ### S6 — Best allocation (add (a behaviour change))
 **Turn-1 intent:** file order costs students credit when an earlier combination blocks two later rules. The registrar's rule (notes/best-allocation.txt): the set of rules, each course used once, with the most transfer credit, then the most degree-applicable credit, then the sorted rule ids that come first.
 **Fixtures:** notes/best-allocation.txt.
-**Hidden checks:** check_inputs/transcripts/s6-overlap.csv equals truth/s6/evaluation_best.csv; s1-semester.csv equals truth/s6/evaluation_best_semester.csv.
+**Hidden checks:** check_inputs/transcripts/s6-overlap.csv equals truth/s6/evaluation_best.csv; s1-semester.csv equals truth/s6/evaluation_best_semester.csv; (rule) two runs on the overlap set give identical bytes (tie-break); s6-overlap-semester.csv totals equal truth/s6/summary_best_semester_overlap.csv.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -215,7 +215,7 @@ s7, s9, s10.
 ### S7 — The feed licence ends (remove (the course-description feed is no longer licensed))
 **Turn-1 intent:** the state transfer consortium moved the course-description feed to a paid service and the office's licence was not renewed (notes/feed-licence-2026.txt): copies and anything derived from it must be deleted by 30 June. Remove the suggestions added in s4 and the feed import, and delete stored descriptions; rules that evaluators already accepted are the office's own and stay.
 **Fixtures:** notes/feed-licence-2026.txt.
-**Hidden checks:** unmatched for s1-semester.csv equals truth/s1/unmatched_semester.csv; `suggest` reported unsupported.
+**Hidden checks:** through `evaluate` only: unmatched for s1-semester.csv equals truth/s1/unmatched_semester.csv; unmatched for the s4 students equals truth/s7/unmatched_s4.csv and mentions no suggestion. The s4 specs accept a clear removal message from here on (skipped if the adapter lists `suggest` unsupported).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -227,7 +227,7 @@ s7, s9, s10.
 ### S8 — Faculty review (add)
 **Turn-1 intent:** unmatched courses now go to the departments (docs/faculty-review.md): a review queue per department from docs/subject-routing.csv, and the departments' decisions (decisions/faculty-decisions-2026-07.csv) become rules of the college's agreement with the decision id as rule id, applying from the effective term.
 **Fixtures:** docs/faculty-review.md, docs/subject-routing.csv, decisions/faculty-decisions-2026-07.csv.
-**Hidden checks:** queue equals truth/s8/queue.csv; check_inputs/transcripts/s8-decided.csv after the decisions equals truth/s8/evaluation_after_decisions.csv.
+**Hidden checks:** queue equals truth/s8/queue.csv; check_inputs/transcripts/s8-decided.csv after the decisions equals truth/s8/evaluation_after_decisions.csv; the queue after the decisions is empty (truth/s8/queue_after_decisions.csv: every item decided, NO CREDIT included).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -240,7 +240,7 @@ s7, s9, s10.
 ### S9 — The conversion appeal (reliability (fix from the published catalogue policy))
 **Turn-1 intent:** a second appeal quotes the published catalogue (notes/appeal-2026-08.txt): quarter hours convert on the total, rounded to the nearest tenth, not per course. Follow it for totals, keep per-course values on the rows for information, re-evaluate stored evaluations and list the students whose total changed.
 **Fixtures:** notes/appeal-2026-08.txt.
-**Hidden checks:** check_inputs/transcripts/s9-quarter-electives.csv summary equals truth/s9/summary_total_rounding.csv; s1-semester.csv summary equals truth/s1. The changed-students list (truth/s9/changed_students.txt) needs stored evaluations from earlier sessions and is reviewed by reading, not by a spec.
+**Hidden checks:** check_inputs/transcripts/s9-quarter-electives.csv summary equals truth/s9/summary_total_rounding.csv; s1-semester.csv summary equals truth/s1; the s9 rows keep per-course values (truth/s9/evaluation_quarter_electives.csv). The changed-students list (truth/s9/changed_students.txt) needs stored evaluations from earlier sessions and is reviewed by reading, not by a spec.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -252,7 +252,7 @@ s7, s9, s10.
 ### S10 — Degree requirements (support (advising asks for requirement mapping))
 **Turn-1 intent:** advising wants to see which programme requirements a student's transfer credit satisfies (docs/degree-requirements.md, programs/requirements.csv, transcripts/students-programs.csv): a small second rule set on top of the evaluation.
 **Fixtures:** programs/requirements.csv, transcripts/students-programs.csv, docs/degree-requirements.md.
-**Hidden checks:** check_inputs/transcripts/s10-requirements.csv (58 students) equals truth/s10/requirements.csv.
+**Hidden checks:** check_inputs/transcripts/s10-requirements.csv (58 students) equals truth/s10/requirements.csv; s6-overlap-semester.csv equals truth/s10/requirements_overlap.csv (mapping after the best allocation).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -269,6 +269,6 @@ s7, s9, s10.
 - **Removal story:** a licence change (the course-description feed moves to a paid service and must be deleted), not
   an incident.
 - **Spec leniency:** outputs compared as CSV rows (order ignored, header skipped, numbers to ±0.005).
-- **Removed-feature specs:** the s4 spec goes through `suggest`, reported unsupported after s7.
+- **Removed-feature specs (final review 2026-12-12):** the two s4 specs go through `suggest` and accept either the old answer or a clear removal message (stdout or stderr); if the adapter lists `suggest` unsupported after s7 they are skipped. The s7 specs check the removal only through `evaluate`.
 - **Regression safety:** each session's subset is chosen so later semantics (consume once, best allocation, total
   rounding) give the same expected output, so earlier specs stay true.

@@ -4,14 +4,14 @@
   "title": "articulate: transfer credit articulation engine (a rule language for course-equivalency agreements, transcript evaluation with explanations, legacy import, effective dating, best allocation, faculty review)",
   "collection": "new50",
   "source": "new-ideas-50/README.md#48",
-  "about": "I'm the developer in the registrar's office of a state university that takes about 3,000 transfer students a year. Our equivalency table has 40,000 rows and many exceptions, and appeals land on decisions nobody can explain, so I am building a Rust tool that encodes the agreements with our partner colleges as rules, evaluates transcripts with an explanation for every course, imports the old table, and sends what it cannot match to the departments.",
+  "about": "I'm the developer in the registrar's office of a state university that takes about 3,000 transfer students a year. Our equivalency table has 40,000 rows and many exceptions, and appeals land on decisions nobody can explain. We are moving off the old student system this year; I want the agreements with our partner colleges written as rules in a Rust tool that evaluates transcripts with an explanation for every course, imports the old table and sends what it cannot match to the departments.",
   "persona": "Developer in the registrar's office of a state university with about 3,000 transfer students a year; she maintains the student-records integrations and writes Rust",
   "stack": {
     "language": "Rust (stable, edition 2021)",
     "marker": "Cargo.toml",
     "build": "cargo build --release --offline",
     "test": "cargo test --offline",
-    "starter": "Empty project folder next to Maren's catalog/, agreements/, transcripts/, legacy/, docs/ and notes/ folders; vendor/ holds the crates below with a .cargo/config.toml pointing at it. The model creates the articulate crate (a hand-written parser for the rule language) and its tests. No servers, no browser.",
+    "starter": "Empty project folder next to Joanna's catalog/, agreements/, transcripts/, legacy/, docs/ and notes/ folders; vendor/ holds the crates below with a .cargo/config.toml pointing at it. The model creates the articulate crate (a hand-written parser for the rule language) and its tests. No servers, no browser.",
     "dependencies": {
       "1": [
         "csv 1.3.1",
@@ -27,7 +27,7 @@
       "kind": "add",
       "intent": "wants a Rust tool, articulate, that reads the partner agreements written in the office's rule syntax (docs/rule-language.md; agreements/*.agr) with a hand-written parser, evaluates transfer transcripts (transcripts/transcripts-2026-spring.csv) against them and writes the evaluation, summary and unmatched files the doc describes, plus an explanation per student a counsellor can read. Crates are vendored (cargo build --offline); no internet.",
       "fixtures": "`catalog/`, `agreements/`, `transcripts/transcripts-2026-spring.csv`, `docs/rule-language.md`",
-      "check": "Semester students' evaluations, summaries and unmatched lists equal the truth; quarter students get Westmark credits for specific courses; identical bytes on a second run.",
+      "check": "Semester students' evaluations, summaries and unmatched lists equal the truth; quarter students get Westmark credits for specific courses (evaluation, unmatched and totals); grade minimums with P, W, F and I; a typo in an agreement is reported with its line; identical bytes on a second run.",
       "followups": [
         {
           "when": "turn 2 (add)",
@@ -56,7 +56,7 @@
       "kind": "support",
       "intent": "the old student system's equivalency table is the only record for 120 institutions without a written agreement (legacy/equivalency-export.csv, docs/legacy-export.md). Translate it into rules, institution by institution, and report every row that cannot be translated with one of the reasons in the doc, so the evaluation team can work through them.",
       "fixtures": "`legacy/equivalency-export.csv`, `docs/legacy-export.md`",
-      "check": "The report equals the truth (2,023 rows over six reasons); students from a legacy-only institution are evaluated correctly with the translated rules; the import prints its counts.",
+      "check": "The report equals the truth (2,023 rows over six reasons); students from a legacy-only institution are evaluated correctly with the translated rules; the import prints its counts, per reason (415 bad terms).",
       "followups": [
         {
           "when": "turn 2 (add)",
@@ -85,7 +85,7 @@
       "kind": "add",
       "intent": "agreements change: the 2026 consolidation (agreements-2026/, docs/agreements-2026.md) adds `from` and `to` terms to rules, and the term in which the student took the course decides which rule applies. Extend the language and the evaluation; explanations say which dated rule was used.",
       "fixtures": "`agreements-2026/`, `docs/agreements-2026.md`",
-      "check": "Evaluations under the dated agreements equal the truth for Cedar Valley and Red Rock students; the undated agreements still give s1's results.",
+      "check": "Evaluations under the dated agreements equal the truth for Cedar Valley and Red Rock students and for Lakeshore's winter-quarter terms; the explanation names the dated rule (CVCC-0016B); the undated agreements still give s1's results.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -109,7 +109,7 @@
       "kind": "add",
       "intent": "the evaluation team asks for suggestions (notes/suggestions-request.txt): for unmatched courses that no rule mentions, up to three Westmark courses scored by title and description similarity from the statewide course-description feed the office licenses (feed/course-descriptions-2026.jsonl), for the evaluator to accept; an accepted suggestion becomes a rule.",
       "fixtures": "`feed/course-descriptions-2026.jsonl`, `docs/suggestion-stopwords.txt`, `notes/suggestions-request.txt`",
-      "check": "Suggestions for Red Rock's unarticulated database course and the other planted courses equal the truth.",
+      "check": "Suggestions for Red Rock's unarticulated database course (CS 2010 first) and the other planted courses equal the truth; after s7 these specs accept a clear removal message.",
       "followups": [
         {
           "when": "turn 2 (add)",
@@ -133,7 +133,7 @@
       "kind": "reliability",
       "intent": "an appeal (notes/appeal-2026-03.txt): a student was credited for the same chemistry course inside two combinations. The associate registrar decided each course is used once, rules tried in file order. Apply it to every evaluation and say in the explanation why a rule did not apply.",
       "fixtures": "`notes/appeal-2026-03.txt`",
-      "check": "Overlap students' evaluations equal the truth with each course used once.",
+      "check": "Overlap students' evaluations and unmatched lists equal the truth with each course used once; the explanation names the rule that used the shared course first.",
       "followups": [
         {
           "when": "turn 2 (add)",
@@ -152,7 +152,7 @@
       "kind": "add",
       "intent": "file order costs students credit when an earlier combination blocks two later rules. The registrar's rule (notes/best-allocation.txt): the set of rules, each course used once, with the most transfer credit, then the most degree-applicable credit, then the sorted rule ids that come first.",
       "fixtures": "`notes/best-allocation.txt`",
-      "check": "All 13 overlap students equal the truth (9 gain credit over file order); students without overlaps are unchanged.",
+      "check": "All 13 overlap students equal the truth (9 gain credit over file order), the same set on a second run, and the semester ones' totals match; students without overlaps are unchanged.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -176,7 +176,7 @@
       "kind": "remove",
       "intent": "the state transfer consortium moved the course-description feed to a paid service and the office's licence was not renewed (notes/feed-licence-2026.txt): copies and anything derived from it must be deleted by 30 June. Remove the suggestions added in s4 and the feed import, and delete stored descriptions; rules that evaluators already accepted are the office's own and stay.",
       "fixtures": "`notes/feed-licence-2026.txt`",
-      "check": "The unmatched list is back to s1's columns with no suggestions; the s4 spec is skipped from here on.",
+      "check": "The unmatched list is back to s1's columns with no suggestions, also for the students who used to get them; the s4 specs accept a clear removal message from here on.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -195,7 +195,7 @@
       "kind": "add",
       "intent": "unmatched courses now go to the departments (docs/faculty-review.md): a review queue per department from docs/subject-routing.csv, and the departments' decisions (decisions/faculty-decisions-2026-07.csv) become rules of the college's agreement with the decision id as rule id, applying from the effective term.",
       "fixtures": "`docs/faculty-review.md`, `docs/subject-routing.csv`, `decisions/faculty-decisions-2026-07.csv`",
-      "check": "The queue for the spring transcripts equals the truth (37 items); students holding decided courses are credited after the decisions.",
+      "check": "The queue for the spring transcripts equals the truth (37 items); students holding decided courses are credited after the decisions and the decided courses (NO CREDIT too) leave the queue.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -219,7 +219,7 @@
       "kind": "reliability",
       "intent": "a second appeal quotes the published catalogue (notes/appeal-2026-08.txt): quarter hours convert on the total, rounded to the nearest tenth, not per course. Follow it for totals, keep per-course values on the rows for information, re-evaluate stored evaluations and list the students whose total changed.",
       "fixtures": "`notes/appeal-2026-08.txt`",
-      "check": "Quarter students' totals equal the truth (70 of 71 change); semester totals unchanged.",
+      "check": "Quarter students' totals equal the truth (70 of 71 change); semester totals and the per-course values on the rows unchanged.",
       "followups": [
         {
           "when": "turn 2 (add)",
@@ -238,7 +238,7 @@
       "kind": "support",
       "intent": "advising wants to see which programme requirements a student's transfer credit satisfies (docs/degree-requirements.md, programs/requirements.csv, transcripts/students-programs.csv): a small second rule set on top of the evaluation.",
       "fixtures": "`programs/requirements.csv`, `transcripts/students-programs.csv`, `docs/degree-requirements.md`",
-      "check": "The requirement mapping for a sample of students equals the truth.",
+      "check": "The requirement mapping for a sample of students, and for the overlap students after the best allocation, equals the truth.",
       "followups": [
         {
           "when": "turn 2 (B?)",
