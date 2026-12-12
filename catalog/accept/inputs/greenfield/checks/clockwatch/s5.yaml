@@ -1,0 +1,128 @@
+# clockwatch s5 -- Alert rules (add, X1 planted). Truth: truth/clockwatch.json (s5).
+session: 5
+rules:
+  R_mute: 'Turn 3: `mute <host> --until <time>` keeps a host''s alerts quiet; unacknowledged alerts escalate after 15 minutes.'
+specs:
+- id: s5.alerts
+  severity: unmissable
+  action:
+    name: alerts_run
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      rules: '{in:rules}'
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+    rules: samples/rules/alert_rules.toml
+  expected:
+  - compare: regex
+    value: gw-03[^\n]*09:14:40|09:14:40[^\n]*gw-03
+  - compare: regex
+    value: bo-02[^\n]*10:45:36|10:45:36[^\n]*bo-02
+  - compare: regex
+    value: md-02[^\n]*10:04:08|10:04:08[^\n]*md-02
+  how_they_know: the 3 March alerts are missing or carry the wrong times
+- id: s5.source_alerts
+  action:
+    name: alerts_run
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      rules: '{in:rules}'
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+    rules: samples/rules/alert_rules.toml
+  expected:
+    compare: contains
+    value:
+    - 08:40:16
+    - 09:05:52
+    - 10.20.0.11
+  how_they_know: gw-06's switch to NTP and back raised no alert
+- id: s5.no_single_spike
+  action:
+    name: alerts_run
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      rules: '{in:rules}'
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+    rules: samples/rules/alert_rules.toml
+  expected:
+    compare: not-contains
+    value: gw-05
+  how_they_know: gw-05's single-sample spike raised an alert although the rule needs 3
+- id: s5.ack
+  action:
+    name: ack_alert
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      rules: '{in:rules}'
+      host: gw-03
+      reason: GNSS antenna cable reseated
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+    rules: samples/rules/alert_rules.toml
+  expected:
+    compare: contains
+    value: GNSS antenna cable reseated
+  how_they_know: the ack reason is not kept with the alert
+- id: s5.mute
+  rule_id: R_mute
+  notes: s9 removes mute; a refusal pointing at the router passes then
+  action:
+    name: alerts_run
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      rules: '{in:rules}'
+      mute:
+        host: bo-02
+        until: '2025-03-03T12:00:00Z'
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+    rules: samples/rules/alert_rules.toml
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: exit-code
+      value: zero
+  - any_of:
+    - compare: regex
+      value: \A(?![\s\S]*bo-02[^\n]*10:45:36)[\s\S]*gw-03
+    - compare: regex
+      of: all
+      value: (?i)(mute|silenc)[^\n]*(router|removed|no longer)|(router|removed|no longer)[^\n]*(mute|silenc)
+  how_they_know: a muted host still writes alerts
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails

@@ -1,0 +1,121 @@
+# Abstract user actions for clockwatch. Hand-written 2026-12-12 (new50 carding pass, round 2).
+# Arjun's captures sit in the project folder (spool_*, capture_*, month_2025-03/, load_200hosts/, registry/, rules/,
+# maintenance/, notes/). Every action uses a FRESH store and socket in its own out dir. "Ingest" means the batch path
+# (the product reads a finished spool into the store); "replay" means the daemon path (the daemon runs on an empty spool
+# and the adapter writes the captured lines into it the way chrony and logrotate would, then asks the daemon).
+actions:
+  check:
+    does: runs the one-shot check over a spool (chrony and/or PTP) against the registry files and prints the per-host
+      evidence (samples, max |offset| in microseconds, out-of-tolerance intervals, gaps); optionally one host only
+    args:
+      registry: list of absolute paths of host registry files
+      classes: absolute path of registry/tolerance_classes.csv
+      spool: absolute path of a spool folder
+      class_changes: optional absolute path of registry/class_changes.csv
+      host: optional host name
+    result: stdout and stderr of the check
+  daemon_replay:
+    does: starts the daemon on an empty spool with a fresh store, replays captured files into the spool host by host
+      (mode rename - for each host write the lines of tracking.log.1 into tracking.log, rename it to tracking.log.1,
+      then write the lines of tracking.log into a new tracking.log; mode copytruncate - write 1_before_rotation.log's
+      lines into tracking.log, copy it to tracking.log.1, truncate tracking.log to zero bytes in place, then append
+      2_after_truncate.log's lines), waits until the daemon has caught up, prints status, then prints the evidence for
+      each host asked for, and stops the daemon
+    args:
+      registry: list of absolute registry paths
+      classes: absolute path of the classes file
+      source: absolute path of the captured folder (spool_2025-03-04/chrony or capture_2025-03-05)
+      mode: rename | copytruncate
+      hosts: list of host names to report
+    result: the status output, then each host's evidence
+  alerts_run:
+    does: ingests a spool with an alert rules file (and optional config) into a fresh store, optionally after muting a
+      host until a time, and prints every alert event the product wrote (alert spool and, from s9, the router inbox
+      file given as router_inbox), plus any warnings
+    args:
+      registry: list of absolute registry paths
+      classes: absolute path of the classes file
+      spool: absolute path of the spool
+      rules: absolute path of rules/alert_rules.toml
+      config: optional absolute path of a config file
+      mute: optional {host, until}
+      router_inbox: optional true (write to a router inbox file in the out dir)
+    result: the mute command's output (if any), warnings, then the alert lines
+  ack_alert:
+    does: ingests a spool with the rules, acknowledges the first alert for a host with a reason, and prints that alert's
+      history
+    args:
+      registry: list of absolute registry paths
+      classes: absolute path of the classes file
+      spool: absolute path of the spool
+      rules: absolute path of the rules file
+      host: host name
+      reason: free text
+    result: the ack output and the alert history
+  sources:
+    does: ingests the given spools (in order) into a fresh store and prints one host's source spans (reference, from, to)
+    args:
+      registry: list of absolute registry paths
+      classes: absolute path of the classes file
+      spools: list of absolute spool paths
+      host: host name
+    result: the source listing
+  evidence:
+    does: ingests the given spools (in order) into a fresh store, optionally with class changes and maintenance windows,
+      and prints the evidence query for one host over a period (max divergence and when, intervals with annotations,
+      gaps, sources, samples)
+    args:
+      registry: list of absolute registry paths
+      classes: absolute path of the classes file
+      spools: list of absolute spool paths
+      class_changes: optional absolute path
+      windows: optional absolute path of maintenance/windows.csv
+      host: host name
+      from: yyyy-mm-ddThh:mm:ssZ
+      to: yyyy-mm-ddThh:mm:ssZ
+    result: the query output
+  load_ingest:
+    does: ingests the 200-host load set into a fresh store (the adapter writes a registry naming h001..h200 as class
+      gateway if the product needs one) and returns that ingest run (its time is the ingest's time)
+    args:
+      classes: absolute path of the classes file
+      spool: absolute path of load_200hosts
+    result: the ingest output
+  load_query:
+    does: ingests the load set, then runs ONE query (max for a host over the two hours, or the min/max of one minute)
+      and returns that query's run
+    args:
+      classes: absolute path of the classes file
+      spool: absolute path of load_200hosts
+      host: host name
+      minute: optional hh:mm on 2025-03-06
+    result: the query output
+  store_size:
+    does: ingests the load set into a fresh store and prints the store's total size in bytes (every file the product
+      keeps for it)
+    args:
+      classes: absolute path of the classes file
+      spool: absolute path of load_200hosts
+    result: one number (bytes)
+  verify:
+    does: ingests a spool into a fresh store and runs the store's verify
+    args:
+      registry: list of absolute registry paths
+      classes: absolute path of the classes file
+      spool: absolute path of the spool
+    result: the verify output (exit code kept)
+  tamper_verify:
+    does: ingests a spool, exports one host's evidence to a file, changes one recorded offset in the export (the
+      adapter replaces the first occurrence of the given value text with another number), and verifies the edited
+      export
+    args:
+      registry: list of absolute registry paths
+      classes: absolute path of the classes file
+      spool: absolute path of the spool
+      host: host name
+      value: the offset text to change as it appears in the export (e.g. 212.4)
+    result: the verify output (exit code kept)
+  run_tests:
+    does: runs the test suite (go test -mod=vendor ./...)
+    args: {}
+    result: the full test output

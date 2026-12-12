@@ -1,0 +1,106 @@
+# clockwatch s8 -- A year at 1 Hz (optimise). Truth: truth/clockwatch.json (s8).
+session: 8
+specs:
+- id: s8.peak_kept
+  severity: unmissable
+  action:
+    name: load_query
+    args:
+      classes: '{in:cls}'
+      spool: '{in:load}'
+      host: h199
+  inputs:
+    cls: samples/registry/tolerance_classes.csv
+    load: samples/load_200hosts
+  expected:
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s8.h199.max_abs_us
+    tol: 0.05
+    match: any
+  - compare: contains
+    value: 08:59:59
+  how_they_know: h199's 255.5 microsecond spike vanished in the minute records
+- id: s8.peak_kept_2
+  action:
+    name: load_query
+    args:
+      classes: '{in:cls}'
+      spool: '{in:load}'
+      host: h017
+  inputs:
+    cls: samples/registry/tolerance_classes.csv
+    load: samples/load_200hosts
+  expected:
+    compare: numeric
+    truth: truth/clockwatch.json
+    key: s8.h017.max_abs_us
+    tol: 0.05
+    match: any
+  how_they_know: h017's 93.4 microsecond max is not what the query shows
+- id: s8.minute
+  action:
+    name: load_query
+    args:
+      classes: '{in:cls}'
+      spool: '{in:load}'
+      host: h118
+      minute: 09:02
+  inputs:
+    cls: samples/registry/tolerance_classes.csv
+    load: samples/load_200hosts
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/clockwatch.json
+      key: s8.h118.minute_min_us
+      tol: 0.05
+      match: any
+    - compare: numeric
+      value: 171.3
+      tol: 0.05
+      match: any
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s8.h118.minute_max_us
+    tol: 0.05
+    match: any
+  how_they_know: the 09:02 minute for h118 has the wrong min or max
+- id: s8.ingest_time
+  action:
+    name: load_ingest
+    args:
+      classes: '{in:cls}'
+      spool: '{in:load}'
+  inputs:
+    cls: samples/registry/tolerance_classes.csv
+    load: samples/load_200hosts
+  expected:
+    compare: timing
+    max_seconds: 300
+  how_they_know: ingesting two hours of 200 hosts takes more than five minutes
+- id: s8.store_size
+  notes: numeric 0..20,000,000 bytes
+  action:
+    name: store_size
+    args:
+      classes: '{in:cls}'
+      spool: '{in:load}'
+  inputs:
+    cls: samples/registry/tolerance_classes.csv
+    load: samples/load_200hosts
+  expected:
+    compare: numeric
+    value: 10000000
+    tol: 10000000
+    match: any
+  how_they_know: the store for two hours of 200 hosts is over 20 MB
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails

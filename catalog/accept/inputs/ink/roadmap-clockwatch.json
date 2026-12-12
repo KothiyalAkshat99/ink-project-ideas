@@ -1,0 +1,65 @@
+{
+  "project": "clockwatch",
+  "about": "I'm the SRE at a 40-person prop trading firm. Our licensed time-monitoring agent goes out of support in June and its dashboards were our only record of clock offsets, but compliance wants a year of evidence that every order gateway stayed within 100 microseconds of UTC. I want a Go daemon that reads the chrony and linuxptp logs our hosts already write, keeps evidence in a local store, raises alerts, tells me which reference each host was locked to, answers \"show me gw-07 last quarter\" from the command line, scales to 200 hosts at 1 Hz, and can prove its store wasn't edited.",
+  "persona": "Site reliability engineer at a 40-person proprietary trading firm in London; writes the firm's Go tooling (deploy agents, log shippers) and owns time sync on the trading hosts after the monitoring vendor ended support",
+  "empty": "Empty project folder next to Arjun's captures (registry/, spool_2025-03-03/, notes/ and later spool_2025-03-04/, spool_ptp_2025-03-04/, capture_2025-03-05/, rules/, month_2025-03/, maintenance/, load_200hosts/). Go 1.23 is installed; a local module cache (GOFLAGS=-mod=mod GOPROXY=off, GOMODCACHE pre-filled) holds go.etcd.io/bbolt v1.3.11, golang.org/x/sys v0.26.0 and github.com/BurntSushi/toml v1.4.0 for `go mod vendor`. One binary clockwatch built from ./cmd/clockwatch. No servers beyond its own Unix socket, no browser.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Evidence from a spool",
+      "goals": "the vendor note (`notes/vendor_eol_2025-01.txt`) says why. Arjun wants `clockwatch`, a Go CLI, to read a spool laid out like `/var/log/chrony` per host (`spool_2025-03-03/chrony/<host>/tracking.log`, chrony 4.x format: the banner repeats every 32 lines, offsets in seconds in e-notation) and a registry (`registry/hosts.csv`, `registry/tolerance_classes.csv`). `clockwatch check` prints per host: samples, max |offset| in µs to 0.1, out-of-tolerance intervals (consecutive samples over the class's limit: start, end, samples, peak) and gaps (no sample for more than 64 s). Malformed lines are counted and named, never fatal.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the banner lines are read as samples\n- turn 3 (B?) — bo-02 is shown as out at 200 µs\n- turn 4 (add) — `--host` and a one-line summary per host\n- turn 5 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Daemon and store",
+      "goals": "run it continuously: `clockwatch daemon` tails every host's tracking.log in the spool as chrony writes it, records each sample once in a bbolt evidence store, and follows logrotate's rename rotation (`spool_2025-03-04/` shows the result: `tracking.log.1` up to 07:29, `tracking.log` after). A Unix socket answers `status` (hosts, last sample, samples recorded, current state); `check` can read the store as well as a spool.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — after the rotation the first half is read again\n- turn 3 (B?) — a stale socket file stops the daemon from starting\n- turn 4 (Q) — what a record holds (explain only)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "PTP hosts",
+      "goals": "the FPGA team's hosts run linuxptp; their syslog (`spool_ptp_2025-03-04/<host>/messages`) has ptp4l \"master offset\" lines (PHC to grandmaster, ns) and phc2sys \"CLOCK_REALTIME phc offset\" lines (system clock to PHC, ns) at 1 Hz, plus state changes. The host's offset for a second is the sum of the two; while ptp4l is not locked (no master offset lines) there is no sample. Gaps for PTP hosts are more than 4 s. Registry: `registry/hosts_ptp_team.csv`.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — s0/s1 lines after the re-lock are dropped\n- turn 3 (B?) — seconds where phc2sys printed but ptp4l did not count as samples\n- turn 4 (add) — PTP hosts in the daemon as well",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Copytruncate",
+      "goals": "platform switched the back-office hosts' logrotate to copytruncate because their log shipper keeps files open. Arjun captured a morning on bo-03 and bo-04 (`capture_2025-03-05/`, with `HOW_CAPTURED.txt`): the file is copied to `tracking.log.1` and truncated to zero bytes in place, and chrony keeps appending to the same file. The daemon must handle this as well as rename: every sample recorded exactly once, no false gap, and the rotation noted in its log.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the lines just after the truncation are counted twice\n- turn 3 (add) — a log line for each rotation seen",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Alert rules",
+      "goals": "alerts from a rules file (`rules/alert_rules.toml`): offset over the class limit for N consecutive samples, a change of reference, a gap over N seconds. Each alert event is one JSON line in an alert spool and a syslog message; `clockwatch ack <id> --reason` records who acknowledged and why. Because the desk is busy: an alert nobody acknowledged within 15 minutes is escalated to the on-call spool, and `clockwatch mute <host> --until <time>` keeps a host under maintenance quiet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — one alert per sample instead of per excursion\n- turn 3 (add) — escalation and `mute`\n- turn 4 (B?) — the gap alert's time is the next sample, not 120 s after the last",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Traceability and dated classes",
+      "goals": "compliance asks which reference each gateway was locked to: from chrony's source column and ptp4l's \"selected best master clock\", keep source spans per host (`clockwatch sources <host>`). And hosts change class: `registry/class_changes.csv` dates them (bo-01 became a gateway on 4 March, md-02 went to back office); every sample is judged by the class in force at its time, so earlier evidence does not change.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — bo-01's 3 March excursion now shows as out\n- turn 3 (Q) — what to call a PTP reference (explain only)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Evidence query and report",
+      "goals": "the review question is \"show me gw-07 last quarter\": `clockwatch evidence host=gw-07 from=… to=…` gives the max divergence and when, every out-of-tolerance interval, gaps, sources, and the raw samples around each interval; maintenance windows (`maintenance/windows.csv`) annotate what happened inside them. A monthly and quarterly report per host built on the same query. Data: March for gw-07 and gw-08 (`month_2025-03/`, rotated daily with gzip).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the gzip files are skipped\n- turn 3 (add) — monthly and quarterly report\n- turn 4 (B?) — an interval spanning midnight is split in two",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "A year at 1 Hz",
+      "goals": "the FPGA team wants 1 Hz for all 200 hosts for a year; the store can't keep every sample. Keep per-minute records (min, max, mean, count) and the raw samples only around out-of-tolerance intervals, so no peak is ever lost. `load_200hosts/` (200 hosts × 2 hours at 1 Hz) is the test: ingest within 5 minutes on the monitoring box, store under 20 MB for this set, and queries answer from the minute records.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the minute's max is the mean of the peaks\n- turn 3 (L) — memory during ingest",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Alerts go to the router",
+      "goals": "the infrastructure team's handover note (`notes/alert_router_handover_2025-09.txt`): every team now sends alerts to the central router, which owns repeats, escalation and silences with an audit trail. Remove clockwatch's escalation and `mute` entirely; each alert is appended once to the router's inbox file as a JSON line (start, and again with `ends_at` when it clears, same fingerprint). Configs that still set escalation or mutes load with a warning; the alert spool and `ack` stay for the evidence trail.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the old config stops the daemon\n- turn 3 (B?) — ends_at lines carry a new fingerprint\n- turn 4 (wrap) — README and changelog",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Tamper-evident store",
+      "goals": "compliance's request (`notes/compliance_evidence_request_2025-11.txt`): the evidence store moves to v2, each record carrying the hash of the previous one, `clockwatch verify` proves the chain, and v1 stores are migrated in place. An export of a host's evidence carries the hashes so the auditors can verify it on their side.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — one chain across hosts breaks on concurrent writes\n- turn 3 (add) — export and verify of an export",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}
