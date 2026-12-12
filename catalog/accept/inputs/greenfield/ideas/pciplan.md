@@ -126,7 +126,7 @@ seconds and re-checks every venue against each quarter's border lists.
 libraries, no internet, the planning share next to the project. No prompt asks for a server, a GUI or a solver
 library. Q turns ask for explanations only.
 
-**Test surface.** `pciplan --state DIR load cm|inventory|ho|venues|border FILE`, `check [--csv] [--totals]
+**Test surface.** `pciplan --state DIR load cm|inventory|ho|venues|border FILE`, `check [--csv] [--totals] [--types LIST]
 [--virtual-neighbours (s2-s8)] [--without CELL]`, `assign NEWCELLS.csv`, `plan list|diff A B|apply RETUNES.csv|export
 A B`, `optimise VENUE --budget N [--locked FILE]`, `border check [--by venue|cell] FILES...`. `ctest` passes offline.
 
@@ -179,9 +179,10 @@ Kinds in this file: add, support, reliability (the s5 fix beat), optimise, remov
 | 1 | start (add) | turn-1 ask | CM reader + conflict rules |
 | 2 | B? | the VIP-box cell on 3050 shows as colliding with a concourse cell on 1300 | same carrier only |
 | 3 | add | the score: collision 100, confusion 50, mod-3 5, mod-30 1 | weights |
-| 4 | Q | why confusion is about a common neighbour, not the pair itself (explain only) | confusion |
-| 5 | T | doctest tests with a five-cell hand-made export | tests |
-| 6 | wrap | README: what the report means | — |
+| 4 | add | a view with only collisions and confusions, for the night crew | type filter |
+| 5 | Q | why confusion is about a common neighbour, not the pair itself (explain only) | confusion |
+| 6 | T | doctest tests with a five-cell hand-made export | tests |
+| 7 | wrap | README: what the report means | — |
 
 ### S2 — Assigning new cells (add)
 **Turn-1 intent:** the arena's level-4 expansion adds 24 Brevik cells (inventory/ARN01_expansion_cells.csv, no PCI yet). Assign their PCIs with the fewest changes: cells already on air keep theirs, PCIs come from the venue's range (planning/venues.csv) and never from the macro operators' border list (macro/ARN01_border_pcis.csv). The new cells have no configured relations yet, so for this Rowan wants any cell of the same carrier within 150 m, on any floor, counted as a neighbour, in the check as well as the assignment; most-constrained cell first.
