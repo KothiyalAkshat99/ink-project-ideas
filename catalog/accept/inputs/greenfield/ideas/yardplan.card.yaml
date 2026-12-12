@@ -1,0 +1,182 @@
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths are relative to
+# catalog/accept/inputs/greenfield/. Idea: ideas/yardplan.md (source of truth). Written 2026-12-12 (new50 card #16).
+project: yardplan-i1
+idea: yardplan
+model: null
+machine: null
+sessions: 10
+folder: yardplan-i1
+ses_prefix: gfyard
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: yardplan, a yard stacking planner for an inland rail-road container depot
+about: 'yardplan: a C++20 / CMake program (Catch2 + nlohmann/json vendored; FTXUI from s3) that rebuilds the depot yard
+  from the gate system''s exports, checks the stacking rules, plans slots and digs against the supervisors'' first-free
+  rule, shows bays in a terminal view with a print mode, reads haulier bookings (cp1250) and rail wagon lists, runs
+  what-ifs, moves the rules into policy files (siding 2, a sister depot), replays a year in seconds, plans the night
+  shift, keeps reefers on power and stores its own state as a log with history and undo. No web output.'
+stack:
+  language: C++20, CMake >= 3.20, CTest, g++ >= 12
+  deps_by_session:
+    s1:
+    - Catch2 3.7.1 (amalgamated, vendored in third_party/catch2/)
+    - nlohmann/json 3.11.3 (single header, vendored in third_party/nlohmann/)
+    s3:
+    - FTXUI 5.0.0 (source, vendored in third_party/ftxui/, add_subdirectory)
+  not_used:
+  - GLPK
+  - OR-tools
+  - any CSV, database or iconv library
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a planning engineer at a
+    fictional inland rail-road container depot, ex rail-vehicle test-bench C++ developer'
+  persona: 'Ivana Šrámková, 34, planning engineer at Depo Brezová (fictional, Moravia), the only engineer on site. Radek
+    the senior shift supervisor keeps the yard plan in his head; digs are close to 40 % of reach-stacker lifts; a second
+    siding opens in April; Mr Holub the operations manager wants comparisons with the sister depot at Lipník.'
+roadmap:
+- n: 1
+  theme: Yard state from the gate export
+  kind: add
+  turn1_intent: Rebuild the yard from the year-end stock-take and January's gate export on her layout and rules, list rule
+    breaks and odd rows, look up a box, save a snapshot the next run starts from.
+  fixtures: [yard/layout.json, yard/STACKING_RULES.md, yard/stocktake_2027-01-01.csv, exports/gate_rail_2027-01.csv, exports/EXPORT_NOTES.md]
+  hidden_checks: 314 boxes slot by slot; the six planted rule breaks; 3 resent rows; corrections; the double exit; a bad
+    check digit (rule); snapshot round trip; ctest passes.
+  check_specs: checks/yardplan/s1.yaml
+- n: 2
+  theme: Planner against first-free
+  kind: add
+  turn1_intent: Replay the first February week with the program choosing slots and digs from expected pickups; plan in
+    export format; compare with first-free.
+  fixtures: [yard/first_free.md, planning/timetable.txt, planning/dwell_2026.csv, exports/gate_rail_2027-02.csv]
+  hidden_checks: 813 placed; digs at most 75 % of first-free's 1188; first-free within 4 %; plan passes the rule check; test
+    yard at most 1 dig (first-free 13).
+  check_specs: checks/yardplan/s2.yaml
+- n: 3
+  theme: Bay view in the terminal
+  kind: add
+  turn1_intent: FTXUI bay view at any time with search, stack contents and the shift's next moves for a job list; print
+    mode; manual moves saved.
+  fixtures: [planning/joblist_2027-02-03_morning.csv]
+  hidden_checks: A-01 shows its 11 boxes top tier on top; HMRU2310960 at E-04-2-1 under 5; 83 job digs (+-1); a 40-ft box
+    into C refused (R1); a legal move saved.
+  check_specs: checks/yardplan/s3.yaml
+- n: 4
+  theme: Haulier slots and wagon lists
+  kind: support
+  turn1_intent: Read the booking portal export (cp1250, Czech headers, rebookings, cancellations) and fixed-width wagon
+    lists; pickup estimates only from when each was made; report what does not fit.
+  fixtures: [preadvice/haulier_slots_2027-02-08_14.csv, rail/wagonlist_46512_2027-02-08.txt, rail/wagonlist_46512_2027-02-09.txt, rail/wagonlist_46512_2027-02-10.txt, rail/wagonlist_46512_2027-02-11.txt, rail/wagonlist_46512_2027-02-12.txt, rail/wagonlist_46533_2027-02-08.txt, rail/wagonlist_46533_2027-02-10.txt, rail/wagonlist_46533_2027-02-12.txt, rail/wagonlist_46553_2027-02-09.txt, rail/wagonlist_46553_2027-02-11.txt]
+  hidden_checks: bad number on line 194 and the ghost booking named; wagon UIC typo (rule); rebooked box expected Monday
+    06:00 (rule); 735 placed; digs at most 65 % of first-free's 1063.
+  check_specs: checks/yardplan/s4.yaml
+- n: 5
+  theme: What-if replays
+  kind: add
+  turn1_intent: Base vs variant from a scenario file (closed bays, a late train, the draft siding) with a KPI comparison.
+  fixtures: [whatif/close_B_west.json, whatif/late_46512.json, whatif/siding2_draft.json]
+  hidden_checks: 8 pickups wait for the closed bays; peak 369 -> 391 with 46512 late; positions 872 -> 980; an unknown
+    block refused (hunt).
+  check_specs: checks/yardplan/s5.yaml
+- n: 6
+  theme: Rules as policy files
+  kind: refactor
+  turn1_intent: Block S opened with a train-time rule and Lipník's rules must be compared; rules and planner choice move
+    into policy files used by every command, results unchanged.
+  fixtures: [policies/README.md, policies/brezova.json, policies/lipnik.json, policies/first_free.json, yard/layout_2027-04.json, exports/gate_rail_2027-03.csv, exports/gate_rail_2027-04.csv]
+  hidden_checks: 31 Jan yard vs Lipník 26 R2 + 10 R4 exact; misspelt key refused (rule); April week 987 placed, no rule
+    break, digs at most 75 % of 1417; first-free policy 1417 within 4 %.
+  check_specs: checks/yardplan/s6.yaml
+- n: 7
+  theme: A year in seconds
+  kind: optimise
+  turn1_intent: 2026 (132,000 rows) rebuilt in under 10 s and planned in under 30 s without the planner getting worse.
+  fixtures: [yard/stocktake_2026-01-01.csv, exports/history/gate_rail_2026.csv]
+  hidden_checks: year rebuild ends at the 2027 stock-take in 10 s; 14 Sep 2026 06:00 exact (rule); 365 day-end counts
+    (rule); 40,796 placed in 30 s; digs at most 75 % of 62,713; RSS at most 1 GB.
+  check_specs: checks/yardplan/s7.yaml
+- n: 8
+  theme: Night-shift re-marshalling
+  kind: add
+  turn1_intent: From the 22:00 yard and tomorrow's bookings and wagon lists, at most 40 night moves (none in D) that cut
+    tomorrow's digs; before and after.
+  fixtures: [planning/night_shift.md, preadvice/haulier_slots_2027-05-20.csv, rail/wagonlist_46512_2027-05-20.txt, rail/wagonlist_46553_2027-05-20.txt, rail/wagonlist_46573_2027-05-20.txt, exports/gate_rail_2027-05.csv]
+  hidden_checks: before = 100; after at most 85; at most 40 moves; test yard 3 -> 0.
+  check_specs: checks/yardplan/s8.yaml
+- n: 9
+  theme: Reefer racks and the summer surge
+  kind: reliability
+  turn1_intent: Racks from June (power layout file) and the summer surge; running reefers powered from arrival to
+    departure, racks only for them, a genset waiting queue; June-July checked as recorded; July replayed.
+  fixtures: [yard/power_2027-06.json, yard/reefer_racks.md, state/yard_2027-05-31_2200.csv, exports/gate_rail_2027-06.csv, exports/gate_rail_2027-07.csv]
+  hidden_checks: 151 recorded R8 breaks exact; the July plan has no rule break; digs at most 80 % of 6,316; test rack's last
+    two of eight reefers wait and are placed.
+  check_specs: checks/yardplan/s9.yaml
+- n: 10
+  theme: Saved state as a log
+  kind: refactor
+  turn1_intent: The snapshot file becomes an append-only log with periodic snapshots (history, undo, safe restart); old
+    saves converted.
+  fixtures: [state/yard_2027-03-31_2200.csv, state/yard_2027-04-30_2200.csv, state/yard_2027-05-31_2200.csv, state/yard_2027-06-30_2200.csv]
+  hidden_checks: converted saves give the 30 Jun and 30 Apr yards exactly; history names rk and the old slot; undo; a log
+    cut in its last record drops only that move.
+  check_specs: checks/yardplan/s10.yaml
+assets:
+  manifest: assets/yardplan/ASSETS.md
+  file_manifest: assets/yardplan/MANIFEST.json
+  samples: assets/yardplan/samples/
+  generators: assets/yardplan/gen/
+  truth: assets/yardplan/truth/
+  check_inputs: assets/yardplan/check_inputs/
+  placement: samples/<path> -> <path> in the project before turn 1 of the session that lists it; earlier files stay;
+    samples/exports/history/gate_rail_2026.csv is generated (python3 -I gen/make_samples.py --out . --year) before s7
+checks:
+  dir: checks/yardplan/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (57 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: c++
+    version: g++ >= 12 (C++20), CMake >= 3.20, CTest
+  system_libs: none (libstdc++ only; FTXUI needs nothing beyond it)
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - Catch2 3.7.1 (extras/catch_amalgamated.hpp + .cpp, BSL-1.0; vendored in third_party/catch2/ before s1)
+    - nlohmann/json 3.11.3 (single_include/nlohmann/json.hpp, MIT; vendored in third_party/nlohmann/ before s1)
+    s2: []
+    s3:
+    - FTXUI 5.0.0 (source tree, MIT; vendored in third_party/ftxui/ before s3, FTXUI_BUILD_EXAMPLES=OFF, FTXUI_BUILD_TESTS=OFF)
+    s4: []
+    s5: []
+    s6: []
+    s7: []
+    s8: []
+    s9: []
+    s10: []
+  qa_tools: python3 (stdlib) for gen/ and the reference adapter
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 1.0
+    s2: 0.9
+    s3: 0.01
+    s4: 0.05
+    s5: 0.001
+    s6: 2.2
+    s7: 11.7
+    s8: 1.2
+    s9: 2.4
+    s10: 0.1
+  build_dirs_mb:
+    third_party: 4.5
+    build: 60
+  peak_ram_mb: 1024
+  difficulty: 4
+  asset_tier: generated

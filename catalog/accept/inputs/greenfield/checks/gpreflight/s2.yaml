@@ -1,0 +1,167 @@
+# gpreflight s2. Hand-written 2026-12-12 (new50 card); numbers come from truth/ (QA reference gen/gref.py).
+session: 2
+rules:
+  R_wcs_missing: 'Turn 4: the spacer job uses G55 for the second vise and the setter has not put G55 on the sheet; that must
+    be an error naming G55 and the line, not a silent zero offset.'
+specs:
+- id: s2.frame_on_vf2_y_over
+  severity: unmissable
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/posts/3318-01_frame_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/3318-01_op1_M03.setup.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)\bY\b
+  - compare: numeric
+    of: result
+    truth: truth/s2.json
+    key: frame_vf2.overtravel.Y+.over
+    match: any
+    tol: 0.002
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*19\b(?!\.\d)
+  how_they_know: the VF-2 alarmed on Y at 21:40 with this frame; Y has 16 in of travel and the frame needs 18
+  notes: first line 19 (file line of the first move past Y0 machine)
+- id: s2.frame_on_vf4_clean
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/posts/3318-01_frame_op1.nc
+    mach: samples/shop/machines/haas_vf4_m05.toml
+    setup: samples/shop/setups/3318-01_op1_M05.setup.toml
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the frame has run on the VF-4 for a year; a false alarm there stops the night list
+- id: s2.manifold_clean
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op1_M03.setup.toml
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the manifold runs on the VF-2 every week
+- id: s2.riser_gauge_line_z
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/posts/4471-01_riser_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/4471-01_op1_M03.setup.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)\bZ\b
+  - compare: numeric
+    of: result
+    truth: truth/s2.json
+    key: riser_vf2.overtravel.Z+.over
+    match: any
+    tol: 0.002
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*31\b(?!\.\d)
+  how_they_know: with the riser on the 6 in fixture the 7.25 in long-reach end mill cannot go to Z2.0 - the head runs out
+    of Z at the top
+  notes: gauge line = tip + measured length (README); ignoring the length finds nothing
+- id: s2.metric_program_inch_machine
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/posts/5560-01_plate_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/5560-01_op1_M03.setup.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)\bX\b
+  - any_of:
+    - compare: numeric
+      of: result
+      truth: truth/s2.json
+      key: plate_metric_vf2.overtravel.X-.over
+      match: any
+      tol: 0.002
+    - compare: numeric
+      of: result
+      truth: truth/s2.json
+      key: plate_metric_vf2.over_mm
+      match: any
+      tol: 0.05
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*13\b(?!\.\d)
+  how_they_know: the G21 plate starts 80 mm left of part zero, 0.65 in past the VF-2's X travel; a reader that takes the mm
+    as inches says 50 in
+  notes: overshoot in machine inches (0.6496) or in program mm (16.5) both accepted
+- id: s2.missing_work_offset
+  rule_id: R_wcs_missing
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/posts/4475-02_spacer_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/4475-02_op1_M03.setup.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: G55
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*24\b(?!\.\d)
+  how_they_know: the second vise is not indicated yet; the sheet has only G54
+- id: s2.doosan_metric_clean
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/posts/2210-03_bracket_op1.nc
+    mach: samples/shop/machines/doosan_dnm4500_m08.toml
+    setup: samples/shop/setups/2210-03_op1_M08.setup.toml
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the bracket runs on the Doosan; metric profile, metric program

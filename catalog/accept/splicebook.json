@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "id": "splicebook",
+  "title": "Fibre splice records with field changesets and merge",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#28",
+  "about": "I keep the outside-plant records for a member-owned telephone co-op in lake country: about 12,000 accounts, two splicing crews of our own and a contract crew in build season. Splices come back on paper sheets and the old contractor's tablet exports, weeks late, and the state grant wants as-built records per closure. I am writing an offline Go tool: records with checks, circuit traces and loss budgets, a terminal closure editor, and crew changesets from laptops that the office merges without breaking the plant.",
+  "persona": "Outside-plant records engineer and former splicer at a rural fibre co-operative who builds her own splice records tool in Go",
+  "stack": {
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
+    "starter": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "github.com/spf13/cobra v1.9.1"
+      ],
+      "3": [
+        "github.com/charmbracelet/bubbletea v1.3.4",
+        "github.com/charmbracelet/lipgloss v1.1.0",
+        "github.com/charmbracelet/bubbles v0.20.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Records and checks",
+      "kind": "add",
+      "intent": "One records file for the north loop built from her typed lists, with checks for fibre counts, TIA-598 colours, tray capacity, cables present at the closure and one splice per fibre end, and a fibre lookup.",
+      "fixtures": "osp/README.txt; osp/closure_models.csv; osp/route01/closures.csv; osp/route01/cables.csv; osp/route01/splitters.csv; osp/route01/splices.csv; osp/route01/olt_ports.csv; osp/route01/customers.csv",
+      "check": "The check names DST-0106-1 (24 vs 3x12), fibre 14 twice in CL-0103, 13 splices in a 12-slot tray, DST-0106-2 inside CL-0103 and lines 22 and 75, and fails; PK and GY rows are kept.",
+      "followups": [
+        {
+          "when": "The check passes on her own typing",
+          "intent": "The crews write PK for rose and GY for slate; those rows should count.",
+          "check": "FDR-01A fibre 11 is found in CL-0101 tray 1 slot 11."
+        }
+      ]
+    },
+    {
+      "theme": "Contractor splice sheets",
+      "kind": "support",
+      "intent": "Import the old contractor's per-closure splice sheets for the west road in both app layouts, expanding range rows, and list every row that does not add up with file and line.",
+      "fixtures": "osp/route02/closures.csv; osp/route02/cables.csv; osp/route02/splitters.csv; osp/route02/olt_ports.csv; osp/route02/customers.csv; osp/legacy/contractor_2022/",
+      "check": "81 splices come in; CL-0202:33, CL-0203:16, CL-0204:14, CL-0205:10 and CL-0206:11 are listed; the GR 1-12 range puts DST-0202-1 fibre 30 on DST-0203-1 fibre 18 in tray 2."
+    },
+    {
+      "theme": "Closure editor",
+      "kind": "add",
+      "intent": "A terminal closure editor (tray grid, splice by tube and colour, notes, scripted keys for testing) with every edit also a command, and checkout of a closure to a crew laptop that locks the office out until check-in.",
+      "fixtures": "osp/closure_models.csv; osp/route01/splices.csv",
+      "check": "Scripted keys show CL-0103 tray 1; a splice added in the editor is in the listing; a used end is refused; the office cannot edit CL-0106 while crew B has it; check-in makes 40145 trace."
+    },
+    {
+      "theme": "Trace and loss budget",
+      "kind": "add",
+      "intent": "Trace a customer up to the OLT port and a port down to its customers through splitters, with a paper loss budget at 1310 and 1490 nm from her loss figures and a flag under 3 dB margin.",
+      "fixtures": "osp/loss_assumptions.txt; osp/route01/olt_ports.csv; osp/route01/customers.csv",
+      "check": "40114 runs CL-0104 to CL-0101 to OLT1 1/1/1 at 22.22 dB (gainer as default, 0.00 as zero); 40132 is flagged at 2.82 dB margin; 40145 stops at CL-0106; OLT1 1/1/3 reaches ten customers.",
+      "followups": [
+        {
+          "when": "Upstream traces work",
+          "intent": "An outage on one OLT port: who is affected?",
+          "check": "OLT1 1/1/3 lists 40135-40144 and not 40145 or 40146."
+        }
+      ]
+    },
+    {
+      "theme": "Crew changesets",
+      "kind": "add",
+      "intent": "Crews take a copy of the records on a laptop, apply their work orders, and bring back a changeset on a stick; the office merges it three-way and lists conflicts where both sides changed the same slot.",
+      "fixtures": "osp/spring_build/design/closures.csv; osp/spring_build/design/cables.csv; osp/spring_build/design/splitters.csv; osp/spring_build/design/olt_ports.csv; osp/spring_build/design/customers.csv; osp/field/WORK_ORDERS.txt; osp/field/wo_A_2026-04-14.csv; osp/field/wo_C_2026-04-15.csv",
+      "check": "After both April changesets 50301, 50315 and the P2P 50304 trace; an office edit of the same CL-0302 slot is a listed conflict and the rest merges; an identical edit and a stick merged twice change nothing."
+    },
+    {
+      "theme": "Spring build merge",
+      "kind": "reliability",
+      "intent": "The May changesets from crews A and B are each valid alone but break the plant together: merge with network invariants (one use per fibre end and splitter leg, existing trays, every connected customer still traces), hold what breaks them with the reason, follow a moved tray.",
+      "fixtures": "osp/field/wo_A_2026-05-19.csv; osp/field/wo_B_2026-05-20.csv",
+      "check": "B alone merges clean; after A then B, B's CL-0305, CL-0309 and CL-0306 work is held with reasons, A's P2P and both crews' clean drops trace, and B's CL-0307 drop follows the move to tray 4 or is held.",
+      "followups": [
+        {
+          "when": "Conflicts are listed",
+          "intent": "Let me see what was held from crew B and re-apply it once the field is sorted.",
+          "check": "The held CL-0309 drop can be re-applied on leg 7 and then traces."
+        }
+      ]
+    },
+    {
+      "theme": "Retire checkouts",
+      "kind": "remove",
+      "intent": "Remove the session-3 checkout locks now that merges guard the plant (locks left on laptops blocked the office for weeks): clear old locks from the records, make the command explain, and add a report of crew copies still out.",
+      "fixtures": "osp/field/WORK_ORDERS.txt; osp/field/wo_A_2026-04-14.csv",
+      "check": "checkout explains it is gone and points to copies; the office edits CL-0106 directly; the copies report shows crew B still out and crew A back."
+    },
+    {
+      "theme": "One file per closure",
+      "kind": "refactor",
+      "intent": "With the build season's growth, move the records from one whole-network file to one diff-friendly text file per closure plus cable and customer files, migrate the existing records, and keep crew copies a single file that still comes in.",
+      "fixtures": "osp/route01/splices.csv; osp/spring_build/design/closures.csv",
+      "check": "The store has a file for each of the 19 closures; one new CL-0303 splice changes only CL-0303's file; two imports give identical bytes; a crew copy brought into a fresh store lists CL-0103 the same."
+    },
+    {
+      "theme": "Ribbon cable",
+      "kind": "support",
+      "intent": "The 288-fibre ribbon feeder: ribbons R01-R24 (13-24 striped), mass fusion splices taking one tray position for 12 fibres, breakouts to single fibres and the rolled R13/R14, in checks, lookup, trace, loss and the editor.",
+      "fixtures": "osp/route04/ribbon_cables.csv; osp/route04/cables.csv; osp/route04/closures.csv; osp/route04/splitters.csv; osp/route04/splices.csv; osp/route04/olt_ports.csv; osp/route04/customers.csv; osp/route04/RIBBON_NOTES.txt",
+      "check": "The single splice inside the R05 mass splice is caught; 60420 traces through the roll to fibre 145 and ge-0/0/13; 60401's budget counts the mass splice at 0.15 dB (14.46 dB)."
+    },
+    {
+      "theme": "Whole network at speed",
+      "kind": "optimise",
+      "intent": "The whole network (2,013 closures, 25,000 splices, 11,800 accounts): instant traces from a kept index updated after each merge, a not-reached report, and GeoJSON and KML files of closures and routes for the GIS team.",
+      "fixtures": "osp/network_2026/",
+      "check": "100 single traces in under 45 s; the 13 customers behind CL-1326, CL-3506 and CL-5529 are listed as not reached; after a merge 106109 traces to OLT3 1/7/2 and 123214 no longer does; 2,013 points and 2,013 lines."
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+# ipdrift s6 -- One observation model (refactor, driven by growth: a ninth source and MF Breisund back from refit;
+# history next). Hand-written 2026-12-12. Earlier sessions' specs run unchanged as regressions; these add the new
+# site via configuration only and the per-address provenance. Truth: truth/checks.json s6.*.
+session: 6
+rules:
+  R_explain_v6: 'Turn 3-5: explain works with any spelling of an IPv6 address and joins the v6 sources.'
+specs:
+- id: s6.new_site_by_config
+  severity: unmissable
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: undocumented}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, value: ['10.42.0.30', '10.42.0.31', '10.42.0.60']}
+  how_they_know: MF Breisund's exports are in, but its bridge PC, ECDIS and the yard's Raspberry Pi (none in phpIPAM) are not in the report
+- id: s6.breisund_usage
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.42\.0\.0/24)(?=.*\b14\b)(?=.*\b101\b).*$'}
+  how_they_know: Breisund's crew subnet should show 14 leases in use of 101
+  notes: truth s6.usage
+- id: s6.breisund_dns_seen
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: dns-orphan}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: not-contains, value: ['10.42.0.30']}
+  how_they_know: bro-pc1.breisund is answering ARP now, yet its A record is still called an orphan
+- id: s6.explain_sources
+  severity: unmissable
+  action: {name: explain, args: {netdata: '{in:nd}', address: 10.31.1.57}}
+  inputs: {nd: 'project:netdata'}
+  expected:
+  - {compare: regex, value: '01:45:40|02:45:40'}
+  - {compare: regex, value: '(?i)kea'}
+  - {compare: regex, value: '(?i)neigh|arp'}
+  - {compare: contains, value: [alv-sw1, Gi1/0/13]}
+  how_they_know: kiosk-03's lease was taken at 01:45:40 UTC (02:45:40 Oslo; Kea stores expire, the lease time is expire minus valid_lifetime) and alv-fw1 saw it at 06:00; explain must say which source said what and when, and where it is plugged in
+  notes: truth s6.explain_57
+- id: s6.explain_ipv6_spelling
+  rule_id: R_explain_v6
+  action: {name: explain, args: {netdata: '{in:nd}', address: '2001:DB8:4F20:10::1027'}}
+  inputs: {nd: 'project:netdata'}
+  expected:
+  - {compare: regex, value: '(?i)d4[:.\-]?81[:.\-]?d7[:.\-]?fe[:.\-]?64[:.\-]?e6'}
+  - {compare: regex, value: '(?i)pc-0404'}
+  how_they_know: explaining the upper-case spelling finds no observations, or misses the AAAA record pc-0404.ipv6 and the device's MAC
+- id: s6.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails after the restructuring

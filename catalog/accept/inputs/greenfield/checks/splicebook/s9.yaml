@@ -1,0 +1,48 @@
+# splicebook s9 -- Ribbon cable (support). Hand-written 2026-12-12. Truth: truth/s9.json (gen/osp.py over route04).
+session: 9
+rules:
+  R_ribbon_editor: 'Turn 5: the editor shows a mass splice as one position holding a whole ribbon.'
+specs:
+- id: s9.ribbon_single_twice
+  severity: unmissable
+  action: {name: load_and_check, args: {folders: ['{in:osp}', '{in:r4}']}}
+  inputs: {osp: samples/osp, r4: samples/osp/route04}
+  expected:
+  - {compare: regex, of: all, value: '(?i)CL-0401[^\n]*(\b51\b|R05|ribbon\W{0,3}0?5\b)|(\b51\b|R05|ribbon\W{0,3}0?5\b)[^\n]*CL-0401'}
+  how_they_know: the single re-splice on R05 position 3 in CL-0401 sits on a fibre that is already inside the R05 mass splice
+  notes: truth/s9.json findings END_TWICE FDR-04A 51 / FDR-04B 51
+- id: s9.ribbon_counts_ok
+  severity: minor
+  action: {name: load_and_check, args: {folders: ['{in:osp}', '{in:r4}']}}
+  inputs: {osp: samples/osp, r4: samples/osp/route04}
+  expected: {compare: regex, of: all, value: '(?is)\A(?!.*FDR-04[AB][^\n]*(mismatch|count|24\s*x\s*12|tube))'}
+  how_they_know: 288 fibres in 24 ribbons of 12 is right; the check complains about the ribbon cables anyway
+- id: s9.rolled_ribbon_trace
+  severity: unmissable
+  action: {name: trace, args: {folders: ['{in:osp}', '{in:r4}'], account: '60420'}}
+  inputs: {osp: samples/osp, r4: samples/osp/route04}
+  expected:
+  - {compare: contains, value: ETH2 ge-0/0/13}
+  - {compare: regex, value: '\b145\b|R13|BL/S'}
+  how_they_know: R13 and R14 were rolled at CL-0401; 60420 is on R14 at the hub, so it must come out on FDR-04A fibre 145 (R13) and ge-0/0/13, not ge-0/0/1
+- id: s9.locate_in_mass
+  action: {name: locate_fibre, args: {folders: ['{in:osp}', '{in:r4}'], closure: CL-0401, cable: FDR-04A, fibre: 150}}
+  inputs: {osp: samples/osp, r4: samples/osp/route04}
+  expected:
+  - {compare: contains, value: FDR-04B}
+  - {compare: regex, value: '\b162\b|R14'}
+  how_they_know: fibre 150 is R13 position 6; through the rolled mass splice it continues on FDR-04B R14 (fibre 162)
+- id: s9.mass_loss
+  action: {name: loss_budget, args: {folders: ['{in:osp}', '{in:r4}'], account: '60401', assumptions: '{in:la}'}}
+  inputs: {osp: samples/osp, r4: samples/osp/route04, la: samples/osp/loss_assumptions.txt}
+  expected: {compare: numeric, value: 14.459, tol: 0.05, match: any}
+  how_they_know: 'the budget for 60401 should count the CL-0401 mass splice at 0.15 dB (unrecorded): 14.46 dB at 1310'
+  notes: truth/s9.json trace.60401.loss
+- id: s9.editor_mass
+  rule_id: R_ribbon_editor
+  action: {name: editor_view, args: {folders: ['{in:osp}', '{in:r4}'], closure: CL-0401, tray: 1}}
+  inputs: {osp: samples/osp, r4: samples/osp/route04}
+  expected:
+  - {compare: regex, value: '(?i)(mass|ribbon|\bR0?1\b)'}
+  - {compare: exit-code, value: zero}
+  how_they_know: tray 1 of CL-0401 holds twelve mass splices; the editor shows nothing or crashes

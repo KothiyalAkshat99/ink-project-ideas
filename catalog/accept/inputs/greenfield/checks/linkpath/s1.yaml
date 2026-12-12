@@ -1,0 +1,59 @@
+# linkpath s1 -- tiles, profiles, the grant path summary (add). Hand-written 2026-12-12.
+# Truth: gen/make_truth.py (QA reference gen/linkref.py: bilinear on the 3" posts, spherical R 6371 km, 30 m step).
+session: 1
+rules:
+  R_outside: 'Turn 4 (B?/hunt): a point outside the tiles she has is refused, naming the tile file that is missing.'
+specs:
+- id: s1.elev_westby
+  severity: unmissable
+  action: {name: elevation, args: {tiles: '{in:tiles}', lat: 43.655612, lon: -90.863127}}
+  inputs: {tiles: samples/paths/srtm}
+  expected: {compare: numeric, truth: truth/checks.json, key: s1.elev_westby, tol: 1.0, match: any}
+  how_they_know: the NOC tower's ground height is on the tower drawings (412 m); the tool says something else
+  notes: coordinates of WESTBY-RIDGE as in sites.csv
+- id: s1.elev_west_edge
+  action: {name: elevation, args: {tiles: '{in:tiles}', lat: 43.7, lon: -91.0}}
+  inputs: {tiles: samples/paths/srtm}
+  expected: {compare: numeric, truth: truth/checks.json, key: s1.elev_seam, tol: 1.0, match: any}
+  how_they_know: a point exactly on the tile's west edge (longitude -91) crashes or comes back as nonsense
+  hunt_only: true
+- id: s1.outside_named
+  rule_id: R_outside
+  action: {name: elevation, args: {tiles: '{in:tiles}', lat: 42.9, lon: -90.5}}
+  inputs: {tiles: samples/paths/srtm}
+  expected:
+  - {compare: regex, of: all, value: '(?i)N42W091'}
+  how_they_know: she typed a point south of the tile and got a number (or a panic) instead of "N42W091.hgt is missing"
+- id: s1.L04_length
+  severity: unmissable
+  action: {name: path_summary, args: {links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm}
+  expected: {compare: numeric, truth: truth/checks.json, key: s1.L04.km, rel_tol: 0.004, match: any}
+  how_they_know: Wilton to Elroy is about 27.3 km in the desktop tool and on the county map
+  notes: tolerance accepts spherical (27.315) and ellipsoidal (27.371) lengths
+- id: s1.L04_azimuth
+  action: {name: path_summary, args: {links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s1.L04.az_ab, tol: 0.2, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s1.L04.az_ba, tol: 0.2, match: any}
+  how_they_know: the dish alignment sheet from the desktop tool says 116.5 degrees out of Wilton and 296.7 back
+- id: s1.summary_all_links
+  action: {name: path_summary, args: {links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm}
+  expected: {compare: contains, value: [L01, L02, L03, L04, L05, L06, L07, L08, L09, L10, L11, L12, L13, L14]}
+  how_they_know: the grant list has 14 paths and the summary is missing some
+- id: s1.L10_high_point
+  action: {name: profile, args: {link: L10, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s1.L10.max_elev, tol: 3.0, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s1.L10.ground_b, tol: 1.5, match: any}
+  how_they_know: the ridge between Readstown and the Soldiers Grove tank is about 362 m on the topo map; the tank sits at about 220 m
+- id: s1.L08_valley_end
+  action: {name: path_summary, args: {links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s1.L08.ground_b, tol: 1.5, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s1.L08.ground_a, tol: 1.5, match: any}
+  how_they_know: the co-op's grain leg is on the valley floor (about 243 m on the elevator's survey) and the ridge tower about 380 m

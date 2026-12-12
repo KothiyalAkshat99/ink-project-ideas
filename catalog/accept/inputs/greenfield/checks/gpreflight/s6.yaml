@@ -1,0 +1,158 @@
+# gpreflight s6. Hand-written 2026-12-12 (new50 card); numbers come from truth/ (QA reference gen/gref.py).
+session: 6
+rules:
+  R_chuck: 'Turn 3: the chuck''s own rating from the profile caps the RPM as well as the spindle maximum.'
+specs:
+- id: s6.bushing_diameters
+  severity: unmissable
+  action:
+    name: extents
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+  inputs:
+    prog: samples/shop/lathe/8801-04_bushing_op1.nc
+    mach: samples/shop/machines/haas_st20_l01.toml
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s6.json
+    key: bushing.extents_x_diameter.feed.x.0
+    match: any
+    tol: 0.0005
+  - compare: numeric
+    of: result
+    truth: truth/s6.json
+    key: bushing.extents_x_diameter.feed.x.1
+    match: any
+    tol: 0.0005
+  - compare: numeric
+    of: result
+    truth: truth/s6.json
+    key: bushing.extents_x_diameter.feed.z.0
+    match: any
+    tol: 0.0005
+  how_they_know: the bushing is faced past centre to X-0.0625 and the G90 roughing cycle goes out to X3.1 and down to Z-1.25
+    - as diameters
+  notes: G90 = OD turning cycle on the lathes; reading it as absolute mode loses Z-1.25 and the X3.1 return
+- id: s6.bushing_time_css
+  action:
+    name: estimate_time
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/lathe/8801-04_bushing_op1.nc
+    mach: samples/shop/machines/haas_st20_l01.toml
+    setup: samples/shop/setups/8801-04_op1_L01.setup.toml
+  expected:
+    any_of:
+    - compare: numeric
+      of: result
+      truth: truth/s6.json
+      key: bushing.minutes
+      match: any
+      rel_tol: 0.08
+    - compare: numeric
+      value: 56.9
+      match: any
+      rel_tol: 0.08
+  how_they_know: the ST-20 runs the bushing in just under a minute; the facing pass speeds up to the G50 3000 rpm cap near
+    the centre
+  notes: '0.948 min: G96 650 SFM, clamp 3000, feed per rev, turret index 0.5 s'
+- id: s6.flange_x_travel
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/lathe/8803-02_flange_op1.nc
+    mach: samples/shop/machines/haas_st20_l01.toml
+    setup: samples/shop/setups/8803-02_op1_L01.setup.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - any_of:
+    - compare: numeric
+      of: result
+      truth: truth/s6.json
+      key: flange_st20.overtravel_radius.X+.over
+      match: any
+      tol: 0.002
+    - compare: numeric
+      of: result
+      truth: truth/s6.json
+      key: flange_st20.over_diameter
+      match: any
+      tol: 0.002
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*10\b(?!\.\d)
+  how_they_know: the 13 in flange was posted for the Puma; the ST-20's turret reaches 12 in diameter, half an inch short on
+    the radius
+  notes: 0.5 radial or 1.0 on the diameter; a diameter-as-radius reader says 7
+- id: s6.g96_without_clamp
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/lathe/8802-01_pin_op1.nc
+    mach: samples/shop/machines/doosan_puma2600_l02.toml
+    setup: samples/shop/setups/8802-01_op1_L02.setup.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*6\b(?!\.\d)
+  - compare: regex
+    of: all
+    value: (?i)G50|clamp|G96
+  how_they_know: the pin starts G96 S180 with no G50 - facing to centre would spin the Puma to its limit
+- id: s6.rpm_over_chuck
+  rule_id: R_chuck
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/lathe/8802-01_pin_op1.nc
+    mach: samples/shop/machines/doosan_puma2600_l02.toml
+    setup: samples/shop/setups/8802-01_op1_L02.setup.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*17\b(?!\.\d)
+  how_they_know: G97 S4000 for the centre drill; the 10 in chuck is rated 3000
+- id: s6.g71_named
+  action:
+    name: lint
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+  inputs:
+    prog: samples/shop/lathe/O0301_SHAFT_G71.NC
+    mach: samples/shop/machines/doosan_puma2600_l02.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*9\b(?!\.\d)
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*10\b(?!\.\d)
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*16\b(?!\.\d)
+  how_they_know: the hand-written shaft uses G71/G70; she asked to be told plainly with the lines, never to have them skipped

@@ -1,0 +1,66 @@
+# splicebook s10 -- Whole network at speed (optimise). Hand-written 2026-12-12. Truth: truth/s10.json (gen/osp.py over network_2026).
+session: 10
+rules:
+  R_kml: 'Turn 5: the GIS team also wants KML for the field tablets.'
+specs:
+- id: s10.trace_many_fast
+  severity: unmissable
+  action: {name: trace_many, args: {folders: ['{in:osp}', '{in:n}'], accounts_file: '{in:a}'}}
+  inputs: {osp: samples/osp, n: samples/osp/network_2026, a: check_inputs/s10_accounts_100.txt}
+  timeout: 600
+  expected:
+  - {compare: regex, value: '(?s)== trace 105021 ==(?:(?!== ).)*OLT3 1/6/1'}
+  - {compare: regex, value: '(?s)== trace 164235 ==(?:(?!== ).)*OLT7 1/1/7'}
+  - {compare: timing, max_seconds: 45}
+  how_they_know: a hundred lookups one after another on the whole network take minutes instead of being instant
+  notes: truth/s10.json many_first / many_last
+- id: s10.trace_all_report
+  action: {name: trace_all, args: {folders: ['{in:osp}', '{in:n}']}}
+  inputs: {osp: samples/osp, n: samples/osp/network_2026}
+  timeout: 600
+  expected:
+  - {compare: contains, value: ['113261', '113262', '113263', '135061', '135066', '155291', '155294']}
+  - {compare: timing, max_seconds: 45}
+  how_they_know: three closures (CL-1326, CL-3506, CL-5529) are missing their splitter-input splice in the records; their 13 customers must be on the not-reached list, and the report must not take ages
+  notes: truth/s10.json dead
+- id: s10.big_loss_flagged
+  action: {name: loss_budget, args: {folders: ['{in:osp}', '{in:n}'], account: '115332', assumptions: '{in:la}'}}
+  inputs: {osp: samples/osp, n: samples/osp/network_2026, la: samples/osp/loss_assumptions.txt}
+  timeout: 600
+  expected:
+  - {compare: numeric, value: 26.803, tol: 0.05, match: any}
+  - {compare: numeric, value: 1.197, tol: 0.05, match: any}
+  how_they_know: 115332's paper budget is 26.80 dB with 1.2 dB margin; a different figure means the big network is read wrong
+- id: s10.merge_then_trace
+  severity: unmissable
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:n}'], crews: [{crew: A, wo: '{in:cs}'}], trace: ['106109', '123214']}}
+  inputs: {osp: samples/osp, n: samples/osp/network_2026, cs: check_inputs/s10_changeset_ops.csv}
+  timeout: 600
+  expected:
+  - {compare: regex, value: '(?s)== trace 106109 ==(?:(?!== ).)*OLT3 1/7/2'}
+  - {compare: regex, value: '(?s)== trace 123214 ==(?:(?!== )(?!OLT4 1/8/4).)*(== |\Z)'}
+  - {compare: timing, max_seconds: 90}
+  how_they_know: right after the merge, the new connect 106109 must trace to OLT3 1/7/2 and the cancelled 123214 must not trace any more; a stale index shows the old answer
+  notes: truth/s10.json connect_trace, disconnect_before
+- id: s10.geojson
+  severity: unmissable
+  action: {name: gis_export, args: {folders: ['{in:osp}', '{in:n}'], format: geojson, closure: CL-0517}}
+  inputs: {osp: samples/osp, n: samples/osp/network_2026}
+  timeout: 600
+  expected:
+  - {compare: regex, value: 'points:\s*(2013|2014)\b'}
+  - {compare: regex, value: 'lines:\s*2013\b'}
+  - {compare: numeric, value: 46.894004, tol: 0.00001, match: any}
+  - {compare: numeric, value: -95.802163, tol: 0.00001, match: any}
+  - {compare: timing, max_seconds: 45}
+  how_they_know: the GIS team counts 2,013 closures and 2,013 cable routes (drops excluded), and CL-0517 must sit where closures.csv says
+  notes: truth/s10.json closures, cables_non_drop, closure_point (2014 points allowed when the central office is a point too)
+- id: s10.kml
+  rule_id: R_kml
+  action: {name: gis_export, args: {folders: ['{in:osp}', '{in:n}'], format: kml, closure: CL-0517}}
+  inputs: {osp: samples/osp, n: samples/osp/network_2026}
+  timeout: 600
+  expected:
+  - {compare: regex, value: 'placemarks:\s*(2013|2014|4026|4027)\b'}
+  - {compare: regex, value: '-95\.80216\d*,\s*46\.89400\d*'}
+  how_they_know: the KML for the field tablets is missing closures or routes, or has CL-0517 in the wrong place (KML is lon,lat)

@@ -1,0 +1,137 @@
+# gpreflight s3. Hand-written 2026-12-12 (new50 card); numbers come from truth/ (QA reference gen/gref.py).
+session: 3
+rules:
+  R_post_rounding: 'Turn 4: the cam plate''s half circles are 0.00004 in longer than 2R from the old post; within the 0.0005
+    in tolerance they must pass.'
+specs:
+- id: s3.negative_r_long_way
+  severity: unmissable
+  action:
+    name: extents
+    args:
+      program: '{in:prog}'
+  inputs:
+    prog: samples/shop/library/O1207_PUMP_COVER.NC
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: o1207.extents.feed.x.0
+    match: any
+    tol: 0.0005
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: o1207.extents.feed.y.1
+    match: any
+    tol: 0.0005
+  how_they_know: the keyhole on the pump cover swings out to X0.7 and the T13 relief to Y3.847; read as short arcs they stop
+    at X0.8 and Y2.95
+  notes: R<0 = the long way (>180 deg)
+- id: s3.helical_r_arcs
+  action:
+    name: extents
+    args:
+      program: '{in:prog}'
+  inputs:
+    prog: samples/shop/library/O1207_PUMP_COVER.NC
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: o1207.extents.feed.x.1
+    match: any
+    tol: 0.0005
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: o1207.extents.feed.z.0
+    match: any
+    tol: 0.0005
+  how_they_know: the ramped half turns reach X3.5 and go down to Z-0.2
+- id: s3.xz_yz_r_arcs
+  action:
+    name: extents
+    args:
+      program: '{in:prog}'
+  inputs:
+    prog: samples/shop/library/O2231_CAM_PLATE.NC
+  expected:
+    compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: o2231.extents.feed.z.0
+    match: any
+    tol: 0.001
+  how_they_know: the XZ half circle on the cam plate goes down to Z-0.455
+- id: s3.post_rounding_accepted
+  rule_id: R_post_rounding
+  action:
+    name: lint
+    args:
+      program: '{in:prog}'
+  inputs:
+    prog: samples/shop/library/O2231_CAM_PLATE.NC
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the cam plate ran on the Haas for years; the 0.00004 chord excess is the old post's rounding
+- id: s3.doosan_decimal_less
+  severity: unmissable
+  action:
+    name: extents
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+  inputs:
+    prog: samples/shop/library/O3050_DOOSAN_BASE.NC
+    mach: samples/shop/machines/doosan_dnm4500_m08.toml
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: o3050_dnm.extents.feed.x.1
+    match: any
+    tol: 0.01
+  - compare: numeric
+    of: result
+    truth: truth/s3.json
+    key: o3050_dnm.extents.feed.y.1
+    match: any
+    tol: 0.01
+  - compare: not-contains
+    of: result
+    value: '180000'
+  how_they_know: the base plate is 180 mm long; X180000 on the Doosan is 180.000 mm, not 180 metres
+- id: s3.refused_r_arcs
+  action:
+    name: lint
+    args:
+      program: '{in:prog}'
+  inputs:
+    prog: samples/shop/library/O4410_BOSS.NC
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*10\b(?!\.\d)
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*12\b(?!\.\d)
+  how_they_know: the Haas alarms on line 10 (a full circle written with R) and line 12 (R 0.4 over a 1.0 chord)
+- id: s3.doosan_library_envelope
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/library/O3050_DOOSAN_BASE.NC
+    mach: samples/shop/machines/doosan_dnm4500_m08.toml
+    setup: samples/shop/setups/3050_base_M08.setup.toml
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the base plate fits the DNM easily; an alarm means the thousandths were read as millimetres

@@ -1,0 +1,53 @@
+# linkpath s4 -- minimum antenna heights (add). Hand-written 2026-12-12.
+# Truth: criteria_2027.toml (60 % F1 at k=4/3 AND 30 % F1 at k=2/3, 15 m trees), every interior sample is a linear
+# constraint on (hA, hB); equal = one height both ends; fix_a = A held; min_total = lowest hA+hB within towers.csv.
+session: 4
+rules:
+  R_towers: 'Turn 4 (add+M): respect towers.csv (lowest free mount, highest mount allowed); say which end cannot go high enough and by how much.'
+  R_governs: 'Turn 3 (Q then T): say which criterion set the height (normal or sub-refraction).'
+specs:
+- id: s4.L11_equal_dual
+  severity: unmissable
+  action: {name: min_heights, args: {link: L11, mode: equal, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s4.L11.equal_m, tol: 1.5, match: any}
+  how_they_know: Hillsboro-Richland needs about 51 m both ends once the k=2/3 rule is in; 45.7 m means the second criterion was ignored
+- id: s4.L11_governing_named
+  rule_id: R_governs
+  action: {name: min_heights, args: {link: L11, mode: equal, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml}
+  expected: {compare: regex, of: all, value: '(?i)(sub-?refraction|2/3|0\.67|0\.667)'}
+  how_they_know: on the 31 km hop the k=2/3 rule is the one that bites, and the report does not say which rule set the height
+- id: s4.L01_equal
+  action: {name: min_heights, args: {link: L01, mode: equal, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s4.L01.equal_m, tol: 1.5, match: any}
+  how_they_know: Westby-Cashton is an easy ridge-to-ridge hop; 18 m both ends is what the desktop tool gets
+- id: s4.L05_fix_a
+  action: {name: min_heights, args: {link: L05, mode: fix_a, height: 30, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s4.L05.fixA_hB_m, tol: 2.0, match: any}
+  how_they_know: with Ontario's dish stuck at 30 m on the monopole, Hillsboro would need about 85 m
+- id: s4.L10_cannot_reach
+  rule_id: R_towers
+  severity: unmissable
+  action: {name: min_heights, args: {link: L10, mode: min_total, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', towers: '{in:towers}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, towers: samples/paths/towers.csv}
+  expected:
+  - {compare: regex, of: all, value: '(?i)SOLDIERS-GROVE-WT'}
+  - {compare: regex, of: all, value: '(?i)(not possible|infeasible|cannot|can''t|exceed|above|too (high|low)|over the|limit)'}
+  how_they_know: the Soldiers Grove tank tops out at 29 m and the valley needs over 100 m; the tool hands her heights the tank cannot take
+- id: s4.L01_min_total_within_limits
+  rule_id: R_towers
+  action: {name: min_heights, args: {link: L01, mode: min_total, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', towers: '{in:towers}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, towers: samples/paths/towers.csv}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: not-contains, of: all, value: ['infeasible', 'Infeasible', 'not possible']}
+  - {compare: regex, value: '\b1[5-9](\.\d+)?\b'}
+  how_they_know: Westby-Cashton fits easily (about 18 m each end, both towers have room from 8-15 m up); the tool says it cannot be done
+- id: s4.W04_dual_governs_long
+  action: {name: min_heights, args: {link: W04, mode: equal, links: '{in:links}', sites: ['{in:sites1}', '{in:sites3}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/west_links.csv, sites1: samples/paths/sites.csv, sites3: samples/paths/sites_west.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s4.W04.equal_m, tol: 4.0, match: any}
+  how_they_know: the Sparta pin to Black River hop (36 km, starts on a tile edge) needs about 28 m each end under the 2027 rule

@@ -1,0 +1,56 @@
+# yardplan s10 -- Saved state as a log (refactor). Hand-written 2026-12-12. Truth: truth/truth.json key s10,
+# truth/s10_state_*.csv (= the old saves themselves). The old saves are Ivana's state/yard_YYYY-MM-DD_HHMM.csv files in
+# the s1 snapshot format. The adapter cuts bytes off the end of the saved log to simulate the office PC losing power.
+session: 10
+rules: {}
+specs:
+- id: s10.old_saves_latest
+  severity: unmissable
+  action:
+    name: migrate_saves
+    args: {dir: '{in:st}', layout: '{in:lay4}', at: '2027-06-30 22:00'}
+  inputs: {st: 'project:state', lay4: samples/yard/layout_2027-04.json}
+  expected: {compare: csv-equal, truth: truth/s10_state_2027-06-30_2200.csv}
+  how_they_know: after the conversion the yard of 30 June 22:00 is not the one in her last old save (404 boxes)
+- id: s10.old_saves_earlier
+  action:
+    name: migrate_saves
+    args: {dir: '{in:st}', layout: '{in:lay4}', at: '2027-04-30 22:00'}
+  inputs: {st: 'project:state', lay4: samples/yard/layout_2027-04.json}
+  expected: {compare: csv-equal, truth: truth/s10_state_2027-04-30_2200.csv}
+  how_they_know: the April save she converted cannot be looked at any more, or shows the June yard
+- id: s10.who_moved
+  action:
+    name: state_history
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}', steps: [{move: [PLKU3457953, A-04-2-2, rk]}], container: PLKU3457953}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected:
+  - {compare: regex, value: '(?m)^now: A-04-2-2$'}
+  - {compare: regex, value: '\brk\b'}
+  - {compare: contains, value: A-02-1-4}
+  how_they_know: Mr Holub asks who moved PLKU3457953 from A-02-1-4; the history does not say Radek (rk) or where from
+  notes: truth s10.move1
+- id: s10.undo
+  action:
+    name: state_history
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}', steps: [{move: [PLKU3457953, A-04-2-2, rk]}, {undo: true}], container: PLKU3457953}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: regex, value: '(?m)^now: A-02-1-4$'}
+  how_they_know: Radek undoes his wrong move in the bay view and the box stays at A-04-2-2
+- id: s10.power_cut_last_move
+  severity: unmissable
+  action:
+    name: state_history
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}', steps: [{move: [PLKU3457953, A-04-2-2, rk]}, {move: [WAHU2267761, A-01-2-3, jv]}, {cut_tail_bytes: 7}], container: WAHU2267761}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: regex, value: '(?m)^now: A-04-3-3$'}
+  how_they_know: the office PC lost power while the last move was being saved; on restart the program crashes, refuses
+    the whole file, or shows a half-written move instead of WAHU2267761 back at A-04-3-3
+  notes: truth s10.move2 (from A-04-3-3); a cut that lands inside the last record must drop only that record
+- id: s10.power_cut_keeps_earlier
+  action:
+    name: state_history
+    args: {start: '{in:stock}', events: ['{in:jan}'], layout: '{in:lay}', steps: [{move: [PLKU3457953, A-04-2-2, rk]}, {move: [WAHU2267761, A-01-2-3, jv]}, {cut_tail_bytes: 7}], container: PLKU3457953}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, lay: samples/yard/layout.json}
+  expected: {compare: regex, value: '(?m)^now: A-04-2-2$'}
+  how_they_know: after the power cut Radek's earlier move is gone too

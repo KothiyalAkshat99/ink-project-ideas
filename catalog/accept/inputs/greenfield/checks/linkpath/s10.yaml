@@ -1,0 +1,54 @@
+# linkpath s10 -- drop the C/I estimate, coordination data sheets instead (remove). Hand-written 2026-12-12.
+# The C/I column was asked for in s6 (rule R_ci). The neighbouring licensee quoted it back as if it were a study
+# (paths/coordinator/neighbour_reply_2027-05.txt); the coordinator's field list is paths/coordinator/pcn_fields.txt.
+session: 10
+rules:
+  R_ci_option_gone: 'Turn 3 (remove): asking for the C/I estimate explains it was removed and why, instead of failing silently or still printing it.'
+  R_banner: 'Turn 4 (M): every screen report and sheet says it is a screening aid, not a coordination study.'
+specs:
+- id: s10.no_ci_in_screen
+  severity: unmissable
+  action: {name: screen, args: {link: L13, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected:
+  - {compare: not-contains, value: ['C/I', 'c/i', 'C/I (dB)'], of: all}
+  - {compare: contains, truth: truth/checks.json, key: s6.L13.co}
+  how_they_know: the screen still prints a C/I column after she asked for it to go, and the hit list must stay the same
+- id: s10.ci_option_explained
+  rule_id: R_ci_option_gone
+  action: {name: screen, args: {link: L13, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}', options: ['--ci']}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(removed|no longer|not (available|supported|offered)|coordinat)'}
+  how_they_know: her old shell history still has the C/I flag; it should tell her it is gone and why, not print the numbers or a bare usage error
+- id: s10.banner
+  rule_id: R_banner
+  action: {name: screen, args: {link: L09, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/swwi_2026-12-06}
+  expected: {compare: regex, of: all, value: '(?i)(screening aid|not a (formal )?(frequency )?coordination|not a coordination study)'}
+  how_they_know: the report she forwards has nothing saying it is only a screen, which is how the C/I numbers got quoted back
+- id: s10.sheet_geometry
+  severity: unmissable
+  action: {name: pcn_sheet, args: {link: L05, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', channels: '{in:ch}', equipment: '{in:eq}', towers: '{in:towers}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, towers: samples/paths/towers.csv}
+  expected:
+  - {compare: regex, value: '43\D{1,3}44\D{1,3}44\.5'}
+  - {compare: regex, value: '90\D{1,3}19\D{1,3}45\.4'}
+  - {compare: numeric, truth: truth/checks.json, key: s10.L05.az_ab, tol: 0.02, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s10.L05.km, tol: 0.003, match: any}
+  how_they_know: the coordinator wants DMS to 0.1 second (Ontario 43-44-44.5 N, Hillsboro 90-19-45.4 W) and the ellipsoidal azimuth 125.20 and length 23.235 km
+- id: s10.sheet_radio
+  action: {name: pcn_sheet, args: {link: L05, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', channels: '{in:ch}', equipment: '{in:eq}', towers: '{in:towers}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, towers: samples/paths/towers.csv}
+  expected:
+  - {compare: contains, value: ['10835', '11325', '80M0D7W']}
+  - {compare: numeric, truth: truth/checks.json, key: s10.L05.eirp_dbm, tol: 0.15, match: any}
+  - {compare: not-contains, value: ['C/I']}
+  how_they_know: the sheet must carry both frequencies, the emission designator and the EIRP (24 dBm + 34.8 dBi = 58.8 dBm), and no interference figure
+- id: s10.sheet_ground
+  action: {name: pcn_sheet, args: {link: L05, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', channels: '{in:ch}', equipment: '{in:eq}', towers: '{in:towers}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, towers: samples/paths/towers.csv}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s10.L05.ground_a, tol: 1.5, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s10.L05.ground_b, tol: 1.5, match: any}
+  how_they_know: ground elevations on the sheet (about 397 m and 393 m) must match the terrain the profile used

@@ -1,0 +1,52 @@
+# ipdrift s8 -- Sundbåt's Windows DHCP and Kea 2.6 at ALV (support). Hand-written 2026-12-12. Truth: truth/checks.json s8.*.
+session: 8
+rules:
+  R_circuit_id: 'Turn 4-6: show the relay circuit-id (switch:port) Kea 2.6 keeps in user_context next to the lease.'
+specs:
+- id: s8.powershell_export
+  severity: unmissable
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.50\.1\.0/24)(?=.*\b31\b)(?=.*\b101\b).*$'}
+  how_they_know: the quay office has 31 active leases in its 101-address scope (en-US AM/PM times, the #TYPE line, the expired row)
+  notes: truth s8.usage
+- id: s8.mmc_export
+  severity: unmissable
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.51\.1\.0/24)(?=.*\b18\b)(?=.*\b101\b).*$'}
+  how_they_know: the workshop export (UTF-16, tabs, Norwegian dates and column names) should give 18 of 101
+  notes: truth s8.usage
+- id: s8.expired_windows
+  action: {name: active_leases, args: {netdata: '{in:nd}', site: sbkai}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: not-contains, value: ['10.50.1.149']}
+  how_they_know: SB-PC99's lease expired five hours before the export but is listed as in use
+- id: s8.undocumented_reservation
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: undocumented}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, value: ['10.51.1.40']}
+  how_they_know: the welding cell PLC has a reservation in the workshop's DHCP but is not in the plan Eirik typed in
+- id: s8.bad_address
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: declined}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, value: ['10.51.1.177']}
+  how_they_know: Windows marked 10.51.1.177 BAD_ADDRESS (someone else answers on it); that is the same thing as a declined lease
+- id: s8.inactive_reservation
+  action: {name: drift_report, args: {netdata: '{in:nd}', class: stale-reservation}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, value: ['10.50.1.31']}
+  how_they_know: the second label printer's reservation is "InactiveReservation" and its MAC appears nowhere
+- id: s8.kea26_layout
+  severity: unmissable
+  action: {name: usage_report, args: {netdata: '{in:nd}', export: '{in:k26}'}}
+  inputs: {nd: 'project:netdata', k26: 'project:netdata/incoming/alv-kea26'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.31\.1\.0/24)(?=.*\b38\b)(?=.*\b81\b).*$'}
+  how_they_know: the first lease file from Kea 2.6 (extra pool_id column, escaped commas) should give the same 38 of 81 as the old one did
+  notes: truth s8.kea26_alv_ticketing
+- id: s8.circuit_id
+  rule_id: R_circuit_id
+  action: {name: active_leases, args: {netdata: '{in:nd}', site: alv, export: '{in:k26}'}}
+  inputs: {nd: 'project:netdata', k26: 'project:netdata/incoming/alv-kea26'}
+  expected: {compare: contains, truth: truth/checks.json, key: s8.kea26_circuit_57}
+  how_they_know: kiosk-03's relay info says alv-sw1:Gi1/0/13 (option 82 circuit-id inside user_context); the lease list does not show it
