@@ -1,0 +1,162 @@
+# One-page card for furnaced (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/furnaced.md. Written 2026-12-12 by the new50 carding pass.
+project: furnaced-i1
+idea: furnaced
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: furnaced-i1
+ses_prefix: gffd
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'furnaced: a C11 daemon and socket client for a heat-treat shop: a recipe language with versions, approval and diff;
+  run records from replayed recorder exports with guaranteed-soak timing on the coldest load thermocouple; instrument and
+  survey registers with refusal and recorded overrides; legacy controller import; nonconforming runs; run queries and certificate
+  CSV; pluggable recorder adapters for a second site. No web output.'
+stack:
+  language: C11, CMake + CTest; libc and POSIX only (Unix-domain socket daemon and client)
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: heat-treat process engineer (she/her)
+    at a fastener supplier with five furnaces; former controls engineer who writes C'
+roadmap:
+- n: 1
+  theme: A recipe language
+  kind: add
+  turn1_intent: A parser and checker for her draft recipe language (ramps, guaranteed soaks with a band on the load thermocouples,
+    holdback, required instruments, furnace class), recipes stored with version and approval, and a diff between versions.
+  fixtures:
+  - notes/recipe_language.txt
+  - recipes/Q-4140-HARDEN_v2.rcp
+  - recipes/Q-4140-HARDEN_v3.rcp
+  - recipes/Q-1045-HARDEN_v1.rcp
+  - recipes/T-4140-TEMPER_v1.rcp
+  hidden_checks: Her good recipes check clean; a broken one is rejected on version, approval, class, band and duplicate soak;
+    the v2 to v3 diff shows setpoint and soak changes; the register lists versions with approval.
+- n: 2
+  theme: Following a run
+  kind: add
+  turn1_intent: A daemon that replays a furnace's recorder export (the recorder's timestamps are the clock) against the active
+    recipe and writes a run record with segment timings and soak start and end; a socket CLI for status, start, abort and
+    listing runs.
+  fixtures:
+  - recorder/F2/RX210_F2_2025-05-06_L25-0412.csv
+  hidden_checks: The light F2 load soaks from about 07:10 for an hour; the recorder gap is noted; listing runs shows the load
+    and recipe version; a damaged recorder file does not kill the daemon.
+- n: 3
+  theme: Instruments and refusals
+  kind: add
+  turn1_intent: An instrument register with calibration due dates, corrections and recorder channels; runs are refused when
+    a required instrument is overdue, unless an override reason is recorded.
+  fixtures:
+  - register/instruments.csv
+  - recorder/F3/RX210_F3_2025-05-06_L25-0415.csv
+  hidden_checks: The F3 run is refused naming the overdue load thermocouple; with an override it runs and keeps the reason;
+    furnaces with instruments in date are not refused.
+- n: 4
+  theme: The coldest thermocouple
+  kind: reliability
+  turn1_intent: 'A dense basket came out soft in the centre; the old controller timed the soak from the first load thermocouple.
+    Her written rule: the soak starts when the coldest load thermocouple enters the band.'
+  fixtures:
+  - recorder/F1/RX210_F1_2025-05-07_L25-0431.csv
+  - notes/F1_L25-0431_hardness.txt
+  hidden_checks: The dense F1 load soaks from 07:28 to 08:13, not from 06:44; the light F2 load is unchanged.
+- n: 5
+  theme: Deviations during soak
+  kind: add
+  turn1_intent: Band excursions during the soak are logged in the run record with start, length and thermocouple, and the
+    soak is extended by the time the load was out of band, as the old controllers do.
+  fixtures:
+  - recorder/F2/RX210_F2_2025-05-12_L25-0477.csv
+  hidden_checks: The door-opening run's soak is extended to 08:18 and its excursion from 07:36 is in the record.
+- n: 6
+  theme: Survey register
+  kind: add
+  turn1_intent: Survey logger files give each furnace's uniformity and class against her generic tolerances, with due dates;
+    furnaces with too low a class or an overdue survey cannot start recipes that need a class; no survey yet is only a warning.
+  fixtures:
+  - register/furnace_classes.txt
+  - surveys/F2_survey_2025-03-18.csv
+  - surveys/F4_survey_2025-04-22.csv
+  - surveys/F5_survey_2024-12-03.csv
+  - recorder/F4/RX210_F4_2025-05-14_L25-0502.csv
+  - recorder/F4/RX210_F4_2025-05-14_L25-0503.csv
+  - recorder/F5/RX210_F5_2025-05-14_L25-0504.csv
+  hidden_checks: F2 is class A, F4 class C and F5 overdue; F4 refuses the hardening recipe and runs the temper; F5 is refused;
+    F1 with no survey still runs.
+- n: 7
+  theme: The old controller's programs
+  kind: support
+  turn1_intent: Translate the old controller's program listing into recipes, with a report of every segment that has no equivalent.
+  fixtures:
+  - legacy/F5_controller_programs.txt
+  hidden_checks: Both programs' guaranteed soaks come out as recipe soaks with their temperatures, times and bands; the jump,
+    slave-rate ramp and cycle count are reported.
+- n: 8
+  theme: No more extended soaks
+  kind: remove
+  turn1_intent: A customer's new purchase-order terms forbid extending, resuming or restarting a soak; applied to every customer,
+    the soak extension goes and an excursion makes the load nonconforming.
+  fixtures:
+  - notes/PO_clause_Arnholt_Rail.txt
+  hidden_checks: The door-opening load is NONCONFORMING with its excursion kept and its soak no longer extended; clean runs
+    are not nonconforming.
+- n: 9
+  theme: Run queries and certificate data
+  kind: add
+  turn1_intent: Run-record queries over the socket by part number, recipe version, furnace, instrument and deviation status,
+    and a certificate data CSV per load.
+  fixtures:
+  - register/loads.csv
+  hidden_checks: Queries by instrument, part and deviation return exactly the right loads; the certificate CSV has the part,
+    PO, recipe, soak times and load thermocouple range.
+- n: 10
+  theme: A second site's recorders
+  kind: refactor
+  turn1_intent: 'A second site with another logger brand: recorder input becomes pluggable adapters with channel maps, and
+    one daemon supervises several furnaces; existing furnaces behave as before.'
+  fixtures:
+  - siteB/B1/DLX8_B1_20250602.txt
+  - siteB/B1_channel_map.txt
+  hidden_checks: The second site's furnace soaks from 08:12 to 09:12 and the F2 run supervised alongside is unchanged.
+assets:
+  manifest: assets/furnaced/ASSETS.md
+  file_manifest: assets/furnaced/MANIFEST.json
+  samples: assets/furnaced/samples/
+  generators: assets/furnaced/gen/
+  truth: assets/furnaced/truth/
+  check_inputs: assets/furnaced/check_inputs/
+checks:
+  dir: checks/furnaced/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: C11 with gcc, CMake >= 3.20 and CTest
+  system_libs: none (libc, POSIX sockets)
+  system_packages: []
+  qa_tools: none (run records, query answers and CSV as text)
+  display: headless
+  jade_ok: true
+  jade_missing: 'nothing: gcc and cmake are on jade'
+  deps_by_session: {}
+  staging_per_session_mb:
+    s1: 0.01
+    s2: 0.07
+    s3: 0.07
+    s4: 0.08
+    s5: 0.08
+    s6: 0.3
+    s7: 0.01
+    s8: 0.01
+    s9: 0.01
+    s10: 0.08
+  build_dirs_mb:
+    build: 2
+  asset_tier: generated
+  difficulty: 3

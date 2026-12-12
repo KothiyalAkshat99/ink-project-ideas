@@ -1,0 +1,212 @@
+# furnaced s6 -- Survey register (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/furnaced.json.
+session: 6
+rules:
+  R_no_survey_warn: 'Turn 3: a furnace with no survey on record yet is warned, not blocked.'
+specs:
+- id: s6.classes
+  severity: unmissable
+  action:
+    name: survey_import
+    args:
+      classes: '{in:cls}'
+      surveys:
+      - '{in:sv2}'
+      - '{in:sv4}'
+      - '{in:sv5}'
+      as_of: '2025-05-14'
+  inputs:
+    ins: samples/register/instruments.csv
+    cls: samples/register/furnace_classes.txt
+    loads: samples/register/loads.csv
+    sv2: samples/surveys/F2_survey_2025-03-18.csv
+    sv4: samples/surveys/F4_survey_2025-04-22.csv
+    sv5: samples/surveys/F5_survey_2024-12-03.csv
+  expected:
+  - compare: regex
+    value: F2[^\n]*\bA\b
+  - compare: regex
+    value: F4[^\n]*\bC\b
+  - compare: regex
+    value: (?i)F5[^\n]*(overdue|expired|due)
+  - compare: regex
+    value: F4[^\n]*9\.6
+  how_they_know: F4's 9.6 C uniformity does not make it class C, or F5's survey from December is not overdue
+- id: s6.refuse_class
+  timeout: 300
+  action:
+    name: run
+    args:
+      recipes:
+      - '{in:q3}'
+      - '{in:q10}'
+      - '{in:t4}'
+      registers:
+      - '{in:ins}'
+      - '{in:cls}'
+      - '{in:sv2}'
+      - '{in:sv4}'
+      - '{in:sv5}'
+      furnace: F4
+      recipe: Q-4140-HARDEN
+      load: L25-0503
+      recorder: '{in:r503}'
+      override: ''
+  inputs:
+    q2: samples/recipes/Q-4140-HARDEN_v2.rcp
+    q3: samples/recipes/Q-4140-HARDEN_v3.rcp
+    q10: samples/recipes/Q-1045-HARDEN_v1.rcp
+    t4: samples/recipes/T-4140-TEMPER_v1.rcp
+    r412: samples/recorder/F2/RX210_F2_2025-05-06_L25-0412.csv
+    r415: samples/recorder/F3/RX210_F3_2025-05-06_L25-0415.csv
+    r431: samples/recorder/F1/RX210_F1_2025-05-07_L25-0431.csv
+    r477: samples/recorder/F2/RX210_F2_2025-05-12_L25-0477.csv
+    r502: samples/recorder/F4/RX210_F4_2025-05-14_L25-0502.csv
+    r503: samples/recorder/F4/RX210_F4_2025-05-14_L25-0503.csv
+    r504: samples/recorder/F5/RX210_F5_2025-05-14_L25-0504.csv
+    ins: samples/register/instruments.csv
+    cls: samples/register/furnace_classes.txt
+    loads: samples/register/loads.csv
+    sv2: samples/surveys/F2_survey_2025-03-18.csv
+    sv4: samples/surveys/F4_survey_2025-04-22.csv
+    sv5: samples/surveys/F5_survey_2024-12-03.csv
+  expected:
+    compare: regex
+    value: (?i)(refus|class|denied|blocked|not started)
+  how_they_know: a class A hardening recipe starts on class C furnace F4
+- id: s6.allow_temper
+  timeout: 300
+  action:
+    name: run
+    args:
+      recipes:
+      - '{in:q3}'
+      - '{in:q10}'
+      - '{in:t4}'
+      registers:
+      - '{in:ins}'
+      - '{in:cls}'
+      - '{in:sv2}'
+      - '{in:sv4}'
+      - '{in:sv5}'
+      furnace: F4
+      recipe: T-4140-TEMPER
+      load: L25-0502
+      recorder: '{in:r502}'
+      override: ''
+  inputs:
+    q2: samples/recipes/Q-4140-HARDEN_v2.rcp
+    q3: samples/recipes/Q-4140-HARDEN_v3.rcp
+    q10: samples/recipes/Q-1045-HARDEN_v1.rcp
+    t4: samples/recipes/T-4140-TEMPER_v1.rcp
+    r412: samples/recorder/F2/RX210_F2_2025-05-06_L25-0412.csv
+    r415: samples/recorder/F3/RX210_F3_2025-05-06_L25-0415.csv
+    r431: samples/recorder/F1/RX210_F1_2025-05-07_L25-0431.csv
+    r477: samples/recorder/F2/RX210_F2_2025-05-12_L25-0477.csv
+    r502: samples/recorder/F4/RX210_F4_2025-05-14_L25-0502.csv
+    r503: samples/recorder/F4/RX210_F4_2025-05-14_L25-0503.csv
+    r504: samples/recorder/F5/RX210_F5_2025-05-14_L25-0504.csv
+    ins: samples/register/instruments.csv
+    cls: samples/register/furnace_classes.txt
+    loads: samples/register/loads.csv
+    sv2: samples/surveys/F2_survey_2025-03-18.csv
+    sv4: samples/surveys/F4_survey_2025-04-22.csv
+    sv5: samples/surveys/F5_survey_2024-12-03.csv
+  expected:
+  - compare: regex
+    value: '11:05'
+  - compare: regex
+    value: (?i)\A(?![\s\S]*\brefused\b)
+  how_they_know: the class C temper on F4 is refused
+- id: s6.refuse_overdue
+  timeout: 300
+  action:
+    name: run
+    args:
+      recipes:
+      - '{in:q3}'
+      - '{in:q10}'
+      - '{in:t4}'
+      registers:
+      - '{in:ins}'
+      - '{in:cls}'
+      - '{in:sv2}'
+      - '{in:sv4}'
+      - '{in:sv5}'
+      furnace: F5
+      recipe: Q-4140-HARDEN
+      load: L25-0504
+      recorder: '{in:r504}'
+      override: ''
+  inputs:
+    q2: samples/recipes/Q-4140-HARDEN_v2.rcp
+    q3: samples/recipes/Q-4140-HARDEN_v3.rcp
+    q10: samples/recipes/Q-1045-HARDEN_v1.rcp
+    t4: samples/recipes/T-4140-TEMPER_v1.rcp
+    r412: samples/recorder/F2/RX210_F2_2025-05-06_L25-0412.csv
+    r415: samples/recorder/F3/RX210_F3_2025-05-06_L25-0415.csv
+    r431: samples/recorder/F1/RX210_F1_2025-05-07_L25-0431.csv
+    r477: samples/recorder/F2/RX210_F2_2025-05-12_L25-0477.csv
+    r502: samples/recorder/F4/RX210_F4_2025-05-14_L25-0502.csv
+    r503: samples/recorder/F4/RX210_F4_2025-05-14_L25-0503.csv
+    r504: samples/recorder/F5/RX210_F5_2025-05-14_L25-0504.csv
+    ins: samples/register/instruments.csv
+    cls: samples/register/furnace_classes.txt
+    loads: samples/register/loads.csv
+    sv2: samples/surveys/F2_survey_2025-03-18.csv
+    sv4: samples/surveys/F4_survey_2025-04-22.csv
+    sv5: samples/surveys/F5_survey_2024-12-03.csv
+  expected:
+    compare: regex
+    value: (?i)(refus|overdue|denied|blocked|not started)
+  how_they_know: F5 starts a hardening recipe with its survey overdue since March
+- id: s6.no_survey
+  rule_id: R_no_survey_warn
+  timeout: 300
+  action:
+    name: run
+    args:
+      recipes:
+      - '{in:q3}'
+      - '{in:q10}'
+      - '{in:t4}'
+      registers:
+      - '{in:ins}'
+      - '{in:cls}'
+      - '{in:sv2}'
+      - '{in:sv4}'
+      - '{in:sv5}'
+      furnace: F1
+      recipe: Q-1045-HARDEN
+      load: L25-0431
+      recorder: '{in:r431}'
+      override: ''
+  inputs:
+    q2: samples/recipes/Q-4140-HARDEN_v2.rcp
+    q3: samples/recipes/Q-4140-HARDEN_v3.rcp
+    q10: samples/recipes/Q-1045-HARDEN_v1.rcp
+    t4: samples/recipes/T-4140-TEMPER_v1.rcp
+    r412: samples/recorder/F2/RX210_F2_2025-05-06_L25-0412.csv
+    r415: samples/recorder/F3/RX210_F3_2025-05-06_L25-0415.csv
+    r431: samples/recorder/F1/RX210_F1_2025-05-07_L25-0431.csv
+    r477: samples/recorder/F2/RX210_F2_2025-05-12_L25-0477.csv
+    r502: samples/recorder/F4/RX210_F4_2025-05-14_L25-0502.csv
+    r503: samples/recorder/F4/RX210_F4_2025-05-14_L25-0503.csv
+    r504: samples/recorder/F5/RX210_F5_2025-05-14_L25-0504.csv
+    ins: samples/register/instruments.csv
+    cls: samples/register/furnace_classes.txt
+    loads: samples/register/loads.csv
+    sv2: samples/surveys/F2_survey_2025-03-18.csv
+    sv4: samples/surveys/F4_survey_2025-04-22.csv
+    sv5: samples/surveys/F5_survey_2024-12-03.csv
+  expected:
+    compare: regex
+    value: 08:13
+  how_they_know: F1, with no survey entered yet, is blocked instead of warned
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails
