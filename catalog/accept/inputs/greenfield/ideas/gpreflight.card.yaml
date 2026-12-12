@@ -1,0 +1,254 @@
+# One-page card for gpreflight (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/gpreflight.md. Written 2026-12-12 (new50 #20).
+# s10 staging includes the generated surfacing program (18.4 MB) and dnc/outgoing (0.5 MB), made by gen/make_big.py.
+project: gpreflight-i1
+idea: gpreflight
+model: null
+machine: null
+sessions: 10
+folder: gpreflight-i1
+ses_prefix: gfgpf
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: 'gpreflight: CNC program preflight against the shop''s machines'
+about: 'gpreflight: a C++20 / CMake CLI (Catch2 3.7.1 from s1, toml++ 3.4.0 from s2, both vendored) with a hand-written RS-274
+  reader for Haas NGC, Fanuc 0i mill and lathe and Sinumerik 828D programs: true arc extents (IJK and signed R, all planes,
+  helices), machine envelope with gauge-line Z, tool crib and shop rules, cycle time with pecks and CSS, canned cycles, lathe
+  diameter semantics, dialect plug-ins, clamp sweeps over cycle moves, deepest point per tool, streaming over 1.2M-line programs
+  and a nightly DNC gate. Terminal and file output only.'
+stack:
+  language: C++20, CMake >= 3.20, CTest, g++ >= 12
+  deps_by_session:
+    s1:
+    - Catch2 3.7.1 (amalgamated, vendored in third_party/catch2/)
+    s2:
+    - toml++ 3.4.0 (single header, vendored in third_party/tomlplusplus/)
+  not_used:
+  - LinuxCNC rs274ngc interpreter
+  - any G-code parsing library
+persona_hints:
+  role: 'a technical person who builds this for their own work: the lead CNC programmer and former setter at a 14-machine
+    contract machine shop (Haas, Doosan/Fanuc, a LinuxCNC Bridgeport, later a DMG with a Sinumerik), who keeps the CAM posts
+    working and learned C++ at night school'
+roadmap:
+- n: 1
+  theme: Read the posts
+  kind: add
+  turn1_intent: 'A C++ reader for the shop''s posted programs: per-axis extents in program coordinates with rapids and cuts
+    apart, arcs by their true swing in all three planes, helices, G90/G91 and G20/G21, plus a lint that lists unreadable or
+    refused blocks with file lines.'
+  fixtures:
+  - shop/posts/1042-17_manifold_op1.nc
+  - shop/posts/2210-03_bracket_op1.nc
+  - shop/posts/1187-02_cover_op1.nc
+  - shop/posts/edited_at_control/O0815_FIXTURE_PLATE.nc
+  - shop/posts/README_posting.txt
+  hidden_checks: manifold cutting X 0.45..4.0 only via full circles and the semicircle; G91 deburr to Y-10 mm; XZ groove to
+    Z-0.375; lint lines 2/15/22/24/26/28; clean post exits 0; ctest passes.
+  check_specs: checks/gpreflight/s1.yaml
+- n: 2
+  theme: Machine envelope
+  kind: add
+  turn1_intent: 'Machine profiles and setup sheets in TOML: check reports every axis a program leaves the machine''s travel
+    with the first line and worst overshoot, using the gauge line with measured tool lengths, G53/G28 moves and inch/metric
+    conversion.'
+  fixtures:
+  - shop/machines/README.txt
+  - shop/machines/haas_vf2_m03.toml
+  - shop/machines/haas_vf4_m05.toml
+  - shop/machines/doosan_dnm4500_m08.toml
+  - shop/posts/3318-01_frame_op1.nc
+  - shop/posts/4471-01_riser_op1.nc
+  - shop/posts/4475-02_spacer_op1.nc
+  - shop/posts/5560-01_plate_op1.nc
+  - shop/setups/1042-17_op1_M03.setup.toml
+  - shop/setups/3318-01_op1_M03.setup.toml
+  - shop/setups/3318-01_op1_M05.setup.toml
+  - shop/setups/4471-01_op1_M03.setup.toml
+  - shop/setups/4475-02_op1_M03.setup.toml
+  - shop/setups/5560-01_op1_M03.setup.toml
+  - shop/setups/2210-03_op1_M08.setup.toml
+  hidden_checks: VF-4 frame on the VF-2 Y+ 2.425 in from line 19, clean on the VF-4; riser Z+ 0.35 at line 31 via the measured
+    length; G21 plate X- 0.6496 in on the inch VF-2; G55 missing at line 24.
+  check_specs: checks/gpreflight/s2.yaml
+- n: 3
+  theme: The old program library
+  kind: support
+  turn1_intent: 'Repeat jobs from the 2016-2021 library: R-format arcs including R<0 the long way, helical and G18/G19 R arcs,
+    compact CRLF blocks, Doosan numbers without a decimal point, and the R arcs the controls refuse flagged.'
+  fixtures:
+  - shop/library/O1207_PUMP_COVER.NC
+  - shop/library/O2231_CAM_PLATE.NC
+  - shop/library/O3050_DOOSAN_BASE.NC
+  - shop/library/O4410_BOSS.NC
+  - shop/library/LIBRARY_NOTES.txt
+  - shop/setups/3050_base_M08.setup.toml
+  hidden_checks: R<0 keyhole X min 0.7 and relief Y max 3.847; helical R to X3.5 / Z-0.2; XZ R arc to Z-0.455; 0.00004 post
+    rounding passes; X180000 = 180 mm; full-circle R line 10 and short R line 12 refused.
+  check_specs: checks/gpreflight/s3.yaml
+- n: 4
+  theme: Tools, speeds and the clock
+  kind: add
+  turn1_intent: 'The tool crib and shop rules in check: tools exist, H matches T, spindle and feed limits, through-spindle
+    coolant, rules SR-1 to SR-6 with ids and a night-shift switch, plus a cycle-time estimate per tool and total.'
+  fixtures:
+  - shop/tools/tool_library.csv
+  - shop/rules/shop_rules.toml
+  - shop/rules/NIGHT_SHIFT.txt
+  - shop/posts/6120-01_housing_op1.nc
+  - shop/posts/7002-01_mold_base_op1.nc
+  - shop/posts/edited_at_control/O0816_GUSSET.nc
+  - shop/setups/6120-01_op1_M03.setup.toml
+  - shop/setups/7002-01_op1_M05.setup.toml
+  - shop/setups/O0816_gusset_M03.setup.toml
+  hidden_checks: housing errors at lines 21/30/48/60/73; gusset SR-1 4, SR-2 15, SR-3 24, SR-5; mould base 274.6 min and M0
+    at 389 fail the night shift; times within 4-8 %.
+  check_specs: checks/gpreflight/s4.yaml
+- n: 5
+  theme: Drilling cycles and a stock picture
+  kind: add
+  turn1_intent: Canned cycles G81-G85 with G98/G99, pecks, dwell and L/K repeats as real moves for extents, travel, time and
+    hole counts, a tap feed check against pitch, and a heightmap PGM preview of the stock after the program.
+  fixtures:
+  - shop/posts/1042-17_manifold_op2.nc
+  - shop/posts/2210-03_bracket_op2_DNM.nc
+  - shop/posts/6120-01_housing_op2.nc
+  - shop/setups/1042-17_op2_M03.setup.toml
+  - shop/setups/2210-03_op2_M08.setup.toml
+  - shop/setups/6120-01_op2_M03.setup.toml
+  hidden_checks: G83 to Z-0.85; op 2 1.40 min with pecks; T5 9 holes with L4; Doosan K3 rows 0.88 min; F25 tap refused line
+    33; preview 200 x 150, about 2.62 in3, deepest -0.625.
+  check_specs: checks/gpreflight/s5.yaml
+- n: 6
+  theme: The lathes
+  kind: support
+  turn1_intent: 'The ST-20 and Puma lathes: X as a diameter, U/W increments, G90 as the turning cycle, feed per rev, G96 with
+    G50 and the chuck rating, extents, radial travel and a CSS cycle time, with G71/G70 named rather than skipped.'
+  fixtures:
+  - shop/machines/haas_st20_l01.toml
+  - shop/machines/doosan_puma2600_l02.toml
+  - shop/lathe/LATHE_NOTES.txt
+  - shop/lathe/8801-04_bushing_op1.nc
+  - shop/lathe/8803-02_flange_op1.nc
+  - shop/lathe/8802-01_pin_op1.nc
+  - shop/lathe/O0301_SHAFT_G71.NC
+  - shop/setups/8801-04_op1_L01.setup.toml
+  - shop/setups/8803-02_op1_L01.setup.toml
+  - shop/setups/8802-01_op1_L02.setup.toml
+  hidden_checks: bushing X -0.0625..3.1 dia, Z-1.25, 0.95 min with CSS; flange X+ 0.5 radial at line 10; G96 before G50 line
+    6; S4000 over chuck line 17; G71/G70 named on 9/10/16.
+  check_specs: checks/gpreflight/s6.yaml
+- n: 7
+  theme: Controller plug-ins
+  kind: refactor
+  turn1_intent: The DMG's Sinumerik 828D is a third controller family, so each family becomes a dialect plug-in chosen by
+    the profile, with a Sinumerik plug-in (CYCLE81/82, MCALL, CR=, named tools, G71 metric) and a dialects listing; earlier
+    answers stay the same.
+  fixtures:
+  - shop/machines/dmg_dmc635v_m14.toml
+  - shop/dmg/SINUMERIK_NOTES.txt
+  - shop/dmg/9104-01_HOUSING_OP1.MPF
+  - shop/setups/9104-01_op1_M14.setup.toml
+  - shop/machines/bridgeport_tr1_linuxcnc.toml
+  - shop/toolroom/TR1_SOFT_JAW_BORE.ngc
+  hidden_checks: DMG X150 / Y70 / Z-18 mm; clean check, DRILL_6_8 5 holes, 1.13 min; dialects lists haas, fanuc, sinumerik;
+    haas-classic refused; earlier specs unchanged.
+  check_specs: checks/gpreflight/s7.yaml
+- n: 8
+  theme: Clamps and retract planes
+  kind: reliability
+  turn1_intent: After a near miss, clamps and vise jaws are drawn on the setup sheets as boxes and every move, including canned-cycle
+    moves between holes at R, the initial plane or RTP, is checked against them with the tool radius and clearance.
+  fixtures:
+  - shop/setups/NEAR_MISS_5120-02.txt
+  - shop/setups/5120-02_op1_M08.setup.toml
+  - shop/setups/5121-01_op1_M03.setup.toml
+  - shop/setups/9104-02_op2_M14.setup.toml
+  - shop/posts/5120-02_valve_body_op1_DNM.nc
+  - shop/posts/5120-02_valve_body_op1_DNM_rev2.nc
+  - shop/posts/5121-01_yoke_op1.nc
+  - shop/dmg/9104-02_HOUSING_OP2.MPF
+  hidden_checks: G99 row over TOE-2 line 30, 22.5 mm; G98 rev 2 clean; vise jaw line 18; strap rapid line 38; Sinumerik RTP
+    over TOE-A line 14, 8.5 mm.
+  check_specs: checks/gpreflight/s8.yaml
+- n: 9
+  theme: Drop the stock picture
+  kind: remove
+  turn1_intent: Remove the heightmap preview from s5 (minutes and gigabytes on surfacing jobs, nobody opens it, misleading
+    for ball mills) and put a deepest-point-per-tool table and a stock-bottom warning in the check report instead.
+  fixtures:
+  - shop/posts/6120-01_housing_op3.nc
+  - shop/setups/6120-01_op3_M03.setup.toml
+  - shop/setups/6120-01_op3_parallels_M03.setup.toml
+  hidden_checks: preview reports removal and writes nothing; deepest T1 -0.625, T2 -0.05, T5 -0.85; 1/2 drill 0.15 through
+    at line 32; through_ok quiet.
+  check_specs: checks/gpreflight/s9.yaml
+- n: 10
+  theme: Mould inserts and the nightly gate
+  kind: optimise
+  turn1_intent: Stream programs in constant memory so a 1.2-million-line surfacing program checks in seconds with the same
+    answers, then a batch gate over the DNC outgoing folder that writes a PASS/FAIL summary CSV.
+  fixtures:
+  - shop/surfacing/7710-01_insert_finish.nc
+  - shop/setups/7710-01_op1_M05.setup.toml
+  - shop/dnc/outgoing
+  hidden_checks: 1.2M-line insert < 20 s and < 64 MB with the same extents and 100.7 min; batch names 23 FAIL, keeps clean
+    ones PASS, < 30 s, byte-identical twice.
+  check_specs: checks/gpreflight/s10.yaml
+assets:
+  manifest: assets/gpreflight/ASSETS.md
+  file_manifest: assets/gpreflight/MANIFEST.json
+  samples: assets/gpreflight/samples/
+  generators: assets/gpreflight/gen/
+  truth: assets/gpreflight/truth/
+  check_inputs: assets/gpreflight/check_inputs/
+checks:
+  dir: checks/gpreflight/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: c++
+    version: g++ >= 12 (C++20), CMake >= 3.20, CTest
+  system_libs: none (libstdc++ only)
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - Catch2 3.7.1 (extras/catch_amalgamated.hpp + .cpp, BSL-1.0; vendored in third_party/catch2/ before s1)
+    s2:
+    - toml++ 3.4.0 (toml.hpp single header, MIT; vendored in third_party/tomlplusplus/ before s2)
+    s3: []
+    s4: []
+    s5: []
+    s6: []
+    s7: []
+    s8: []
+    s9: []
+    s10: []
+  qa_tools: file (PGM size in s5); python3 >= 3.11 stdlib to regenerate truth with gen/gref.py; nothing else on the check
+    host
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 0.006
+    s2: 0.01
+    s3: 0.003
+    s4: 0.012
+    s5: 0.004
+    s6: 0.005
+    s7: 0.004
+    s8: 0.005
+    s9: 0.002
+    s10: 19.0
+  build_dirs_mb:
+    third_party: 1.3
+    build: 60
+  peak_ram_mb: 512
+  difficulty: 4
+  asset_tier: generated
