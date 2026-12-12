@@ -545,7 +545,7 @@ settings that still ask for the legacy mode or the PMX names get a clear message
 
 **Hidden checks:**
 - Sign-off: 1,218 cell-days per KPI; `erab_drop` agrees on 428 (35.1 %), `dl_ue_thp` on 0, the other five on all.
-- `compare` and the legacy throughput option are refused with a message that says they were removed (non-zero
+- `compare` and the legacy throughput option answer with a message that says they were removed (non-zero
   exit, no traceback).
 - The daily export uses `rrc_setup_sr` etc., no `LTE_RRC_SR(%)`.
 - Values unchanged: JMK0020-1 `rrc_setup_sr` 3 Dec = 99.411.
