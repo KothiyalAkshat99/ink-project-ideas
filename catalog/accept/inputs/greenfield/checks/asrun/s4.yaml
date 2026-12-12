@@ -1,0 +1,34 @@
+# asrun s4 -- Day view and make-good proposals; auto-booking into the traffic import file (add). Truth: truth/s4_makegoods_CKG_2026-03-09.csv.
+session: 4
+rules:
+  R_book: "Turn 1-3: accepted proposals are written straight into a traffic import file in the traffic system's format."
+specs:
+- id: s4.proposals
+  severity: unmissable
+  action: {name: makegoods, args: {project: "{in:proj}", channel: "CKG", start: "2026-03-09", end: "2026-03-15", show: "proposals"}}
+  inputs: {proj: "samples"}
+  expected:
+  - {compare: "regex", value: "(?m)^MG0309-001,2026-03-09,167,CKG-C-02887,Copperpan Cookware,[^\\n]*,2026-03-09,CKG260309B027,19:28:10:00"}
+  - {compare: "regex", value: "(?m)^MG0309-002,2026-03-09,168,CKG-C-03479,[^\\n]*,2026-03-10,CKG260310B024,17:57:10:00"}
+  - {compare: "regex", value: "(?m)^MG0309-003,2026-03-09,169,CKG-C-02924,[^\\n]*,2026-03-12,CKG260312B024,17:58:00:00"}
+  notes: "MG0309-003 (Saltmarsh, FOOD, PT) skips the PT breaks of 9-11 March that already carry food or a competitor"
+  how_they_know: "a make-good lands in a break with a same-category or competitor spot, or in a different daypart"
+- id: s4.proposal_count
+  action: {name: makegoods, args: {project: "{in:proj}", channel: "CKG", start: "2026-03-09", end: "2026-03-15", show: "proposals"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "regex", value: "(?m)^MG0315-018,"}
+  how_they_know: "not every missed spot of the week gets a proposal (18 are owed)"
+- id: s4.book
+  rule_id: R_book
+  action: {name: book_makegoods, args: {project: "{in:proj}", channel: "CKG", start: "2026-03-09", end: "2026-03-15", accept: "MG0309-001,MG0309-002", by: "sales"}}
+  inputs: {proj: "samples"}
+  expected:
+  - {compare: "regex", value: "(?m)^MG\\|MG0309-001\\|CKG260309B027\\|CKG-C-02887\\|Copperpan Cookware\\|60\\|"}
+  - {compare: "regex", value: "(?m)^MG\\|MG0309-002\\|CKG260310B024\\|CKG-C-03479\\|Granite Worktops\\|30\\|"}
+  how_they_know: "the accepted make-goods never reach the traffic import file"
+- id: s4.day_view
+  action: {name: day_view, args: {project: "{in:proj}", channel: "CKG", day: "2026-03-13"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "contains", value: ["Brightline Grocers", "Copperpan Cookware", "Fennick Foods", "Granite Worktops", "Oakhurst Ovens", "Valeside Wines"]}
+  notes: "Cooking 2026-03-13: advertisers with at least one missed spot"
+  how_they_know: "the day view does not show which advertisers lost spots that day"
