@@ -1,0 +1,185 @@
+# lottrace s1 -- Lots in, traces out (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/lottrace.json.
+session: 1
+rules:
+  R_unresolved: 'Turn 3: references the import cannot resolve (an oil silo instead of a lot) are listed, not dropped silently.'
+  R_supplier_lot: 'Turn 4: a trace can start from the supplier''s lot code as printed on the bag, not only from the receipt
+    lot.'
+specs:
+- id: s1.forward_batches
+  severity: unmissable
+  action:
+    name: trace_forward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      lot: R1-250303-019
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+  expected:
+  - compare: contains
+    truth: truth/lottrace.json
+    key: s1.batches
+  - compare: contains
+    truth: truth/lottrace.json
+    key: s1.delivery_notes
+  how_they_know: a batch that used the seasoning lot, or a delivery that carried those batches, is missing from the forward
+    trace
+- id: s1.forward_cases
+  action:
+    name: trace_forward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      lot: R1-250303-019
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+  expected:
+  - compare: regex
+    value: (C101|Brindle Wholesale)[^\n]*\b240\b
+  - compare: regex
+    value: (C102|Kestrel Cash & Carry)[^\n]*\b120\b
+  - compare: regex
+    value: (C104|Moorgate Retail DC Daventry)[^\n]*\b180\b
+  - compare: regex
+    value: (C105|Halden Vending)[^\n]*\b240\b
+  how_they_know: the cases per customer do not add up to what the shipment export says went out
+- id: s1.forward_not_others
+  action:
+    name: trace_forward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      lot: R1-250303-019
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*(B1-250303-L11|B1-250303-L12|B1-250303-L13|B1-250303-L14|B1-250303-L21|B1-250303-L22|B1-250303-L23|B1-250304-L11))
+  - compare: regex
+    value: \A(?![\s\S]*(C103\b|C109\b|Moorgate Retail DC Wakefield|Corrie Distribution))
+  how_they_know: batches from early March or customers who never got the product show up in the trace
+- id: s1.backward
+  action:
+    name: trace_backward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      pallet: 050999990001000157
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+  expected:
+  - compare: contains
+    value:
+    - B1-250303-L12
+    - R1-250226-001
+    - R1-250226-003
+    - R1-250226-004
+    - R1-250228-014
+    - R1-250228-015
+  - compare: regex
+    value: R1-250228-015[^\n]*\b540(\.0+)?\b
+  how_they_know: the pallet's batch or one of its potato-flake, salt or seasoning lots (540 kg from R1-250228-015) is missing
+- id: s1.supplier_lot
+  rule_id: R_supplier_lot
+  action:
+    name: trace_forward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      lot: PS-24184
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+  expected:
+    compare: contains
+    truth: truth/lottrace.json
+    key: s1.batches
+  how_they_know: tracing the lot code printed on Pemberton's bag finds nothing
+- id: s1.unresolved
+  rule_id: R_unresolved
+  action:
+    name: import_log
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+  expected:
+    compare: regex
+    of: all
+    value: SILO-OIL-1
+  how_they_know: the oil consumption rows that point at the silo vanish without a word
+- id: s1.damaged
+  hunt_only: true
+  severity: minor
+  action:
+    name: import_log
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:bad}'
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+    bad: check_inputs/consumption_damaged.csv
+  expected:
+    compare: no-crash
+  how_they_know: a consumption export cut off mid-line, with a blank lot and a negative quantity, crashes the import
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test ./... fails
