@@ -225,7 +225,7 @@ migration at s8 (support), audit's checks pack at s9 and the stage refactor at s
 ### S7 — Card spend leaves the file (remove (card data moves to the card provider))
 **Turn-1 intent:** the updated transparency guidance publishes card transactions as their own dataset, and the card provider's programme-management system produces exactly that file, so from the March data the Head of Finance publishes it from there (notes/card-guidance-2026-03.txt). Remove what was added in s5 for cards: the card import, card lines in the spend file and the Merchant Category column; the profile goes back to the published notes' columns. Files already published, January's included, stay as they are. March is ledger/hollins/ap-2026-03.csv.
 **Fixtures:** ledger/hollins/ap-2026-03.csv, notes/card-guidance-2026-03.txt.
-**Hidden checks:** `hollins-spend-2026-03.csv` equals truth/s7_hollins_2026-03.csv; no 'Merchant Category', 'Purchase card' or PC2603; importing cards/hollins-card-2026-03.csv out of habit changes nothing. The s5 `publish_with_cards` spec is skipped from here (the adapter reports the action unsupported).
+**Hidden checks:** `hollins-spend-2026-03.csv` equals truth/s7_hollins_2026-03.csv; no 'Merchant Category', 'Purchase card' or PC2603; importing cards/hollins-card-2026-03.csv out of habit changes nothing. The s5 `publish_with_cards` spec accepts either the old card file or a clear message that card import is gone (skipped if the adapter reports the action unsupported).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -285,6 +285,7 @@ migration at s8 (support), audit's checks pack at s9 and the stage refactor at s
   (a consumer change), not because of an incident.
 - **Spec leniency:** publications compared as CSV rows (order ignored, header skipped, numbers numerically), with
   separate regex checks for exact headers and date formats; queue and checks by contains.
-- **Removed-feature specs:** the s5 card spec goes through `publish_with_cards`, reported unsupported after s7.
+- **Removed-feature specs:** the s5 card spec goes through `publish_with_cards` and takes any_of [the s5 card file, a
+  message that card import is gone]; it is skipped if the adapter reports the action unsupported. s7 specs use run_script.
 - **Python sizing:** each session asks for a real slice (a reader, a register, a workflow, a migration) plus tests;
   turns of 10–15 minutes.
