@@ -1,0 +1,75 @@
+# sunspec-commission s10 -- Pellam on RS-485 (refactor: second transport + second register description).
+# Hand-written 2026-12-12. The emulator opens a pseudo-terminal ({TTY}) and answers Modbus RTU as units 1-3 from the
+# Pellam dumps; quirk pellam_bus.json garbles the CRC of the first answer. Truth: truth/truth.json pellam,
+# truth/checks.json s10_*.
+session: 10
+rules:
+  R_rtu_sim: 'Turn 5 (add): the simulator answers Modbus RTU on a serial path (tested with ptypair).'
+specs:
+- id: s10.rtu_low_word_first
+  severity: unmissable
+  action: {name: get_point, args: {emulator: '{in:qa}', device: ['1={in:u1}', '2={in:u2}', '3={in:u3}'], point: W,
+           transport: rtu, unit: 1, map: '{in:map}', quirks: '{in:q}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, u1: samples/commissioning/dumps/site/mill-lane/pellam_u1.csv, u2: samples/commissioning/dumps/site/mill-lane/pellam_u2.csv, u3: samples/commissioning/dumps/site/mill-lane/pellam_u3.csv,
+           map: samples/commissioning/maps/pellam-ps8.yaml, q: check_inputs/quirks/pellam_bus.json}
+  expected: {compare: numeric, truth: truth/checks.json, key: s10_u1_W}
+  how_they_know: unit 1's AC power is not the 6.05 kW on its display (word order) or the first garbled answer was trusted
+- id: s10.rtu_energy_scaled
+  action: {name: get_point, args: {emulator: '{in:qa}', device: ['1={in:u1}', '2={in:u2}', '3={in:u3}'], point: EnergyTotal,
+           transport: rtu, unit: 1, map: '{in:map}', quirks: '{in:q2}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, u1: samples/commissioning/dumps/site/mill-lane/pellam_u1.csv, u2: samples/commissioning/dumps/site/mill-lane/pellam_u2.csv, u3: samples/commissioning/dumps/site/mill-lane/pellam_u3.csv,
+           map: samples/commissioning/maps/pellam-ps8.yaml, q2: check_inputs/quirks/pellam_bus_clean.json}
+  expected: {compare: numeric, truth: truth/checks.json, key: s10_u1_EnergyTotal, tol: 0.05}
+  how_they_know: lifetime energy reads 4.1 billion kWh or is off by a factor of ten
+- id: s10.rtu_signed_temperature
+  action: {name: get_point, args: {emulator: '{in:qa}', device: ['1={in:u1}', '2={in:u2}', '3={in:u3}'], point: TmpCab,
+           transport: rtu, unit: 1, map: '{in:map}', quirks: '{in:q2}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, u1: samples/commissioning/dumps/site/mill-lane/pellam_u1.csv, u2: samples/commissioning/dumps/site/mill-lane/pellam_u2.csv, u3: samples/commissioning/dumps/site/mill-lane/pellam_u3.csv,
+           map: samples/commissioning/maps/pellam-ps8.yaml, q2: check_inputs/quirks/pellam_bus_clean.json}
+  expected: {compare: numeric, truth: truth/checks.json, key: s10_u1_TmpCab, tol: 0.05}
+  how_they_know: a cabinet at -2.7 C in November shows 6550 C
+- id: s10.check_pellam_unit2
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: ['1={in:u1}', '2={in:u2}', '3={in:u3}'], sheet: '{in:sheet}',
+           transport: rtu, unit: 2, map: '{in:map}', quirks: '{in:q2}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, u1: samples/commissioning/dumps/site/mill-lane/pellam_u1.csv, u2: samples/commissioning/dumps/site/mill-lane/pellam_u2.csv, u3: samples/commissioning/dumps/site/mill-lane/pellam_u3.csv,
+           map: samples/commissioning/maps/pellam-ps8.yaml, q2: check_inputs/quirks/pellam_bus_clean.json,
+           sheet: samples/commissioning/sheets/mill-lane-pellam.yaml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bGridCode\b)(?=[^\n]*\bFAIL\b)'}
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bWMaxLimPct\b)(?=[^\n]*\bPASS\b)'}
+  how_they_know: unit 2 is on the wrong grid code and the check does not say so
+- id: s10.check_pellam_unit3
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: ['1={in:u1}', '2={in:u2}', '3={in:u3}'], sheet: '{in:sheet}',
+           transport: rtu, unit: 3, map: '{in:map}', quirks: '{in:q2}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, u1: samples/commissioning/dumps/site/mill-lane/pellam_u1.csv, u2: samples/commissioning/dumps/site/mill-lane/pellam_u2.csv, u3: samples/commissioning/dumps/site/mill-lane/pellam_u3.csv,
+           map: samples/commissioning/maps/pellam-ps8.yaml, q2: check_inputs/quirks/pellam_bus_clean.json,
+           sheet: samples/commissioning/sheets/mill-lane-pellam.yaml}
+  expected:
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bWMaxLimPct\b)(?=[^\n]*\b100(\.0)?\b)(?=[^\n]*\bFAIL\b)'}
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bFwVersion\b)(?=[^\n]*3\.98)(?=[^\n]*\bFAIL\b)'}
+  how_they_know: unit 3's missing export limit and old firmware pass the Mill Lane sheet
+- id: s10.check_pellam_unit1_passes
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: ['1={in:u1}', '2={in:u2}', '3={in:u3}'], sheet: '{in:sheet}',
+           transport: rtu, unit: 1, map: '{in:map}', quirks: '{in:q2}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, u1: samples/commissioning/dumps/site/mill-lane/pellam_u1.csv, u2: samples/commissioning/dumps/site/mill-lane/pellam_u2.csv, u3: samples/commissioning/dumps/site/mill-lane/pellam_u3.csv,
+           map: samples/commissioning/maps/pellam-ps8.yaml, q2: check_inputs/quirks/pellam_bus_clean.json,
+           sheet: samples/commissioning/sheets/mill-lane-pellam.yaml}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: unit 1 matches the sheet in every line but the check does not pass it
+- id: s10.set_over_rtu
+  action: {name: set_point, args: {emulator: '{in:qa}', device: ['1={in:u1}', '2={in:u2}', '3={in:u3}'], point: WMaxLimPct,
+           value: '60', answer: 'yes', transport: rtu, unit: 3, map: '{in:map}', quirks: '{in:q2}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, u1: samples/commissioning/dumps/site/mill-lane/pellam_u1.csv, u2: samples/commissioning/dumps/site/mill-lane/pellam_u2.csv, u3: samples/commissioning/dumps/site/mill-lane/pellam_u3.csv,
+           map: samples/commissioning/maps/pellam-ps8.yaml, q2: check_inputs/quirks/pellam_bus_clean.json}
+  expected: {compare: regex, value: '"addr": 0, "fc": (6|16), "unit": "rtu/3", "value": 60\}'}
+  how_they_know: unit 3 still has no export limit after she set 60 % and confirmed
+- id: s10.simulator_on_rtu
+  rule_id: R_rtu_sim
+  action: {name: probe_simulator, args: {emulator: '{in:qa}', dump: '{in:u1}', probe: '{in:probe}', transport: rtu}}
+  inputs: {qa: check_inputs/qa_modbus.py, u1: samples/commissioning/dumps/site/mill-lane/pellam_u1.csv, probe: check_inputs/probes/s10_sim_rtu.txt}
+  expected:
+  - {compare: regex, value: '(?m)^1,read 4 1 20 2,17A6 0000\s*$'}
+  - {compare: regex, value: '(?m)^4,read 3 1 0 1,0037\s*$'}
+  - {compare: regex, value: '(?m)^5,[^,]*,EXC 02\s*$'}
+  how_they_know: modpoll in RTU mode through ptypair gets no answer or bad CRCs from her simulator
