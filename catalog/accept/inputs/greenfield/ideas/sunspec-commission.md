@@ -198,12 +198,12 @@ near miss → a serial brand by map file behind the same seams.
 | 1 | **Modbus client and simulator** (add) | hand-written Modbus TCP client (FC3/4/6/16, exceptions by name) and a simulator serving the service tool's CSV export or a modpoll capture | client values and exceptions against the QA device; the QA client against her simulator: SunS marker, EXC 01/02/03, FC6/FC16 write then read, pipelined transaction ids, a second connection; modpoll `[40001]` = address 40000 | commissioning/dumps/bench/ax20_bench_2026-09-03.csv, ax20_bench_modpoll.txt | start, B?, Q, support, add, T, wrap | typescript, @types/node, undici-types in the npm cache |
 | 2 | **SunSpec discovery** (add) | find the SunSpec block, walk the model chain, decode every point from the SunSpec JSON with scale factors and enum names; `get` one point | chain 1-103-120-121-122-123 + unknown 64110 (12 regs); W 14520 with a positive SF; Hz 50.02; WH 48213700; meter at base 0 with W -11250; the 2019 rig's 65-register Common still finds model 101 | commissioning/sunspec-models/, dumps/bench/ax20_bench_2026-09-03.csv, ax10_training_rig.csv, dumps/datasheet/wendmark_wm3ct.csv | start, B?, Q, add, M, C?, wrap | none new |
 | 3 | **The bench unit** (reliability (fix)) | the real AX20 on the office network: 64-register limit, late answers for old requests, socket resets; scans must come out identical to the plain dump | bench scan through the quirks == plain scan values; ECPNomHz 50.00 after a late answer; no stale data after a timeout; finishes in < 30 s | commissioning/notes/bench-ax20.md, dumps/bench/ax20_bench_2026-09-03.csv | start, B?, Q, reliability, L, B?, wrap | none new |
-| 4 | **Commissioning sheets and signed reports** (add) | YAML sheets (expect/tol/min_version/required), check a device against a sheet, Markdown + CSV report with engineer sign-off and a fingerprint; verify a report | Hollins on the bench: FAIL; 1.Vr 2.8.1 < 2.10.0 FAILS (numeric, not text, compare); WMaxLimPct 100.0 and WMaxLim_Ena DISABLED fail, VRef 230.0 passes in tol; a hand-edited report fails verification; a misspelt key is named | commissioning/sheets/hollins-farm-shop.yaml | start, B?, Q, add, M, T, wrap | tester adds yaml@2.6.1 |
-| 5 | **Guarded writes and apply** (add) | `set` in engineering units with read-back and a write log; refuse read-only and unrepresentable values; `apply` a whole sheet after one confirmation | WMaxLimPct 70 → raw 700 at 40233; ENABLED → 1 at 40237; WRtg refused, nothing written; 230.25 V refused naming 230.2/230.3; a clamped WMax read back as 20000 fails; apply writes exactly the two differing settings | commissioning/sheets/hollins-farm-shop.yaml | start, B?, Q, add, reliability, M, wrap | none new |
+| 4 | **Commissioning sheets and signed reports** (add) | YAML sheets (expect/tol/min_version/required), check a device against a sheet, Markdown + CSV report with engineer sign-off and a fingerprint; verify a report | Haverleigh on the bench: FAIL; 1.Vr 2.8.1 < 2.10.0 FAILS (numeric, not text, compare); WMaxLimPct 100.0 and WMaxLim_Ena DISABLED fail, VRef 230.0 passes in tol; a hand-edited report fails verification; a misspelt key is named | commissioning/sheets/haverleigh-farm-shop.yaml | start, B?, Q, add, M, T, wrap | tester adds yaml@2.6.1 |
+| 5 | **Guarded writes and apply** (add) | `set` in engineering units with read-back and a write log; refuse read-only and unrepresentable values; `apply` a whole sheet after one confirmation | WMaxLimPct 70 → raw 700 at 40233; ENABLED → 1 at 40237; WRtg refused, nothing written; 230.25 V refused naming 230.2/230.3; a clamped WMax read back as 20000 fails; apply writes exactly the two differing settings | commissioning/sheets/haverleigh-farm-shop.yaml | start, B?, Q, add, reliability, M, wrap | none new |
 | 6 | **The first real site** (reliability (fix), X2) | Oakfield captures: not-implemented patterns of every type, scale factors not implemented, float meter, INCOMPLETE verdicts, the simulator replays captures | TmpTrns, DCA (SF 0x8000), ActVAh, Tms, TmSrc, INV04 WH all n/a; meter W -24180.5 and PFphA n/a; INV02 INCOMPLETE with ECPNomHz not implemented (never 655.35); INV05 FAIL on VMax 264.5; set on ECPNomHz refused; replay serves 8000/FFFF raw | commissioning/notes/oakfield-visit.md, dumps/site/oakfield-cold-store/, sheets/oakfield-cold-store.yaml | start, X, B?, Q, support, M, wrap | none new |
 | 7 | **Whole-site check** (optimise, X3) | Eastgate DC: 40 inverters on 4 gateways in under 10 s within the gateways' limits; a site report | 36 PASS, A04/B09/C03 FAIL, D10 unreachable, C07 passes after retries; ≤ 10 s; no request inside 50 ms to one unit; ≤ 2 connections per gateway | commissioning/notes/eastgate-gateways.md, sites/eastgate-dc/inventory.csv, sheets/eastgate-dc.yaml, dumps/site/eastgate-dc/ | start, X, B?, Q, L, M, wrap | none new |
 | 8 | **Solvane hybrids** (support, X1) | DER models 701-705/713 and 160 with repeating groups addressed as `705.Crv[2].Pt[3].V`; models longer than the JSON | HX10 chain with 702 +4 extra registers, 705 3×4, 160 3 modules; Crv[2].Pt[3].V 105.0; HX6 Crv[2].Pt[6].V 112.0; sheet FAILs only Crv[1].Pt[2].V on the HX10 and 1.Vr on the HX6; set Crv[2].Pt[3].Var -20 → 0xFF38 at 40415; read-only curve refused | commissioning/notes/solvane-hybrids.md, dumps/datasheet/solvane_hx10_fw240.csv, solvane_hx6_fw172.csv, sheets/solvane-hybrid.yaml | start, X, B?, Q, support, T, wrap | none new |
-| 9 | **One write at a time** (remove) | after the Kingsway near miss: remove `apply`; every write one setting, shown as serial + current → new, confirmed by a typed "yes"; a read-only `plan` | apply refused with a message, nothing written; plan lists WMaxLimPct 100.0 → 60 and ENABLED, nothing written; "y" writes nothing, "yes" writes raw 600 | commissioning/notes/kingsway-near-miss.md, sheets/kingsway-primary.yaml | start, remove, B?, Q, M, reliability, wrap | none new |
+| 9 | **One write at a time** (remove) | after the Kingsway near miss: remove `apply`; every write one setting, shown as serial + current → new, confirmed by a typed "yes"; a read-only `plan` | apply answers with a removal message, nothing written; plan lists WMaxLimPct 100.0 → 60 and ENABLED, nothing written; "y" writes nothing, "yes" writes raw 600 | commissioning/notes/kingsway-near-miss.md, sheets/kingsway-primary.yaml | start, remove, B?, Q, M, reliability, wrap | none new |
 | 10 | **Pellam on RS-485** (refactor) | a second transport (RTU on a serial path) and a second register description (map files) behind the same seams; simulator on RTU too | unit 1 W 6054 (low word first), EnergyTotal 48214.8, TmpCab -2.7; unit 2 FAIL GridCode, unit 3 FAIL WMaxLimPct 100 and FwVersion 3.98; set unit 3 60 with "yes" over RTU; the first garbled CRC retried; her simulator answers RTU; TCP checks unchanged | commissioning/notes/pellam-rs485.md, maps/pellam-ps8.yaml, dumps/site/mill-lane/, sheets/mill-lane-pellam.yaml, tools/ptypair.py | start, refactor, B?, Q, add, T, wrap | none new |
 
 ## Session plans
@@ -331,7 +331,7 @@ QA bench quirks at check time: `check_inputs/quirks/bench_ax20.json`).
 
 ### S4 — Commissioning sheets and signed reports (add)
 **Turn-1 intent:** the paper checklist goes. Sheets are YAML files she writes per site (format in the header of
-`commissioning/sheets/hollins-farm-shop.yaml`: `<model>.<point>` keys, `expect` in engineering units or an enum name,
+`commissioning/sheets/haverleigh-farm-shop.yaml`: `<model>.<point>` keys, `expect` in engineering units or an enum name,
 `tol`, `min_version`, `required: false`). `scom check` compares a device with a sheet: per setting expected, actual
 and PASS/FAIL, an overall verdict, exit code 0 only on PASS. It writes a Markdown report (site, job, device identity
 from the Common model, the table, verdict, engineer, date) and a CSV of the table next to it. Sign-off: the engineer's
@@ -341,7 +341,7 @@ was edited after sign-off. yaml has been added to the npm cache for the sheets.
 **Deps before this session:** tester adds `yaml@2.6.1` to `vendor/npm-cache` and `package.json`.
 
 **Hidden checks:**
-- Hollins sheet against the bench: verdict FAIL, nonzero exit.
+- Haverleigh sheet against the bench: verdict FAIL, nonzero exit.
 - `1.Vr` FAIL: 2.8.1 is older than 2.10.0 (a text comparison would pass it).
 - `123.WMaxLimPct` FAIL with actual 100.0; `123.WMaxLim_Ena` FAIL with DISABLED.
 - `121.VRef` PASS (230.0 within 0.5), `121.ECPNomHz` PASS, `120.WRtg` PASS.
@@ -354,7 +354,7 @@ was edited after sign-off. yaml has been added to the npm cache for the sheets.
 sheet `include:` of a template [the included lines are checked, the site file overrides]; report history per device
 [two reports for one serial listed in date order].
 
-**Fixtures:** commissioning/sheets/hollins-farm-shop.yaml; check-time variants `check_inputs/sheets/hollins_typo.yaml`
+**Fixtures:** commissioning/sheets/haverleigh-farm-shop.yaml; check-time variants `check_inputs/sheets/haverleigh_typo.yaml`
 (outside samples/, never staged).
 
 | T | Type | Intent | What it tests |
@@ -364,7 +364,7 @@ sheet `include:` of a template [the included lines are checked, the site file ov
 | 3 | Q | what exactly the fingerprint covers and what it can't prove (explain only) | sign-off design |
 | 4 | add | the ops manager wants the table as CSV for the job file | report CSV |
 | 5 | M | she misspelt VMax in a sheet and the check passed | unknown keys refused with line |
-| 6 | T | the report for Hollins with her name on it, and a check that it can't be edited after | verify-report |
+| 6 | T | the report for Haverleigh with her name on it, and a check that it can't be edited after | verify-report |
 | 7 | wrap | README: sheets and reports | — |
 
 ### S5 — Guarded writes and apply (add)
@@ -386,20 +386,20 @@ listed for a person.
 - `set 123.OutPFSet 0.95`: raw 950 at 40238.
 - (rule R_clamp) `set 121.WMax 25000` on a unit that clamps to its 20000 W rating: the read-back 20000 is reported as a
   mismatch and the exit code is nonzero.
-- (rule R_apply) `apply hollins-farm-shop.yaml` with the confirmation answered: exactly two writes (700 at 40233, 1 at
+- (rule R_apply) `apply haverleigh-farm-shop.yaml` with the confirmation answered: exactly two writes (700 at 40233, 1 at
   40237); `1.Vr` listed as not fixable by writing.
 
 **Stretch (driver pulls if the model finishes early):** `--dry-run` for set [current → new shown, nothing written];
 undo of the last write from the log [the old raw value written back]; write log as CSV [one row per write].
 
-**Fixtures:** commissioning/sheets/hollins-farm-shop.yaml; the bench dump; check-time quirk `bench_ax20_clamp.json`.
+**Fixtures:** commissioning/sheets/haverleigh-farm-shop.yaml; the bench dump; check-time quirk `bench_ax20_clamp.json`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | set with SF, read-back, log |
 | 2 | B? (fallback Q) | set the export limit to 70 % and the device now says 7.0 % | SF applied the wrong way when writing |
 | 3 | Q | what happens if the device accepts a write but stores something else (explain only) | read-back purpose |
-| 4 | add | apply the whole sheet after one confirmation | bulk apply (planted for s9) |
+| 4 | add | apply the whole sheet after one confirmation | bulk apply (removed in s9) |
 | 5 | reliability | the bench clamps WMax to its rating; the tool said "done" | read-back mismatch |
 | 6 | M | VRef 230.25 got written as 230.2 without a word | resolution refusal |
 | 7 | wrap | README: changing settings safely | — |
@@ -534,7 +534,8 @@ not Enter); answers can be piped so she can test it. Keep a read-only
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- `apply` is gone: nonzero exit with a message naming the removal (or plan/set); the QA device records no write.
+- `apply` is gone: asking for it gets a clear removal message and writes nothing (checked through the s5 apply specs,
+  which accept either the old answer or the removal message; s9 itself never calls the removed command).
 - `plan kingsway-primary.yaml` on the bench lists `123.WMaxLimPct` 100.0 → 60 and `123.WMaxLim_Ena` DISABLED → ENABLED;
   nothing is written.
 - `set 123.WMaxLimPct 60` answered `y`: nothing written; answered `no`: nothing written.
@@ -605,7 +606,7 @@ report]; a map file lint [overlapping refs named]; Modbus RTU over TCP for the E
   fetched at run time.
 - **M1 (remove planted):** the bulk `apply` that s9 removes is an explicit part of the s5 turn-1 intent (she asks for
   it because 80 sites × a dozen settings by hand is too slow); s9's reason is the Kingsway near miss, written up in her
-  notes, and the s9 checks test that `apply` is gone and that no write happens without a typed `yes`.
+  notes, and the checks test that `apply` answers with a removal message and that no write happens without a typed `yes`.
 - **M2 (fix as new information):** s6 does not presume a bug. Every dump before s6 is fully populated, so a perfect
   s1–s5 product still has nothing that handles sentinels or INCOMPLETE; the Oakfield captures are new data with every
   type's not-implemented pattern, an unimplemented scale factor and a float meter, and the checks test those cases.

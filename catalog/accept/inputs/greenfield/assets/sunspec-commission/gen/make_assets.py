@@ -352,7 +352,7 @@ def main():
                                               for k, v in r.items()} for r in rows]}
 
     _, ax20dec = decode_truth(ax20, defs)
-    truth["sheet_hollins_on_bench"] = cmp("hollins-farm-shop", ax20dec)
+    truth["sheet_haverleigh_on_bench"] = cmp("haverleigh-farm-shop", ax20dec)
     # guarded writes: register addresses and raw values the device must receive
     p = truth["ax20_bench"]["points"]
     truth["writes_s5"] = {
@@ -360,7 +360,7 @@ def main():
         "WMaxLim_Ena_ENABLED": {"addr": p["123.WMaxLim_Ena"]["addr"], "raw": 1},
         "VRef_230.25_refused_neighbours": ["230.2", "230.3"],
         "WMax_clamped": {"addr": p["121.WMax"]["addr"], "asked": 25000, "device_keeps": 20000},
-        "apply_hollins": sorted([p["123.WMaxLimPct"]["addr"], p["123.WMaxLim_Ena"]["addr"]]),
+        "apply_haverleigh": sorted([p["123.WMaxLimPct"]["addr"], p["123.WMaxLim_Ena"]["addr"]]),
         "OutPFSet_0.95": {"addr": p["123.OutPFSet"]["addr"], "raw": 950},
     }
 

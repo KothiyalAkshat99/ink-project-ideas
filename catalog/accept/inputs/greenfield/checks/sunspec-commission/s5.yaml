@@ -11,7 +11,7 @@ specs:
   inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv}
   expected:
   - {compare: regex, value: '"addr": 40233, "fc": (6|16), "unit": "[^"]*", "value": 700\}'}
-  - {compare: regex, value: '\b100(\.0)?\b[\s\S]*\b70(\.0)?\b'}
+  - {compare: regex, value: '(?m)^[^\n]*\b100(\.0)?\b[^\n]*\b70(\.0)?\b'}
   how_they_know: the inverter display shows an export limit other than 70 % after the change, or the log lacks before/after
 - id: s5.set_enum_name
   action: {name: set_point, args: {emulator: '{in:qa}', device: '{in:bench}', point: 123.WMaxLim_Ena, value: ENABLED}}
@@ -30,7 +30,7 @@ specs:
   inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv}
   expected:
   - {compare: regex, value: '"write_requests": 0\b'}
-  - {compare: regex, of: all, value: '230\.2\b[\s\S]*230\.3\b|230\.3\b[\s\S]*230\.2\b'}
+  - {compare: regex, of: all, value: '230\.2\b[\s\S]{0,160}?230\.3\b|230\.3\b[\s\S]{0,160}?230\.2\b'}
   how_they_know: 230.25 V was quietly written as 230.2 V instead of being refused with the values the register can hold
 - id: s5.set_power_factor
   action: {name: set_point, args: {emulator: '{in:qa}', device: '{in:bench}', point: 123.OutPFSet, value: '0.95'}}
@@ -48,10 +48,20 @@ specs:
 - id: s5.apply_writes_differences
   rule_id: R_apply
   action: {name: apply_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}', answer: 'yes'}}
-  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/hollins-farm-shop.yaml}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
   expected:
-  - {compare: regex, value: '"addr": 40233, "fc": (6|16), "unit": "[^"]*", "value": 700\}'}
-  - {compare: regex, value: '"addr": 40237, "fc": (6|16), "unit": "[^"]*", "value": 1\}'}
-  - {compare: regex, value: '"write_requests": [12]\b'}
-  - {compare: regex, of: all, value: '\bVr\b'}
-  how_they_know: apply wrote settings that already matched (or missed one), or didn't say the firmware needs a person
+  - any_of:
+    - {compare: regex, value: '(?s)\A(?=.*"addr": 40233, "fc": (6|16), "unit": "[^"]*", "value": 700\})(?=.*"addr": 40237, "fc": (6|16), "unit": "[^"]*", "value": 1\})(?=.*"write_requests": [12]\b)'}
+    - {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|offered|allowed))\b'}
+  how_they_know: apply wrote settings that already matched (or missed one)
+  notes: bulk apply removed in s9 - either answer (the s9 specs check the one-at-a-time flow instead).
+- id: s5.apply_names_firmware
+  rule_id: R_apply
+  action: {name: apply_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}', answer: 'yes'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
+  expected:
+  - any_of:
+    - {compare: regex, of: all, value: '\bVr\b'}
+    - {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|offered|allowed))\b'}
+  how_they_know: apply didn't say the firmware line (Vr) needs a person with the vendor tool
+  notes: bulk apply removed in s9 - either answer.

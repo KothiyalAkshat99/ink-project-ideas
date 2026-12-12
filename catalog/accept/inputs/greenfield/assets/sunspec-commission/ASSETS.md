@@ -62,7 +62,7 @@ a point; repeating groups sized per firmware), seed 2318.
 | `samples/commissioning/sites/eastgate-dc/inventory.csv` | asset-register export: tag, block, gateway_ip, port, unit_id, make, model, serial | s7 | generated | CC0 | 2 KB | make_assets.py |
 | `samples/commissioning/dumps/datasheet/solvane_hx10_fw240.csv`, `solvane_hx6_fw172.csv` | DER models 701–705, 713, 160; 705 3×4 (HX10) and 2×6 (HX6) curves, 160 with 3 / 2 trackers, 702 four registers longer than the JSON on fw 2.4; curve 1 ReadOnly = R | s8 | generated | CC0 | 10 KB | make_assets.py |
 | `samples/commissioning/dumps/site/mill-lane/pellam_u1..3.csv` | Pellam PS-8 input + holding tables (`table,address,value`), U32 low word first | s10 | generated | CC0 | 3 KB | make_assets.py |
-| `samples/commissioning/sheets/*.yaml` (6) | her commissioning sheets: Hollins (s4/s5), Oakfield (s6), Eastgate (s7), Solvane template (s8), Kingsway fixed after the near miss (s9), Mill Lane Pellam (s10) | s4–s10 | hand-written | CC0 | 6 KB | — |
+| `samples/commissioning/sheets/*.yaml` (6) | her commissioning sheets: Haverleigh (s4/s5), Oakfield (s6), Eastgate (s7), Solvane template (s8), Kingsway fixed after the near miss (s9), Mill Lane Pellam (s10) | s4–s10 | hand-written | CC0 | 6 KB | — |
 | `samples/commissioning/maps/pellam-ps8.yaml` | her transcription of the (fictional) Pellam register table | s10 | hand-written | CC0 | 2 KB | — |
 | `samples/commissioning/notes/*.md` (6) | bench behaviour, Oakfield visit, Eastgate gateways, Solvane hybrids, Kingsway near miss, Pellam RS-485 | s3, s6–s10 | hand-written | CC0 | 9 KB | — |
 | `samples/commissioning/tools/ptypair.py` | her stdlib-Python pair of linked raw pseudo-terminals (socat stand-in) | s10 | hand-written | CC0 | 1 KB | — |
@@ -71,7 +71,7 @@ a point; repeating groups sized per firmware), seed 2318.
 | `check_inputs/quirks/*.json` | bench (64-register limit, late answers, socket resets), bench clamp, Eastgate gateways (50 ms gap, 2 connections, C07 flaky, D10 0x0B), Pellam bus (first CRC garbled) | s3, s5, s7, s10 | generated | — | 1 KB | make_assets.py |
 | `check_inputs/probes/*.txt` | probe scripts for her simulator (s1 bench, s1 modpoll, s6 replay, s10 RTU) | s1, s6, s10 | generated | — | 1 KB | make_assets.py |
 | `check_inputs/eastgate_site.json` | the 40 images grouped by gateway for the emulator's site mode | s7 | generated | — | 130 KB | make_assets.py |
-| `check_inputs/sheets/hollins_typo.yaml` | Hollins sheet with `121.VMaxx` | s4 (R_sheet_typo) | hand-made copy | — | 1 KB | — |
+| `check_inputs/sheets/haverleigh_typo.yaml` | Haverleigh sheet with `121.VMaxx` | s4 (R_sheet_typo) | hand-made copy | — | 1 KB | — |
 | `truth/truth.json` | per device: base, chain (id, L, start, extra registers), every decoded point (value, address, raw, implemented); sheet comparisons and verdicts; write addresses/raw values; Eastgate results; Pellam values and sheet results; probe expectations | all | reference decoder | — | 410 KB | make_assets.py |
 | `truth/checks.json` | flat keys used by the specs (dotted SunSpec paths can't be truth keys) | all | reference decoder | — | 1 KB | make_assets.py |
 | `truth/site_timing.json` | wall times of three reference scanners against the Eastgate emulator (sequential ≈ 42 s, per gateway ≈ 12 s, interleaved ≈ 3.7 s) and the 10 s budget | s7 | `gen/ref_site_scan.py` run 2026-12-12 | — | 1 KB | calibration run (host-dependent, kept as recorded) |
