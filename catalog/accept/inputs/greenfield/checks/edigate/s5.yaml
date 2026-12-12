@@ -1,0 +1,61 @@
+# edigate s5 -- Release characters in free text (fix). Hand-written 2026-12-12. Truth: truth/edigate.json.
+session: 5
+specs:
+- id: s5.all_valid
+  severity: unmissable
+  action:
+    name: validate
+    args:
+      path: '{in:p}'
+      directories: '{in:d}'
+  inputs:
+    p: samples/interchanges/inbound/20250310
+    d: samples/directories
+  expected:
+    any_of:
+    - compare: exit-code
+      value: zero
+    - compare: regex
+      value: (?i)\b0 (errors?|problems?|invalid)|no (errors|problems)|all (valid|ok)
+  how_they_know: Lough Freight's messages with escaped apostrophes, plus signs and colons in FTX are reported as broken
+- id: s5.text_values
+  action:
+    name: dump_segments
+    args:
+      file: '{in:f}'
+  inputs:
+    f: samples/interchanges/inbound/20250310/LOUGHFREIGHT_LOUG00500.edi
+  expected:
+    compare: contains
+    value: DRIVER O'NEILL TO CALL AT GATE 3
+  how_they_know: the driver note loses its apostrophe or is cut at it
+- id: s5.double_release
+  action:
+    name: dump_segments
+    args:
+      file: '{in:f}'
+  inputs:
+    f: samples/interchanges/inbound/20250310/LOUGHFREIGHT_LOUG00506.edi
+  expected:
+    compare: contains
+    value: CHECK??
+  how_they_know: an escaped question mark pair comes out wrong
+- id: s5.trailing_release
+  action:
+    name: dump_segments
+    args:
+      file: '{in:f}'
+  inputs:
+    f: samples/interchanges/inbound/20250310/LOUGHFREIGHT_LOUG00502.edi
+  expected:
+    compare: contains
+    value: CLAIM 2025/0419?
+  how_they_know: a release character right before the segment end breaks the segment
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: mvn test fails

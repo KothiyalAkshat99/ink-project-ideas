@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "id": "edigate",
+  "title": "edigate - EDIFACT partner conformance gate for a freight forwarder",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#14",
+  "about": "I run EDI at a freight forwarder that exchanges IFTMIN, IFTSTA and DESADV with about sixty carriers and shippers. Each partner has its own implementation guide as a PDF, and errors only show up when a shipment goes missing. I want a Java command-line tool that reads EDIFACT properly, validates every message against the right directory and the sender's guide (which I keep in my own YAML files), explains each error by segment and rule, shows what a new guide version would break, and handles a full day's volume.",
+  "persona": "EDI analyst at a freight forwarder who used to develop the company's transport management system in Java",
+  "stack": {
+    "language": "Java 21 with Maven (offline), JUnit 5, picocli; SnakeYAML from s3",
+    "marker": "pom.xml",
+    "build": "mvn -o -q -DskipTests package",
+    "test": "mvn -o -q test",
+    "starter": "Empty project folder with Mirela's interchanges/, directories/, guides/ and notes/ folders and a pre-filled local Maven repository; the model creates the pom and sources. No network.",
+    "dependencies": {
+      "1": [
+        "info.picocli:picocli 4.7.6",
+        "org.junit.jupiter:junit-jupiter 5.11.3"
+      ],
+      "3": [
+        "org.yaml:snakeyaml 2.3"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Tokenizer and envelope",
+      "kind": "add",
+      "intent": "Read EDIFACT interchanges with their UNA service string or default separators and the release character, build segments, and check the envelope references and counts over a day's inbound folder.",
+      "fixtures": "interchanges/inbound/20250303/",
+      "check": "The four interchanges with wrong UNT or UNZ counts, a UNT reference mismatch or no UNZ are named; UNA and one-segment-per-line files read clean."
+    },
+    {
+      "theme": "The D96A directory: IFTMIN",
+      "kind": "add",
+      "intent": "Load the D96A directory definitions and validate IFTMIN messages for segment order, groups and repeats, mandatory elements, lengths, numerics and her list of coded elements.",
+      "fixtures": "directories/D96A/; directories/service_V3/; interchanges/inbound/20250304/",
+      "check": "Six bad IFTMINs are flagged (missing BGM, ten DTMs, unknown XYZ, 78-character text, a letter in a weight, party XX); correct ones are clean."
+    },
+    {
+      "theme": "Partner guides on top",
+      "kind": "add",
+      "intent": "Apply each sender's guide from her own YAML transcriptions on top of the standard: restricted codes, guide-mandatory elements, max repeats, unused segments and lengths, naming the rule id.",
+      "fixtures": "guides/; interchanges/inbound/20250305/",
+      "check": "Eight guide rule hits are named; a message with one BM reference among several RFFs does not trip the at-least-one-BM rule."
+    },
+    {
+      "theme": "An error report people can act on",
+      "kind": "add",
+      "intent": "Produce a per-interchange report with segment position, tag, element, rule and value in plain sentences that can go to partners.",
+      "fixtures": "interchanges/inbound/20250304/; interchanges/inbound/20250305/",
+      "check": "The over-long FTX is reported at segment 14 and the CA party at segment 11 under rule NRI-01."
+    },
+    {
+      "theme": "Release characters in free text",
+      "kind": "reliability",
+      "intent": "A new partner's status messages escape apostrophes, plus signs and colons in free text and all of them are flagged; read them as the standard says.",
+      "fixtures": "interchanges/inbound/20250310/; notes/loughfreight_onboarding.txt",
+      "check": "All eight interchanges are valid and their free texts come out intact, including doubled and trailing release characters."
+    },
+    {
+      "theme": "Baltic Ro-Ro moves to D01B",
+      "kind": "support",
+      "intent": "Load a second directory, pick it per message from UNH, and apply the partner's D01B guide while older D96A messages stay valid.",
+      "fixtures": "directories/D01B/; interchanges/inbound/20250317/; guides/BALTICRO_IFTSTA_D01B_v2.0.yaml; notes/balticro_migration.txt",
+      "check": "Correct D01B messages are clean, the ZZZZ party is flagged, and the partner's D96A messages still pass."
+    },
+    {
+      "theme": "What changed in a partner's guide",
+      "kind": "add",
+      "intent": "Diff two versions of a partner guide and show which stored messages would start or stop failing.",
+      "fixtures": "guides/NORDLINE_IFTSTA_D96A_v4.0.yaml",
+      "check": "Added, removed and changed rules are listed, with the two stored interchanges newly failing and two newly passing."
+    },
+    {
+      "theme": "Rules from guide files, sixty partners",
+      "kind": "refactor",
+      "intent": "With all sixty partners' guides transcribed, replace hard-coded rule handling with one engine fed by the guide files, results unchanged.",
+      "fixtures": "guides_all/; interchanges/inbound/20250324/",
+      "check": "The sixty-partner day reports partner-rule findings by rule id; the original partners' results are unchanged."
+    },
+    {
+      "theme": "D16B and UNOC for Alpentrans",
+      "kind": "support",
+      "intent": "Add a third directory and syntax level 4 with Latin-1 text, with directory and syntax per partner, and check characters against each syntax level.",
+      "fixtures": "directories/D16B/; directories/service_V4/; interchanges/inbound/20250331/; notes/alpentrans_onboarding.txt",
+      "check": "Alpentrans messages are clean with umlauts intact; a UNOA message with lowercase and accented letters is flagged."
+    },
+    {
+      "theme": "200 000 messages a day",
+      "kind": "optimise",
+      "intent": "Validate a full day of 200 000 messages in one streaming run with guides compiled once.",
+      "fixtures": "interchanges/volume/20250407/",
+      "check": "The day validates within two minutes and finds every message with a wrong UNT count; small days are unchanged."
+    }
+  ]
+}
