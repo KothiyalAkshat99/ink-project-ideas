@@ -5,6 +5,6 @@ carrying a rule id is skipped until the planner releases that rule.
 
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
-| R_scale | s1 | Turn 1-3: scale is configurable from the start (default about 5M events per 30 days). | s1.scale |
+| R_scale | s1 | Turn 1-3: scale is configurable from the start (default about 5M events per 30 days). | s1.scale, s1.scale_doubles |
 | R_alerts | s4 | Turn 1-3: the generator writes alerts.csv with one alert per injected step. | s4.alerts |
 | R_regen | s9 | Turn 2-4: regenerating one scenario leaves the background byte-identical. | s9.regen |

@@ -1,4 +1,4 @@
-# Scenario language (draft, Dana's notes)
+# Scenario language (draft, Kit's notes)
 
     scenario <name> v<version>
     actor <name> = user(dept=<d>) | user(any) | workstation(site=..., not=...)

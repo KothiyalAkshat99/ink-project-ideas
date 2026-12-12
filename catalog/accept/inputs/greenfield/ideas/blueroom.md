@@ -5,7 +5,7 @@ edit applied, see "Audit edits") · **Domain:** security operations / detection 
 **Platform:** Rust command line and terminal view on the detection team's test box; files in, files out; no network,
 no browser
 
-**Persona:** Dana Ilunga (they), 34, detection engineer at Northgate Watch (fictional), a managed security services
+**Persona:** Kit Ilunga (they), 34, detection engineer at Sentrel Watch (fictional), a managed security services
 provider. They maintain about 300 detection rules deployed to client environments. Rules are tested against whatever
 logs happen to be around, so nobody can say which attack steps a rule change stopped catching. The detection lead
 wants every rule change reviewed against a baseline before it merges.
@@ -72,7 +72,7 @@ No serde_yaml (deprecated): the rules' subset is small enough to parse by hand.
 | `scenarios/pack-v2/` (with `PACK`) | pack v2: lateral movement over WMI, slower spray | s10 |
 
 Check-time only (`check_inputs/`, never staged): worlds A (pack v1), C (pack v2) and N (another seed, no admin
-look-alikes), 2 days each with labels, and three query files. Truth (`truth/`, never staged): matrices and false
+look-alikes), 2 days each with labels, and five query files. Truth (`truth/`, never staged): matrices and false
 positives for v12 and v13 on each world, label summaries per pack, the s6 regression, query results, the pack diff,
 `facts.json`.
 
@@ -81,7 +81,7 @@ positives for v12 and v13 on each world, label summaries per pack, the s6 regres
 **Vision.** Every rule change comes with a report of what it gains and what it breaks, computed on worlds anyone can
 regenerate from a seed.
 
-**Who uses it.** Dana and two other rule authors before every merge; the detection lead reviews the regression;
+**Who uses it.** Kit and two other rule authors before every merge; the detection lead reviews the regression;
 analysts inspect worlds in the terminal view; client onboarding uses bigger worlds.
 
 **Core domain model.** `Company` (sites, hosts, users), `Event`, `World` (seed, days, scale, pack), `Scenario`
@@ -139,7 +139,7 @@ s5, s8, s9, s10.
 **Turn-1 intent:** wants a Rust tool, blueroom, that generates a seeded world of logs for a fictional logistics company (sites, hosts, users, services): authentication, DNS, firewall and process events with office-hours and weekend rhythms, written in the format of docs/world-format.md. The same seed must give the same bytes and the scale is configurable from the start (1.0 is about 5 million events a month). Crates are in vendor/; no internet.
 **Deps:** serde 1.0.215, serde_json 1.0.133.
 **Fixtures:** docs/world-format.md.
-**Hidden checks:** generate seed 7, 3 days, scale 0.02: hash same twice; stats ≈ 10,000 (±20%); sample lines match the timestamp and type patterns.
+**Hidden checks:** generate seed 7, 3 days, scale 0.02: hash same twice; stats ≈ 10,000 (±20%); (rule) scale 0.04 ≈ 20,000; sample lines match the timestamp and type patterns.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -152,7 +152,7 @@ s5, s8, s9, s10.
 ### S2 — Storylines (add)
 **Turn-1 intent:** wants the attack storylines written down (docs/scenario-language.md, scenarios/pack-v1/): a parser for the scenario language and injection into a world, every injected event labelled with its scenario and step in labels.csv.
 **Fixtures:** docs/scenario-language.md, scenarios/pack-v1/.
-**Hidden checks:** generate with pack v1: labels_summary equals truth/s2/label_summary_pack-v1.csv for seeds 7 and 99.
+**Hidden checks:** generate with pack v1: labels_summary equals truth/s2/label_summary_pack-v1.csv for seeds 7 and 99 and at scale 0.04.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -165,7 +165,7 @@ s5, s8, s9, s10.
 ### S3 — Scoring rules (add)
 **Turn-1 intent:** wants the team's rules (rules/v12/, a Sigma-like subset described in docs/rules-and-scoring.md) run over a world: which rules catch each scenario step, and false positives per day and rule from the background.
 **Fixtures:** docs/rules-and-scoring.md, rules/v12/.
-**Hidden checks:** score v12 on check world A: matrix and fp equal truth/score/v12_world-A_*.csv; world N matrix equal.
+**Hidden checks:** score v12 on check world A: matrix and fp equal truth/score/v12_world-A_*.csv; world N matrix and fp equal.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -178,7 +178,7 @@ s5, s8, s9, s10.
 ### S4 — Alerts for analysts (add)
 **Turn-1 intent:** analysts want a starting point (notes/alert-layer.txt): the generator also writes alerts.csv with the alerts a SIEM would have raised for each injected step.
 **Fixtures:** notes/alert-layer.txt.
-**Hidden checks:** (rule) generate_with_alerts: the alerts mention all three scenarios. Skipped after s8.
+**Hidden checks:** (rule) generate_with_alerts: the alerts mention all three scenarios; from s8 the spec also accepts a clear removal message (skipped if the adapter lists the action unsupported).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -201,7 +201,7 @@ s5, s8, s9, s10.
 ### S6 — Rule review (add)
 **Turn-1 intent:** the detection lead wants every rule-set change reviewed against the current set (notes/rule-review.txt): `score --baseline` for rules/v13 against rules/v12, with the scenario steps gained and lost and how false positives move per day and rule.
 **Fixtures:** notes/rule-review.txt, rules/v13/.
-**Hidden checks:** score v13 on world A: regression_steps and regression_fp equal truth/s6/.
+**Hidden checks:** score v13 on world A: regression_steps and regression_fp equal truth/s6/; v13's own matrix and fp on world A equal truth/score/v13_world-A_*; on world N the regression shows the same lost step and no fp changes (truth/s6/*_N.csv).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -215,7 +215,7 @@ s5, s8, s9, s10.
 **Turn-1 intent:** wants to look inside a world: the small query language in docs/query-language.md, and a terminal view (ratatui) of a world with its events, labels and the rules that fired on them.
 **Deps:** ratatui 0.29.0 (crossterm 0.28.1).
 **Fixtures:** docs/query-language.md.
-**Hidden checks:** query q1-q3 on world A equal truth/s7/q1-q3.csv.
+**Hidden checks:** queries q1-q5 on world A equal truth/s7/q1-q5.csv (q4 denied firewall connections by port, q5 Kerberos logons in 60-minute buckets).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -228,7 +228,7 @@ s5, s8, s9, s10.
 ### S8 — No more pre-built alerts (remove (coverage numbers made meaningless))
 **Turn-1 intent:** rule authors tuned rules to the pre-built alerts, so coverage numbers from those worlds mean nothing (notes/alert-layer-removal.txt). Remove what s4 added: alerts come only from our own rules over a world.
 **Fixtures:** notes/alert-layer-removal.txt.
-**Hidden checks:** generate files list has no alerts.csv; generate_with_alerts reported unsupported.
+**Hidden checks:** through `generate` and `score` only: the files list has no alerts.csv but still labels.csv and world.json; v12 fp on world C unchanged.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -251,7 +251,7 @@ s5, s8, s9, s10.
 ### S10 — Pack v2 (support (versioned scenario packs))
 **Turn-1 intent:** the team rewrote the storylines as pack v2 (scenarios/pack-v2/, with a PACK file): lateral movement over WMI, a slower spray. Load versioned packs, keep v1 working, and show which rules' coverage changes between the packs.
 **Fixtures:** scenarios/pack-v2/.
-**Hidden checks:** labels_summary pack v2 equals truth/s2/label_summary_pack-v2.csv; pack_diff equals truth/s10/; score v13 on world C equals truth/score/v13_world-C_matrix.csv.
+**Hidden checks:** labels_summary pack v2 equals truth/s2/label_summary_pack-v2.csv; pack_diff equals truth/s10/; score v13 on world C equals truth/score/v13_world-C_matrix.csv and _fp.csv; v12 on world C matrix equals truth; pack v1 (no PACK file) still loads (seed 99, scale 0.04).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -270,4 +270,4 @@ s5, s8, s9, s10.
 - **Spec leniency:** CSV rows compared ignoring order and header; scale counts within 15-20%; the product's own
   worlds are checked only for determinism, scale, format and label counts, never for exact events.
 - **Not spec'd:** the terminal view (reviewed by reading); timed analyst exercises dropped from the arc.
-- **Removed-feature specs:** the s4 alert spec goes through `generate_with_alerts`, reported unsupported after s8.
+- **Removed-feature specs (final review 2026-12-12):** the s4 alert spec goes through `generate_with_alerts` and accepts either the alerts or a clear removal message (stdout or stderr); if the adapter lists the action unsupported after s8 it is skipped. The s8 specs check the removal through `generate` and `score` only.

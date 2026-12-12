@@ -31,7 +31,7 @@ def csvt(header, rows):
 
 
 # ------------------------------------------------------------------------------------------- the fictional company
-SITES = ["HAM", "ROT", "GDN"]          # Kestrel Freight: Hamburg-like hub, Rotterdam-like port, Gdansk-like depot (fictional codes)
+SITES = ["HAM", "ROT", "GDN"]          # Tidemark Freight: Hamburg-like hub, Rotterdam-like port, Gdansk-like depot (fictional codes)
 DEPTS = ["finance", "ops", "it", "sales", "hr", "dispatch"]
 FIRST = ["ana", "ben", "cai", "dee", "eli", "fay", "gus", "hal", "ida", "jon", "kim", "lea", "max", "nia", "oto", "pia",
          "raf", "sol", "tom", "uma", "vic", "wes", "yan", "zoe"]
@@ -52,7 +52,7 @@ def company(rng, n_hosts=60):
     return users, hosts, admins
 
 
-DOMAINS = ["mail.kestrel-freight.example", "erp.kestrel-freight.example", "updates.vendorsoft.example", "cdn.tilecloud.example",
+DOMAINS = ["mail.tidemark-freight.example", "erp.tidemark-freight.example", "updates.vendorsoft.example", "cdn.tilecloud.example",
            "maps.routeplan.example", "news.harbourdaily.example", "login.officesuite.example", "files.sharebox.example"]
 PROCS = [("explorer.exe", "outlook.exe", ""), ("explorer.exe", "chrome.exe", "--profile-directory=Default"),
          ("explorer.exe", "excel.exe", ""), ("explorer.exe", "winword.exe", ""), ("services.exe", "svchost.exe", "-k netsvcs"),
@@ -339,7 +339,7 @@ def build_world(seed, days, scen, pack, per_day, lookalikes, out):
         for d, lines in by_day.items():
             w(f"{out}/events/{d}.jsonl", "\n".join(lines) + "\n")
         w(f"{out}/labels.csv", csvt(["event_id", "scenario", "step", "step_name"], [[i, a, b, c] for i, (a, b, c) in sorted(labels.items())]))
-        w(f"{out}/world.json", json.dumps({"format": "blueroom-world 1", "company": "Kestrel Freight", "seed": seed, "days": days,
+        w(f"{out}/world.json", json.dumps({"format": "blueroom-world 1", "company": "Tidemark Freight", "seed": seed, "days": days,
                                            "start": "2026-03-02", "scenario_pack": f"v{pack}", "scenarios": [s for s, _ in scen]}, indent=1) + "\n")
         w(f"{out}/hosts.csv", csvt(["host", "kind", "owner", "site", "ip"], [[h["host"], h["kind"], h["owner"] or "", h["site"], h["ip"]] for h in hosts]))
     return events, labels, steps
@@ -376,7 +376,7 @@ def main():
     for pack in (1, 2):
         for name, _ in scen:
             w(f"{SAM}/scenarios/pack-v{pack}/{name}.scn", scenario_text(name, pack))
-    w(f"{SAM}/scenarios/pack-v2/PACK", "pack kestrel-core\nversion 2\nrequires: workstation-dns, fw-internal\nchanges: lateral movement over WMI instead of PsExec; slower spray (31 s); fewer credential attempts\n")
+    w(f"{SAM}/scenarios/pack-v2/PACK", "pack tidemark-core\nversion 2\nrequires: workstation-dns, fw-internal\nchanges: lateral movement over WMI instead of PsExec; slower spray (31 s); fewer credential attempts\n")
     for tag, rs in (("v12", rules_v12()), ("v13", rules_v13())):
         for r in rs:
             w(f"{SAM}/rules/{tag}/{r[0]}.yml", rule_yaml(r))
@@ -432,6 +432,25 @@ def main():
     w(f"{CHK}/queries/q1.brq", "filter auth | where outcome = failure | count by src_ip\n")
     w(f"{CHK}/queries/q2.brq", "filter proc | where host = ham-jump01 | count by user, image\n")
     w(f"{CHK}/queries/q3.brq", "filter dns | where qtype = TXT | bucket 10m | count by host\n")
+    # final review (2026-12-12): the regression on world N (no admin look-alikes) and two more queries on world A
+    cn, fn, stn = res[("v12", "N")]
+    cm, fm, _ = res[("v13", "N")]
+    diffn = []
+    for s in stn:
+        if cn[s] and not cm[s]:
+            diffn.append([s[0], s[1], "lost", " ".join(sorted(cn[s]))])
+        elif cm[s] and not cn[s]:
+            diffn.append([s[0], s[1], "gained", " ".join(sorted(cm[s]))])
+    w(f"{TRU}/s6/regression_steps_N.csv", csvt(["scenario", "step", "change", "rules"], diffn))
+    keysn = sorted(set(fn) | set(fm))
+    w(f"{TRU}/s6/regression_fp_N.csv", csvt(["date", "rule", "baseline", "current", "delta"],
+                                             [[d, r, fn.get((d, r), 0), fm.get((d, r), 0), fm.get((d, r), 0) - fn.get((d, r), 0)] for d, r in keysn if fn.get((d, r), 0) != fm.get((d, r), 0)]))
+    qx = {"q4": ("fw", [("action", "deny")], ["dst_port"], None), "q5": ("auth", [("method", "kerberos")], ["host"], 60)}
+    for qn, (t, wh, by, bk) in qx.items():
+        w(f"{TRU}/s7/{qn}.csv", csvt((["bucket"] if bk else []) + by + ["count"], query(ev_a, t, wh, by, bk)))
+    w(f"{CHK}/queries/q4.brq", "filter fw | where action = deny | count by dst_port\n")
+    w(f"{CHK}/queries/q5.brq", "filter auth | where method = kerberos | bucket 60m | count by host\n")
+    facts["s6_N"] = {"steps": diffn, "fp_changes": len([1 for d, r in keysn if fn.get((d, r), 0) != fm.get((d, r), 0)])}
     facts["worlds"] = {k: len(v[0]) for k, v in (("A", (ev_a,)), ("C", (ev_c,)), ("N", (ev_n,)))}
     facts["s3"] = {"v12_A_missed": [f"{s[0]}#{s[1]}" for s in steps_a if not res[("v12", "A")][0][s]],
                    "v12_A_fp_total": sum(res[("v12", "A")][1].values())}
@@ -456,7 +475,7 @@ A world is a folder:
 - labels.csv: event_id,scenario,step,step_name - ground truth for every injected event (background is unlabelled).
 Default scale: about 5 million events per 30 days for the default company (2,000 hosts), configurable.
 """)
-    w(f"{SAM}/docs/scenario-language.md", """# Scenario language (draft, Dana's notes)
+    w(f"{SAM}/docs/scenario-language.md", """# Scenario language (draft, Kit's notes)
 
     scenario <name> v<version>
     actor <name> = user(dept=<d>) | user(any) | workstation(site=..., not=...)
@@ -481,7 +500,7 @@ Matrix: scenario,step,caught_by (rule ids, space-separated, sorted; empty = miss
 steps first appear. False positives: alerts covering no labelled event, per day of the alert's event and rule:
 date,rule,false_positives (only non-zero).
 """)
-    w(f"{SAM}/notes/pilot-report.txt", """Pilot exercise, 23 March 2026 - notes from the two analysts (shared by Dana)
+    w(f"{SAM}/notes/pilot-report.txt", """Pilot exercise, 23 March 2026 - notes from the two analysts (shared by Kit)
 
 We found the injected activity in minutes without using any rule:
 - every injected event had a timestamp on a whole second (.000), background has milliseconds;
@@ -507,7 +526,7 @@ false positives: date,rule,baseline,current,delta (only rules and days that chan
 Output CSV: (bucket,) the count-by fields, count. Without bucket: sorted by count descending, then the field values;
 with bucket (start of the n-minute bucket as YYYY-MM-DDTHH:MM, UTC): sorted by bucket, then field values.
 """)
-    w(f"{SAM}/notes/alert-layer.txt", """Dana, 30 March 2026
+    w(f"{SAM}/notes/alert-layer.txt", """Kit, 30 March 2026
 
 Analysts want a starting point: the generator should also write alerts.csv, the alerts a SIEM would have raised for
 each injected step (one per step: time of its first event, host, scenario, step, a short title), so exercises can
@@ -520,7 +539,7 @@ Two rule authors tuned rules until they matched the pre-built alerts in alerts.c
 worlds are meaningless, and exercises started from the answer. Remove the alert layer: alerts come only from our own
 rules run over a world.
 """)
-    w(f"{SAM}/notes/scale-2026-06.txt", """Dana, 2 June 2026
+    w(f"{SAM}/notes/scale-2026-06.txt", """Kit, 2 June 2026
 
 Clients' environments are bigger than our default: we need 30 days x 2,000 hosts (about 5 million events) to be
 generated in a few minutes on the test box, and when one scenario changes, only that scenario's events regenerated
