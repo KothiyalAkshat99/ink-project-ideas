@@ -1,6 +1,6 @@
 # Accepted pipeline shortlist
 
-This folder contains the 200 accepted project cards. Each card has ten milestones and a build marker, and its project ID is its filename without `.json`.
+This folder contains the 250 accepted project cards (ranks 201–250 are the New 50 ideas). Each card has ten milestones and a build marker, and its project ID is its filename without `.json`.
 
 | Contents | Path |
 | --- | --- |

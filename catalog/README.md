@@ -1,6 +1,6 @@
 # Shared idea catalog
 
-The [accepted shortlist](accept/README.md) contains 200 ideas with ten milestones each and drafts for both pipeline formats. Each JSON card is the source for its exports and links to the original collection.
+The [accepted shortlist](accept/README.md) contains 250 ideas with ten milestones each and drafts for both pipeline formats. Each JSON card is the source for its exports and links to the original collection.
 
 ## Review ideas
 
