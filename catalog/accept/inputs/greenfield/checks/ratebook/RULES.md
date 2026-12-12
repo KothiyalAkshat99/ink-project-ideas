@@ -10,7 +10,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_buckets | s3 | Turn 3: the distribution of premium change in bands. | s3.unchanged_band |
 | R_transition | s4 | Turn 3: the second renewal is capped against the first capped premium. | s4.transition_2027 |
 | R_round_trip | s7 | Turn 1: the import's round-trip check compares every imported value with the export. | s7.round_trip |
-| R_warning | s8 | Turn 1: table files that still use the agency factor get a migration warning. | — |
+| R_warning | s8 | Turn 1: table files that still use the agency factor get a migration warning. | s8.tier_table_warned |
 | R_export | s10 | Turn 3: the filing export lists every changed table row and nothing else. | s10.export_rows |
 
 Specs per session: s1 5, s2 4, s3 5, s4 3, s5 4, s6 4, s7 4, s8 4, s9 4, s10 3 (total 40).

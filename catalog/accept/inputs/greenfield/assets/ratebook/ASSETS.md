@@ -1,4 +1,4 @@
-# ratebook assets — Dana's pricing share
+# ratebook assets — Erin's pricing share
 
 Fully synthetic: `gen/build_all.py` (stdlib only, deterministic, seeds in the file) writes every sample, the
 check-only inputs and `truth/ratebook.json`. The insurer, its BOP program, class codes (own scheme, not ISO's),
@@ -21,7 +21,7 @@ at each manual step (cents, then whole dollars).
 | `samples/legacy/rating_workbook_2024/` | old workbook export (wide, CRLF, "1,000,000" keys) | s7 | generated | CC0 | 3 KB | build_all.py |
 | `samples/filing/compliance_memo_commission_2025-11.txt`, `samples/filing/DOI_objection_2025-12-09.txt` | s8 and s9 triggers | s8, s9 | generator | CC0 | 1 KB | build_all.py |
 | `samples/tables_multistate/`, `samples/book/inforce_multistate_2025-12-31.csv` | IL/IN/WI territories, 9 000-policy multistate book | s10 | generated | CC0 | 0.7 MB | build_all.py |
-| `check_inputs/book_with_errors.csv`, `check_inputs/proposal_with_errors/` | unknown class, limit above the table; a proposal with three errors; never staged | s1, s5, s6 | generated | CC0 | 3 KB | build_all.py |
+| `check_inputs/book_with_errors.csv`, `check_inputs/proposal_with_errors/`, `check_inputs/tables_with_agency_tier/` | unknown class, limit above the table; a proposal with three errors; a table folder still carrying the agency tier factor (s8 warning); never staged | s1, s5, s6, s8 | generated | CC0 | 3 KB | build_all.py |
 | `truth/ratebook.json` | worksheets, version-dated premiums, study totals/bands/tiers, capping probes, interpolation factors, legacy premiums, order-sensitive renewals, multistate probes, changed rows | all | generator | — | 8 KB | build_all.py |
 
 Totals: samples 5.3 MB, all committed (largest file 4.1 MB).

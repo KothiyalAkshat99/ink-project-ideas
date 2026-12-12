@@ -407,6 +407,9 @@ A policy without a building (contents-only offices) has property premium 0.
     w("proposal_with_errors/base_rates_2026-04-01.csv", csvtext(rows), base=C)
     w("proposal_with_errors/deductible_factors_2026-04-01.csv",
       csvtext([["deductible", "factor"]] + [[k, f"{v:.3f}".replace(".", ",") if k == 2500 else f"{v:.3f}"] for k, v in sorted(t26.ded.items())]), base=C)
+    # s8: a table folder that still carries the agency tier factor (as sales asked for it in August 2025)
+    w("tables_with_agency_tier/agency_tier_factors_2025-10-01.csv",
+      csvtext([["agency_tier", "factor"], ["A", "1.000"], ["B", "1.020"], ["C", "1.035"]]), base=C)
     TRUTH["s6"] = {"errors": {"duplicate_class": rows[4][0], "missing_rate_class": "WH-520", "bad_deductible_key": "2500"}}
     T.mkdir(parents=True, exist_ok=True)
     (T / "ratebook.json").write_text(json.dumps(TRUTH, indent=1, sort_keys=True, default=str) + "\n")

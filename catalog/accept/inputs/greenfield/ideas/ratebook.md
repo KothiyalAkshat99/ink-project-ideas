@@ -3,16 +3,16 @@
 **Status:** new (new50 carding pass 2026-12-12, from `new-ideas-50/README.md#8`, audit verdict PASS) · **Domain:**
 commercial insurance pricing / rate filings · **Depth:** 4/5 · **Card id:** `ratebook`
 
-**Persona:** Dana Kowalczyk, 36, pricing systems developer at a fictional farm-and-town mutual insurer in Illinois
+**Persona:** Erin Matsuda, 36, pricing systems developer at a fictional farm-and-town mutual insurer in Illinois
 that writes a businessowners package (BOP: property + liability) for offices, shops, cafés, small contractors and
 wholesalers. She spent six years on the policy-admin system before moving to the pricing team. The actuaries send
 rate changes as CSV exports of their spreadsheets; the rating itself lives in an old workbook nobody wants to touch,
-and nobody can say which policies a proposal hits until renewals go out. Dana writes TypeScript daily, reads the rate
+and nobody can say which policies a proposal hits until renewals go out. Erin writes TypeScript daily, reads the rate
 manual literally, and wants every premium to come with a worksheet a filing reviewer could follow line by line.
 
 **Why not an existing tool:** OpenL Tablets and commercial rating engines are general rules platforms with servers and
 licences; the actuaries want plain text tables they can diff, effective dating, a whole-book impact study and capping,
-in one CLI that runs on Dana's laptop.
+in one CLI that runs on Erin's laptop.
 
 ## Stack
 
@@ -72,7 +72,7 @@ a later folder may hold only the tables that change), `proposals/`, `book/`, `qu
 **Vision.** A pricing analyst writes or imports tables as text, asks "what does this proposal do to the book?", and
 gets an answer by policy, by band and in total, with every premium explainable from the manual.
 
-**Who uses it and why.** Dana runs it; the actuaries read impact studies; underwriting managers read capping
+**Who uses it and why.** Erin runs it; the actuaries read impact studies; underwriting managers read capping
 exhibits; compliance and the state's filing reviewers read worksheets and filing exports.
 
 **Core domain model.** `Table` (kind, keys, factor columns, rounding), `TableVersion` (effective date, tables),
@@ -89,7 +89,7 @@ before a long run; importing a wide legacy layout and proving the round trip; a 
 and capping studies re-runnable from saved definitions; the agency factor gone with a migration warning; filing
 exports generated from the table history.
 
-**Prompt guards.** Files are in the project folder; npm only from the cache; no network. Prompts quote what Dana sees
+**Prompt guards.** Files are in the project folder; npm only from the cache; no network. Prompts quote what Erin sees
 (a worksheet line, a reviewer's sentence, an actuary's email), never truth.
 
 **Planted clashes (X):**
@@ -276,7 +276,7 @@ files used it, re-run the studies.
 
 **Hidden checks:**
 - Q-25-0412 on 1 July 7 963 (not 8 122), Q-25-0419 12 243.
-- (R_warning) a table file using the factor gets a migration warning (driver checks by hand).
+- (R_warning) a table folder still carrying the agency tier factor (check_inputs/tables_with_agency_tier, in the actuaries' CSV layout) loads with a migration warning.
 - The impact study totals without the factor.
 
 **Fixtures:** `filing/compliance_memo_commission_2025-11.txt`.
@@ -335,4 +335,4 @@ filed tables and the 2026 filing.
   workbook; s9 brings the filed Rule 11 wording, and s4's checks avoid the 400 order-sensitive renewals, so a model
   that picked the filed order in s4 still has the exhibit and study re-runs to do.
 - **The s6 refactor** responds to growth (three versions, a mistyped proposal found late), with a check-only fixture.
-- The R_warning rule (s8) has no automatic spec: the warning concerns table files the model itself wrote.
+- The R_warning spec (s8) feeds the factor in the actuaries' CSV layout; a product that only ever stored the factor in its own table language may answer with a parse error instead, which the spec does not accept: dry-run it.
