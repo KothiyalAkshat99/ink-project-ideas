@@ -1,0 +1,63 @@
+# adtrack s4 -- The 60-day due list and its screen (add). Hand-written 2026-12-12. Truth: truth/adtrack.json.
+session: 4
+rules:
+  R_avg: 'Turn 1: projected dates use each aircraft''s average over the last 90 days.'
+specs:
+- id: s4.due60
+  severity: unmissable
+  action:
+    name: due_list
+    args:
+      data: '{in:data}'
+      as_of: '2015-03-31'
+      days: 60
+  inputs:
+    data: samples/records
+  expected:
+  - compare: contains
+    value:
+    - 208B2010
+    - BC4173
+    - BC4384
+    - PCE-PC1129
+  - compare: not-contains
+    value:
+    - BC4603
+    - '2017-10-08'
+  how_they_know: items due in the next 60 days (an engine borescope, a bellcrank at its life limit, a bellcrank inspection,
+    the overdue bridle cable AD) are missing, or far-off items are listed
+- id: s4.projection
+  rule_id: R_avg
+  action:
+    name: due_list
+    args:
+      data: '{in:data}'
+      as_of: '2015-03-31'
+      days: 60
+  inputs:
+    data: samples/records
+  expected:
+    compare: regex
+    value: (?is)BC4173.{0,200}2015-05-2[123]|2015-05-2[123].{0,200}BC4173
+  how_they_know: the bellcrank life limit is not projected to about 22 May from the 90-day landing rate
+- id: s4.tui
+  hunt_only: true
+  severity: minor
+  action:
+    name: tui_snapshot
+    args:
+      data: '{in:data}'
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+    compare: no-crash
+  how_they_know: the due screen crashes when not on a terminal
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

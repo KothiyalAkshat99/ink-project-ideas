@@ -1,0 +1,164 @@
+# One-page card for ratebook (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ratebook.md. Written 2026-12-12 by the new50 carding pass.
+project: ratebook-i1
+idea: ratebook
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: ratebook-i1
+ses_prefix: gfrb
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'ratebook: a TypeScript 5.6 / Node 22 CLI with a hand-written rate-table language (lookup tables, factors, rounding,
+  effective-dated versions) that rates small-business package policies with a step-by-step worksheet, re-rates a 50,000-policy
+  in-force book for impact and renewal-capping studies, compiles tables before rating, imports a legacy workbook export with
+  a round-trip check, and writes a filing export. No web output.'
+stack:
+  language: TypeScript 5.6 on Node 22, node:test, npm with an offline cache
+  deps_by_session:
+    s1:
+    - typescript
+    - '@types/node'
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a pricing systems developer at
+    a mutual insurer who moved over from policy-admin development and writes TypeScript'
+roadmap:
+- n: 1
+  theme: Rate tables in a language of her own
+  kind: add
+  turn1_intent: Keep the rate tables as text in a small language of her own, import the actuaries' CSV tables, and rate one
+    quote with a worksheet that follows the manual's steps, including the class-group minimum premium.
+  fixtures:
+  - tables/2025-01-01/
+  - quotes/quote_requests_2025-06.csv
+  - manual/bop_rating_steps_2025.txt
+  hidden_checks: The restaurant quote shows property 3 427.08, liability 3 915.60 and 7 343; the small office is lifted to
+    the 500 minimum; the 2M limit uses 1.180.
+- n: 2
+  theme: Effective dates
+  kind: add
+  turn1_intent: Version each table by effective date, merge a July folder that re-issues only two tables, and rate as of a
+    date (quotes by quote date, renewals by renewal date).
+  fixtures:
+  - tables/2025-07-01/
+  hidden_checks: The restaurant rates 7 343 on 30 June and 7 963 on 1 July; the plumber's July quote keeps January's deductible
+    and limit factors.
+- n: 3
+  theme: Impact study, by agency tier
+  kind: add
+  turn1_intent: Re-rate the 50 000-policy book under current and proposed tables with the distribution of premium change,
+    and add the agency tier factor sales asked for, carried in the tables and shown by tier.
+  fixtures:
+  - book/inforce_2025-09-30.csv
+  - proposals/2026-01-01/
+  - notes/agency_commission_request.txt
+  hidden_checks: Current and proposed totals and the change percentage match a full re-rate; the unchanged count and tier
+    B's total are right.
+- n: 4
+  theme: Renewal capping with a transition
+  kind: add
+  turn1_intent: Cap 2026 renewals to plus or minus 15% of the expiring premium and project 2027 so policies keep moving toward
+    their target.
+  fixtures:
+  - book/inforce_2025-09-30.csv
+  - proposals/2026-01-01/
+  hidden_checks: Four probe renewals come out right for 2026 and for 2027 capped against the 2026 premium.
+- n: 5
+  theme: New limit options and Rule 4.C
+  kind: reliability
+  turn1_intent: New 750 000 and 1 500 000 liability limits are sold and the filing reviewer says the sample quotes do not
+    follow the filed Rule 4.C; rate them by the rule's log interpolation, refer limits above the table, and produce the exhibit.
+  fixtures:
+  - book/new_limit_options_2025-10.csv
+  - filing/DOI_objection_2025-10-21.txt
+  - manual/rule_4C_increased_limits.txt
+  hidden_checks: Factors 0.958 and 1.105 (not the linear 0.950 and 1.090); probe premiums right; a 5M limit is referred.
+- n: 6
+  theme: Check the tables before rating
+  kind: refactor
+  turn1_intent: With three table versions and a proposal typo found deep into a study, move from walking raw parse nodes to
+    a typed intermediate form and a compile step that checks all tables before rating, with numbers unchanged.
+  fixtures:
+  - check_inputs/proposal_with_errors/ (check-only)
+  hidden_checks: A bad proposal is stopped with its duplicate row, missing rate and mistyped factor named; earlier quotes
+    and factors unchanged.
+- n: 7
+  theme: The 2024 workbook export
+  kind: support
+  turn1_intent: Import the old rating workbook's CSV export (wide layout, thousands separators in limit keys) into the table
+    language with a round-trip check, and rate 2024 renewals with it.
+  fixtures:
+  - legacy/rating_workbook_2024/
+  hidden_checks: 2024 premiums for the restaurant and plumber quotes match the workbook; the import reports its round-trip
+    comparison.
+- n: 8
+  theme: Take the agency factor out
+  kind: remove
+  turn1_intent: After compliance calls the agency tier factor unfiled rating, remove it from rating, warn on table files that
+    still use it, and re-run the studies.
+  fixtures:
+  - filing/compliance_memo_commission_2025-11.txt
+  hidden_checks: The tier B quote rates 7 963 not 8 122; impact totals come out without the factor.
+- n: 9
+  theme: 'Rule 11: minimum after the cap'
+  kind: reliability
+  turn1_intent: The reviewer's second objection quotes the filed Rule 11 (minimum premium after the 15% limitation); make
+    capping follow it, re-run saved capping and impact studies, and resubmit the exhibit.
+  fixtures:
+  - filing/DOI_objection_2025-12-09.txt
+  hidden_checks: Order-sensitive renewals land on the filed-order premium; the corrected exhibit total is right; earlier probe
+    renewals unchanged.
+- n: 10
+  theme: Three states and the filing export
+  kind: support
+  turn1_intent: Give Indiana and Wisconsin their own territory tables instead of Illinois's, rate the multistate book, and
+    write a filing export of every table row that changed.
+  fixtures:
+  - tables_multistate/2026-01-01/
+  - tables_multistate/README.txt
+  - book/inforce_multistate_2025-12-31.csv
+  hidden_checks: IN and WI probes use their own territories; the export lists the 7 changed classes, the new deductible and
+    13 new territories, and no unchanged rows.
+assets:
+  manifest: assets/ratebook/ASSETS.md
+  file_manifest: assets/ratebook/MANIFEST.json
+  samples: assets/ratebook/samples/
+  generators: assets/ratebook/gen/
+  truth: assets/ratebook/truth/
+  check_inputs: assets/ratebook/check_inputs/
+checks:
+  dir: checks/ratebook/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Node.js 22 LTS + npm 10, TypeScript compiler from the project's devDependencies (offline npm cache)
+  system_libs: none
+  system_packages: []
+  qa_tools: none beyond the product
+  display: headless
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - typescript 5.6.3
+    - '@types/node 22.9.0'
+  staging_per_session_mb:
+    s1: 0.1
+    s2: 0.1
+    s3: 4.2
+    s4: 4.2
+    s5: 4.7
+    s6: 4.7
+    s7: 4.7
+    s8: 4.7
+    s9: 4.7
+    s10: 5.5
+  build_dirs_mb:
+    node_modules: 30
+    dist: 2
+  difficulty: 4
+  asset_tier: synthetic

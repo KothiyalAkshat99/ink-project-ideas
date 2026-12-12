@@ -1,0 +1,57 @@
+# accumulate s5 -- A million locations in under a minute (optimise). Hand-written 2026-12-12. Truth: truth/accumulate.json.
+session: 5
+specs:
+- id: s5.big_fast
+  severity: unmissable
+  action:
+    name: accumulate
+    args:
+      books:
+      - '{in:big}'
+      zones: '{in:z}'
+      places: '{in:pl}'
+      counties: '{in:co}'
+  inputs:
+    b: samples/book/pine_island_book_2025-12-31.csv
+    z: samples/hazard/lee_firm_flood_zones_2025.geojson
+    pl: samples/boundaries/tiger2024_places_pine_island.geojson
+    co: samples/boundaries/cb2024_counties_lee_collier_charlotte.geojson
+    big: samples/book/broker_stress_1m.csv
+  timeout: 600
+  expected:
+  - compare: timing
+    max_seconds: 60
+  - compare: numeric
+    value: '840368941175'
+    tol: 0.5
+  - compare: numeric
+    value: '1278185327500'
+    tol: 0.5
+  how_they_know: the broker's million-row file takes minutes, or its totals are wrong
+- id: s5.small_kept
+  action:
+    name: assign_zones
+    args:
+      book: '{in:b}'
+      zones: '{in:z}'
+  inputs:
+    b: samples/book/pine_island_book_2025-12-31.csv
+    z: samples/hazard/lee_firm_flood_zones_2025.geojson
+  expected:
+  - compare: regex
+    value: PI-001237[^\n]*X \(shaded\)(?![A-Za-z])
+  - compare: regex
+    value: PI-001608[^\n]*CAZ(?![A-Za-z])
+  - compare: regex
+    value: PI-002584[^\n]*AE(?![A-Za-z])
+  - compare: regex
+    value: PI-003566[^\n]*VE(?![A-Za-z])
+  how_they_know: zones changed after the index
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

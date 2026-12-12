@@ -1,0 +1,213 @@
+# One-page card for breakdesk (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/breakdesk.md. Written 2026-12-12 by the new50 carding pass.
+project: breakdesk-i1
+idea: breakdesk
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: breakdesk-i1
+ses_prefix: gfbd
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'breakdesk: a Java 21 / Maven (offline) CLI + Lanterna TUI that parses FIX 4.4 and FIX 5.0SP2 drop-copy logs itself
+  (CheckSum/BodyLength, PossDup/PossResend, corrections and busts), matches executions to the OMS fills export with tolerances,
+  venue profiles and an explainable rule chain, keeps a shared break queue in a versioned state file, and writes reproducible
+  evidence packs. No web output.'
+stack:
+  language: Java 21 (Temurin), Maven 3.9 offline (mvn -o) with a local repository pack, JUnit 5
+  deps_by_session:
+    s1:
+    - picocli
+    - commons-csv
+    - junit-jupiter
+    s5:
+    - lanterna
+    - jackson-databind
+    s6:
+    - jackson-dataformat-yaml
+    - snakeyaml
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a trade support analyst on an agency
+    broker''s post-trade desk who reads raw FIX and maintains the desk''s Java drop-copy capture service'
+roadmap:
+- n: 1
+  theme: Drop copy against the OMS
+  kind: add
+  turn1_intent: Parse LIT1's 10 March drop-copy log (SOH-delimited QuickFIX/J lines), take every execution, match it to the
+    OMS fills export by venue ExecID and write the break list as CSV with her break types.
+  fixtures:
+  - dropcopy/2025-03-10/LIT1.messages.log
+  - oms/FILLS_20250310.csv
+  - notes/break_types.txt
+  hidden_checks: The 9 breaks by type (3 missing in OMS, 2 missing on venue, 2 quantity, 2 price); order acks and cancels
+    are not fills; the damaged heartbeat on line 49 is named and the run continues.
+- n: 2
+  theme: Corrections, busts and partials
+  kind: add
+  turn1_intent: Apply trade corrections (150=G) and busts (150=H) to the execution they refer to, and match partial fills
+    of one order to their own OMS fills.
+  fixtures:
+  - dropcopy/2025-03-11/LIT1.messages.log
+  - oms/FILLS_20250311.csv
+  hidden_checks: Exactly 4 breaks on 11 March including a bust the OMS kept and a correction it missed; busts and corrections
+    the OMS already has are not breaks; an order view adds up its partial fills.
+- n: 3
+  theme: The resend morning
+  kind: reliability
+  turn1_intent: An engine restart and a venue failover on 12 March replayed executions (PossDupFlag and PossResend) and flooded
+    the list with phantom breaks; recognise copies without dropping the few reports seen for the first time in the resend.
+  fixtures:
+  - dropcopy/2025-03-12/LIT1.messages.log
+  - oms/FILLS_20250312.csv
+  hidden_checks: Only the 4 real breaks; none of the 34 PossDup or 16 PossResend copies; the 3 executions first seen in the
+    resend are matched; a session summary names the reset.
+- n: 4
+  theme: Tolerances and hand tickets
+  kind: add
+  turn1_intent: Desk price tolerances from config, hand-keyed OMS fills matched by symbol, side, quantity and price within
+    a 3-second window across ET and UTC, and her own probable-match score that shows pairs at 0.80 or more as PROBABLE off
+    the break list.
+  fixtures:
+  - config/tolerances.properties
+  - notes/probable_match.txt
+  - dropcopy/2025-03-13/LIT1.messages.log
+  - oms/FILLS_20250313.csv
+  hidden_checks: Six-decimal prices and the 10 hand tickets match; 4 PROBABLE pairs with their scores; the 0.575 typo ticket
+    stays two breaks; earlier days unchanged.
+- n: 5
+  theme: The break queue
+  kind: add
+  turn1_intent: A shared break queue (assign to an analyst, comment, resolve) in a versioned JSON state file that survives
+    re-runs, and a Lanterna terminal screen for the morning that can also run from a key script and dump its screen.
+  fixtures:
+  - desk/analysts.txt
+  - dropcopy/2025-03-14/LIT1.messages.log
+  - oms/FILLS_20250314.csv
+  hidden_checks: Assignment, comment and resolution survive a re-run with stable break ids; earlier days stay in the queue;
+    the scripted screen dump lists the open breaks.
+- n: 6
+  theme: The dark pool's dialect
+  kind: support
+  turn1_intent: ATS2's FIX 5.0SP2 drop copy (FIXT.1.1, microsecond times, half-cent prints, tag 20017, daily ExecIDs) through
+    venue profile files she edits instead of code.
+  fixtures:
+  - dropcopy/2025-03-17/LIT1.messages.log
+  - dropcopy/2025-03-17/ATS2.messages.log
+  - dropcopy/2025-03-18/LIT1.messages.log
+  - dropcopy/2025-03-18/ATS2.messages.log
+  - oms/FILLS_20250317.csv
+  - oms/FILLS_20250318.csv
+  - venues/ATS2_rules_of_engagement.txt
+  hidden_checks: Both venues' breaks on 17 and 18 March; half-cent prints clean; a two-day run keeps ATS2 ExecIDs apart by
+    date.
+- n: 7
+  theme: Rules that explain themselves
+  kind: refactor
+  turn1_intent: A third venue (OPT3 options, keyed by venue OrderID and OSI symbols) turns matching into an ordered rule chain
+    per venue profile, and every match can say which rules made it; earlier days must not change.
+  fixtures:
+  - dropcopy/2025-03-19/LIT1.messages.log
+  - dropcopy/2025-03-19/OPT3.messages.log
+  - oms/FILLS_20250319.csv
+  - venues/OPT3_drop_copy_spec.txt
+  hidden_checks: OPT3's 5 breaks by fill and exec id; clean option fills not listed; explain names the order-id rule for OPT3
+    and the ExecID rule for LIT1; 10-18 March unchanged.
+- n: 8
+  theme: Retire probable match
+  kind: remove
+  turn1_intent: 'Compliance found two of the four probable pairs of 13 March were different trades: remove the probable-match
+    scorer she asked for in s4 and reopen everything it cleared, keeping the desk''s comments.'
+  fixtures:
+  - audit/probable_match_audit_2025-03-13.csv
+  hidden_checks: 13 March lists all 8 former probable ids as breaks; asking for probable pairs is refused with a removal message;
+    the pairs are open queue items.
+- n: 9
+  theme: Late prints after Good Friday
+  kind: reliability
+  turn1_intent: Closing-cross prints after 16:00 on 17 April were booked on Monday 21 April after the Good Friday closure;
+    match by trade date, reading OMS exports up to the next business day from the holiday calendar.
+  fixtures:
+  - dropcopy/2025-04-17/LIT1.messages.log
+  - dropcopy/2025-04-21/LIT1.messages.log
+  - oms/FILLS_20250417.csv
+  - oms/FILLS_20250421.csv
+  - calendar/us_equity_holidays_2025.txt
+  hidden_checks: 17 April shows 2 breaks, not the 6 late prints; 21 April shows 1 break and none of the late fills as missing
+    on venue.
+- n: 10
+  theme: Evidence pack for compliance
+  kind: support
+  turn1_intent: 'Per day, the unresolved breaks as an evidence pack: break CSV, raw FIX excerpts and OMS rows per break, a
+    SHA-256 manifest, reproducible for a given as-of time; old state files still open.'
+  fixtures:
+  - dropcopy/2025-03-17/LIT1.messages.log
+  - dropcopy/2025-03-17/ATS2.messages.log
+  - oms/FILLS_20250317.csv
+  hidden_checks: 17 March pack holds the 6 breaks, the raw 35=8 line of 000111 and SHA-256 values; two packs are byte-identical;
+    resolved breaks are left out.
+assets:
+  manifest: assets/breakdesk/ASSETS.md
+  file_manifest: assets/breakdesk/MANIFEST.json
+  samples: assets/breakdesk/samples/
+  generators: assets/breakdesk/gen/
+  truth: assets/breakdesk/truth/
+  check_inputs: assets/breakdesk/check_inputs/
+checks:
+  dir: checks/breakdesk/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Java 21 (Temurin 21.0.x JDK, user space is enough) + Apache Maven 3.9.x, offline (mvn -o) against a pre-filled
+    local repository; JAVA_HOME and PATH set by the session environment
+  system_libs: none
+  system_packages:
+  - openjdk-21-jdk-headless
+  - maven
+  system_packages_note: or a user-space Temurin 21 tarball and the Apache Maven 3.9.x tarball
+  qa_tools: none beyond the product (the scripted TUI dump is text)
+  display: headless
+  jade_ok: false
+  jade_missing: no JDK and no Maven on jade; needs a user-space JDK 21 + Maven 3.9 and the offline repository pack
+  deps_by_session:
+    s1:
+    - info.picocli:picocli:4.7.6
+    - org.apache.commons:commons-csv:1.12.0
+    - commons-io:commons-io:2.17.0 (commons-csv dependency)
+    - commons-codec:commons-codec:1.17.1 (commons-csv dependency)
+    - org.junit.jupiter:junit-jupiter:5.11.3 (test; pulls junit-jupiter-api/-params/-engine 5.11.3, junit-platform-commons/-engine
+      1.11.3, opentest4j 1.3.0, apiguardian-api 1.1.2)
+    - org.junit.platform:junit-platform-launcher:1.11.3 (surefire provider)
+    - org.apache.maven.plugins:maven-compiler-plugin:3.13.0
+    - org.apache.maven.plugins:maven-surefire-plugin:3.5.2
+    - org.apache.maven.plugins:maven-jar-plugin:3.4.2
+    - org.apache.maven.plugins:maven-shade-plugin:3.6.0
+    - org.apache.maven.plugins:maven-resources-plugin:3.3.1
+    - org.apache.maven.plugins:maven-clean-plugin:3.4.0
+    - org.apache.maven.plugins:maven-install-plugin:3.1.3
+    s5:
+    - com.googlecode.lanterna:lanterna:3.1.2
+    - com.fasterxml.jackson.core:jackson-databind:2.18.2 (+ jackson-core 2.18.2, jackson-annotations 2.18.2)
+    s6:
+    - com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.18.2
+    - org.yaml:snakeyaml:2.3
+  staging_per_session_mb:
+    s1: 0.18
+    s2: 0.18
+    s3: 0.21
+    s4: 0.14
+    s5: 0.16
+    s6: 0.42
+    s7: 0.17
+    s8: 0.01
+    s9: 0.26
+    s10: 0.21
+  build_dirs_mb:
+    m2_repository: 33
+    target: 10
+  difficulty: 4
+  asset_tier: generated

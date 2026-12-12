@@ -1,0 +1,85 @@
+# nettingrun s6 -- Calendar, lock and settlement check (add). Hand-written 2026-12-12. Truth: truth/nettingrun.json.
+session: 6
+rules:
+  R_lock: 'Turn 3: a locked cycle re-runs identically and refuses changed inputs.'
+  R_confirm: 'Turn 4: settlements confirmed against the next month''s statements.'
+specs:
+- id: s6.may_settlement
+  severity: unmissable
+  action:
+    name: calendar
+    args:
+      year: 2025
+      holidays: '{in:h}'
+  inputs:
+    h: samples/calendar/bank_holidays_2025.csv
+  expected:
+    compare: regex
+    value: (2025-05-30|30[./]05[./]2025|30 May)
+  how_they_know: the May cycle settles on 29 May, a Swedish bank holiday
+- id: s6.december
+  action:
+    name: calendar
+    args:
+      year: 2025
+      holidays: '{in:h}'
+  inputs:
+    h: samples/calendar/bank_holidays_2025.csv
+  expected:
+  - compare: regex
+    value: (2026-01-07|07[./]01[./]2026|7 Jan)
+  - compare: regex
+    value: (2025-12-30|30[./]12[./]2025|30 Dec)
+  how_they_know: the December cycle's fixing or settlement date falls on a closed day
+- id: s6.lock
+  rule_id: R_lock
+  action:
+    name: lock_then_change
+    args:
+      month: 2025-04
+      register: '{in:reg}'
+      changed_register: '{in:reg2}'
+      rates: '{in:rates}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-04.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    reg2: check_inputs/IC_invoices_2025-04_changed.csv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)lock
+  how_they_know: a locked cycle quietly recomputes with a changed register
+- id: s6.confirm
+  rule_id: R_confirm
+  action:
+    name: confirm_settlements
+    args:
+      month: 2025-04
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements:
+      - '{in:s4}'
+      - '{in:s5}'
+      new_entities: '{in:ne}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-04.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    s4: samples/statements/2025-04
+    s5: samples/statements/2025-05
+    ne: samples/notes/new_entities_2025.csv
+  expected:
+  - compare: regex
+    value: PL02[^\n]*(late|2025-05-05|05[./]05)|(late|2025-05-05)[^\n]*PL02
+  - compare: regex
+    value: GB03[^\n]*25[.,]00|25[.,]00[^\n]*GB03
+  how_they_know: PL02's late settlement or GB03's 25.00 shortfall is not reported
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails
