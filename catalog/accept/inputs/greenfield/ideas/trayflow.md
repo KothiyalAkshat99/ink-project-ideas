@@ -178,7 +178,7 @@ Kinds: 6 add, 1 fix (card kind `reliability`), 1 refactor, 1 support, 1 optimise
 **Turn-1 intent:** wants a Go CLI `trayflow` for the unit's planning. First: from tomorrow's theatre lists
 (`sterile/lists/2026-03-11_norbridge.csv` comma export, `…_colne.csv` semicolon export from Colne's theatre system),
 the tray catalogue and the procedure → tray mapping (`sterile/catalogue/`), count the tray uses per tray type for the
-day and compare with the sets owned; print a table with uses, sets owned and the shortfall. only cobra is vendored, and the unit's planning PC has no outside
+day and compare with the sets owned; print a table with uses, sets owned and the shortfall. Only cobra is vendored, and the unit's planning PC has no outside
 network.
 **Deps:** github.com/spf13/cobra v1.8.1 (+ pflag v1.0.5, mousetrap v1.1.0).
 **Fixtures:** sterile/sites.csv, sterile/catalogue/trays.csv, sterile/catalogue/procedure_trays.csv,
