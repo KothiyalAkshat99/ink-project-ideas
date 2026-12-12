@@ -1,0 +1,71 @@
+# grainsettle s10 -- The old system's season, reconciled (support). Hand-written 2026-12-12 (new50). Truth files under assets/grainsettle/truth/.
+session: 10
+rules:
+  R_adjustments: 'Turn 2-4: the old program''s manual adjustment (AJ) records are listed with member, amount and memo, not matched to tickets.'
+  R_recon_speed: 'Turn 3-5: the whole season (about 9,700 tickets) reconciles in under a minute.'
+specs:
+- id: s10.exceptions
+  severity: unmissable
+  action:
+    name: reconcile_legacy
+    args:
+      legacy: '{in:legacy}'
+      tickets: ['{in:season}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:scorr}']
+  inputs: {legacy: samples/coop/legacy/SETL2025.DAT, season: samples/coop/season/tickets_cy2025.csv, sch25: samples/coop/schedules/cy2025.txt,
+    scorr: samples/coop/season/corrections_cy2025.csv}
+  expected: {compare: csv-equal, truth: truth/s10_reconcile_exceptions.csv}
+  how_they_know: 'the auditor wants every ticket where the old and new settlements disagree, and why: 8 of 9,736'
+- id: s10.summary_counts
+  action:
+    name: reconcile_report
+    args:
+      legacy: '{in:legacy}'
+      tickets: ['{in:season}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:scorr}']
+  inputs: {legacy: samples/coop/legacy/SETL2025.DAT, season: samples/coop/season/tickets_cy2025.csv, sch25: samples/coop/schedules/cy2025.txt,
+    scorr: samples/coop/season/corrections_cy2025.csv}
+  expected:
+  - {compare: regex, of: all, value: \b9728\b}
+  - {compare: regex, of: all, value: '(?i)differ\w*\D{0,40}\b4\b|\b4\b\D{0,40}differ'}
+  how_they_know: the summary should say 9,728 tickets match and 4 differ (the late re-grades the old program never got)
+- id: s10.adjustments_listed
+  rule_id: R_adjustments
+  action:
+    name: reconcile_report
+    args:
+      legacy: '{in:legacy}'
+      tickets: ['{in:season}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:scorr}']
+  inputs: {legacy: samples/coop/legacy/SETL2025.DAT, season: samples/coop/season/tickets_cy2025.csv, sch25: samples/coop/schedules/cy2025.txt,
+    scorr: samples/coop/season/corrections_cy2025.csv}
+  expected:
+  - {compare: regex, of: all, value: '(?s)1092.{0,200}397\.28|397\.28.{0,200}1092'}
+  - {compare: regex, of: all, value: '(?i)HAULING BACKCHARGE'}
+  how_they_know: the office's three manual adjustments (a $397.28 scale credit to 1092, a hauling backcharge) vanish from the reconciliation
+- id: s10.season_fast
+  rule_id: R_recon_speed
+  action:
+    name: reconcile_legacy
+    args:
+      legacy: '{in:legacy}'
+      tickets: ['{in:season}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:scorr}']
+  inputs: {legacy: samples/coop/legacy/SETL2025.DAT, season: samples/coop/season/tickets_cy2025.csv, sch25: samples/coop/schedules/cy2025.txt,
+    scorr: samples/coop/season/corrections_cy2025.csv}
+  expected: {compare: timing, max_seconds: 60}
+  how_they_know: she runs the full-season reconciliation before the auditor's call and it is still running after a minute
+  timeout: 240
+- id: s10.register_season
+  action:
+    name: ticket_register
+    args:
+      tickets: ['{in:season}']
+  inputs: {season: samples/coop/season/tickets_cy2025.csv}
+  expected: {compare: regex, value: '\A(?:[^\n]*\n){9736}[^\n]*\S[^\n]*\n?\Z'}
+  how_they_know: the season file holds 9,736 tickets; the register shows a different count
+  notes: header + 9736 rows

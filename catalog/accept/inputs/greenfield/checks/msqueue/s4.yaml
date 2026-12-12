@@ -1,0 +1,45 @@
+# msqueue s4 -- Fair share, urgent work and what-if (add). Truth: truth/s4_plan_*.csv, s4_whatif_ORBI.csv, checks.json (s4).
+session: 4
+rules:
+  R_late_report: 'Turn 2-3: the plan summary reports late minutes: per submission, end of its last sample after its deadline day, summed.'
+  R_whatif_late: 'Turn 3-4: the what-if marks every submission that becomes late when the extra batch is accepted.'
+specs:
+- id: s4.orbi_fair
+  severity: unmissable
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-29 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}'}}
+  inputs: {form: samples/intake/form_export_2027-03-29.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: csv-equal, truth: truth/s4_plan_ORBI.csv, ordered: true}
+  how_they_know: the Cardiac group (high usage per share) still goes first inside the P_DIA60 batch, ahead of Structural Proteomics with its deadline
+- id: s4.xevo_fair
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-03-29 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}'}}
+  inputs: {form: samples/intake/form_export_2027-03-29.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: csv-equal, truth: truth/s4_plan_XEVO.csv, ordered: true}
+  how_they_know: the pilot's SCFA samples with a deadline wait behind the microbiome group's 22 samples
+- id: s4.qqq_urgent_first
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: QQQ, start: '2027-03-29 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}'}}
+  inputs: {form: samples/intake/form_export_2027-03-29.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected:
+  - {compare: regex, value: '\Atype,sample_id,method,start\r?\nChangeover,,L_STEROID,2027-03-29 08:00\r?\n'}
+  - {compare: csv-equal, truth: truth/s4_plan_QQQ.csv, ordered: true}
+  how_they_know: the reviewer-request steroids are marked urgent but the QQQ starts with the lipid batch because that column is installed
+- id: s4.late_minutes
+  rule_id: R_late_report
+  action: {name: plan_metric, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-29 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}', metric: late_min}}
+  inputs: {form: samples/intake/form_export_2027-03-29.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s4.ORBI.late_min, match: any}
+  notes: SUB-2027-0366 finishes 2027-04-01 18:44 against its 30 March deadline = 2564 minutes
+  how_they_know: the synapse PSD samples finish on 1 April although due on the 30th; the report says nobody is late
+- id: s4.whatif_table
+  action: {name: whatif, args: {intakes: ['{in:form}'], extra: '{in:extra}', instrument: ORBI, start: '2027-03-29 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}'}}
+  inputs: {form: samples/intake/form_export_2027-03-29.csv, extra: samples/intake/urgent_clinpil_2027-03-29.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: csv-equal, truth: truth/s4_whatif_ORBI.csv}
+  how_they_know: she plans both versions by hand for the head of the platform; the finish times do not match
+- id: s4.whatif_names_late
+  rule_id: R_whatif_late
+  action: {name: whatif, args: {intakes: ['{in:form}'], extra: '{in:extra}', instrument: ORBI, start: '2027-03-29 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}'}}
+  inputs: {form: samples/intake/form_export_2027-03-29.csv, extra: samples/intake/urgent_clinpil_2027-03-29.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected:
+  - {compare: regex, value: '(?im)^SUB-2027-0365,[^\n]*,yes\s*$'}
+  - {compare: regex, value: '(?im)^SUB-2027-0366,[^\n]*,yes\s*$'}
+  - {compare: regex, value: '(?im)^SUB-2027-0362,[^\n]*,no\s*$'}
+  how_they_know: accepting the CSF batch pushes the urgent single-nuclei samples past their grant deadline; the what-if does not say so

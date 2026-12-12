@@ -4,7 +4,7 @@ const byId = (id) => document.getElementById(id);
 const state = { ideas: [], selected: null, filter: "pending", loading: 0, saving: false };
 const groups = {
   short: "Short plans", "long-horizon": "Long-horizon plans",
-  greenfield: "Greenfield", shortlist: "Shortlist plans"
+  greenfield: "Greenfield", shortlist: "Shortlist plans", new50: "New 50 ideas"
 };
 const labels = { pending: "Pending", accept: "Accepted", reject: "Rejected" };
 

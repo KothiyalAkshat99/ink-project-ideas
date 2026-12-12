@@ -1,0 +1,65 @@
+{
+  "project": "wiredesk",
+  "about": "I write the newsroom integrations for a small publisher (a daily and two weeklies); our newsroom system's wire-ingest module loses vendor support in June, so I am building an offline TypeScript daemon that watches three agencies' drop folders (NewsML-G2, an old ANPA-style text wire, a Brussels agency on an older NewsML-G2), keeps every version, holds embargoes to the minute across clock changes, turns kills and withholds into notices for the night editor, routes stories to desks, flags the same story from two agencies, and writes the newsroom system's import files.",
+  "persona": "Former sub-editor turned systems developer in a small publisher's two-person editorial systems team, writing the newsroom's wire ingest in TypeScript on Node 22 with the agencies' delivery guides on his desk",
+  "empty": "Empty project folder next to Joel's captures/, docs/, newsroom/ and notes/ folders (election-night/ added before s10); vendor/npm-cache/ holds typescript 5.6.3, @types/node 22.10.2, commander 12.1.0, fast-xml-parser 4.5.1 and yaml 2.6.1. The model creates package.json, package-lock.json, tsconfig.json and the wiredesk CLI. No servers, no browser.",
+  "marker": "package.json",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Kestrel into the outbox",
+      "goals": "wants a TypeScript daemon + CLI `wiredesk` to replace the newsroom system's wire-ingest module (its vendor ends support in June). First agency: Kestrel, NewsML-G2, one item per file in a drop folder. For each text story write one JSON file into outbox/ exactly as newsroom/import-format.md says (KWS_<item>.json; guid, version, headline, slugline, byline, dateline, urgency, Media Topic subjects, body as plain paragraphs; desk news for now). Invalid XML goes to quarantine/ with the reason; pictures and other non-text items are skipped. `wiredesk ingest` for a one-off pass, `wiredesk run` as the watcher. Monday's capture is in captures/kestrel/2026-03-02/. commander, fast-xml-parser, yaml, typescript and @types/node are vendored; node:test for tests; nothing else, no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? fallback Q) — the energy-bill story shows ?86\n- turn 3 (add) — a wire log CSV, one row per delivered file, with the action and why\n- turn 4 (B?) — the 07:05 flash never reached the desk\n- turn 5 (add) — after a reboot the watcher picks up what arrived while it was down; Ctrl-C stops it cleanly",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Story versions",
+      "goals": "Kestrel sends updates as new versions of the same guid: keep only the newest in the outbox, keep every version received in a history store, and add `wiredesk history <story>` listing each version with its time and headline. Versions can arrive out of order: a version older than the live one must never overwrite it. Tuesday's capture: captures/kestrel/2026-03-03/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — log words: updated for a newer version, older-ignored for a late one\n- turn 3 (B?) — the bus story went back to an older headline at 07:42\n- turn 4 (add) — history marks the live version and the ignored late one",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The outage night",
+      "goals": "field report: Kerry's note (notes/night-desk-2026-03-05.txt) and the captures of the night Kestrel went down for 80 minutes and re-sent all of Wednesday. Repeats must not reach the desk again even when re-serialised; the same version with a different headline is a conflict (keep the first, log it, leave the night editor a notice). Half-written files: wait up to 10 minutes for a file with no closing </newsItem> yet before quarantining it; a complete broken file still goes to quarantine at once. After a restart nothing may come through twice.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the schools story came through twice although Kestrel only reformatted it\n- turn 3 (add) — a notice for the night editor when a story changes without a new version\n- turn 4 (add) — wait for half-written files, up to 10 minutes",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Embargoes and kills",
+      "goals": "the night desk procedure (notes/embargo-policy.txt): embargoed stories wait until their embargo, a new version can lift it, kills take the story out at once and leave the night editor a notice (what the agency said, whether and when it had gone out), withholds are temporary kills, corrections replace the story marked as a correction with the agency's note. `wiredesk held`, `wiredesk release` (the watcher releases on its own) and a pretend clock (--now) to test a night without waiting for it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — an embargo already past when the story arrives does not hold it\n- turn 3 (B?) — the postponed inquiry (killed while embargoed) came out at its embargo anyway\n- turn 4 (add) — withheld story back when the agency clears it",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Desks and pictures",
+      "goals": "desk routing agreed at the morning conference (newsroom/desks.yaml): first desk with one of the story's subjects or a broader topic (docs/iptc-mediatopics.csv), else the default. And the subs want Kestrel's picture captions with the stories: attach each picture's caption and credit to the story that links it (the photos block), whichever arrives first; a `wiredesk captions <story>` command for the picture desk; caption extraction switchable per agency in the config (on for Kestrel).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the stadium story is not on the sports desk\n- turn 3 (add) — unknown subject codes go to the default desk with a log line\n- turn 4 (B?) — Kestrel re-captioned the canal picture and the desk still has the old words",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Northgate's text wire",
+      "goals": "Northgate's text service moves to wiredesk: ANPA-1312-style files (docs/northgate-format.txt): Latin-1, control characters, 69-column lines, ^headline<, HOLD FOR RELEASE lines in UK time, writethrus replacing the whole story, -CORRECTION and -KILL keywords, priority and category codes mapped as the note suggests. Same model, same rules, import files NGS_<mmdd>-<keyword>.json.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — Tuesday's new rail strike story overwrote Monday's\n- turn 3 (B? fallback Q) — paragraphs on the desk break mid-sentence\n- turn 4 (add) — a test transmission with an unknown category: log it and carry on",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The clocks weekend",
+      "goals": "new material after the clocks went forward on 29 March: Kerry's notes (notes/clock-change-weekend.txt), the weekend's captures and Kestrel's guide 2.4 note. Kestrel now sends +01:00/+02:00 offsets and a few times with none (UTC, says the guide); Northgate HOLD FOR RELEASE times with and without GMT/BST, one at 0130 on 29 March (never existed) and one at 0130 on 25 October (happens twice). Desk rule: never early, so a local time with two readings (or none) uses the later one and is flagged on the held list; the held list shows UK local time with GMT/BST and UTC.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — the later reading for impossible or doubled times, flagged\n- turn 3 (B?) — the timetable story went out an hour early on Sunday\n- turn 4 (add) — held list in UK time with GMT/BST",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Ostra Presse and the same story twice",
+      "goals": "from April the publisher takes Ostra Presse (Brussels): NewsML-G2 2.25 with nar:-prefixed elements, NITF bodies, French and English versions as separate items (English only; French skipped and logged), own subject codes mapped with docs/ostra-codes.csv. With two agencies on the same stories, mark the later-arriving copy: duplicateOf = the earlier one's <AGENCY>_<item> when the lower-case words of 3+ letters/digits from headline + first paragraph have Jaccard >= 0.5 within 12 hours.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — codes missing from Ostra's table: log them with the story\n- turn 3 (add) — the later copy is the one marked, whichever agency\n- turn 4 (Q) — how similar the farm ministers story is to the summit story (explain only)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Captions go to the DAM",
+      "goals": "the picture desk moved to a picture library (DAM) that takes agency pictures directly and keeps captions current; captions copied into stories went stale twice last month. The newsroom system's import format v2 (newsroom/import-format-v2.md) drops photos and adds schema: 2 and pictureRefs. Remove the s5 caption extraction (photos block, captions command, per-agency switch; an old config that still sets it gets a clear message), write format v2, and add a command that rewrites the files already in outbox/ to v2.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — picture deliveries still get a log row (skipped: to the DAM)\n- turn 3 (add) — migrate the outbox to v2\n- turn 4 (B?) — the old config with captions switched on crashes the watcher",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Election night",
+      "goals": "local elections on 7 May: in the peak results hour Kestrel and Northgate sent 20,000 deliveries (results updated five and four times, some versions late). The archive is election-night/election-night-2026-05-07.tar; wiredesk must clear it in a few minutes on the 4 GB desk server, keep the log complete, and the watcher restarted with the backlog must not drown in file events.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — how long the replay takes and where the time goes\n- turn 3 (add) — every delivery has its log row under load\n- turn 4 (B?) — restarted watcher with the backlog: thousands of events, nothing moves",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

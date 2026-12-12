@@ -1,0 +1,66 @@
+# Abstract user actions for wiredesk. Hand-written 2026-12-12 (new50 card #42).
+# Joel's captured agency deliveries are in captures/ next to the project; newsroom/ holds the import format and the
+# desk routing file, docs/ the agency guides and the IPTC Media Topics subset. Every action starts from a FRESH
+# wiredesk state (empty drop folders, outbox, notices, quarantine, history and log) unless it says otherwise.
+#
+# `show` (shared by ingest_folder, timeline and daemon) picks what the action returns:
+#   outbox            names of the files in the newsroom outbox, one per line, sorted
+#   item:<file>       the text of that outbox file (e.g. item:KWS_KW0401.json); empty if the file is not there
+#   log               the wire log as CSV, header time_utc,agency,item,version,action,detail
+#   notices           every file the product wrote for the night editor (kill / withhold / conflict notices):
+#                     a line "== <file name>" followed by the file's text, files sorted by name
+#   quarantine        names of the files in quarantine, one per line, each followed by the product's reason if any
+#   held              the product's own listing of held (embargoed) stories, as printed, at the last clock time
+#   history:<file>    the product's version history for one story, as printed (e.g. history:KWS_KW0521)
+actions:
+  ingest_folder:
+    does: copies every delivered file into the agency's drop folder and runs one ingest pass, with the clock set to
+      `now` if given
+    args:
+      agency: kestrel, northgate or ostra (ignored for a .tar, whose top-level folders name the agencies)
+      drops: absolute path of a folder of delivered files (taken in file-name order) or of a .tar holding
+        kestrel/, northgate/ and ostra/ folders (each taken in file-name order)
+      now: optional clock time, ISO 8601 UTC
+      desks: optional absolute path of the desk routing YAML (newsroom/desks.yaml)
+      topics: optional absolute path of the IPTC Media Topics CSV (docs/iptc-mediatopics.csv)
+      ostra_codes: optional absolute path of Ostra's code mapping CSV (docs/ostra-codes.csv)
+      show: what to return (see above)
+    result: as described under `show`
+  timeline:
+    does: replays a night at the desk from a timeline file, one step per line in order, with the product's clock set
+      to the step's time; `<time> ingest <agency> <path>` copies the files of captures/<path> (a folder, file-name
+      order; a file with the same name replaces the one already in the drop folder) into that agency's drop folder
+      and runs an ingest pass; `<time> release` runs the product's scheduled release pass; lines starting with a hash sign are
+      comments. State carries over between steps (separate process per step, as after a restart)
+    args:
+      captures: absolute path of the captures folder the timeline's paths are relative to
+      timeline: absolute path of the timeline file
+      desks: optional absolute path of the desk routing YAML
+      topics: optional absolute path of the IPTC Media Topics CSV
+      ostra_codes: optional absolute path of Ostra's code mapping CSV
+      show: what to return after the last step (see above)
+    result: as described under `show`
+  captions:
+    does: replays a timeline (as `timeline`), then asks the product for the picture captions and credits attached to
+      one story
+    args:
+      captures: absolute path of the captures folder
+      timeline: absolute path of the timeline file
+      story: the story's outbox file stem, e.g. KWS_KW0701
+    result: the product's caption listing for that story, as printed
+  daemon:
+    does: places the delivered files in the drop folders BEFORE starting the long-running watcher, starts it, presses
+      Ctrl-C after `seconds`, then reads the state
+    args:
+      agency: as for ingest_folder
+      drops: as for ingest_folder
+      seconds: how long the watcher runs before Ctrl-C
+      show: what to return (see above)
+    result: as described under `show`; the exit code is the watcher's
+  migrate_outbox:
+    does: puts a folder of import files written in an older import format into the product's outbox and runs the
+      product's own outbox migration to the import format it currently writes
+    args:
+      old: absolute path of the folder of old import files
+      file: which outbox file to return afterwards, e.g. KWS_KW0701.json
+    result: the text of that outbox file after the migration

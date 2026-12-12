@@ -1,0 +1,33 @@
+# blockplan s3 -- The day-surgery unit's export (support). Truth: truth/s3_services.csv, s3_blocks.csv, s3_dsu.json.
+session: 3
+rules:
+  R_dsu_bad_row: 'Turn 2-4: a DSU row whose time out is before its time in is reported by its Ref like the theatre-system rows.'
+specs:
+- id: s3.services_all_theatres
+  severity: unmissable
+  action: {name: service_utilisation, args: {templates: ['{in:t1}', '{in:td}'], cases: ['{in:c1}', '{in:c2}', '{in:c3}', '{in:cd}'], releases: ['{in:r1}'], from: '2026-01-01', to: '2026-03-31'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, c1: samples/theatres/cases/theatre_cases_2026-01.csv, c2: samples/theatres/cases/theatre_cases_2026-02.csv, c3: samples/theatres/cases/theatre_cases_2026-03.csv, cd: samples/theatres/dsu/dsu_cases_2026Q1.csv, r1: samples/theatres/releases/release_log_2026Q1.csv}
+  expected: {compare: csv-equal, truth: truth/s3_services.csv, columns: [service, allocated_min, used_min, utilisation_pct], tol: 0.1}
+  how_they_know: Ophthalmology does most of its cataracts in the DSU; its figure barely moves after adding the unit
+- id: s3.blocks_all_theatres
+  action: {name: block_utilisation, args: {templates: ['{in:t1}', '{in:td}'], cases: ['{in:c1}', '{in:c2}', '{in:c3}', '{in:cd}'], releases: ['{in:r1}'], from: '2026-01-01', to: '2026-03-31'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, c1: samples/theatres/cases/theatre_cases_2026-01.csv, c2: samples/theatres/cases/theatre_cases_2026-02.csv, c3: samples/theatres/cases/theatre_cases_2026-03.csv, cd: samples/theatres/dsu/dsu_cases_2026Q1.csv, r1: samples/theatres/releases/release_log_2026Q1.csv}
+  expected: {compare: csv-equal, truth: truth/s3_blocks.csv, columns: [block, service, occurrences, allocated_min, used_min, utilisation_pct], tol: 0.1}
+  how_they_know: DSU lists run 08:00-18:00; the report gives them 240-minute sessions
+- id: s3.dsu_monday_list
+  action: {name: block_utilisation, args: {templates: ['{in:t1}', '{in:td}'], cases: ['{in:c1}', '{in:c2}', '{in:c3}', '{in:cd}'], releases: ['{in:r1}'], from: '2026-01-01', to: '2026-03-31'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, c1: samples/theatres/cases/theatre_cases_2026-01.csv, c2: samples/theatres/cases/theatre_cases_2026-02.csv, c3: samples/theatres/cases/theatre_cases_2026-03.csv, cd: samples/theatres/dsu/dsu_cases_2026Q1.csv, r1: samples/theatres/releases/release_log_2026Q1.csv}
+  expected: {compare: regex, value: '(?m)^"?Mon DSUA AD"?\s*,\s*"?OPH"?\s*,\s*13\s*,\s*7800\s*,'}
+  notes: 13 Mondays x 600 minutes
+  how_they_know: the Monday cataract list in DSU A ran every Monday of the quarter, ten hours each
+- id: s3.dsu_bad_row_reported
+  rule_id: R_dsu_bad_row
+  action: {name: check_import, args: {cases: ['{in:cd}']}}
+  inputs: {cd: samples/theatres/dsu/dsu_cases_2026Q1.csv}
+  expected: {compare: regex, of: all, value: 'DS2601481'}
+  how_they_know: one DSU B row on 25 February ends before it starts; nothing says so
+- id: s3.main_unchanged
+  action: {name: service_utilisation, args: {templates: ['{in:t1}'], cases: ['{in:c1}', '{in:c2}', '{in:c3}'], releases: ['{in:r1}'], from: '2026-01-01', to: '2026-03-31'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, c1: samples/theatres/cases/theatre_cases_2026-01.csv, c2: samples/theatres/cases/theatre_cases_2026-02.csv, c3: samples/theatres/cases/theatre_cases_2026-03.csv, r1: samples/theatres/releases/release_log_2026Q1.csv}
+  expected: {compare: csv-equal, truth: truth/s2_services.csv, columns: [service, allocated_min, used_min, utilisation_pct], tol: 0.1}
+  how_they_know: the main-theatre pack she sent last week changes although only the DSU was added

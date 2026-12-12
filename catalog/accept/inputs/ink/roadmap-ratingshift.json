@@ -1,0 +1,65 @@
+{
+  "project": "ratingshift",
+  "about": "I am the hydrographer and records lead at a small water-resources consultancy running 45 stream and ditch gauges under contract; I am replacing our 1998 Fortran records program with a small offline C program that computes discharge from stage with USGS-style ratings, offsets and breakpoints, shifts that hold or prorate in time, rating history, logger corrections and measurements, locks approved periods, exports the state's daily exchange file, keeps an auditable history and recomputes the whole network quickly, checked against real USGS ratings and published flows.",
+  "persona": "Hydrographer and records lead at a nine-person water-resources consultancy in Loveland, Colorado, fluent in C from logger tooling, who runs Campbell loggers and FlowTracker2 measurements and reads the USGS techniques manuals on shifts",
+  "empty": "Empty project folder next to Renata's ratings/, usgs/, shifts/, stations/, review/ and exchange/ folders (network/ arrives in s9). libc + libm only at first; the tester places cJSON 1.7.18 (cJSON.c/cJSON.h) in third_party/cJSON/ before s3 and installs libncurses-dev before s10. The model writes CMakeLists.txt with CTest. No servers, no browser.",
+  "marker": "CMakeLists.txt",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Ratings in",
+      "goals": "wants a C11 program `ratingshift` (CMake + CTest, libm only, no third-party code) to replace the rating part of the firm's 1998 Fortran records program. First: read a base rating in the USGS RDB layout (header comments with offsets, breakpoints and begin time; INDEP/DEP table) and give the discharge for stages she types using the logarithmic expansion with the segment's offset, and print the rating expanded at 0.01 ft as CSV like the USGS expanded tables. Ratings are in `ratings/` and `stations/CG-07/ratings/` next to the project; no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? fallback Q) — Patapsco just above 4.8 ft comes out wrong; the file has two offsets\n- turn 3 (add) — 1.99 ft at Terre Haute should say below the rating, not give a number\n- turn 5 (add) — refuse a rating whose discharge goes down somewhere, with the line",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Flow from stage",
+      "goals": "compute the 15-minute discharge series from the USGS gage-height downloads in `usgs/` (OGC API CSV, UTC) with each site's base rating, write it as CSV (time, stage, discharge, flag), and compare it with the published discharge in the matching 00060 file: values compared, within 0.5 %, the largest difference and when.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (Q) — why Patapsco is 30-130 % high when Wabash agrees (explain only)\n- turn 3 (B?) — Patapsco's comparison counts two zero flows on 27 Oct",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Measurements and shifts",
+      "goals": "read the USGS field-measurement downloads (GeoJSON; pair each Discharge with the MeanGageHeight of the same visit and time) and list every measurement with rated discharge, % difference, measured shift and whether it lies outside its band (Excellent 2, Good 5, Fair/Poor/unrated 8 %); apply her shift file (`shifts/reference_shifts.txt`: station, rating, effective time, hold|prorate, 1-3 stage:shift points) to the series; and add `--auto-shift`, which creates a shift from every 2026 measurement outside its band where she has no shift within an hour and writes it into her shift file marked `auto`. cJSON 1.7.18 is now vendored in `third_party/cJSON/`.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 2023-02-01 at Terre Haute had two discharges in one visit; only one shows\n- turn 3 (add) — hold vs prorate in the shift file\n- turn 5 (add) — --auto-shift into her file, marked auto",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The reviewer's note",
+      "goals": "the State Engineer's Office reviewer read her comparison (`review/seo_note_2026-12-01.txt`): flows must be published with three significant figures and never more than two decimals (stage two decimals), full precision inside; and her new two-weekly download overlaps the last one by five days, which must never give two values for one time (the newer download wins). Reviewer's test: Wabash identical to the USGS published values from 6 October on. New data and an outside finding, not a presumed bug: s2 had one file per site and no rounding rule.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (T) — tests for the rounding rule at the edges (999.5, 0.005)\n- turn 3 (B?) — 20 Nov 00:00 appears twice in the CSV\n- turn 4 (Q) — why round only at output (explain only)",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Rating 4 and approvals",
+      "goals": "her own gauge CG-07 got rating 4 after the 12-13 June flood scoured the sill (BEGIN 2026-06-14 09:00 MST in the file). Keep a station folder (`stations/CG-07/`: ratings/, shifts.txt, processed 15-min stage in MST, the FlowTracker2/M9 measurement log) and compute with the rating in effect at each time; shifts belong to a rating and never prorate across a rating change; measurements compared against the rating in effect. Then approvals: approve a period (from, to, by whom) so nothing that would change it can be saved until she reopens it with a reason.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — June 14-19 flows ramp as if the old shift still applied\n- turn 3 (add) — approve and lock a period; reopen with a reason\n- turn 4 (T) — tests: edit inside vs outside an approved period",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Logger files and the state exchange",
+      "goals": "stop going through the awk step: read the Campbell CR1000X TOA5 downloads directly (`stations/CG-07/logger/`, MST, Depth_ft + the sensor offset in station.ini, \"NAN\" = missing, the battery-swap gap on 28 Oct), apply gage-height corrections from the staff-gage vs logger readings in `visits.csv` (prorated between visits, held after the last), and export daily means for 1 Oct-30 Nov in the State Engineer's exchange format (`exchange/SEO_exchange_format_rev2025-03.txt`), with October approved first. Fall shifts and measurements are in `shifts_fall.txt` and `measurements_2026-fall.csv`.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 28 Oct shows a dip to zero flow at 10:30\n- turn 3 (add) — exchange export with October approved\n- turn 5 (B?) — daily means are shifted by seven hours",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "One workspace for 45 stations",
+      "goals": "the town's utility contract moves all 45 stations to ratingshift from January, and the decree's records procedure wants every change reconstructible. Replace reading every input file on each run with a workspace: per station an append-only journal of ratings, shifts, corrections, approvals and their revisions, plus the stage series; an import that migrates the station folders; a history command. Every output so far must stay identical. Her note `shift_revision_2026-11-18.txt` is the first real edit. Growth and audit, not a repair.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (T) — rerun every earlier output against the workspace\n- turn 3 (add) — apply the revision note; history shows old and new\n- turn 4 (Q) — how a damaged journal tail is detected (explain only)",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Shifts are signed",
+      "goals": "the water commissioner's review (`review/commissioner_review_2026-11-30.txt`) found shifts the program made by itself with s3's `--auto-shift`, one of them +0.53 ft at Terre Haute from a single high-water measurement. Remove the automatic shift option; shifts marked `auto` in old files and in the workspace become drafts that do not count until a hydrographer signs them with initials and a reason; keep showing the shift each measurement suggests.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — Terre Haute in October is still 10 % high\n- turn 3 (add) — sign a draft with initials and a reason\n- turn 4 (Q) — what a draft is for (explain only)",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The whole network",
+      "goals": "import all 45 stations (`network/N-01 … N-45`: rating, shifts, 2020-2025 15-min stage, 9.5 M values) and print the network summary (values computed and mean discharge per station) fast; then a shift edit at one station (`network_edit/N-17_shift_2025-08-14.txt`) must recompute only what it can change, and say which station and from when.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — timing of import vs compute\n- turn 3 (add) — the edit recomputes only the window it changes, and says so\n- turn 4 (T) — incremental equals full recompute",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Shift review screen",
+      "goals": "for the monthly shift meeting: an ncurses screen per station with the measurements (date, GH, Q, % difference, suggested shift, rated), the shift timeline under each rating (hold/prorate, signed or draft), the approved-through date and a small hydrograph line; keys to add a draft shift from a measurement and to sign it; and `--snapshot` that prints the screen as text (100x30) so she can paste it into the station analysis. ncurses is installed now.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the snapshot needs a terminal and fails in a script\n- turn 3 (add) — add a draft shift from a measurement with keys",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

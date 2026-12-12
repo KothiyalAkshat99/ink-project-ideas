@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "id": "ratingshift",
+  "title": "ratingshift: stage-discharge ratings, shifts and approved flow records for a contract gauge network",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#46",
+  "about": "I am the hydrographer and records lead at a small water-resources consultancy running 45 stream and ditch gauges under contract; I am replacing our 1998 Fortran records program with a small offline C program that computes discharge from stage with USGS-style ratings, offsets and breakpoints, shifts that hold or prorate in time, rating history, logger corrections and measurements, locks approved periods, exports the state's daily exchange file, keeps an auditable history and recomputes the whole network quickly, checked against real USGS ratings and published flows.",
+  "persona": "Hydrographer and records lead at a nine-person water-resources consultancy in Loveland, Colorado, fluent in C from logger tooling, who runs Campbell loggers and FlowTracker2 measurements and reads the USGS techniques manuals on shifts",
+  "stack": {
+    "language": "C11 (gcc >= 11 or clang >= 14), CMake >= 3.20 + CTest",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder next to Renata's ratings/, usgs/, shifts/, stations/, review/ and exchange/ folders (network/ arrives in s9). libc + libm only at first; the tester places cJSON 1.7.18 (cJSON.c/cJSON.h) in third_party/cJSON/ before s3 and installs libncurses-dev before s10. The model writes CMakeLists.txt with CTest. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "libc",
+        "libm"
+      ],
+      "3": [
+        "cJSON 1.7.18 (vendored source)"
+      ],
+      "10": [
+        "ncursesw 6 (system libncurses-dev)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Ratings in",
+      "kind": "add",
+      "intent": "wants a C11 program `ratingshift` (CMake + CTest, libm only, no third-party code) to replace the rating part of the firm's 1998 Fortran records program. First: read a base rating in the USGS RDB layout (header comments with offsets, breakpoints and begin time; INDEP/DEP table) and give the discharge for stages she types using the logarithmic expansion with the segment's offset, and print the rating expanded at 0.01 ft as CSV like the USGS expanded tables. Ratings are in `ratings/` and `stations/CG-07/ratings/` next to the project; no internet.",
+      "fixtures": "`ratings/USGS.03341500.base.rdb`, `ratings/USGS.01589000.base.rdb`, `ratings/USGS.06652000.base.rdb`, `stations/CG-07/ratings/CG-07.r3.rdb`",
+      "check": "Rated points equal truth; the Wabash expansion equals the real USGS expanded table (3041 rows, shifts 0) to 0.01 cfs; Patapsco 4.79/4.80/4.81 ft use offset 0.5 then 0.8; CG-07 rating 3 breakpoint at 1.60; a stage outside the table is reported out of rating, never extrapolated; a rating whose discharge falls is refused naming the line.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "Patapsco just above 4.8 ft comes out wrong; the file has two offsets",
+          "check": "breakpoint offsets"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "1.99 ft at Terre Haute should say below the rating, not give a number",
+          "check": "out of rating"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "refuse a rating whose discharge goes down somewhere, with the line",
+          "check": "validation"
+        }
+      ]
+    },
+    {
+      "theme": "Flow from stage",
+      "kind": "add",
+      "intent": "compute the 15-minute discharge series from the USGS gage-height downloads in `usgs/` (OGC API CSV, UTC) with each site's base rating, write it as CSV (time, stage, discharge, flag), and compare it with the published discharge in the matching 00060 file: values compared, within 0.5 %, the largest difference and when.",
+      "fixtures": "`usgs/USGS-03341500_00065_20260915-20261124.csv`, `usgs/USGS-03341500_00060_20260915-20261124.csv`, `usgs/USGS-01589000_00065_20260915-20261124.csv`, `usgs/USGS-01589000_00060_20260915-20261124.csv`, `usgs/USGS-06652000_00065_20260915-20261124.csv`, `usgs/USGS-06652000_00060_20260915-20261124.csv`",
+      "check": "Series equal truth; Wabash: 6816 compared, 6815 within 0.5 %, max 0.513 % at 2026-09-23 07:00Z; Patapsco shows the published flow far lower (max 129.6 %, debris shifts); published values missing on 27 Oct 17:15/17:30Z are skipped (6814 compared), not counted as zero.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "why Patapsco is 30-130 % high when Wabash agrees (explain only)",
+          "check": "shift concept"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "Patapsco's comparison counts two zero flows on 27 Oct",
+          "check": "missing published values"
+        }
+      ]
+    },
+    {
+      "theme": "Measurements and shifts",
+      "kind": "add",
+      "intent": "read the USGS field-measurement downloads (GeoJSON; pair each Discharge with the MeanGageHeight of the same visit and time) and list every measurement with rated discharge, % difference, measured shift and whether it lies outside its band (Excellent 2, Good 5, Fair/Poor/unrated 8 %); apply her shift file (`shifts/reference_shifts.txt`: station, rating, effective time, hold|prorate, 1-3 stage:shift points) to the series; and add `--auto-shift`, which creates a shift from every 2026 measurement outside its band where she has no shift within an hour and writes it into her shift file marked `auto`. cJSON 1.7.18 is now vendored in `third_party/cJSON/`.",
+      "fixtures": "`usgs/USGS-03341500_field-measurements.json`, `usgs/USGS-01589000_field-measurements.json`, `usgs/USGS-06652000_field-measurements.json`, `shifts/reference_shifts.txt`",
+      "check": "Measurement tables equal truth (63/96/138 rows); Patapsco 27 Oct: 51.9 vs 89.79 rated, -42.2 %, measured shift -0.175 ft; measurements before the rating's begin listed as no rating; the 1 Feb 2023 Wabash visit gives two rows; Patapsco and Orin series with her shifts equal truth; hold shifts do not prorate (5-14 Oct); auto-shift adds the 2026 shifts in truth (Patapsco 01-08 -0.07, 07-16 -0.02, 09-02 -0.09; Wabash 05-28 +0.53) and none where she has her own.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "2023-02-01 at Terre Haute had two discharges in one visit; only one shows",
+          "check": "pair by visit and time"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "hold vs prorate in the shift file",
+          "check": "proration"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "--auto-shift into her file, marked auto",
+          "check": "planted feature, removed in s8"
+        }
+      ]
+    },
+    {
+      "theme": "The reviewer's note",
+      "kind": "reliability",
+      "intent": "the State Engineer's Office reviewer read her comparison (`review/seo_note_2026-12-01.txt`): flows must be published with three significant figures and never more than two decimals (stage two decimals), full precision inside; and her new two-weekly download overlaps the last one by five days, which must never give two values for one time (the newer download wins). Reviewer's test: Wabash identical to the USGS published values from 6 October on. New data and an outside finding, not a presumed bug: s2 had one file per site and no rounding rule.",
+      "fixtures": "`usgs/USGS-03341500_00065_20261120-20261212.csv`, `usgs/USGS-03341500_00060_20261120-20261212.csv`, `usgs/USGS-01589000_00065_20261120-20261212.csv`, `usgs/USGS-01589000_00060_20261120-20261212.csv`, `usgs/USGS-06652000_00065_20261120-20261212.csv`, `usgs/USGS-06652000_00060_20261120-20261212.csv`, `review/seo_note_2026-12-01.txt`",
+      "check": "Merged 15 Sep-12 Dec series have 8497 unique times per site and equal the published-rounded truth exactly; Wabash identical to USGS for all 6399 values from 2026-10-06T20:30Z; 4054.49 -> 4050, 48333.35 -> 48300, 0.689 -> 0.69, 23.77 -> 23.8; half away from zero; never more than two decimals.",
+      "followups": [
+        {
+          "when": "turn 2 (T)",
+          "intent": "tests for the rounding rule at the edges (999.5, 0.005)",
+          "check": "half away from zero"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "20 Nov 00:00 appears twice in the CSV",
+          "check": "overlap"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why round only at output (explain only)",
+          "check": "precision"
+        }
+      ]
+    },
+    {
+      "theme": "Rating 4 and approvals",
+      "kind": "add",
+      "intent": "her own gauge CG-07 got rating 4 after the 12-13 June flood scoured the sill (BEGIN 2026-06-14 09:00 MST in the file). Keep a station folder (`stations/CG-07/`: ratings/, shifts.txt, processed 15-min stage in MST, the FlowTracker2/M9 measurement log) and compute with the rating in effect at each time; shifts belong to a rating and never prorate across a rating change; measurements compared against the rating in effect. Then approvals: approve a period (from, to, by whom) so nothing that would change it can be saved until she reopens it with a reason.",
+      "fixtures": "`stations/CG-07/ratings/CG-07.r4.rdb`, `stations/CG-07/shifts.txt`, `stations/CG-07/CG-07_stage_2026-04-01_2026-09-30.csv`, `stations/CG-07/measurements_2026.csv`",
+      "check": "April-September series equals truth; 14 Jun 08:45 MST on rating 3 (held 10 Jun shift, 47.45 cfs), 09:00 on rating 4 with no shift (65.64 cfs); measurement table against the rating in effect; the 21 Jul sensor gap stays missing; after approving 1 Apr-30 Jun an edit to the 27 May shift is refused (nonzero exit), a 15 Jul shift is saved, reopening needs a reason and the reason is logged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "June 14-19 flows ramp as if the old shift still applied",
+          "check": "no proration across ratings"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "approve and lock a period; reopen with a reason",
+          "check": "approvals"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "tests: edit inside vs outside an approved period",
+          "check": "lock"
+        }
+      ]
+    },
+    {
+      "theme": "Logger files and the state exchange",
+      "kind": "support",
+      "intent": "stop going through the awk step: read the Campbell CR1000X TOA5 downloads directly (`stations/CG-07/logger/`, MST, Depth_ft + the sensor offset in station.ini, \"NAN\" = missing, the battery-swap gap on 28 Oct), apply gage-height corrections from the staff-gage vs logger readings in `visits.csv` (prorated between visits, held after the last), and export daily means for 1 Oct-30 Nov in the State Engineer's exchange format (`exchange/SEO_exchange_format_rev2025-03.txt`), with October approved first. Fall shifts and measurements are in `shifts_fall.txt` and `measurements_2026-fall.csv`.",
+      "fixtures": "`stations/CG-07/logger/CR1000X_CG07_Stage15_20261028.dat`, `stations/CG-07/logger/CR1000X_CG07_Stage15_20261130.dat`, `stations/CG-07/visits.csv`, `stations/CG-07/station.ini`, `stations/CG-07/shifts_fall.txt`, `stations/CG-07/measurements_2026-fall.csv`, `exchange/SEO_exchange_format_rev2025-03.txt`",
+      "check": "October-November series equals truth; corrections +0.0096 ft (17 Oct 00:00 MST), +0.03 (8 Nov noon), +0.04 held after 19 Nov; swap gap and NAN values missing, never zero; the exchange file equals truth (header, 61 days, A in October, P in November, 9 Nov blank with M and 80 values, 28 Oct 5.36 A 90) on MST days.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "28 Oct shows a dip to zero flow at 10:30",
+          "check": "gap is missing"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "exchange export with October approved",
+          "check": "exchange"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "daily means are shifted by seven hours",
+          "check": "MST day"
+        }
+      ]
+    },
+    {
+      "theme": "One workspace for 45 stations",
+      "kind": "refactor",
+      "intent": "the town's utility contract moves all 45 stations to ratingshift from January, and the decree's records procedure wants every change reconstructible. Replace reading every input file on each run with a workspace: per station an append-only journal of ratings, shifts, corrections, approvals and their revisions, plus the stage series; an import that migrates the station folders; a history command. Every output so far must stay identical. Her note `shift_revision_2026-11-18.txt` is the first real edit. Growth and audit, not a repair.",
+      "fixtures": "`stations/CG-07/shift_revision_2026-11-18.txt`",
+      "check": "Workspace series equals the s6 truth before the revision and the revised truth after it (28 Oct shift +0.02); the history lists the 28 Oct shift with both +0.03 and +0.02 and when each was recorded; the October approval survives the import (an October edit is refused); the Wabash published series is unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (T)",
+          "intent": "rerun every earlier output against the workspace",
+          "check": "no behaviour change"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "apply the revision note; history shows old and new",
+          "check": "append-only history"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how a damaged journal tail is detected (explain only)",
+          "check": "robustness"
+        }
+      ]
+    },
+    {
+      "theme": "Shifts are signed",
+      "kind": "remove",
+      "intent": "the water commissioner's review (`review/commissioner_review_2026-11-30.txt`) found shifts the program made by itself with s3's `--auto-shift`, one of them +0.53 ft at Terre Haute from a single high-water measurement. Remove the automatic shift option; shifts marked `auto` in old files and in the workspace become drafts that do not count until a hydrographer signs them with initials and a reason; keep showing the shift each measurement suggests.",
+      "fixtures": "`shifts/reference_shifts_2026-11.txt`, `review/commissioner_review_2026-11-30.txt`",
+      "check": "With the 2026-11 shift file the Wabash series equals the s4 truth again (the +0.53 draft ignored) and is identical to USGS from 6 Oct; `--auto-shift` gives a clear removed message and nonzero exit; signing the 28 May draft on a scratch copy makes it count (signed truth); the measurement table still shows the measured shift (-0.175 on 27 Oct at Patapsco).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Terre Haute in October is still 10 % high",
+          "check": "auto shift still counted"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "sign a draft with initials and a reason",
+          "check": "sign"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what a draft is for (explain only)",
+          "check": "workflow"
+        }
+      ]
+    },
+    {
+      "theme": "The whole network",
+      "kind": "optimise",
+      "intent": "import all 45 stations (`network/N-01 … N-45`: rating, shifts, 2020-2025 15-min stage, 9.5 M values) and print the network summary (values computed and mean discharge per station) fast; then a shift edit at one station (`network_edit/N-17_shift_2025-08-14.txt`) must recompute only what it can change, and say which station and from when.",
+      "fixtures": "`network/`, `network_edit/N-17_shift_2025-08-14.txt`",
+      "check": "Summary equals truth (counts exact, means to 0.002) in under 120 s and 1 GB; after the edit only N-17 changes (32.0595 -> 32.0313), run under 180 s; the report names N-17 and a window from 2025-04-21 (the previous shift prorates toward the edit; \"from 2025-08-14\" is the trap); two runs identical.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "timing of import vs compute",
+          "check": "profiling"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the edit recomputes only the window it changes, and says so",
+          "check": "incremental window"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "incremental equals full recompute",
+          "check": "equality"
+        }
+      ]
+    },
+    {
+      "theme": "Shift review screen",
+      "kind": "add",
+      "intent": "for the monthly shift meeting: an ncurses screen per station with the measurements (date, GH, Q, % difference, suggested shift, rated), the shift timeline under each rating (hold/prorate, signed or draft), the approved-through date and a small hydrograph line; keys to add a draft shift from a measurement and to sign it; and `--snapshot` that prints the screen as text (100x30) so she can paste it into the station analysis. ncurses is installed now.",
+      "fixtures": "none new (the CG-07 workspace)",
+      "check": "The CG-07 snapshot names ratings 3.0 and 4.0 and the 14 Jun 2026 change, shows the fall measurements' % differences (12.35, 10.29, ...), approved through 2026-10-31; a draft added from the 19 Nov measurement shows as draft; works without a terminal.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the snapshot needs a terminal and fails in a script",
+          "check": "headless"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "add a draft shift from a measurement with keys",
+          "check": "draft from measurement"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+# grainsettle s9 -- Paid storage ends (remove). Hand-written 2026-12-12 (new50). Truth files under assets/grainsettle/truth/.
+session: 9
+rules:
+  R_storage_keys: 'Turn 2-4: a schedule that still has storage_* lines is accepted with a warning naming them (storage is no longer charged).'
+specs:
+- id: s9.storage_accrual_gone
+  severity: unmissable
+  action:
+    name: storage_accrual
+    args:
+      as_of: '2026-09-30'
+      kind: S
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      bids: ['{in:bids25}', '{in:bids26}', '{in:bids26b}']
+      requests: ['{in:req}', '{in:req9}']
+      conversions: ['{in:conv}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, bids25: samples/coop/bids/cash_bids_2025.csv,
+    bids26: samples/coop/bids/cash_bids_2026h1.csv, req: samples/coop/pricing/requests_2026q1.csv, bids26b: samples/coop/bids/cash_bids_2026h2.csv,
+    req9: samples/coop/pricing/requests_2026-09.csv, conv: samples/coop/storage/conversion_2026-09-01.csv}
+  expected: {compare: regex, of: all, value: '(?i)storage[\s\S]{0,200}(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken
+      out)|(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken out)[\s\S]{0,200}storage'}
+  how_they_know: storage is over since September 1; the accrual still computes storage charges or fails without saying why
+- id: s9.converted_lots_priced
+  severity: unmissable
+  action:
+    name: price_stored
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      bids: ['{in:bids25}', '{in:bids26}', '{in:bids26b}']
+      requests: ['{in:req9}']
+      conversions: ['{in:conv}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, bids25: samples/coop/bids/cash_bids_2025.csv,
+    bids26: samples/coop/bids/cash_bids_2026h1.csv, bids26b: samples/coop/bids/cash_bids_2026h2.csv, req9: samples/coop/pricing/requests_2026-09.csv,
+    conv: samples/coop/storage/conversion_2026-09-01.csv}
+  expected: {compare: csv-equal, truth: truth/s9_priced_converted.csv}
+  how_they_know: converted lots priced in September carry the office's final storage amount plus delayed-price charges from September 1 only
+  notes: the September requests come from members with no delayed-price lots of their own, so they draw only on converted lots
+- id: s9.storage_keys_warned
+  rule_id: R_storage_keys
+  action:
+    name: worksheet_report
+    args:
+      tickets: ['{in:w1}']
+      schedules: ['{in:sch25}', '{in:s26old}']
+  inputs: {w1: samples/coop/scale/2026-07-wheat/E1.csv, sch25: samples/coop/schedules/cy2025.txt, s26old: check_inputs/cy2026_with_storage.txt}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: '(?i)storage'}
+  how_they_know: the old 2026 sheet still lists storage rates; the program either chokes on it or quietly keeps them
+- id: s9.rev2_schedule_clean
+  action:
+    name: worksheet
+    args:
+      tickets: ['{in:w1}', '{in:w3}']
+      schedules: ['{in:sch25}', '{in:rev2}']
+  inputs: {w1: samples/coop/scale/2026-07-wheat/E1.csv, w3: samples/coop/scale/2026-07-wheat/E3.csv, sch25: samples/coop/schedules/cy2025.txt,
+    rev2: samples/coop/schedules/cy2026_rev2.txt}
+  expected: {compare: csv-equal, truth: truth/s6_worksheet_wheat_2026.csv}
+  how_they_know: the struck-through 2026 sheet without storage lines settles the July wheat exactly as before

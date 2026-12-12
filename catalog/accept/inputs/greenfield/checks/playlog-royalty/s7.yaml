@@ -1,0 +1,52 @@
+# playlog s7 -- Kestrel and Lowdale (support). Truth: truth/s7_*.
+session: 7
+rules:
+  R_broadcast_day: 'Turn 1-3: Kestrel files run 06:00-05:59; plays after midnight belong to the next calendar date (1 August 00:00-05:59 is in BD20260731.LOG).'
+  R_cart_only: 'Turn 2-4: Lowdale plays take title, artist and category from the Lowdale library.'
+  R_exceptions: 'Turn 3-5: a cart with no title anywhere (not in the library, cart-only log) goes to an exceptions list, never into a return.'
+specs:
+- id: s7.kst_days
+  severity: unmissable
+  action: {name: day_summary, args: {royalty: '{in:royalty}', station: KST, from: '2026-08-01', to: '2026-08-07'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: csv-equal, truth: truth/s7_days_KST_aug.csv}
+  how_they_know: Kestrel's first week shows days of 18 and 30 hours
+- id: s7.lwd_days
+  action: {name: day_summary, args: {royalty: '{in:royalty}', station: LWD, from: '2026-08-01', to: '2026-08-07'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: csv-equal, truth: truth/s7_days_LWD_aug.csv}
+  notes: music vs not decided by the Lowdale library's category
+  how_they_know: Lowdale's adverts are counted as music because the log has no category
+- id: s7.kst_table
+  action: {name: list_plays, args: {royalty: '{in:royalty}', station: KST, from: '2026-08-05', to: '2026-08-05'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: csv-equal, truth: truth/s7_plays_KST_2026-08-05.csv, ordered: true}
+  how_they_know: Kestrel's 5 August plays do not match the printed as-run sheet
+- id: s7.kst_after_midnight
+  rule_id: R_broadcast_day
+  action: {name: list_plays, args: {royalty: '{in:royalty}', station: KST, from: '2026-08-01', to: '2026-08-01'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: regex, value: '(?m)^KST,2026-08-01T00:00:13\+01:00,238,M0090,REMEMBER THE RAIN,OTTILIE PELLOW,MUS\s*$'}
+  notes: literal from samples/royalty/logs/KST/BD20260731.LOG line 468 (000013 M0090 ... 0238 MUS)
+  how_they_know: the first six hours of 1 August are missing (they sit in the 31 July file)
+- id: s7.lwd_titles_from_library
+  rule_id: R_cart_only
+  action: {name: list_plays, args: {royalty: '{in:royalty}', station: LWD, from: '2026-08-01', to: '2026-08-01'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: regex, value: '(?m)^LWD,2026-08-01T00:00:10\+01:00,305,D0439,RUNNING FROM THE MORNING,RAISTRICK & THE HEARTS,MUSIC\s*$'}
+  notes: lwd_2026-08-01.csv row 3 joined to LWD_library.csv cart D0439
+  how_they_know: Lowdale's plays have no titles in the table
+- id: s7.lwd_exception
+  rule_id: R_exceptions
+  action: {name: unknown_carts, args: {royalty: '{in:royalty}', station: LWD, from: '2026-08-01', to: '2026-09-30'}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: regex, value: '(?m)^D0999,72\b'}
+  notes: truth/s2_unknown_carts.json LWD:D0999
+  how_they_know: a cart played 72 times at Lowdale is in no library and nobody is told
+- id: s7.four_station_sample_return
+  severity: unmissable
+  action: {name: society_return, args: {royalty: '{in:royalty}', society: recording-rights, version: 1, quarter: 2026Q3}}
+  inputs: {royalty: samples/royalty}
+  expected: {compare: csv-equal, truth: truth/s7_recording_rights_2026Q3.csv}
+  notes: Kestrel and Lowdale count from 00:00 on 1 August, so only in the August sample week; D0999 is not a line
+  how_they_know: the Q3 return either misses the new stations or includes their July plays from before the takeover

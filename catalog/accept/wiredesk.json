@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "id": "wiredesk",
+  "title": "wiredesk: news-wire ingest daemon for a newsroom (NewsML-G2 + legacy text wire, versions, embargoes, kills)",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#42",
+  "about": "I write the newsroom integrations for a small publisher (a daily and two weeklies); our newsroom system's wire-ingest module loses vendor support in June, so I am building an offline TypeScript daemon that watches three agencies' drop folders (NewsML-G2, an old ANPA-style text wire, a Brussels agency on an older NewsML-G2), keeps every version, holds embargoes to the minute across clock changes, turns kills and withholds into notices for the night editor, routes stories to desks, flags the same story from two agencies, and writes the newsroom system's import files.",
+  "persona": "Former sub-editor turned systems developer in a small publisher's two-person editorial systems team, writing the newsroom's wire ingest in TypeScript on Node 22 with the agencies' delivery guides on his desk",
+  "stack": {
+    "language": "TypeScript 5.6 / Node 22",
+    "marker": "package.json",
+    "build": "npm ci --offline --cache vendor/npm-cache && npx tsc -p .",
+    "test": "npm test (node --test on the compiled dist/)",
+    "starter": "Empty project folder next to Joel's captures/, docs/, newsroom/ and notes/ folders (election-night/ added before s10); vendor/npm-cache/ holds typescript 5.6.3, @types/node 22.10.2, commander 12.1.0, fast-xml-parser 4.5.1 and yaml 2.6.1. The model creates package.json, package-lock.json, tsconfig.json and the wiredesk CLI. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "typescript 5.6.3",
+        "@types/node 22.10.2",
+        "commander 12.1.0",
+        "fast-xml-parser 4.5.1",
+        "yaml 2.6.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Kestrel into the outbox",
+      "kind": "add",
+      "intent": "wants a TypeScript daemon + CLI `wiredesk` to replace the newsroom system's wire-ingest module (its vendor ends support in June). First agency: Kestrel, NewsML-G2, one item per file in a drop folder. For each text story write one JSON file into outbox/ exactly as newsroom/import-format.md says (KWS_<item>.json; guid, version, headline, slugline, byline, dateline, urgency, Media Topic subjects, body as plain paragraphs; desk news for now). Invalid XML goes to quarantine/ with the reason; pictures and other non-text items are skipped. `wiredesk ingest` for a one-off pass, `wiredesk run` as the watcher. Monday's capture is in captures/kestrel/2026-03-02/. commander, fast-xml-parser, yaml, typescript and @types/node are vendored; node:test for tests; nothing else, no internet.",
+      "fixtures": "`captures/kestrel/2026-03-02/` (17 files: 14 stories, 2 pictures, broken KW0415), `docs/kestrel-feed-guide.md`, `docs/iptc-mediatopics.csv`, `newsroom/import-format.md`",
+      "check": "Outbox = the 14 text stories; KW0401 fields and four paragraphs exact; A&E decoded; curly quotes intact; KW0415 quarantined; pictures not in the outbox; £86 / £1,632 from the ISO-8859-1 item; the flash goes out with an empty body; h2 is its own paragraph, <b> plain; wire log CSV time_utc,agency,item,version,action,detail; the watcher takes the backlog at start and stops cleanly on Ctrl-C.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "the energy-bill story shows ?86",
+          "check": "ISO-8859-1"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a wire log CSV, one row per delivered file, with the action and why",
+          "check": "log rows"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the 07:05 flash never reached the desk",
+          "check": "headline-only item"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "after a reboot the watcher picks up what arrived while it was down; Ctrl-C stops it cleanly",
+          "check": "watcher"
+        }
+      ]
+    },
+    {
+      "theme": "Story versions",
+      "kind": "add",
+      "intent": "Kestrel sends updates as new versions of the same guid: keep only the newest in the outbox, keep every version received in a history store, and add `wiredesk history <story>` listing each version with its time and headline. Versions can arrive out of order: a version older than the live one must never overwrite it. Tuesday's capture: captures/kestrel/2026-03-03/.",
+      "fixtures": "`captures/kestrel/2026-03-03/` (11 deliveries, 5 stories; KW0521 v2 after v3; KW0533 starts at v2)",
+      "check": "Outbox = 5 stories; KW0521 live at v4; the late v2 headline never in the file; KW0533 published at v2; KW0530's new slugline replaces; KW0536 urgency 3 at v3; log says updated / older-ignored; history shows all versions, the live one and the ignored late one.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "log words: updated for a newer version, older-ignored for a late one",
+          "check": "log"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the bus story went back to an older headline at 07:42",
+          "check": "out of order"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "history marks the live version and the ignored late one",
+          "check": "history"
+        }
+      ]
+    },
+    {
+      "theme": "The outage night",
+      "kind": "reliability",
+      "intent": "field report: Kerry's note (notes/night-desk-2026-03-05.txt) and the captures of the night Kestrel went down for 80 minutes and re-sent all of Wednesday. Repeats must not reach the desk again even when re-serialised; the same version with a different headline is a conflict (keep the first, log it, leave the night editor a notice). Half-written files: wait up to 10 minutes for a file with no closing </newsItem> yet before quarantining it; a complete broken file still goes to quarantine at once. After a restart nothing may come through twice.",
+      "fixtures": "`captures/kestrel/2026-03-04/`, `captures/kestrel/2026-03-05-resend/`, `captures/kestrel/2026-03-05-partial/snap-*`, `notes/night-desk-2026-03-05.txt`",
+      "check": "After Wednesday then the resend (separate runs) the outbox has 8 stories; resend rows duplicate (incl. a v1 repeat after v2), new ones published; KW0613 stays v2; KW0612 keeps its first headline and gets a conflict notice; re-serialised repeats are duplicates; nothing quarantined at the first snapshot; KW0790 published once at 03:12:41; KW0791 quarantined at 03:23.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the schools story came through twice although Kestrel only reformatted it",
+          "check": "content identity"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a notice for the night editor when a story changes without a new version",
+          "check": "conflict notice"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "wait for half-written files, up to 10 minutes",
+          "check": "partial files"
+        }
+      ]
+    },
+    {
+      "theme": "Embargoes and kills",
+      "kind": "add",
+      "intent": "the night desk procedure (notes/embargo-policy.txt): embargoed stories wait until their embargo, a new version can lift it, kills take the story out at once and leave the night editor a notice (what the agency said, whether and when it had gone out), withholds are temporary kills, corrections replace the story marked as a correction with the agency's note. `wiredesk held`, `wiredesk release` (the watcher releases on its own) and a pretend clock (--now) to test a night without waiting for it.",
+      "fixtures": "`captures/kestrel/2026-03-09/a`, `captures/kestrel/2026-03-09/b`, `captures/kestrel/2026-03-10/`, `notes/embargo-policy.txt`",
+      "check": "Nothing embargoed in the outbox at 23:59; KW0602 out at 00:01:30, KW0603 (07:00) not; held list right; KW0603 released as v2; lifted KW0604 out; KW0640 removed with a notice quoting the legal advice; correction marked with the edNote; withheld KW0650 out, back at v3; an already-passed embargo goes at once; a kill while held never goes out and its notice says so; embargo and edNote in the import file.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "an embargo already past when the story arrives does not hold it",
+          "check": "policy point 3"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the postponed inquiry (killed while embargoed) came out at its embargo anyway",
+          "check": "kill while held"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "withheld story back when the agency clears it",
+          "check": "withhold"
+        }
+      ]
+    },
+    {
+      "theme": "Desks and pictures",
+      "kind": "add",
+      "intent": "desk routing agreed at the morning conference (newsroom/desks.yaml): first desk with one of the story's subjects or a broader topic (docs/iptc-mediatopics.csv), else the default. And the subs want Kestrel's picture captions with the stories: attach each picture's caption and credit to the story that links it (the photos block), whichever arrives first; a `wiredesk captions <story>` command for the picture desk; caption extraction switchable per agency in the config (on for Kestrel).",
+      "fixtures": "`captures/kestrel/2026-03-12/a`, `captures/kestrel/2026-03-12/b`, `newsroom/desks.yaml`",
+      "check": "Stadium story (soccer + business) to sport via broader; junior doctors to health; factory orders to business; canal to news; unknown code 20001234 to news and named in the log; both stadium captions although one picture came 20 minutes after the text; a re-captioned picture replaces its caption.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the stadium story is not on the sports desk",
+          "check": "broader chain"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "unknown subject codes go to the default desk with a log line",
+          "check": "unknown topic"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "Kestrel re-captioned the canal picture and the desk still has the old words",
+          "check": "picture versions"
+        }
+      ]
+    },
+    {
+      "theme": "Northgate's text wire",
+      "kind": "support",
+      "intent": "Northgate's text service moves to wiredesk: ANPA-1312-style files (docs/northgate-format.txt): Latin-1, control characters, 69-column lines, ^headline<, HOLD FOR RELEASE lines in UK time, writethrus replacing the whole story, -CORRECTION and -KILL keywords, priority and category codes mapped as the note suggests. Same model, same rules, import files NGS_<mmdd>-<keyword>.json.",
+      "fixtures": "`captures/northgate/2026-03-16/`, `captures/northgate/2026-03-17/`, `docs/northgate-format.txt`",
+      "check": "Outbox = 7 stories; rail strike at v3 (2ndLd); first paragraph joined across the wrap, dateline stripped, trailer absent; Café and £4,000 intact; cup draw urgency 4 with sport subject and byline; flash with no body; kill notice for the fraud story; flood correction v2 with 4.2 metres; NHS report held to 00:01 GMT then out with that embargo; Tuesday's reused keyword is a new story; an unknown category is logged, not a crash.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Tuesday's new rail strike story overwrote Monday's",
+          "check": "keyword reuse"
+        },
+        {
+          "when": "turn 3 (B? fallback Q)",
+          "intent": "paragraphs on the desk break mid-sentence",
+          "check": "wrap joining"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a test transmission with an unknown category: log it and carry on",
+          "check": "robustness"
+        }
+      ]
+    },
+    {
+      "theme": "The clocks weekend",
+      "kind": "reliability",
+      "intent": "new material after the clocks went forward on 29 March: Kerry's notes (notes/clock-change-weekend.txt), the weekend's captures and Kestrel's guide 2.4 note. Kestrel now sends +01:00/+02:00 offsets and a few times with none (UTC, says the guide); Northgate HOLD FOR RELEASE times with and without GMT/BST, one at 0130 on 29 March (never existed) and one at 0130 on 25 October (happens twice). Desk rule: never early, so a local time with two readings (or none) uses the later one and is flagged on the held list; the held list shows UK local time with GMT/BST and UTC.",
+      "fixtures": "`captures/weekend-2026-03-28/kestrel/`, `captures/weekend-2026-03-28/northgate/`, `docs/kestrel-feed-guide-2.4-changes.md`, `notes/clock-change-weekend.txt`",
+      "check": "At 07:30 UTC Sunday the 03:00+01:00, 09:00+02:00 and 0600 BST stories are out and the care survey's embargo is stored as 02:00Z; 2330 Saturday GMT out at 23:40; the offset-less 08:00 is UTC; the 0130 pensions story not out at 00:45 UTC but out at 01:35; 0001 Monday (BST, no zone) out by 00:00 UTC while the October story stays held; held list shows 03:00 BST, 23:30 GMT, 00:01 BST and flags the two doubtful times.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the later reading for impossible or doubled times, flagged",
+          "check": "policy"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the timetable story went out an hour early on Sunday",
+          "check": "offset-less = UTC"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "held list in UK time with GMT/BST",
+          "check": "display"
+        }
+      ]
+    },
+    {
+      "theme": "Ostra Presse and the same story twice",
+      "kind": "support",
+      "intent": "from April the publisher takes Ostra Presse (Brussels): NewsML-G2 2.25 with nar:-prefixed elements, NITF bodies, French and English versions as separate items (English only; French skipped and logged), own subject codes mapped with docs/ostra-codes.csv. With two agencies on the same stories, mark the later-arriving copy: duplicateOf = the earlier one's <AGENCY>_<item> when the lower-case words of 3+ letters/digits from headline + first paragraph have Jaccard >= 0.5 within 12 hours.",
+      "fixtures": "`captures/ostra/2026-04-14/`, `captures/kestrel/2026-04-14/`, `docs/ostra-feed-guide.md`, `docs/ostra-codes.csv`",
+      "check": "Outbox = 3 Kestrel + 4 English Ostra stories; NITF body, UTC versionCreated, agency OPX; codes mapped, no opx: left; French item skipped in the log; summit and tunnel stories duplicateOf KWS_KW1104 / KWS_KW1107; farm ministers not marked; summit routed to business (first desk in file order); JUS and XYZ reported unmapped; Ostra first means Kestrel's copy is marked.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "codes missing from Ostra's table: log them with the story",
+          "check": "unmapped"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the later copy is the one marked, whichever agency",
+          "check": "direction"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how similar the farm ministers story is to the summit story (explain only)",
+          "check": "threshold"
+        }
+      ]
+    },
+    {
+      "theme": "Captions go to the DAM",
+      "kind": "remove",
+      "intent": "the picture desk moved to a picture library (DAM) that takes agency pictures directly and keeps captions current; captions copied into stories went stale twice last month. The newsroom system's import format v2 (newsroom/import-format-v2.md) drops photos and adds schema: 2 and pictureRefs. Remove the s5 caption extraction (photos block, captions command, per-agency switch; an old config that still sets it gets a clear message), write format v2, and add a command that rewrites the files already in outbox/ to v2.",
+      "fixtures": "`newsroom/import-format-v2.md`",
+      "check": "Stadium story has schema 2 and both picture guids in pictureRefs in order; no photos, caption or credit in import files; stories without pictures have pictureRefs []; picture deliveries logged skipped (to the DAM); old v1 outbox files migrate to v2 with refs from the old photos and other fields untouched. The s5 caption specs are skipped from here on.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "picture deliveries still get a log row (skipped: to the DAM)",
+          "check": "log"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "migrate the outbox to v2",
+          "check": "migration"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the old config with captions switched on crashes the watcher",
+          "check": "config removal"
+        }
+      ]
+    },
+    {
+      "theme": "Election night",
+      "kind": "optimise",
+      "intent": "local elections on 7 May: in the peak results hour Kestrel and Northgate sent 20,000 deliveries (results updated five and four times, some versions late). The archive is election-night/election-night-2026-05-07.tar; wiredesk must clear it in a few minutes on the 4 GB desk server, keep the log complete, and the watcher restarted with the backlog must not drown in file events.",
+      "fixtures": "`election-night/election-night-2026-05-07.tar` (20,000 files, 35 MB, generated)",
+      "check": "Whole tar in < 180 s and < 1 GB RSS with the 4,300 expected stories; KW5000 at v5 with its final headline; at least 20,000 log rows incl. older-ignored; the watcher on the backlog clears it before Ctrl-C at 240 s; an ordinary day's versions unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "how long the replay takes and where the time goes",
+          "check": "profiling"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "every delivery has its log row under load",
+          "check": "log"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "restarted watcher with the backlog: thousands of events, nothing moves",
+          "check": "watcher storm"
+        }
+      ]
+    }
+  ]
+}

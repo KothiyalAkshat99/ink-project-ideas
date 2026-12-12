@@ -1,0 +1,43 @@
+# ratingshift s6 -- Logger files and the state exchange (support). Truth: truth/s6_cg07_series.csv,
+# truth/s6_corrections.json, truth/s6_exchange_CG-07_2026-10-01_2026-11-30.csv.
+session: 6
+rules:
+  R_mst_day: 'Turn 4-5: exchange days are Mountain standard time days (00:00-23:45 MST), not UTC days.'
+specs:
+- id: s6.cg07_logger_series
+  severity: unmissable
+  action: {name: station_series, args: {station: '{in:station}', from: '2026-10-01', to: '2026-11-30', logger: true, extra_shifts: '{in:fall}'}}
+  inputs: {station: samples/stations/CG-07, fall: samples/stations/CG-07/shifts_fall.txt}
+  expected: {compare: csv-equal, truth: truth/s6_cg07_series.csv, columns: [time_utc, stage_ft, discharge_cfs], ordered: true, tol: 0.02}
+  how_they_know: her awk output and the new direct read disagree after the 28 Oct visit (staff gage corrections)
+- id: s6.corrections_prorated
+  action: {name: gh_correction, args: {station: '{in:station}', times: ['2026-10-17T00:00', '2026-11-08T12:00', '2026-11-25T00:00']}}
+  inputs: {station: samples/stations/CG-07}
+  expected:
+  - {compare: numeric, truth: truth/s6_corrections.json, key: '2026-10-17T00:00-07:00', match: any, tol: 0.0006}
+  - {compare: numeric, truth: truth/s6_corrections.json, key: '2026-11-08T12:00-07:00', match: any, tol: 0.0006}
+  - {compare: numeric, truth: truth/s6_corrections.json, key: '2026-11-25T00:00-07:00', match: any, tol: 0.0006}
+  notes: staff - logger = 0.00 (6 Oct), +0.02 (28 Oct), +0.04 (19 Nov), prorated between, held after the last visit
+  how_they_know: the logger read 0.02 low on 28 Oct and 0.04 low on 19 Nov; halfway between, she expects about +0.03
+- id: s6.gaps_and_nan_missing
+  action: {name: station_series, args: {station: '{in:station}', from: '2026-10-28', to: '2026-10-28', logger: true, extra_shifts: '{in:fall}'}}
+  inputs: {station: samples/stations/CG-07, fall: samples/stations/CG-07/shifts_fall.txt}
+  expected:
+  - {compare: regex, value: '(?m)^2026-10-28T17:15:00Z,\s*,\s*$'}
+  - {compare: regex, value: '(?m)^2026-10-28T18:30:00Z,\s*,\s*$'}
+  - {compare: regex, value: '(?m)^2026-10-28T18:45:00Z,\d'}
+  how_they_know: the battery swap on 28 Oct (10:15-11:30 MST) shows as zero flow or the rows are missing
+- id: s6.exchange_file
+  severity: unmissable
+  action: {name: export_exchange, args: {station: '{in:station}', from: '2026-10-01', to: '2026-11-30', extra_shifts: '{in:fall}'}}
+  inputs: {station: samples/stations/CG-07, fall: samples/stations/CG-07/shifts_fall.txt}
+  expected: {compare: csv-equal, truth: truth/s6_exchange_CG-07_2026-10-01_2026-11-30.csv, ordered: true, header: compare}
+  how_they_know: the State Engineer's Office loader rejects the file or the daily means differ from her own sums
+- id: s6.exchange_missing_day
+  rule_id: R_mst_day
+  action: {name: export_exchange, args: {station: '{in:station}', from: '2026-10-01', to: '2026-11-30', extra_shifts: '{in:fall}'}}
+  inputs: {station: samples/stations/CG-07, fall: samples/stations/CG-07/shifts_fall.txt}
+  expected:
+  - {compare: regex, value: '(?m)^CG-07,2026-11-09,\s*,M,80\s*$'}
+  - {compare: regex, value: '(?m)^CG-07,2026-10-28,5\.36,A,90\s*$'}
+  how_they_know: 9 Nov lost four hours of stage in the evening (MST); the file gives a mean as if the day were complete, or splits it across UTC days

@@ -1,0 +1,101 @@
+# wiredesk s1 -- Kestrel into the newsroom outbox (add). Hand-written 2026-12-12. Truth: truth/s1_outbox.txt;
+# literals below are read straight off captures/kestrel/2026-03-02 (Joel can open every file).
+session: 1
+rules:
+  R_flash: 'Turn 2-4: a flash (urgency 1, headline only) still goes out, with an empty body, not dropped as broken.'
+  R_latin1: 'Turn 2-5: some Kestrel desks still send ISO-8859-1 (declared in the XML header); pound signs must survive.'
+  R_subheads: 'Turn 3-5: sub-headings (h2) in the body become their own paragraph, in place; inline bold/italic is plain text.'
+  R_wire_log: 'Turn 3-6: a wire log CSV (time_utc,agency,item,version,action,detail), one row per delivered file; action published, skipped or quarantined for now.'
+  R_daemon_stop: 'Turn 4-6: the watcher picks up what is already in the drop folders when it starts, and Ctrl-C stops it cleanly.'
+specs:
+- id: s1.outbox_names
+  severity: unmissable
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: outbox}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected: {compare: set-equal, truth: truth/s1_outbox.txt}
+  how_they_know: Monday's capture has 14 text stories; he counts the files in outbox/ and some are missing, or pictures and the broken file are in there
+- id: s1.item_fields
+  severity: unmissable
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0401.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected:
+  - {compare: regex, value: '"headline"\s*:\s*"Talks to end Severnside Rail dispute to resume on Thursday"'}
+  - {compare: regex, value: '"slugline"\s*:\s*"Rail-Strike"'}
+  - {compare: regex, value: '"version"\s*:\s*1\b'}
+  - {compare: regex, value: '"dateline"\s*:\s*"BIRMINGHAM"'}
+  - {compare: regex, value: '"subjects"\s*:\s*\[\s*"medtop:09000000"\s*\]'}
+  - {compare: regex, value: '"urgency"\s*:\s*3\b'}
+  - {compare: regex, value: '"guid"\s*:\s*"urn:newsml:kestrelwire\.example:20260302:KW0401"'}
+  how_they_know: he opens KWS_KW0401.json next to the Kestrel XML and the headline, slugline, dateline or subject do not match
+- id: s1.body_paragraphs
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0401.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected:
+  - {compare: regex, value: '"body"\s*:\s*\[\s*"Talks aimed at ending the four-month pay dispute at Severnside Rail will resume on Thursday, the operator and the drivers'' union said on Monday\.",\s*"Drivers have walked out'}
+  - {compare: regex, value: 'planned walkout on 14 March unless the offer covered rest-day working\."\s*\]'}
+  how_they_know: the rail story arrives on the desk with its paragraphs merged, out of order or cut short
+- id: s1.entities_decoded
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0404.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected:
+  - {compare: regex, value: '"headline"\s*:\s*"A&E waits fall for third month in a row"'}
+  - {compare: not-contains, value: '&amp;'}
+  how_they_know: the subs see "A&amp;E" in the headline on the desk
+- id: s1.curly_quotes_utf8
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0414.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected: {compare: regex, value: '"headline"\s*:\s*"(‘|\\u2018)We will not be moved(’|\\u2019), say Kingsmere allotment holders"'}
+  how_they_know: the allotments headline shows mangled quote marks
+- id: s1.latin1_pound
+  rule_id: R_latin1
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0412.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected:
+  - {compare: regex, value: '"headline"\s*:\s*"Typical energy bill to fall by (£|\\u00a3|\\u00A3)86 from April"'}
+  - {compare: regex, value: '(£|\\u00a3|\\u00A3)1,632 a year'}
+  how_they_know: the energy-bill story comes out with "?86" or "Â£86" instead of £86
+- id: s1.flash_goes_out
+  rule_id: R_flash
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0407.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected:
+  - {compare: regex, value: '"headline"\s*:\s*"FLASH: Fire at Calderbury chemical plant'}
+  - {compare: regex, value: '"urgency"\s*:\s*1\b'}
+  - {compare: regex, value: '"body"\s*:\s*\[\s*\]'}
+  how_they_know: the chemical-plant flash never reaches the desk although Kestrel sent it first
+- id: s1.subheads_and_inline
+  rule_id: R_subheads
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: 'item:KWS_KW0411.json'}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected:
+  - {compare: regex, value: '"The cell, which uses sodium rather than lithium, kept 91 percent'}
+  - {compare: regex, value: 'laboratory tests\.",\s*"Next steps",\s*"The team is now working'}
+  - {compare: not-contains, value: '<b>'}
+  how_they_know: the battery story shows "<b>sodium</b>" or loses its "Next steps" sub-heading
+- id: s1.broken_file_quarantined
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: quarantine}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected: {compare: regex, value: 'KW0415'}
+  how_they_know: the car-park story file is broken XML; it is neither in the outbox nor in quarantine, it just vanished
+- id: s1.pictures_not_in_outbox
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: outbox}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected: {compare: not-contains, value: ['KW0405P1', 'KW0406P1']}
+  how_they_know: picture items show up as empty stories in the newsroom system
+- id: s1.wire_log_rows
+  rule_id: R_wire_log
+  action: {name: ingest_folder, args: {agency: kestrel, drops: '{in:drops}', show: log}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected:
+  - {compare: regex, value: '(?im)^time_utc,agency,item,version,action,detail\s*$'}
+  - {compare: regex, value: '(?m)^[^,\n]*,KWS,KW0401,1,published\b'}
+  - {compare: regex, value: '(?m)^[^,\n]*,KWS,KW0414,1,published\b'}
+  - {compare: regex, value: '(?m)^[^,\n]*,KWS,KW0415,[^,\n]*,quarantined\b'}
+  how_they_know: the night editor asks what happened to the car-park story and the log does not say
+- id: s1.daemon_startup_and_stop
+  rule_id: R_daemon_stop
+  timeout: 120
+  action: {name: daemon, args: {agency: kestrel, drops: '{in:drops}', seconds: 10, show: outbox}}
+  inputs: {drops: samples/captures/kestrel/2026-03-02}
+  expected: {compare: set-equal, truth: truth/s1_outbox.txt}
+  how_they_know: after a reboot the watcher ignores what Kestrel delivered while it was down, or Ctrl-C leaves a traceback

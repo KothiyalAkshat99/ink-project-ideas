@@ -1,0 +1,65 @@
+# msqueue s5 -- A queue that knows what ran (add). Truth: truth/s5_*.csv, checks.json (s5).
+# Cycles replay her mornings: commit the ORBI plan at the cycle start, then update from that night's log.
+session: 5
+rules:
+  R_hold_second_failure: 'Turn 2-4: the second failed or aborted injection of a sample puts it on hold (not back in the queue) and tells the group.'
+  R_wait_for_instrument: 'Turn 2-5: a new plan never starts before the last injection in the applied logs finished.'
+  R_once: 'Turn 3-5: applying the same log again changes nothing and sends no second notification.'
+specs:
+- id: s5.status_after_day1
+  severity: unmissable
+  action: {name: queue_status, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-06 08:00', log: '{in:log1}'}], instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-04-05.csv, log1: samples/logs/ORBI_2027-04-06.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: csv-equal, truth: truth/s5_status_day1.csv}
+  how_they_know: the zebrafish fins never ran (the sequence stopped after injection 18) but show as done, or the failed heart sample is gone
+- id: s5.day2_plan
+  severity: unmissable
+  action: {name: queue_plan, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-06 08:00', log: '{in:log1}'}], next_start: '2027-04-07 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-04-05.csv, log1: samples/logs/ORBI_2027-04-06.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: csv-equal, truth: truth/s5_plan_day2_ORBI.csv, ordered: true}
+  notes: day 1 ended on the P_DIA30 blank and QC, so P_DIA30 is installed and the fins go first; LV-HF-03 and SYN-OB-02 come back
+  how_they_know: the morning list re-injects samples that already ran, or swaps back to the 60-minute column first although the 30-minute one is on
+- id: s5.not_before_instrument_free
+  rule_id: R_wait_for_instrument
+  action: {name: queue_plan, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-06 08:00', log: '{in:log1}'}], next_start: '2027-04-07 02:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-04-05.csv, log1: samples/logs/ORBI_2027-04-06.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: regex, value: '\Atype,sample_id,method,start\r?\n[A-Za-z]+,[^,\n]*,[^,\n]*,2027-04-07 03:51\r?\n'}
+  notes: the log's last row finished 2027-04-07 03:51
+  how_they_know: the night shift asks for a plan at 02:00 while the Orbitrap is still running until 03:51; the list starts at 02:00
+- id: s5.hold_after_second_failure
+  rule_id: R_hold_second_failure
+  action: {name: queue_status, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-06 08:00', log: '{in:log1}'}, {start: '2027-04-07 08:00', log: '{in:log2}'}], instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-04-05.csv, log1: samples/logs/ORBI_2027-04-06.csv, log2: samples/logs/ORBI_2027-04-07.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: csv-equal, truth: truth/s5_status_day2.csv}
+  how_they_know: LV-HF-03 failed twice (needle blocked both times) and is queued for a third attempt instead of waiting for her
+- id: s5.update_twice_is_harmless
+  rule_id: R_once
+  action: {name: queue_status, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-06 08:00', log: '{in:log1}'}, {start: '2027-04-07 08:00', log: '{in:log2}'}], repeat_last_update: true, instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-04-05.csv, log1: samples/logs/ORBI_2027-04-06.csv, log2: samples/logs/ORBI_2027-04-07.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: csv-equal, truth: truth/s5_status_day2.csv}
+  how_they_know: a technician ran the update twice; the failed sample now counts three failures or done samples count twice
+- id: s5.complete_notification
+  action: {name: queue_messages, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-06 08:00', log: '{in:log1}'}, {start: '2027-04-07 08:00', log: '{in:log2}'}], instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', notify: '{in:notify}'}}
+  inputs: {form: samples/intake/form_export_2027-04-05.csv, log1: samples/logs/ORBI_2027-04-06.csv, log2: samples/logs/ORBI_2027-04-07.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, notify: samples/facility/notify.toml}
+  expected:
+    any_of:
+    - {compare: regex, value: '(?is)To:[^\n]*synapse-lab@lsi\.example.*?Subject:[^\n]*SUB-2027-0402[^\n]*(complete|finished|done)|Subject:[^\n]*SUB-2027-0402[^\n]*(complete|finished|done).*?To:[^\n]*synapse-lab@lsi\.example'}
+    - {compare: regex, value: '(?m)^SUB-2027-0402,SYNAPSE,4,4,0,0,'}
+  notes: second alternative = the LIMS status file that replaces e-mail from s9
+  how_they_know: the synapse group asks why nobody told them their olfactory bulb samples were finished
+- id: s5.hold_notification
+  rule_id: R_hold_second_failure
+  action: {name: queue_messages, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-06 08:00', log: '{in:log1}'}, {start: '2027-04-07 08:00', log: '{in:log2}'}], instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', notify: '{in:notify}'}}
+  inputs: {form: samples/intake/form_export_2027-04-05.csv, log1: samples/logs/ORBI_2027-04-06.csv, log2: samples/logs/ORBI_2027-04-07.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, notify: samples/facility/notify.toml}
+  expected:
+    any_of:
+    - {compare: regex, value: '(?is)Subject:[^\n]*LV-HF-03|Subject:[^\n]*(hold|attention)[\s\S]*LV-HF-03'}
+    - {compare: regex, value: '(?m)^SUB-2027-0401,CARDIO,8,7,0,1,'}
+  how_they_know: the cardiac group hears nothing about the heart sample that failed twice
+- id: s5.no_second_mail
+  rule_id: R_once
+  action: {name: queue_messages, args: {intakes: ['{in:form}'], instrument: ORBI, cycles: [{start: '2027-04-06 08:00', log: '{in:log1}'}, {start: '2027-04-07 08:00', log: '{in:log2}'}], repeat_last_update: true, instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', notify: '{in:notify}'}}
+  inputs: {form: samples/intake/form_export_2027-04-05.csv, log1: samples/logs/ORBI_2027-04-06.csv, log2: samples/logs/ORBI_2027-04-07.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, notify: samples/facility/notify.toml}
+  expected: {compare: regex, value: '\A(?![\s\S]*Subject:[^\n]*SUB-2027-0403[\s\S]*Subject:[^\n]*SUB-2027-0403)'}
+  notes: passes trivially once e-mail is gone (s9)
+  how_they_know: the zebrafish group got the same 'complete' message twice after the update was run twice

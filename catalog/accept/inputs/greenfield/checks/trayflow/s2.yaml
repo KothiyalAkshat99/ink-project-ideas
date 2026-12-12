@@ -1,0 +1,78 @@
+# trayflow s2 -- The unit as stages and machines (add). Hand-written 2026-12-12 (new50). Truth: truth/s2_earliest.csv, s2_workload.json.
+session: 2
+rules:
+  R_pack_split: 'Turn 2-3: pack minutes in the workload are split by competency (general, orthopaedic, ophthalmic).'
+  R_min_loads: 'Turn 3-4: the workload gives the minimum number of washer loads and steriliser loads (total units / capacity, rounded up).'
+specs:
+- id: s2.earliest_table
+  severity: unmissable
+  action:
+    name: earliest_ready
+    args: &id001
+      trays:
+      - '{in:trays}'
+      returns: '{in:returns}'
+      machines: '{in:machines}'
+      stages: '{in:stages}'
+  inputs: &id002
+    trays: samples/sterile/catalogue/trays.csv
+    returns: samples/sterile/returns/2026-03-10_due_back.csv
+    machines: samples/sterile/unit/machines.csv
+    stages: samples/sterile/unit/stages.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s2_earliest.csv
+  how_they_know: he adds up sort 15 + wash 55 + pack + sterilise 70 + cool 30 for a few sets and the times differ
+- id: s2.earliest_example
+  action:
+    name: earliest_ready
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^ENT-SINUS/04,ENT-SINUS,2026-03-10 20:45\s*$
+  how_they_know: the sinus set back at 17:35 cannot be ready before 20:45; the tool says otherwise
+- id: s2.workload_units
+  action:
+    name: workload
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: numeric
+    truth: truth/s2_workload.json
+    key: wash_units
+  - compare: numeric
+    truth: truth/s2_workload.json
+    key: steri_units
+  - compare: numeric
+    truth: truth/s2_workload.json
+    key: sets
+  how_they_know: the shift lead's tally of rack slots and STU for today's returns is not what the summary says
+- id: s2.pack_minutes_by_competency
+  rule_id: R_pack_split
+  action:
+    name: workload
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: numeric
+    truth: truth/s2_workload.json
+    key: pack_minutes.orthopaedic
+  - compare: numeric
+    truth: truth/s2_workload.json
+    key: pack_minutes.general
+  how_they_know: ortho packing hours are what the night is short of; the summary gives one lump or the wrong split
+- id: s2.minimum_loads
+  rule_id: R_min_loads
+  action:
+    name: workload
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: numeric
+    truth: truth/s2_workload.json
+    key: min_wash_loads
+  - compare: numeric
+    truth: truth/s2_workload.json
+    key: min_steri_loads
+  how_they_know: 164 rack units cannot go through 8-unit washers in fewer than 21 loads; the summary claims fewer

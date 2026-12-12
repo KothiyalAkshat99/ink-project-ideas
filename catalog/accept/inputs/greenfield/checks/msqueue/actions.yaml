@@ -1,0 +1,156 @@
+# Abstract user actions for msqueue. Hand-written 2026-12-12 (new50 card #45).
+# Annelies's files are in facility/, intake/, instrument_examples/, bookings/, logs/, qa/ and bulk/ next to the
+# project; actions name them by absolute path. Plan CSVs use the platform's own wording: Blank, QC, Sample,
+# Changeover, Booked. Times are local wall-clock "YYYY-MM-DD HH:MM".
+actions:
+  check_intake:
+    does: validates one submission-form export against the methods catalogue and reports what it accepts and refuses
+    args:
+      intake: absolute path of the form export CSV
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+    result: stdout and stderr as printed (refused rows with their line numbers and reasons, counts); the exit code
+      is the product's
+  plan_runs:
+    does: plans the run list for one instrument from one or more form exports (no saved queue involved)
+    args:
+      intakes: list of absolute paths of form exports, in the order given
+      instrument: system name as in instruments.toml (ORBI, XEVO, QQQ, from s8 ZENO)
+      start: list start "YYYY-MM-DD HH:MM"
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: optional absolute path of changeover.toml
+      groups: optional absolute path of groups.toml (fair share, priorities)
+      extra_instruments: optional absolute path of a drop-in instrument file (facility/instruments.d/zeno.toml)
+      strategy: optional "fifo" = the plain first-come list of session 1 (the product's option for it); other names
+        are passed through as the product's strategy name; default = the product's normal plan
+      improve: optional true = run the product's improvement step (session 10)
+    result: CSV with the header type,sample_id,method,start and one row per line of the run list in order (type
+      Blank, QC, Sample, Changeover or Booked; sample_id only for Sample rows; method empty for Booked rows; start
+      "YYYY-MM-DD HH:MM"); for a refused run, the product's message
+  plan_with_bookings:
+    does: plans one instrument like plan_runs while honouring a PPMS bookings export; once the product has dropped
+      bookings (session 7), asks for the same thing the way the product's documentation said and returns its answer
+    args:
+      intakes: list of absolute paths of form exports
+      instrument: system name
+      start: list start
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: absolute path of changeover.toml
+      bookings: absolute path of the .ics export
+    result: the plan CSV as for plan_runs; if the product refuses bookings, its message (stdout + stderr)
+  plan_metric:
+    does: plans like plan_runs and reads one number from the product's plan summary
+    args:
+      intakes: list of absolute paths of form exports
+      instrument: system name
+      start: list start
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: optional absolute path of changeover.toml
+      groups: optional absolute path of groups.toml
+      improve: optional true = improvement step
+      metric: one of samples, changeovers, changeover_min, late_min, objective
+    result: the single number the summary gives for that metric
+  export_sequence:
+    does: plans one instrument and writes the instrument software's import file
+    args:
+      intakes: list of absolute paths of form exports
+      instrument: system name
+      start: list start
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: optional absolute path of changeover.toml
+      groups: optional absolute path of groups.toml
+      extra_instruments: optional drop-in instrument file
+      strategy: optional, as for plan_runs
+    result: the text of the exported file exactly as written; for a refused export, the product's message
+  whatif:
+    does: compares the plan for one instrument with and without an extra (urgent) form export
+    args:
+      intakes: list of absolute paths of form exports
+      extra: absolute path of the extra form export
+      instrument: system name
+      start: list start
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: absolute path of changeover.toml
+      groups: absolute path of groups.toml
+    result: CSV with the header submission,finish_before,finish_after,late_after (finish = end of the submission's
+      last sample, empty before for the new submission; late_after yes/no against its deadline day)
+  queue_status:
+    does: in a fresh queue folder adds the form exports, then for each cycle commits the plan of that instrument at
+      the cycle's start and updates the queue from the cycle's log (with the QC verdicts if given); then asks for the
+      status
+    args:
+      intakes: list of absolute paths of form exports
+      instrument: system name
+      cycles: list of {start, log, qc (optional verdict CSV)} with absolute paths
+      repeat_last_update: optional true = apply the last cycle's update a second time
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: absolute path of changeover.toml
+      groups: optional absolute path of groups.toml
+    result: CSV with the header submission,group,samples,done,pending,on_hold, one row per submission (pending
+      includes samples back in the queue or planned but not yet run)
+  queue_plan:
+    does: replays the cycles like queue_status, then plans the instrument from the queue at next_start (not committed)
+    args:
+      intakes: list of absolute paths of form exports
+      instrument: system name
+      cycles: list of {start, log, qc (optional)}
+      next_start: start asked for the next plan
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: absolute path of changeover.toml
+      groups: optional absolute path of groups.toml
+    result: the plan CSV as for plan_runs
+  queue_messages:
+    does: replays the cycles like queue_status and collects what the groups and the LIMS get told
+    args:
+      intakes: list of absolute paths of form exports
+      instrument: system name
+      cycles: list of {start, log, qc (optional)}
+      repeat_last_update: optional true
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: absolute path of changeover.toml
+      groups: optional absolute path of groups.toml
+      notify: optional absolute path of notify.toml placed in the facility folder
+    result: the full text of every .eml file in the outbox (each preceded by a line "== <file name>"), then, if the
+      product writes a LIMS status file, a line "== status file" and its text, then the product's update output
+      (stdout + stderr)
+  qc_audit:
+    does: audits a period of one instrument's injections against the QC verdicts
+    args:
+      log: absolute path of the acquisition log export
+      qc: absolute path of the QC verdict export
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+    result: CSV with the header data_file,sample_id,status, one row per sample injection that completed (status ok,
+      invalid or open)
+  migrate_then_plan:
+    does: in a fresh queue folder adds the form exports, migrates the PPMS bookings export as of a date, then plans
+      the instrument
+    args:
+      intakes: list of absolute paths of form exports
+      bookings: absolute path of the .ics export
+      as_of: migration date "YYYY-MM-DD"
+      instrument: system name
+      start: plan start
+      twice: optional true = run the migration a second time before planning
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+      changeover: absolute path of changeover.toml
+      groups: absolute path of groups.toml
+    result: the plan CSV as for plan_runs
+  migrate_report:
+    does: in a fresh queue folder migrates the PPMS bookings export as of a date and shows what the product did,
+      followed by its history listing
+    args:
+      bookings: absolute path of the .ics export
+      as_of: migration date "YYYY-MM-DD"
+      instruments: absolute path of instruments.toml
+      methods: absolute path of methods.csv
+    result: the migration output and the history listing as printed (stdout + stderr)
