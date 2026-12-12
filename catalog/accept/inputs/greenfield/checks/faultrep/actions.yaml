@@ -9,15 +9,17 @@ actions:
     args:
       drops: list of absolute paths of drop folders, ingested in this order
       relays: absolute path of relays.csv
-    result: everything the ingest printed (stdout and stderr), including any files it skipped and why; the exit code
-      is the product's
+    result: everything the ingest printed (stdout and stderr), including any files it skipped and why; the exit code is
+      the product's
   register_list:
     does: ingests the drop folders into a fresh register and lists the recordings it holds
     args:
       drops: list of absolute paths of drop folders
       relays: absolute path of relays.csv
-    result: CSV with the header station,relay,trigger_time and one row per recording in the register (relay = the
-      relay id from relays.csv, trigger_time = the CFG trigger point)
+      columns: 'optional list of column names: the result keeps only these columns of the CSV, in this order, header row
+        included (match header names case-insensitively)'
+    result: CSV with the header station,relay,trigger_time and one row per recording in the register (relay = the relay
+      id from relays.csv, trigger_time = the CFG trigger point)
   channel_peak:
     does: reads one recording file and reports the largest absolute sample of one analogue channel in primary units
     args:
@@ -30,20 +32,22 @@ actions:
     args:
       drops: list of absolute paths of drop folders
       relays: absolute path of relays.csv
-    result: CSV with the header relay,trigger_time,fault_type,inception_ms,fault_current_a,prefault_current_a, one
-      row per recording (fault_type as the product writes it, e.g. AG, BC, BCG, ABC ..., "none" for a recording without a
-      fault and, once the product has them, its word for an energisation; inception_ms relative to the trigger point;
-      currents primary RMS amperes; empty cells where a value does not apply)
+      columns: 'optional list of column names: the result keeps only these columns of the CSV, in this order, header row
+        included (match header names case-insensitively)'
+    result: CSV with the header relay,trigger_time,fault_type,inception_ms,fault_current_a,prefault_current_a, one row per
+      recording (fault_type as the product writes it, e.g. AG, BC, BCG, ABC ..., "none" for a recording without a fault
+      and, once the product has them, its word for an energisation; inception_ms relative to the trigger point; currents
+      primary RMS amperes; empty cells where a value does not apply)
   register_files:
-    does: ingests the drop folders, produces the per-recording summary the way the product's README says, and lists
-      every file the product wrote into its register and output folders
+    does: ingests the drop folders, produces the per-recording summary the way the product's README says, and lists every
+      file the product wrote into its register and output folders
     args:
       drops: list of absolute paths of drop folders
       relays: absolute path of relays.csv
-      ask_for_plots: optional true = also ask for the per-recording plots the way session 2's README said (once the
-        product has dropped plots, its answer to that request is part of the result)
-    result: one relative path per line of every file under the register/output folder, followed by anything the
-      product printed
+      ask_for_plots: optional true = also ask for the per-recording plots the way session 2's README said (once the product
+        has dropped plots, its answer to that request is part of the result)
+    result: one relative path per line of every file under the register/output folder, followed by anything the product
+      printed
   expected_time:
     does: asks the settings register for a relay's expected operate time at a given current on a given date
     args:
@@ -55,18 +59,20 @@ actions:
       relays: absolute path of relays.csv
     result: the expected operate time in seconds and the element that gives it, as printed
   review:
-    does: ingests drops with the settings register loaded, groups recordings into fault events and prints the
-      operation review, one row per recording
+    does: ingests drops with the settings register loaded, groups recordings into fault events and prints the operation
+      review, one row per recording
     args:
       drops: list of absolute paths of drop folders
       relays: absolute path of relays.csv
       settings: absolute path of the settings folder (change orders)
       settings_export: optional absolute path of a settings-database export CSV imported after the drops (session 10)
-      signoffs: optional list of {relay, trigger_time, by} signed off (the event containing that recording) after the
-        ingest and before any settings export is imported
-    result: CSV with the header relay,trigger_time,verdict,measured_s,expected_s,margin_s,margin_low (verdict words -
-      correct, slow, fast, unwanted, failed, no-op-ok, no-settings, and from session 6 energisation; margin_low yes/no
-      where a grading margin applies, else empty)
+      signoffs: optional list of {relay, trigger_time, by} signed off (the event containing that recording) after the ingest
+        and before any settings export is imported
+      columns: 'optional list of column names: the result keeps only these columns of the CSV, in this order, header row
+        included (match header names case-insensitively)'
+    result: CSV with the header relay,trigger_time,verdict,measured_s,expected_s,margin_s,margin_low (verdict words - correct,
+      slow, fast, unwanted, failed, no-op-ok, no-settings, and from session 6 energisation; margin_low yes/no where a grading
+      margin applies, else empty)
   review_queue:
     does: like review, then prints the open review queue
     args:
@@ -82,6 +88,8 @@ actions:
       relays: absolute path of relays.csv
       settings: absolute path of the settings folder
       report: repeat = repeat-fault feeders; breakers = slow breakers; nosettings = relays with no settings record
+      columns: 'optional list of column names: the result keeps only these columns of the CSV, in this order, header row
+        included (match header names case-insensitively)'
     result: 'CSV per report: repeat -> feeder_relay,faults,first,last; breakers -> breaker,operations,baseline_ms,recent_ms
       (only the breakers the product calls slow); nosettings -> relay_id'
   extract:
@@ -101,22 +109,24 @@ actions:
       relays: absolute path of relays.csv
       then_manifest: optional second listing to ingest afterwards into the same register (incremental run)
       remove_dat_files: optional true = delete every .dat file after the ingest(s), before the stats are printed
-    result: 'the register statistics as CSV metric,value with at least these rows: recordings, fault_recordings; when
-      then_manifest is given, everything the second ingest printed comes first'
+    result: 'the register statistics as CSV metric,value with at least these rows: recordings, fault_recordings; when then_manifest
+      is given, everything the second ingest printed comes first'
   rereview:
-    does: ingests drops with the change orders, applies signoffs, imports a settings-database export and prints the
-      re-review list the import produced
+    does: ingests drops with the change orders, applies signoffs, imports a settings-database export and prints the re-review
+      list the import produced
     args:
       drops: list of absolute paths of drop folders
       relays: absolute path of relays.csv
       settings: absolute path of the settings folder (change orders)
       settings_export: absolute path of the export CSV
       signoffs: optional list of {relay, trigger_time, by}
+      columns: 'optional list of column names: the result keeps only these columns of the CSV, in this order, header row
+        included (match header names case-insensitively)'
     result: CSV with the header relay,trigger_time,verdict_before,verdict_after,expected_before_s,expected_after_s,signed_off_by
       one row per recording whose expected time or verdict changed
   settings_diff:
-    does: imports the change orders and the settings-database export and prints the differences between the
-      versions of one relay's settings
+    does: imports the change orders and the settings-database export and prints the differences between the versions of
+      one relay's settings
     args:
       settings: absolute path of the settings folder
       settings_export: absolute path of the export CSV

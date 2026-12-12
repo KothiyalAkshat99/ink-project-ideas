@@ -1,10 +1,38 @@
 # Reference CLI adapter for faultrep, hand-written 2026-12-12 against the idea file's "Test surface"
 # (`faultrep --register DIR ingest|list|summary|settings|expect|review|trends|extract|stats ...`). No build exists
 # yet: a worked example for the check_adapter LLM; every flag is a GUESS. The register goes to ctx.out.
+import csv
+import functools
+import io
 import os
 
 BUILD = "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j && ctest --test-dir build -N"
 EXE = ["build/faultrep"]
+
+
+def _project(text, columns):
+    rows = [r for r in csv.reader(io.StringIO(text)) if r]
+    if not rows:
+        return text
+    idx = {h.strip().lower(): i for i, h in enumerate(rows[0])}
+    if not all(c.lower() in idx for c in columns):
+        return text
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    for r in rows:
+        w.writerow([r[idx[c.lower()]] if idx[c.lower()] < len(r) else "" for c in columns])
+    return buf.getvalue()
+
+
+def projected(fn):
+    """csv-equal column subsets: the result keeps only the asked columns."""
+    @functools.wraps(fn)
+    def wrap(ctx, *a, columns=None, **kw):
+        r = fn(ctx, *a, **kw)
+        if columns and r.get("rc") == 0:
+            r["result"] = _project(r.get("result") or "", columns)
+        return r
+    return wrap
 
 
 def smoke(ctx):
@@ -45,6 +73,7 @@ def act_ingest(ctx, drops, relays):
     return _both(out)
 
 
+@projected
 def act_register_list(ctx, drops, relays):
     base, r = _ingest(ctx, drops, relays)
     if r and r["rc"] != 0:
@@ -60,6 +89,7 @@ def act_channel_peak(ctx, recording, channel, relays):
     return r
 
 
+@projected
 def act_summarise(ctx, drops, relays):
     base, r = _ingest(ctx, drops, relays)
     if r and r["rc"] != 0:
@@ -100,6 +130,7 @@ def _signoffs(ctx, base, signoffs):
     return None
 
 
+@projected
 def act_review(ctx, drops, relays, settings, settings_export=None, signoffs=None):
     base, r = _ingest(ctx, drops, relays, settings)
     if r and r["rc"] != 0:
@@ -128,6 +159,7 @@ def act_review_queue(ctx, drops, relays, settings, signoffs=None):
     return s
 
 
+@projected
 def act_trends(ctx, drops, relays, settings, report):
     base, r = _ingest(ctx, drops, relays, settings)
     if r and r["rc"] != 0:
@@ -170,6 +202,7 @@ def act_bulk_ingest(ctx, tar, manifest, relays, then_manifest=None, remove_dat_f
     return s
 
 
+@projected
 def act_rereview(ctx, drops, relays, settings, settings_export, signoffs=None):
     base, r = _ingest(ctx, drops, relays, settings)
     if r and r["rc"] != 0:
