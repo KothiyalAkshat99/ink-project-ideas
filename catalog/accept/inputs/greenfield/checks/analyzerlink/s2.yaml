@@ -1,0 +1,73 @@
+# analyzerlink s2 -- Learning dialects (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 2
+rules:
+  R_delims: 'Turn 2-4: the delimiters come from each message''s H record; IMM-04 uses | ! ~ \.'
+specs:
+- id: s2.learn_codes_hem
+  severity: unmissable
+  action:
+    name: learn
+    args:
+      captures:
+      - '{in:c}'
+      analyser: HEM-03
+  inputs:
+    c: samples/captures/HEM-03_2027-02-02.astm
+  expected:
+  - compare: regex
+    value: \bHCT\b
+  - compare: regex
+    value: \bHGB\b
+  - compare: regex
+    value: \bMCV\b
+  - compare: regex
+    value: \bPLT\b
+  - compare: regex
+    value: \bRBC\b
+  - compare: regex
+    value: \bWBC\b
+  - compare: regex
+    value: (?i)\bC\b|comment
+  how_they_know: the proposed dialect for the Hemora misses a test code or its comment records
+- id: s2.learn_delims_imm
+  rule_id: R_delims
+  action:
+    name: learn
+    args:
+      captures:
+      - '{in:c}'
+      analyser: IMM-04
+  inputs:
+    c: samples/captures/IMM-04_2027-02-02.astm
+  expected:
+  - compare: contains
+    value: '!'
+  - compare: contains
+    value: '~'
+  - compare: regex
+    value: \bCORT\b
+  - compare: regex
+    value: \bPROG\b
+  - compare: regex
+    value: \bT4\b
+  how_they_know: the immunoassay analyser's delimiters are taken for the standard ones
+- id: s2.results_imm
+  action:
+    name: replay
+    args:
+      capture: '{in:c}'
+      analyser: IMM-04
+      analysers: '{in:ans}'
+      transport: tcp
+      learn_from:
+      - '{in:c}'
+      report: results
+  inputs:
+    ans: samples/analysers/analysers.csv
+    c: samples/captures/IMM-04_2027-02-02.astm
+  expected:
+  - compare: regex
+    value: (?m)^[^\n]*IMM-04[^\n]*,T4[,;][^\n]*$
+  - compare: not-contains
+    value: ~~~
+  how_they_know: after approving the learned dialect, IMM-04's results still come out with raw component delimiters
