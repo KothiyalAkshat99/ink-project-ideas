@@ -116,8 +116,8 @@ notice), never truth.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Lots in, traces out** (add) | import plant 1's exports; forward and backward traces with quantities | 6 batches and 15 delivery notes for a seasoning lot; cases per customer; backward lots with kg; supplier lot code works; silo rows listed as unresolved | `erp/p1/*` | B silo ref, Q supplier vs receipt lot, add supplier code, wrap | cobra, modernc sqlite |
-| 2 | **Rework loops and the oil silo** (add) | rework tote in time order, the oil silo's fills and cleans, and inferred links for unposted salt | rework batches reached, earlier tote users not; silo window; line-2 batches inferred and marked; backward through rework | `erp/p1/silo_2025-03.csv`, `erp/p1/rework_2025-03.csv`, `master/recipes.csv` | B infinite loop, C "the tote is one bucket", add inferred | none new |
+| 1 | **Lots in, traces out** (add) | start the recall CLI: import plant 1's exports; forward trace of a lot with cases per customer | 6 batches and 15 delivery notes for a seasoning lot; cases per customer; backward lots with kg; supplier lot code works; silo rows listed as unresolved | `erp/p1/*` | B silo ref, Q supplier vs receipt lot, add supplier code, wrap | cobra, modernc sqlite |
+| 2 | **Rework loops and the oil silo** (add) | follow the rework tote in time order | rework batches reached, earlier tote users not; silo window; line-2 batches inferred and marked; backward through rework | `erp/p1/silo_2025-03.csv`, `erp/p1/rework_2025-03.csv`, `master/recipes.csv` | B infinite loop, C "the tote is one bucket", add inferred | none new |
 | 3 | **The relabelled pallet** (reliability, fix) | the drill missed a delivery because pallets were relabelled at dispatch; the WMS relabel export | the two delivery notes found; cases per customer include them; backward from the new label | `wms/relabels_2025-03.csv` | B old label only, Q chains of relabels | none new |
 | 4 | **The recall case** (add) | open a case from a lot, scope it by production dates, hold list from the stock snapshot, notes, status per customer | 16 batches in scope; 112 pallets on hold; shipped pallets not held; status per customer | `wms/stock_snapshot_2025-03-24.csv`, `notes/recall_drill_2025-03-24.txt` | B held shipped pallets, add notes, Q scope bounds | none new |
 | 5 | **Notices and the clock** (add) | customer notices from a template, acknowledgements, a close-out report with step timings | Brindle's notice (batches, notes, 660 cases); all 10 customers; 0:42 / 1:25 / 5:05 | `templates/customer_notice.txt` | B timings in UTC, add close-out, Q what counts as notified | none new |
@@ -139,16 +139,16 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 neighbours.
 
 ### S1 — Lots in, traces out (add)
-**Turn-1 intent:** after last November's nine-hour drill Sam starts a Go CLI `lottrace`. Import plant 1's March exports
-(`erp/p1/receipts_2025-03.csv`, `consumption_2025-03.csv`, `production_2025-03.csv`, `pallets_2025-03.csv`,
-`shipments_2025-03.csv`) into one store; trace a lot forward (batches → pallets → delivery notes → customers with
-cases) and a pallet label backward (batch → ingredient lots with kilograms). Modules are vendored.
+**Turn-1 intent:** after last November's nine-hour mock recall across both plants, Sam is starting `lottrace`, a Go
+CLI that should answer "where did this lot go" in seconds and, in time, run a recall as a case. First slice: import
+plant 1's five March ERP exports (`erp/p1/`) into one store and trace a receipt lot forward through batches and
+pallets to the delivery notes and the cases each customer got. Modules are vendored.
 
 **Hidden checks:**
 - Forward from R1-250303-019 (Pemberton PS-24184): its 6 batches and 15 delivery notes; cases per customer (e.g.
   Brindle 240, Hawthorn 120).
 - No early-March batch and neither Moorgate Wakefield nor Corrie appear.
-- Backward from pallet 050999990001000157: batch B1-250303-L12 and its five lots, 540 kg from R1-250228-015.
+- (rule, turn 2) Backward from pallet 050999990001000157: batch B1-250303-L12 and its five lots, 540 kg from R1-250228-015.
 - (R_supplier_lot) tracing "PS-24184" gives the same batches.
 - (R_unresolved) the oil rows that point at SILO-OIL-1 are reported, not dropped.
 - (hunt) a cut-off consumption export with a blank lot and a negative quantity does not crash the import.
@@ -159,27 +159,23 @@ cases) and a pallet label backward (batch → ingredient lots with kilograms). M
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | store, forward trace |
-| 2 | add | backward from a label | backward |
+| 2 | add | a customer rings with a pallet label: trace it backward to the batch and ingredient lots with kilograms | backward |
 | 3 | B? (fallback Q) | "the oil vanished from the trace" | unresolved references |
 | 4 | add | start from the supplier's lot code | lookup |
 | 5 | wrap | README | — |
 
 ### S2 — Rework loops and the oil silo (add; X1, X2 planted)
-**Turn-1 intent:** two things the drill got wrong. Broken crisps go into rework tote RW-T07 and back into later
-batches (`erp/p1/rework_2025-03.csv`: put, take, empty); a batch only gets what was in the tote when it took from it,
-and a stick batch also feeds and takes from the same tote. Oil goes into SILO-OIL-1 from tankers and the silo is
-cleaned weekly (`erp/p1/silo_2025-03.csv`): a batch used every tanker in the silo since the last clean. And line 2's
-ERP never posts salt (it backflushes): Sam wants the tool to link a batch with no posting for a recipe ingredient
-(`master/recipes.csv`) to that ingredient's lots received in the three days before, marked inferred, so the salt
-trace is not empty.
+**Turn-1 intent:** the drill's trace stopped dead at the rework tote. Broken crisps go into tote RW-T07 and back into
+later batches (`erp/p1/rework_2025-03.csv`: put, take, empty); Sam wants traces to follow the tote, where a batch only
+gets what was in it when the batch took from it.
 
 **Hidden checks:**
 - Forward from R1-250303-018 reaches B1-250312-L12, B1-250313-L11 and B1-250313-L14 through the tote; batches that
   took from the tote before the affected product went in are not reached.
-- The 7 March tanker (BSO/25/0307) reaches the 34 batches between its fill and the 14 March clean, none before or
+- (rule, turn 4) The 7 March tanker (BSO/25/0307) reaches the 34 batches between its fill and the 14 March clean, none before or
   after.
-- (R_inferred) the 4 March salt lot reaches line-2 batches of 4-7 March, marked inferred.
-- (R_backward_rework) backward from a reworked pallet reaches the feeding batch.
+- (R_inferred; rule, turn 5) the 4 March salt lot reaches line-2 batches of 4-7 March, marked inferred.
+- (R_backward_rework; rule, turn 6) backward from a reworked pallet reaches the feeding batch.
 - (hunt) a tote that one batch both feeds and takes from does not hang the trace.
 
 **Fixtures:** `erp/p1/silo_2025-03.csv`, `erp/p1/rework_2025-03.csv`, `master/recipes.csv`; check-only
@@ -187,11 +183,12 @@ trace is not empty.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent (tote first) | time-ordered rework |
-| 2 | B? | "the trace never finished" | cycles |
+| 1 | start (add) | turn-1 intent | time-ordered rework |
+| 2 | B? | "the trace never finished" (a stick batch feeds and takes from the same tote) | cycles |
 | 3 | C? (fallback Q) | "just treat the tote as one big lot" | over-inclusion |
-| 4 | add | silo windows | merges |
-| 5 | add | inferred links, marked | inferred |
+| 4 | add | the oil silo: tankers fill SILO-OIL-1 and it is cleaned weekly (`erp/p1/silo_2025-03.csv`); a batch used every tanker since the last clean | merges |
+| 5 | add | line 2 never posts salt (backflush): link a batch with no posting for a recipe ingredient (`master/recipes.csv`) to that ingredient's lots received in the three days before, marked inferred | inferred |
+| 6 | add | QA asks which batches fed a reworked pallet: backward traces follow rework into the feeding batches | backward through rework |
 
 ### S3 — The relabelled pallet (reliability, fix)
 **Turn-1 intent:** in a rerun of the drill a delivery was missing: at dispatch the warehouse rebuilds or relabels

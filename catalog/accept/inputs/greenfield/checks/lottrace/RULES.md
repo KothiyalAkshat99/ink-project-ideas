@@ -7,8 +7,10 @@ carrying a rule id is skipped until the planner releases that rule.
 |---|---|---|---|
 | R_unresolved | s1 | Turn 3: references the import cannot resolve (an oil silo instead of a lot) are listed, not dropped silently. | s1.unresolved |
 | R_supplier_lot | s1 | Turn 4: a trace can start from the supplier's lot code as printed on the bag, not only from the receipt lot. | s1.supplier_lot |
-| R_inferred | s2 | Turn 3: a batch with a recipe ingredient but no consumption row gets inferred links to that ingredient's lots received in the 3 days before, marked inferred. | s2.inferred |
-| R_backward_rework | s2 | Turn 4: backward traces follow rework back into the batches that fed the tote. | s2.backward_rework |
+| R_backward | s1 | Turn 2: a trace can start from a pallet label and go backward to the batch and its ingredient lots with kilograms. | s1.backward |
+| R_silo | s2 | Turn 4: oil comes from SILO-OIL-1, filled by tankers and cleaned weekly; a batch used every tanker in the silo since the last clean. | s2.silo_merge |
+| R_inferred | s2 | Turn 5: a batch with a recipe ingredient but no consumption row gets inferred links to that ingredient's lots received in the 3 days before, marked inferred. | s2.inferred |
+| R_backward_rework | s2 | Turn 6: backward traces follow rework back into the batches that fed the tote. | s2.backward_rework |
 | R_relabel_backward | s3 | Turn 3: a backward trace starts from either label of a relabelled pallet. | s3.backward_new_label |
 | R_case_notes | s4 | Turn 3: case notes and a status per affected customer (to notify, notified, acknowledged). | s4.customer_status |
 | R_closeout | s5 | Turn 3: the close-out report shows time to scope, time to notify and time to the last acknowledgement. | s5.closeout |
