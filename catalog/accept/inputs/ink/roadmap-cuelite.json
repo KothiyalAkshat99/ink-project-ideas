@@ -1,0 +1,65 @@
+{
+  "project": "cuelite",
+  "about": "I am a lighting programmer in Berlin and look after the permanent lighting installation of a museum of industrial culture in a converted boiler house: the foyer, the main hall and the lit facade on the canal. It runs unattended for months, and visiting designers bring Lua effects for each exhibition; at one opening a guest script froze the whole building. I am writing the playback engine in C with Lua 5.4 built in from source: show files in a text format I can keep in git, a cue stack with exact integer crossfades, ArtDmx to the Art-Net nodes, a simulated clock so I can render any stretch of a show and compare frames byte for byte, a sandbox in which a bad script is stopped without touching anything else, effects hosted without wasted work on a small box, a schedule that knows Berlin's holidays, summer time and the district's light permit, an edit console with real undo, a second show format for 16-bit moving heads that leaves old shows alone, and later two stacks in one show.",
+  "persona": "Lighting programmer (twelve years on desks, writes C tools, knows Lua and Art-Net) looking after a museum's permanent installation in Berlin; knows DMX, patching and fades better than the code",
+  "empty": "Empty project folder next to Jonas's docs/ (SHOW, PLAYBACK, ARTNET), shows/foyer.show, scripts/foyer-evening.txt and third_party/lua-5.4.7/ (the official Lua 5.4.7 source: Makefile, README, src/) with LUA-LICENSE.txt; notes/, effects/, guest/ and further docs and shows arrive with their sessions. No internet, no system Lua. The model creates the Makefile, src/ and tests/. No servers, no browser.",
+  "marker": "Makefile",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Show files, the stack and Art-Net",
+      "goals": "Jonas is writing `cuelite`, a headless playback engine in C for the museum's permanent installation, to replace their weekend Python prototype (GCC and make only, offline). First slice: show files as docs/SHOW.md says, a cue stack with GO/BACK/GOTO and the crossfade of docs/PLAYBACK.md, and, since nobody can check 44 frames a second by eye, `cuelite render SHOW --frames N --clock sim --out FRAMES [--script FILE] [--log FILE]` for tests. Start with shows/foyer.show and scripts/foyer-evening.txt.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — a fade from 0 to 255 over 2.5 s is at 127 where the old desk showed 128\n- turn 3 (B?) — GO in the middle of the 10 s fade jumped back to the old cue's levels before fading\n- turn 4 (B?) — the node logs a sequence jump after packet 255\n- turn 5 (T) — tests that render short shows and compare frames",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Lua effects",
+      "goals": "the house effects in effects/ go into cues as docs/EFFECTS.md says, with the Lua 5.4.7 in third_party/ compiled into the engine: `effect` lines in cues, a fresh Lua state each time a cue starts, `frame(t, out)` called every frame on top of the cue's levels, `print` going to the log, and a script that errors stopped with its channels back on the cue's levels. shows/hall.show and scripts/hall-rehearsal.txt are the hall.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — going back to the wave cue continued the chase where it had stopped\n- turn 3 (B?) — the breathe effect starts from 0 instead of the cue's level\n- turn 4 (B?) — a designer's `out[i] = \"200\"` lit the fixture\n- turn 5 (T) — tests rendering each house effect on a small show",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Guest scripts cannot hurt the show",
+      "goals": "after the Glut opening (notes/glut-opening.txt, the scripts in guest/ as sent), the engine must survive guest scripts as docs/SANDBOX.md says: each effect in its own Lua state with a memory cap and an instruction budget, the dangerous libraries gone, a stop line naming the reason, and no pcall that lets a script past its budget. Jonas tests it the way they test everything: render shows/glut.show with scripts/glut.txt on the simulated clock and read the log; every frame of the effects that behave must be what it would be without the bad ones.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — patient.lua still runs forever even though the hook fires\n- turn 3 (B?) — after tidy.lua the wave in the next cue is flat\n- turn 4 (B?) — greedy.lua is never stopped: its pcall gets false and it carries on\n- turn 5 (L) — why the budget is in instructions and not in milliseconds (explain only)\n- turn 6 (T) — a test per guest script",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The facade box at 100 %",
+      "goals": "the facade (shows/facade.show) puts the box at 100 % (notes/pi-load.txt). Jonas wants the same frames with the Lua side doing only the effects' own work, and measures it the way docs/STATS.md says: `--stats` on render prints `stats frames=N lua_instructions=I lua_allocs=A` on stderr (instructions from the sandbox's count hook, allocations from the effects' allocators). Over scripts/facade-night.txt (4,400 frames on the simulated clock) the targets are at most 12,000,000 instructions and 40,000 allocations.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the counters say 0 instructions for a show with effects\n- turn 3 (B?) — after the change, the comet on row 3 is one frame behind\n- turn 4 (L) — where the allocations went (explain only)",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Opening hours, holidays and the permit",
+      "goals": "nobody presses GO in the building: shows get a schedule section as docs/SCHEDULE.md says (at HH:MM DAYS go N, Berlin's public holidays including 8 March, CET/CEST with the missing and repeated hour, the permit cap on the facade from 22:00 to 06:00 at 102, notes/permit-2026.txt and notes/opening-hours.txt), `cuelite schedule SHOW --from D --to D` listing the events, and `render ... --at INSTANT` so Jonas can render any night on the simulated clock, starting the way the box does after a power cut. shows/museum.show has the museum's schedule.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 8 March 2026 opened at 10:00 like any Sunday\n- turn 3 (B?) — on 25 October the night look ran twice\n- turn 4 (B?) — after the cap the late look jumped instead of fading\n- turn 5 (T) — tests for the Easter-based holidays of 2026 and 2027",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Undo on the console",
+      "goals": "after the night of 9 June (notes/night-edit.txt): a console, `cuelite edit SHOW`, as docs/EDITING.md says, with undo back to the start of the session (at least 2,000 steps, across saves) and redo until a new edit, SAVE writing the canonical form of docs/SHOW.md. Jonas tests it with `cuelite edit SHOW --script FILE` (the same commands from a file): a few hundred random edits, then undo all the way, and the file must have an empty git diff.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — undoing a DELETE put the cue back without its effect lines\n- turn 3 (B?) — after undoing everything git shows `fade 3.0` instead of `fade 3`\n- turn 4 (B?) — an UNDO after a refused command took back the edit before it\n- turn 5 (T) — a test with random edits and undo-all",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The annex nodes stay dark",
+      "goals": "the installer's report on the annex nodes (notes/node-report.txt, shows/annex.show): the new universes on subnet 1, net 1 and net 127 subnet 15 uni 15 get packets with the wrong Port-Address, the foyer node sees sequence jumps because one counter is shared, and sequence 0 shows up; ArtDmx must follow docs/ARTNET.md for every universe of the address space. Jonas checks it on the `--artnet` dump.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — D9 at the top of the address space gets net 0\n- turn 3 (T) — tests for the packet header of every annex universe",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Effects stop writing to the log",
+      "goals": "the facade box's SD card died of effect prints (notes/sd-card.txt): with the technical director, Jonas decided that effects no longer write to the log; `print` stays callable and does nothing, so guest scripts that call it keep working; cue lines and stop lines stay. The print logging goes from the code, the docs and the tests.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the chase effect is now stopped with an error because print is nil\n- turn 3 (add) — EFFECTS.md and the README no longer mention print logging",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Moving heads and show format 2",
+      "goals": "the new gallery's eight moving heads (notes/gallery-heads.txt, shows/gallery.show) need format 2 as docs/SHOW2.md says: 16-bit channels (`dim:16`, coarse then fine, fading in 16 bits), levels as `#N` or percent, palettes, effects on 16-bit channels with the 257 rule, format 3 refused. Every format 1 show must play exactly as before, the console saves a show in its own format, and `cuelite upgrade OLD --out NEW` writes a format 1 show as format 2. Jonas checks old shows by rendering them against frames from before the change.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — a slow 16-bit fade still steps at the bottom\n- turn 3 (B?) — the guest editor cannot open the foyer after an edit\n- turn 4 (T) — tests rendering every format 1 show against stored frames",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "One box for foyer and facade",
+      "goals": "the museum wants one box (notes/one-engine.txt): a format 2 show may have several stacks as docs/STACKS.md says, playing independently on the same frames with HTP where they meet (the door), commands and the log with stack names, a command without a name going to the first stack, and everything written for one stack unchanged. shows/house.show has the foyer and facade stacks. The code assumes one stack in many places.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the facade's fade started from the foyer's door level\n- turn 3 (B?) — the old foyer script now does nothing\n- turn 4 (refactor) — one playback object per stack instead of globals",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+# Abstract user actions for cuelite. Hand-written 2026-12-14 (next50 card #48).
+# Jonas's project folder holds docs/, notes/, shows/ (show files), effects/ and guest/ (Lua effect scripts),
+# scripts/ (control scripts `@FRAME COMMAND`) and third_party/lua-5.4.7/. Check shows live in check_inputs/shows/
+# and refer to their scripts as ../effects/..., ../guest/..., ../effects-b/... (siblings in check_inputs/).
+# Every render runs on the simulated clock (`--clock sim`); nothing here uses the network or the real clock.
+actions:
+  render:
+    does: >-
+      `cuelite render SHOW --frames N --clock sim --out FRAMES --log LOG [--script SCRIPT] [--at AT] [--artnet PKTS]
+      [--stats]` into a fresh output folder, then reads what was asked for
+    args:
+      show: absolute path of a show file
+      frames: number of frames
+      script: absolute path of a control script, or '-' (none)
+      at: start instant like 2026-03-08T21:59:50+01:00, or '-' (none)
+      want: >-
+        frames_sha (sha256 of the frames file, hex, with a newline) |
+        sample:FIX.ch+FIX.ch+...:EVERY (CSV `frame,FIX.ch,...` of those channels every EVERY-th frame from the frames
+        file; 16-bit channels as coarse*256+fine; needs the show's patch, read from the show file by the adapter) |
+        log (the log file, each line cut after ` stopped: error`) |
+        artnet_sha (sha256 of the ArtDmx dump) |
+        artnet_head:A:B (CSV of the header fields of packets A..B-1 of the dump) |
+        stats:COUNTER (the value of COUNTER from the `stats ...` line on stderr)
+    result: as described under `want`
+  schedule:
+    does: "`cuelite schedule SHOW --from FROM --to TO`"
+    args:
+      show: absolute path of a show file
+      from_date: first local date YYYY-MM-DD
+      to_date: last local date YYYY-MM-DD
+    result: stdout (one event per line)
+  edit:
+    does: >-
+      copies the show (and the effects/ folder next to its folder) to a fresh folder, runs
+      `cuelite edit SHOW --script SCRIPT` on the copy, then reads what was asked for
+    args:
+      show: absolute path of a show file (in check_inputs/shows/)
+      script: absolute path of an edit command file
+      want: >-
+        saved (the show file after the run) |
+        responses (stdout, each line that starts with `error` cut to `error`) |
+        render_sha:FRAMES:SCRIPTNAME (sha256 of the frames when the saved copy is rendered for FRAMES frames with
+        check_inputs/scripts/SCRIPTNAME)
+    result: as described under `want`
+  upgrade:
+    does: "`cuelite upgrade SHOW --out NEW` into a fresh folder next to a copy of effects/"
+    args:
+      show: absolute path of a show file
+      want: >-
+        file (NEW) |
+        render_sha:FRAMES:SCRIPTNAME (sha256 of the frames of NEW, rendered as under edit; SCRIPTNAME '-' = no script)
+    result: as described under `want`; for a refused show, stdout and stderr with the exit status
+  readme:
+    does: reads the project's README (README.md, or README) at the project root
+    args: {}
+    result: the README text

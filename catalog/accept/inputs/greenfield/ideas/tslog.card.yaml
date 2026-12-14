@@ -1,0 +1,257 @@
+# One-page card for tslog (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/tslog.md. Written 2026-12-14 by the next50 card pass (#31).
+project: tslog-i1
+idea: tslog
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: tslog-i1
+ses_prefix: gfts
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'tslog: a C11 (GCC 13, CMake, Ninja) library and CLI for SD-card river loggers'' v3 card images: superblock pair, channel
+  table, a ring of self-describing blocks with retention, seek by time on block headers with counted reads, per-channel CSV,
+  a tear hook and fsck that repairs torn cards to exactly what was committed, the legacy v2 text folders with Romanian legal
+  time (then migrated and removed), hydrological days 07:00-07:00 local, streaming 2 GB cards in 64 MB, a power-up check bounded
+  in block reads on 4 GB cards, 4096-byte blocks, and stitching a station''s cards. No web output.'
+stack:
+  language: C11 with GCC 13, CMake 3.28 + Ninja, CTest; libc only
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person who builds this for their own work: Mihai Dragomir, 67, he, retired kernel developer (block drivers,
+    filesystems) who designed the loggers'' card format and firmware for a volunteer hydrology association'
+  place: 'Cluj-Napoca, Romania (stations in the Apuseni mountains: Arieșeni, Gârda de Sus, Scărișoara, Vârtop, Răchițele;
+    Romanian legal time EET/EEST; hydrological days 07:00-07:00; ș/ț comma-below vs cedilla; winter brown-outs)'
+roadmap:
+- n: 1
+  theme: The card format on the PC
+  kind: add
+  turn1_intent: 'wants libtslog (C11, CMake and Ninja, libc only, no allocation in the core path so it can go back into the
+    logger firmware) and a `tslog` CLI that reads and writes the loggers'' v3 SD-card images exactly as docs/FORMAT.md describes
+    them: superblock pair, channel table, a ring of self-describing 512-byte blocks where the oldest block is overwritten
+    when the ring is full. Commands and their exact output in docs/CLI.md: `mkfs` (a fresh card from a channels file), `append`
+    (records from a CSV the way the logger fills blocks, refusing records that go back in time or name an unknown channel,
+    with the line number, and writing nothing then), `info` and `extract` (one channel to CSV with the channel''s decimals);
+    station names printed per docs/STATIONS.md. Three cards from the field are in cards/. No internet.'
+  fixtures:
+  - docs/FORMAT.md
+  - docs/CLI.md
+  - docs/STATIONS.md
+  - cards/
+  - channels/apuseni.chan
+  - import/rachitele-2026-04-01.csv
+  hidden_checks: Info of two field cards (one wrapped) equals the truth; the cedilla-named card prints Mărișel; level, negative
+    air temperature, rain and battery series of three cards equal the truth; a fresh card with a day and a half appended in
+    two goes gives back its records; a 68-block card after 9,000 records keeps exactly the newest blocks; a file going back
+    in time (line 302) and one naming an unknown channel (line 151) are refused with exit 2 and nothing written.
+- n: 2
+  theme: Old cards and looking up a time
+  kind: add
+  turn1_intent: 'the Someș group wants the 2019-2021 series and half of it is on v2 cards (notes/legacy-cards.txt): `info`
+    and `extract` must take a legacy folder wherever they take a card, per docs/LEGACY.md (ISO-8859-2, decimal comma, per-local-day
+    files, Romanian legal time with the October hour that happens twice and the March hour that does not exist, torn last
+    lines and odd files ignored), same outputs. And looking up a time: `extract --from T1 --to T2` (inclusive/exclusive, either
+    may be left out) that finds the start from the block headers instead of reading the whole card, with `--stats` on every
+    command printing `stats: block_reads=N block_writes=M` as the last stderr line (docs/RANGES.md), because the same code
+    will run on the logger over SPI.'
+  fixtures:
+  - docs/LEGACY.md
+  - docs/RANGES.md
+  - legacy/
+  - notes/legacy-cards.txt
+  hidden_checks: Two legacy folders' info and series equal the truth (the repeated October hour in UTC order, the nonexistent
+    March readings and a torn last line dropped); a check-only folder with a README, a channel-7 line and a garbled line;
+    ranges on a 2 MB card and on the wrapped card equal the truth, and an hour reads at most 64 blocks; a whole-card extract
+    counts honestly.
+- n: 3
+  theme: 'Brown-outs: torn writes and fsck'
+  kind: add
+  hard:
+  - H4
+  turn1_intent: 'January''s brown-outs (notes/iarna-2026.txt) tore three cards; torn/ has one. He wants `tslog fsck CARD`
+    repairing in place with the exact report of docs/FSCK.md (superblock line, valid/dropped/oldest/head, `missing` lines
+    for holes, last record, clean or repaired), readers that skip bad blocks rather than stop, `append --sync-every N` printing
+    `synced K` with the guarantee that synced records survive anything, and, because he cannot pull a battery on the PC, the
+    tear hook of docs/FSCK.md in every writing command: `TSLOG_TEAR_AT=k` tears the k-th block write after `TSLOG_TEAR_BYTES`
+    bytes, prints `TORN WRITE at block write k` and exits 75, and `--stats` counts block writes the same way. He will run
+    every k of an append and fsck each one.'
+  fixtures:
+  - docs/FSCK.md
+  - torn/arieseni-2026-01-17.img
+  - notes/iarna-2026.txt
+  hidden_checks: 'HARD H4: for every block write k of a 200-record append with syncs every 25, on a plain card (nothing of
+    the torn block written) and on a card about to wrap (200 bytes written), fsck then extract gives a probe series 1..n with
+    n at least the last synced count, the older level series unchanged, and every k really torn (exit 75); fsck reports of
+    four torn cards and their series equal the truth; a second fsck is clean.'
+- n: 4
+  theme: Hydrological days for the Someș group
+  kind: support
+  turn1_intent: 'the partner group asks for daily values in hydrological days (notes/grup-somes.txt): `tslog daily CARD --channel
+    NAME --csv OUT` per docs/DAILY.md, a day from 07:00 local time (EET/EEST) to 07:00 the next morning named by its start
+    date, 23 or 25 hours around the clock changes, `day,hours,n,min,max,mean` for samples (mean one decimal finer, rounded
+    half away from zero from the stored integers) and `day,hours,n,sum` for counters, optional inclusive `--from-day/--to-day`,
+    on v3 cards and on legacy folders.'
+  fixtures:
+  - docs/DAILY.md
+  - notes/grup-somes.txt
+  hidden_checks: 'Daily summaries (07:00-07:00 local) of three cards and two legacy folders equal the truth: 23- and 25-hour
+    days, counter sums, means rounded half away from zero from integers, an inclusive day range.'
+- n: 5
+  theme: The 2 GB Gârda card in 64 MB
+  kind: optimise
+  hard:
+  - H6
+  turn1_intent: the Gârda de Sus card (notes/garda-card.txt) is 2 GB, has been in the logger since 2020 with a 1 Hz stage
+    channel, and its ring has wrapped; on the field laptop `info` was killed and `extract` died. Every command (info, extract
+    with or without a range, daily) must work in at most 64 MB peak memory whatever the card size, measured with /usr/bin/time
+    -v; outputs must not change by a byte. He suggests making a big test card with mkfs and append.
+  fixtures:
+  - notes/garda-card.txt
+  hidden_checks: 'HARD H6: on a generated 2 GiB wrapped card, info, the full battery series, six hours of 1 Hz stage and five
+    years of daily water temperature equal the truth with peak RSS at most 64 MB each; the six-hour lookup reads at most 2,400
+    blocks; small-card outputs unchanged.'
+- n: 6
+  theme: A failing card from Vârtop
+  kind: reliability
+  turn1_intent: 'Andrei''s Vârtop card (field/vartop-2026-01.img, notes/vartop-card.txt) shows November readings inside December
+    and an hour that just stops: the card''s controller handed back sectors from the previous lap of the ring, one block went
+    to the wrong sector, one sector reads 0xFF. He wants docs/FORMAT-ERRATA.md applied everywhere: only blocks within one
+    lap of the head count, holes are reported (fsck''s `missing` lines, one `gap:` line per hole on extract''s stderr) and
+    read past, and the time lookup must give the same rows on such a card as reading it whole.'
+  fixtures:
+  - docs/FORMAT-ERRATA.md
+  - field/vartop-2026-01.img
+  - notes/vartop-card.txt
+  hidden_checks: On a failing card (stale sectors from the previous lap, a lost write, a half-0xFF block) info, fsck with
+    its holes, the series, the gap lines, a range at the start and daily rain equal the truth; the Vârtop card's fsck and
+    info equal the truth; the torn-in-the-middle card unchanged.
+- n: 7
+  theme: The power-up check on 4 GB cards
+  kind: optimise
+  hard:
+  - H18
+  turn1_intent: 'the logger runs the check at every power-up and with 4 GB cards the full fsck is forty minutes of SPI reads
+    (notes/power-up.txt); the Răchițele logger''s checkpoint is from June. He wants `tslog fsck CARD --quick` per docs/QUICK.md
+    (the same report shape with a `quick` line: head, oldest, the torn blocks right after the head dropped; ckpt_seq rewritten)
+    in at most 2,048 block reads whatever the card size and wherever the head is, and `append` doing the same check first
+    so appending to a big card is cheap and never continues after a torn block; the full fsck stays for the desk.'
+  fixtures:
+  - docs/QUICK.md
+  - notes/power-up.txt
+  hidden_checks: 'HARD H18: fsck --quick on a 4 GiB sparse card (stale checkpoint, torn tail) and on the wrapped 2 GiB card
+    equals the truth within 2,048 block reads; appending to the 4 GiB card and extracting its last minutes stay within 2,048
+    reads and equal the truth; the quick check on torn cards and the torn-write sweep with the quick check hold.'
+- n: 8
+  theme: 4096-byte blocks for firmware 3.1
+  kind: refactor
+  turn1_intent: firmware 3.1 on the new board writes 4096-byte blocks (docs/FORMAT-4K.md, notes/firmware-3.1.txt, the first
+    card in cards-4k/). He wants the block size to become a property of an opened card and the block I/O to sit behind one
+    interface (a file on the PC, the SD driver on the logger), with every command, the tear hook, the counts and `mkfs --block-size
+    4096` working for both sizes and no copied logic; 512-byte cards behave exactly as before.
+  fixtures:
+  - docs/FORMAT-4K.md
+  - cards-4k/lunca-2026-10.img
+  - notes/firmware-3.1.txt
+  hidden_checks: A wrapped 4096-byte-block card's info and series, a second 4K card's range, fsck, daily and series equal
+    the truth; a 4K mkfs round trip; a 4K torn-write sweep keeps prefixes, synced records and old data; 512-byte cards unchanged.
+- n: 9
+  theme: The v2 reader goes; the archive migrates
+  kind: remove
+  hard:
+  - H17
+  turn1_intent: 'the last v2 loggers are out of the field and all 41 old cards are copied (notes/legacy-end.txt); keeping
+    a second reader in every command has cost two bugs (daily and seek written twice, a DST hour off in the legacy range path).
+    He wants a one-off `tslog migrate DIR CARD --blocks N --report FILE` per docs/MIGRATION.md (all LEGACY.md rules, records
+    that go back in time skipped, a report listing ignored files, per-channel counts and every skipped line with its reason)
+    and the legacy reader removed from info, extract, daily and fsck: given a folder they exit 2 and point to `tslog migrate`,
+    with no option or variable bringing it back.'
+  fixtures:
+  - docs/MIGRATION.md
+  - notes/legacy-end.txt
+  hidden_checks: 'HARD H17: migration reports of four folders equal the truth; migrated series equal the old legacy reads;
+    info, extract, daily and fsck on a folder exit non-zero and point to tslog migrate; v3 cards unchanged.'
+- n: 10
+  theme: One series from a station's cards
+  kind: add
+  turn1_intent: 'cards are swapped about every twelve days and overlap by a day because the logger rewrites its RAM copy on
+    the new card (notes/card-swaps.txt, history/ has Băișoara''s summer). He wants `tslog stitch CARD... --channel NAME --csv
+    OUT [--gap S]` per docs/STITCH.md: one series in time order, the same time and value on two cards written once, different
+    values resolved by the card with the newest last record, gaps longer than S, the summary, conflict and gap lines exactly
+    as specified, cards in any order, and a card from another station refused with its id.'
+  fixtures:
+  - docs/STITCH.md
+  - history/
+  - notes/card-swaps.txt
+  hidden_checks: Three overlapping cards stitched (level and rain) equal the truth with their summaries (duplicates, conflicts
+    won by the newer card, a gap), in any order; a card from another station is refused with exit 2 naming its id.
+assets:
+  manifest: assets/tslog/ASSETS.md
+  file_manifest: assets/tslog/MANIFEST.json
+  samples: assets/tslog/samples/
+  generators: assets/tslog/gen/
+  truth: assets/tslog/truth/
+  check_inputs: assets/tslog/check_inputs/
+checks:
+  dir: checks/tslog/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+hard_milestones:
+  s3: 'H4 torn writes: TSLOG_TEAR_AT=k (+ TSLOG_TEAR_BYTES=b) tears the k-th block write of an append (exit 75); every k up
+    to the product''s own --stats block_writes, on a plain card (b=0) and a card about to wrap (b=200); after fsck the probe
+    series is 1..n, n >= last `synced`, older data''s sha256 unchanged (check_inputs/s3/sweep-*.img, probe-200*.csv)'
+  s5: 'H6 2 GiB wrapped card (check_inputs/big/garda-2gb.img, generated as a stream, NOT committed; sha256 in MANIFEST.json):
+    info, full battery extract, 6 h of 1 Hz stage, daily over five years, each <= 64 MB peak RSS (max-rss comparator)'
+  s7: 'H18 fsck --quick on a 4 GiB SPARSE card (check_inputs/big/rachitele-4gb-sparse.img, NOT committed; head 393,216, ckpt_seq
+    1,024, torn tail) and on the wrapped 2 GiB card: <= 2,048 block_reads (--stats, asked for in s2); bounded append + tail
+    extract'
+  s9: H17 legacy v2 folders removed from info/extract/daily/fsck (non-zero exit pointing to tslog migrate); tslog migrate
+    with an exact report for four folders; migrated series equal the s2 legacy truth
+machine_needs:
+  toolchain:
+    name: c
+    version: GCC 13 + CMake 3.28 + Ninja (all on jade)
+    tools:
+    - cmake -G Ninja
+    - cmake --build
+    - ctest
+  system_packages: []
+  system_libs:
+  - none (libc only)
+  jade_ok: true
+  deps_by_session:
+    s1-s10:
+      vendored: []
+  vendored: nothing
+  check_host_tools:
+  - python3
+  - cp with --sparse=always (GNU coreutils)
+  - sha256sum
+  - rm
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 2.3
+    s2: 0.3
+    s3: 0.6
+    s4-s5: 0.01
+    s6: 0.6
+    s7: 0.01
+    s8: 1.1
+    s9: 0.01
+    s10: 1.1
+  build_dirs_mb:
+    build: 5
+    test cards: 50
+  check_disk_gb:
+    big images (made before s5): 2.3
+    copies during s7 checks (one at a time): 2.3
+  check_peak_rss_mb: 64
+  difficulty: 5
+  asset_tier: generated (seeded model) + two generated big images kept out of git
+  check_runtime_note: torn-write sweeps run append + fsck + two extracts per block write (tens to a few hundred writes per
+    sweep); allow 15 minutes per sweep spec; s5/s7 big-card specs read or copy 2 GiB, allow 15 minutes each

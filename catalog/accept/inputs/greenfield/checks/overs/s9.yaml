@@ -1,0 +1,75 @@
+# overs s9 -- Book version 2: stops, restarts, revised targets, retired hurt / retired out (support, HARD H3).
+# Truth: truth/s9_*, gen/model.py with the league's clause 12.4 (R1 x B2 / B1, fraction dropped, plus one).
+session: 9
+rules:
+  R_migration_report: 'Turn 2-4: migrating a version 1 book prints what changed: every `retired` that became `retired hurt`, and the zones dropped.'
+  R_retired_out_counts: 'Turn 3-5: retired out counts as an out in queries (averages) and as a wicket for the side, never as the bowler''s.'
+specs:
+- id: s9.smog_revised_target
+  severity: unmissable
+  action: {name: card, args: {book: '{in:book}', show: result}}
+  inputs: {book: samples/books/2026/RCCL-2026-A-R02-M1-mozang-v-krishan-v2.book}
+  expected: {compare: regex, value: '(?i)Mozang Gymkhana won by 22 runs.{0,40}197'}
+  how_they_know: the smog match's result says Krishan Nagar needed 246 (no revision) or a target rounded up, not the 197 the umpires announced
+  notes: 245 x 144 / 180 = 196, plus one = 197; Krishan Nagar made 174/6 in 24 overs
+- id: s9.smog_card
+  action: {name: card, args: {book: '{in:book}', show: summary}}
+  inputs: {book: samples/books/2026/RCCL-2026-A-R02-M1-mozang-v-krishan-v2.book}
+  expected: {compare: csv-equal, truth: truth/s9_smog_summary.csv, header: skip}
+  how_they_know: the second innings stops at 14.2 overs, or runs on past 24 overs
+- id: s9.iftar_no_overs_lost
+  action: {name: card, args: {book: '{in:book}', show: result}}
+  inputs: {book: samples/books/2026/RCCL-2026-A-R07-M4-samanabad-v-mozang-v2.book}
+  expected:
+  - {compare: regex, value: '(?i)Mozang Gymkhana won by 2 wickets'}
+  - {compare: not-contains, value: revised}
+  how_they_know: the Ramadan night match's iftar interval is treated as lost overs and a revised target appears
+- id: s9.retired_out_card
+  severity: unmissable
+  action: {name: card, args: {book: '{in:book}', show: summary}}
+  inputs: {book: check_inputs/books/RCCL-2026-A-R08-M2-retired-out-v2.book}
+  expected: {compare: csv-equal, truth: truth/s9_retired_out_summary.csv, header: skip}
+  how_they_know: a batter who retired out is not counted in the side's wickets
+- id: s9.retired_out_not_bowlers
+  action: {name: card, args: {book: '{in:book}', show: bowling}}
+  inputs: {book: check_inputs/books/RCCL-2026-A-R08-M2-retired-out-v2.book}
+  expected: {compare: csv-equal, truth: truth/s9_retired_out_bowling.csv, header: skip}
+  how_they_know: the bowler at the other end is given a wicket for a batter who walked off
+- id: s9.retired_out_in_queries
+  action: {name: query, args: {books: '{in:books}', query: '{in:q}', show: rows}}
+  inputs: {books: check_inputs/books, q: check_inputs/queries/s9_retired_out.q}
+  expected: {compare: csv-equal, truth: truth/s9_retired_out_query.csv, header: skip}
+  how_they_know: the batter who retired out keeps an average as if he were not out
+- id: s9.v1_books_still_load
+  severity: unmissable
+  action: {name: season, args: {books: '{in:books}', show: batting}}
+  inputs: {books: samples/books/2025}
+  expected: {compare: csv-equal, truth: truth/s2_season_batting.csv, header: skip}
+  how_they_know: last season's version 1 books stop loading, or a 2025 `retired` becomes an out
+- id: s9.migrate_report
+  action: {name: migrate, args: {book: '{in:book}', show: report}}
+  inputs: {book: samples/books/2025/RCCL-2025-A-R06-M1-mozang-v-shadman.book}
+  expected: {compare: regex, of: all, value: '(?is)Zain Saleem.{0,80}retired hurt|retired hurt.{0,80}Zain Saleem'}
+  how_they_know: the migration changes the book without telling him which retirement it reinterpreted
+- id: s9.migrate_same_meaning
+  severity: unmissable
+  action: {name: migrate, args: {book: '{in:book}', show: batting}}
+  inputs: {book: samples/books/2025/RCCL-2025-A-R06-M1-mozang-v-shadman.book}
+  expected:
+  - {compare: csv-equal, truth: truth/s9_migrated_batting.csv, header: skip}
+  how_they_know: the migrated book's card differs from the old one in runs, balls or who was out
+- id: s9.migrated_is_v2
+  action: {name: migrate, args: {book: '{in:book}', show: book}}
+  inputs: {book: samples/books/2025/RCCL-2025-A-R06-M1-mozang-v-shadman.book}
+  expected:
+  - {compare: regex, value: '(?m)^\s*overs-book 2\s*$'}
+  - {compare: regex, value: '(?m)^\s*retired hurt Zain Saleem\b'}
+  how_they_know: the converted file still says version 1, or keeps the ambiguous `retired`
+- id: s9.v3_refused
+  severity: unmissable
+  action: {name: card, args: {book: '{in:book}', show: output}}
+  inputs: {book: check_inputs/books-v3/RCCL-2026-A-R09-M1-v3.book}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)version\D{0,20}3|\b3\b\D{0,30}(newer|not supported|unsupported|unknown)|newer'}
+  how_they_know: a book from a newer copy of the program loads with its unknown lines silently skipped

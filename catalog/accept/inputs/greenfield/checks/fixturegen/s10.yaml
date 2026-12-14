@@ -1,0 +1,44 @@
+# fixturegen s10 -- The secondary schools' midweek grades (refactor: growth). Truth: docs/MIDWEEK.md via gen/fgmodel.py.
+session: 10
+rules: {}
+specs:
+- id: s10.draw_midweek
+  severity: unmissable
+  action: {name: draw, args: {season: '{in:ci}/seasons/midweek', show: "csv"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_draw_midweek.csv, ordered: true, header: compare}
+  how_they_know: "the Saturday grades' draw changed, or the Wednesday grades are not on term 3 Wednesdays"
+- id: s10.check_bad_report
+  severity: unmissable
+  action: {name: check, args: {season: '{in:ci}/seasons/midweek', schedule: '{in:ci}/schedules/midweek-bad.csv', constraints: '-', show: "report"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_bad_report.csv, ordered: false, header: compare}
+  how_they_know: "40-minute games 20 minutes apart on one court are not a COURT problem (or 40 minutes apart are), a Wednesday start before school is out is not EARLY, or a Wednesday game at a Saturday-only venue is not SLOT"
+- id: s10.check_bad_line
+  action: {name: check, args: {season: '{in:ci}/seasons/midweek', schedule: '{in:ci}/schedules/midweek-bad.csv', constraints: '-', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s10_bad_line.txt}
+  how_they_know: "the midweek check counts or cost differ (the bridge charged on Wednesdays?)"
+- id: s10.check_clean_line
+  action: {name: check, args: {season: '{in:ci}/seasons/midweek', schedule: '{in:ci}/schedules/midweek-clean.csv', constraints: '-', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s10_clean_line.txt}
+  how_they_know: "a good midweek schedule is reported with problems or the wrong cost"
+- id: s10.schedule_midweek
+  severity: unmissable
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/midweek', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "1", budget: "-", show: "check_line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\Acheck hard=0 soft=\\d+ cost=\\d+\\s*\\Z"}
+  how_they_know: "the season with Wednesday grades cannot be scheduled without hard problems"
+- id: s10.schedule_midweek_complete
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/midweek', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "1", budget: "-", show: "ids"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s10_midweek_ids.txt}
+  how_they_know: "the Wednesday games are left out of the schedule"
+- id: s10.travel_midweek
+  action: {name: travel, args: {season: '{in:ci}/seasons/midweek', schedule: '{in:ci}/schedules/midweek-clean.csv'}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_travel_midweek.csv, ordered: true, header: compare}
+  how_they_know: "the travel sheet counts Wednesday leaving times or misses Wednesday games"

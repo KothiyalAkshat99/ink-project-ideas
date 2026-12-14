@@ -1,0 +1,96 @@
+# Abstract user actions for overs. Hand-written 2026-12-14 (next50 card #29).
+# Tariq's project folder holds docs/ (NOTATION.md, later QUERIES.md and NOTATION-v2.md), league/ (playing
+# conditions, clubs.csv, from s4 register.csv), books/ (his 2025 season books; 2026 books arrive later), cricsheet/
+# and cricsheet-2026/ (anonymised Cricsheet T20 files), league-office/ (s4), merge/ (s5), notes/ and archive/ (s10).
+# Every action works in a FRESH copy of whatever it is given; nothing carries over between actions.
+#
+# A "script" is what Tariq types at the boundary, saved to a file: a book header (up to the `---` line), then book
+# lines (innings, bat, bowl, deliveries, in, swap, retired ...) and REPL commands (`undo`, `undo N`, `redo`,
+# `edit OVER.N ENTRY`, `card`). The product's scripted mode reads it as if typed; refused entries are reported and
+# skipped, exactly as at the ground.
+#
+# `show` picks what a scorecard action returns:
+#   batting | bowling | summary   the text of that scorecard CSV (columns as in docs/NOTATION.md)
+#   result                        the one-line result (result.txt)
+#   output                        everything the product printed (stdout and stderr), in order
+actions:
+  score_script:
+    does: runs a script through the product's scripted scoring mode into a new book, then makes that book's scorecard
+    args:
+      script: absolute path of the script file
+      show: batting | bowling | summary | result | output
+    result: as described under `show`
+  card:
+    does: makes the scorecard of an existing book file (version 1 or 2)
+    args:
+      book: absolute path of the book
+      show: batting | bowling | summary | result | output
+    result: as described under `show`; a book the product refuses gives its message as output and a nonzero exit
+  season:
+    does: season figures over a folder of books (s2)
+    args:
+      books: absolute path of a folder of .book files
+      show: batting | bowling (the season_batting.csv / season_bowling.csv text)
+    result: the CSV text
+  zones:
+    does: the wagon-wheel table for one batter over a folder of books (runs per zone), as asked in s2
+    args:
+      books: absolute path of a folder of .book files
+      player: the batter's name
+    result: the table as printed or written (zone,runs CSV); if the product refuses, its message (stdout and stderr) is the result, so a "zones were removed" answer can be read
+  import_cricsheet:
+    does: imports one Cricsheet JSON match into a book and makes its scorecard
+    args:
+      json: absolute path of the Cricsheet file
+      show: batting | bowling | summary | result | output
+    result: as described under `show`
+  import_office:
+    does: imports one league-office scoresheet CSV (league-office/FORMAT.txt) into a book, matching names to the
+      league register, and makes its scorecard
+    args:
+      csv: absolute path of the scoresheet CSV
+      register: absolute path of league/register.csv
+      show: batting | bowling | summary | output
+    result: as described under `show` (output = everything the import printed, including unknown names)
+  merge:
+    does: merges two scorers' books of the same match and returns the disagreement list
+    args:
+      book_a: absolute path of the first book given
+      book_b: absolute path of the second book given
+      register: absolute path of league/register.csv
+      show: disputes (the disagreement CSV innings,over,ball,scorer,entry) | output
+    result: as described under `show`
+  merge_resolve:
+    does: merges two scorers' books, settles every disagreement from a resolution file (one line per disputed ball,
+      `INNINGS OVER BALL SCORER-NAME`, the scorer whose entry stands; ball 0 = the bowler of the over), in the
+      file's order, and makes the merged book's scorecard
+    args:
+      book_a: absolute path of the first book given
+      book_b: absolute path of the second book given
+      register: absolute path of league/register.csv
+      resolutions: absolute path of the resolution file
+      show: batting | bowling | summary | result
+    result: as described under `show`
+  query:
+    does: runs one query (docs/QUERIES.md) from a .q file over a folder of books (searched recursively)
+    args:
+      books: absolute path of the folder
+      query: absolute path of the .q file
+      show: rows (the result CSV as printed) | output (stdout and stderr) | books_read (the number of books the
+        product says it opened, from its --stats line)
+    result: as described under `show`
+  query_after_replace:
+    does: copies an archive folder, runs a query once (so any index or cache is built), replaces one book in the copy
+      with a corrected file, then runs the same query again and returns the second result
+    args:
+      books: absolute path of the archive folder
+      replace: path of the book to replace, relative to the archive folder
+      replacement: absolute path of the corrected book
+      query: absolute path of the .q file
+    result: the second run's result CSV
+  migrate:
+    does: converts a version 1 book to version 2 and makes the new book's scorecard
+    args:
+      book: absolute path of the version 1 book
+      show: report (what the migration printed) | batting | bowling | summary | book (the new book's text)
+    result: as described under `show`
