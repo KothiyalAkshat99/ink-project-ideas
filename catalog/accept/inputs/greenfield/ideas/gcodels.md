@@ -110,7 +110,7 @@ alarm screen, never truth.
   plant engineering makes those writes the standard in 2026.
 
 **Test surface (GUESSES until built):** `gcodels` (stdio server), `gcodels --replay F --root D [--dump-diagnostics]
-[--stats]` (asked in s1 turn 1 as her testing habit; `--stats` asked in s5 turn 1); `cargo test --offline`.
+[--stats]` (asked in s1 turn 1 as her testing habit; `--stats` asked in the last turn of s4); `cargo test --offline`.
 
 ## Roadmap
 
@@ -230,11 +230,13 @@ custom request the server does not know. She recorded a session (`transcripts/s4
 | 1 | start (support) | turn-1 intent | full sync, rootPath |
 | 2 | B? | "the plugin hangs on its custom request" | method not found |
 | 3 | O? (fallback Q) | "the new editor's ranged edits broke" | both sync kinds |
+| 4 | add | `--stats` in replay: lines re-parsed per change (R_stats) | hook for s5 |
 
 ### S5 — The 200,000-line surfacing program (optimise, H18)
 **Turn-1 intent:** the mould shop's posts are 200,000 lines of G01 (`posted/O7000_excerpt.nc` is the start of one);
 opening is acceptable, but every keystroke re-parses the whole file and the editor freezes. Only what changed should be
-re-parsed. For her tests: `--stats` in replay prints, per document change, how many lines were re-parsed.
+re-parsed. (`--stats` in replay, which prints per document change how many lines were re-parsed, was asked at the end
+of s4.)
 
 **Hidden checks:**
 - (R_stats) on the generated 200,000-line program with 30 recorded edits: 30 counter lines, none above 100 lines.
