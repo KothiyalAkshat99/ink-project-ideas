@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "id": "floodcore",
+  "title": "floodcore - Rust rewrite of a flood-routing kernel behind its old C ABI, called by a legacy C driver and Python",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#11",
+  "about": "I am a hydrologist and research engineer in a flood forecasting research group in Dhaka. Our routing kernel is single-precision Fortran from 1998 that nobody can build on the new servers; a C89 driver and the students' Python ctypes scripts call it through a small C header. I want it rewritten in Rust behind exactly that C interface, matching the old outputs within our agreed tolerance, then extended with a v2 interface for ensembles, parallel runs whose numbers never depend on thread count, stages and danger levels, a Bangla bulletin, and no more cusec mode.",
+  "persona": "hydrologist and research engineer (she/her) in a Dhaka flood forecasting research group; PhD in river hydraulics, reads Fortran and writes C, learning Rust",
+  "stack": {
+    "language": "Rust 1.100 stable (cargo --offline, no crates); cdylib floodkern with a C ABI; gcc and python3 for the callers",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Nusrat's networks/, events/, legacy/ (C header, C driver, ctypes script, legacy outputs), config/ and notes/ folders. No crates are needed. The model creates the workspace. No network.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "One reach, the method from the manual",
+      "kind": "add",
+      "intent": "Route one reach with variable-parameter Muskingum-Cunge exactly as her notes from the manual and the Fortran describe, reading the old keyword network format and printing the agreed CSV.",
+      "fixtures": "networks/gbm_main.cfg; events/2024/boundary.csv; notes/routing_method.txt; notes/cli_output.txt",
+      "check": "The Bahadurabad reach alone routes the 2024 Brahmaputra boundary to the truth hydrograph within 0.01 m3/s, peak about 81,471 m3/s."
+    },
+    {
+      "theme": "The network and the old C interface",
+      "kind": "add",
+      "intent": "Route the whole network (confluences, lateral inflow) and build libfloodkern.so exporting exactly the v1 floodkern.h, so the old C driver and the students' ctypes script run unchanged.",
+      "fixtures": "legacy/include/floodkern.h; legacy/driver/ffdrive.c; legacy/python/run_forecast.py",
+      "check": "The 2024 network run equals truth; the unchanged ffdrive builds, links and writes the same flows; the ctypes script prints the truth peaks; a committed v1 C caller prints the truth outflows and FK_ERR_FILE for a bad path."
+    },
+    {
+      "theme": "Matching the old kernel",
+      "kind": "support",
+      "intent": "Before anyone trusts the rewrite, compare it with the legacy kernel's outputs for 2022 and 2023 within the agreed tolerance and explain the differences.",
+      "fixtures": "legacy/outputs/2022_outflow.csv; legacy/outputs/2023_outflow.csv; events/2022/boundary.csv; events/2023/boundary.csv",
+      "check": "Tolerance: the 2024 hindcast, whose legacy output is held back, is within 0.5 m3/s of the float32 legacy output at every step and reach, and stages are within 1 cm."
+    },
+    {
+      "theme": "Stages, ratings and danger levels",
+      "kind": "add",
+      "intent": "Rating curves with danger levels in metres PWD and the hydrology circle's danger-level report for the morning bulletin.",
+      "fixtures": "networks/ratings_2024.csv; notes/danger_report.txt",
+      "check": "The 2024 danger report equals truth: peaks, first hour above danger in BST, hours above, and Goalundo never crossing."
+    },
+    {
+      "theme": "Interface v2 without breaking v1",
+      "kind": "add",
+      "intent": "Add the agreed v2 interface (version string, ensemble entry point, per-thread last error) while every program built against v1 keeps working without being rebuilt.",
+      "fixtures": "notes/floodkern2_draft.h",
+      "check": "Hard (H11): a committed C program compiled only against the v1 header links to the new library and prints exactly the truth; ffdrive and the ctypes script are unchanged; a committed v2 caller gets the truth ensemble outflows and FK_ERR_THREADS for 0 threads.",
+      "hard": [
+        "H11"
+      ]
+    },
+    {
+      "theme": "The Sunamganj flash flood",
+      "kind": "reliability",
+      "intent": "A field report from the north-east haors shows hourly steps far too long for short fast reaches: split reaches into ceil(c dt / L) sub-reaches at the run's highest inflow, leaving every reach with c dt / L at most 1 exactly as before.",
+      "fixtures": "notes/field_report_sunamganj_2026-04-04.txt; networks/haor_northeast.cfg; networks/ratings_haor_2026.csv; events/2026_flash/boundary.csv",
+      "check": "The flash-flood run equals truth with Markuli peaking near 4,266 m3/s, and the monsoon network's results are unchanged."
+    },
+    {
+      "theme": "Fifty-one members in parallel",
+      "kind": "optimise",
+      "intent": "Route the weather centre's 51-member ensemble on all cores and write the agreed statistics, byte-for-byte the same for any thread count.",
+      "fixtures": "events/2024_ensemble/members.csv; notes/ensemble.txt",
+      "check": "Hard (H5): the 1-thread statistics equal truth within 0.001, the 8-thread output is byte-identical to the 1-thread output, and two 8-thread runs are identical.",
+      "hard": [
+        "H5"
+      ]
+    },
+    {
+      "theme": "A Bangla bulletin",
+      "kind": "add",
+      "intent": "Stage lines for the district offices in Bangla with Bengali digits, saying how many centimetres above or below danger each gauge is.",
+      "fixtures": "config/station_names_bn.csv; notes/bulletin_bn.txt",
+      "check": "The bulletin at step 120 equals the truth text, with Bengali digits and the right side of danger for every gauge."
+    },
+    {
+      "theme": "The cusec mode goes",
+      "kind": "remove",
+      "intent": "After students lost a week to a cusec config with metric data, the unit mode is retired: cusec configs are refused with a pointer to a migrate command that writes SI files and a line-by-line report, and fk_set_units stays as a stub so old programs link.",
+      "fixtures": "notes/retiring_cusec_mode.txt; networks/legacy/gbm_main_1998_cusec.cfg; networks/legacy/meghna_2004_cusec.cfg; events/1998/boundary_cusec.csv",
+      "check": "Hard (H17): the 1998 cusec network is refused with a migrate hint; the migration report lists old and new values for each length and width and the 960 boundary values; the migrated files route to truth; the v1 caller still links and prints the same.",
+      "hard": [
+        "H17"
+      ]
+    },
+    {
+      "theme": "Hot start for the daily forecast",
+      "kind": "add",
+      "intent": "Save the state after a run and resume the next day's boundary from it, identical to running straight through.",
+      "fixtures": "events/2024/boundary_part1.csv; events/2024/boundary_part2.csv; notes/hot_start.txt",
+      "check": "Routing part 1, saving, then part 2 from the state gives the second half of the uninterrupted 2024 run."
+    }
+  ]
+}
