@@ -132,10 +132,10 @@ instruction line, a diary row, a paragraph of a letter), never truth.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Instructions in, cases out** (add) | import Harbourline's CSV and Northgate's fixed-length extract into cases with assignment and states | 98 cases; amendments update, not duplicate; pence → pounds; bad record line 20 named; leave → backup; state order enforced | `instructions/HBL/...csv`, `instructions/NGM/CLMX04_20250417.txt`, `clients/NGM/layout.txt`, `firm/*` | B pence, Q amendment rule, add manual `case new`, wrap | cobra, modernc sqlite |
-| 2 | **Clocks and the morning diary** (add) | SLA clocks per contract (clock hours, business days) on bank-holiday calendars, a pause while awaiting documents, and the Bubble Tea diary | 24 h contact; Easter in England; Scottish Easter Monday; overdue visits; pause honoured; scripted diary dump | `clients/{HBL,NGM}/contract.yaml`, `firm/calendars/*`, `diary/events_2025-04.csv` | B Easter Monday, Q clock semantics, add diary, T diary vs report | yaml.v3, Bubble Tea, lipgloss, bubbles |
+| 2 | **Clocks and the morning diary** (add) | SLA clocks per contract on each contract's bank-holiday calendar and an SLA report first; the awaiting-documents pause and the Bubble Tea diary follow in later turns | 24 h contact; Easter in England; Scottish Easter Monday; overdue visits; pause honoured; scripted diary dump | `clients/{HBL,NGM}/contract.yaml`, `firm/calendars/*`, `diary/events_2025-04.csv` | B Easter Monday, Q clock semantics, add diary, T diary vs report | yaml.v3, Bubble Tea, lipgloss, bubbles |
 | 3 | **Reserves, authority and time** (add) | reserve recommendations with history and authority limits, partner sign-off; time and expenses per case | 13 pending; signed-off one leaves the list; pending does not change the reserve; costs add up | `reserves/recommendations_2025-04.csv`, `timesheets/time_2025-04.csv` | B pending overwrites reserve, add history, Q supersede | none new |
 | 4 | **Calder & Wye's XML feed** (support) | a new client's XML instructions with its own peril codes and a mapping file | 18 cases; 2 held with codes named; CW-LEAK → EOW; vulnerable flag shown | `instructions/CWU/*.xml`, `clients/CWU/*` | B namespace, Q held vs flagged, add flags | none new |
-| 5 | **Fee notes from the scales** (add) | fee notes from three scales with VAT, and automatic interim notes every 30 days on open cases | bands; hourly with minimum; stages; 7 interim notes; VAT on disbursements; re-run idempotent | `clients/*/fee_scale.yaml`, `notes/interim_fees.txt`, `timesheets/*`, `reserves/*` | B double billing, add interim, Q final less interims | none new |
+| 5 | **Fee notes from the scales** (add) | fee notes from three scales first; automatic interim notes every 30 days on open cases and VAT follow in later turns | bands; hourly with minimum; stages; 7 interim notes; VAT on disbursements; re-run idempotent | `clients/*/fee_scale.yaml`, `notes/interim_fees.txt`, `timesheets/*`, `reserves/*` | B double billing, add interim, Q final less interims | none new |
 | 6 | **Northgate's SLA review letter** (reliability, fix) | an insurer's assurance letter defines the pause; pause rules become contract settings | letter claims recomputed (152, 156 on time, 144 due 14 May); Harbourline unchanged | `audit/NGM_sla_review_2025-06-12.txt`, `diary/events_2025-06.csv` | B partial receipt, C "just use the next day", add settings | none new |
 | 7 | **Monthly insurer returns** (add) | each insurer's monthly return in its own layout (CSV, fixed-width pence, semicolon + decimal comma) | HBL rows + header; NGM 67-char lines in pence; CWU included in its layout | `clients/*/report_layout.yaml` | B decimal comma, O s5 fees changed, add NGM | none new |
 | 8 | **No more automatic interims** (remove) | two insurers' revised terms bar interim invoices: remove the automatic run; manual request only where allowed | no interim notes from the run; finals unchanged; NGM manual ok; HBL refused | `notes/insurer_emails_2025-06.txt` | B finals changed, Q drafts already raised, wrap | none new |
@@ -154,13 +154,11 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 tests); merge small neighbours.
 
 ### S1 — Instructions in, cases out (add)
-**Turn-1 intent:** the vendor is switching off the hosted system at the end of the year, so Kieran starts the
-replacement: a Go CLI `adjusterdesk` with one SQLite file. First, the two electronic instruction feeds: Harbourline's
-CSV (`instructions/HBL/HBL_instructions_20250414-17.csv`, CRLF, amended instructions are resent with the same claim
-number) and Northgate's fixed-length extract (`instructions/NGM/CLMX04_20250417.txt`, layout in
-`clients/NGM/layout.txt`: amounts in pence, CCYYMMDD dates, HDR/TRL records). Each instruction becomes a case with a
-state (new → contacted → visited → reported → closed), assigned by district from `firm/areas.csv`, with the backup in
-`firm/adjusters.csv` covering anyone on leave. `case list` and `case show`. Modules are vendored; no network.
+**Turn-1 intent:** the hosted case system is switched off at the end of the year, so Kieran starts the firm's own
+claims desk: a Go CLI `adjusterdesk` on one SQLite file, for every claim from instruction to close. First
+move: import Harbourline's CSV (amendments are resent under the same claim number) and Northgate's fixed-length
+extract (layout in `clients/NGM/layout.txt`) into cases that step new → contacted → visited → reported → closed,
+assigned by district from `firm/areas.csv`; `case list` and `case show`.
 
 **Deps before this session:** cobra v1.8.1, modernc.org/sqlite v1.34.4 (vendored).
 
@@ -169,9 +167,9 @@ state (new → contacted → visited → reported → closed), assigned by distr
   the amended sum insured (HBL-31200457: 375,000).
 - Northgate amounts are pounds, not pence (NGM-77004148 reserve 31,100; sum insured 250,000); peril code 06 is
   subsidence.
-- (R_bad_record) the record on line 20 (loss date 20250431, NGM-77004199) is reported and skipped; the import
+- (R_bad_record; rule, turn 3) the record on line 20 (loss date 20250431, NGM-77004199) is reported and skipped; the import
   finishes.
-- (R_leave) claims in Pawel's districts (TB2, TB3) go to his backup RB while he is on leave.
+- (R_leave; rule, turn 4) claims in Pawel's districts (TB2, TB3) go to his backup RB while he is on leave.
 - A case cannot jump to visited before contacted (non-zero exit).
 - (hunt) a damaged CSV with an unclosed quote, an unknown peril and a bad date does not crash the import.
 - `go test ./...` passes.
@@ -189,13 +187,11 @@ state (new → contacted → visited → reported → closed), assigned by distr
 | 6 | wrap | README: how to import | — |
 
 ### S2 — Clocks and the morning diary (add, X1/X2 planted)
-**Turn-1 intent:** the panel audit was about clocks, so: each client's terms go in `clients/<CODE>/contract.yaml`
-(first contact in clock hours or business days, visit in business days from instruction, report in business days
-from the visit), counted on the bank-holiday calendar the contract names (`firm/calendars/`). Northgate counts on
-Scottish holidays. The report clock stops while the adjuster is awaiting documents from the policyholder. The adjusters'
-phone exports (`diary/events_2025-04.csv`) move cases along. An `sla report --now` for any moment, and a Bubble Tea
-diary per adjuster: today's calls, visits and reports, overdue items on top and highlighted; for his own regression
-tests the diary can run from a key script and dump the screen.
+**Turn-1 intent:** the panel audit that cost the firm an appointment was about clocks, so clocks come next. Each
+client's terms go in `clients/<CODE>/contract.yaml`: first contact, visit and report deadlines, counted on the
+bank-holiday calendar the contract names (`firm/calendars/`). The adjusters' phone exports
+(`diary/events_2025-04.csv`) move cases along. First move: the clock engine and an `sla report --now` showing what is
+met, breached or overdue at any moment.
 
 **Deps before this session:** yaml.v3 v3.0.1, bubbletea v1.3.4, lipgloss v1.1.0, bubbles v0.20.0.
 
@@ -203,11 +199,12 @@ tests the diary can run from a key script and dump the screen.
 - HBL-31200437 (call 27 h after instruction) breached; HBL-31200453 (22 h) met.
 - Visits for Thursday-17-April Harbourline claims are due 24 April (Good Friday and Easter Monday skipped):
   HBL-31200448 met on the 24th, HBL-31200444 breached on the 25th.
-- (R_scotland) Northgate: first contact for a 17 April claim is due 21 April (Easter Monday is a Scottish working day):
+- (R_scotland; rule, turn 2) Northgate: first contact for a 17 April claim is due 21 April (Easter Monday is a Scottish working day):
   NGM-77004135 (22 April) breached, NGM-77004143 (21 April) met; NGM-77004139's visit on 28 April breached.
 - Outstanding visits overdue on 30 April are flagged (HBL-31200412, NGM-77004123).
-- On 16 May HBL-31200401's report (three weeks awaiting an estimate) is not late: the pause counts.
-- (R_diary_script) Grace's scripted diary dump shows HBL-31200412.
+- (R_pause; rule, turn 3) on 16 May HBL-31200401's report (three weeks awaiting an estimate) is not late: the
+  pause counts.
+- (R_diary_script; rule, turn 4) Grace's scripted diary dump shows HBL-31200412.
 
 **Fixtures:** `clients/HBL/contract.yaml`, `clients/NGM/contract.yaml`, `firm/calendars/england-and-wales.txt`,
 `firm/calendars/scotland.txt`, `diary/events_2025-04.csv`, `diary/events_2025-05.csv`.
@@ -216,8 +213,8 @@ tests the diary can run from a key script and dump the screen.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent (clocks + report first) | clock engine |
 | 2 | B? | "Northgate's first calls on 22 April show on time" | per-contract calendar |
-| 3 | add | the awaiting-documents pause | pauses |
-| 4 | add | the Bubble Tea diary with the scripted dump | TUI |
+| 3 | add | the report clock stops while the adjuster is awaiting documents from the policyholder | pauses |
+| 4 | add | a Bubble Tea diary per adjuster (today's calls, visits, reports; overdue on top, highlighted), runnable from a key script that dumps the screen for his regression tests | TUI |
 | 5 | T | diary and `sla report` agree on what is overdue | one clock engine |
 
 ### S3 — Reserves, authority and time (add)
@@ -250,7 +247,6 @@ does not change until then. Time and expenses per case come from the timesheet e
 (namespaced, schema 2.1, 20 samples in `instructions/CWU/`) with their own peril codes (`clients/CWU/peril_codes.txt`);
 Kieran wrote a mapping file (`clients/CWU/peril_map.yaml`). Their contract has a four-business-hour first contact.
 An instruction whose code is not mapped must not become a live case with clocks running: hold it and say which code.
-Flags in the XML (a vulnerable customer) show on the case and in the diary.
 
 **Hidden checks:**
 - The 18 mapped instructions are cases next to the 98 April ones.
@@ -267,20 +263,20 @@ Flags in the XML (a vulnerable customer) show on the case and in the diary.
 | 1 | start (support) | turn-1 intent | XML reader |
 | 2 | B? | "nothing imported: every peril is unknown" | namespace handling |
 | 3 | add | held instructions list, release after mapping | holds |
-| 4 | add | flags on case and diary | flags |
+| 4 | add | flags in the XML (a vulnerable customer) show on the case and in the diary | flags |
 
 ### S5 — Fee notes from the scales (add, X3 planted)
-**Turn-1 intent:** fee notes from each client's scale (`clients/*/fee_scale.yaml`): Harbourline by band of the
-reserve at report, Northgate hourly at 78 with a 12% cap and a 250 minimum, Calder & Wye fixed per completed stage;
-mileage and expenses on top where the scale says so; VAT at 20%. The partners also want cash in sooner on the long
-files (`notes/interim_fees.txt`): every 30 days the fee run should raise an interim note on each open case with time
-on it, and the final note shows the full fee less interims. A run for the same date twice must not bill twice.
+**Turn-1 intent:** the fee notes still go out from a spreadsheet; the partners want them raised by the desk from
+each client's scale (`clients/*/fee_scale.yaml`: Harbourline by reserve band, Northgate hourly with a cap and a
+minimum, Calder & Wye per completed stage). First move: a fee run for a date that raises each reported case's note
+from its scale, with mileage and expenses on top where the scale says so. A run for the same date twice must not
+bill twice.
 
 **Hidden checks:**
 - HBL-31200403 320, HBL-31200404 520 (bands); NGM-77004121 250 (minimum), NGM-77004120 819 (10.5 h × 78).
 - CW/25/04476: visit 210 and report 260.
-- (R_interim) the 7 interim notes on 31 May (e.g. NGM-77004151 487.50).
-- (R_vat) HBL-31200403 VAT 71.51 (on 320 + 37.55 disbursements); NGM-77004122 157.26.
+- (R_interim; rule, turn 3) the 7 interim notes on 31 May (e.g. NGM-77004151 487.50).
+- (R_vat; rule, turn 4) HBL-31200403 VAT 71.51 (on 320 + 37.55 disbursements); NGM-77004122 157.26.
 - Re-running 31 May does not bill HBL-31200403 twice.
 
 **Fixtures:** `clients/HBL/fee_scale.yaml`, `clients/NGM/fee_scale.yaml`, `clients/CWU/fee_scale.yaml`,
@@ -291,8 +287,8 @@ on it, and the final note shows the full fee less interims. A run for the same d
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent (three engines) | fees |
 | 2 | B? | "the May run billed April's reports again" | idempotence |
-| 3 | add | interim notes every 30 days | interim |
-| 4 | add | VAT and disbursements on the note | VAT |
+| 3 | add | the partners want cash in sooner on the long files (`notes/interim_fees.txt`): every 30 days the fee run raises an interim note on each open case with time on it; the final shows the full fee less interims | interim |
+| 4 | add | VAT at 20% on fee and disbursements, shown on the note | VAT |
 | 5 | wrap | README for the office manager | — |
 
 ### S6 — Northgate's SLA review letter (reliability, fix; X1)

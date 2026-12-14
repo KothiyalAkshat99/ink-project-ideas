@@ -7,7 +7,8 @@ carrying a rule id is skipped until the planner releases that rule.
 |---|---|---|---|
 | R_bad_record | s1 | Turn 3: a Northgate record that cannot be read (bad date) is reported with its line number and the rest of the file is imported. | s1.bad_record |
 | R_leave | s1 | Turn 4: districts of an adjuster on leave go to that adjuster's backup from firm/adjusters.csv. | s1.leave_backup |
-| R_scotland | s2 | Turn 3: each contract names its bank-holiday calendar; Northgate counts business days on Scottish holidays (Easter Monday is a working day). | s2.scottish_calendar |
+| R_scotland | s2 | Turn 2: each contract names its bank-holiday calendar; Northgate counts business days on Scottish holidays (Easter Monday is a working day). | s2.scottish_calendar |
+| R_pause | s2 | Turn 3: the report clock stops while the adjuster is awaiting documents from the policyholder. | s2.pause_honoured |
 | R_diary_script | s2 | Turn 4: the diary screen can run from a key script and dump its screen, for his regression tests. | s2.diary_dump |
 | R_history | s3 | Turn 3: the reserve history of a case: initial, each revision with who, when and why, and the sign-off. | s3.history |
 | R_costs | s3 | Turn 4: time and expenses per case from the timesheet export. | s3.costs |
