@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "id": "pktgen",
+  "title": "pktgen - CCSDS space-packet code generator and decoder for a two-satellite mission",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#15",
+  "about": "I am the principal flight software engineer at a Bengaluru smallsat company with two cubesats in orbit. Our packet layouts live in an ICD workbook, a hand-written Rust module on the OBC, a Python decoder on the ground and a C struct on the imager board, and they disagree. I want one layout file per mission, a Rust proc macro that generates no_std parsers and serialisers for the flight code, and a CLI that decodes every station pass the mission ever recorded, whichever layout version was flying at the time.",
+  "persona": "Arjun Hegde (he/him), principal flight software engineer at a Bengaluru smallsat company; owns the OBC's embedded Rust, knows CCSDS bit layouts cold, has never shipped a proc macro",
+  "stack": {
+    "language": "Rust 1.100 (stable, edition 2021), Cargo workspace with a proc-macro crate, crates vendored with cargo vendor",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release --workspace --examples",
+    "test": "cargo test --offline --workspace",
+    "starter": "Empty project folder with Arjun's specs/, archive/ and notes/ folders and a vendor/ directory holding proc-macro2, quote, syn and unicode-ident (with .cargo/config.toml pointing at it). The model creates the workspace. No network.",
+    "dependencies": {
+      "1": [
+        "proc-macro2 1.0.89",
+        "quote 1.0.37",
+        "syn 2.0.87",
+        "unicode-ident 1.0.13"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Layouts to decoder",
+      "kind": "add",
+      "intent": "One layout file drives the no_std flight types (proc macro) and the ground decoder; first slice is a CLI that shows one packet of a station pass in engineering units and counts packets per type. The selftest example that compares the generated types with the CLI comes at turn 2.",
+      "fixtures": "specs/nila.layout; archive/NILA1_2025-03-03_0412_BLR.pkt; notes/ground_record_format.txt",
+      "check": "Housekeeping, power and attitude packets show the console's values, including 12-, 14- and 10-bit fields and negative rates; the pass has 2,315 packets; the generated-code selftest gets through all of them."
+    },
+    {
+      "theme": "Two stations, one pass",
+      "kind": "add",
+      "intent": "Verify packet CRCs, merge the overlapping BLR and SVL passes without duplicates, report sequence gaps per APID with the 14-bit wrap, and give pass times in IST and UTC for the shift report.",
+      "fixtures": "archive/NILA1_2025-03-03_0419_SVL.pkt",
+      "check": "Two damaged SVL packets are rejected; the merged pass has 4,123 distinct packets, one real housekeeping gap of three and no false gap at the ADCS wrap; BLR's losses are filled from SVL."
+    },
+    {
+      "theme": "Commands and the payload C header",
+      "kind": "add",
+      "intent": "Build telecommands from engineering values with range checks, and write a C99 header for the imager board's payload packets from the ICD's c_name column, plus a packet catalogue.",
+      "fixtures": "notes/tc_commanding.txt; notes/payload_c_header_request.txt",
+      "check": "Two commands come out byte-exact, an out-of-range wheel speed is refused, and the header carries the imager team's C names."
+    },
+    {
+      "theme": "NILA-2 gets FSW 2.3",
+      "kind": "support",
+      "hard": [
+        "H16"
+      ],
+      "intent": "NILA-2's housekeeping layout changed at a known on-board time; add layout versions per spacecraft and on-board time so archived and playback packets keep decoding with the old layout and the generated types carry both; a selftest example checks a pass against the CLI, printing the packet count.",
+      "fixtures": "archive/NILA2_2025-06-14_0731_BLR.pkt; notes/fsw23_upload.txt",
+      "check": "In a pass mixing realtime and recorder playback, packets recorded before 06:40:00 on board decode with layout 1 and later ones with layout 2, NILA-1 is unchanged, and the generated-code selftest passes on all 2,820 packets."
+    },
+    {
+      "theme": "The station glitch",
+      "kind": "reliability",
+      "hard": [
+        "H15"
+      ],
+      "intent": "A station glitch made the overnight batch panic; with the ground team's hostile corpus, the decoder never panics or hangs, skips bad records with a reason, resynchronises and keeps every good packet.",
+      "fixtures": "archive/NILA2_2025-07-01_0918_SVL.pkt; corpus/groundfuzz/; notes/GS-INC-2025-0702.txt",
+      "check": "The glitched pass yields exactly its 1,286 intact packets, and held-back hostile files (zero-length records, length lies, junk, truncation) each finish without a panic or hang with the exact count of good packets."
+    },
+    {
+      "theme": "Calibrations, limits and NavIC time",
+      "kind": "add",
+      "intent": "Apply the TVAC table and focus polynomial as named parameters, run OP-07's per-spacecraft limit sets with persistence in a limits report, and show NavIC fix times in UTC.",
+      "fixtures": "specs/calibration.txt; specs/limits.txt",
+      "check": "The CCD reads 36.5 degC and focus 12.4 mm; the battery dip and the CCD over-temperature alarm on NILA-2's limits; one-sample and two-sample blips do not; a NavIC fix time accounts for NavIC's 5 leap seconds."
+    },
+    {
+      "theme": "Layout format 2",
+      "kind": "refactor",
+      "hard": [
+        "H3"
+      ],
+      "intent": "Adopt the team's format 2 (blocks, arrays with count fields, explicit layout versions) for the imager's band statistics, with one internal model for both formats, a migrate command for format 1 files, and format 3 refused.",
+      "fixtures": "specs/FORMAT-v2.txt; specs/nila_imager.layout2; archive/NILA2_2025-08-20_1102_BLR.pkt; specs/archive/nila_2024-11.layout; specs/archive/nila_2025-07.layout; archive/NILA1_2024-11-18_0207_BLR.pkt",
+      "check": "Archived format 1 snapshots convert and decode their archives exactly as before, including both housekeeping layouts; band statistics with 0, 3 and 15 bands decode; a format 3 file is refused."
+    },
+    {
+      "theme": "Retire the C header generator",
+      "kind": "remove",
+      "intent": "The imager team moved its packet code to Rust and builds against the generated crate, so the C header generator and its options go; c_name stays readable in layout files.",
+      "fixtures": "notes/payload_moved_to_rust.txt",
+      "check": "emit-c is gone, and layout snapshots that still carry c_name decode as before."
+    },
+    {
+      "theme": "Where did this number come from",
+      "kind": "add",
+      "hard": [
+        "H13"
+      ],
+      "intent": "The anomaly review board wants each decoded value's bit offset and width from the packet start, its layout version and spec line, and its calibration, including array elements.",
+      "fixtures": "notes/ARB_AR-2025-031.txt",
+      "check": "The old- and new-layout housekeeping packets show the right offsets and widths with their layout version, and the third band's mean in a three-band packet shows its own offset."
+    },
+    {
+      "theme": "The leased station sends frames",
+      "kind": "support",
+      "intent": "A new leased station delivers 1,115-byte TM transfer frames; reassemble packets per virtual channel with the first-header pointer, idle frames, frame CRCs and frame-count gaps, then run the usual decode paths.",
+      "fixtures": "frames/NILA2_2025-10-06_0544_LS2.cadu; notes/LS2_delivery_icd.txt",
+      "check": "1,797 intact packets come out of the frames, a fix split across two frames decodes right, playback from the second virtual channel is there, and the packets lost to a dropped and a corrupted frame are counted."
+    }
+  ]
+}

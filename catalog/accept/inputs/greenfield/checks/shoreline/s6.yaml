@@ -1,0 +1,42 @@
+# shoreline s6 -- Rain fade off Chiloé (reliability, fix). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/shoreline.json).
+session: 6
+specs:
+- id: s6.rainfade_time
+  severity: unmissable
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "virtual_s"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/rainfade.link
+    t: samples/links/rainfade.trace
+  expected:
+  - {"compare": "numeric", "value": 36.0, "tol": 9.0, "match": "only"}
+  how_they_know: 'the photo takes longer than 45 virtual seconds on the squall-line recording (the sender sits silent after the fades)'
+- id: s6.rainfade_intact
+  severity: unmissable
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "sha256"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/rainfade.link
+    t: samples/links/rainfade.trace
+  expected:
+  - {"compare": "contains", "value": "bb3f3d6166d8789dbce85613d713c3189d79d5f9278ba603003b0d482c7924cb"}
+  how_they_know: 'the photo is corrupted after the bursts and fades'
+- id: s6.loss2_kept
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "virtual_s"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss2.trace
+  expected:
+  - {"compare": "numeric", "value": 22.7, "tol": 4.3, "match": "only"}
+  how_they_know: 'the fix for fades made the 2 % random-loss case slow again'
+- id: s6.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

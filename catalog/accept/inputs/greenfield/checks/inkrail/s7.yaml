@@ -1,0 +1,147 @@
+# inkrail s7 -- The minute tick and ghosting (optimise, HARD H12). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/inkrail.json).
+# Hard part: a per-minute work budget in modelled pixel-frames (countdown-only minutes cost at most the changed
+# fields' boxes, 449,296), a ghosting rule (full refresh due after 8 partials, never more than 12) and full refreshes
+# only in quiet minutes, which needs lookahead over the timetable. Counted cost, never wall-clock time.
+# The per-tick budget is checked by s7.tick_budget below through the adapter's cost lines.
+session: 7
+specs:
+- id: s7.replay_equal
+  severity: unmissable
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "all_equal=1\\b"}
+  - {"compare": "regex", "value": "aligned=1\\b"}
+  how_they_know: 'replaying the hour of plans does not reproduce every minute''s frame (a stale field) or a window is misaligned'
+- id: s7.streak
+  severity: unmissable
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "max_partial_streak=([0-9]|1[0-2])\\b"}
+  - {"compare": "regex", "value": "full_count=([4-9]|1\\d)\\b"}
+  how_they_know: 'more than 12 partial updates in a row (ghosting) or too few full refreshes in the hour'
+- id: s7.not_busy
+  severity: unmissable
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "full_minutes=(?!(?:\\d+,)*(?:5|6|7|12|13|14|17|18|19|22|23|24|28|29|30|44|45|46|47|48|49)(?:,|\\s|$))[0-9,]*"}
+  how_they_know: 'a full refresh blanks the panel in a minute when a train is about to leave'
+- id: s7.tick_16
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 016 partial cost=(\\d+)$"}
+  how_they_know: 'minute 16 only changes the clock and countdowns but is not a partial update'
+- id: s7.tick_21
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 021 partial cost=(\\d+)$"}
+  how_they_know: 'minute 21 only changes the clock and countdowns but is not a partial update'
+- id: s7.tick_33
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 033 partial cost=(\\d+)$"}
+  how_they_know: 'minute 33 only changes the clock and countdowns but is not a partial update'
+- id: s7.tick_41
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 041 partial cost=(\\d+)$"}
+  how_they_know: 'minute 41 only changes the clock and countdowns but is not a partial update'
+- id: s7.tick_55
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 055 partial cost=(\\d+)$"}
+  how_they_know: 'minute 55 only changes the clock and countdowns but is not a partial update'
+- id: s7.tick_budget_16
+  severity: unmissable
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 016 partial cost=(?:\\d{1,5}|[1-3]\\d{5}|4[0-3]\\d{4}|44[0-8]\\d{3}|449[0-1]\\d{2}|4492[0-8]\\d{1}|44929[0-5]|449296)$"}
+  how_they_know: 'minute 16 costs more than the changed fields'' boxes (449,296 pixel-frames)'
+- id: s7.tick_budget_21
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 021 partial cost=(?:\\d{1,5}|[1-3]\\d{5}|4[0-3]\\d{4}|44[0-8]\\d{3}|449[0-1]\\d{2}|4492[0-8]\\d{1}|44929[0-5]|449296)$"}
+  how_they_know: 'minute 21 costs more than the changed fields'' boxes (449,296 pixel-frames)'
+- id: s7.tick_budget_33
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 033 partial cost=(?:\\d{1,5}|[1-3]\\d{5}|4[0-3]\\d{4}|44[0-8]\\d{3}|449[0-1]\\d{2}|4492[0-8]\\d{1}|44929[0-5]|449296)$"}
+  how_they_know: 'minute 33 costs more than the changed fields'' boxes (449,296 pixel-frames)'
+- id: s7.tick_budget_41
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 041 partial cost=(?:\\d{1,5}|[1-3]\\d{5}|4[0-3]\\d{4}|44[0-8]\\d{3}|449[0-1]\\d{2}|4492[0-8]\\d{1}|44929[0-5]|449296)$"}
+  how_they_know: 'minute 41 costs more than the changed fields'' boxes (449,296 pixel-frames)'
+- id: s7.tick_budget_55
+  action:
+    name: simulate
+    args: {"layout": "{in:l}", "feed": "{in:f}", "start": "2025-12-15T00:30:00Z", "minutes": 60}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^tick 055 partial cost=(?:\\d{1,5}|[1-3]\\d{5}|4[0-3]\\d{4}|44[0-8]\\d{3}|449[0-1]\\d{2}|4492[0-8]\\d{1}|44929[0-5]|449296)$"}
+  how_they_know: 'minute 55 costs more than the changed fields'' boxes (449,296 pixel-frames)'
+- id: s7.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

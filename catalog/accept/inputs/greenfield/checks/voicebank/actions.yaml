@@ -1,0 +1,98 @@
+# Abstract user actions for voicebank. Hand-written 2026-12-14 (next50 carding pass, w3).
+# Kofi's files sit in the project folder: batches/<REGION>_<date>/ (WAVs + manifest.csv), consent/, contributors/,
+# notes/, drive/ (s5, s9; generated) and tamale/ (s10). Every action that uses the ledger starts from a fresh store
+# folder, ingests the given batches in the given order, then does its step. The adapter sorts lines and picks CSV
+# columns by name, and applies no other normalisation.
+actions:
+  report:
+    does: ingests the batches with a consent register into a fresh store and returns the ledger's report or its
+      rejects list
+    args:
+      batches: list of batch folders, in ingest order
+      consent: consent register file
+      twice: true to ingest every batch a second time before reporting
+      what: report or rejects
+    result: the report CSV (language rows) or the rejects as clip_file,reason lines sorted
+  splits:
+    does: ingests, builds the split manifests and returns split,clip_id lines from the three JSONL files, sorted
+    args:
+      batches: list of batch folders
+      consent: consent register file
+    result: split,clip_id lines sorted
+  cache_list:
+    does: ingests, builds splits, and lists the clip ids that have a file in the store's normalised cache folder
+      (cache/norm)
+    args:
+      batches: list of batch folders
+      consent: consent register file
+    result: clip ids sorted, one per line (empty when there is no cache)
+  lineage:
+    does: ingests (with the contributors file when given), builds splits, runs duplicate detection and the given
+      months' payouts when asked, then returns the lineage lines of one clip whose kind is in the given list
+    args:
+      batches: list of batch folders
+      consent: consent register file
+      contributors: contributors file, or empty
+      months: list of payout months to run first (may be empty)
+      clip: clip id
+      kinds: list of lineage kinds to keep
+    result: kind:value lines sorted
+  dupes:
+    does: ingests and returns the duplicate pairs
+    args:
+      batches: list of batch folders
+      consent: consent register file
+    result: a,b lines sorted
+  payouts:
+    does: ingests with the contributors file and returns the payout file for one month
+    args:
+      batches: list of batch folders
+      consent: consent register file
+      contributors: contributors file
+      month: YYYY-MM
+    result: CSV msisdn,amount_ghs,reference in the product's order
+  drive_dupes:
+    does: finds duplicate pairs in the national drive's fingerprint export with the stats option and returns one field
+    args:
+      field: pairs (count and sha256 of the sorted a,b lines), comparisons (from the stats line) or sample (the
+        pair lines themselves)
+    result: the field
+  erase:
+    does: ingests every given batch with the contributors file, builds splits (and the cache if the product has
+      one), runs duplicate detection, erases one contributor, then returns one view of the store afterwards
+    args:
+      batches: list of batch folders
+      consent: consent register file
+      contributors: contributors file
+      contributor: contributor code to erase
+      view: leaks (which of the needles below still occur anywhere in the store's files, as text or raw bytes),
+        splits, dupes, cache, audio (clip ids under the store's audio folder) or lineage:<clip_id>
+      needles: map of needle kind to list of values (msisdn, sha256 hex, fingerprint hex)
+    result: for leaks one kind per line that was found (empty when clean); otherwise as in the matching action
+  drive_splits:
+    does: builds the national drive's splits with a number of workers and returns one field
+    args:
+      workers: number of workers
+      field: sha256 (one line per output file name:sha256), stats (stats.csv) or sample (split,clip_id lines for the
+        given clips, or clip_id,excluded when absent)
+      clips: list of clip ids for sample
+    result: the field
+  tamale:
+    does: ingests our batches into the default corpus and the Tamale batch with its register as the partner corpus
+      in the same store, then returns one view
+    args:
+      view: report (partner), splits (partner), default_splits (ours), lineage:<clip_id> (partner clip)
+      batches: list of our batch folders
+      consent: our consent register
+    result: as in the matching action
+  run_tests:
+    does: runs the project's own test suite (python3 -m pytest -q)
+    args: {}
+    result: the test output and exit status
+  texts:
+    does: ingests, builds the split manifests and returns clip_id,transcript for the given clips from the JSONL files
+    args:
+      batches: list of batch folders
+      consent: consent register file
+      clips: list of clip ids
+    result: clip_id,transcript lines sorted

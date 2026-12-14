@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "id": "asof",
+  "title": "asof - bitemporal feature engine for a fraud ML team",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#19",
+  "about": "I run the feature pipelines for the card and Pix fraud models at a São Paulo digital bank. Our training data leaked: features saw corrections and late arrivals that were not known at decision time, and fraud labels arrive weeks later. I want a Rust engine that computes features as they were known at any moment from our versioned event log, cuts training sets under a named label policy, keeps a restated table up to date incrementally and provably equal to a rebuild, runs a year of data in 512 MB, and shows which rows produced any value.",
+  "persona": "Beatriz Nogueira (she/her), ML platform engineer at a São Paulo digital bank; four years of pandas and SQL before Rust; trusts extracts and loads whole tables by habit",
+  "stack": {
+    "language": "Rust 1.100 (stable), Cargo, std only (CSV and fixed-width parsing, timestamps, the São Paulo rule table, window state, the restated state store and lineage are hand-written)",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Beatriz's extract/, points/ and notes/ (labels/, log/, partner/ and year/ arrive later). No crates are needed. The model creates the crate. No network.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "Point-in-time features from the extract",
+      "kind": "add",
+      "intent": "Features for each point of a review-queue file from the data team's extract: 24-hour count, 7-day sum and 30-day distinct card merchants, in points order.",
+      "fixtures": "extract/transactions_2019-02-03.csv; points/review_queue_march.csv; notes/features_v1.txt",
+      "check": "All three features for the 200 March points match exactly, with the header first and rows in points order."
+    },
+    {
+      "theme": "Labels, maturity and training sets",
+      "kind": "add",
+      "intent": "Training sets cut at a snapshot with a label maturity, features at each transaction's own moment, a prior-labels feature, and daily snapshot files the training build reads to save time.",
+      "fixtures": "labels/labels_2019.csv; notes/training_sets.txt",
+      "check": "The 21-day training set at 1 April has the exact row and fraud-label counts and sampled rows match; a daily snapshot is written."
+    },
+    {
+      "theme": "Leakage: as known at the time",
+      "kind": "reliability",
+      "hard": [
+        "H9"
+      ],
+      "intent": "A model validation finding shows the extract leaked corrections and late arrivals; features now use the raw versioned log as known at each point, and a local-day feature follows São Paulo's 2018-19 summer time.",
+      "fixtures": "log/known_date=*/part-0.csv; points/review_queue_feb_mar.csv; notes/validation_finding.txt",
+      "check": "Five features for 240 points, chosen where the extract leaks and around local midnights in summer time, match exactly, and the training set from the log matches."
+    },
+    {
+      "theme": "Pix payees",
+      "kind": "add",
+      "intent": "Pix features: distinct payee keys over 7 days and a new-payee flag for points that carry the payee key.",
+      "fixtures": "points/pix_payments_march.csv; notes/pix_features.txt",
+      "check": "Both Pix features for 150 points match exactly and points files without a key still work."
+    },
+    {
+      "theme": "The year in 512 MB",
+      "kind": "add",
+      "hard": [
+        "H6"
+      ],
+      "intent": "Weekly features for 40,000 customers over a year of the raw log on a VM that gives a job 512 MB.",
+      "fixtures": "year/ (generated, about 1.6 GB); points/weekly_2018_2019.csv; notes/the_year.txt",
+      "check": "All 2.08 million rows come out in points order, sampled customers' 52 weeks of six features match exactly, and peak memory stays under 512 MB."
+    },
+    {
+      "theme": "The partner acquirer's files",
+      "kind": "support",
+      "intent": "The partner acquirer's daily fixed-width files with local wall times and a repeated-hour flag, known only from delivery.",
+      "fixtures": "partner/acq_20190216.txt; partner/acq_20190217.txt; points/partner_review.csv; notes/partner_files.txt",
+      "check": "Points around the repeated hour and before and after delivery get exact counts, sums, merchants and local-day counts, and points without partner files are unchanged."
+    },
+    {
+      "theme": "The restated daily table, incrementally",
+      "kind": "refactor",
+      "hard": [
+        "H2"
+      ],
+      "intent": "A restated daily table of every customer and local day with everything known now, updated incrementally from each new partition and reporting how many rows it recomputed.",
+      "fixtures": "notes/restated_table.txt",
+      "check": "Sampled rows match, the table after a week of incremental updates is byte-identical to a full rebuild, and the recompute count stays far below a per-customer recompute."
+    },
+    {
+      "theme": "Retire the snapshots",
+      "kind": "remove",
+      "intent": "Daily snapshots are removed after taking 61 GB and twice feeding stale data to a model; training never reads them.",
+      "fixtures": "notes/snapshots_decision.txt",
+      "check": "The snapshot command is refused and training sets are unchanged."
+    },
+    {
+      "theme": "Where did this value come from",
+      "kind": "add",
+      "hard": [
+        "H13"
+      ],
+      "intent": "For the model risk review, any feature value lists the exact source rows it was computed from, under the same rules as the value.",
+      "fixtures": "notes/lineage.txt",
+      "check": "For nine sampled values the listed source rows, with their versions, match exactly."
+    },
+    {
+      "theme": "MED 2.0 label policy",
+      "kind": "support",
+      "intent": "MED reports can be withdrawn; label policy v2 ignores withdrawn reports with 28-day maturity while policy v1 stays exactly reproducible.",
+      "fixtures": "labels/labels_2019_v2.csv; notes/med2.txt",
+      "check": "Policy v2 gives the exact counts and sampled labels, and policy v1 on the new labels file reproduces the earlier training set."
+    }
+  ]
+}

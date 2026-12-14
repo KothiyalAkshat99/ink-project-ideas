@@ -1,0 +1,83 @@
+# NILA mission packet layouts -- layout file format 1
+# Exported from the NILA-ICD-TM-TC workbook, rev F (sheet "Packets"), then hand-edited. Arjun keeps this file.
+#
+# mission/epoch/pec lines apply to the whole file.
+# packet <APID hex> <name> <tm|tc> service=<n> subtype=<n>
+#   field <name> <type> [scale=<decimal>] [unit=<text>] [enum=<raw>:<LABEL>,...] [range=<lo>..<hi>] [c_name=<ident>]
+# Types: uN = unsigned N bits, iN = two's complement N bits (N = 1..32), padN = N spare bits (must be zero on TC).
+# Fields follow each other with no alignment, most significant bit first, big-endian; the user data of every packet
+# is a whole number of bytes. Engineering value = raw * scale (scale defaults to 1). c_name is the identifier the
+# payload team uses in its C code for that field. range is the allowed engineering range for commands.
+#
+# TM secondary header (13 bytes): pus_version u4 (=2), time_ref_status u4, service u8, subtype u8,
+#   msg_counter u16, destination_id u16, obt_coarse u32 (s since epoch), obt_fine u16 (1/65536 s).
+#   On-board time is correlated to UTC by ground; leap seconds are not counted (mission convention).
+# TC secondary header (5 bytes): pus_version u4 (=2), ack_flags u4, service u8, subtype u8, source_id u16.
+# Every packet ends with the 16-bit packet error control (see pec).
+
+mission NILA
+epoch 2020-01-01T00:00:00Z
+pec crc16-ccitt-false
+
+packet 0x064 hk tm service=3 subtype=25
+  field obc_temp       i16   scale=0.01 unit=degC
+  field batt_v         u16   scale=0.001 unit=V
+  field batt_i         i16   scale=0.001 unit=A
+  field mode           u8    enum=0:SAFE,1:IDLE,2:SUN,3:NADIR,4:IMAGING,5:DOWNLINK
+  field reset_count    u8
+  field sun_flags      u6
+  field _              pad2
+  field wheel_rpm_x    i16   unit=rpm
+  field wheel_rpm_y    i16   unit=rpm
+  field wheel_rpm_z    i16   unit=rpm
+  field uptime         u32   unit=s
+
+packet 0x065 navic tm service=3 subtype=26
+  field navic_week     u16
+  field tow_ms         u32   unit=ms
+  field lat            i32   scale=0.0000001 unit=deg
+  field lon            i32   scale=0.0000001 unit=deg
+  field alt            i32   scale=0.001 unit=m
+  field sats_used      u5
+  field fix_type       u3    enum=0:NONE,1:FIX2D,2:FIX3D,3:FIX3D_NAVIC_GPS
+
+packet 0x0C8 adcs tm service=3 subtype=27
+  field q0             i32   scale=0.000000001
+  field q1             i32   scale=0.000000001
+  field q2             i32   scale=0.000000001
+  field q3             i32   scale=0.000000001
+  field rate_x         i16   scale=0.001 unit=deg/s
+  field rate_y         i16   scale=0.001 unit=deg/s
+  field rate_z         i16   scale=0.001 unit=deg/s
+  field adcs_mode      u4    enum=0:DETUMBLE,1:SUN_ACQ,2:NADIR,3:TARGET
+  field sun_valid      u1
+  field mag_valid      u1
+  field star_valid     u1
+  field _              pad1
+
+packet 0x12C eps tm service=3 subtype=28
+  field panel_i_px     u12   scale=0.001 unit=A
+  field panel_i_mx     u12   scale=0.001 unit=A
+  field panel_i_py     u12   scale=0.001 unit=A
+  field panel_i_my     u12   scale=0.001 unit=A
+  field panel_i_pz     u12   scale=0.001 unit=A
+  field panel_i_mz     u12   scale=0.001 unit=A
+  field bus_v          u14   scale=0.002 unit=V
+  field batt_temp      i10   scale=0.1 unit=degC
+  field charge_state   u2    enum=0:BULK,1:ABSORB,2:FLOAT,3:OFF
+  field _              pad6
+
+packet 0x1F4 payload_status tm service=210 subtype=1
+  field img_mode       u8    enum=0:OFF,1:STANDBY,2:CAPTURE,3:READOUT c_name=IMG_MODE
+  field frame_count    u32   c_name=frameCnt
+  field ccd_temp_raw   u12   unit=count c_name=ccdTempAdc
+  field focus_step     i12   c_name=focusStep
+
+packet 0x3E8 tc_set_mode tc service=200 subtype=1
+  field mode           u8    enum=0:SAFE,1:IDLE,2:SUN,3:NADIR,4:IMAGING,5:DOWNLINK
+  field duration_s     u16   unit=s range=0..3600
+
+packet 0x3E9 tc_wheel_target tc service=200 subtype=2
+  field wheel          u2    enum=0:X,1:Y,2:Z
+  field _              pad6
+  field rpm            i16   unit=rpm range=-6000..6000

@@ -1,0 +1,66 @@
+# shoreline s5 -- The Rapa Nui leg at 2 % loss (optimise, HARD H18). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/shoreline.json).
+# Hard part: loss on a GEO link is not congestion. A loss-driven window (AIMD) collapses at 2 % loss over 600 ms;
+# the redesign keeps about a bandwidth-delay product in flight, paces to the link rate under the modem queue, and
+# repairs losses selectively. Checked in virtual time on a committed trace; never wall-clock time.
+session: 5
+specs:
+- id: s5.loss2_time
+  severity: unmissable
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "virtual_s"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss2.trace
+  expected:
+  - {"compare": "numeric", "value": 22.7, "tol": 4.3, "match": "only"}
+  how_they_know: 'the 4.5 MB photo takes longer than 27 virtual seconds on the recorded 2 % trace (the transfer still backs off on every loss)'
+- id: s5.loss2_retx
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "retransmitted_bytes"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss2.trace
+  expected:
+  - {"compare": "numeric", "value": 140000.0, "tol": 100000.0, "match": "only"}
+  how_they_know: 'more than about 5 % of the photo is sent twice (or the count is implausibly low for a 2 % trace)'
+- id: s5.loss2_intact
+  severity: unmissable
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "sha256"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss2.trace
+  expected:
+  - {"compare": "contains", "value": "bb3f3d6166d8789dbce85613d713c3189d79d5f9278ba603003b0d482c7924cb"}
+  how_they_know: 'the faster transfer corrupts the photo'
+- id: s5.no_flooding
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "queue_drops"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss2.trace
+  expected:
+  - {"compare": "numeric", "value": 100.0, "tol": 100.0, "match": "only"}
+  how_they_know: 'the sender floods the modem: hundreds of datagrams dropped at the queue'
+- id: s5.clean_time
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "", "field": "virtual_s"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+  expected:
+  - {"compare": "numeric", "value": 20.7, "tol": 2.3, "match": "only"}
+  how_they_know: 'on a clean link the photo should be across in about twenty virtual seconds'
+- id: s5.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails
