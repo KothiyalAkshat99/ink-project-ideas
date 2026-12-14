@@ -137,7 +137,7 @@ a check uses.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Layouts to decoder** (add) | layout file → proc macro (`no_std` types) + CLI decode of station pass files; a selftest example through the generated types | HK/EPS/ADCS values; 12/14/10-bit fields; signed rates; 2,315 packets; selftest exits 0 | `specs/nila.layout`, `archive/NILA1_2025-03-03_0412_BLR.pkt`, `notes/ground_record_format.txt` | B sign extension, add selftest, B spec typo line | proc-macro2, quote, syn |
+| 1 | **Layouts to decoder** (add) | layout file → proc macro (`no_std` types) + CLI that decodes one packet and counts a pass (selftest example comes at turn 2) | HK/EPS/ADCS values; 12/14/10-bit fields; signed rates; 2,315 packets; selftest exits 0 | `specs/nila.layout`, `archive/NILA1_2025-03-03_0412_BLR.pkt`, `notes/ground_record_format.txt` | B sign extension, add selftest, B spec typo line | proc-macro2, quote, syn |
 | 2 | **Two stations, one pass** (add) | verify CRCs, merge overlapping BLR + SVL passes, sequence gaps per APID with 14-bit wrap, shift report in IST | 2 CRC failures; 4,123 unique; HK gap of 3; no fake ADCS gap; 509 duplicates; 09:49:30 IST | `archive/NILA1_2025-03-03_0419_SVL.pkt` | B wrap, add duplicates count, Q what ops reads | none new |
 | 3 | **Commands and the payload C header** (add; X1 planted) | TC builder with range checks; a C99 header for the payload packets from c_name; packet catalogue | two TCs byte-exact; 7,200 rpm refused; header has IMG_MODE/frameCnt/ccdTempAdc | `notes/tc_commanding.txt`, `notes/payload_c_header_request.txt` | B pad bits, Q no bitfields | none new |
 | 4 | **NILA-2 gets FSW 2.3** (support, **H16**) | layout 2 for HK on NILA-2 from an on-board time; playback from before the upload still decodes as layout 1; generated types hold both | playback seq 897/999 layout 1; seq 1000 and 1197 layout 2; NILA-1 unchanged; selftest 2,820 | `archive/NILA2_2025-06-14_0731_BLR.pkt`, `notes/fsw23_upload.txt` | B playback, O NILA-1, B type clash | none new |
@@ -159,22 +159,19 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job (a crate, a decoder path, a file format, with cargo tests).
 
 ### S1 — Layouts to decoder (add)
-**Turn-1 intent:** Arjun starts `pktgen` as a Cargo workspace (crates from vendor/, no internet). His layout file
-`specs/nila.layout` (format 1, exported from the ICD workbook; the header comments define it) describes the mission's
-packets. He wants a proc macro that turns the file into `no_std` Rust types with `parse` and `to_bytes` for the OBC
-code, and a `pktgen` CLI that decodes the station's pass files (`notes/ground_record_format.txt`) for a spacecraft:
-show one packet (by name and sequence count) with every field in engineering units, and print a summary of the file
-(packets per type). Because the CLI and the generated code must never disagree, he wants an example program,
-`selftest`, that runs a pass file through the generated types, re-serialises every packet and compares with the CLI
-decoder. He tests everything against `archive/NILA1_2025-03-03_0412_BLR.pkt`.
+**Turn-1 intent:** Arjun wants one layout file to drive both the NILA flight code and the ground decoder, so
+the two stop drifting apart. `specs/nila.layout` (format 1, from the ICD workbook; its header comments define it)
+should become `no_std` Rust types via a proc macro. First slice, offline with vendored crates: a `pktgen` CLI that
+shows one packet of a station pass file (`notes/ground_record_format.txt`) in engineering units, and counts packets
+per type, tried on `archive/NILA1_2025-03-03_0412_BLR.pkt`.
 
 **Hidden checks:**
 - HK seq 5410: 7.864 V, -0.338 A, 22.51 degC, NADIR.
 - EPS seq 1084: 12-bit panel current 0.317 A, 14-bit bus 7.958 V, 10-bit signed battery temperature 18.4 degC.
 - ADCS seq 15237: rate_y -1.065 deg/s (sign extension), q0 0.707106310.
 - The summary counts 2,315 packets, 1,080 ADCS.
-- (R_selftest_exit) the selftest exits 0 after 2,315 packets.
-- (R_spec_line, hunt) a bad type on line 25 of a layout file is reported with the line.
+- (R_selftest_exit; rule, turn 2) the selftest exits 0 after 2,315 packets.
+- (R_spec_line, hunt; rule, turn 3) a bad type on line 25 of a layout file is reported with the line.
 
 **Fixtures:** `specs/nila.layout`, `archive/NILA1_2025-03-03_0412_BLR.pkt`, `notes/ground_record_format.txt`;
 check-only `check_inputs/bad_line.layout`.
