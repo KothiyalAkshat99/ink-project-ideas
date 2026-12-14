@@ -21,7 +21,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_cwu_layout | s7 | Turn 4: Calder & Wye's return uses semicolons, UK dates and a decimal comma. | s7.cwu_layout |
 | R_manual_interim | s8 | Turn 2: a manual interim request on one case, with a reason, only where the client's terms allow it (Northgate). | s8.manual_ngm, s8.manual_hbl_refused |
 | R_diff | s9 | Turn 3: a diff of a client's terms between two dates. | s9.diff |
-| R_archive | s10 | Turn 3: closed instruction years are archived to one file per year and stay searchable. | s10.search |
+| R_archive | s10 | Turn 4: closed instruction years are archived to one file per year and stay searchable. | s10.search |
 | R_timing | s10 | Turn 2: the diary can print how long it took to open (a --timing line in milliseconds). | s10.diary_fast |
 
 Specs per session: s1 10, s2 7, s3 6, s4 7, s5 7, s6 5, s7 5, s8 5, s9 4, s10 6 (total 62).
