@@ -1,0 +1,71 @@
+# cdledger s9 -- The night the clocks go back (reliability: field report from October 2025, HARD H9). Truth: docs/CLOCKS.md via gen/cdmodel.py.
+session: 9
+rules:
+  R_spring_night: "Turn 2-4: the night of 28 March 2026 is 11 hours long."
+specs:
+- id: s9.night_W06_report
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "shift:W06:2026-10-24:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s9_shift_W06_20261024_night.csv, ordered: true, header: compare}
+  how_they_know: "on 24/25 October Ward 6's night report puts the second 01:05 before the first-hour entries, prints the wrong offsets, drops the late 01:50 entry or orders by time instead of register order"
+- id: s9.night_W06_line
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "shift_line:W06:2026-10-24:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s9_shift_W06_20261024_night.txt}
+  how_they_know: "the change night is not 13 hours"
+- id: s9.night_W204_offsets
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "shift:W204:2026-10-24:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s9_shift_W204_20261024_night.csv, ordered: true, header: compare}
+  how_they_know: "explicit +01:00/+00:00 times and a plain time after them are resolved wrongly"
+- id: s9.night_CAU
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "shift:CAU:2026-10-24:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s9_shift_CAU_20261024_night.csv, ordered: true, header: compare}
+  how_they_know: "a single plain 01:30 is not taken as the first (BST) one"
+- id: s9.day_after
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "shift:W06:2026-10-25:day"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s9_shift_W06_20261025_day.csv, ordered: true, header: compare}
+  how_they_know: "the day shift after the change takes in night entries"
+- id: s9.ordinary_night
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "shift:W06:2026-10-23:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s9_shift_W06_20261023_night.csv, ordered: true, header: compare}
+  how_they_know: "an ordinary night's report changed"
+- id: s9.spring_night_hours
+  rule_id: R_spring_night
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "shift_line:W06:2026-03-28:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s9_shift_W06_20260328_night.txt}
+  how_they_know: "the March change night is not 11 hours"
+- id: s9.page_W06_DIA5
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "page:W06:DIA5"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s9_page_W06_DIA5.csv, ordered: true, header: compare}
+  how_they_know: "the diamorphine page shows the change-night times with the wrong offsets"
+- id: s9.page_W06_MSC20
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "page:W06:MSC20"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s9_page_W06_MSC20.csv, ordered: true, header: compare}
+  how_they_know: "the concentrate page across the change night differs"
+- id: s9.balance
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s9_balance.csv, ordered: true, header: compare}
+  how_they_know: "balances after the change weekend differ"
+- id: s9.verify
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s9-base.cdl', replay: '{in:ci}/replays/s9-change', show: "verify"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\AOK entries=552 checkpoints=39 head=[0-9a-f]{64}\\s*\\Z"}
+  how_they_know: "the register written across the change does not verify"
+- id: s9.clock_refusals
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '-', replay: '{in:ci}/bad/s9', show: "appends"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s9_clock_codes.txt}
+  how_they_know: "a time in the skipped hour or with the wrong offset is accepted, an entry from the previous UK day (but the same UTC day) after midnight BST is refused or a two-day-late one accepted"

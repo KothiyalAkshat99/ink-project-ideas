@@ -1,0 +1,71 @@
+# cdledger s4 -- Corrections, on-the-day entries, pages and shift reports (support: the health board's CD inspection). Truth: docs/CORRECTIONS.md via gen/cdmodel.py.
+session: 4
+rules:
+  R_latest_correction: "Turn 2-4: when an entry is corrected twice, the latest correction is what counts (the difference is taken from the earlier correction, not the original)."
+specs:
+- id: s4.page_W103_MST10
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "page:W103:MST10"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_page_W103_MST10.csv, ordered: true, header: compare}
+  how_they_know: "the register page for MST10 on W103 is wrong: rows missing, a correction not shown at its own place, a retroactive running balance, or local times without their offset"
+- id: s4.page_W118_TAP50
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "page:W118:TAP50"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_page_W118_TAP50.csv, ordered: true, header: compare}
+  how_they_know: "the register page for TAP50 on W118 is wrong: rows missing, a correction not shown at its own place, a retroactive running balance, or local times without their offset"
+- id: s4.page_W06_MSC20
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "page:W06:MSC20"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_page_W06_MSC20.csv, ordered: true, header: compare}
+  how_they_know: "the register page for MSC20 on W06 is wrong: rows missing, a correction not shown at its own place, a retroactive running balance, or local times without their offset"
+- id: s4.page_PHARM_MSI10
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "page:PHARM:MSI10"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_page_PHARM_MSI10.csv, ordered: true, header: compare}
+  how_they_know: "the register page for MSI10 on PHARM is wrong: rows missing, a correction not shown at its own place, a retroactive running balance, or local times without their offset"
+- id: s4.may_balance
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_may_balance.csv, ordered: true, header: compare}
+  how_they_know: "a fortnight with 41 corrections ends on the wrong balances"
+- id: s4.shift_W06_20260510_night
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "shift:W06:2026-05-10:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_shift_W06_20260510_night.csv, ordered: true, header: compare}
+  how_they_know: "the night handover report for W06 on 20260510 lists the wrong rows or balances"
+- id: s4.shift_W118_20260512_day
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "shift:W118:2026-05-12:day"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_shift_W118_20260512_day.csv, ordered: true, header: compare}
+  how_they_know: "the day handover report for W118 on 20260512 lists the wrong rows or balances"
+- id: s4.shift_CAU_20260508_night
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "shift:CAU:2026-05-08:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_shift_CAU_20260508_night.csv, ordered: true, header: compare}
+  how_they_know: "the night handover report for CAU on 20260508 lists the wrong rows or balances"
+- id: s4.shift_line
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '-', show: "shift_line:W06:2026-05-10:night"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s4_shift_W06_20260510_night.txt}
+  how_they_know: "the shift line does not give 12 hours and the entry count"
+- id: s4.corrections_and_lateness
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '{in:ci}/bad/s4', show: "appends"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s4_try_codes.txt}
+  how_they_know: "a correction of a check, of a later or different entry, without a reason, or one that makes stock negative is accepted; an entry two days late or in the future is accepted; a valid correction is refused"
+- id: s4.after_corrections_balance
+  rule_id: R_latest_correction
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '{in:ci}/bad/s4', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_after_balance.csv, ordered: true, header: compare}
+  how_they_know: "after the two corrections the balances are wrong"
+- id: s4.after_corrections_page
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s4-may.cdl', replay: '{in:ci}/bad/s4', show: "page:W118:OXC5"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_after_page.csv, ordered: true, header: compare}
+  how_they_know: "the corrected entry's page does not show both dated notes with their differences"

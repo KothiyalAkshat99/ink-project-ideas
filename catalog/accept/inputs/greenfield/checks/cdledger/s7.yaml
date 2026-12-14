@@ -1,0 +1,24 @@
+# cdledger s7 -- The inspectors' verify: a tampered corpus (support: the health board's CD inspection team, HARD H15). Truth: docs/INSPECTOR.md via gen/cdmodel.py.
+session: 7
+rules: {}
+specs:
+- id: s7.tampered_corpus
+  severity: unmissable
+  timeout: 1200
+  action: {name: verify_dir, args: {reg: '{in:ci}/regs/s3', folder: '{in:ci}/tampered'}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s7_tampered_codes.csv}
+  how_they_know: "one of 44 tampered registers (edited, re-chained, re-signed with the host key, deleted, replayed, swapped, backdated, a leaver's key, rule-breaking entries, CRLF, a Latin-1 byte, anchors) is called OK or named at the wrong line or reason"
+- id: s7.audit_register_ok
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s7-audit.cdl', replay: '-', show: "verify"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\AOK entries=274 checkpoints=29 head=[0-9a-f]{64}\\s*\\Z"}
+  how_they_know: "the untouched audit register does not verify"
+- id: s7.verify_writes_nothing
+  severity: unmissable
+  action: {name: verify_untouched, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s7-audit.cdl'}}
+  inputs: {ci: check_inputs}
+  expected:
+  - {compare: regex, value: "\\A([0-9a-f]{64})\\s[^\\n]*\\n\\1\\s"}
+  - {compare: contains, value: "e593ec9d4238edce156259aaf6e5d4de54afbb0828efb917e282a2c3360aec6f"}
+  how_they_know: "verify changes the register it checks"
