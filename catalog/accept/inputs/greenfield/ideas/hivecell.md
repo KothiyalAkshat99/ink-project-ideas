@@ -186,10 +186,12 @@ the battery work is next.
 ### S3 — The batteries died at Waipawa (optimise, H12, X1)
 **Turn-1 intent:** the field report (`notes/battery_report_waipawa.txt`): at 15 minutes the loggers died in two weeks;
 a wake must average 1.5 mJ on the bench model, radio included; batch records (`docs/sending_v2.txt`: send at 4
-unsent, or when the oldest would be an hour old at the next wake, or on an alert); sleep instead of busy-waiting.
+unsent, or when the oldest would be an hour old at the next wake, or on an alert); sleep instead of busy-waiting. As on
+every bench change, they measure with the sim's `--energy` switch (asked at the end of s2; `docs/energy_model.txt`:
+`ENERGY t=<unix> uj=<n>` per wake and `ENERGY total uj=<sum> wakes=<n>`), and say so in turn 1.
 
 **Hidden checks:**
-- (R_energy) a hidden month at 15 minutes (2,881 wakes + the button): `ENERGY total` at most 1.5 mJ × wakes.
+- (energy switch) a hidden month at 15 minutes (2,881 wakes + the button): `ENERGY total` at most 1.5 mJ × wakes.
 - The month's records unchanged (sampled, count exact).
 - Three days at 15 minutes: at most 80 frames.
 
@@ -235,10 +237,12 @@ coming back.
 **Turn-1 intent:** the field report (`incidents/2026-02-takapau/field_report.txt`): three loggers misbehaved after a
 contractor swapped batteries while they were awake. The log must survive a power cut at any flash operation: at most
 the record being written is lost; everything else reaches the gateway exactly once; a sector left all zeros by an
-interrupted erase is erased again. `bench/hive_031_takapau.bin` is a full ring about to start a new sector.
+interrupted erase is erased again. `bench/hive_031_takapau.bin` is a full ring about to start a new sector. Their test
+habit, stated in turn 1: the sim's `--brownout-at <kind>:<k>` (asked at the end of s4; `docs/brownout_testing.txt`:
+cut before the k-th flash operation of that kind, then `BOOT ... reason=brownout`) at every step kind.
 
 **Hidden checks:**
-- (R_brownout) cuts at the first erase, the first header, the 20th record's pending/data/commit steps, the first
+- (brown-out switch) cuts at the first erase, the first header, the 20th record's pending/data/commit steps, the first
   sent-mark, and the 6th record's pending step: each run has a BOOT reason=brownout line, the exact record count, the
   lost record absent (none for the sent-mark cut) and sampled records exact.
 
