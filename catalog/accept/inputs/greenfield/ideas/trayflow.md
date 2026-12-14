@@ -240,12 +240,12 @@ T12 at 23:30, nights pack the hips); (rule) the report names the missed and shor
 | 7 | wrap | README | — |
 
 ### S4 — Warm trays from Colne (fix)
-**Turn-1 intent:** Colne's theatre manager sent `sterile/reports/colne_theatre_report_2026-03-12.txt`: on the 11th
-the first hip sets arrived warm and one reamer tray was a wet pack. Rhys weighed every tray type
+**Turn-1 intent:** Colne's theatre manager reports warm hip sets and a wet reamer tray on the 11th
+(`sterile/reports/colne_theatre_report_2026-03-12.txt`). Rhys weighed every tray type
 (`sterile/catalogue/tray_weights_2026-03.csv`) and the Authorising Engineer set new rules: cooling 30 / 45 / 60 min
 for under 5 kg / 5–8 kg / 8 kg and over, and trays of 10 kg and over only on ST3's extended-dry program (85 min; a
-load with one such tray runs P7). Plan the 11th again with these rules and show what changes. (This is new
-information, not a defect: the s3 plan followed the rules it was given.)
+load with one such tray runs P7). Plan the 11th again with these rules and the same tie-breaks (longest-waiting set,
+then barcode; lowest staff code) and show what changes. (New information, not a defect: s3 followed its rules.)
 **Fixtures:** sterile/catalogue/tray_weights_2026-03.csv, sterile/reports/colne_theatre_report_2026-03-12.txt.
 **Hidden checks:** coverage = truth (112 ok, 2 late, 2 missed); CV-77322's ORTH-HIP-PRIM now missed; (rule) steriliser
 loads = truth: every set of a ≥ 10 kg type on ST3, never ST1/ST2; ORTH-HIP-PRIM/05 sterilised 01:23 on ST3 and ready
