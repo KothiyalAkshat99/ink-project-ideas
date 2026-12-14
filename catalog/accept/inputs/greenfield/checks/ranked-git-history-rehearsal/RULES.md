@@ -5,8 +5,10 @@ rule id is skipped until the planner releases that rule.
 
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
-| R_quick_mode | s2 | Turn 4 (add): a quick mode without a worktree (--no-worktree): each patch checked on its own against the branch tip, nothing written. | s2.quick_mode |
-| R_context | s3 | Turn 3 (bug/ask): a hunk whose context lines include lines an earlier patch added needs that patch too; list it as a context dependency. | s3.context_edges, s3.context_listed |
+| R_real_author | s1 | Turn 4: the author is the real one from the in-body From: line, with encoded names decoded, not the sender. | s1.authors_decoded |
+| R_quick_mode | s2 | Turn 4: a quick mode without a worktree (--no-worktree): each patch checked on its own against the branch tip, nothing written. | s2.quick_mode |
+| R_context | s3 | Turn 3: a hunk whose context lines include lines an earlier patch added needs that patch too; list it as a context dependency. | s3.context_listed |
+| R_dot | s3 | Turn 4: a Graphviz dot file of the dependencies for xdot, nodes named by patch number, an arrow from a patch to each patch it needs. | s3.graph_line_edges, s3.no_false_edge_6_4, s3.context_edges |
 | R_upstream_separate | s4 | Turn 4 (M): read the upstream bundle on its own; never fetch it into her repo (no upstream refs or remotes left behind). | s4.no_upstream_in_repo |
 | R_pick_blocked | s5 | Turn 4 (add): a pick that needs a patch with a missing base (patch 12 needs 3) says so and names the upstream commits, instead of rehearsing. | s5.pick12_blocked |
 | R_no_base_explain | s6 | Turn 4 (add): for a patch git cannot 3-way (base blob not there), show the hunk that does not match and the lines bsp-5.15 has there with the commits that introduced them. | s6.p11_explained |

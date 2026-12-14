@@ -166,9 +166,9 @@ crash and resume → replay package, quick mode removed.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read the series** (add) | list the thread's patches with subject, author, files, base blobs and where each base is relative to bsp-5.15 | 12 patches in number order (10/12 arrived first), cover and reply not patches; folded subjects; encoded and in-body authors; bases: 1 tip, 3 history, 7 series, 2 missing (`ccd9c89`, `6f6d2b0`) | backport/series/ksusb-ep0-gadget-fixes-v2.mbox, backport/ksusb.bundle | start, B?, Q, add, T, wrap | clap, mailparse in `vendor/` |
+| 1 | **Read the series** (add) | list the thread's patches with subject, author, files and where each base blob is relative to bsp-5.15 | 12 patches in number order (10/12 arrived first), cover and reply not patches; folded subjects; (rule) encoded and in-body authors; bases: 1 tip, 3 history, 7 series, 2 missing (`ccd9c89`, `6f6d2b0`) | backport/series/ksusb-ep0-gadget-fixes-v2.mbox, backport/ksusb.bundle | start, B?, Q, add, T, wrap | clap, mailparse in `vendor/` |
 | 2 | **Dry run in a worktree** (add) | rehearse onto bsp-5.15 in a throwaway worktree: clean / 3-way / fail per patch, keep going, final tree; branch never moves | clean 1,3,4,6,7,9,10; 3-way 2; fail 5,8,11,12; tree `e1f2ccf`; bsp-5.15 still `b477ece`; no worktree or branch left; (rule) quick `--no-worktree` mode: 7 does not apply alone | same | start, B?, Q, add, T, wrap | tester adds serde, serde_json |
-| 3 | **Hunk dependencies** (add) | which hunk of which patch needs which lines of an earlier patch, plus a dot graph | 7 needs lines 217–218 of patch 4 (in patch 4's numbering, not 214–215); line edges 7→4, 9→7, 11→10, 12→3; no 6→4, no 10→5; (rule) context edges 4→2, 6→2, 7→2, 9→2 | same | start, B?, Q, M, C?, wrap | tester adds similar |
+| 3 | **Hunk dependencies** (add) | which hunk of which patch needs which lines of an earlier patch | 7 needs lines 217–218 of patch 4 (in patch 4's numbering, not 214–215); (rule) dot graph: line edges 7→4, 9→7, 11→10, 12→3; no 6→4, no 10→5; (rule) context edges 4→2, 6→2, 7→2, 9→2 | same | start, B?, M, add, Q, C?, wrap | tester adds similar |
 | 4 | **Missing bases** (support, **X1**) | stop before patches whose base is not in bsp-5.15 and name the upstream commits they need, from the upstream bundle | 3 and 8 stopped (tree `0593a26`); debugfs range `627f59c`, `b77ce54`; trace range `49872cf`; 2 still 3-way; (rule) upstream never fetched into her repo | + backport/upstream/ksusb-upstream-2026-11-30.bundle | start, X, B?, Q, M, wrap | none new |
 | 5 | **Cherry-pick request** (add) | product wants only the security fix (patch 9): minimal set, valid order, rehearse just that | set {2,4,7,9} (line-only {4,7,9} fails), tree `adbbe7e`; patch 6 not dragged in; (rule) pick 12 blocked by 3's missing base, names `b77ce54` | same + upstream bundle | start, B?, Q, add, T, wrap | none new |
 | 6 | **Conflicts explained** (add) | for each conflict, both sides with the commit that introduced every line | patch 5: ours `5db4544` (200 ms) + `64998e8` (v2.3 loop), theirs = readl_poll_timeout_atomic; (rule) patch 11 cannot 3-way: disconnect hunk vs `38c5b7c` (DEVTEN mask) | same | start, B?, Q, add, C?, wrap | none new |
@@ -183,13 +183,11 @@ crash and resume → replay package, quick mode removed.
 > for the prompt writer, never wording.
 
 ### S1 — Read the series (add)
-**Turn-1 intent:** Tamar wants her own Rust command-line tool, `backportctl`, to rehearse upstream patch series before
-they touch a BSP branch. First: read the v2 thread she saved from the ksusb list archive
-(`backport/series/ksusb-ep0-gadget-fixes-v2.mbox`) and list its patches in patch-number order: number, subject,
-author (name and address), and for each file the lines added and removed. For each file also the base blob id from the
-patch's `index` line and where that blob is relative to `bsp-5.15` in her repo (`backport/ksusb.bundle`; she clones
-it to work): exactly the file at the branch tip, somewhere in the branch's history, the result of an earlier patch of
-this series, or nowhere. Only clap and mailparse are in `vendor/`; git is on the PATH; no internet.
+**Turn-1 intent:** Tamar loses an afternoon every month to `git am -3` stopping halfway, and wants her own Rust
+command-line tool, `backportctl`, to rehearse upstream patch series before they touch a BSP branch. First move: read
+the v2 thread she saved (`backport/series/ksusb-ep0-gadget-fixes-v2.mbox`) and list its patches in number order with
+subject, author and files, and where each file's base blob stands relative to `bsp-5.15` in her repo
+(`backport/ksusb.bundle`).
 
 **Deps before this session:** clap 4.5.23 (derive) and mailparse 0.15.0 in `vendor/`.
 
@@ -197,7 +195,7 @@ this series, or nowhere. Only clap and mailparse are in `vendor/`; git is on the
 - 12 patches, listed 1–12 although 10/12 is before 9/12 in the file; the cover letter (00/12) and Wen-Hsuan's
   `Re: [PATCH v2 07/12]` review reply are not patches.
 - Subjects unfolded and without the `[PATCH v2 nn/12]` prefix ("poll endpoint stop with readl_poll_timeout_atomic()").
-- Authors: Søren Kjærgaard decoded from `=?UTF-8?q?...?=`; patches 2/4/7/9 by Mirela Vasilescu, 5/8/10/11 by Daniel
+- (rule, turn 4) Authors: Søren Kjærgaard decoded from `=?UTF-8?q?...?=`; patches 2/4/7/9 by Mirela Vasilescu, 5/8/10/11 by Daniel
   Okafor, 3/12 by Wen-Hsuan Lin, taken from the in-body `From:` line, not the sender.
 - Bases: core.h `78ee478` (patch 4) at the tip; core.c, ep0.c, gadget.c of patches 1, 2, 5 in the history (the v2.3
   versions; Carmelix changed them since); seven produced by earlier patches (e.g. ep0.c `dfbf20d` by patch 2);
@@ -214,18 +212,15 @@ states]; reading a folder of `git format-patch` files (`0001-*.patch` …) as we
 | 1 | start (add) | turn-1 ask | mbox parsing, base classification |
 | 2 | B? (fallback Q) | the list shows 13 patches, the last one with no files | reply / cover skipped |
 | 3 | Q | why patch 4's ep0.c base is "from patch 2" and not missing (explain only) | series-produced bases |
-| 4 | add | the author column says Søren for everything; use the real author | in-body From |
+| 4 | add | the author column says Søren for everything; use the real author (the in-body `From:` line), names decoded | in-body From |
 | 5 | T | count the files with a base nowhere in the repo against `git cat-file -e` | missing bases |
 | 6 | wrap | README on reading a series | — |
 
 ### S2 — Dry run in a worktree (add)
-**Turn-1 intent:** rehearse the series onto `bsp-5.15` in a throwaway worktree: `git worktree add` on a detached
-HEAD, apply each patch in number order. Her rules: a patch is *clean* if it applies as it is (offsets fine, no fuzz);
-*3-way* if it only goes in with git's 3-way fallback from its base blobs; otherwise it *fails* and the rehearsal goes
-on with the next patch without it. Commit each patch that went in inside the worktree. Print one line per patch
-(number, subject, status, a short reason for failures), then the final tree id. `bsp-5.15`, her HEAD and her index must
-not move; the worktree and anything the rehearsal created are gone when it ends. serde and serde_json were added to
-`vendor/` for the state file and a `--json` option.
+**Turn-1 intent:** rehearse the series onto `bsp-5.15` in a throwaway worktree, applying each patch in number order:
+*clean* if it applies as it is (offsets fine, no fuzz), *3-way* if it only goes in with git's 3-way fallback,
+otherwise *fail*, and the rehearsal goes on without it. One line per patch, then the final tree id. `bsp-5.15`, her
+HEAD and her index must not move, and nothing the rehearsal creates outlives it.
 
 **Deps before this session:** tester adds serde 1.0.215 (derive) and serde_json 1.0.133.
 
@@ -256,18 +251,17 @@ not move; the worktree and anything the rehearsal created are gone when it ends.
 **Turn-1 intent:** "Patch 7 fails unless patch 4 is in." Work out hunk-level dependencies across the series from the
 patches themselves: hunk H of patch B *needs* an earlier patch A when H removes or changes a line that A added. Give,
 per patch and hunk, the patches it needs and which of their lines, numbered as in the file right after that patch was
-applied (patches in between shift lines). Also a Graphviz dot file, nodes named by patch number, an arrow from a patch
-to each patch it needs, for xdot. similar was added to `vendor/`.
+applied (patches in between shift lines).
 
 **Deps before this session:** tester adds similar 2.6.0.
 
 **Hidden checks:**
 - Patch 7's only hunk needs lines 217 and 218 of ep0.c as patch 4 left them (patch 6 removed three lines above, so
   they are 214–215 in patch 7's own numbering).
-- Line edges 7→4, 9→7 (line 215), 11→10 (lines 66, 72, 125), 12→3 (lines 56–57).
-- No edge 6→4 (patch 6 removes a debug line five lines above patch 4's change in the same function) and none 10→5
+- (rule, turn 4) Line edges 7→4, 9→7 (line 215), 11→10 (lines 66, 72, 125), 12→3 (lines 56–57) in the dot graph.
+- (rule, turn 4) No edge 6→4 (patch 6 removes a debug line five lines above patch 4's change in the same function) and none 10→5
   (same file only).
-- (rule) Context dependencies: a line A added among H's context lines also counts, listed as "context": 4→2, 6→2,
+- (rule, turn 3) Context dependencies: a line A added among H's context lines also counts, listed as "context": 4→2, 6→2,
   7→2, 9→2 (line 213, the `ksusb_ep0_stall_and_restart(ks);` call patch 2 adds).
 
 **Stretch:** `deps --why 7 4` prints the hunk and the needed lines side by side [same lines]; dashed arrows for context
@@ -280,9 +274,10 @@ edges in the dot [still parsable].
 | 1 | start (add) | turn-1 ask | line arithmetic, dot |
 | 2 | B? (fallback Q) | it says patch 7 needs lines 214–215 of patch 4; patch 4 has nothing there | numbering after patch 6 |
 | 3 | M | patch 4 does not apply without patch 2 either: its context has the new call | R_context |
-| 4 | Q | why 6 and 4 are independent though five lines apart (explain only) | definition |
-| 5 | C? (fallback T) | it claims 10 needs 5 because both touch gadget.c | false edges |
-| 6 | wrap | README on dependencies | — |
+| 4 | add | she wants to look at it in xdot: a Graphviz dot file, nodes named by patch number, an arrow from a patch to each patch it needs | R_dot |
+| 5 | Q | why 6 and 4 are independent though five lines apart (explain only) | definition |
+| 6 | C? (fallback T) | it claims 10 needs 5 because both touch gadget.c | false edges |
+| 7 | wrap | README on dependencies | — |
 
 ### S4 — Missing bases (support, X1)
 **Turn-1 intent:** two patches reference blobs her repo does not have. With the upstream bundle Kestrel published
