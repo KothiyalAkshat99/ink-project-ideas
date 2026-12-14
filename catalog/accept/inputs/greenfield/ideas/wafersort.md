@@ -110,7 +110,7 @@ words), never truth.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Reading the test house's STDF** (add) | STDF V4 reader with byte order from FAR; per-wafer and per-lot summary; test statistics; ATDF text output for the test house | good dies per wafer and lot; wafer 2's 51 IDDQ fails; programme/tester named; VREF stats; ATDF has FAR/MIR/PRR | `stdf/T1/MXA210_L2501_W0{1,2,3}.stdf`, `programs/MXA210_WS1_revA_tests.csv` | B endian, add stats, add ATDF, wrap | clap |
+| 1 | **Reading the test house's STDF** (add) | a tool for every STDF drop; first, a V4 reader (byte order from FAR) with a per-wafer and per-lot summary and test statistics; header and ATDF text follow in later turns | good dies per wafer and lot; wafer 2's 51 IDDQ fails; programme/tester named; VREF stats; ATDF has FAR/MIR/PRR | `stdf/T1/MXA210_L2501_W0{1,2,3}.stdf`, `programs/MXA210_WS1_revA_tests.csv` | B endian, add stats, add ATDF, wrap | clap |
 | 2 | **Wafer maps and retests** (add) | maps from PRR X/Y with soft and hard bins (ASCII, CSV); merge retest files with a configurable rule; yield before and after | 441 → 470 good on wafer 2; recovered and still-failing dies in the map; 500 dies a map | `stdf/T1/*_RT1.stdf`, `notes/bins_and_retest.txt` | B retest counted twice, Q which rule, add CSV | none new |
 | 3 | **The second tester's files** (reliability, fix) | the test house moved MXA210 onto a second tester; its files read wrong | VREF stats with names/limits on all 500 results (inheritance); good dies; site-2 die's own results; tester 1 unchanged | `stdf/T2/MXA210_L2502_W0{1,2}.stdf` | B limits lost, B sites swapped, Q spec reading | none new |
 | 4 | **The lot history** (add) | ingest every lot into a SQLite history; `lot list`; trends by product and programme revision | all 30 rev A lots; L2425 93.1 %; VREF lot means; rev B marked | `history/` | B re-ingest duplicates, add trend, Q revision key | rusqlite (bundled) |
@@ -132,18 +132,16 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job (a record family, a merge rule, a pattern detector, with tests).
 
 ### S1 — Reading the test house's STDF (add; X1 planted)
-**Turn-1 intent:** a Rust CLI `wafersort` over the test house's STDF V4 files (`stdf/T1/`, three wafers of lot L2501
-from tester J750-02): decode FAR, MIR, WIR, PIR, PTR, PRR, WRR, HBR/SBR, PCR, MRR with byte order taken from the FAR;
-per-wafer and per-lot summary (tested, good, yield, soft and hard bins), lot/programme/tester from the MIR. Test
-statistics per parametric test against `programs/MXA210_WS1_revA_tests.csv`. Later in the session, the test house's
-engineers do not run her tools, so any file should also come out as ATDF text they can read.
-
+**Turn-1 intent:** Mei-Ling wants her own Rust tool `wafersort` that reads every STDF file the test house sends, keeps a lot
+history and warns her about patterns and drifts before the next lot ships. First move: decode the three wafers of lot
+L2501 in `stdf/T1/` (byte order taken from the FAR) into a per-wafer and per-lot summary of tested dies, good dies,
+yield and soft/hard bins, with per-test statistics against `programs/MXA210_WS1_revA_tests.csv`.
 **Hidden checks:**
 - Wafer 1: 483 good; wafer 2: 441 good; lot 1,412 of 1,500.
 - Wafer 2: soft bin 3 (IDDQ) 51, hard bin 4 51.
-- (R_header) MXA210_WS1, J750-02 and L2501 in the summary.
+- (rule, turn 3) MXA210_WS1, J750-02 and L2501 in the summary.
 - VREF_1V2 on wafer 1: 496 results, mean 1.2001, limits 1.188 / 1.212.
-- (R_atdf) ATDF text has FAR, MIR (with the lot) and PRR lines.
+- (rule, turn 4) ATDF text has FAR, MIR (with the lot) and PRR lines.
 - (hunt) a truncated file and a renamed zip do not panic.
 
 **Fixtures:** `stdf/T1/MXA210_L2501_W01.stdf`, `stdf/T1/MXA210_L2501_W02.stdf`, `stdf/T1/MXA210_L2501_W03.stdf`,
@@ -153,8 +151,8 @@ engineers do not run her tools, so any file should also come out as ATDF text th
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent (decoder, summary) | records, endian |
 | 2 | B? (fallback add) | "every value is 10^-38" (little-endian assumed) | byte order |
-| 3 | add | test statistics | PTR |
-| 4 | add | ATDF text for the test house | writer |
+| 3 | add | she forwards a summary to the product engineer, who asks which lot, programme and tester it came from: name them from the MIR | header |
+| 4 | add | the test house's engineers do not run her tools: any file as ATDF text they can read | writer |
 | 5 | wrap | README | — |
 
 ### S2 — Wafer maps and retests (add; X2 planted)
