@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "id": "stationbox",
+  "title": "stationbox - sandboxed runner for regional offices' QC scripts in a hydromet station-data pipeline, without root",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#14",
+  "about": "I am a data engineer at a national hydromet agency's data centre in Almaty. Five regional offices send Python QC scripts that check hourly station observations, and I run them on a shared server where I have no root. I want a Rust runner that isolates every run with user namespaces, seccomp and rlimits, stops and quarantines misbehaving scripts, keeps a reproducible run ledger, survives being killed mid-batch, runs batches in parallel fairly between offices, and writes a monthly report with Kazakh and Russian station names.",
+  "persona": "data engineer (he/him) at a national hydromet agency's data centre in Almaty; good Python and Go, used Docker, new to building isolation and to Rust",
+  "stack": {
+    "language": "Rust 1.100 stable (cargo --offline, vendored crates); libc + sha2 from s1, serde + serde_json from s9; python3 runs the offices' scripts",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Aidos's scripts/, data/, batches/ and notes/ folders and a vendor/ directory holding libc 0.2.158 and sha2 0.10.8 with their dependencies, with .cargo/config.toml pointing cargo at vendor/ (serde 1.0.210 and serde_json 1.0.128 are added before s9). The model creates the crate. No network; no root.",
+    "dependencies": {
+      "1": [
+        "libc =0.2.158",
+        "sha2 =0.10.8"
+      ],
+      "9": [
+        "serde =1.0.210 (derive)",
+        "serde_json =1.0.128"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "One script, one station file",
+      "kind": "add",
+      "intent": "Run one office's QC script on one station file in an empty scratch directory with the manifest's CPU and output limits, print its output, and keep a ledger record.",
+      "fixtures": "scripts/ALM/range_check/qc.py; scripts/ALM/step_check/qc.py; data/2026-03/36870.csv; notes/sandbox_v1.txt; notes/ledger.txt",
+      "check": "Almaty's range and step checks print exactly the scripts' flags for their stations."
+    },
+    {
+      "theme": "Batches and the run ledger",
+      "kind": "add",
+      "intent": "Batch files of script and input lines, one output file per run, and a ledger export with run ids, hashes and verdicts.",
+      "fixtures": "batches/2026-03_alm.txt; data/stations.csv",
+      "check": "Almaty's batch ledger equals truth, the first output file equals the script's output, and Shymkent's archive listing gets the 8 MB its manifest asks for."
+    },
+    {
+      "theme": "The week the QC server went down",
+      "kind": "reliability",
+      "intent": "After a fork pool and a debug flood took the server down, run every script in its own namespaces with only scratch writable, 32 processes, limits and no network, stopping each misbehaviour with its verdict and keeping the server healthy.",
+      "fixtures": "batches/2026-04_incident.txt; scripts/ATR/parallel_spikes/qc.py; scripts/SHY/debug_dump/qc.py; scripts/UKG/reference_fetch/qc.py; scripts/AST/cache_writer/qc.py; scripts/ALM/endless/qc.py; notes/incident_2026-04-02.txt",
+      "check": "Hard (H15): the incident batch's ledger records process-limit, output-limit, forbidden-syscall, failed and cpu-limit for the five scripts and ok for the good runs after them, and the cache files exist neither next to the input nor in /tmp.",
+      "hard": [
+        "H15"
+      ]
+    },
+    {
+      "theme": "Quarantine and a test hook for restarts",
+      "kind": "add",
+      "intent": "Quarantine stopped scripts by hash with list and release, and add the STATIONBOX_KILL_AT_STEP hook so a batch can be killed on purpose.",
+      "fixtures": "batches/2026-03_month_end.txt; notes/quarantine.txt",
+      "check": "The contractor's script runs once, is quarantined and listed, and the month-end and a held-back batch give the truth ledger rows."
+    },
+    {
+      "theme": "The supervisor dies mid-batch",
+      "kind": "reliability",
+      "intent": "Resume a batch after the supervisor was killed so that every line ends with exactly one ledger record and one output file.",
+      "fixtures": "notes/quarantine.txt",
+      "check": "Hard (H4): the month-end batch killed at runs 3, 8 and 20 and resumed gives the truth ledger rows, 24 output files, and seq 1 to 24 once each.",
+      "hard": [
+        "H4"
+      ]
+    },
+    {
+      "theme": "Eight workers, fair to every office",
+      "kind": "optimise",
+      "intent": "A worker pool with round-robin dispatch by office, with ledger and outputs byte-identical for any number of workers.",
+      "fixtures": "notes/workers.txt",
+      "check": "Hard (H5): with 1 worker the ledger equals the round-robin truth, with 8 workers the ledger and output digests are identical to 1 worker, and a held-back batch with 8 workers equals its truth.",
+      "hard": [
+        "H5"
+      ]
+    },
+    {
+      "theme": "Did stationbox change Atyrau's results?",
+      "kind": "support",
+      "intent": "Reproduce a ledger run and say whether the input, the script or the output changed, to answer an office's question.",
+      "fixtures": "notes/atyrau_question.txt; data/2026-03_redelivered/35708.csv",
+      "check": "Kulsary's run after the re-delivered file reports the input change with both hashes, and an unchanged run reports identical output."
+    },
+    {
+      "theme": "Limits are the agency's",
+      "kind": "remove",
+      "intent": "After offices raised their own output limits, manifests' limit fields are ignored with a warning and every run gets the agency's limits.",
+      "fixtures": "notes/limits_by_agency.txt; scripts/SHY/archive_listing/qc.py",
+      "check": "The archive listing is now stopped at the output limit, the warning names the field and script, and the month-end ledger rows are unchanged."
+    },
+    {
+      "theme": "Script manifest v2",
+      "kind": "refactor",
+      "intent": "JSON manifests with args and a declared output file next to the old text manifests, with v1 scripts running exactly as before.",
+      "fixtures": "scripts/ALM/range_step/qc.py; scripts/ALM/range_step/manifest.json; batches/2026-07_v2_pilot.txt; notes/manifest_v2.txt",
+      "check": "Hard (H3): the mixed pilot batch's ledger and the v2 run's output file equal truth, and Almaty's v1 batch ledger is unchanged.",
+      "hard": [
+        "H3"
+      ]
+    },
+    {
+      "theme": "The monthly report",
+      "kind": "add",
+      "intent": "A monthly report per office with run counts and per-station flag counts, Kazakh and Russian station names, and the month counted in UTC+5.",
+      "fixtures": "notes/monthly_report.txt; data/stations.csv",
+      "check": "The March report for the month-end batch equals truth."
+    }
+  ]
+}
