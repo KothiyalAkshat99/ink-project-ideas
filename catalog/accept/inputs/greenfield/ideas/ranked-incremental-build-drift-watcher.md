@@ -177,13 +177,13 @@ reproducer + on-call README.
 | 1 | **Pair two builds** (add) | read two CI artefact tarballs, check same commit, list artefacts only in one | 18 in both; warm-only `kinematics_legacy.c.o`, `canopen.c.o`; 48215 refused naming 17ab2ff2 and d784e917; metadata files are not artefacts | drift/ci/48209-build-clean.tar.gz, drift/ci/48209-build-warm.tar.gz, drift/ci/48215-build-warm.tar.gz | start, B?, Q, add, T, wrap | cobra in `vendor/` |
 | 2 | **Hash with normalisation** (add) | one status line per artefact after his normalisation rules | DIFFERS: pid.c.o, libmotion.a, rcd; libcore.a/libcomm.a same after ar headers; rctool same after build-id; 12 identical | drift/ci/48224-build-clean, drift/ci/48224-build-warm | start, B?, Q, M, T, wrap | none new |
 | 3 | **The stale input** (reliability) | walk graph + deps to the first divergent target and say why | root generated/version_gen.h, not rebuilt (last ran 27 Nov, build started 3 Dec); modbus/about ← header; ran: trajectory.c.o, libmotion.a, rcd | drift/ci/48240-build-clean, drift/ci/48240-build-warm | start, B?, add, M, T, wrap | none new |
-| 4 | **Steps by output** (add, **X2**) | align two builds' steps by output, not log position; command changes | 18/18 matched, 16 lines moved; only trajectory.c.o command differs; locate says "command changed" | drift/ci/48245-build-clean, drift/ci/48247-nightly-clean | start, X, B?, add, T, wrap | none new |
+| 4 | **Steps by output** (add, **X2**) | align two builds' steps by output, not log position; command changes | 18/18 matched, 16 lines moved; only trajectory.c.o command differs; (rule) locate says "command changed" | drift/ci/48245-build-clean, drift/ci/48247-nightly-clean | start, X, B?, add, add, wrap | none new |
 | 5 | **The allow-list** (add, **X1**) | mask exactly the approved symbol, nothing else | 48237 clean after masking; 48246 about.c.o still DIFFERS (6 → 2 ranges); root version_gen.h; unused rctool entry reported | drift/allow.yaml, drift/release/48237-build-*, drift/release/48246-build-* | start, X, B?, add, Q, wrap | tester adds gopkg.in/yaml.v3 |
-| 6 | **Watch the inbox** (add, **X3**) | process builds as they land, history in bbolt, one DRIFT line per new drift on its first commit | one DRIFT for f242d12e (kinematics.c.o) though 8340c5a8's pair landed first; rerun alerts nothing | drift/inbox-dec07/, drift/history.txt | start, X, B?, M, T, wrap | tester adds go.etcd.io/bbolt |
+| 6 | **Watch the inbox** (add, **X3**) | process builds as they land, one DRIFT line per new drift on its first commit | one DRIFT for f242d12e (kinematics.c.o) though 8340c5a8's pair landed first; rerun alerts nothing | drift/inbox-dec07/, drift/history.txt | start, X, B?, M, T, wrap | tester adds go.etcd.io/bbolt |
 | 7 | **Missing pairs** (support, **X3**) | commits without a clean or warm build are named, never compared across commits | no DRIFT; 857f0c08, a1ccf1c7 "no clean", f710df29 "no warm"; 6 comparisons with the retry | drift/inbox-dec09/, drift/history.txt | start, X, B?, add, Q, wrap | none new |
 | 8 | **Resume** (reliability) | Ctrl-C or a crash mid-run; restart never processes a build twice; half-uploaded folders wait | one DRIFT for 6e60aaa8 across interrupt + restart; the late folder 48465-1291089 picked up; 24 comparisons, group of 3 | drift/inbox-dec11/, drift/history.txt | start, B?, add, Q, T, wrap | none new |
 | 9 | **A month in seconds** (optimise) | October's 604 builds under 30 s; drift episodes queryable by target | 300 comparisons; groups 26e2f605 (7), 79174714 (33), 957dd877 (7); `--target libcore.a` → 957dd877 only; same bytes twice | drift/history-oct/ (604 folders + history.txt) | start, L, B?, M, T, wrap | none new |
-| 10 | **Reproducer and on-call handover** (support) | export a minimal bundle for RC-2318 that replays without CI; README for on-call | replay names version_gen.h first; bundle has no libmotion.a/pid.c.o/ring.c.o/kinematics.c.o; README on-call + replay | drift/tickets/RC-2318.md, drift/release/48246-build-*, drift/allow.yaml | start, add, B?, Q, M, wrap | none new |
+| 10 | **Reproducer and on-call handover** (support) | export a minimal bundle for RC-2318 that replays without CI | replay names version_gen.h first; bundle has no libmotion.a/pid.c.o/ring.c.o/kinematics.c.o; (rule) README on-call + replay | drift/tickets/RC-2318.md, drift/release/48246-build-*, drift/allow.yaml | start, add, B?, Q, M, wrap | none new |
 
 ## Session plans
 
@@ -191,13 +191,10 @@ reproducer + on-call README.
 > for the prompt writer, never wording.
 
 ### S1 — Pair two builds (add)
-**Turn-1 intent:** Marek wants his own Go command-line tool `warmcold` for the clean-vs-warm problem. The CI
-artefacts are in `drift/` next to the project (`drift/NOTES.md` says what the jobs are). First step: take two CI
-artefact tarballs (`drift/ci/48209-build-clean.tar.gz` and `drift/ci/48209-build-warm.tar.gz`), read each
-`build-info.json`, check both are the same commit (`commit_sha`), and list the artefacts present in only one of
-them and how many are in both. An artefact is any file in the tree except `build-info.json`, `.ninja_log`,
-`ninja-graph.dot` and `ninja-deps.txt`. If the commits differ, say so with both short shas (8 characters, like
-GitLab shows) and compare nothing. Only cobra is in `vendor/`, no internet.
+**Turn-1 intent:** Marek wants his own Go command-line tool, `warmcold`, to find out why the fast warm CI build ships
+different binaries from the clean one. First move: take pipeline 48209's two artefact tarballs
+(`drift/ci/48209-build-clean.tar.gz` and `-warm.tar.gz`; `drift/NOTES.md` explains them), refuse, naming both
+commits, if they are not the same commit, and list the artefacts in only one of them and how many are in both, metadata files aside.
 
 **Deps before this session:** github.com/spf13/cobra v1.8.1 in `vendor/`.
 
@@ -207,7 +204,7 @@ GitLab shows) and compare nothing. Only cobra is in `vendor/`, no internet.
 - The tar entries are `./`-prefixed (`./build-info.json`); the four metadata files and directory entries are not
   counted (a naive count gives 22+).
 - 48209 clean vs `48215-build-warm.tar.gz`: refused, naming 17ab2ff2 and d784e917.
-- (rule) The same pairing on an unpacked folder (`drift/ci/48224-build-clean` vs `-warm`) lists the same two
+- (rule, turn 4) The same pairing on an unpacked folder (`drift/ci/48224-build-clean` vs `-warm`) lists the same two
   leftover objects.
 - `go test ./...` passes offline.
 
@@ -258,12 +255,9 @@ ignored. Pair `drift/ci/48224-build-clean` and `-warm`.
 
 ### S3 — The stale input (reliability)
 **Turn-1 intent:** this pair (`drift/ci/48240-build-clean` / `-warm`) differs in several artefacts. Walk the ninja
-graph and name the first divergent target(s): a divergent target whose inputs do not differ. A target's inputs are
-its inputs in `ninja-graph.dot` (`ninja -t graph`; node ids are pointers and differ between the two files, so key
-by label), leaving out phony targets and order-only (dotted) edges, plus its `ninja-deps.txt` entries; deps paths
-are absolute, so strip the `build_dir` from `build-info.json` to match graph paths. For each first divergent target
-say why: if the warm `.ninja_log` shows it did not run in this build (its last line's mtime, in nanoseconds, is
-before `started_at`), it is stale. List what follows from it.
+graph and name the first divergent target(s): a divergent target whose inputs do not differ, a target's inputs being
+its inputs in `ninja-graph.dot` plus its `ninja-deps.txt` entries. Say why each diverged: if the warm `.ninja_log`
+shows it did not run in this build (last run before `started_at`), it is stale. List what follows from it.
 
 **Deps before this session:** none new.
 
@@ -274,9 +268,9 @@ before `started_at`), it is stale. List what follows from it.
 - Follows: `modbus.c.o` and `about.c.o` ← version_gen.h (only via deps: the graph has the header as an order-only
   input), `libcomm.a` ← modbus.c.o, `rcd` ← about.c.o + libcomm.a, `rctool` ← libcomm.a. Without the deps join,
   modbus.c.o and about.c.o look like roots.
-- (rule) Steps the warm build ran this time: `trajectory.c.o`, `libmotion.a`, `rcd` (the warm log has 53 lines from
+- (rule, turn 3) Steps the warm build ran this time: `trajectory.c.o`, `libmotion.a`, `rcd` (the warm log has 53 lines from
   seven runs).
-- (rule) "Why does modbus.c.o differ": version_gen.h.
+- (rule, turn 4) "Why does modbus.c.o differ": version_gen.h.
 
 **Stretch:** `--dot` writes the divergent subgraph as DOT [only the 6 divergent targets and their edges]; `--json`.
 
@@ -285,7 +279,7 @@ before `started_at`), it is stale. List what follows from it.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask | graph walk + deps join |
-| 2 | B? (fallback Q) | it says modbus.c.o and about.c.o are first, both "not rebuilt" | deps absolute paths |
+| 2 | B? (fallback Q) | it says modbus.c.o and about.c.o are first, both "not rebuilt" (the deps paths are absolute; the graph's node ids differ between the two files) | deps absolute paths |
 | 3 | add | which steps did the warm build actually run | log runs vs started_at |
 | 4 | M | ask about one target: why does it differ | explain |
 | 5 | T | does the version in the warm header match any earlier commit in the log | cross-check |
@@ -296,8 +290,7 @@ before `started_at`), it is stale. List what follows from it.
 identical to the day's clean build of the same commit (`drift/ci/48245-build-clean`, `-j16`) but isn't. Compare the
 two builds' steps from their `.ninja_log`s: parallel builds finish steps in a different order, so a step is its
 output, not its line; when an output appears more than once, its last line counts. Print the totals (steps in each,
-matched) and only the steps whose command hash differs or that exist in only one build. `locate` should also say
-"command changed" when a first divergent target's command hash differs.
+matched) and only the steps whose command hash differs or that exist in only one build.
 
 **Deps before this session:** none new.
 
@@ -305,8 +298,8 @@ matched) and only the steps whose command hash differs or that exist in only one
 - 18 steps in each, 18 matched, none only in one; 16 of 18 lines are at different positions.
 - Command hash differs only for `CMakeFiles/motion.dir/src/motion/trajectory.c.o` (`RC_TRACE=1` in the nightly).
 - No other step (ring.c.o, crc32.c.o, ecat_frame.c.o…) is reported.
-- locate on the pair: first divergent trajectory.c.o, "command changed"; follows libmotion.a, rcd.
-- (rule) The five slowest steps of each build: day build led by kinematics.c.o (861 ms).
+- (rule, turn 5) locate on the pair: first divergent trajectory.c.o, "command changed"; follows libmotion.a, rcd.
+- (rule, turn 4) The five slowest steps of each build: day build led by kinematics.c.o (861 ms).
 
 **Stretch:** durations side by side for the matched steps [kinematics.c.o 861 ms in the day build]; wall time per
 build [1,224 ms vs 1,454 ms of ninja time].
@@ -319,7 +312,7 @@ build [1,224 ms vs 1,454 ms of ninja time].
 | 2 | X | the warm 48240 log has 53 lines for 18 outputs: which line is the step | last line wins (X2) |
 | 3 | B? (fallback Q) | it lists most compile steps as different between day and nightly | position alignment |
 | 4 | add | the five slowest steps per build | durations |
-| 5 | T | locate on the nightly pair names the trace flag | command reason |
+| 5 | add | `locate` on the nightly pair should say "command changed" when a first divergent target's command hash differs | command reason |
 | 6 | wrap | README on steps | — |
 
 ### S5 — The allow-list (add, X1)
@@ -357,12 +350,10 @@ drift/release/48246-build-clean, drift/release/48246-build-warm.
 
 ### S6 — Watch the inbox (add, X3)
 **Turn-1 intent:** CI now rsyncs every build into the NAS inbox as `<pipeline>-<job>/`. `warmcold watch` should
-process what is there (and later what lands), keep its history in a bbolt file (bbolt is now in `vendor/`), pair
-builds by commit, compare them, and group drift: a drift group is consecutive compared commits, in git order from
-`drift/history.txt` (git log of main, newest first), with the same first divergent target(s). A drift belongs to
-the first commit where it appears, never a later one, whatever order the builds land in. Each new group gets one
-line starting with `DRIFT` with the first commit's short sha and the root target(s); a summary line ends with the
-number of comparisons and the drift groups, or "no drift". Try `drift/inbox-dec07/`.
+process what is there, pair builds by commit, compare them and group drift: consecutive compared commits, in git
+order from `drift/history.txt`, with the same first divergent target(s). A drift belongs to the first commit where it
+appears, whatever order builds land in; each new group gets one line starting with `DRIFT` with that commit's short
+sha and the root target(s). Try `drift/inbox-dec07/`.
 
 **Deps before this session:** tester adds go.etcd.io/bbolt v1.4.0 (+ golang.org/x/sys v0.29.0).
 
@@ -371,7 +362,7 @@ number of comparisons and the drift groups, or "no drift". Try `drift/inbox-dec0
   `CMakeFiles/motion.dir/src/motion/kinematics.c.o`; group of 2 comparisons (f242d12e, 8340c5a8).
 - Arrival order: 09a7b6df's pair completes first, then 8340c5a8's, then f242d12e's (its clean job waited for a
   runner); an arrival-order watcher alerts on the docs commit.
-- (rule) Running it again over the same inbox and database processes nothing and prints no DRIFT line.
+- (rule, turn 4) Running it again over the same inbox and database processes nothing and prints no DRIFT line.
 
 **Stretch:** `watch --interval 60s` polling loop with Ctrl-C [same result as `--once`]; `drifts --json`.
 
@@ -382,8 +373,8 @@ number of comparisons and the drift groups, or "no drift". Try `drift/inbox-dec0
 | 1 | start (add) | turn-1 ask | pairing + grouping + bbolt |
 | 2 | X | the alert names 8340c5a8, a docs commit | arrival vs commit order (X3) |
 | 3 | B? (fallback Q) | the cron run five minutes later alerted again | idempotent reruns |
-| 4 | M | rerun must not repeat alerts (state in the db) | persistence |
-| 5 | T | the group's comparisons: does it end where the warm dir was wiped | grouping |
+| 4 | M | rerun must not repeat alerts: keep the watcher's history in a bbolt file (bbolt is in `vendor/`) | persistence |
+| 5 | T | a summary line with the number of comparisons and drift groups (or "no drift"); does the group end where the warm dir was wiped | grouping |
 | 6 | wrap | README on watch | — |
 
 ### S7 — Missing pairs (support, X3)
@@ -475,15 +466,14 @@ everything that touched `libcore.a`.
 Export a reproducer for the 48246 release pair (with `drift/allow.yaml`): a bundle with only what shows the first
 mismatch (the first divergent target from both builds, its artefact inputs, the graph/deps/log lines for them, both
 `build-info.json` files, the allow entries used, the expected result) and a `replay` that re-checks the bundle on a
-laptop without CI or the original trees and reports the same first mismatch. Then the README section for the
-on-call rota: what a DRIFT line means, how to export and replay, who to call.
+laptop without CI or the original trees and reports the same first mismatch.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Replay (with the original trees deleted) names `generated/version_gen.h` as the first divergent target.
-- (rule) The bundle has no `libmotion.a`, `pid.c.o`, `ring.c.o` or `kinematics.c.o` (not part of the mismatch).
-- README has an on-call section and explains replay.
+- (rule, turn 3) The bundle has no `libmotion.a`, `pid.c.o`, `ring.c.o` or `kinematics.c.o` (not part of the mismatch).
+- (rule, turn 2) README has an on-call section and explains replay.
 
 **Stretch:** `replay --verbose` shows the differing bytes of the header [the commit id]; a bundle checksum file
 [replay refuses an edited bundle].
@@ -494,7 +484,7 @@ drift/allow.yaml.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | export + replay |
-| 2 | add | the README on-call section | handover |
+| 2 | add | the README section for the on-call rota: what a DRIFT line means, how to export and replay, who to call | handover |
 | 3 | B? (fallback Q) | the bundle is the whole tree (2 × 115 KB, every object) | minimal bundle |
 | 4 | Q | what QA should write on the delivery note for this cell (explain only) | verdict wording |
 | 5 | M | replay prints the expected vs found first mismatch side by side | replay output |
