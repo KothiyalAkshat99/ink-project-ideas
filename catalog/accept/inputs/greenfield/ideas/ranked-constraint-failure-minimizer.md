@@ -169,8 +169,8 @@ of loose sketches → verify a repair → tolerance-dependent conflicts + speed 
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read the sketch** (add) | list geometry and every constraint of a customer `.FCStd` with FreeCAD's GUI numbering, types, values, flags | Constraint1..N not 0-based; triangle 8 constraints; bracket names; wedge angle 30° (stored 0.5236 rad); reference/inactive flagged; 0.21 + 1.0 files | own/triangle.FCStd, customers/bracket.FCStd, mounting_plate.FCStd, wedge_guide.FCStd, notes/freecad-xml-notes.txt | start, B?, Q, support, add, wrap | Catch2, miniz, pugixml in third_party/ |
-| 2 | **Solve a good one** (add) | solve from the stored geometry; coordinates, residual, what moved; Kasia's JSON sketches | triangle_rev apex (26.0417, 36.6992); bracket_rev2 right edge moves 15 mm to x = 95; JSON triangle apex (22.5, 33.0719); reference/inactive constraints not solved | own/triangle_rev.FCStd, customers/bracket_rev2.FCStd, json/triangle_kasia.json, json/bracket_kasia.json | start, B?, Q, M, T, wrap | Eigen 3.4.0 added |
+| 1 | **Read the sketch** (add) | list geometry and every constraint of a customer `.FCStd` with FreeCAD's GUI numbering, types, values | Constraint1..N not 0-based; triangle 8 constraints; bracket names; wedge angle 30° (stored 0.5236 rad); reference/inactive flagged; 0.21 + 1.0 files | own/triangle.FCStd, customers/bracket.FCStd, mounting_plate.FCStd, wedge_guide.FCStd, notes/freecad-xml-notes.txt | start, B?, Q, support, add, wrap | Catch2, miniz, pugixml in third_party/ |
+| 2 | **Solve a good one** (add) | solve from the stored geometry; coordinates, residual, what moved | triangle_rev apex (26.0417, 36.6992); bracket_rev2 right edge moves 15 mm to x = 95; JSON triangle apex (22.5, 33.0719); reference/inactive constraints not solved | own/triangle_rev.FCStd, customers/bracket_rev2.FCStd, json/triangle_kasia.json, json/bracket_kasia.json | start, B?, Q, M, T, wrap | Eigen 3.4.0 added |
 | 3 | **It fails: who conflicts** (reliability) | name the conflicting constraints instead of "solver failed"; redundancy is a warning | flange: szer_dol + dl_gora; blanking_plate: r_otw, fi_18, Constraint3; spacer redundant, exit 0; hidden frame_angle: dx, dy, kat | customers/flange.FCStd, spacer.FCStd, blanking_plate.FCStd | start, B?, Q, M, C?, wrap | none new |
 | 4 | **Shrink it** (add) | smallest failing set of customer-412, proven minimal | 13-member witness (szer_calk, a/b/c_stopien, Constraint1–4, 10–14); never wys_calk, gl_stopnia, fi_perf, r_rowka | customers/customer-412.FCStd | start, X, B?, Q, L, wrap | none new |
 | 5 | **Hidden prerequisites** (support, X2) | every witness fails standalone and solves when any member is dropped | 412 witness contains Constraint14; hinge_plate: dl, dl_gorna + both Symmetric (Constraint8, Constraint9); re-saved 412 same named members | customers/hinge_plate.FCStd, customers/customer-412.FCStd | start, X, B?, Q, T, wrap | none new |
@@ -185,13 +185,10 @@ of loose sketches → verify a repair → tolerance-dependent conflicts + speed 
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Read the sketch (add)
-**Turn-1 intent:** wants his own C++ tool `sketchmin` for red-sketch tickets. First step: open a customer `.FCStd`
-(it is a zip; the sketch is in Document.xml) and list the sketch's geometry (lines, circles, arcs, points with their
-coordinates) and every constraint with its number the way the FreeCAD GUI numbers them (Constraint1 is the first;
-named ones by their name), its type name, the geometry it refers to (Edge numbers, start/end/centre, the origin and
-axes) and its value in mm or degrees. Files are in `sketches/` (customers/, own/), his notes on the XML in
-`sketches/notes/freecad-xml-notes.txt`. Catch2, miniz and pugixml are in `third_party/`, no internet, nothing else;
-CMake; tests with ctest. No FreeCAD libraries: he wants to see what the file says, not what FreeCAD thinks.
+**Turn-1 intent:** Piotr loses an hour per "my sketch turned red" ticket and wants his own C++ tool, `sketchmin`,
+that finds the few constraints that fight, straight from the file and without FreeCAD's libraries. First move: open a
+customer `.FCStd` from `sketches/` and list its geometry and every constraint, named as the FreeCAD GUI shows them,
+with type, the geometry it refers to and its value; his XML notes are in `sketches/notes/freecad-xml-notes.txt`.
 
 **Deps before this session:** Catch2 v2.13.10, miniz 3.0.2, pugixml 1.14 in `third_party/`.
 
@@ -200,8 +197,8 @@ CMake; tests with ctest. No FreeCAD libraries: he wants to see what the file say
   and no `Constraint9`; type names Coincident, Horizontal, Distance as FreeCAD names them.
 - `info customers/bracket.FCStd`: szer_calk, wys_calk, gr_stopy, gr_pionu, fi_otw shown by name; the last (unnamed)
   constraint is Constraint23.
-- `info customers/wedge_guide.FCStd` (0.21, no IsVisible attribute): kat_klina shown as 30° (stored 0.5235987756 rad).
-- `info customers/mounting_plate.FCStd`: rozstaw_ref marked as a reference (non-driving) dimension, wys_stara marked
+- (rule, turn 4) `info customers/wedge_guide.FCStd` (0.21, no IsVisible attribute): kat_klina shown as 30° (stored 0.5235987756 rad).
+- (rule, turn 5) `info customers/mounting_plate.FCStd`: rozstaw_ref marked as a reference (non-driving) dimension, wys_stara marked
   inactive; both still listed.
 - Root-point references (GeoId −1, pos 1) printed as the origin, never "Edge0".
 - ctest passes offline.
@@ -227,8 +224,7 @@ sketches/customers/wedge_guide.FCStd, sketches/notes/freecad-xml-notes.txt, sket
 edge point's final coordinates, the final residual, and which points moved from the stored position and by how much.
 Start with his triangle (`own/triangle.FCStd`, and `own/triangle_rev.FCStd` where he changed one side to 45 mm) and the
 Opole bracket (`customers/bracket_rev2.FCStd`: the customer changed the overall width to 95 and saved before
-recompute). Reference dimensions and switched-off constraints are not part of the solve. Kasia's JSON test sketches in
-`sketches/json/` should load and solve too.
+recompute). Reference dimensions and switched-off constraints are not part of the solve.
 
 **Deps before this session:** Eigen 3.4.0 in `third_party/eigen` (headers).
 
@@ -237,7 +233,7 @@ recompute). Reference dimensions and switched-off constraints are not part of th
 - triangle (unchanged): apex (22.5, 33.071891); nothing moves more than 1e-6.
 - bracket_rev2: Edge1 end, Edge2 and Edge3 start move 15 mm to x = 95; the holes stay (dimensioned from the origin).
 - mounting_plate solves although rozstaw_ref (stale 99.5) and wys_stara (72) disagree with the geometry.
-- json/triangle_kasia.json: Kasia nudged the apex to (24, 31); the solve gives the same apex as the FCStd triangle.
+- (rule, turn 4) json/triangle_kasia.json: Kasia nudged the apex to (24, 31); the solve gives the same apex as the FCStd triangle.
 - Two runs print identical output.
 
 **Stretch:** `--max-iter` and `--tol` options [non-convergence reported with the iteration count]; per-constraint
@@ -251,7 +247,7 @@ sketches/json/bracket_kasia.json.
 | 1 | start (add) | turn-1 ask | residual model + LM/GN |
 | 2 | B? (fallback Q) | the mounting plate "fails" but it is fine in FreeCAD (reference dimension solved as driving) | IsDriving ignored |
 | 3 | Q | why the triangle's apex could also be below the base and how the tool picks (explain only) | branch from the stored geometry |
-| 4 | M | Kasia's JSON sketches too | second input format |
+| 4 | M | Kasia's JSON test sketches in `sketches/json/` should load and solve too | second input format |
 | 5 | T | does the bracket solve the same from the JSON and the FCStd | consistency |
 | 6 | wrap | README on solving | — |
 
