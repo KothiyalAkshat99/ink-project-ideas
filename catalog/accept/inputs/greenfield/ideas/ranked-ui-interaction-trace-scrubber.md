@@ -191,13 +191,11 @@ minimal reproducer → multi-window captures, fast (clash X2) → tracker case w
 > for the prompt writer, never wording.
 
 ### S1 — Read a trace (support)
-**Turn-1 intent:** Jonas wants his own C++ command-line tool `framescrub` for TandVy's traces. First the reader:
-`captures/search_keypress.trace.json` is one keypress (an `l`) in patient search, written by the app's TraceScope
-recorder (Chrome Trace Event Format, object form; the macro header is in `captures/tracescope.h`). Load it and print
-the events in timestamp order, one per line: time in ms from the start of the recording, thread name (from the `M`
-thread_name events), name, category and duration where there is one. A TRACE_BEGIN/TRACE_END pair on one thread is one
-slice with its duration; metadata events are not events. Total at the end. CMake project, C++17;
-`third_party/` already has nlohmann/json 3.11.3 and googletest 1.15.2, no internet, nothing else.
+**Turn-1 intent:** Jonas wants his own C++ command-line tool `framescrub` to see where the time goes between a key and
+the screen in TandVy, from the app's own traces. First the reader: `captures/search_keypress.trace.json` is one
+keypress in patient search, written by the TraceScope recorder (header in `captures/tracescope.h`). List its events
+in timestamp order, one per line with thread name and duration, each slice once, and a total. CMake, C++17;
+nlohmann/json and googletest are in `third_party/`, no internet.
 
 **Deps before this session:** `third_party/nlohmann/json.hpp` (v3.11.3), `third_party/googletest/` (v1.15.2).
 
@@ -257,21 +255,19 @@ type [counts].
 | 6 | wrap | README on the a11y log | — |
 
 ### S3 — Frame scrubber window (add)
-**Turn-1 intent:** a desktop window (Qt 6 Widgets, installed on the machine) on a trace with a frame slider. Frames
-are numbered 1, 2, 3 from the first VSync of the recording (the args.frame counter is since app start; ignore it);
-frame k runs from its VSync to the next. Picking a frame shows the slices that start in it (thread, name, start,
-duration) and its state: presented if a QBackingStore::flush starts in it; dropped if an UpdateRequest was already
-waiting when the frame began (no flush since that request) and no flush started before it ended; otherwise idle. The
-same table on the command line (`frames`). It must also run without a display: `QT_QPA_PLATFORM=offscreen` and a
-`--screenshot` option. Try `captures/search_b_60hz.trace.json`: frame 2 dropped the list update, frame 3 shows it.
+**Turn-1 intent:** a desktop window (Qt 6 Widgets, on the machine) on a trace with a frame slider. Frames count 1, 2,
+3 from the recording's first VSync (ignore args.frame), each up to the next VSync. Picking a frame shows the slices
+starting in it and its state: presented if a QBackingStore::flush starts in it; dropped if an UpdateRequest was
+waiting at its start and no flush came before its end; otherwise idle. The same table on the command line. Try
+`captures/search_b_60hz.trace.json`.
 
 **Deps before this session:** Qt 6 Widgets from the system (`find_package(Qt6 COMPONENTS Widgets)`).
 
 **Hidden checks:**
 - Frame states 1–6: presented, dropped, presented, idle, presented, idle.
 - Frame 3: presented, 13 slices starting in it, including PatientListView::paintEvent and QBackingStore::flush.
-- Screenshot PNG written offscreen and non-empty.
-- (rule) `--dump-model` JSON of the panel; frame 2's dump says dropped; frame 3's dump does not list the layout that
+- (rule R_offscreen, turn 4) Screenshot PNG written offscreen and non-empty.
+- (rule R_dump_model, turn 5) `--dump-model` JSON of the panel; frame 2's dump says dropped; frame 3's dump does not list the layout that
   started in frame 1 (minor).
 
 **Stretch:** keyboard left/right steps frames [dump follows]; colour per state in the slider track [screenshot
@@ -284,9 +280,10 @@ differs between states].
 | 1 | start (add) | turn-1 ask | frame model + viewer |
 | 2 | B? (fallback Q) | frame 2 shows as idle though the list update was waiting | pending-update rule |
 | 3 | Q | why the caret blink in frame 5 counts as presented (explain only) | flush rule |
-| 4 | add | dump what the panel shows as JSON so it can be diffed | headless model export |
-| 5 | T | run it offscreen and look at the PNG | offscreen QPA |
-| 6 | wrap | README: viewer and offscreen use | — |
+| 4 | add | it must also run without a display: `QT_QPA_PLATFORM=offscreen` and a `--screenshot` option | offscreen QPA |
+| 5 | add | dump what the panel shows as JSON so it can be diffed | headless model export |
+| 6 | T | run it offscreen and look at the PNG and the dump for frames 2 and 3 | offscreen check |
+| 7 | wrap | README: viewer and offscreen use | — |
 
 ### S4 — Find the slow interaction (add)
 **Turn-1 intent:** `captures/lindqvist_typing.trace.json` is him typing "lindqvist" in the full patient list. An
@@ -467,20 +464,19 @@ minutes.
 ### S10 — Replay case for the tracker (refactor)
 **Turn-1 intent:** QA wants a case for the 4.13 regression they can open in Perfetto. From the two builds' traces and
 one typed key (the `v`, where the detail card appears): one trace file with both builds' cut of that keystroke as two
-processes named after the builds, each shifted so its InputEvent is at 0, durations unchanged; a Markdown summary
-(latency and stages on both builds, what moved) and a README for QA. And put all writing of traces in one place: every
-export (redact, reduce, case) goes through the same writer, which always redacts.
+processes named after the builds, each shifted so its InputEvent is at 0, durations unchanged, plus a Markdown
+summary (latency and stages on both builds, what moved).
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Case file has "4.12.0" and "4.13.0", PatientListView::paintEvent 2938.537 µs and 9096.134 µs.
 - Aligned at the key press: the paints at +24311.998 and +24921.696 µs (±0.01).
-- No "lindqv" (the typed query) in the case.
+- (rule R_one_writer, turn 2) No "lindqv" (the typed query) in the case.
 - Summary: 28.02 ms vs 34.73 ms for v, names paint.
-- `reduce --component PatientRecord` on the support trace keeps the 92114.375 µs load and has no "Lindqvist",
+- (rule R_one_writer, turn 2) `reduce --component PatientRecord` on the support trace keeps the 92114.375 µs load and has no "Lindqvist",
   "Maja", "1991-06-24".
-- README mentions Perfetto and the case.
+- (rule R_readme, turn 5) README mentions Perfetto and the case.
 
 **Stretch:** `case --frames` adds the frames covered as instants [VSync count]; Jira-ready plain-text summary.
 
@@ -490,7 +486,7 @@ captures/support/SUP-2291_patient_open.trace.json.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | case export |
-| 2 | refactor | one writer for every export | redaction everywhere |
+| 2 | refactor | put all writing of traces in one place: every export (redact, reduce, case) goes through the same writer, which always redacts | redaction everywhere |
 | 3 | B? (fallback Q) | in Perfetto the two builds are seconds apart | rebase to the key press |
 | 4 | Q | which numbers QA should read first (explain only) | summary |
 | 5 | add | README for QA | handover |

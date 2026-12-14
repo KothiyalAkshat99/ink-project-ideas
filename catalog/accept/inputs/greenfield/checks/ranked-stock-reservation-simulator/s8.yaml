@@ -1,7 +1,8 @@
 # holdreplay s8 -- Demand spikes (add). Hand-written 2026-12-11. Truth: truth/s8_*.csv, holdreplay_truth.json s8.
 session: 8
 rules:
-  R_adjust_guard: 'Turn 3-5: a refused stock adjustment is named in the report with its partition and offset.'
+  R_cycle_counts: 'Turn 4: the warehouse''s cycle counts now come through the topic as StockAdjusted; a correction may only take free units, never held or sold ones, otherwise it is refused.'
+  R_adjust_guard: 'Turn 5: a refused stock adjustment is named in the report with its partition and offset.'
 specs:
 - id: s8.spike_deterministic
   severity: unmissable
@@ -16,6 +17,7 @@ specs:
   how_they_know: the generated spike does not replay cleanly with the per-event conservation check, or the check is
     not mentioned at all
 - id: s8.cycle_counts_state
+  rule_id: R_cycle_counts
   action: {name: replay_stock, args: {events: ['{in:cyc}']}}
   inputs: {cyc: samples/replay-data/events/cycle_counts.jsonl}
   expected: {compare: csv-equal, truth: truth/s8_stock_cycle_counts.csv}
@@ -29,6 +31,7 @@ specs:
   - {compare: regex, of: all, value: '(?i)(refus|reject|exceed|not enough|insufficient|would go negative|negative)'}
   how_they_know: a damaged-stock correction of 4 lights with only 2 free is applied silently or not tied to its offset
 - id: s8.adjust_refused_state
+  rule_id: R_cycle_counts
   action: {name: replay_stock, args: {events: ['{in:vio}']}}
   inputs: {vio: check_inputs/adjust_violation.jsonl}
   expected: {compare: csv-equal, truth: truth/s8_stock_adjust_violation.csv}

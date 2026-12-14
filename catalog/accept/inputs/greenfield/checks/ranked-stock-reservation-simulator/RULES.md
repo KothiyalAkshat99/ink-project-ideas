@@ -16,7 +16,8 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_late_counts | s6 | Turn 3-5: the comparison also shows late payments per policy. | s6.compare_late |
 | R_dup_report | s7 | Turn 3-5: the report says how many re-delivered messages (same eventId) were skipped. | s7.duplicates_counted |
 | R_same_dump_twice | s7 | Turn 5-7: the same dump passed twice by mistake must give the same stock. | s7.same_dump_twice |
-| R_adjust_guard | s8 | Turn 3-5: a refused stock adjustment is named in the report with its partition and offset. | s8.adjust_refused_named |
+| R_cycle_counts | s8 | Turn 4: the warehouse's cycle counts now come through the topic as StockAdjusted; a correction may only take free units, never held or sold ones, otherwise it is refused. | s8.cycle_counts_state, s8.adjust_refused_state |
+| R_adjust_guard | s8 | Turn 5: a refused stock adjustment is named in the report with its partition and offset. | s8.adjust_refused_named |
 | R_policy_at | s9 | Turn 3-5: ask which policy version was live at a given moment. | s9.policy_at_boundary, s9.policy_at_before |
 | R_stranded_report | s10 | Turn 2-4: the replay report lists cancelled orders that still hold units (stranded holds). | s10.stranded_named |
 

@@ -159,14 +159,14 @@ error.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Parse proofs** (add) | read last year's PS2 proofs (bars, Fitch bars, justifications) and print each back as a structure listing in proper symbols; refuse unreadable lines with the line number | 2–6/3–5 nested subproofs; 4–5 and 6–7 stay two subproofs; `A → B → C` refused with its line; tight bars `|||` read; canonical `A → (B ∧ C)` | logic/notation.txt, logic/ps2/ | start, Q, B?, M, T, wrap | clap, serde, serde_json in `vendor/` |
-| 2 | **Check rules** (add) | check every line against the basic rules in rules_ch15.txt and report the first bad line; exit code for scripts | 6 correct proofs (cites reversed, ¬E 5, 2, ∨I on the left, IP, X) stay correct; bad lines 8/4/3/6; open subproof and missing conclusion caught | logic/rules_ch15.txt, logic/ps2_batch2/ | start, B?, Q, C?, add, M, wrap | none new |
+| 2 | **Check rules** (add) | check every line against the basic rules in rules_ch15.txt and report the first bad line | 6 correct proofs (cites reversed, ¬E 5, 2, ∨I on the left, IP, X) stay correct; bad lines 8/4/3/6; open subproof and missing conclusion caught | logic/rules_ch15.txt, logic/ps2_batch2/ | start, B?, Q, C?, add, M, wrap | none new |
 | 3 | **Explain** (add) | a student-facing explanation: the bad line, the rule, the cited lines with formulas, what the rule needed; also what a line depends on | Theo's line 4 shows A ↔ B and →E; valid proofs get no error words; depends 5 → 1,2,3; 6 → 1,2; 7 → 1 | logic/ta_feedback_ps2.txt | start, B?, add+Q, M, T, wrap | none new |
 | 4 | **Scope errors** (reliability, **X1**) | catch citations of lines in closed subproofs, later lines, the line itself, ranges that are not whole subproofs, late premises | 12 ps3_scope proofs each at the right line with the right category; 2 hidden; batch-2 valid proofs still valid | logic/ps3_scope/ | start, X, B?, Q, reliability, wrap | none new |
 | 5 | **Rule sets by week** (add) | weeks 1–4 basic rules, from week 5 DS/MT/DNE/LEM/DeM, from week 8 first-order; the course plan file decides; derived rules implemented | MT/DeM proofs refused in week 3 at the right line, accepted in week 5; MT on the antecedent refused; 4.4 with no premises | logic/course_plan.txt, logic/ps4/ | start, M, B?, Q, add, wrap | none new |
 | 6 | **Resubmissions** (add, **X3**) | compare first and second attempts: FIXED / STILL WRONG / NEW ERROR / BROKE EARLIER / UNCHANGED / NOW WRONG with line numbers | six pairs with shifted numbering; every bad line listed, not only the first | logic/ps4_resub/ | start, X, B?, Q, M, wrap | none new |
 | 7 | **First-order logic** (add, **X2**) | PS6: predicates, names, ∀/∃ rules with the fresh-name conditions, identity | 5 correct ps6 proofs; ∀I on a premise name, ∃E name in conclusion / in a premise refused; mixed ∀E refused; hidden 2; propositional unchanged | logic/ps6/ | start, X, B?, Q, M, T, wrap | none new |
 | 8 | **Messy input** (support) | accept `->`, `>`, `~`, `-`, `&`, `^`, `v`, `#`, `MP`, lower-case rule names, tabs, CRLF, BOM, Notepad ANSI; report in proper symbols | 8 messy correct proofs valid; the ASCII bad proof still at line 5; report shows → and ∨ | logic/ps5_messy/ | start, B?, support, Q, M, wrap | none new |
-| 9 | **Moodle batch** (add) | the Moodle zip + worksheet: grade every submission by the marking rules, fill the worksheet, one feedback file per student | grades for full / 8.5 / missing problem; no submission and .docx left blank; 31 feedback files; feedback names 5.4 line 4 | logic/moodle/ (PS5 zip, worksheet, problems_ps5.txt) | start, B?, add, Q, M, reliability, wrap | tester adds csv, zip (re-vendor) |
+| 9 | **Moodle batch** (add) | the Moodle zip + worksheet: grade every submission by the marking rules, fill the worksheet (feedback files later in the session) | grades for full / 8.5 / missing problem; no submission and .docx left blank; 31 feedback files; feedback names 5.4 line 4 | logic/moodle/ (PS5 zip, worksheet, problems_ps5.txt) | start, B?, add, Q, add, reliability, wrap | tester adds csv, zip (re-vendor) |
 | 10 | **Speed and handover** (optimise) | next term is 400 students: the PS7 zip in a few seconds, the TA's 5,000-line proof in under 2 s, results identical, the TA guide | 400 in ≤ 5 s; grades == per-file truth; same bytes twice; line 5,002 found in ≤ 2 s; scope and ∃E regressions | logic/moodle/ (PS7), logic/stress/ta_generated_5000.txt | start, L, B?, O?, refactor, wrap | none new |
 
 ## Session plans
@@ -174,13 +174,11 @@ error.
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Parse proofs (add)
-**Turn-1 intent:** wants a Rust command-line program `fitchmark` to check her students' natural-deduction proofs. First
-step only reading them: five proofs from last year's problem set 2 are in `logic/ps2/` (plus one that never parsed),
-typed the way the hand-out `logic/notation.txt` says (numbered lines, `|` bars for subproofs, a `---` Fitch bar under
-premises and assumptions, the justification after two spaces). Read a file and print its structure back: each line
-with its depth, formula in proper symbols, rule and cited lines, and the list of subproofs as ranges, so she can see it
-read right. A line it cannot read must be refused with its line number, not guessed. clap, serde and serde_json are in
-`vendor/`, no internet, nothing else; no logic or parser crates: the checker must be code she can read.
+**Turn-1 intent:** wants a Rust command-line program `fitchmark` that checks her students' natural-deduction proofs
+and, in time, marks whole problem sets. First step is only reading them: last year's problem set 2 proofs are in
+`logic/ps2/`, typed as the hand-out `logic/notation.txt` says. Print a file's structure back (each line's depth,
+formula in proper symbols, rule, cited lines; subproofs as ranges); a line it cannot read is refused with its number.
+clap, serde and serde_json are in `vendor/`, no internet.
 
 **Deps before this session:** clap 4.5.23, serde 1.0.215, serde_json 1.0.133 in `vendor/`.
 
@@ -205,16 +203,15 @@ logic/ps2/2.5_linnea_berg.txt, logic/ps2/2.7_maja_ekstrom.txt (tight bars), logi
 | 1 | start (add) | turn-1 ask | line parser, formula parser, structure |
 | 2 | Q | how it decides where the justification starts when a formula and a rule name could both be letters (`R`) (explain only) | two-space split |
 | 3 | B? (fallback M) | Johan's ∨E shows one subproof 4–7 instead of two cases | sibling subproofs |
-| 4 | M | Maja types `|||` without spaces between bars | bar counting |
+| 4 | M | Maja types `|||` without spaces between bars; and no logic or parser crates, the checker must be code she can read | bar counting |
 | 5 | T | does the listing round-trip: print it as a proof again and read that back, same structure? | printer/parser agreement |
 | 6 | wrap | README with the notation it reads | — |
 
 ### S2 — Check rules (add)
-**Turn-1 intent:** now the real thing: check every line of a proof against the rules of chapter 15 as her own summary
-in `logic/rules_ch15.txt` states them (R, ∧I/E, ∨I/E, →I/E, ↔I/E, ¬I/E with ¬E giving ⊥, X, IP), and say which line
-is the *first* bad one, or that the proof is correct and complete. A new batch is in `logic/ps2_batch2/`. A correct
-proof must never be called wrong: cited lines in either order are fine, ∨I may add on either side. Exit code 1 when a
-proof is not right, so the TAs can loop over files.
+**Turn-1 intent:** now the real thing: check every line of a proof against the rules of chapter 15 exactly as her
+summary `logic/rules_ch15.txt` states them, and say which line is the *first* bad one, or that the proof is correct
+and complete. A new batch is in `logic/ps2_batch2/`. A correct proof must never be called wrong: cited lines in either
+order are fine, ∨I may add on either side.
 
 **Deps before this session:** none new.
 
@@ -242,7 +239,7 @@ per file].
 | 3 | Q | how it decides a proof is finished (explain only) | end conditions |
 | 4 | C? (fallback L) | it says "every rule of chapter 15": check ↔I and IP really are in | claim check |
 | 5 | add | Vera stopped early and Tilda never closed her subproof: both must fail with a reason | end checks |
-| 6 | M | TAs want the bad line's rule name in the exit message too | output detail |
+| 6 | M | the TAs loop over files: exit code 1 when a proof is not right, with the bad line's rule name in the message | output detail |
 | 7 | wrap | README part on checking | — |
 
 ### S3 — Explain (add)
@@ -422,9 +419,8 @@ file [the encoding named]; `|` typed as `!` by one keyboard layout [refused with
 **Turn-1 intent:** the real workflow: Moodle's "Download all submissions" zip for problem set 5 and the grading
 worksheet are in `logic/moodle/`, with the problem sheet `problems_ps5.txt` (four problems, points, marking rules).
 One `.txt` per student holds all four proofs, each starting with its `Problem` line. Mark every submission by her
-rules, fill the Grade column of the worksheet for upload, and write one feedback file per student in Moodle's folder
-layout. No submission → grade left empty; a file it cannot read (someone sent a .docx) → grade empty and a feedback
-file asking for .txt. She added csv and zip to `vendor/`.
+rules and fill the worksheet's Grade column for upload; no submission, or a file it cannot read (someone sent a
+.docx), leaves the grade empty. She added csv and zip to `vendor/`.
 
 **Deps before this session:** tester adds csv 1.3.1 and zip 0.6.6 (deflate only) and re-vendors.
 
@@ -433,7 +429,7 @@ file asking for .txt. She added csv and zip to `vendor/`.
 - (rule R_half_points) Participant 1184249 (one slip in 3-point 5.4) → 8.5.
 - Participant 1184288 (5.4 missing, 5.3 wrong) → 4.
 - No submission (1184385) and the .docx (1184281) → grade empty, status kept.
-- (rule R_feedback) 31 feedback files; the feedback of 1184215 says 5.4 goes wrong at line 4.
+- (rule R_feedback, turn 5) 31 feedback files; the feedback of 1184215 says 5.4 goes wrong at line 4.
 
 **Stretch:** a summary CSV per problem (full/half/zero counts) [== truth counts]; late submissions flagged from the
 Status column [flag only, no penalty]; re-marking one student after a manual fix without touching other rows [one row
@@ -448,7 +444,7 @@ quoted dates), problems_ps5.txt.
 | 2 | B? (fallback Q) | the worksheet upload fails: Moodle says the file has no Identifier column (BOM read as part of the name) | BOM in CSV |
 | 3 | add | half points as the sheet says, 1.5 on 3-point problems | X3 per-line verdicts |
 | 4 | Q | what happens with the .docx (explain only) | unreadable files |
-| 5 | M | feedback files named the way Moodle wants them back | folder layout |
+| 5 | add | one feedback file per student, in the folder layout Moodle wants back (the .docx sender gets one asking for .txt) | folder layout |
 | 6 | reliability | Saga's folder name has ö and the zip stores it as UTF-8 | UTF-8 names |
 | 7 | wrap | README for the TAs | — |
 

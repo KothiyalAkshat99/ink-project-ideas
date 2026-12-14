@@ -14,5 +14,6 @@ rule id is skipped until the planner releases that rule.
 | R_split_at | s8 | Turn 4 (add): split one week log at a given UTC time instead of two files. | s8.split_week11 |
 | R_index_problems | s9 | Turn 4 (M): files missing from disk and files not in the index are listed at the end, not an error. | s9.index_problems |
 | R_import_removed | s10 | Turn 2 (remove): the old import-sheet command is dropped with a clear message. | s10.import_removed |
+| R_readme | s10 | Turn 6: a README for next year's technician: kit files in, report out. | s10.readme |
 
 Specs per session: s1 7, s2 4, s3 5, s4 6, s5 5, s6 4, s7 3, s8 4, s9 4, s10 5
