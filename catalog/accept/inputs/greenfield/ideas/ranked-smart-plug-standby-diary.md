@@ -164,13 +164,13 @@ the whole survey fast → council report, drop the sheet import, README.
 | 1 | **One timeline in UTC** (add) | read the house-14 kit week and the June bench file into one timeline in watts, UTC; a summary per file | unix ts → UTC; empty rows skipped (3), duplicates dropped (5); WT310E local IST → UTC (−1 h); 9.91E+37 lines dropped (4); energy 1830.3 Wh / 19.24 Wh ±1 % | standby/house14/stb_house14_shelly.csv, standby/bench/wt310e_bench_0611.csv | start, B?, Q, add, T, wrap | cobra in `vendor/` |
 | 2 | **Modes** (add) | split a log into on / standby / off with thresholds she sets; intervals and hours per mode | 9 on-intervals for the STB (EPG wake-ups stay standby); TV 7 on-intervals; hours per mode ±0.05 h; min dwell 3 min, 10 min variant unchanged | house14 + standby/house09/tv_house09_wk10_shelly.csv | start, B?, Q, M, T, wrap | none new |
 | 3 | **Bench stability** (add) | the agency's stability test on the bench files, with a verdict | TV 0.452 W stable; STB 8.561 W stable only after discarding the first third; soundbar unstable (slope 0.083 W/h > 0.0215); router 7.023 W stable; 12-minute file → too short | standby/bench/wt310e_*_06{12,15}.csv, standby/method/standby_method.md | start, B?, Q, add, C?, wrap | none new |
-| 4 | **Plug corrections** (add) | fit each plug against the WT310E from the paired step runs; keep raw and corrected; import last year's sheet to compare | gain 0.9867 / offset −0.855 W / floor 1.0 W for 8cbfea9c1d54; house-14 standby 9.585 raw → 8.603 W corrected; TV readings of 0.0 flagged below floor; legacy sheet 12 rows, one blank | standby/bench/paired/*, standby/legacy/survey2025_results.csv | start, B?, Q, add, T, wrap | none new |
-| 5 | **Gaps + protocol file** (reliability, **X2**) | gaps must give a range, not a made-up number; settings move into protocol.yaml | 3 gaps listed; coverage 96.16 %; reboot gap range 12.39–23.25 Wh; total 1855.6–1889.4 Wh; counter rule → 1863.0–1873.8 Wh; gap factor from the file | standby/house21/stb_house21_wk11_shelly.csv, standby/protocol.yaml | start, X, B?, Q, M, wrap | tester adds gopkg.in/yaml.v3 |
+| 4 | **Plug corrections** (add) | fit each plug against the WT310E from the paired step runs; keep raw and corrected | gain 0.9867 / offset −0.855 W / floor 1.0 W for 8cbfea9c1d54; house-14 standby 9.585 raw → 8.603 W corrected; TV readings of 0.0 flagged below floor; legacy sheet 12 rows, one blank | standby/bench/paired/*, standby/legacy/survey2025_results.csv | start, B?, Q, add, T, wrap | none new |
+| 5 | **Gaps + protocol file** (reliability, **X2**) | gaps must give a range, not a made-up number (settings move into protocol.yaml later in the session) | 3 gaps listed; coverage 96.16 %; reboot gap range 12.39–23.25 Wh; total 1855.6–1889.4 Wh; counter rule → 1863.0–1873.8 Wh; gap factor from the file | standby/house21/stb_house21_wk11_shelly.csv, standby/protocol.yaml | start, X, B?, Q, M, wrap | tester adds gopkg.in/yaml.v3 |
 | 6 | **Tasmota plugs** (support, **X1**) | read the mosquitto capture of the house-30 Tasmota plugs like the Shelly files | 3 plugs; local Time → UTC across 29 March; energy from Total: router 695, STB 900, TV 573 Wh (±2); LWT offline spell is a gap; stat/ noise ignored | standby/house30/tasmota_capture_wk13.txt | start, X, B?, Q, T, wrap | none new |
 | 7 | **Units from the household sheet** (add, **X3**) | keep each household's appliance separate by the sheet, not by file or plug | HH14 STB and HH22 router apart though one plug; 3 router units of one model; per-unit energy/mean ±1 % | standby/households_2026.csv, standby/plugs/*.csv + all | start, X, B?, Q, add, wrap | none new |
 | 8 | **Firmware before/after** (add) | the TV's firmware update claims lower standby; is the change real | split at 2026-03-12T03:10Z; quick-start standby 11.51 → 9.80 W corrected (Δ −1.71 W, real); 3.85 → 1.83 h/day; low standby below plug floor, not judged | standby/house09/tv_house09_wk11_shelly.csv, _wk12_ | start, B?, Q, add, C?, wrap | none new |
 | 9 | **The whole survey** (optimise) | run all 180 plug-weeks in seconds; class totals that reconcile | class energies ±0.5 %; total 329,529.7 Wh; missing file named; unindexed file ignored and named; < 20 s; identical output twice | standby/survey/index.csv + 181 files | start, L, B?, M, T, wrap | none new |
-| 10 | **Council report** (remove / handover) | the table the councils get, its assumptions, drop the old sheet import, README for next year | per-unit mean W and kWh/yr (corrected where a plug correction exists); 3 router rows; `import-sheet` gone with a clear message; README run steps | standby/households_2026.csv + all | start, add, remove, B?, Q, wrap | none new |
+| 10 | **Council report** (remove / handover) | the table the councils get, with its assumptions | per-unit mean W and kWh/yr (corrected where a plug correction exists); 3 router rows; `import-sheet` gone with a clear message; README run steps | standby/households_2026.csv + all | start, add, remove, B?, Q, wrap | none new |
 
 ## Session plans
 
@@ -178,12 +178,11 @@ the whole survey fast → council report, drop the sheet import, README.
 > for the prompt writer, never wording.
 
 ### S1 — One timeline in UTC (add)
-**Turn-1 intent:** Saoirse wants her own Go command-line tool `idlewatt` for the standby survey. First: read the
-loan kit's week of CSV from house 14 (`standby/house14/stb_house14_shelly.csv`, the set-top box) and the June bench
-file from the WT310E logger (`standby/bench/wt310e_bench_0611.csv`, same box on the bench) into one timeline in
-watts, in UTC. For each file a summary: number of readings, first and last time in UTC, mean watts, highest watts,
-energy in Wh, and which lines were skipped and why. Energy is the trapezoid between consecutive readings that are at
-most 3 minutes apart (for the bench file, at most 1 second). Only cobra is in `vendor/`, no internet, nothing else.
+**Turn-1 intent:** Saoirse wants her own Go command-line tool `idlewatt` that turns the survey's plug logs and bench
+files into standby numbers the agency can stand behind. First move: read the house-14 kit week
+(`standby/house14/stb_house14_shelly.csv`, the set-top box) and the June WT310E bench file of the same box into one
+timeline in watts, in UTC, with a summary per file: readings, first and last time, mean and highest watts, energy in
+Wh (trapezoid between readings). Only cobra is in `vendor/`, no internet.
 
 **Deps before this session:** github.com/spf13/cobra v1.8.1 in `vendor/`.
 
@@ -208,16 +207,15 @@ gives the same summary]; reading `.csv.gz` kit files with stdlib `compress/gzip`
 | 1 | start (add) | turn-1 ask | two readers, UTC, summary |
 | 2 | B? (fallback Q) | the bench mean comes out as something like 4e+33 W | no-data value 9.91E+37 |
 | 3 | Q | why the bench file's first reading is 09:00 in UTC when the logger says 10:00 (explain only) | local time / IST |
-| 4 | add | the house-14 file has a few lines with nothing in them and some repeated lines: list them in the summary | skipped-line reasons, duplicates |
+| 4 | add | the house-14 file has a few lines with nothing in them and some repeated lines: list them in the summary; and no trapezoid across a hole longer than 3 minutes (1 s for the bench file) | skipped-line reasons, duplicates |
 | 5 | T | does the energy in Wh agree with the plug's own aenergy counter, roughly | integration vs counter (X1 seed) |
 | 6 | wrap | README on reading files | — |
 
 ### S2 — Modes (add)
-**Turn-1 intent:** split a log into on / standby / off intervals with thresholds she sets on the command line: for
-the set-top box on at 14 W or more, standby from 2 W, off below; for the house-9 TV on at 30 W, standby from 0.3 W.
-A mode must last at least 3 minutes, otherwise it belongs to the mode before it (the box wakes up every four hours to
-fetch the programme guide and that is still standby). Print the intervals (start, end in UTC, mode) and the hours per
-mode. An interval runs from its first reading to the first reading of the next one.
+**Turn-1 intent:** split a log into on / standby / off intervals with thresholds she gives on the command line (the
+set-top box: on from 14 W, standby from 2 W; the house-9 TV: on from 30 W, standby from 0.3 W). A mode shorter than
+3 minutes belongs to the one before it, so the box's four-hourly guide fetch stays standby. Print the intervals in UTC,
+each running to the next one's first reading, and the hours per mode.
 
 **Deps before this session:** none new.
 
@@ -242,12 +240,9 @@ mode. An interval runs from its first reading to the first reading of the next o
 | 6 | wrap | README on modes | — |
 
 ### S3 — Bench stability (add)
-**Turn-1 intent:** the agency's stability test for bench measurements, as written in
-`standby/method/standby_method.md`: the low-power period is everything after the last reading at or above 12 W and
-must be at least 15 minutes; throw away the first third; split the rest into two halves; the reported power is the
-mean of what is left; stable if the halves differ by at most 0.010 W and the least-squares slope is at most 0.010 W
-per hour when the power is 1 W or less, or both within 1 % of the power above 1 W. Print power (3 decimals), halves
-difference, slope (4 decimals) and the verdict for each of the four June bench files.
+**Turn-1 intent:** the bench measurements are what the agency quotes, so they need its stability test, done exactly
+as `standby/method/standby_method.md` says (low-power period, discard, halves, slope limits). For each of the four
+June bench files print the power, the halves difference, the slope and the verdict.
 
 **Deps before this session:** none new.
 
@@ -276,12 +271,10 @@ check-only `wt310e_tv_short_0615.csv`.
 | 6 | wrap | README on bench tests | — |
 
 ### S4 — Plug corrections (add)
-**Turn-1 intent:** the plugs read about a watt high at low load. Two plugs went through a step run on the bench next
-to the WT310E (`standby/bench/paired/`, nine load steps of 8 minutes, the plug logged every 5 s). Fit
-reference = gain × plug + offset per plug from the step means (drop the first and last minute of each step; use
-steps where the plug read something and the meter was at most 25 W), record the plug's floor (lowest step the plug
-saw), save the corrections, and show raw and corrected side by side when applying them to a week log. Readings of 0.0
-can't be corrected: flag them as below the floor.
+**Turn-1 intent:** the plugs read about a watt high at low load. Two plugs ran a nine-step load test beside the
+WT310E (`standby/bench/paired/`, 8-minute steps). Fit reference = gain × plug + offset per plug from the step means
+(drop each step's first and last minute; only steps the plug saw, meter at most 25 W), keep each plug's floor, and
+apply it to a week log, raw beside corrected. A 0.0 reading can't be corrected: flag it below the floor.
 
 **Deps before this session:** none new.
 
@@ -312,8 +305,7 @@ standby/legacy/survey2025_results.csv.
 **Turn-1 intent:** the house-21 kit dropped off Wi-Fi three times (`standby/house21/stb_house21_wk11_shelly.csv`).
 A gap is two readings more than 3 polls apart. For each gap: from, to, minutes, and an energy range from the mean of
 the 10 readings before and the 10 after (lower × length to higher × length); coverage in % of the week; the week's
-energy as measured + range. Modes must not run through a gap. yaml.v3 is now in `vendor/` so the poll interval, gap
-factor, edge readings, dwell and thresholds per class come from `standby/protocol.yaml` instead of flags.
+energy as measured + range. Modes must not run through a gap.
 
 **Deps before this session:** tester adds gopkg.in/yaml.v3 v3.0.1 (go.mod + re-vendor).
 
@@ -338,7 +330,7 @@ with line numbers for unknown keys (`KnownFields`).
 | 2 | X | the box shows "on" for 160 minutes in the middle of the night on the 12th | segments across gaps (X2) |
 | 3 | B? (fallback Q) | the plug kept counting while the Wi-Fi was down: the night gap should be exact | counter rule |
 | 4 | Q | why the 14th's gap can't use the counter (explain only) | reboot reset |
-| 5 | M | the settings into protocol.yaml | yaml.v3 |
+| 5 | M | yaml.v3 is in `vendor/` now: poll interval, gap factor, edge readings, dwell and thresholds per class come from `standby/protocol.yaml` instead of flags | yaml.v3 |
 | 6 | wrap | README on gaps | — |
 
 ### S6 — Tasmota plugs (support, X1)
@@ -403,8 +395,7 @@ plus every log from s1–s6.
 
 ### S8 — Firmware before/after (add)
 **Turn-1 intent:** the house-9 TV got a firmware update that claims lower standby. Compare the week before
-(`standby/house09/tv_house09_wk10_shelly.csv`) with the week after (`tv_house09_wk12_shelly.csv`), and also split
-week 11 at the update (12 March 03:10 UTC; the TV drew 25 W for six minutes, leave those out). Quick-start standby is
+(`standby/house09/tv_house09_wk10_shelly.csv`) with the week after (`tv_house09_wk12_shelly.csv`). Quick-start standby is
 plug readings from 0.3 W up to 30 W; compare its corrected mean and its hours per day. The agency counts a change as
 real if it is bigger than 0.2 W and 2 % of the before value; anything under the plug floor can't be judged.
 
@@ -427,16 +418,14 @@ standby/house09/tv_house09_wk12_shelly.csv.
 | 1 | start (add) | turn-1 ask | two-week comparison |
 | 2 | B? (fallback Q) | after the update the TV "uses more": 25 W in the night of the 12th | update readings excluded |
 | 3 | Q | why the low standby can't be compared (explain only) | floor |
-| 4 | add | split one week at a given time instead of two files | split-at |
+| 4 | add | split one week at a given time instead of two files: week 11 at the update (12 March 03:10 UTC), leaving out the six minutes at 25 W | split-at |
 | 5 | C? (fallback T) | it says "standby energy halved": check hours × watts | claim check |
 | 6 | wrap | README on comparisons | — |
 
 ### S9 — The whole survey (optimise)
 **Turn-1 intent:** the whole 2026 survey so far: `standby/survey/index.csv` lists the plug-weeks (file, household,
 plug, appliance, week start). Run them all in seconds (it takes minutes now), and give per appliance class the number
-of units, readings and energy, plus the grand total, which must equal the sum of the per-unit numbers. A file in the
-index that isn't there is named, a file that isn't in the index is ignored and named; the same output whatever order
-or how many workers.
+of units, readings and energy, plus a grand total equal to the sum of the units; the same output on every run.
 
 **Deps before this session:** none new.
 
@@ -461,9 +450,7 @@ or how many workers.
 ### S10 — Council report (remove / handover)
 **Turn-1 intent:** the table the councils get: one row per unit of the household sheet with household, appliance,
 model, days covered, mean W (corrected where the plug has a bench correction, marked) and kWh per year (mean W ×
-8.76), written as CSV and a Markdown version, with the assumptions listed under it (correction source, floor, gap
-rule, annualisation). Drop the old `import-sheet` command, nobody uses last year's workbook any more. And a README for
-next year's technician: kit files in, report out.
+8.76), written as CSV, with the assumptions listed under it (correction source, floor, gap rule, annualisation).
 
 **Deps before this session:** none new.
 
@@ -472,7 +459,7 @@ next year's technician: kit files in, report out.
   HH30 router 7.32 W, 64.1 (±1 %).
 - Three router rows.
 - (rule) `import-sheet` gives a clear "removed" message (no crash, no silent import).
-- README names the run steps (read, units, report).
+- README names the run steps (read, units, report) (rule R_readme, turn 6).
 
 **Stretch:** the Markdown table as a fixed-width text version for email [same numbers]; per-class subtotal rows.
 
@@ -481,11 +468,11 @@ next year's technician: kit files in, report out.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | report table |
-| 2 | remove | drop import-sheet | removal message |
+| 2 | remove | drop the old `import-sheet` command, nobody uses last year's workbook any more | removal message |
 | 3 | B? (fallback Q) | the HH14 box shows raw watts though it has a correction | corrected flag |
 | 4 | Q | which assumptions the councils should read first (explain only) | assumptions list |
 | 5 | add | Markdown version for the email | second format |
-| 6 | wrap | README for next year | — |
+| 6 | wrap | README for next year's technician: kit files in, report out | — |
 
 ## Concerns
 
