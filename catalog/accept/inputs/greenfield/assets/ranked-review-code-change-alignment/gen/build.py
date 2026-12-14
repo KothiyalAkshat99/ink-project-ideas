@@ -250,6 +250,9 @@ CS7 = """# CS-7 Traceability tags (excerpt from the VP-300 software coding stand
 
 7.5 A tag names the requirement the code realises, not the one it happens to touch. Smoke and boot tests may
     list many ids; reviewers decide what counts as evidence.
+
+7.6 For review records, a function runs from the first line of the comment block directly above its signature to
+    its closing brace: a change to the comment or the tag is a change to the function.
 """
 
 
