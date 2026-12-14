@@ -749,6 +749,8 @@ def main():
     w("bills_2082-04.csv", bills_csv(b_shrawan), T)
     w("bills_2082-03.csv", bills_csv(b_ashar), T)
     w("bills_2082-05.csv", bills_csv(b_bhadra), T)
+    # s4 with rollover on: Bhadra carries Shrawan's unused quota (s7 removes rollover; then the plain bill is right)
+    w("bills_2082-05_rollover.csv", bills_csv(bills(att4, subs, 2082, 5, rollover_from=b_shrawan)), T)
     diff = [k for k in b_shrawan if b_shrawan[k]["total_paisa"] != b_shrawan_roll[k]["total_paisa"]]
     over = [k for k in b_shrawan if b_shrawan[k]["overage_paisa"] > 0]
     prorated = [k for k in b_shrawan if b_shrawan[k]["active_days"] < shn]
