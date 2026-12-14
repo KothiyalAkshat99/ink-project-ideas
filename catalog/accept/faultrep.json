@@ -18,7 +18,7 @@
     {
       "theme": "COMTRADE in, register out",
       "kind": "add",
-      "intent": "the SEL-751 roll-out now pushes every disturbance recording to the share (drop/2026-03/, names in the C37.232 style, see README_share.txt) and nobody reads them since the senior engineer retired. Wants a C11 CLI `faultrep` that reads COMTRADE 1999 (CFG plus ASCII or BINARY DAT), scales every analogue channel to primary units using relays.csv and the CFG's own a, b, ratios and PS flag, and ingests a drop folder into a register folder indexed by station, feeder, relay and trigger time; a list command and a channel peak/inspect command. Re-sent duplicates are held once, a CFG without its DAT is skipped and named. CMake + CTest, libm, no third-party libraries, no internet.",
+      "intent": "the SEL-751 roll-out now pushes every disturbance recording to the share and nobody has read them since the senior engineer retired, so Arjun starts `faultrep`, a C11 CLI register of recordings for the team to review. First move: read COMTRADE 1999 (CFG with ASCII or BINARY DAT), scale channels to primary units using relays.csv, and ingest drop/2026-03/ (see README_share.txt) into a register folder, with list and peak commands. CMake + CTest, libm only, no internet.",
       "fixtures": "`relays.csv`, `README_share.txt`, `drop/2026-03/`",
       "check": "register list equals truth (8 recordings, station, relay, trigger time); IA peak of the ASCII EWD-F02 recording in primary amps (PS flag S, CT 600/1) within 0.5 %; IA peak of the BINARY HRD-F05 recording and VA peak of HRD-F01 within 0.5 %; the resent copies are held once; the 30 March EWD-F07 CFG without DAT is named in the ingest report; a truncated CFG/DAT pair is refused by name (hunt).",
       "followups": [
@@ -52,7 +52,7 @@
     {
       "theme": "Phasors, fault type, plots",
       "kind": "add",
-      "intent": "for each recording he wants what the retired engineer used to write on the printout: one-cycle DFT phasors, the fault inception (cycle-to-cycle current change above 10 % of the CT rating), the fault type from which phases (and earth) are involved, fault and prefault current, written as a summary per recording and a CSV for the month; recordings without a fault (the monthly test triggers) say so. The review team never opens the relay software, so each summary also gets an SVG plot of the three currents and voltages with the inception and trip marked. The April drop (drop/2026-04/) has the hard ones: heavy DC offset, a saturated CT on a 7.4 kA fault, a late inception.",
+      "intent": "for each recording he wants what the retired engineer used to write on the printout: one-cycle DFT phasors, the fault inception (cycle-to-cycle current change above 10 % of the CT rating), the fault type from which phases (and earth) are involved, and fault and prefault current, as a summary per recording. The April drop (drop/2026-04/) has the hard ones: heavy DC offset, a saturated CT on a 7.4 kA fault, a late inception.",
       "fixtures": "`drop/2026-04/`",
       "check": "April summary: fault types equal truth (AG, BC, BCG, ABC, CG, AB, none, AC), fault currents within 100 A, inception within 2 ms of truth; March types equal truth; the 21 April EWD-F02 test trigger is 'none'; the CT-saturated HRD-F06 fault is still AB; one SVG per April recording in the register.",
       "followups": [
@@ -77,7 +77,12 @@
           "check": "CSV"
         },
         {
-          "when": "turn 6 (T)",
+          "when": "turn 6 (add)",
+          "intent": "the review team never opens the relay software: an SVG plot per summary of the three currents and voltages, inception and trip marked, kept in the register",
+          "check": "plots (removed in s8)"
+        },
+        {
+          "when": "turn 7 (T)",
           "intent": "tests: DFT of a pure 50 Hz sine, a fully offset fault",
           "check": "tests"
         }
@@ -86,7 +91,7 @@
     {
       "theme": "Settings register and curves",
       "kind": "add",
-      "intent": "the settings team's change orders (settings/change_orders/, one text file per order, issued ahead of their effective date) and his curve sheet (settings/curves.txt, IEC 60255-151 and IEEE C37.112 equations): load them into a dated settings register per relay (51P, 50P, 51G with curve, pickup, TMS/time dial, delay), show what was in force at any date, and compute the expected operate time for a fault current at a given time: phase elements on the fault current, earth elements on the residual, fastest element wins.",
+      "intent": "the settings team's change orders (settings/change_orders/, one text file per order, issued ahead of their effective date) and his curve sheet (settings/curves.txt, IEC 60255-151 and IEEE C37.112 equations): load them into a dated settings register per relay (51P, 50P, 51G with curve, pickup, TMS/time dial, delay), show what was in force at any date, and compute the expected operate time for a fault current at a given time.",
       "fixtures": "`settings/change_orders/`, `settings/curves.txt`",
       "check": "expected times equal truth within 5 ms (30 ms for the incomer's 4.45 s): EWD-F03 at 2400 A on 10 April (old settings, 0.384 s) and 20 April (CO-2026-014, 0.514 s); HRD-F04 at 4 kA is instantaneous (0 s); EWD-INC1 at 2400 A 4.447 s; QHL-F01 on the IEEE MI curve 0.419 s; QHL-F02 after the 20 May curve change 0.897 s; HRD-F04 with 900 A residual trips on 51G in 0.423 s.",
       "followups": [
@@ -149,7 +154,7 @@
     {
       "theme": "Fault events and operation review",
       "kind": "add",
-      "intent": "now the point of it all: group the recordings of one station that see the same fault (within a second) into an event; for each relay compare the measured operate time (inception to trip bit) with the expected time under the settings in force that day: correct within max(40 ms, 7.5 %), slow, fast, tripped without a fault (unwanted), did not trip although it should have (failed), or no settings in force; the grading margin between a feeder and its upstream incomer (flag under 0.30 s). Events go into a review queue he and the technologists sign off (who, when). June's drop (drop/2026-06/) has the full mix.",
+      "intent": "now the point of it all: group the recordings of one station that see the same fault (within a second) into an event; for each relay compare the measured operate time (inception to trip bit) with the expected time under the settings in force that day: correct within max(40 ms, 7.5 %), slow, fast, tripped without a fault (unwanted), did not trip although it should have (failed), or no settings in force. Events go into a review queue. June's drop (drop/2026-06/) has the full mix.",
       "fixtures": "`drop/2026-06/`",
       "check": "June review verdicts equal truth (EWD-F05 slow, QHL-F01 failed with QHL-INC1 correct as backup, EWD-F01 unwanted, QHL-F02 fast, HRD-F07 no-settings, incomers no-op-ok); measured and expected times within 30 ms; the HRD-F06 event's margin (0.19 s after the T1 regrade) is flagged and no other; after signing off the 2 June EWD-F03 event it is gone from the open queue while EWD-F05 and QHL-F01 remain.",
       "followups": [
@@ -165,7 +170,7 @@
         },
         {
           "when": "turn 4 (add)",
-          "intent": "sign-off: who and when, and signed events leave the open queue",
+          "intent": "he and the technologists sign events off: who and when, and signed events leave the open queue",
           "check": "sign-off"
         },
         {
@@ -241,13 +246,13 @@
     {
       "theme": "Plots go, extracts come",
       "kind": "remove",
-      "intent": "the register folder is close to a gigabyte and the SVG plots are 60 % of it (notes/register_disk_usage_2026-09.txt); nobody opens them, everyone looks at recordings in SynchroWAVe or the REF615 tool. Remove the per-recording plots from session 2 (no more SVGs, delete the existing ones and say how much space came back, asking for plots gets a clear message). What the team does need is a quick CSV of two or three channels over a time window around the trigger, in primary units, for reports and settings studies: add `extract`.",
+      "intent": "the register folder is close to a gigabyte and the SVG plots are 60 % of it (notes/register_disk_usage_2026-09.txt); nobody opens them, everyone looks at recordings in SynchroWAVe or the REF615 tool. Remove the per-recording plots from session 2: no more SVGs. What the team does need is a quick CSV of two or three channels over a time window around the trigger, in primary units, for reports and settings studies: add `extract`.",
       "fixtures": "`notes/register_disk_usage_2026-09.txt`",
       "check": "ingest + summary writes no .svg anywhere; extract of IA and VA for the April EWD-F03 recording from -0.02 to 0.06 s equals truth (128 rows, primary units, within 0.6); extract of IL1 and Io from the QHL-F02 .cff equals truth; a request for plots the old way gets a message that plots are gone (pointing to extract) and writes no SVG.",
       "followups": [
         {
           "when": "turn 2 (add)",
-          "intent": "delete the old SVGs and report the space freed",
+          "intent": "delete the old SVGs and report the space freed; asking for plots gets a clear message",
           "check": "migration"
         },
         {
@@ -270,7 +275,7 @@
     {
       "theme": "Ten years of recordings",
       "kind": "optimise",
-      "intent": "the archive team sent a sample of the decade (bulk/archive_sample_2016-2026.tar: 6,000 recordings plus the archive server's file listing manifest_2026-10.csv) and will send a new listing every month. Ingest through the listing so a monthly run reads only new or changed files (manifest_2026-11.csv adds 40), keep everything the summaries, trends and review need in the register index so queries never reopen DAT files (old DATs move to tape), and make the first ingest of the decade fast and the memory flat. A statistics command (recordings, fault recordings, energisations).",
+      "intent": "the archive team sent a sample of the decade (bulk/archive_sample_2016-2026.tar: 6,000 recordings plus the archive server's file listing manifest_2026-10.csv) and will send a new listing every month. Ingest through the listing and make the first ingest of the decade fast with flat memory; a statistics command (recordings, fault recordings, energisations) shows where it stands.",
       "fixtures": "`bulk/archive_sample_2016-2026.tar`",
       "check": "ingesting the 6,000-recording sample through manifest_2026-10.csv takes under 240 s and 1 GB RSS and the stats say 6000 recordings and 4808 fault recordings; ingesting manifest_2026-11.csv afterwards reports 40 new and 6040 in total; with every .dat deleted after the ingest the stats still say 4808.",
       "followups": [
@@ -281,12 +286,12 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "the November listing: only the 40 new ones",
+          "intent": "the November listing (manifest_2026-11.csv): a monthly run reads only the 40 new or changed files",
           "check": "incremental"
         },
         {
           "when": "turn 4 (B?)",
-          "intent": "after the DATs moved to tape the trends fail",
+          "intent": "after the DATs moved to tape the trends fail: summaries, trends and review must answer from the register index",
           "check": "index-only"
         },
         {
@@ -299,7 +304,7 @@
     {
       "theme": "Settings database as the source",
       "kind": "support",
-      "intent": "the settings team moved to a settings database and sends an export (settings/settings_db_export_2026-11-09.csv, README beside it): every change order as rows, plus CORRECTED rows where an order was entered wrongly and fixed later, and change orders that never reached the share. Import it as the source from now on, show what changed between versions of a relay's settings, and when a correction changes settings for a past period, re-review the events in that period and list what changed (expected time, verdict). Events already signed off keep their sign-off as it was; the re-review opens a new item.",
+      "intent": "the settings team moved to a settings database and sends an export (settings/settings_db_export_2026-11-09.csv, README beside it): every change order as rows, plus CORRECTED rows where an order was entered wrongly and fixed later, and change orders that never reached the share. Import it as the source from now on, and when a correction changes settings for a past period, re-review the events in that period and list what changed (expected time, verdict).",
       "fixtures": "`settings/settings_db_export_2026-11-09.csv`, `settings/settings_db_export_README.txt`",
       "check": "after importing the export over the June drop the re-review list equals truth (EWD-F05 slow → correct, EWD-F03 0.313 → 0.317 s, verdict unchanged) with times within 30 ms; a sign-off on the EWD-F05 event made before the import is still shown (AR); the diff for EWD-F05 shows TMS 0.10 → 0.18 under CO-2026-015; HRD-F07's first record (effective 1 August) does not apply to its June event (still no-settings).",
       "followups": [
@@ -310,7 +315,7 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "`settings diff EWD-F05`",
+          "intent": "`settings diff EWD-F05`: what changed between versions of a relay's settings",
           "check": "diff"
         },
         {

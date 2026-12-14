@@ -43,6 +43,7 @@ f4186eb614540d8958e5e15c8894c702e318d2d022eacb61829514c921d158a3  ./Service_V4/s
 | `samples/directories/` | D96A, D01B, D16B, service_V3, service_V4 XML | s2–s10 | php-edifact/edifact-mapping (UNECE content) | LGPL-3.0 | 3.4 MB | copied |
 | `samples/interchanges/inbound/20250303/` | 30 interchanges: UNA, one-segment-per-line, 4 broken envelopes | s1 | synthetic | CC0 | 30 KB | build_all.py |
 | `samples/interchanges/inbound/20250304/` | 12 IFTMIN interchanges, 6 planted standard errors | s2, s4, s10 | synthetic | CC0 | 15 KB | build_all.py |
+| `samples/notes/coded_elements.txt` | her list of the coded elements checked against the directory code lists (added 2026-12-14 by the front-load pass, so the s2 opener can point to it instead of listing them; matches `CHECKED_CODES` in gen/edi.py; samples and truth unchanged) | s2 | synthetic | CC0 | 1 KB | build_all.py |
 | `samples/guides/*.yaml`, `samples/interchanges/inbound/20250305/` | her guide files (6) and 28 interchanges with 8 guide violations; v3.2 → v4.0 impact | s3, s4, s6, s7 | synthetic | CC0 | 30 KB | build_all.py |
 | `samples/interchanges/inbound/20250310/`, `samples/notes/loughfreight_onboarding.txt` | escaped free text | s5 | synthetic | CC0 | 8 KB | build_all.py |
 | `samples/interchanges/inbound/20250317/`, `samples/notes/balticro_migration.txt` | D01B migration | s6 | synthetic | CC0 | 8 KB | build_all.py |

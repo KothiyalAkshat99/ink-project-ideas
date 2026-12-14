@@ -274,6 +274,20 @@ def main():
         else:
             s2["good"].append(n)
     TRUTH["s2"] = s2
+    w("notes/coded_elements.txt", """Coded elements I check against the directory code lists (everything else coded is left to the partner guides):
+1001  document name (BGM)
+1225  message function (BGM)
+2005  date/time qualifier (DTM)
+2379  date/time format (DTM)
+4451  text subject (FTX)
+3035  party function (NAD)
+3227  location function (LOC)
+1153  reference qualifier (RFF)
+6311  measurement purpose (MEA)
+8051  transport stage (TDT)
+8053  equipment qualifier (EQD)
+6063  quantity qualifier (QTY)
+""")
 
     # ---------------- s3: partner guides overlay
     guides_src = [

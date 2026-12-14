@@ -10,6 +10,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_bad_file | s1 | Turn 4-6: a truncated or malformed CFG/DAT pair is refused with a message naming the file; the rest of the drop still ingests. | s1.truncated_pair |
 | R_no_fault | s2 | Turn 2-4: a recording without a current step (manual or test trigger) is summarised as no fault (fault_type none), not forced into a type. | s2.manual_trigger |
 | R_ct_saturation | s2 | Turn 3-5: a fault whose CT saturates (flat-topped current) is still classified by type; its current is the one-cycle fundamental of the stated window. | s2.saturated_ct_typed |
+| R_plots | s2 | Turn 6: an SVG plot per recording summary (three currents and voltages, inception and trip marked), kept in the register. | s2.plot_per_recording |
 | R_dated | s3 | Turn 2-4: the settings in force are the latest change order whose effective time is at or before the asked time. | s3.ewd_f03_after_change, s3.curve_changed |
 | R_ground | s3 | Turn 3-5: earth elements (51G) see the residual current; the relay operates on the fastest element. | s3.earth_element |
 | R_cff | s4 | Turn 2-4: the single-file .cff form (CFG, INF, HDR, DAT sections; BINARY and ASCII DAT) reads like a CFG/DAT pair. | s4.cff_binary_peak, s4.cff_ascii_peak |
@@ -24,3 +25,4 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_index_only | s9 | Turn 3-5: statistics, trends and review queries answer from the register index; they work with the DAT files gone. | s9.without_dat |
 | R_frozen | s10 | Turn 2-4: an event signed off before a settings correction keeps its sign-off (who, when, verdict at the time); the re-review adds a new item instead of overwriting it. | s10.signoff_frozen |
 | R_effective | s10 | Turn 3-5: a change order in the export that takes effect after an event does not apply to it. | s10.future_change_not_applied |
+| R_diff | s10 | Turn 3: settings diff shows what changed between versions of a relay's settings. | s10.settings_diff |

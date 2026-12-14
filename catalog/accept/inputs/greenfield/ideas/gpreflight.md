@@ -223,34 +223,27 @@ clamps and retract planes → drop the picture, keep its useful part → mould i
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read the posts** (add) | a C++ reader for the shop's posts: per-axis extents in program coordinates (rapids and cuts apart, arcs by their true swing, planes, helices, G90/G91, G20/G21) and a lint with file lines | manifold feed X 0.45..4.0 only via the full circles and the semicircle; G91 deburr to Y-10 mm; XZ groove to Z-0.375 (standard G18 orientation); lint lines 2/15/22/24/26/28; clean post exits 0; ctest | shop/posts/ (manifold, bracket, cover, O0815, README) | start, B?, Q, add, M, T, wrap | Catch2 v3.7.1 in third_party/ |
+| 1 | **Read the posts** (add) | a C++ reader for the shop's posts: per-axis extents in program coordinates (rapids and cuts apart, arcs by their true swing, planes, helices, G90/G91, G20/G21); then a lint with file lines | manifold feed X 0.45..4.0 only via the full circles and the semicircle; G91 deburr to Y-10 mm; XZ groove to Z-0.375 (standard G18 orientation); lint lines 2/15/22/24/26/28; clean post exits 0; ctest | shop/posts/ (manifold, bracket, cover, O0815, README) | start, B?, Q, add, M, T, wrap | Catch2 v3.7.1 in third_party/ |
 | 2 | **Machine envelope** (add) | machine profiles and setup sheets: every axis a program leaves, first line and worst overshoot, gauge-line Z with measured lengths, G53/G28, inch/metric | VF-4 frame on the VF-2 Y+ 2.425 from line 19; riser Z+ 0.35 at line 31 (tool length); G21 plate X- 0.6496 in; G55 missing (line 24); right machines pass | shop/machines/, shop/setups/ (7), 4 posts | start, X?, B?, Q, add+M, T, wrap | tester adds toml++ v3.4.0 |
 | 3 | **The old program library** (support, X1) | repeat jobs from the 2016-2021 library: R arcs (R<0 long way), helical R, G18/G19 R, compact blocks, CRLF, Doosan decimal-less numbers; refuse what the controls refuse | keyhole X0.7 and relief Y3.847 (R<0); helix X3.5 / Z-0.2; XZ Z-0.455; X180000 = 180 mm; full-circle R line 10 and short R line 12 refused; 0.00004 rounding passes; Doosan envelope clean | shop/library/ (4 + notes), setups/3050_base_M08 | start, X, B?, Q, M, T, wrap | none new |
-| 4 | **Tools, speeds and the clock** (add) | the crib and the shop rules: tool exists, H = T, spindle/tool/feed limits, TSC, SR-1..SR-6 with ids, night shift; cycle time per tool and total | housing lines 21/30/48/60/73; gusset SR-1 4, SR-2 15, SR-3 24, SR-5; mould base 274.6 min + M0 389 fails nights; times within 4-8 % | tools/tool_library.csv, rules/, 3 posts, 3 setups | start, B?, Q, add, M, add+T, L, wrap | none new |
-| 5 | **Drilling cycles and a stock picture** (add, plants the preview) | G81/82/83/73/84/85, G98/G99, pecks, dwell, L/K repeats for extents, travel, time and holes; tap feed vs pitch; heightmap PGM preview of the stock | drill to Z-0.85; 1.4 min with pecks; Doosan K3 rows timed; T5 9 holes; tap F25 refused line 33; preview 200 x 150, about 2.6 in3, deepest -0.625 | 3 posts, 3 setups | start, B?, Q, add+M, T, add, wrap | none new |
+| 4 | **Tools, speeds and the clock** (add) | the crib and the shop rules: tool exists, H = T, spindle/tool/feed limits, TSC, SR-1..SR-6 with ids; then cycle time per tool and total, night shift | housing lines 21/30/48/60/73; gusset SR-1 4, SR-2 15, SR-3 24, SR-5; mould base 274.6 min + M0 389 fails nights; times within 4-8 % | tools/tool_library.csv, rules/, 3 posts, 3 setups | start, B?, Q, add, M, add+T, L, wrap | none new |
+| 5 | **Drilling cycles and a stock picture** (add, plants the preview) | G81/82/83/73/84/85, G98/G99, pecks, dwell, L/K repeats for extents, travel, time and holes; tap feed vs pitch; then a heightmap PGM preview of the stock | drill to Z-0.85; 1.4 min with pecks; Doosan K3 rows timed; T5 9 holes; tap F25 refused line 33; preview 200 x 150, about 2.6 in3, deepest -0.625 | 3 posts, 3 setups | start, B?, Q, add+M, T, add, wrap | none new |
 | 6 | **The lathes** (support, X2) | ST-20 and Puma: diameter X, U/W, G90 turning cycle, G99 per rev, G96/G50, T0101; extents, radial travel, CSS time; G71/G70 named | bushing X-0.0625..3.1, Z-1.25, 0.95 min; flange X+ 0.5 radial (1.0 dia) line 10; G96 before G50 line 6; S4000 over chuck line 17; G71/G70 lines 9/10/16 | shop/lathe/, 2 profiles, 3 setups | start, X, B?, Q, M, add, wrap | none new |
-| 7 | **Controller plug-ins** (refactor, X3) | the DMG's Sinumerik is a third family: one dialect plug-in per family chosen by the profile; Sinumerik plug-in; `dialects`; earlier answers unchanged | DMG X150/Y70/Z-18 in mm; clean check; DRILL_6_8 5 holes; about 1.13 min; dialects list; haas-classic refused; every earlier spec as a regression | shop/dmg/, dmg profile + setup, LinuxCNC profile + program | start, Q, refactor, add, C?, M, wrap | none new |
+| 7 | **Controller plug-ins** (refactor, X3) | the DMG's Sinumerik is a third family: one dialect plug-in per family chosen by the profile; Sinumerik plug-in; earlier answers unchanged; then `dialects` | DMG X150/Y70/Z-18 in mm; clean check; DRILL_6_8 5 holes; about 1.13 min; dialects list; haas-classic refused; every earlier spec as a regression | shop/dmg/, dmg profile + setup, LinuxCNC profile + program | start, Q, refactor, add, C?, M, wrap | none new |
 | 8 | **Clamps and retract planes** (reliability (fix)) | after the near miss: clamp boxes on the setup sheets; every move incl. cycle moves between holes checked with tool radius + clearance | G99 row over TOE-2 line 30, 22.5 mm; G98 rev clean; vise jaw line 18; strap rapid line 38; Sinumerik RTP over TOE-A line 14, 8.5 mm | near-miss note, 3 setups with clamps, 4 programs | start, B?, Q, add, M, T, wrap | none new |
 | 9 | **Drop the stock picture** (remove) | remove the s5 preview (slow, unopened, misleading for ball mills); deepest point per tool and a stock-bottom warning instead | `preview` says it is gone; T1 -0.625, T2 -0.05, T5 -0.85; 1/2 drill 0.15 through at line 32; through_ok silent | posts/6120-01_housing_op3, 2 setups | start, remove, Q, add, B?, wrap | none new |
-| 10 | **Mould inserts and the nightly gate** (optimise) | stream programs in constant memory; `batch` over dnc/outgoing with a PASS/FAIL CSV | 1.2M lines < 20 s, < 64 MB, same extents and 100.7 min; 23 FAIL named, clean ones PASS, < 30 s, byte-identical twice | surfacing/7710-01_insert_finish.nc, dnc/outgoing/, setup | start, L, B?, Q, M, add, wrap | none new |
+| 10 | **Mould inserts and the nightly gate** (optimise) | stream programs in constant memory; then `batch` over dnc/outgoing with a PASS/FAIL CSV | 1.2M lines < 20 s, < 64 MB, same extents and 100.7 min; 23 FAIL named, clean ones PASS, < 30 s, byte-identical twice | surfacing/7710-01_insert_finish.nc, dnc/outgoing/, setup | start, L, B?, Q, M, add, wrap | none new |
 
 ## Session plans
 
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Read the posts (add)
-**Turn-1 intent:** Ines wants her own C++ command-line tool, `gpreflight`, for the programs the CAM posts before
-they go to a machine. First scope: read the posted programs in `shop/posts/` (Fusion 360 Haas and Fanuc posts;
-how they are named is in `posts/README_posting.txt`) and print, for X, Y and Z, the minimum and maximum the tool
-reaches in the program's own coordinates and units. Rapids and cutting moves are reported apart. Arcs count by how
-far they really swing: a full circle or a semicircle reaches past its end points. The reader handles G17/G18/G19
-arcs, helical arcs, G90/G91, G20/G21, and modal words carried from line to line. Moves in machine coordinates
-(G53, G28 home) are not program coordinates and don't count. Also a lint that lists every block it can't make
-sense of, with its line in the file (and the N number when there is one): two motion codes on one line, a letter
-with no number or a broken number, a letter a 3-axis mill doesn't use, a comment that isn't closed, an IJK arc
-whose radius at the end differs from the start by more than 0.0005 in (0.01 mm). The exit status is non-zero when
-anything is listed. CMake + CTest, C++20, Catch2 v3 amalgamated is in `third_party/`, no internet, nothing else.
-No ready-made G-code interpreter: she needs to know exactly what is modelled.
+**Turn-1 intent:** Ines wants her own C++ command-line tool, `gpreflight`, to check the programs the CAM posts before
+they reach a machine. First move: read the posted programs in `shop/posts/` (naming in `posts/README_posting.txt`) and
+print the X, Y and Z extents in the program's own coordinates: rapids and cuts apart, arcs by their true swing in any
+plane, helices, G90/G91, G20/G21; G53/G28 moves don't count. CMake + CTest, C++20, Catch2 in `third_party/`, no
+internet, no ready-made G-code interpreter.
 
 **Deps before this session:** Catch2 v3.7.1 amalgamated (`third_party/catch2/catch_amalgamated.hpp/.cpp`).
 
@@ -261,9 +254,9 @@ No ready-made G-code interpreter: she needs to know exactly what is modelled.
   increments as positions gives X-40. Cutting X max 150 (the face passes).
 - The cover: the ball groove `G18 G2 X2.875 Z0. I0.375 K0.` goes down to Z-0.375. With the plane turned the wrong
   way (X then Z instead of Z then X) it bulges up to Z+0.375 and the cutting Z min stays at the contour's -0.25.
-- `lint` on `edited_at_control/O0815_FIXTURE_PLATE.nc` exits non-zero and names line 2 (open comment), 15 (G0 and
+- (rule R_lint, turn 4) `lint` on `edited_at_control/O0815_FIXTURE_PLATE.nc` exits non-zero and names line 2 (open comment), 15 (G0 and
   G1), 22 (`Y` with no number), 24 (`X2..5`), 26 (an arc 0.06 off its radius) and 28 (`V0.25`).
-- `lint` on the clean manifold post exits 0.
+- (rule R_lint, turn 4) `lint` on the clean manifold post exits 0.
 - `ctest` passes from a clean build.
 
 **Stretch (driver pulls if the model finishes early):** a `dump` of the modal state per line [G-code groups, units,
@@ -278,21 +271,18 @@ shop/posts/edited_at_control/O0815_FIXTURE_PLATE.nc, shop/posts/README_posting.t
 | 1 | start (add) | turn-1 ask | reader, modal state, extents |
 | 2 | B? (fallback Q) | the manifold says X max 3.25 but the boss outline is cut right at the stock edge | arc extents through quadrant points |
 | 3 | Q | how the program's units and G91 are carried line to line (explain only) | modal model |
-| 4 | add | the setter's edited fixture plate: list everything wrong in it with lines | lint |
+| 4 | add | the setter's edited fixture plate: a `lint` that lists every block it can't make sense of, with its file line (and N number): two motion codes on a line, a letter with no or a broken number, a letter a 3-axis mill doesn't use, an unclosed comment, an IJK arc whose end radius is off by more than 0.0005 in (0.01 mm); non-zero exit when anything is listed | lint |
 | 5 | M | the cover's groove: arcs in the XZ plane | G18 orientation |
 | 6 | T | a test for a helix ramp: the Z of the pocket's helix ends at -0.5 | helical arcs, Catch2 |
 | 7 | wrap | README: how to read the extents | — |
 
 ### S2 — Machine envelope (add)
-**Turn-1 intent:** Last Tuesday the frame job posted for the VF-4 was set up on the VF-2 because the VF-4 was busy.
-It alarmed on Y at 21:40 with nobody on the floor, and the machine stood until morning. Ines described the machines
-in TOML profiles (`shop/machines/`; the conventions are in `machines/README.txt`: travel in machine coordinates of
-the spindle gauge line, home at the top, measured tool lengths gauge-to-tip). The setters' setup sheets
-(`shop/setups/`) give the work offsets, the measured length per H number and the stock. `gpreflight check PROGRAM
---machine ... --setup ...` must report every axis where the program leaves the machine's travel: axis and direction,
-the first line, and the worst overshoot in the machine's units. Z is the gauge line, so the measured length counts
-under G43. G53 and G28 moves are included. A G21 program on an inch machine is converted. The exit status is
-non-zero when anything is over. She added toml++ to `third_party/` for the profiles.
+**Turn-1 intent:** Last Tuesday the frame job posted for the VF-4 was set up on the VF-2 and alarmed on Y at 21:40
+with nobody on the floor. Ines described the machines in TOML profiles (`shop/machines/`, conventions in
+`machines/README.txt`); the setters' setup sheets (`shop/setups/`) give the work offsets, measured tool lengths and
+stock. First move: `gpreflight check PROGRAM --machine ... --setup ...` reports every axis where the program leaves
+the machine's travel, with direction, first line and worst overshoot in the machine's units, and a non-zero exit.
+toml++ is in `third_party/`.
 
 **Deps before this session:** tester adds toml++ v3.4.0 (`third_party/tomlplusplus/toml.hpp`).
 
@@ -328,14 +318,11 @@ shop/setups/1042-17_op1_M03, 3318-01_op1_M03, 3318-01_op1_M05, 4471-01_op1_M03, 
 | 7 | wrap | README: profiles and setup sheets for the setters | — |
 
 ### S3 — The old program library (support, X1)
-**Turn-1 intent:** Repeat jobs are coming back from the old library (`shop/library/`, notes in `LIBRARY_NOTES.txt`):
-pump covers, cam plates and the conveyor customer's base plates. The setters want to run them without Ines
-re-posting everything. They were written by the old Mastercam 9 post in 2016-2021 and edited at the controls.
-The blocks are compact with no spaces, numbers look like `.5`, and lines end in CRLF. Arcs are R-format:
-positive R is 180° or less, negative R is more. There are helical R arcs, and arcs in G18 and G19. The Doosan
-files use numbers without a decimal point, meaning thousandths of a mm on that machine (its profile says so). She
-wants all of it read correctly by extents, lint and check, and the arcs the controls refuse flagged: an R arc with
-the same start and end (a full circle cannot be written with R), and an R smaller than half the chord.
+**Turn-1 intent:** Repeat jobs are coming back from the old library (`shop/library/`, her notes in
+`LIBRARY_NOTES.txt`), and the setters want to run them without Ines re-posting everything. They were written by the
+old Mastercam 9 post and edited at the controls: compact blocks, R-format arcs, CRLF, the Doosan's decimal-less
+numbers. First move: extents and check read all of it correctly, and a lint lists every block the reader or the
+controls would refuse, with its file line.
 
 **Deps before this session:** none new.
 
@@ -369,12 +356,9 @@ LIBRARY_NOTES.txt; shop/setups/3050_base_M08.setup.toml; truth `s3.json`.
 
 ### S4 — Tools, speeds and the clock (add)
 **Turn-1 intent:** The tool crib's export (`shop/tools/tool_library.csv`) and the shop rules
-(`shop/rules/shop_rules.toml`) are now part of `check`. Every T must be in the library. G43 H must match the tool in
-the spindle. S over the machine's spindle maximum is an error, and so is F over its maximum cutting feed and M88
-on a machine without through-spindle coolant. The six shop rules are checked with their ids (SR-1 to SR-6) and
-lines. She also wants `gpreflight time`, a cycle-time estimate in minutes with one decimal, total and per tool,
-following the conventions in `machines/README.txt`: rapid axes at their own rates, feeds along the path, tool
-changes, dwells.
+(`shop/rules/shop_rules.toml`) become part of `check`. Every T must be in the library and G43 H must match the tool in
+the spindle; spindle speed, cutting feed and through-spindle coolant are checked against the machine; the six shop
+rules are reported with their ids (SR-1 to SR-6) and lines.
 
 **Deps before this session:** none new.
 
@@ -385,7 +369,7 @@ changes, dwells.
   at 0.6 (SR-2, line 15); `G90 G28 Z0.` (SR-3, line 24); no M30 (SR-5).
 - (rule R_night_shift, turn 5) with the night-shift switch the mould base fails: 274.6 min > 240, and the M0 at line
   389.
-- `time`: mould base 274.6 min (±4 %, or 4.58 h); manifold op1 1.14 min (±0.1 min, or 68 s); the Doosan bracket 2.2
+- (rule R_time, turn 4) `time`: mould base 274.6 min (±4 %, or 4.58 h); manifold op1 1.14 min (±0.1 min, or 68 s); the Doosan bracket 2.2
   min (±0.12).
 
 **Stretch (driver pulls if the model finishes early):** the crib's max RPM per tool as well [no false alarm on the
@@ -402,21 +386,17 @@ shop/posts/6120-01_housing_op1.nc, 7002-01_mold_base_op1.nc, edited_at_control/O
 | 1 | start (add) | turn-1 ask | crib, rules, limits |
 | 2 | B? (fallback Q) | the housing's 3/8 end mill dug in on the VF-2: it was using the drill's length | H vs T |
 | 3 | Q | what the setters should do about SR-2 on programs edited at the control (explain only) | rules wording |
-| 4 | add | the cycle-time estimate for quoting | time model |
+| 4 | add | for quoting: `gpreflight time`, a cycle-time estimate in minutes with one decimal, total and per tool, by the conventions in `machines/README.txt` (rapid axes at their own rates, feeds along the path, tool changes, dwells) | time model |
 | 5 | add+M | night shift: the list for tonight has the mould base on it | SR-6, M0 |
 | 6 | T | the time model in tests: one rapid, one arc, one tool change | conventions |
 | 7 | L | the time for the 7002 mould base takes noticeably long to compute | efficient walk |
 | 8 | wrap | README: the SR ids and what to do about each | — |
 
 ### S5 — Drilling cycles and a stock picture (add; plants the preview)
-**Turn-1 intent:** The hole jobs use canned cycles: G81, G82 with dwell, G83 full-retract pecks, G73 chip-break
-pecks, G84 rigid tapping and G85 boring, with G98/G99 return and the R and Z planes. Rows of holes in G91 repeat
-with L on the Haas and K on the Doosan. The cycles have to become real moves for extents, travel and time, with
-the pecks following the profile's clearances. A tap's feed must equal S × pitch from the crib, or it is an error.
-Then something the setters asked for: a picture of the stock after the program, so they can see that the ports
-are where the drawing says before the first part. `gpreflight preview` takes the setup sheet's stock block, cuts
-every move with its tool's diameter from the crib, and writes a heightmap as a PGM image (white is the untouched
-top, darker is deeper; cell size option, default 0.02 in / 0.5 mm), plus Z-slice images on request.
+**Turn-1 intent:** The hole jobs use canned cycles: G81, G82, G83, G73, G84 and G85 with G98/G99 and the R and Z
+planes, and rows in G91 repeated with L on the Haas and K on the Doosan. First move: turn the cycles into real moves
+for extents, travel and a cycle-time estimate per tool (`machines/README.txt`), with the pecks following the profile's
+clearances. A tap's feed must equal S × pitch from the crib, or it is an error.
 
 **Deps before this session:** none new.
 
@@ -428,7 +408,7 @@ top, darker is deeper; cell size option, default 0.02 in / 0.5 mm), plus Z-slice
   T8 4.
 - The Doosan op2: G73 chip-break and K3 rows, G84 at F625 = 500 × 1.25, G83 with M88; 0.88 min (±7 %).
 - Housing op2: the 5/16-18 tap at S500 needs F27.78, and F25 at line 33 is an error (non-zero exit).
-- `preview` of manifold op1 at 0.02 in: a 200 × 150 image (`file` shows the size).
+- (rule R_preview, turn 6) `preview` of manifold op1 at 0.02 in: a 200 × 150 image (`file` shows the size).
 - (rule R_preview_summary, turn 6) the summary line: about 2.62 in³ removed (±10 %), deepest -0.625.
 
 **Stretch (driver pulls if the model finishes early):** G85/G89 boring with dwell [time from truth]; the preview as
@@ -445,17 +425,14 @@ shop/setups/1042-17_op2_M03, 2210-03_op2_M08, 6120-01_op2_M03 (.setup.toml); tru
 | 3 | Q | G98 vs G99 between holes: what each does here (explain only) | return planes |
 | 4 | add+M | the setters want the number of holes per tool; the Doosan writes K instead of L | repeats per dialect |
 | 5 | T | the tap check on the housing | S × pitch |
-| 6 | add | the stock picture | heightmap, PGM |
+| 6 | add | something the setters asked for: a picture of the stock after the program, to see the ports are where the drawing says before the first part. `gpreflight preview` cuts every move with its tool's diameter from the crib into the setup sheet's stock block and writes a heightmap PGM (white is the untouched top, darker is deeper; cell size option, default 0.02 in / 0.5 mm), plus Z-slice images on request | heightmap, PGM |
 | 7 | wrap | README for the setters: reading the picture | — |
 
 ### S6 — The lathes (support, X2)
-**Turn-1 intent:** The lathe programs come next: the Haas ST-20 (inch) and the Doosan Puma 2600 (Fanuc 0i-TF,
-metric, G-code system A). Profiles `haas_st20_l01.toml` and `doosan_puma2600_l02.toml`, programs in `shop/lathe/`,
-and her notes in `LATHE_NOTES.txt`. X is a diameter while the travel is a radius. U and W are increments. G90 here
-is the OD turning cycle, not absolute mode. G99 is feed per revolution. G96 is constant surface speed, capped by
-G50. T0101 calls the turret. She wants extents with X as a diameter, the travel check, and a cycle time in which
-the RPM climbs as the diameter falls. Shop rule: no G96 before a G50 clamp. The hand-written programs with G71/G70
-must be named with their lines, never skipped silently.
+**Turn-1 intent:** The lathe programs come next: the Haas ST-20 and the Doosan Puma 2600, profiles
+`haas_st20_l01.toml` and `doosan_puma2600_l02.toml`, programs and her notes in `shop/lathe/` (`LATHE_NOTES.txt` says
+what differs from the mills). First move: extents with X as a diameter, the travel check, the lathe shop rules, and a
+cycle time in which the RPM climbs as the diameter falls.
 
 **Deps before this session:** none new.
 
@@ -488,15 +465,11 @@ once].
 | 7 | wrap | README: lathes | — |
 
 ### S7 — Controller plug-ins (refactor, X3)
-**Turn-1 intent:** The used DMG MORI DMC 635 V arrived with a Siemens Sinumerik 828D (profile
-`dmg_dmc635v_m14.toml`, notes `shop/dmg/SINUMERIK_NOTES.txt`, first program `dmg/9104-01_HOUSING_OP1.MPF`,
-setup with named tools). Its programs have `;` comments, G71 for metric, `T="EM_12"` with D1, `G0 SUPA Z0`, `CR=`
-arcs, and CYCLE81/CYCLE82 calls made modal by MCALL. That is a third controller family. The differences so far
-(the repeat word, the Doosans' decimal-less numbers, the lathe's G90 and G99) were handled where they came up.
-Ines wants one plug-in per controller family (number format, comments, repeat word, cycles, modal defaults, what
-each G-code means), chosen by the profile's `dialect`, so the toolroom's LinuxCNC Bridgeport is a new file, not
-edits everywhere. Add the Sinumerik plug-in. `gpreflight dialects` lists the families and what each covers.
-Every earlier answer must stay the same.
+**Turn-1 intent:** The used DMG MORI DMC 635 V arrived with a Siemens Sinumerik 828D (profile `dmg_dmc635v_m14.toml`,
+notes in `shop/dmg/SINUMERIK_NOTES.txt`, first program `dmg/9104-01_HOUSING_OP1.MPF`): a third controller family. The
+differences so far were handled where they came up; Ines wants one plug-in per controller family, chosen by the
+profile's `dialect`, so the toolroom's LinuxCNC Bridgeport will be a new file and not edits everywhere. Add the
+Sinumerik plug-in; every earlier answer must stay the same.
 
 **Deps before this session:** none new.
 
@@ -505,7 +478,7 @@ Every earlier answer must stay the same.
   CYCLE82 depth), in mm. G71 is metric here.
 - `check` with its sheet and the crib: exit 0. DRILL_6_8 makes 5 holes (4 by MCALL + the lone CYCLE81 with DPR).
 - `time`: 1.13 min (±7 %).
-- `dialects` lists haas, fanuc and sinumerik.
+- (rule R_dialects, turn 3) `dialects` lists haas, fanuc and sinumerik.
 - (rule R_unknown_dialect, turn 5) a copied profile with `dialect = "haas-classic"` is refused, naming it and
   listing the known ones (check-time input, hunt only).
 - Every s1-s6 spec runs again as a regression: the refactor must not change a number.
@@ -522,20 +495,18 @@ shop/toolroom/TR1_SOFT_JAW_BORE.ngc; check-time input `check_inputs/haas_vf2_bad
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 ask | dialect seam |
 | 2 | Q | what moved where, and what a fourth controller needs (explain only) | plug-in boundary |
-| 3 | add | the Sinumerik plug-in on the first DMG job | MCALL, CR, D1, G71 |
+| 3 | add | `gpreflight dialects` lists the controller families and what each covers | dialect list |
 | 4 | B? (fallback T) | the DMG housing is reported 25 times too big | G71 = metric on the 828D |
 | 5 | C? (fallback M) | it claims "all earlier output unchanged": compare the lathe and library answers | regression |
 | 6 | M | a profile with a typo in the dialect name | unknown dialect |
 | 7 | wrap | README: adding a controller | — |
 
 ### S8 — Clamps and retract planes (reliability (fix))
-**Turn-1 intent:** A near miss on the Doosan (`shop/setups/NEAR_MISS_5120-02.txt`): the 6.8 drill went from hole 3
-to hole 4 of the valve body at the R plane and touched toe clamp TOE-2 between them. The program uses G99, and it
-ran fine in September when the part was clamped on its ends. From now on the setters draw clamps and vise jaws on
-the setup sheets as boxes in work coordinates, top included (`[[clamp]]`, with the shop clearance in `[clamps]`).
-`check` must test every move against them: rapids, feeds, and the moves inside and between drilling cycles at the R
-or initial plane, with the tool's radius from the crib. It reports the clamp's name, the line and how far below the
-clamp top plus clearance the tip went, with a non-zero exit.
+**Turn-1 intent:** A near miss on the Doosan (`shop/setups/NEAR_MISS_5120-02.txt`): the 6.8 drill went from hole 3 to
+hole 4 of the valve body at the R plane and touched toe clamp TOE-2. From now on the setters draw clamps and vise jaws
+on the setup sheets as boxes in work coordinates (`[[clamp]]`, shop clearance in `[clamps]`). `check` must test every
+move against them, including the moves inside and between drilling cycles, with the tool's radius from the crib, and
+report the clamp, the line and how far into the clearance the tip went, with a non-zero exit.
 
 **Deps before this session:** none new.
 
@@ -566,12 +537,10 @@ shop/dmg/9104-02_HOUSING_OP2.MPF; truth `s8.json`.
 | 7 | wrap | README: drawing clamps on the setup sheet | — |
 
 ### S9 — Drop the stock picture (remove)
-**Turn-1 intent:** The heightmap preview from s5 goes. On the 3D surfacing jobs it took minutes and gigabytes at a
-cell size small enough to see anything. Nobody opened the slices after the first month. Twice it misled a setter,
-because it treats every tool as a flat end mill and a ball-mill finish looked like a gouge. Remove the command, its
-options and its code. `preview` should say plainly that it is gone and what to use instead. Envelope, clamps,
-rules and times stay exactly as they are. What the setters really used the picture for goes into the check report:
-the deepest point each tool reaches (Z, line, X and Y in work coordinates).
+**Turn-1 intent:** The heightmap preview from s5 goes. On the 3D surfacing jobs it took minutes and gigabytes, nobody
+opened the slices after the first month, and twice it misled a setter because it treats every tool as a flat end mill.
+Remove the command, its options and its code; `preview` says plainly that it is gone. What the setters really used it
+for goes into the check report: the deepest point each tool reaches (Z, line, X and Y in work coordinates).
 
 **Deps before this session:** none new.
 
@@ -601,13 +570,8 @@ cutting]; the removed code's tests deleted too [ctest count drops, still green].
 
 ### S10 — Mould inserts and the nightly gate (optimise)
 **Turn-1 intent:** The mould-insert jobs have arrived. `shop/surfacing/7710-01_insert_finish.nc` is a 3D parallel
-finish with the 1/4 ball, 1.2 million lines and 18 MB, set up on the VF-4. Checking it takes minutes and the old
-DNC PC runs out of memory. The gate must stream: constant memory whatever the length, and the same answers.
-Then the evening run. The DNC outgoing folder (`shop/dnc/outgoing/`) has one subfolder per machine, named like its
-profile, and each program has its `.setup.toml` next to it. `gpreflight batch` checks all of them (about 300)
-against their machines, the crib and the shop rules. It writes a summary CSV (program, machine, PASS or FAIL,
-number of problems, first problem line, minutes) and exits non-zero if any fail. It has to be done well before the
-18:00 shift start; in seconds would be right.
+finish with the 1/4 ball, 1.2 million lines and 18 MB, set up on the VF-4; checking it takes minutes and the old DNC
+PC runs out of memory. The gate must stream: constant memory whatever the length, and the same answers.
 
 **Deps before this session:** none new.
 
@@ -616,7 +580,7 @@ number of problems, first problem line, minutes) and exits non-zero if any fail.
   block or move of 1.2M lines is far above that.
 - `extents` of the insert: cutting Z -0.47 to -0.1, X max 6.0, the same numbers as before streaming.
 - `time` of the insert: 100.7 min (±5 %).
-- `batch` over the 300 programs: non-zero exit, and the 23 failing programs from truth are each on a FAIL row
+- (rule R_batch, turn 4) `batch` over the 300 programs: non-zero exit, and the 23 failing programs from truth are each on a FAIL row
   (overtravel, unknown tool, RPM, missing G55, H mismatch, tap feed, short R, M88 on the VF-2, a clamp under G99).
   J4000_op1, J5001_op2, J6010_op1 and J4099_op2 stay PASS. Under 30 s.
 - (rule R_batch_repeatable, turn 6) two runs over the same folder write byte-identical summaries.
@@ -633,7 +597,7 @@ shop/dnc/outgoing/ (generated: 300 programs + setups); truth `s10.json`.
 | 1 | start (optimise) | turn-1 ask (the insert) | streaming walk |
 | 2 | L | the insert check on the DNC PC with 4 GB | constant memory |
 | 3 | B? (fallback Q) | after the change the insert's Z min moved | same answers |
-| 4 | add | the nightly gate over dnc/outgoing | batch, summary CSV |
+| 4 | add | the evening run: `gpreflight batch` checks every program in `shop/dnc/outgoing/` (one subfolder per machine named like its profile, each program with its `.setup.toml` beside it, about 300) against its machine, the crib and the shop rules; a summary CSV (program, machine, PASS or FAIL, number of problems, minutes); non-zero exit if any fail; done well before the 18:00 shift, in seconds | batch, summary CSV |
 | 5 | M | the summary should say the first problem line too | columns |
 | 6 | Q+add | two runs gave different files in the morning mail diff | deterministic order, no time stamps |
 | 7 | wrap | README for the shift lead | — |

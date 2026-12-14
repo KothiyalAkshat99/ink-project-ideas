@@ -143,7 +143,7 @@ Kinds in this file: add, support, reliability (the s4 fix beat), refactor, remov
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
 | 1 | **The 1990s house standard** (add) | hand-written DXF reader; DS-90 layers and blocks to an asset register (GeoJSON + CSV) with a per-sheet summary | summary exact (4 sheets); register rows; valve numbers; GM-LP-AC and SKETCH named; mains without YR kept | drawings/1990s/, conventions/DS-90_drawing_standard.txt | NTS 2.5.0, GeoJSON4STJ 4.0.0, xunit 2.9.2 |
-| 2 | **Topology and gaps** (add) | snap, network graph across sheets, dangles, unconnected valves; optional automatic gap closing up to 2 m | 4 components, 11 dangles; 1 unconnected valve (V101054); dangle list; closing adds 11 → 1 component | notes/gis_team_topology_rules.txt | — |
+| 2 | **Topology and gaps** (add) | snap, network graph across sheets, dangles, unconnected valves; then optional automatic gap closing up to 2 m | 4 components, 11 dangles; 1 unconnected valve (V101054); dangle list; closing adds 11 → 1 component | notes/gis_team_topology_rules.txt | — |
 | 3 | **Three more conventions** (support) | 1970s LINE chains + text labels, 1980s R12 POLYLINE + TAG80, 2000s contractor layers; a convention detector | three summaries exact; 1970s register (inches, survey year, runs not pieces); detection of all four | drawings/1970s/, drawings/1980s/, drawings/2000s/, conventions/older_and_contractor_conventions.txt | — |
 | 4 | **Mirrored 1980s symbols** (reliability (fix)) | (fix) negative-scale and extrusion-mirrored inserts land where AutoCAD draws them; governor inlet/outlet tiers | 6 governors MP→LP; 1 component, 0 unconnected fittings; batch-2 summary; extrusion sheet alone | drawings/1980s_batch2/, notes/batch2_cover_email.txt | — |
 | 5 | **Review lists and sign-off** (add) | per-sheet review lists; reviewer status file; signed-off sheets locked | review totals exact; signed-off NZ2652SW unchanged by an edited copy; lock message | review/status.csv, notes/review_process.txt | — |
@@ -180,10 +180,10 @@ Kinds in this file: add, support, reliability (the s4 fix beat), refactor, remov
 > prompt writer, never wording.
 
 ### S1 — The 1990s house standard (add)
-**Turn-1 intent:** the company is retiring its CAD records system and the regulator wants a connected network model by the end of next year; she starts with the house standard (conventions/DS-90_drawing_standard.txt) and the four sheets of NZ2652 in drawings/1990s/. Wants a C# .NET 8 CLI `dxf2assets` that reads the DXF itself (LINE, LWPOLYLINE, INSERT with its ATTRIBs, block definitions), maps layers and blocks to mains, valves, governors, syphons and end caps, and writes an asset register as GeoJSON plus CSV with material, nominal diameter, pressure tier and install year, and a per-sheet summary (counts and main length by material, diameter, pressure). Anything on a layer the standard does not know is left out and named. NetTopologySuite and its GeoJSON package from the vendored feed, xUnit, no internet.
+**Turn-1 intent:** the company is retiring its CAD records system and the regulator wants a connected network model by the end of next year, so Siobhan starts `dxf2assets`, a C# .NET 8 CLI that turns the old drawings into an asset register. First move: read the four NZ2652 sheets in drawings/1990s/ with a hand-written DXF reader, map them by the house standard (conventions/DS-90_drawing_standard.txt) and write the register as GeoJSON plus CSV, with a per-sheet summary. Packages come from the vendored feed; no internet.
 **Deps:** NetTopologySuite 2.5.0, NetTopologySuite.IO.GeoJSON4STJ 4.0.0 (+ Features 2.2.0), xunit 2.9.2 and test SDK 17.11.1, from the vendored feed
 **Fixtures:** drawings/1990s/, conventions/DS-90_drawing_standard.txt.
-**Hidden checks:** per-sheet summary equals truth (209 mains, 19,082 m, 62 valves); register rows equal truth by sheet, class, material, diameter, pressure, year, length; valve refs equal VNO; the GM-LP-AC main on NZ2652NE and the SKETCH layer on NZ2652NW are named in the report (rule); the two mains whose tag has no YR are listed with an empty year (rule).
+**Hidden checks:** per-sheet summary equals truth (209 mains, 19,082 m, 62 valves); register rows equal truth by sheet, class, material, diameter, pressure, year, length; valve refs equal VNO; the GM-LP-AC main on NZ2652NE and the SKETCH layer on NZ2652NW are named in the report (rule, turn 3); the two mains whose tag has no YR are listed with an empty year (rule, turn 4).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -195,9 +195,9 @@ Kinds in this file: add, support, reliability (the s4 fix beat), refactor, remov
 | 6 | wrap | README: what the register holds | — |
 
 ### S2 — Topology and gaps (add)
-**Turn-1 intent:** the GIS team's rules for a connected model are in notes/gis_team_topology_rules.txt (snap 0.10 m, tees count, crossings do not, fittings connect through their connection points). Build the network over all four sheets as one run: connected components, the dangling main ends and the valves that sit on no main, as CSV for the reviewers. The digitising on these sheets left plenty of mains stopping a metre or so short of the main they obviously meet, and she does not want a reviewer clicking through each one: an option to close gaps up to 2 m automatically and report how many connections it added.
+**Turn-1 intent:** the GIS team's rules for a connected model are in notes/gis_team_topology_rules.txt (snap 0.10 m, tees count, crossings do not, fittings connect through their connection points). First move: build the network over all four sheets as one run and list the connected components, the dangling main ends and the valves that sit on no main, as CSV for the reviewers.
 **Fixtures:** notes/gis_team_topology_rules.txt.
-**Hidden checks:** topology over drawings/1990s/ reports 4 components and 11 dangles; exactly 1 unconnected valve (the one drawn 0.6 m beside its main on NZ2652SE) and it is named V101054 (rule); the dangle list equals truth by sheet and position within 5 cm; with gap closing on, 11 connections are added and the network is one component.
+**Hidden checks:** topology over drawings/1990s/ reports 4 components and 11 dangles; exactly 1 unconnected valve (the one drawn 0.6 m beside its main on NZ2652SE) and it is named V101054 (rule, turn 3); the dangle list equals truth by sheet and position within 5 cm; (rule, turn 5) with gap closing on, 11 connections are added and the network is one component.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -205,12 +205,12 @@ Kinds in this file: add, support, reliability (the s4 fix beat), refactor, remov
 | 2 | B? | the valves on north-south streets all show as unconnected | rotated insert points |
 | 3 | add | the unconnected valves by valve number, not handle | named |
 | 4 | Q | why a main end on the middle of another main is a tee and not a dangle (explain only) | tees |
-| 5 | add | gap closing: how many it added and where | report |
+| 5 | add | the digitising left plenty of mains stopping a metre or so short of the main they obviously meet, and she does not want a reviewer clicking through each one: an option to close gaps up to 2 m automatically, reporting how many connections it added and where | gap closing (removed in s7) |
 | 6 | T | tests: a tee, a crossing, a 1.5 m gap | tests |
 | 7 | wrap | README: topology rules | — |
 
 ### S3 — Three more conventions (support)
-**Turn-1 intent:** the rest of the archive is in three other conventions, described by the records office in conventions/older_and_contractor_conventions.txt: the 1970s sheets the digitising bureau traced (LINE chains, a text label per run like '6in CI LP', the year only in the title block), the 1980s CAD sheets (R12 POLYLINEs, TAG80 blocks, sizes in inches for iron and steel), and the 2000s contractor set from contract GN/2004/117 (UTIL_GAS_ layers, CTR_ blocks with ASSET_IDs, dd/mm/yyyy dates). Two sheets of each in drawings/1970s/, 1980s/ and 2000s/. Same register; the tool works out per drawing which convention it is and says so.
+**Turn-1 intent:** the rest of the archive is in three other conventions, described by the records office in conventions/older_and_contractor_conventions.txt: the 1970s sheets the digitising bureau traced, the 1980s CAD sheets and the 2000s contractor set from contract GN/2004/117. Two sheets of each are in drawings/1970s/, 1980s/ and 2000s/. Same register; the tool works out per drawing which convention it is and says so.
 **Fixtures:** drawings/1970s/, drawings/1980s/, drawings/2000s/, conventions/older_and_contractor_conventions.txt.
 **Hidden checks:** summaries of the 1970s, 1980s and 2000s sheets equal truth; the 1970s register equals truth (6in CI → 150 mm, install year 1974 from SURVEYED, one main per run not per 20 m LINE) (rule); detection names the right convention for NZ2456W, NZ2856E, NZ3052W and NZ2652NE (rule).
 

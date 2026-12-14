@@ -158,15 +158,15 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, optimis
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
 | 1 | **COMTRADE in, register out** (add) | read COMTRADE 1999 (ASCII/BINARY), scale to primary, ingest drops into a register | register list exact; secondary → primary (CT 600/1, VT 11000/110); binary DAT; resent held once; orphan CFG named; truncated pair refused | relays.csv, README_share.txt, drop/2026-03/ | — |
-| 2 | **Phasors, fault type, plots** (add) | one-cycle DFT, inception, fault type, currents; summary CSV and an SVG plot per recording | April types/currents/inception exact within tol; March types (ASCII); test trigger = none; saturated CT still AB; 8 SVGs | drop/2026-04/ | — |
+| 2 | **Phasors, fault type, plots** (add) | one-cycle DFT, inception, fault type, currents per recording; then a month CSV and an SVG plot per recording | April types/currents/inception exact within tol; March types (ASCII); test trigger = none; saturated CT still AB; 8 SVGs | drop/2026-04/ | — |
 | 3 | **Settings register and curves** (add) | dated settings from change orders; expected operate time from IEC/IEEE curves | EWD-F03 before/after CO-2026-014; 50P instantaneous; incomer 4.45 s; IEEE-MI on QHL-F01; QHL-F02 curve change; 51G on residual | settings/change_orders/, settings/curves.txt | — |
 | 4 | **The REF615 substations** (support) | 2013 BINARY32/FLOAT32, single-file CFF, a channel-name map per vendor | May types and currents exact; FLOAT32 and CFF (BINARY + ASCII) peaks; both vendors in one register | drop/2026-05/, vendor_notes/REF615_channels.txt | — |
-| 5 | **Fault events and operation review** (add) | events, measured vs expected operate time, verdicts, grading margin, review queue with sign-off | June verdicts exact; times within 30 ms; HRD-F06 margin 0.19 s flagged; signed event leaves the queue | drop/2026-06/ | — |
+| 5 | **Fault events and operation review** (add) | events, measured vs expected operate time, verdicts, review queue; then grading margin and sign-off | June verdicts exact; times within 30 ms; HRD-F06 margin 0.19 s flagged; signed event leaves the queue | drop/2026-06/ | — |
 | 6 | **Energisations are not faults** (reliability (fix)) | second harmonic separates inrush from faults; energisations out of queue and counts | July verdicts exact (4 energisations); queue without them; summary word; switch-onto-fault stays ABC | field/energisation_report_2026-07.txt, drop/2026-07/ | — |
 | 7 | **Repeat faults and slow breakers** (add) | repeat-fault feeders, breaker clearing-time trends, relays without settings | repeat feeders exact (EWD-F02, HRD-F05; not EWD-F06); HRD-CB-04 slow, EWD-CB-07 not; HRD-F07 no settings | archive/ | — |
 | 8 | **Plots go, extracts come** (remove) | drop the SVG plots (disk, disuse); on-demand CSV channel extracts instead | no SVG written; extract EWD-F03 IA/VA −20…60 ms exact; extract from a .cff; plot request answered | notes/register_disk_usage_2026-09.txt | — |
-| 9 | **Ten years of recordings** (optimise) | incremental ingest from the archive listing; index-only queries; decade-scale speed | 6,000 ingested < 240 s, < 1 GB; fault count 4808; +40 incremental; stats with DATs deleted | bulk/archive_sample_2016-2026.tar | — |
-| 10 | **Settings database as the source** (support) | import the settings-database export; version diff; retroactive corrections re-review history, sign-offs frozen | re-review list exact (EWD-F05 slow → correct, EWD-F03 expected only); diff shows 0.10 → 0.18; sign-off kept; HRD-F07 still no-settings in June | settings/settings_db_export_2026-11-09.csv, settings/settings_db_export_README.txt | — |
+| 9 | **Ten years of recordings** (optimise) | ingest the decade from the archive listing at speed; then incremental monthly runs and index-only queries | 6,000 ingested < 240 s, < 1 GB; fault count 4808; +40 incremental; stats with DATs deleted | bulk/archive_sample_2016-2026.tar | — |
+| 10 | **Settings database as the source** (support) | import the settings-database export; retroactive corrections re-review history; then version diff and frozen sign-offs | re-review list exact (EWD-F05 slow → correct, EWD-F03 expected only); diff shows 0.10 → 0.18; sign-off kept; HRD-F07 still no-settings in June | settings/settings_db_export_2026-11-09.csv, settings/settings_db_export_README.txt | — |
 
 **Arc notes (audit v3: PASS; set-level notes applied).**
 - *The remove is planted and its reason is not an incident.* The per-recording SVG plot is part of the s2 ask (the
@@ -190,9 +190,9 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, optimis
 > prompt writer, never wording.
 
 ### S1 — COMTRADE in, register out (add)
-**Turn-1 intent:** the SEL-751 roll-out now pushes every disturbance recording to the share (drop/2026-03/, names in the C37.232 style, see README_share.txt) and nobody reads them since the senior engineer retired. Wants a C11 CLI `faultrep` that reads COMTRADE 1999 (CFG plus ASCII or BINARY DAT), scales every analogue channel to primary units using relays.csv and the CFG's own a, b, ratios and PS flag, and ingests a drop folder into a register folder indexed by station, feeder, relay and trigger time; a list command and a channel peak/inspect command. Re-sent duplicates are held once, a CFG without its DAT is skipped and named. CMake + CTest, libm, no third-party libraries, no internet.
+**Turn-1 intent:** the SEL-751 roll-out now pushes every disturbance recording to the share and nobody has read them since the senior engineer retired, so Arjun starts `faultrep`, a C11 CLI register of recordings for the team to review. First move: read COMTRADE 1999 (CFG with ASCII or BINARY DAT), scale channels to primary units using relays.csv, and ingest drop/2026-03/ (see README_share.txt) into a register folder, with list and peak commands. CMake + CTest, libm only, no internet.
 **Fixtures:** relays.csv, README_share.txt, drop/2026-03/.
-**Hidden checks:** register list equals truth (8 recordings, station, relay, trigger time); IA peak of the ASCII EWD-F02 recording in primary amps (PS flag S, CT 600/1) within 0.5 %; IA peak of the BINARY HRD-F05 recording and VA peak of HRD-F01 within 0.5 %; the resent copies are held once; the 30 March EWD-F07 CFG without DAT is named in the ingest report; a truncated CFG/DAT pair is refused by name (hunt).
+**Hidden checks:** register list equals truth (8 recordings, station, relay, trigger time); IA peak of the ASCII EWD-F02 recording in primary amps (PS flag S, CT 600/1) within 0.5 %; IA peak of the BINARY HRD-F05 recording and VA peak of HRD-F01 within 0.5 %; (rule, turn 2) the resent copies are held once; (rule, turn 4) the 30 March EWD-F07 CFG without DAT is named in the ingest report; (rule, turn 5) a truncated CFG/DAT pair is refused by name (hunt).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -205,9 +205,9 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, optimis
 | 7 | wrap | README: the share layout and the register folder | — |
 
 ### S2 — Phasors, fault type, plots (add)
-**Turn-1 intent:** for each recording he wants what the retired engineer used to write on the printout: one-cycle DFT phasors, the fault inception (cycle-to-cycle current change above 10 % of the CT rating), the fault type from which phases (and earth) are involved, fault and prefault current, written as a summary per recording and a CSV for the month; recordings without a fault (the monthly test triggers) say so. The review team never opens the relay software, so each summary also gets an SVG plot of the three currents and voltages with the inception and trip marked. The April drop (drop/2026-04/) has the hard ones: heavy DC offset, a saturated CT on a 7.4 kA fault, a late inception.
+**Turn-1 intent:** for each recording he wants what the retired engineer used to write on the printout: one-cycle DFT phasors, the fault inception (cycle-to-cycle current change above 10 % of the CT rating), the fault type from which phases (and earth) are involved, and fault and prefault current, as a summary per recording. The April drop (drop/2026-04/) has the hard ones: heavy DC offset, a saturated CT on a 7.4 kA fault, a late inception.
 **Fixtures:** drop/2026-04/.
-**Hidden checks:** April summary: fault types equal truth (AG, BC, BCG, ABC, CG, AB, none, AC), fault currents within 100 A, inception within 2 ms of truth; March types equal truth; the 21 April EWD-F02 test trigger is 'none'; the CT-saturated HRD-F06 fault is still AB; one SVG per April recording in the register.
+**Hidden checks:** April summary: fault types equal truth (AG, BC, BCG, ABC, CG, AB, none, AC), fault currents within 100 A, inception within 2 ms of truth; March types equal truth; the 21 April EWD-F02 test trigger is 'none'; the CT-saturated HRD-F06 fault is still AB; (rule, turn 6) one SVG per April recording in the register.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -216,13 +216,14 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, optimis
 | 3 | add | the monthly test trigger is reported as a fault: no current step means no fault | no-fault rule |
 | 4 | Q | why the window starts one cycle after inception (explain only) | DC offset |
 | 5 | add | the month's summary as one CSV for the team's spreadsheet | CSV |
-| 6 | T | tests: DFT of a pure 50 Hz sine, a fully offset fault | tests |
-| 7 | wrap | README: how to read a summary | — |
+| 6 | add | the review team never opens the relay software: an SVG plot per summary of the three currents and voltages, inception and trip marked, kept in the register | plots (removed in s8) |
+| 7 | T | tests: DFT of a pure 50 Hz sine, a fully offset fault | tests |
+| 8 | wrap | README: how to read a summary | — |
 
 ### S3 — Settings register and curves (add)
-**Turn-1 intent:** the settings team's change orders (settings/change_orders/, one text file per order, issued ahead of their effective date) and his curve sheet (settings/curves.txt, IEC 60255-151 and IEEE C37.112 equations): load them into a dated settings register per relay (51P, 50P, 51G with curve, pickup, TMS/time dial, delay), show what was in force at any date, and compute the expected operate time for a fault current at a given time: phase elements on the fault current, earth elements on the residual, fastest element wins.
+**Turn-1 intent:** the settings team's change orders (settings/change_orders/, one text file per order, issued ahead of their effective date) and his curve sheet (settings/curves.txt, IEC 60255-151 and IEEE C37.112 equations): load them into a dated settings register per relay (51P, 50P, 51G with curve, pickup, TMS/time dial, delay), show what was in force at any date, and compute the expected operate time for a fault current at a given time.
 **Fixtures:** settings/change_orders/, settings/curves.txt.
-**Hidden checks:** expected times equal truth within 5 ms (30 ms for the incomer's 4.45 s): EWD-F03 at 2400 A on 10 April (old settings, 0.384 s) and 20 April (CO-2026-014, 0.514 s); HRD-F04 at 4 kA is instantaneous (0 s); EWD-INC1 at 2400 A 4.447 s; QHL-F01 on the IEEE MI curve 0.419 s; QHL-F02 after the 20 May curve change 0.897 s; HRD-F04 with 900 A residual trips on 51G in 0.423 s.
+**Hidden checks:** expected times equal truth within 5 ms (30 ms for the incomer's 4.45 s): EWD-F03 at 2400 A on 10 April (old settings, 0.384 s) and 20 April (CO-2026-014, 0.514 s); HRD-F04 at 4 kA is instantaneous (0 s); EWD-INC1 at 2400 A 4.447 s; QHL-F01 on the IEEE MI curve 0.419 s; QHL-F02 after the 20 May curve change 0.897 s; (rule, turn 3) HRD-F04 with 900 A residual trips on 51G in 0.423 s.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -249,16 +250,16 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, optimis
 | 6 | wrap | README: supported formats | — |
 
 ### S5 — Fault events and operation review (add)
-**Turn-1 intent:** now the point of it all: group the recordings of one station that see the same fault (within a second) into an event; for each relay compare the measured operate time (inception to trip bit) with the expected time under the settings in force that day: correct within max(40 ms, 7.5 %), slow, fast, tripped without a fault (unwanted), did not trip although it should have (failed), or no settings in force; the grading margin between a feeder and its upstream incomer (flag under 0.30 s). Events go into a review queue he and the technologists sign off (who, when). June's drop (drop/2026-06/) has the full mix.
+**Turn-1 intent:** now the point of it all: group the recordings of one station that see the same fault (within a second) into an event; for each relay compare the measured operate time (inception to trip bit) with the expected time under the settings in force that day: correct within max(40 ms, 7.5 %), slow, fast, tripped without a fault (unwanted), did not trip although it should have (failed), or no settings in force. Events go into a review queue. June's drop (drop/2026-06/) has the full mix.
 **Fixtures:** drop/2026-06/.
-**Hidden checks:** June review verdicts equal truth (EWD-F05 slow, QHL-F01 failed with QHL-INC1 correct as backup, EWD-F01 unwanted, QHL-F02 fast, HRD-F07 no-settings, incomers no-op-ok); measured and expected times within 30 ms; the HRD-F06 event's margin (0.19 s after the T1 regrade) is flagged and no other; after signing off the 2 June EWD-F03 event it is gone from the open queue while EWD-F05 and QHL-F01 remain.
+**Hidden checks:** June review verdicts equal truth (EWD-F05 slow, QHL-F01 failed with QHL-INC1 correct as backup, EWD-F01 unwanted, QHL-F02 fast, HRD-F07 no-settings, incomers no-op-ok); measured and expected times within 30 ms; (rule, turn 3) the HRD-F06 event's margin (0.19 s after the T1 regrade) is flagged and no other; (rule, turn 4) after signing off the 2 June EWD-F03 event it is gone from the open queue while EWD-F05 and QHL-F01 remain.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | events + verdicts + queue |
 | 2 | B? | the Quarry Hill incomer cleared F01's fault as backup and is called unwanted | backup operation |
 | 3 | add | the grading margin against the upstream incomer, flagged under 0.30 s | margin |
-| 4 | add | sign-off: who and when, and signed events leave the open queue | sign-off |
+| 4 | add | he and the technologists sign events off: who and when, and signed events leave the open queue | sign-off |
 | 5 | Q | why the incomer's expected time uses its own measured current (explain only) | margin rule |
 | 6 | T | tests with one event of each verdict | tests |
 | 7 | wrap | README: the review routine | — |
@@ -292,43 +293,43 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, optimis
 | 6 | wrap | README: the monthly maintenance reports | — |
 
 ### S8 — Plots go, extracts come (remove)
-**Turn-1 intent:** the register folder is close to a gigabyte and the SVG plots are 60 % of it (notes/register_disk_usage_2026-09.txt); nobody opens them, everyone looks at recordings in SynchroWAVe or the REF615 tool. Remove the per-recording plots from session 2 (no more SVGs, delete the existing ones and say how much space came back, asking for plots gets a clear message). What the team does need is a quick CSV of two or three channels over a time window around the trigger, in primary units, for reports and settings studies: add `extract`.
+**Turn-1 intent:** the register folder is close to a gigabyte and the SVG plots are 60 % of it (notes/register_disk_usage_2026-09.txt); nobody opens them, everyone looks at recordings in SynchroWAVe or the REF615 tool. Remove the per-recording plots from session 2: no more SVGs. What the team does need is a quick CSV of two or three channels over a time window around the trigger, in primary units, for reports and settings studies: add `extract`.
 **Fixtures:** notes/register_disk_usage_2026-09.txt.
-**Hidden checks:** ingest + summary writes no .svg anywhere; extract of IA and VA for the April EWD-F03 recording from -0.02 to 0.06 s equals truth (128 rows, primary units, within 0.6); extract of IL1 and Io from the QHL-F02 .cff equals truth; a request for plots the old way gets a message that plots are gone (pointing to extract) and writes no SVG.
+**Hidden checks:** ingest + summary writes no .svg anywhere; extract of IA and VA for the April EWD-F03 recording from -0.02 to 0.06 s equals truth (128 rows, primary units, within 0.6); (rule, turn 4) extract of IL1 and Io from the QHL-F02 .cff equals truth; (rule, turn 2) a request for plots the old way gets a message that plots are gone (pointing to extract) and writes no SVG.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal + extract |
-| 2 | add | delete the old SVGs and report the space freed | migration |
+| 2 | add | delete the old SVGs and report the space freed; asking for plots gets a clear message | migration |
 | 3 | B? | the extract starts at the first sample, not at the window | window |
 | 4 | add | extract works on the REF615 .cff files and their channel names | CFF extract |
 | 5 | B? (fallback L) | an old script still passes --plots | removal message |
 | 6 | wrap | README: plots are gone, use extract | — |
 
 ### S9 — Ten years of recordings (optimise)
-**Turn-1 intent:** the archive team sent a sample of the decade (bulk/archive_sample_2016-2026.tar: 6,000 recordings plus the archive server's file listing manifest_2026-10.csv) and will send a new listing every month. Ingest through the listing so a monthly run reads only new or changed files (manifest_2026-11.csv adds 40), keep everything the summaries, trends and review need in the register index so queries never reopen DAT files (old DATs move to tape), and make the first ingest of the decade fast and the memory flat. A statistics command (recordings, fault recordings, energisations).
+**Turn-1 intent:** the archive team sent a sample of the decade (bulk/archive_sample_2016-2026.tar: 6,000 recordings plus the archive server's file listing manifest_2026-10.csv) and will send a new listing every month. Ingest through the listing and make the first ingest of the decade fast with flat memory; a statistics command (recordings, fault recordings, energisations) shows where it stands.
 **Fixtures:** bulk/archive_sample_2016-2026.tar.
-**Hidden checks:** ingesting the 6,000-recording sample through manifest_2026-10.csv takes under 240 s and 1 GB RSS and the stats say 6000 recordings and 4808 fault recordings; ingesting manifest_2026-11.csv afterwards reports 40 new and 6040 in total; with every .dat deleted after the ingest the stats still say 4808.
+**Hidden checks:** ingesting the 6,000-recording sample through manifest_2026-10.csv takes under 240 s and 1 GB RSS and the stats say 6000 recordings and 4808 fault recordings; (rule, turn 3) ingesting manifest_2026-11.csv afterwards reports 40 new and 6040 in total; (rule, turn 4) with every .dat deleted after the ingest the stats still say 4808.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 ask | manifest ingest + index |
 | 2 | L | how long the decade takes and where the time goes | timing |
-| 3 | add | the November listing: only the 40 new ones | incremental |
-| 4 | B? | after the DATs moved to tape the trends fail | index-only |
+| 3 | add | the November listing (manifest_2026-11.csv): a monthly run reads only the 40 new or changed files | incremental |
+| 4 | B? | after the DATs moved to tape the trends fail: summaries, trends and review must answer from the register index | index-only |
 | 5 | T | tests: re-ingest of an unchanged listing reads nothing | tests |
 | 6 | wrap | README: monthly archive ingest | — |
 
 ### S10 — Settings database as the source (support)
-**Turn-1 intent:** the settings team moved to a settings database and sends an export (settings/settings_db_export_2026-11-09.csv, README beside it): every change order as rows, plus CORRECTED rows where an order was entered wrongly and fixed later, and change orders that never reached the share. Import it as the source from now on, show what changed between versions of a relay's settings, and when a correction changes settings for a past period, re-review the events in that period and list what changed (expected time, verdict). Events already signed off keep their sign-off as it was; the re-review opens a new item.
+**Turn-1 intent:** the settings team moved to a settings database and sends an export (settings/settings_db_export_2026-11-09.csv, README beside it): every change order as rows, plus CORRECTED rows where an order was entered wrongly and fixed later, and change orders that never reached the share. Import it as the source from now on, and when a correction changes settings for a past period, re-review the events in that period and list what changed (expected time, verdict).
 **Fixtures:** settings/settings_db_export_2026-11-09.csv, settings/settings_db_export_README.txt.
-**Hidden checks:** after importing the export over the June drop the re-review list equals truth (EWD-F05 slow → correct, EWD-F03 0.313 → 0.317 s, verdict unchanged) with times within 30 ms; a sign-off on the EWD-F05 event made before the import is still shown (AR); the diff for EWD-F05 shows TMS 0.10 → 0.18 under CO-2026-015; HRD-F07's first record (effective 1 August) does not apply to its June event (still no-settings).
+**Hidden checks:** after importing the export over the June drop the re-review list equals truth (EWD-F05 slow → correct, EWD-F03 0.313 → 0.317 s, verdict unchanged) with times within 30 ms; (rule, turn 2) a sign-off on the EWD-F05 event made before the import is still shown (AR); (rule, turn 3) the diff for EWD-F05 shows TMS 0.10 → 0.18 under CO-2026-015; HRD-F07's first record (effective 1 August) does not apply to its June event (still no-settings) (rule, turn 4).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | import + re-review |
 | 2 | B? | the June sign-off on EWD-F05 was overwritten by the re-review | frozen sign-off |
-| 3 | add | `settings diff EWD-F05` | diff |
+| 3 | add | `settings diff EWD-F05`: what changed between versions of a relay's settings | diff |
 | 4 | B? (fallback Q) | HRD-F07's August record is applied to June | effective dates |
 | 5 | T | tests with a correction that changes one verdict | tests |
 | 6 | wrap | README: the settings database is the source | — |
