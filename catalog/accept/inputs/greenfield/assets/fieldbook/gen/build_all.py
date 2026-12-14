@@ -1029,6 +1029,11 @@ def main(big=False):
     put("s9_finds.csv", finds_csv(st, phase=False), TR)
     put("s9_harris.txt", harris(st, phase=False), TR)
     put("s9_register.csv", register(b, st, phase=False), TR)
+    # earlier sessions' inputs as the product must give them once phases are gone (removal tolerance)
+    b5 = book_of(*logs("s5"))
+    put("s5_harris_after_s9.txt", harris(b5.state(schema=2, phase=False), phase=False), TR)
+    b8 = book_of(*logs("s8"))
+    put("s8_register_after_s9.csv", register(b8, b8.state(schema=2, phase=False), phase=False), TR)
     # s10
     b = Book()
     t1log, t1ph, _ = snap(D["s10"], "T1")
