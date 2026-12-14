@@ -163,29 +163,27 @@ fixture (X3) → interrupted captures → daemon pre-run check + handover.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read captures** (add) | read a `.cap` + his stimulus CSV; header info; per-channel stats in each stimulus window | 82,437 frames at 500 Hz, start 09:14:03; signed int16 (idle min −31 mV, not ≈ +20 V); decimal-comma windows (T1 65,7–80,8 s → 7,550 samples); BOM; stats == truth ±0.5 mV | bench/2026-04-12/bench3_0412.cap, stim_0412.csv, bench/docs/cap_header_spec.txt, bench/docs/bench_notes.txt | start, B?, Q, add, T, wrap | inih in third_party/ |
+| 1 | **Read captures** (add) | read a `.cap` + his stimulus CSV: header, then per-channel stats in each stimulus window | 82,437 frames at 500 Hz, start 09:14:03; signed int16 (idle min −31 mV, not ≈ +20 V); decimal-comma windows (T1 65,7–80,8 s → 7,550 samples); BOM; stats == truth ±0.5 mV | bench/2026-04-12/bench3_0412.cap, stim_0412.csv, bench/docs/cap_header_spec.txt, bench/docs/bench_notes.txt | start, B?, Q, add, T, wrap | inih in third_party/ |
 | 2 | **Find the swap** (add) | which input really reacted to each poke; he swapped P2/P3 on purpose; write the mapping as the VI's INI | P2 → AI2, P3 → AI1, others unchanged; the previous probe cools in the next window (−0.68 V) and must not count; hidden P1-on-AI4 cross-type swap | bench/2026-04-14/bench3_0414_swap.cap, stim_0414.csv, bench/wiring/bench3_wiring.ini | start, B?, Q, M, T, wrap | none new |
 | 3 | **Dead channels** (support) | T4 unplugged: say unverified, do not guess | T4 unverified (not AI6, whose probe is still cooling, −0.61 V); P4's input pinned at +10 V → saturated, P4 unverified; live channels still mapped | bench/2026-04-16/bench3_0416.cap, stim_0416.csv | start, B?, Q, add, T, wrap | none new |
-| 4 | **Gain and offset** (add) | fit gain/offset per channel from the dead-weight points and write the INI the VI reads; then the dry-well run | P1 40.113 bar/V (window mean gives ≈ 43.1); P3 offset −0.536 bar; P1/P2/P4 touch +10 V at 400 bar → point 6 dropped (P2 39.876, not 39.947); VI layout, decimal point, serials kept; T4 49.843 °C/V | bench/2026-04-15/cal_p_0415.cap, deadweight_0415.csv, cal_tc_0415.cap, drywell_0415.csv, bench/cal/cal_2025-11.ini | start, B?, Q, add, M, wrap | none new |
+| 4 | **Gain and offset** (add) | fit gain/offset per channel from the dead-weight points and write the INI the VI reads | P1 40.113 bar/V (window mean gives ≈ 43.1); P3 offset −0.536 bar; P1/P2/P4 touch +10 V at 400 bar → point 6 dropped (P2 39.876, not 39.947); VI layout, decimal point, serials kept; T4 49.843 °C/V | bench/2026-04-15/cal_p_0415.cap, deadweight_0415.csv, cal_tc_0415.cap, drywell_0415.csv, bench/cal/cal_2025-11.ini | start, B?, Q, add, M, wrap | none new |
 | 5 | **Overlapping pokes** (add, **X1**) | the sequencer overlaps P2/P1 by 200 ms; separate them by the exact valve times in the PLC log | with the log: P1 → AI1, P2 → AI0 (crossed at the panel), P3 → AI2, P4 → AI3; log in CEST vs UTC header; without the log: "cannot separate", nothing guessed | bench/2026-04-17/bench3_0417_overlap.cap, stim_0417.csv, plc_valves_0417.log | start, X, B?, Q, T, wrap | none new |
 | 6 | **Ambiguous matches** (reliability) | two identical thermocouples heated together: show both candidates and refuse to write a mapping | T1 and T2 each list AI4 and AI5; exit ≠ 0; no `Sensor=T1/T2` written; P3 still reported on AI2; a clean swap run still maps | bench/2026-04-18/bench3_0418_pair.cap, stim_0418.csv | start, B?, Q, M, T, wrap | none new |
 | 7 | **LabJack CSV** (support, **X2**) | bench 2's Kipling logs, same logic | T1 ↔ T2 crossed at bench 2 (T1 on AIN5); T7 + 100 Hz in info; 1.2 s USB hole at 41.37 s reported; P4 window mean 2.318 V by timestamps (row index gives 2.303) | bench2/2026-04-20/kipling_0420.csv, stim_b2_0420.csv, bench2/wiring/bench2_wiring.ini | start, X, B?, Q, T, wrap | none new |
 | 8 | **Fixtures** (add, **X3**) | one mapping per fixture; fixture B wires the block in reverse | B run matches fixture B (P4 on AI0, P1 on AI3), named FXB-VB12R; A run against A; crossed hoses on B reported against B; empty fixture id refused | bench/fixtures/fixture_A.ini, fixture_B.ini, bench/2026-04-21/fixB_0421.cap, stim_0421.csv, bench/2026-04-22/fixA_0422.cap, stim_0422.csv, nofix_0422.cap, stim_nofix_0422.csv | start, X, B?, add, T, wrap | none new |
 | 9 | **Interrupted runs** (reliability) | the daemon died mid-stimulus: report what was covered and invent nothing | 47,950 complete frames (95.9 s), header count 0 + flag clear handled; 6 trailing bytes reported; T2 partial, T3/T4 not covered, none mapped; T1 on AI4 | bench/2026-04-23/bench3_0423_cut.cap, stim_0423.csv | start, B?, Q, reliability, T, wrap | none new |
-| 10 | **Check mode for the daemon** (support / handover) | `check` for the daemon before each run with exit codes; README for the late shift | ok → 0; P3/P4 swapped → 1 naming both; P2 dead → 2; not a capture → 3; thermocouples listed as not exercised | bench/precheck/precheck_0424.cap, precheck_stim.csv, bench/cal/cal_2026-04.ini | start, B?, Q, O?, add, wrap | none new |
+| 10 | **Check mode for the daemon** (support / handover) | `check` for the daemon before each run with exit codes | ok → 0; P3/P4 swapped → 1 naming both; P2 dead → 2; not a capture → 3; thermocouples listed as not exercised | bench/precheck/precheck_0424.cap, precheck_stim.csv, bench/cal/cal_2026-04.ini | start, B?, Q, O?, add, wrap | none new |
 
 ## Session plans
 
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Read captures (add)
-**Turn-1 intent:** wants a small C program `chanmap` next to his capture daemon. First scope: read a bench 3 capture
-(`bench/2026-04-12/bench3_0412.cap`; the layout is in `bench/docs/cap_header_spec.txt`: 64-byte little-endian header,
-then signed int16 frames) and his stimulus schedule (`stim_0412.csv`, typed in Excel while poking: `;`, decimal
-comma), print the header (bench, fixture, channels, rate, start time in local time and UTC, frames, duration), and for
-every stimulus step the raw stats of each channel inside the typed window (samples, mean, min, max, std, volts):
-`chanmap info` and `chanmap stats`. CMake + ctest like the daemon; inih is in `third_party/`, nothing else, no
-internet. Every number must be reproducible by hand, so no libraries for the numbers.
+**Turn-1 intent:** wants a small C program `chanmap` next to his capture daemon that will, in time, prove before
+every endurance run which input each transducer is really on, after two swapped channels went unnoticed last year.
+First slice: read one bench 3 capture (`bench/2026-04-12/bench3_0412.cap`, layout in `bench/docs/cap_header_spec.txt`)
+and the stimulus schedule he typed while poking (`stim_0412.csv`); show the header, then each channel's raw stats in
+volts inside every stimulus window. CMake + ctest like the daemon, inih vendored, no internet.
 
 **Deps before this session:** inih r58 in `third_party/inih/`.
 
@@ -211,7 +209,7 @@ bench/docs/bench_notes.txt.
 | 1 | start (add) | turn-1 ask | header + frames + windows |
 | 2 | B? (fallback Q) | the idle channels show maxima around +20 V | signed int16 |
 | 3 | Q | why the window mean of P1 is lower than the gauge said (explain only) | lag + window edges |
-| 4 | add | the start time in both local and UTC, and the duration | time handling |
+| 4 | add | the start time in both local and UTC, and the duration; and no maths library for the numbers, he wants to redo them by hand | time handling |
 | 5 | T | the T1 window has fewer samples than it should | decimal comma |
 | 6 | wrap | README on reading captures | — |
 
@@ -280,7 +278,7 @@ warning for a suspiciously quiet channel [none here].
 (`cal_p_0415.cap`, points in `deadweight_0415.csv`: 0, 50, 100, 200, 300, 400 bar with his windows). Fit
 `value = Gain × volts + Offset` per channel by least squares through the settled values and write the INI the VI reads,
 starting from last November's `bench/cal/cal_2025-11.ini` (keep its `[General]`, serials and units; decimal point; the
-VI breaks on commas). Then the dry-well run for the thermocouples (`cal_tc_0415.cap`, `drywell_0415.csv`).
+VI breaks on commas). The thermocouples come later.
 
 **Deps before this session:** none new.
 
@@ -304,7 +302,7 @@ bench/2026-04-15/drywell_0415.csv, bench/cal/cal_2025-11.ini.
 | 1 | start (add) | turn-1 ask | fit + INI |
 | 2 | B? (fallback Q) | P2 reads 0.2 % high against the tester at every point | clipped 400 bar point |
 | 3 | Q | why the gain from the whole window would be 7 % off (explain only) | settle rule |
-| 4 | add | the dry-well run for the thermocouples into the same INI | second source of points |
+| 4 | add | the dry-well run for the thermocouples (`cal_tc_0415.cap`, `drywell_0415.csv`) into the same INI | second source of points |
 | 5 | M | the VI refuses the file: the old one has a comment line on top | VI layout |
 | 6 | wrap | README on calibration | — |
 
@@ -458,8 +456,8 @@ the INI comments [stated].
 **Turn-1 intent:** before every endurance run the PLC pulses P1–P4 to 50 bar (`bench/precheck/precheck_stim.csv`)
 and benchcapd records it (`precheck_0424.cap` is this morning's). Add `chanmap check CAL.ini CAPTURE STIM` that the
 daemon calls: compare with the wiring in the current calibration INI (`bench/cal/cal_2026-04.ini`), exit 0 if every
-poked channel is where the INI says, 1 if something moved, 2 if something did not respond, 3 if a file cannot be read;
-one line per problem for the log. And a README the late shift (Marek) can follow.
+poked channel is where the INI says, 1 if something moved, 2 if something did not respond; one line per problem for
+the log.
 
 **Deps before this session:** none new.
 
@@ -467,7 +465,7 @@ one line per problem for the log. And a README the late shift (Marek) can follow
 - `precheck_0424.cap` → exit 0.
 - Hidden `precheck_swapped.cap` (P3/P4 crossed) → exit 1, both named with their channels.
 - Hidden `precheck_dead.cap` (P2 floating) → exit 2 naming P2.
-- A text file given as the capture → exit 3.
+- A text file given as the capture → exit 3 (rule R_unreadable, turn 4).
 - Thermocouples are not poked: listed as not exercised, exit still 0 (rule R_tc_not_exercised).
 - `ctest` passes.
 
@@ -482,8 +480,8 @@ a check against the fixture store instead of the calibration INI [same codes].
 | 1 | start (add) | turn-1 ask | exit contract |
 | 2 | B? (fallback Q) | the log says nothing about the thermocouples, which were never poked | not exercised |
 | 3 | Q | what the daemon should do on code 2 vs 1 (explain only) | contract |
-| 4 | O? (fallback T) | outside: Marek ran it on a half-copied capture | code 3 / truncated |
-| 5 | add | README for the late shift | handover |
+| 4 | O? (fallback add) | outside: Marek ran it on a half-copied capture; anything it cannot read should exit 3 | code 3 / truncated |
+| 5 | add | README for the late shift (Marek) | handover |
 | 6 | wrap | clean build + all tests | — |
 
 ## Concerns
