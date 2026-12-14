@@ -422,8 +422,9 @@ three days, ranked by impact (the KPI's failure count over the week), with a tic
 **Turn-1 intent:** the formulas have grown: 48 KPIs in six files under `kpi/team/`, three editors, two vendors, two
 technologies, and the nightly run should refuse a broken formula before it computes a month. Make formulas typed:
 counters checked against the Valtek list and the Sorana reference (through the mapping), units carried through the
-arithmetic and checked against the declared unit, cycles refused; errors with file, line, column and a suggestion for
-a close name. Pavla's `kpi/team/capacity_draft.kf` is the first customer. KPI values must not change.
+arithmetic and checked against the declared unit, cycles refused; a `check` command that reports errors with file,
+line, column and a suggestion for a close name. Pavla's `kpi/team/capacity_draft.kf` is the first customer. KPI values
+must not change.
 
 **Deps before this session:** none new.
 
