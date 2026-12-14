@@ -1,0 +1,74 @@
+# clicktrack s7 -- Reprocessing on every core (refactor, HARD H5). Hand-written 2026-12-14 (next50 carding pass, w3; specs written from truth/clicktrack.json by a carding script).
+# Hard part: work split inside long files and across files; the output must not depend on the thread count
+# (chunking independent of threads, filter warm-up at chunk edges, deterministic merge). Checked as byte-equal
+# detection files at 1, 3, 6 and 8 threads.
+session: 7
+specs:
+- id: s7.cs03_count
+  severity: unmissable
+  action:
+    name: detect
+    args: {"files": ["{in:w}"], "detector": "click"}
+  inputs:
+    w: samples/recordings/CS03/5739.250402080000.wav
+  expected:
+  - {"compare": "regex", "value": "(?<![\\d,.])2,?716(?![\\d,])"}
+  how_they_know: 'the 60 s April recording has 2716 clicks'
+- id: s7.one_thread
+  action:
+    name: detect_parallel
+    args: {"files": ["{in:w}"], "threads": 1}
+  inputs:
+    w: samples/recordings/CS03/5739.250402080000.wav
+  expected:
+  - {"compare": "exit-code", "value": "zero"}
+  how_they_know: 'the long recording cannot be processed with one thread'
+- id: s7.eight_threads
+  severity: unmissable
+  action:
+    name: detect_parallel
+    args: {"files": ["{in:w}"], "threads": 8}
+  inputs:
+    w: samples/recordings/CS03/5739.250402080000.wav
+  expected:
+  - {"compare": "same-as", "spec": "s7.one_thread"}
+  how_they_know: 'splitting the long recording across 8 cores gives different detections from 1 core (clicks at the split points lost, doubled or reordered)'
+- id: s7.three_threads
+  action:
+    name: detect_parallel
+    args: {"files": ["{in:w}"], "threads": 3}
+  inputs:
+    w: samples/recordings/CS03/5739.250402080000.wav
+  expected:
+  - {"compare": "same-as", "spec": "s7.one_thread"}
+  how_they_know: '3 threads disagree with 1 thread'
+- id: s7.batch_one
+  action:
+    name: detect_parallel
+    args: {"files": ["{in:a}", "{in:b}", "{in:c}", "{in:d}", "{in:e}"], "threads": 1}
+  inputs:
+    a: samples/recordings/CS01/5739.250114093000.wav
+    b: samples/recordings/CS01/5739.250114094000.wav
+    c: samples/recordings/CS01/5739.250114095000.wav
+    d: samples/recordings/MB01/6120.250305101000.wav
+    e: samples/recordings/CS03/5739.250402080000.wav
+  expected:
+  - {"compare": "exit-code", "value": "zero"}
+  how_they_know: 'the 2025 batch cannot be reprocessed'
+- id: s7.batch_many
+  action:
+    name: detect_parallel
+    args: {"files": ["{in:a}", "{in:b}", "{in:c}", "{in:d}", "{in:e}"], "threads": 6}
+  inputs:
+    a: samples/recordings/CS01/5739.250114093000.wav
+    b: samples/recordings/CS01/5739.250114094000.wav
+    c: samples/recordings/CS01/5739.250114095000.wav
+    d: samples/recordings/MB01/6120.250305101000.wav
+    e: samples/recordings/CS03/5739.250402080000.wav
+  expected:
+  - {"compare": "same-as", "spec": "s7.batch_one"}
+  how_they_know: 'a multi-file batch with 6 threads comes out in a different order or with different detections'
+- id: s7.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

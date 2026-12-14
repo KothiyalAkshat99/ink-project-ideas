@@ -1,0 +1,51 @@
+# clicktrack s3 -- Realtime on the jetty Pi (optimise, HARD H12). Hand-written 2026-12-14 (next50 carding pass, w3; specs written from truth/clicktrack.json by a carding script).
+# Hard part: block processing of a stdin stream with fixed buffers; identical detections at any block size;
+# work counted by the product (multiply-adds per sample) under Tom's budget and zero allocations after the first block.
+# Never wall-clock time.
+session: 3
+specs:
+- id: s3.live_clicks
+  severity: unmissable
+  action:
+    name: live_detect
+    args: {"file": "{in:w}", "block": 4096}
+  inputs:
+    w: samples/recordings/CS01/5739.250114094000.wav
+  expected:
+  - {"compare": "regex", "value": "clicks=1030\\b"}
+  how_they_know: 'piping the second January file through the realtime mode gives a different click count from archive mode (1030)'
+- id: s3.live_budget
+  severity: unmissable
+  action:
+    name: live_detect
+    args: {"file": "{in:w}", "block": 4096}
+  inputs:
+    w: samples/recordings/CS01/5739.250114094000.wav
+  expected:
+  - {"compare": "regex", "value": "mac_per_sample_avg=((\\d|[1-3]\\d)(\\.\\d+)?|40(\\.0+)?)(?![\\d.])"}
+  - {"compare": "regex", "value": "mac_per_sample_max=((\\d|[1-5]\\d)(\\.\\d+)?|60(\\.0+)?)(?![\\d.])"}
+  - {"compare": "regex", "value": "allocs_after_first_block=0\\b"}
+  how_they_know: 'Tom''s health monitor reads more than 40 multiply-adds per sample on average, more than 60 in a block, or heap allocations after the first block'
+- id: s3.odd_blocks
+  action:
+    name: live_detect
+    args: {"file": "{in:w}", "block": 997}
+  inputs:
+    w: samples/recordings/CS01/5739.250114094000.wav
+  expected:
+  - {"compare": "regex", "value": "clicks=1030\\b"}
+  - {"compare": "regex", "value": "allocs_after_first_block=0\\b"}
+  how_they_know: 'with the DAQ driver''s odd block sizes, clicks that straddle a block boundary are lost or counted twice'
+- id: s3.live_buzz_file
+  action:
+    name: live_detect
+    args: {"file": "{in:w}", "block": 4096}
+  inputs:
+    w: samples/recordings/CS01/5739.250114093000.wav
+  expected:
+  - {"compare": "regex", "value": "clicks=789\\b"}
+  how_they_know: 'realtime and archive mode disagree on the first January file'
+- id: s3.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails
