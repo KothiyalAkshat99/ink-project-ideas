@@ -1,0 +1,192 @@
+# One-page card for i18nmod (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/i18nmod.md. Written 2026-12-14 by the next50 carding pass.
+project: i18nmod-i1
+idea: i18nmod
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: i18nmod-i1
+ses_prefix: gfim
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'i18nmod: a TypeScript 5.6 / Node 24 codemod CLI that moves a Jakarta marketplace''s 5,000-file monorepo slice from
+  an in-house i18n API to an ICU one: binding-aware in-place rewrites that keep every other byte (quotes, CRLF, BOM), ICU
+  catalogs with Indonesian''s single plural form, a compat shim for dynamic keys (later removed with tsc passing), content-hash
+  incremental reruns with a parse counter, explain per line, CommonJS and namespace forms, the mapping as data with a WIB/WITA/WIT
+  date migration, a 50,000-file repo in one parse per file and an unused-keys report. No web output.'
+stack:
+  language: 'TypeScript 5.6 on Node.js 24 (node:test, node:fs, node:crypto); the typescript package is also the runtime parser
+    (compiler API: scanner and AST positions for in-place text edits); no recast, no ts-morph, no other runtime dependencies'
+  deps_by_session:
+    s1:
+    - 'typescript 5.6.3 (runtime: compiler API for parsing)'
+    - '@types/node 22.10.2 (dev; pulls undici-types 6.20.0)'
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: staff engineer on the platform
+    team of a Jakarta online marketplace'
+roadmap:
+- n: 1
+  theme: One package, formatting kept
+  kind: add
+  turn1_intent: 'Rewrite the promo package from @kedai/lang to @kedai/i18n: imports and t() calls. Change only callee names
+    and the import, so quotes, spacing, comments and everything else stay byte for byte. Text in comments and strings and
+    other objects'' t methods are never touched, and files without the old import are not re-saved. A dry run shows what would
+    change.'
+  fixtures:
+  - repo/ (packages/promo first)
+  - notes/migrasi.md
+  hidden_checks: The promo package byte for byte (308 of 500 files change, the rest stay identical). One file with a TODO
+    comment, a string and tracker.t calls exactly. A dry run changes nothing. A broken or binary file does not crash the run.
+- n: 2
+  theme: Plurals, catalogs and dynamic keys
+  kind: add
+  turn1_intent: 'The whole slice. Rewrite tp(key, n) to msg(key, { count: n }) in place, also across lines. Rewrite package
+    barrels and their importers. Migrate the catalogs to ICU: English plural one/other with #, while Indonesian has no grammatical
+    plural (bare keys and .other kept, copied .one dropped with a warning). Files with dynamic keys keep t from a compat shim.'
+  fixtures:
+  - repo/locales/en.json
+  - repo/locales/id.json
+  - notes/katalog_dinamis.md
+  hidden_checks: Every one of the 5,003 files exactly (3,104 change). A multi-line plural through a barrel is rewritten in
+    place. A dynamic-key file imports msg and the shim's t. Both ICU catalogs are exact, and the 8 dropped Indonesian .one
+    keys are listed.
+- n: 3
+  theme: The mitra-app report
+  kind: reliability
+  turn1_intent: 'Dimas from the Surabaya team ran it on mitra-app. A row parameter named t was rewritten, t as tr aliases
+    were skipped, calls inside JSX were skipped, and Windows files lost their CRLF and BOM. Fix all of it: aliases keep their
+    local name, a shadowed t is never touched, and line endings and BOMs are kept exactly.'
+  fixtures:
+  - repo-mitra/
+  - notes/dimas_mitra_2025-09-03.txt
+  hidden_checks: All 120 mitra-app files byte for byte (24 aliases, JSX calls, 17 CRLF files, 11 with a BOM, shadowed t untouched).
+    The monorepo slice is unchanged.
+- n: 4
+  theme: Reruns from CI
+  kind: optimise
+  turn1_intent: CI reruns i18nmod on every merge while old-API code keeps arriving. A rerun must re-analyse only files whose
+    content changed (CI checks out fresh, so every mtime is new) and the files whose result depends on them. He asks for --stats
+    with the number of files parsed.
+  fixtures:
+  - notes/rerun_ci.md
+  hidden_checks: 'H2: after a full run with the cache, three edited files are merged (two leaves and the cart barrel) and
+    the run repeats. The repo equals a full run of the edited repo, and --stats shows at most 149 parses (3 + the 146 files
+    importing the cart barrel).'
+  hard:
+  - H2
+- n: 5
+  theme: Why did this line change
+  kind: add
+  turn1_intent: Reviewers ask why a line changed. i18nmod explain <repo> <path>:<line> names the rule first (R1-R12, or N0
+    for a line that mentions t( but is left alone) and gives a short reason, with line numbers from before the rewrite.
+  fixtures:
+  - notes/explain.md
+  hidden_checks: 'H13: 14 locations in the slice (imports, calls, plurals, the barrel, comments, strings, tracker.t) give
+    the right rule. So do mitra''s shadowed t (R7), a JSX call and an alias (R6), and two dynamic-key lines.'
+  hard:
+  - H13
+- n: 6
+  theme: CommonJS and namespaces in backoffice
+  kind: support
+  turn1_intent: 'Backoffice jobs are CommonJS and some admin code imports the whole module: require() destructuring, require()
+    into a namespace, and import * as lang, in .js and .ts files. Calls through the namespace follow the same rules.'
+  fixtures:
+  - repo-backoffice/
+  - notes/backoffice.txt
+  hidden_checks: All 80 backoffice files byte for byte (another object's t untouched). The monorepo slice is unchanged.
+- n: 7
+  theme: The mapping as data, and dates
+  kind: refactor
+  turn1_intent: 'The platform team has two more migrations queued. The old-to-new mapping becomes data the tool reads, not
+    more special cases, and the first new entry is dates: fmtDate(d, zone?) becomes formatDate(d, { timeZone }) with WIB,
+    WITA and WIT mapped to Asia/Jakarta, Asia/Makassar and Asia/Jayapura.'
+  fixtures:
+  - repo-laporan/
+  - notes/tanggal.md
+  hidden_checks: All 60 report files byte for byte (20 Makassar and 20 Jayapura files get their zones), and one Makassar file
+    exactly. The monorepo slice and mitra-app are unchanged.
+- n: 8
+  theme: The shim goes
+  kind: remove
+  turn1_intent: '@kedai/lang leaves the registry at the end of January. The compat shim goes with its last callers: dynamic
+    keys move to msgDynamic(prefix, rest). No file imports the shim, the shim file is gone, and tsc --noEmit passes.'
+  fixtures:
+  - notes/shim.md
+  hidden_checks: 'H17: the slice exactly with the 71 dynamic calls in 67 files on msgDynamic. No import of the shim and no
+    shim file. tsc --noEmit on the migrated repo passes.'
+  hard:
+  - H17
+- n: 9
+  theme: The merged 50,000-file repo
+  kind: optimise
+  turn1_intent: After the merger with the logistics app the monorepo has 50,000 files and CI gives the tool minutes. A full
+    run must parse every file at most once, whatever the number of rules and reports.
+  fixtures:
+  - repo-50k/ (made by gen/build_all.py --big, not committed)
+  - notes/skala.md
+  hidden_checks: 'H18: the 50,015-file repo migrates exactly (the digest of every file''s hash), and --stats shows at most
+    one parse per file.'
+  hard:
+  - H18
+- n: 10
+  theme: Keys nobody uses
+  kind: add
+  turn1_intent: Translators are paid per key, so after the migration he wants the catalog keys no code uses. A key is used
+    when a msg call names it, or when it starts with a msgDynamic prefix.
+  fixtures:
+  - notes/kunci_tak_terpakai.md
+  hidden_checks: The unused-keys report exactly (46 of 1,113 keys; keys under a dynamic prefix count as used).
+hard_milestones:
+- H2@s4
+- H13@s5
+- H17@s8
+- H18@s9
+assets:
+  manifest: assets/i18nmod/ASSETS.md
+  file_manifest: assets/i18nmod/MANIFEST.json
+  samples: assets/i18nmod/samples/
+  generators: assets/i18nmod/gen/
+  truth: assets/i18nmod/truth/
+  check_inputs: assets/i18nmod/check_inputs/
+checks:
+  dir: checks/i18nmod/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Node.js 24 with npm and npx; TypeScript 5.6.3 from the vendored npm cache
+  system_libs: none
+  system_packages: []
+  qa_tools: none
+  display: headless
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - 'npm: typescript@5.6.3'
+    - 'npm: @types/node@22.10.2 (pulls undici-types@6.20.0)'
+  vendored: vendor/npm-cache/ with the three packages above (about 25 MB unpacked, mostly typescript), filled by the tester
+    before s1
+  staging_per_session_mb:
+    s1: 2.5
+    s2: 0.01
+    s3: 0.4
+    s4: 0.01
+    s5: 0.01
+    s6: 0.2
+    s7: 0.2
+    s8: 0.01
+    s9: 23
+    s10: 0.01
+  staging_note: repo-50k (23 MB, 50,015 files) is generated on the machine by gen/build_all.py --big (stdlib, about 25 s)
+    before s9; everything else is committed
+  build_dirs_mb:
+    node_modules: 30
+    dist: 1
+    cache: 20
+  ram_note: s9 walks 50,015 files; the check bounds parses, not memory or time
+  difficulty: 4
+  asset_tier: generated (monorepo slice, three repos, catalogs; truth by construction)
