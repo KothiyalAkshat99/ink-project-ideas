@@ -1,0 +1,114 @@
+# bayrelay s1 -- One machine on the bench (add). Truth: truth/bayrelay.json s1, truth/s1_unit0412_tickets.csv. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 1
+rules:
+  R_offsets: 'Turn 3: the decoder names every problem (bad CRC, garbage, cut-off frame) with its byte offset and carries
+    on.'
+specs:
+- id: s1.decode_tickets
+  severity: unmissable
+  action:
+    name: decode_capture
+    args:
+      capture: '{in:cap}'
+  inputs:
+    cap: samples/captures/unit-0412-20250804T0611.c2s.bin
+  expected:
+    compare: contains
+    value:
+    - '412001170'
+    - '412001175'
+    - '412001180'
+    - '412001185'
+    - '412001190'
+    - '412001195'
+    - '412001200'
+    - '412001205'
+  how_they_know: the capture from machine 0412 has 36 tickets (she can count them in the machine's own sales log) and the
+    decoder does not show them
+  notes: every fifth ticket number of 1170..1205
+- id: s1.decode_survives
+  action:
+    name: decode_capture
+    args:
+      capture: '{in:cap}'
+  inputs:
+    cap: samples/captures/unit-0412-20250804T0611.c2s.bin
+  expected:
+  - compare: exit-code
+    value: zero
+  - compare: contains
+    of: all
+    value:
+    - '412001205'
+  how_they_know: the decoder stops at the NO CARRIER noise or the bad frame and never reaches the last tickets
+- id: s1.decode_offsets
+  rule_id: R_offsets
+  action:
+    name: decode_capture
+    args:
+      capture: '{in:cap}'
+  inputs:
+    cap: samples/captures/unit-0412-20250804T0611.c2s.bin
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)(crc|checksum)[^\n]*\b908\b|\b908\b[^\n]*(crc|checksum)
+  - compare: regex
+    of: all
+    value: (?i)\b1935\b
+  how_they_know: 'she opens the capture in a hex editor: the damaged frame starts at byte 908 and the cut-off one at 1935,
+    the decoder does not say where'
+  notes: bad CRC frame at 908 (seq 1188), garbage at 1331, truncated frame at 1935
+- id: s1.stored_once_in_order
+  severity: unmissable
+  action:
+    name: replay_status
+    args:
+      feeds:
+      - kind: capture
+        path: '{in:cap}'
+      machine: 412
+  inputs:
+    cap: samples/captures/unit-0412-20250804T0611.c2s.bin
+  expected:
+  - compare: regex
+    value: (?s)(?<![0-9])412001170(?![0-9]).*?(?<![0-9])412001171(?![0-9]).*?(?<![0-9])412001172(?![0-9]).*?(?<![0-9])412001173(?![0-9]).*?(?<![0-9])412001174(?![0-9]).*?(?<![0-9])412001175(?![0-9]).*?(?<![0-9])412001176(?![0-9]).*?(?<![0-9])412001177(?![0-9]).*?(?<![0-9])412001178(?![0-9]).*?(?<![0-9])412001179(?![0-9]).*?(?<![0-9])412001180(?![0-9]).*?(?<![0-9])412001181(?![0-9]).*?(?<![0-9])412001182(?![0-9]).*?(?<![0-9])412001183(?![0-9]).*?(?<![0-9])412001184(?![0-9]).*?(?<![0-9])412001185(?![0-9]).*?(?<![0-9])412001186(?![0-9]).*?(?<![0-9])412001187(?![0-9]).*?(?<![0-9])412001188(?![0-9]).*?(?<![0-9])412001189(?![0-9]).*?(?<![0-9])412001190(?![0-9]).*?(?<![0-9])412001191(?![0-9]).*?(?<![0-9])412001192(?![0-9]).*?(?<![0-9])412001193(?![0-9]).*?(?<![0-9])412001194(?![0-9]).*?(?<![0-9])412001195(?![0-9]).*?(?<![0-9])412001196(?![0-9]).*?(?<![0-9])412001197(?![0-9]).*?(?<![0-9])412001198(?![0-9]).*?(?<![0-9])412001199(?![0-9]).*?(?<![0-9])412001200(?![0-9]).*?(?<![0-9])412001201(?![0-9]).*?(?<![0-9])412001202(?![0-9]).*?(?<![0-9])412001203(?![0-9]).*?(?<![0-9])412001204(?![0-9]).*?(?<![0-9])412001205(?![0-9])
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9])(412[0-9]{6})(?![0-9])[\s\S]*(?<![0-9])\1(?![0-9]))
+  how_they_know: after sending the capture to the relay, 0412's tickets are missing, out of order, or 1194/1195 (sent twice
+    by the machine) are stored twice
+- id: s1.cut_frame_not_stored
+  action:
+    name: replay_status
+    args:
+      feeds:
+      - kind: capture
+        path: '{in:cap}'
+      machine: 412
+  inputs:
+    cap: samples/captures/unit-0412-20250804T0611.c2s.bin
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(412001206)(?![0-9]))
+  how_they_know: the ticket cut off when the link died (1206) shows up in the queue although the machine never got an ACK
+    for it
+- id: s1.hostile_stream
+  hunt_only: true
+  severity: minor
+  action:
+    name: decode_capture
+    args:
+      capture: '{in:bad}'
+  inputs:
+    bad: check_inputs/hostile_stream.bin
+  expected:
+    compare: no-crash
+  how_they_know: a stream of zeros, repeated magic bytes and an oversized frame makes the decoder panic
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

@@ -1,0 +1,65 @@
+{
+  "project": "bayrelay",
+  "about": "I'm a platform engineer at a Nairobi company that runs cashless fare collection for three matatu SACCOs. Our 900 handheld ticket machines push every ticket over flaky cellular to a relay box at the depot, and the vendor's relay loses or doubles tickets whenever the link flaps, so the treasurers reconcile by hand every Monday. I'm writing our own relay in Rust: the vendor's framed protocol over TCP, at-least-once with per-machine dedup, a disk queue that survives power cuts, quotas for runaway machines, a bench replayer for the vendor's device scripts, and daily batches for head office.",
+  "persona": "Platform engineer at a small Nairobi fare-collection company (three matatu SACCOs, 900 ticket machines); ex-ISP NOC and Go services on managed cloud queues, writing the company's first Rust service",
+  "empty": "Empty project folder with Wanjiru's captures/ and docs/ folders and a vendored crate set (vendor/ + .cargo/config.toml) holding tokio, tokio-util, bytes, crc32fast, lexopt and tempfile; the model creates one cargo package with a library and a `bayrelay` binary. serde and toml (s4) and sha2 (s6) are added to the vendored set before those sessions. Localhost TCP only, no network.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "One machine on the bench",
+      "goals": "The vendor's TKT/1 framing, a relay daemon that stores every good ticket in a disk queue and ACKs it, a sender that replays a machine's captured bytes, a capture decoder, and a listing of what the queue holds per machine.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The route 46 pilot",
+      "goals": "A fleet replayer that plays the vendor's bench scripts as real machines over TCP with a chosen number of connections, a fixed relay clock for repeatable runs, dedup of resends after reconnects, a gap report, and flat-RTC tickets corrected with the offset from that boot's first HELLO.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The whole fleet at once",
+      "goals": "All 900 machines of two SACCOs on one relay: restructure around one queue writer so per-machine order and exactly-once hold with 900 concurrent connections and 1,322 drops, without running out of file descriptors.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Quotas and the runaway machine",
+      "goals": "A per-machine limit of 2,500 tickets per Nairobi business day (04:00 to 04:00) from config/quotas.toml, QUOTA replies, an SMS spool alert for the SACCO's duty phone, --stats counters, and the crash-point switch she puts in every service (BAYRELAY_CRASH_AT=ack-write:<k>).",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The depot power cut",
+      "goals": "A field report after a depot power cut (tickets doubled and missing, machines logged ACKED): ACK only when the ticket is on disk, recover whatever the last write left on restart, recognise resends after the restart, and load the depot laptop's raw capture of the outage.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Daily batches for the back office",
+      "goals": "One CSV per SACCO per 04:00-04:00 business day in head office's agreed format with a .sha256 file, never rewritten, tickets forgotten only after the back office's .ok, and a summary per batch.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Night operations",
+      "goals": "Before firmware 2.0, a transcript replayer that plays the machine side of a bench transcript and writes the relay's answers as hex lines, plus a night status per SACCO and per machine.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Firmware 2.0 on the new RGX machines",
+      "goals": "A third SACCO's 300 machines on firmware 2.0.1 speak TKT/2 (negotiated by one extra HELLO byte, batches of up to 8 tickets, cumulative ACK2); the 1.4.x machines must not notice anything.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Three days in the dark",
+      "goals": "After a three-day head-office outage the drain took nine hours and swapped the depot box: load the 2-million-frame backlog and drain it in one sequential pass under 128 MB, with bytes read in the counters.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Keep the machine's own time",
+      "goals": "The tax agent says each ticket's eTIMS invoice must carry the time printed on the paper ticket: remove the flat-RTC correction from the pilot, keep the machine's time, flag tickets from machines with a pre-2020 clock, and list those machines for the accountant.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

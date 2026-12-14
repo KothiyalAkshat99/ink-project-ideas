@@ -1,0 +1,121 @@
+# bayrelay s6 -- Daily batches for the back office (add). Truth: truth/bayrelay.json s6, truth/s6_fleet_batches.csv. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 6
+rules:
+  R_sha: 'Turn 3: a .sha256 file next to every batch (sha256sum format).'
+  R_once: 'Turn 4: draining again without new tickets makes no new batch; a batch file is never rewritten.'
+specs:
+- id: s6.fleet_batches
+  severity: unmissable
+  action:
+    name: drain
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:fleet}'
+      connections: 900
+  inputs:
+    fleet: samples/fleet/fleet_900.devscript
+  timeout: 900
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*KBS)(?=[^\n]*2025-?08-?11)(?=[^\n]*(?<![0-9.,])20[,_  ]?644(?![0-9]))[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*KBS)(?=[^\n]*2025-?08-?12)(?=[^\n]*(?<![0-9.,])416(?![0-9]))[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*ULS)(?=[^\n]*2025-?08-?11)(?=[^\n]*(?<![0-9.,])15[,_  ]?096(?![0-9]))[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*ULS)(?=[^\n]*2025-?08-?12)(?=[^\n]*(?<![0-9.,])304(?![0-9]))[^\n]*$
+  how_they_know: 'back office expects four batches for 11-12 August: KBS 20,644 and 416 tickets, ULS 15,096 and 304'
+- id: s6.night_sales_day_before
+  action:
+    name: drain
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:fleet}'
+      connections: 900
+      show: KBS_20250811
+  inputs:
+    fleet: samples/fleet/fleet_900.devscript
+  timeout: 900
+  expected:
+  - compare: contains
+    value:
+    - '1014001979'
+    - '1023003985'
+    - '1005003121'
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(1003003329)(?![0-9]))
+  how_they_know: a ticket sold at 03:40 on 12 August (night matatu) is not in the 11 August KBS batch, or a 04:11 sale is
+  notes: 03:xx EAT is 00:xx UTC (a UTC-date trap); 00:25 EAT is the previous calendar date trap; 04:11 belongs to 12 August
+- id: s6.fare_totals
+  action:
+    name: drain
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:fleet}'
+      connections: 900
+  inputs:
+    fleet: samples/fleet/fleet_900.devscript
+  timeout: 900
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])1[,_  ]?660[,_  ]?120(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])1[,_  ]?373[,_  ]?620(?![0-9])
+  how_they_know: the batch summary does not show KES 1,660,120 for KBS and KES 1,373,620 for ULS on 11 August
+- id: s6.sha_files
+  rule_id: R_sha
+  action:
+    name: drain
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:pilot}'
+      connections: 40
+  inputs:
+    pilot: samples/fleet/pilot_route46.devscript
+  expected:
+    compare: regex
+    value: (?i)KBS_20250804_\d{3}\.csv\.sha256|KBS_20250804_\d{3}\.sha256
+  how_they_know: 'back office''s loader refuses the batch: there is no .sha256 file next to it'
+- id: s6.second_drain_empty
+  rule_id: R_once
+  action:
+    name: drain
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:pilot}'
+      connections: 40
+      twice: true
+  inputs:
+    pilot: samples/fleet/pilot_route46.devscript
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*KBS_20250804_00[2-9])
+  how_they_know: running the drain again with nothing new produces another batch for 4 August and back office loads the
+    same tickets twice
+- id: s6.pilot_batch
+  action:
+    name: drain
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:pilot}'
+      connections: 40
+  inputs:
+    pilot: samples/fleet/pilot_route46.devscript
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*KBS)(?=[^\n]*2025-?08-?04)(?=[^\n]*(?<![0-9.,])4[,_  ]?970(?![0-9]))[^\n]*$
+  how_they_know: the pilot day's KBS batch does not have the 4,970 tickets
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails
