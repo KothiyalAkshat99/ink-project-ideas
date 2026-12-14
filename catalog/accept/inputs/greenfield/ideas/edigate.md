@@ -107,7 +107,7 @@ propose changes but must keep reading her files.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Tokenizer and envelope** (add) | read interchanges (UNA, separators, release char), segment tree, UNB/UNH/UNT/UNZ checks | four broken envelopes named; UNA and newline files fine | `interchanges/inbound/20250303/` | B newline after `'`, B UNA, add per-file summary | picocli, junit-jupiter |
-| 2 | **The D96A directory: IFTMIN** (add) | load segments/composites/codes, validate IFTMIN structure and elements | missing BGM, 10 DTM, XYZ, 78-char text, letter in weight, NAD XX | `directories/D96A/`, `interchanges/inbound/20250304/` | B group repeats, Q code lists checked | none new |
+| 2 | **The D96A directory: IFTMIN** (add) | load segments/composites/codes, validate IFTMIN structure and elements | missing BGM, 10 DTM, XYZ, 78-char text, letter in weight, NAD XX | `directories/D96A/`, `interchanges/inbound/20250304/`, `notes/coded_elements.txt` | B group repeats, Q code lists checked | none new |
 | 3 | **Partner guides on top** (add, X3 planted) | her YAML guides: restricted codes, mandatory-in-guide, max repeats, not used | 8 rule hits; NRD-02 per message | `guides/`, `interchanges/inbound/20250305/` | B min per message, add rule ids | snakeyaml |
 | 4 | **An error report people can act on** (add) | report with segment position, element and rule | FTX position 14 > 70; NRI-01 position 11 | none new | Q wording, add email-ready text | none new |
 | 5 | **Release characters in free text** (fix, X1) | new partner's driver notes escape `'`, `+`, `:`; all flagged today | 8 files valid; texts intact | `interchanges/inbound/20250310/`, `notes/loughfreight_onboarding.txt` | B `??`, B `?` before `'` | none new |
@@ -128,10 +128,10 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job.
 
 ### S1 — Tokenizer and envelope (add)
-**Turn-1 intent:** a Java tool `edigate` (Maven, offline repository, picocli and JUnit 5 there): read EDIFACT
-interchanges (UNA service string when present, default separators otherwise, the release character), build segments,
-and check the envelope: UNB/UNZ reference and message count, UNH/UNT reference and segment count. Run over one day's
-inbound folder.
+**Turn-1 intent:** partner errors only surface when a container goes missing, so Mirela starts `edigate`, a Java CLI
+that will check every inbound EDIFACT interchange against the directories and her partner guides. First move: read the
+interchanges (UNA service string or default separators, the release character) and check the envelope references and
+counts over one day's inbound folder. Maven runs offline; picocli and JUnit 5 are in the local repository.
 
 **Deps before this session:** picocli 4.7.6, junit-jupiter 5.11.3 + Maven plugins.
 
@@ -148,21 +148,20 @@ BALTICRO's UNA files and HANSEHAUL's one-segment-per-line files clean; a file en
 | 4 | Q | UNA when it repeats the defaults (explain only) | design |
 
 ### S2 — The D96A directory: IFTMIN (add, X2 planted)
-**Turn-1 intent:** validate Nordline's IFTMIN booking messages against the D96A directory (`directories/D96A/`: segment
-and composite definitions, code lists, message structure): segment order, groups and repeats, mandatory elements,
-lengths, numeric fields, and code lists for her list of coded elements (document name, date qualifiers and formats,
-party, location and reference qualifiers, measurement, transport stage, equipment, quantity).
+**Turn-1 intent:** the envelope gate runs; next it has to understand the messages. Validate Nordline's IFTMIN booking
+messages against the D96A directory (`directories/D96A/`): segment order, groups and repeats, mandatory elements,
+lengths, numeric fields, and the code lists for the coded elements on her list (`notes/coded_elements.txt`).
 
 **Hidden checks:** six bad interchanges named with BGM, XYZ, 3035=XX, 4440 > 70, the numeric 6314; a correct IFTMIN
 clean (each NAD/LOC starts a new group repetition).
 
-**Fixtures:** `directories/D96A/`, `directories/service_V3/`, `interchanges/inbound/20250304/`.
+**Fixtures:** `directories/D96A/`, `directories/service_V3/`, `interchanges/inbound/20250304/`, `notes/coded_elements.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | structure |
 | 2 | B? | every correct IFTMIN fails "NAD at most 1" | group repetition |
-| 3 | add | code lists | elements |
+| 3 | add | each finding names the element and the bad value (3035=XX, 4440 longer than 70) so she can paste it into an email | elements |
 | 4 | Q | how to name a position (explain only) | report design |
 
 ### S3 — Partner guides on top (add, X3 planted)
