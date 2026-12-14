@@ -7,6 +7,8 @@ carrying a rule id is skipped until the planner releases that rule.
 |---|---|---|---|
 | R_refusal_says_why | s1 | Turn 2-4: each refused entry is reported with the reason (free hit, bowled last over, over limit, new batter not in), so he knows at the ground what was not taken. | s1.refusals_are_said |
 | R_two_decimals | s2 | Turn 2-4: averages, strike rates and economy rates with two decimals, halves rounded up, a dash when there is nothing to divide by. | s2.season_two_decimals |
+| R_cricsheet | s2 | Turn 3: `overs import-cricsheet FILE --out BOOK` turns a Cricsheet T20 JSON file into a book, using the batter and bowler recorded on every ball. | s2.cricsheet_1416472_batting, s2.cricsheet_1475251_bowling, s2.cricsheet_1293017_summary, s2.cricsheet_1354943_batting |
+| R_zones | s2 | Turn 6: `overs zones DIR --player NAME` prints runs per zone as zone,runs with all eight zones (shots marked `4@cover`). | s2.zone_table |
 | R_redo_dropped | s3 | Turn 2-4: after undo, typing a new entry drops what was undone: redo then says there is nothing to redo. |  |
 | R_edit_parity | s3 | Turn 3-5: edit of a past ball is refused when it would move the strike, change the ball count or add/remove a wicket; he must undo back to it instead. |  |
 | R_unknown_names | s4 | Turn 2-4: names the register does not know (guests, new players) are listed by the import, never silently turned into new players or dropped. | s4.guest_named |
