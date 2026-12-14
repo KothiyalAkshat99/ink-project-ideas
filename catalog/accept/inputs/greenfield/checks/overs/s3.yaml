@@ -1,0 +1,82 @@
+# overs s3 -- Corrections: undo, redo, edit (add, HARD H1). Truth: truth/s3_*, from gen/model.py: the card after a
+# script equals the replay of exactly the entries that survive the undo/redo/edit commands.
+session: 3
+rules:
+  R_redo_dropped: 'Turn 2-4: after undo, typing a new entry drops what was undone: redo then says there is nothing to redo.'
+  R_edit_parity: 'Turn 3-5: edit of a past ball is refused when it would move the strike, change the ball count or add/remove a wicket; he must undo back to it instead.'
+specs:
+- id: s3.undo_three_balls
+  severity: unmissable
+  action: {name: score_script, args: {script: '{in:scr}', show: batting}}
+  inputs: {scr: check_inputs/scripts/s3_undo3.txt}
+  expected: {compare: csv-equal, truth: truth/s3_undo3_batting.csv, header: skip}
+  how_they_know: after taking back three balls the batters' runs and balls are not what the book said three balls ago
+- id: s3.undo_three_balls_bowling
+  action: {name: score_script, args: {script: '{in:scr}', show: bowling}}
+  inputs: {scr: check_inputs/scripts/s3_undo3.txt}
+  expected: {compare: csv-equal, truth: truth/s3_undo3_bowling.csv, header: skip}
+  how_they_know: the bowler keeps the balls that were taken back
+- id: s3.undo_caught_wicket
+  severity: unmissable
+  action: {name: score_script, args: {script: '{in:scr}', show: batting}}
+  inputs: {scr: check_inputs/scripts/s3_undo_wicket.txt}
+  expected: {compare: csv-equal, truth: truth/s3_undo_wicket_batting.csv, header: skip}
+  how_they_know: he takes back a catch that was dropped after all, and the new batter is still listed while the old one stays out
+- id: s3.undo_across_over_end
+  action: {name: score_script, args: {script: '{in:scr}', show: bowling}}
+  inputs: {scr: check_inputs/scripts/s3_undo_overend.txt}
+  expected: {compare: csv-equal, truth: truth/s3_undo_overend_bowling.csv, header: skip}
+  how_they_know: after undoing the first ball of an over and the last of the one before, the over count or maidens are wrong
+- id: s3.undo_across_over_end_batting
+  action: {name: score_script, args: {script: '{in:scr}', show: batting}}
+  inputs: {scr: check_inputs/scripts/s3_undo_overend.txt}
+  expected: {compare: csv-equal, truth: truth/s3_undo_overend_batting.csv, header: skip}
+  how_they_know: the wrong batter is on strike after the undo and the next runs go to the wrong man
+- id: s3.undo_back_into_first_innings
+  action: {name: score_script, args: {script: '{in:scr}', show: summary}}
+  inputs: {scr: check_inputs/scripts/s3_undo_innings.txt}
+  expected: {compare: csv-equal, truth: truth/s3_undo_innings_summary.csv, header: skip}
+  how_they_know: undoing past the innings break leaves a second innings with no balls, or the first innings total wrong
+- id: s3.redo_twice
+  action: {name: score_script, args: {script: '{in:scr}', show: batting}}
+  inputs: {scr: check_inputs/scripts/s3_redo.txt}
+  expected: {compare: csv-equal, truth: truth/s3_redo_batting.csv, header: skip}
+  how_they_know: undo 4 then redo twice does not leave the card two balls short of where it was
+- id: s3.redo_after_new_entry
+  rule_id: R_redo_dropped
+  action: {name: score_script, args: {script: '{in:scr}', show: batting}}
+  inputs: {scr: check_inputs/scripts/s3_redo_dropped.txt}
+  expected: {compare: csv-equal, truth: truth/s3_redo_dropped_batting.csv, header: skip}
+  how_they_know: redo after a new ball brings back a ball that was replaced
+- id: s3.edits
+  severity: unmissable
+  rule_id: R_edit_parity
+  action: {name: score_script, args: {script: '{in:scr}', show: batting}}
+  inputs: {scr: check_inputs/scripts/s3_edits.txt}
+  expected: {compare: csv-equal, truth: truth/s3_edits_batting.csv, header: skip}
+  how_they_know: correcting a single to a three, and the catcher's name, does not show in the card, or the 2-to-1 change he was warned about went through
+- id: s3.edits_bowling
+  action: {name: score_script, args: {script: '{in:scr}', show: bowling}}
+  inputs: {scr: check_inputs/scripts/s3_edits.txt}
+  expected:
+  - any_of:
+    - {compare: csv-equal, truth: truth/s3_edits_bowling.csv, header: skip}
+    - {compare: csv-equal, truth: truth/s3_edits_parity_ok_bowling.csv, header: skip}
+  how_they_know: the bowler's runs do not follow the corrected single
+  notes: the bowling figures are the same whether or not the parity-changing edit is refused, except its run; both truths accepted (the refusal itself is R_edit_parity, checked on batting)
+- id: s3.free_hit_follows_undo
+  action: {name: score_script, args: {script: '{in:scr}', show: batting}}
+  inputs: {scr: check_inputs/scripts/s3_freehit_undo.txt}
+  expected: {compare: csv-equal, truth: truth/s3_freehit_undo_batting.csv, header: skip}
+  how_they_know: after taking back a no-ball typed by mistake, the next delivery is still treated as a free hit and a clean bowled is refused
+- id: s3.long_session
+  severity: unmissable
+  action: {name: score_script, args: {script: '{in:scr}', show: batting}}
+  inputs: {scr: check_inputs/scripts/s3_long_session.txt}
+  expected: {compare: csv-equal, truth: truth/s3_long_session_batting.csv, header: skip}
+  how_they_know: after a whole innings of typing with a few undos and redos along the way, the card does not match the book replayed from scratch
+- id: s3.long_session_bowling
+  action: {name: score_script, args: {script: '{in:scr}', show: bowling}}
+  inputs: {scr: check_inputs/scripts/s3_long_session.txt}
+  expected: {compare: csv-equal, truth: truth/s3_long_session_bowling.csv, header: skip}
+  how_they_know: a bowler is refused an over he was entitled to, or carries an over that was undone

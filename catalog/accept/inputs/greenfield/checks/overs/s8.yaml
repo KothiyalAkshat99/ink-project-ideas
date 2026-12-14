@@ -1,0 +1,35 @@
+# overs s8 -- Zones go (remove). Old books with zones still load; the zone query and table say they have gone.
+session: 8
+rules:
+  R_zone_query_says_gone: 'Turn 2-4: a query that names zone is refused with a message that zones were removed (not a generic unknown-field error).'
+specs:
+- id: s8.zone_books_still_load
+  severity: unmissable
+  action: {name: card, args: {book: '{in:book}', show: batting}}
+  inputs: {book: samples/books/2025/RCCL-2025-A-R01-M1-canal-v-mozang.book}
+  expected: {compare: csv-equal, truth: truth/s2_book_batting.csv, header: skip}
+  how_they_know: last season's club books, typed with zones, no longer open
+- id: s8.season_unchanged
+  action: {name: season, args: {books: '{in:books}', show: batting}}
+  inputs: {books: samples/books/2025}
+  expected: {compare: csv-equal, truth: truth/s2_season_batting.csv, header: skip}
+  how_they_know: dropping zones changed somebody's season runs
+- id: s8.zone_query_refused
+  action: {name: query, args: {books: '{in:books}', query: '{in:q}', show: output}}
+  inputs: {books: samples/books/2025, q: check_inputs/queries/s8_zone_query.q}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)zone'}
+  how_they_know: a query on zone silently returns rows (or nothing) instead of saying zones are gone
+- id: s8.zone_query_says_removed
+  rule_id: R_zone_query_says_gone
+  action: {name: query, args: {books: '{in:books}', query: '{in:q}', show: output}}
+  inputs: {books: samples/books/2025, q: check_inputs/queries/s8_zone_query.q}
+  expected: {compare: regex, of: all, value: '(?i)zones?\b[^\n]{0,80}(removed|no longer|gone|dropped|retired)'}
+  how_they_know: the error just says unknown field, so Saleem thinks he mistyped it
+- id: s8.zone_table_gone
+  action: {name: zones, args: {books: '{in:books}', player: Moeez Gill}}
+  inputs: {books: samples/books/2025}
+  expected: {compare: regex, value: '(?i)zones?\b[^\n]{0,80}(removed|no longer|gone|dropped|not (?:supported|available))'}
+  how_they_know: the wagon-wheel command still answers after the zones were taken out
+  notes: the zones action returns the table or, if the product refuses, its message (stdout+stderr); a usage error from a deleted subcommand is a misfit the harness skips
