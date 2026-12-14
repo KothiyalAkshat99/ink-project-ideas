@@ -11,6 +11,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_short_common | s2 | Turn 5 (M): the 2019 training-rig AX10 with a 65-register Common model. | s2.short_common_model |
 | R_report_csv | s4 | Turn 4 (add): the result table also as CSV for the job file. | s4.report_csv |
 | R_sheet_typo | s4 | Turn 5 (M): a misspelt key in a sheet is refused with the key and its line. | s4.sheet_typo_refused |
+| R_signoff | s4 | Turn 6: reports are signed off with the engineer's name and a SHA-256 fingerprint of the result table; verify-report says whether a report was edited after sign-off. | s4.report_verifies, s4.edited_report_detected |
 | R_apply | s5 | Turn 4 (add): apply a whole sheet after one confirmation (bulk write). | s5.apply_writes_differences |
 | R_clamp | s5 | Turn 5 (reliability): a device that stores something else than was written; read-back mismatch fails. | s5.readback_mismatch |
 | R_replay | s6 | Turn 6 (M): the simulator replays the Oakfield modpoll captures (raw registers, sentinels included). | s6.simulator_replays_capture |

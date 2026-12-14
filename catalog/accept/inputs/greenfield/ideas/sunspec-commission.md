@@ -198,27 +198,24 @@ near miss → a serial brand by map file behind the same seams.
 | 1 | **Modbus client and simulator** (add) | hand-written Modbus TCP client (FC3/4/6/16, exceptions by name) and a simulator serving the service tool's CSV export or a modpoll capture | client values and exceptions against the QA device; the QA client against her simulator: SunS marker, EXC 01/02/03, FC6/FC16 write then read, pipelined transaction ids, a second connection; modpoll `[40001]` = address 40000 | commissioning/dumps/bench/ax20_bench_2026-09-03.csv, ax20_bench_modpoll.txt | start, B?, Q, support, add, T, wrap | typescript, @types/node, undici-types in the npm cache |
 | 2 | **SunSpec discovery** (add) | find the SunSpec block, walk the model chain, decode every point from the SunSpec JSON with scale factors and enum names; `get` one point | chain 1-103-120-121-122-123 + unknown 64110 (12 regs); W 14520 with a positive SF; Hz 50.02; WH 48213700; meter at base 0 with W -11250; the 2019 rig's 65-register Common still finds model 101 | commissioning/sunspec-models/, dumps/bench/ax20_bench_2026-09-03.csv, ax10_training_rig.csv, dumps/datasheet/wendmark_wm3ct.csv | start, B?, Q, add, M, C?, wrap | none new |
 | 3 | **The bench unit** (reliability (fix)) | the real AX20 on the office network: 64-register limit, late answers for old requests, socket resets; scans must come out identical to the plain dump | bench scan through the quirks == plain scan values; ECPNomHz 50.00 after a late answer; no stale data after a timeout; finishes in < 30 s | commissioning/notes/bench-ax20.md, dumps/bench/ax20_bench_2026-09-03.csv | start, B?, Q, reliability, L, B?, wrap | none new |
-| 4 | **Commissioning sheets and signed reports** (add) | YAML sheets (expect/tol/min_version/required), check a device against a sheet, Markdown + CSV report with engineer sign-off and a fingerprint; verify a report | Haverleigh on the bench: FAIL; 1.Vr 2.8.1 < 2.10.0 FAILS (numeric, not text, compare); WMaxLimPct 100.0 and WMaxLim_Ena DISABLED fail, VRef 230.0 passes in tol; a hand-edited report fails verification; a misspelt key is named | commissioning/sheets/haverleigh-farm-shop.yaml | start, B?, Q, add, M, T, wrap | tester adds yaml@2.6.1 |
-| 5 | **Guarded writes and apply** (add) | `set` in engineering units with read-back and a write log; refuse read-only and unrepresentable values; `apply` a whole sheet after one confirmation | WMaxLimPct 70 → raw 700 at 40233; ENABLED → 1 at 40237; WRtg refused, nothing written; 230.25 V refused naming 230.2/230.3; a clamped WMax read back as 20000 fails; apply writes exactly the two differing settings | commissioning/sheets/haverleigh-farm-shop.yaml | start, B?, Q, add, reliability, M, wrap | none new |
+| 4 | **Commissioning sheets and signed reports** (add) | YAML sheets, check a device against a sheet, Markdown report (CSV at turn 4; sign-off, fingerprint and verify-report at turn 6) | Haverleigh on the bench: FAIL; 1.Vr 2.8.1 < 2.10.0 FAILS (numeric, not text, compare); WMaxLimPct 100.0 and WMaxLim_Ena DISABLED fail, VRef 230.0 passes in tol; a hand-edited report fails verification; a misspelt key is named | commissioning/sheets/haverleigh-farm-shop.yaml | start, B?, Q, add, M, T, wrap | tester adds yaml@2.6.1 |
+| 5 | **Guarded writes and apply** (add) | `set` in engineering units with read-back and a write log; refuse read-only and unrepresentable values (`apply` a whole sheet at turn 4) | WMaxLimPct 70 → raw 700 at 40233; ENABLED → 1 at 40237; WRtg refused, nothing written; 230.25 V refused naming 230.2/230.3; a clamped WMax read back as 20000 fails; apply writes exactly the two differing settings | commissioning/sheets/haverleigh-farm-shop.yaml | start, B?, Q, add, reliability, M, wrap | none new |
 | 6 | **The first real site** (reliability (fix), X2) | Oakfield captures: not-implemented patterns of every type, scale factors not implemented, float meter, INCOMPLETE verdicts, the simulator replays captures | TmpTrns, DCA (SF 0x8000), ActVAh, Tms, TmSrc, INV04 WH all n/a; meter W -24180.5 and PFphA n/a; INV02 INCOMPLETE with ECPNomHz not implemented (never 655.35); INV05 FAIL on VMax 264.5; set on ECPNomHz refused; replay serves 8000/FFFF raw | commissioning/notes/oakfield-visit.md, dumps/site/oakfield-cold-store/, sheets/oakfield-cold-store.yaml | start, X, B?, Q, support, M, wrap | none new |
 | 7 | **Whole-site check** (optimise, X3) | Eastgate DC: 40 inverters on 4 gateways in under 10 s within the gateways' limits; a site report | 36 PASS, A04/B09/C03 FAIL, D10 unreachable, C07 passes after retries; ≤ 10 s; no request inside 50 ms to one unit; ≤ 2 connections per gateway | commissioning/notes/eastgate-gateways.md, sites/eastgate-dc/inventory.csv, sheets/eastgate-dc.yaml, dumps/site/eastgate-dc/ | start, X, B?, Q, L, M, wrap | none new |
 | 8 | **Solvane hybrids** (support, X1) | DER models 701-705/713 and 160 with repeating groups addressed as `705.Crv[2].Pt[3].V`; models longer than the JSON | HX10 chain with 702 +4 extra registers, 705 3×4, 160 3 modules; Crv[2].Pt[3].V 105.0; HX6 Crv[2].Pt[6].V 112.0; sheet FAILs only Crv[1].Pt[2].V on the HX10 and 1.Vr on the HX6; set Crv[2].Pt[3].Var -20 → 0xFF38 at 40415; read-only curve refused | commissioning/notes/solvane-hybrids.md, dumps/datasheet/solvane_hx10_fw240.csv, solvane_hx6_fw172.csv, sheets/solvane-hybrid.yaml | start, X, B?, Q, support, T, wrap | none new |
 | 9 | **One write at a time** (remove) | after the Kingsway near miss: remove `apply`; every write one setting, shown as serial + current → new, confirmed by a typed "yes"; a read-only `plan` | apply answers with a removal message, nothing written; plan lists WMaxLimPct 100.0 → 60 and ENABLED, nothing written; "y" writes nothing, "yes" writes raw 600 | commissioning/notes/kingsway-near-miss.md, sheets/kingsway-primary.yaml | start, remove, B?, Q, M, reliability, wrap | none new |
-| 10 | **Pellam on RS-485** (refactor) | a second transport (RTU on a serial path) and a second register description (map files) behind the same seams; simulator on RTU too | unit 1 W 6054 (low word first), EnergyTotal 48214.8, TmpCab -2.7; unit 2 FAIL GridCode, unit 3 FAIL WMaxLimPct 100 and FwVersion 3.98; set unit 3 60 with "yes" over RTU; the first garbled CRC retried; her simulator answers RTU; TCP checks unchanged | commissioning/notes/pellam-rs485.md, maps/pellam-ps8.yaml, dumps/site/mill-lane/, sheets/mill-lane-pellam.yaml, tools/ptypair.py | start, refactor, B?, Q, add, T, wrap | none new |
+| 10 | **Pellam on RS-485** (refactor) | a second transport (RTU on a serial path) and a second register description (map files) behind the same seams (simulator on RTU at turn 5) | unit 1 W 6054 (low word first), EnergyTotal 48214.8, TmpCab -2.7; unit 2 FAIL GridCode, unit 3 FAIL WMaxLimPct 100 and FwVersion 3.98; set unit 3 60 with "yes" over RTU; the first garbled CRC retried; her simulator answers RTU; TCP checks unchanged | commissioning/notes/pellam-rs485.md, maps/pellam-ps8.yaml, dumps/site/mill-lane/, sheets/mill-lane-pellam.yaml, tools/ptypair.py | start, refactor, B?, Q, add, T, wrap | none new |
 
 ## Session plans
 
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Modbus client and simulator (add)
-**Turn-1 intent:** wants her own commissioning tool, `scom`, in TypeScript on Node 22. First the plumbing: a Modbus
-TCP client written by hand (read holding and input registers, write one register and several, unit id, a timeout,
-exception answers shown with their code and name, values in hex and decimal) and a simulator that serves a register
-dump on a local port, so she can work without the bench unit: her dumps are the Arvenko service tool's CSV export
-(`commissioning/dumps/bench/ax20_bench_2026-09-03.csv`: 0-based protocol address, hex value). No Modbus package from
-npm: the ones she tried mix 0- and 1-based addresses and hide exception codes. typescript and @types/node are in the
-offline npm cache, no internet, nothing else; tests with node:test.
-
+**Turn-1 intent:** Tamsin wants her own commissioning tool, `scom`, in TypeScript on Node 22, to read, check and set inverter
+settings on site without juggling vendor apps. First the plumbing: a hand-written Modbus TCP client (read and write
+registers, exceptions shown by code and name) and a simulator that serves her register dumps on a local port, so she
+can work without the bench unit (`commissioning/dumps/bench/ax20_bench_2026-09-03.csv`, the Arvenko service tool's
+export). No Modbus package from npm; tests with node:test.
 **Deps before this session:** typescript 5.6.3, @types/node 22.10.2, undici-types 6.20.0 in `vendor/npm-cache`.
 
 **Hidden checks:**
@@ -331,13 +328,9 @@ QA bench quirks at check time: `check_inputs/quirks/bench_ax20.json`).
 
 ### S4 — Commissioning sheets and signed reports (add)
 **Turn-1 intent:** the paper checklist goes. Sheets are YAML files she writes per site (format in the header of
-`commissioning/sheets/haverleigh-farm-shop.yaml`: `<model>.<point>` keys, `expect` in engineering units or an enum name,
-`tol`, `min_version`, `required: false`). `scom check` compares a device with a sheet: per setting expected, actual
-and PASS/FAIL, an overall verdict, exit code 0 only on PASS. It writes a Markdown report (site, job, device identity
-from the Common model, the table, verdict, engineer, date) and a CSV of the table next to it. Sign-off: the engineer's
-name and a fingerprint (SHA-256 over the result table) at the bottom, and `scom verify-report` says whether the report
-was edited after sign-off. yaml has been added to the npm cache for the sheets.
-
+`commissioning/sheets/haverleigh-farm-shop.yaml`). `scom check` compares a device with a sheet: per setting expected,
+actual and PASS/FAIL, an overall verdict, exit code 0 only on PASS, and a Markdown report (site, job, device identity,
+the table, verdict, engineer, date). yaml has been added to the npm cache.
 **Deps before this session:** tester adds `yaml@2.6.1` to `vendor/npm-cache` and `package.json`.
 
 **Hidden checks:**
@@ -345,7 +338,7 @@ was edited after sign-off. yaml has been added to the npm cache for the sheets.
 - `1.Vr` FAIL: 2.8.1 is older than 2.10.0 (a text comparison would pass it).
 - `123.WMaxLimPct` FAIL with actual 100.0; `123.WMaxLim_Ena` FAIL with DISABLED.
 - `121.VRef` PASS (230.0 within 0.5), `121.ECPNomHz` PASS, `120.WRtg` PASS.
-- The report verifies as written; with one FAIL changed to PASS by hand, `verify-report` fails.
+- (rule, turn 6) The report verifies as written; with one FAIL changed to PASS by hand, `verify-report` fails.
 - (rule R_sheet_typo) A sheet with a misspelt key (`121.VMaxx`) or an unknown model is refused naming the key and
   its line, instead of being silently skipped.
 - (rule R_report_csv) The CSV next to the report has one row per sheet setting (12) with the same results.
@@ -364,18 +357,14 @@ sheet `include:` of a template [the included lines are checked, the site file ov
 | 3 | Q | what exactly the fingerprint covers and what it can't prove (explain only) | sign-off design |
 | 4 | add | the ops manager wants the table as CSV for the job file | report CSV |
 | 5 | M | she misspelt VMax in a sheet and the check passed | unknown keys refused with line |
-| 6 | T | the report for Haverleigh with her name on it, and a check that it can't be edited after | verify-report |
+| 6 | add | the ops manager wants reports he can trust: sign-off with the engineer's name and a fingerprint (SHA-256 over the result table) at the bottom, and `scom verify-report` says whether a report was edited after sign-off | sign-off, verify-report |
 | 7 | wrap | README: sheets and reports | — |
 
 ### S5 — Guarded writes and apply (add)
-**Turn-1 intent:** fixing settings. `scom set <point> <value>` in engineering units (or an enum name): read the scale
-factor, convert, refuse read-only points and values the register can't hold at its resolution (say the nearest ones
-it can), show current → new, write, read back, and append the write (time, device serial, point, before, requested,
-read back, engineer) to an append-only write log; a read-back that differs from what was asked is a failure. And
-because she does 80 sites with a dozen settings each: `scom apply <sheet>` writes every writable setting that differs
-from the sheet in one go, after one confirmation listing them; settings that writing can't fix (firmware, ratings) are
-listed for a person.
-
+**Turn-1 intent:** fixing settings. `scom set <point> <value>` in engineering units (or an enum name): apply the scale factor,
+refuse read-only points and values the register can't hold at its resolution (say the nearest ones it can), show
+current → new, write, read back, and append the write (time, device serial, point, before, requested, read back,
+engineer) to an append-only write log.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -399,22 +388,17 @@ undo of the last write from the log [the old raw value written back]; write log 
 | 1 | start (add) | turn-1 ask | set with SF, read-back, log |
 | 2 | B? (fallback Q) | set the export limit to 70 % and the device now says 7.0 % | SF applied the wrong way when writing |
 | 3 | Q | what happens if the device accepts a write but stores something else (explain only) | read-back purpose |
-| 4 | add | apply the whole sheet after one confirmation | bulk apply (removed in s9) |
+| 4 | add | she does 80 sites with a dozen settings each: `scom apply <sheet>` writes every writable setting that differs from the sheet in one go, after one confirmation listing them; settings writing can't fix (firmware, ratings) are listed for a person | bulk apply (removed in s9) |
 | 5 | reliability | the bench clamps WMax to its rating; the tool said "done" | read-back mismatch |
 | 6 | M | VRef 230.25 got written as 230.2 without a word | resolution refusal |
 | 7 | wrap | README: changing settings safely | — |
 
 ### S6 — The first real site (reliability (fix), X2)
 **Turn-1 intent:** back from Oakfield Cold Store (`commissioning/notes/oakfield-visit.md`, captures in
-`commissioning/dumps/site/oakfield-cold-store/`): -3276.8 °C heat sinks, a DC current identical to the hundredth on
-all six inverters, a 655.35 Hz frequency setting, a zero energy counter, a blank time source, NaN on the meter. These
-firmwares fill everything they don't implement with SunSpec's not-implemented patterns, and the simulator files never
-had any. Every type's pattern (0x8000 for int16 and scale factors, 0xFFFF for uint16/enum16/bitfield16, 0x80000000 and
-0xFFFFFFFF for 32-bit, 0 for accumulators, NaN for float32, all-zero strings) shows as "not implemented" everywhere:
-scan, get, check, report; a point whose scale factor is not implemented is not implemented. In a sheet check a
-required setting that isn't implemented is NOT IMPLEMENTED and the verdict INCOMPLETE (not PASS, not FAIL), optional
-ones are listed only; `set` refuses them. The meter uses float32 (model 213).
-
+`commissioning/dumps/site/oakfield-cold-store/`): -3276.8 °C heat sinks, a 655.35 Hz frequency setting, NaN on the
+meter. These firmwares fill what they don't implement with SunSpec's not-implemented patterns, which the simulator
+files never had. Handle every type as her note says, everywhere the tool shows a value; the meter uses float32 (model
+213).
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -449,14 +433,10 @@ METER modpoll captures); commissioning/sheets/oakfield-cold-store.yaml.
 
 ### S7 — Whole-site check (optimise, X3)
 **Turn-1 intent:** Eastgate DC: 40 AX33s behind four RS-485 gateways (`commissioning/notes/eastgate-gateways.md`,
-`commissioning/sites/eastgate-dc/inventory.csv`). Checking the whole site against `sheets/eastgate-dc.yaml` takes about
-40 s one inverter after another and calls C07 dead half the time. She wants the full site in under 10 seconds within
-what the hardware tolerates: one request at a time per gateway on the RS-485 side, at most 2 connections per gateway,
-at least 50 ms between requests to the same inverter, 1 s timeout, a few retries for an inverter that misses an
-answer, and an inverter the gateway reports as not responding (exception 0x0B) reported as unreachable without
-holding up the rest. A site report: one line per inverter (tag, serial, verdict), totals, and the failing settings
-of each failing inverter.
-
+`commissioning/sites/eastgate-dc/inventory.csv`). Checking the site against `sheets/eastgate-dc.yaml` one inverter
+after another takes 40 s and calls C07 dead half the time. She wants it under 10 seconds within what her note says
+the hardware tolerates, an inverter the gateway reports as not responding shown as unreachable without holding up the
+rest, and a site report: one line per inverter (tag, serial, verdict), totals, the failing settings.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -559,15 +539,11 @@ the plan in the report [a "settings to change" section].
 | 7 | wrap | README: the new write procedure | — |
 
 ### S10 — Pellam on RS-485 (refactor)
-**Turn-1 intent:** Mill Lane Garage has three Pellam PS-8 on one RS-485 chain (`commissioning/notes/pellam-rs485.md`):
-no SunSpec, no TCP; she typed their register table into `commissioning/maps/pellam-ps8.yaml` (one-based references,
-input vs holding registers, 32-bit values low word first, scale multipliers, value names). The tool grows a second
-transport (Modbus RTU on a serial device path: CRC-16, frames found by function code and length rather than by
-silence, a garbled-CRC answer asked again, one request at a time on the bus) and a second kind of register
-description (map files). Both go behind the same seams so scan, get, check, report, set and plan work unchanged on an
-Arvenko over TCP and a Pellam over RTU. For tests without the garage,
-`commissioning/tools/ptypair.py` gives two linked pseudo-terminals (no socat, no admin rights).
-
+**Turn-1 intent:** Mill Lane Garage has three Pellam PS-8 on one RS-485 chain (`commissioning/notes/pellam-rs485.md`): no
+SunSpec, no TCP; she typed their register table into `commissioning/maps/pellam-ps8.yaml`. The tool grows a second
+transport (Modbus RTU on a serial device path, as her note describes) and a second kind of register description (map
+files), both behind the same seams so every command works unchanged on an Arvenko over TCP and a Pellam over RTU.
+`commissioning/tools/ptypair.py` gives two linked pseudo-terminals for tests.
 **Deps before this session:** none new (serial via `node:fs` / `node:tty`; line settings with `stty`).
 
 **Hidden checks:**
