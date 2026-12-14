@@ -229,7 +229,9 @@ instructions per scan for Fast, 50,000 for Slow; on a watchdog everything goes o
 and the program stops. The pasteuriser exercise (15 s average of the holding-tube temperature at 72 °C) is where
 trainees write a loop over all 1,500 samples every scan. He wants the bench to count instructions per task per scan
 like the kit, stop the faulted program, keep grading the batch, and print with `--stats` the most instructions any scan
-of each task used, so he can show trainees what their loop costs.
+of each task used, one line per task (`task Fast: max 734 instructions per scan`), so he can show trainees what their
+loop costs; he says in turn 1 that he will check his own reference solution with it (the generic `--stats` was asked
+at the end of s3).
 
 **Hidden checks:**
 - Batch D01: D01-03 and D01-15 (sum all samples every fast scan) fault at once: 0, F; D01-09 (WHILE waiting for ack)
@@ -267,11 +269,12 @@ at scan 3242), `s4.outputs_off_after_fault`.
 (`marksheet_B09_as_found.csv`: 30 rows twice and a torn row): grading B09 (72 trainees, five exercises) must survive
 being killed at any moment and resume where it stopped, never writing a row twice or a half row, and must regrade a
 trainee whose file changed in between (B09-41 resubmitted during the cut:
-`incidents/2025-11-26-power-cut/resubmitted/B09-41/star_delta.st`). (His test switch, LADDER_STOP_AFTER=k, which kills
-the run right after the k-th trainee's row, was asked at the end of s4.)
+`incidents/2025-11-26-power-cut/resubmitted/B09-41/star_delta.st`). In turn 1 he says he will test it the way he tests
+the kits: LADDER_STOP_AFTER=k kills the run right after the k-th trainee's row is written (first asked at the end of
+s4), then he reruns the same command.
 
 **Hidden checks:**
-- (R_stop_after) killed after rows 1, 30 and 71 and rerun: 72 rows, each roll number once, in order, B09-01, the row after
+- (stop-after switch) killed after rows 1, 30 and 71 and rerun: 72 rows, each roll number once, in order, B09-01, the row after
   the stop and B09-72 exact.
 - With B09-41's new file copied in before the rerun: B09-41 shows 50 marks and 43 % (not the old 44 and 38 %).
 
@@ -290,14 +293,14 @@ the run right after the k-th trainee's row, was asked at the end of s4.)
 **Turn-1 intent:** the course grew: the bottling-hall demo project (`plant_demo/`: 6 library files with 40 FBs, three
 programs, a config) takes a full rebuild for every change, and grading four batches recompiles the library hundreds of
 times. He wants compiled POUs cached, only changed POUs recompiled plus those whose callee's interface changed, and the
-result byte-identical to a clean build. (`ladder build --stats`, how many POUs were compiled and reused and the image hash,
-was asked at the end of s5.)
+result byte-identical to a clean build. In turn 1 he says he will judge it with `ladder build --stats` (first asked at
+the end of s5), which prints `compiled N`, `reused N` and `image <sha256>` after each build.
 He will replay the edits in `plant_demo_edits/steps.txt`.
 
 **Deps before this session:** sha2 0.10.9.
 
 **Hidden checks:**
-- (R_build_stats) step 1 (a body change in Valve01) ≤ 1 compiled; step 2 (a comment in Conveyor08) ≤ 1; step 3 (a new
+- (build stats) step 1 (a body change in Valve01) ≤ 1 compiled; step 2 (a comment in Conveyor08) ≤ 1; step 3 (a new
   input on Conveyor03) ≤ 5 (Conveyor03 and its four callers); step 4 (revert) ≤ 5; step 5 (a new FB) ≤ 1.
 - The image hash after the steps equals the hash of a clean build of the same files.
 - The smoke-test timeline on the final project changes outputs at the scans the reference interpreter gives.
