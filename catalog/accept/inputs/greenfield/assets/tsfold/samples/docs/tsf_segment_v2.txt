@@ -1,0 +1,27 @@
+TSF segment format, version 2 (M. Rojas, Nov 2025; for the miniSEED 3 stations). Little-endian.
+
+Changes from version 1:
+  - magic "TSF2", format version 2
+  - stream id becomes the FDSN source identifier, up to 64 bytes ("FDSN:TS_PAN02__H_H_Z"); version-1 ids
+    "NET.STA.LOC.CHA" convert as FDSN:NET_STA_LOC_B_S_SS (band, source, subsource from the 3-letter channel)
+  - times in nanoseconds since 1970 (i64) instead of microseconds
+  - sample rate as f64 (Hz; negative = period in seconds, as in miniSEED 3) instead of the rational pair
+  - each index entry gains: record format (u8: 2 = miniSEED 2, 3 = miniSEED 3) and data publication version (u8)
+
+  off   size  field
+  0     4     magic "TSF2"
+  4     2     format version (2)
+  6     2     flags (bit 0: written by compaction)
+  8     64    source id, ASCII, NUL padded
+  72    8     first sample time, ns (i64)
+  80    8     last sample time, ns (i64)
+  88    8     sample rate (f64)
+  96    4     number of blocks N (u32)
+  100   4     CRC-32 (IEEE) of bytes 0..99
+  104   32*N  block index: start ns (i64) | samples (u32) | offset (u32) | length (u32) | encoding (u8) |
+              record format (u8) | publication version (u8) | 9 bytes zero
+  ...         the blocks (original miniSEED 2 or miniSEED 3 records, verbatim)
+
+Version-1 segments must stay readable for as long as the archive exists. Compaction writes version 2 only, so old
+segments turn into version 2 as they get compacted. A reader that meets a version it does not know must refuse that
+segment by name and keep serving the others.
