@@ -122,7 +122,7 @@ env `LADDER_STOP_AFTER=<k>`; `cargo test --offline`.
 | 1 | **The star-delta bench** (add) | compile his ST subset, run it scan by scan against a timeline, print every output change; compile errors with line:col in characters | star drops at scan 402, delta at 412 (never in 402); trip at 900; no-seal-in trainee stops at 30; error on line 17, column 22 not 32 | `course/exercises/star_delta/*`, `docs/*` (3), `try/*` | B timer off by a scan, B byte columns, Q scan order | lexopt, tempfile |
 | 2 | **Grading a batch** (add) | v1 scenarios with marks; grade a batch folder; the board's marksheet | B07-03 72/96 % A; B07-24 74.67 % → 75 % A; CE 17:..; PT := 4000 refused; AB; roll order | `course/exercises/{tank_fill,alarm_horn}/*`, scenarios, `docs/scenario_format_v1.txt`, `docs/council_marking_2025.txt`, `batches/2025-B07/` | B rounding, B TIME/INT, add roll order | none new |
 | 3 | **Function blocks and the centre library** (add) | user FBs, the centre library, R_TRIG/CTU, two new exercises; accept old `I0.1` notation for now; last, `--stats` on run | B08-11 / B08-20 40/40; alias trainees graded; feedback-wait 22; counter reset 6; CE 14:..; pusher at 290–340 | `course/lib/centre_lib.st`, `course/exercises/{cane_carrier,bottle_crate}/*`, `batches/2025-B08/`, `notes/old_kit_course.txt` | B shared FB state, B CTU edge, Q library versioning | none new |
-| 4 | **Tasks and the watchdog** (add, H12) | the dairy kits: CONFIGURATION with Fast/Slow tasks, per-task instruction budgets and watchdog, the `--stats` maximum per task; last, a stop-after switch | naive averaging faults (0); batch continues; WHILE-for-ack faults at 1499; reference within budget; outputs off after a fault | `course/exercises/pasteuriser/*`, `docs/kit_budget.txt`, `batches/2025-D01/` | B budget shared by tasks, B outputs stay on, add fault note | none new |
+| 4 | **Tasks and the watchdog** (add, H12) | the dairy kits: CONFIGURATION with Fast/Slow tasks, per-task instruction budgets and watchdog, the `--stats` maximum per task; later turns: watchdog note, a stop-after switch | naive averaging faults (0); batch continues; WHILE-for-ack faults at 1499; reference within budget; outputs off after a fault | `course/exercises/pasteuriser/*`, `docs/kit_budget.txt`, `batches/2025-D01/` | B budget shared by tasks, B outputs stay on, add fault note | none new |
 | 5 | **The power cut** (reliability) | a grading run killed by load-shedding: resume without duplicate or torn rows, regrade changed submissions; last, `ladder build --stats` | stop after 1/30/71: 72 unique rows in order, exact; B09-41's resubmission regraded | `batches/2025-B09/`, `incidents/2025-11-26-power-cut/*` | B resume trusts old marks, B torn row kept | none new |
 | 6 | **Only what changed** (optimise, H2) | the course grew (43 POUs): cache compiled POUs, recompile only what changed and what depends on a changed interface; image equal to a clean build | per-step recompile bounds 1/1/5/5/1; final hash = clean hash; smoke test trace | `plant_demo/`, `plant_demo_edits/` | B stale caller after interface change, W comment change recompiles all | sha2 |
 | 7 | **The board's notation rule** (remove) | the board's circular: old `I0.1`/`Q0.3` notation is a compile error from the February exam; say what to write instead | B10-06/23 CE 3:..; hint names %IX; B08 re-grade refuses B08-04; others unchanged | `notes/board_circular_2026-01.txt`, `batches/2026-B10/` | O audit of 2025 batches, Q keep a flag? | none new |
@@ -141,12 +141,11 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job; merge small neighbours.
 
 ### S1 — The star-delta bench (add)
-**Turn-1 intent:** he wants the bench to behave exactly like the kits in lab 2 (`docs/bench_conventions.txt`: 10 ms
-scan, input image frozen per scan, TON/TOF/CTU on the scan's time, IEC direct addresses, `docs/trainer_kit.txt`):
-compile his ST subset (PROGRAM, VAR with AT, BOOL/INT/DINT/TIME, IF/CASE/FOR/WHILE, TON/TOF/CTU/R_TRIG/F_TRIG) to
-bytecode, run it against a timeline (`docs/timeline_format.txt`) and print every output change with its scan. Start
-with the star-delta exercise (`course/exercises/star_delta/`) and three trainees' attempts from last week (`try/`).
-Compile errors with line and column as his editor counts them (half the trainees comment in Marathi).
+**Turn-1 intent:** Sushant wants a PC bench that runs his trainees' PLC programs exactly like the kits in lab 2
+(`docs/bench_conventions.txt`, `docs/trainer_kit.txt`), so he can grade a batch without walking every program through
+a kit. First slice: compile his ST subset to bytecode, run it against a timeline (`docs/timeline_format.txt`) and
+print every output change with its scan; compile errors give line and column as his editor counts them. Start with the
+star-delta exercise (`course/exercises/star_delta/`) and last week's three attempts in `try/`.
 
 **Deps before this session:** lexopt 0.3.1, tempfile 3.21.0.
 
@@ -224,19 +223,15 @@ do not lose marks for notation.
 
 ### S4 — Tasks and the watchdog (add, H12, X1)
 **Turn-1 intent:** the dairy module's kits run two tasks (`course/exercises/pasteuriser/config.st`: Fast every 10 ms,
-Slow every 100 ms) and the kit's data sheet (`docs/kit_budget.txt`) gives each task its own watchdog: at most 1,000
-instructions per scan for Fast, 50,000 for Slow; on a watchdog everything goes off (the flow-diversion valve diverts)
-and the program stops. The pasteuriser exercise (15 s average of the holding-tube temperature at 72 °C) is where
-trainees write a loop over all 1,500 samples every scan. He wants the bench to count instructions per task per scan
-like the kit, stop the faulted program, keep grading the batch, and print with `--stats` the most instructions any scan
-of each task used, one line per task (`task Fast: max 734 instructions per scan`), so he can show trainees what their
-loop costs; he says in turn 1 that he will check his own reference solution with it (the generic `--stats` was asked
-at the end of s3).
+Slow every 100 ms), each with its own watchdog from the kit's data sheet (`docs/kit_budget.txt`); on a watchdog every
+output goes off and the program stops. He wants the bench to count instructions per task per scan like the kit, stop a
+faulted program and keep grading the batch, and `--stats` to print each task's worst scan (`task Fast: max 734
+instructions per scan`) so he can check his own pasteuriser reference with it.
 
 **Hidden checks:**
 - Batch D01: D01-03 and D01-15 (sum all samples every fast scan) fault at once: 0, F; D01-09 (WHILE waiting for ack)
   faults at the first alarm: 2 marks; D01-24 still graded (25).
-- (R_fault_note) the sheet notes D01-09's watchdog in Fast at scan 1499.
+- (R_fault_note; rule, turn 3) the sheet notes D01-09's watchdog in Fast at scan 1499.
 - His reference with `--stats`: no watchdog (the slow task needs well over 1,000 instructions per scan); forward flow at
   scan 3242; Fast max ≤ 1,000.
 - D01-03 run alone: watchdog, and %QX5.0 never on.
