@@ -138,11 +138,11 @@ crates are vendored, nothing to download; no HTTP anywhere (machines speak TKT o
 |---|---|---|---|---|---|---|
 | 1 | **One machine on the bench** (add) | TKT/1 codec, a relay that stores and ACKs, a sender for captures, a decoder and a queue listing | 36 tickets in order, repeats once, cut frame not stored; offsets 908/1935 named | `captures/unit-0412-20250804T0611.c2s.bin`, `docs/ticket_protocol_v1.txt` | B resync on noise, add offsets, Q what is "stored" | tokio, tokio-util, bytes, crc32fast, lexopt |
 | 2 | **The route 46 pilot** (add) | fleet replayer for bench scripts with `--connections`, a fixed relay clock, dedup after reconnects, gap report, flat-RTC correction | 4,970 tickets once; 0421 in order; gaps of 0406/0421/0438; 0417 corrected to 06:17:11 | `fleet/pilot_route46.devscript`, `docs/devscript_format.txt` | B repeats after drop, add gaps, add RTC rule | none new |
-| 3 | **The whole fleet, at once** (refactor, H5) | 900 machines on one relay: one writer task, per-machine order, no repeats, no fd exhaustion | 36,460 total (21,060 KBS, 15,400 ULS); 1337/1777 ordered and once; 1 vs 900 connections same total | `fleet/fleet_900.devscript`, `docs/depot_box.txt` | B over-count on reconnect race, L open files, O pilot changed | none new |
-| 4 | **Quotas and the runaway machine** (add) | per-machine daily limit by business day from `config/quotas.toml`, QUOTA frames, SMS spool alert, `--stats`, a crash-point env var for her tests | 0733 capped at 2,500 on 5 Aug, next day accepted; 2,990 ULS; one alert; 400 rejected | `config/quotas.toml`, `fleet/runaway_0733.devscript` | B UTC day, add alert, add stats | serde, toml |
+| 3 | **The whole fleet, at once** (refactor, H5) | 900 machines on one relay: one writer task, per-machine order, no repeats, no fd exhaustion; last, `--stats` counters for her tests | 36,460 total (21,060 KBS, 15,400 ULS); 1337/1777 ordered and once; 1 vs 900 connections same total | `fleet/fleet_900.devscript`, `docs/depot_box.txt` | B over-count on reconnect race, L open files, O pilot changed | none new |
+| 4 | **Quotas and the runaway machine** (add) | per-machine daily limit by business day from `config/quotas.toml`, QUOTA frames, SMS spool alert, a crash-point env var for her tests | 0733 capped at 2,500 on 5 Aug, next day accepted; 2,990 ULS; one alert; 400 rejected | `config/quotas.toml`, `fleet/runaway_0733.devscript` | B UTC day, add alert | serde, toml |
 | 5 | **The depot power cut** (reliability, H4) | a field report of doubled and missing tickets after a power cut; ACK only after durable, recover on start, load the laptop's capture | crash at write 1/137/2048 → 3,000 once; import → 3,600 | `fleet/depot_morning.devscript`, `incidents/2025-09-02-depot/*` | B acked but lost, W restart refuses torn tail, add import | none new |
-| 6 | **Daily batches for the back office** (add) | one CSV per SACCO per 04:00–04:00 business day, sha256 file, never rewritten, forget only after the back office's `.ok` | 4 batches of 11–12 Aug with counts and KES; 03:40 sale in the 11 Aug batch; 2nd drain empty | `docs/backoffice_batch_spec.txt` (+ s2/s3 fleets) | B UTC date, B calendar date, add sha | sha2 |
-| 7 | **Night operations** (add) | a status for the night (per SACCO depth, flags per machine) and bench transcripts replayable against the relay | v1 transcript replies byte-exact; 4,970 undrained; flat-RTC and gap machines named; recording writes transcripts | `transcripts/v1_unit0412_bench.c2s.transcript` | add record, add flags, Q what to alert on | none new |
+| 6 | **Daily batches for the back office** (add) | one CSV per SACCO per 04:00–04:00 business day, sha256 file, never rewritten, forget only after the back office's `.ok`; last, `--record` for live sessions | 4 batches of 11–12 Aug with counts and KES; 03:40 sale in the 11 Aug batch; 2nd drain empty | `docs/backoffice_batch_spec.txt` (+ s2/s3 fleets) | B UTC date, B calendar date, add sha, add record | sha2 |
+| 7 | **Night operations** (add) | a status for the night (per SACCO depth, flags per machine) and bench transcripts replayable against the relay | v1 transcript replies byte-exact; 4,970 undrained; flat-RTC and gap machines named; recording writes transcripts | `transcripts/v1_unit0412_bench.c2s.transcript` | add flags, Q what to alert on | none new |
 | 8 | **Firmware 2.0 on the new RGX machines** (support, H16) | TKT/2 negotiation and batches with cumulative ACK; old machines exactly as before | v1 transcript unchanged; v2 transcript exact; mixed fleet 9,000 (RGX 3,000); 2050 ordered | `docs/ticket_protocol_v2.txt`, `transcripts/v2_unit2001_bench.c2s.transcript`, `fleet/fleet_mixed_v1v2.devscript` | B v1 gets proto 2, B overlap ack, O pilot | none new |
 | 9 | **Three days in the dark** (optimise, H18) | after a 3-day head-office outage the drain took nine hours and swapped; drain 2 M tickets in one pass, small memory | 12 batches exact; ≤ 600 MB read; ≤ 128 MB peak RSS; 2,468,909 unique | `incidents/2025-10-fibre-cut/notes.txt`, `incidents/2025-10-fibre-cut/backlog.frames` | B memory, B 9 Oct batch, Q batch size | none new |
 | 10 | **Keep the machine's own time** (remove) | eTIMS wants the printed time: remove the flat-RTC correction, flag instead, list the machines | 417001121 shows 2000-01-01 03:28:14 and a flag; no corrected time; 4 Aug batch still 4,970 | `docs/etims_original_time.txt` | B old queue entries, Q business day of flagged, wrap | none new |
@@ -243,6 +243,7 @@ varies run to run but every assertion is interleaving-independent, so no free-ru
 | 2 | B? (fallback L) | "36,507 tickets after the 900 run" | reconnect race |
 | 3 | L? | "Too many open files at about 1,000 connections" | fds, backpressure |
 | 4 | O? (fallback Q) | the pilot gap report changed after the refactor | regression |
+| 5 | add | `--stats`: frames in, stored, repeats, rejected, bytes written/read, fsyncs (R_stats, for s4 and s9) | counters |
 
 ### S4 — Quotas and the runaway machine (add)
 **Turn-1 intent:** machine 0733 (ULS, firmware 1.4.0) looped on a stuck print button and sent 2,900 tickets on
@@ -267,8 +268,7 @@ makes the relay stop dead right after its k-th acknowledged write.
 | 1 | start (add) | turn-1 intent (limit + QUOTA + crash point) | business-day quota |
 | 2 | B? | "0733's limit ran out at 03:00 our time" | UTC vs 04:00 EAT day |
 | 3 | add | the SMS spool alert, once per machine per day | alerts |
-| 4 | add | `--stats`: frames in, stored, repeats, rejected, bytes written/read, fsyncs | counters |
-| 5 | Q | should QUOTA'd tickets be kept somewhere (explain only) | product decision |
+| 4 | Q | should QUOTA'd tickets be kept somewhere (explain only) | product decision |
 
 ### S5 — The depot power cut (reliability, H4, X1)
 **Turn-1 intent:** a field report (`incidents/2025-09-02-depot/field_report.txt`): the depot lost power at 07:12, the
@@ -330,7 +330,8 @@ batch (tickets, KES). Her test data are the pilot and the 900-machine bench.
 | 2 | B? | "the 03:40 night sale is in the 12 August batch" | UTC date or calendar date |
 | 3 | add | sha256 files | integrity |
 | 4 | add | second drain, `.ok` handling, never rewrite | idempotence |
-| 5 | wrap | README for head office IT | — |
+| 5 | add | `--record DIR`: every live machine session written as a transcript (R_record, for s7) | recording |
+| 6 | wrap | README for head office IT | — |
 
 ### S7 — Night operations (add)
 **Turn-1 intent:** firmware 2.0 is coming for the new RGX machines and she will not touch the protocol code without a
@@ -352,9 +353,8 @@ undrained tickets and oldest ticket, machines seen per hour, quota state.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent (replay + status) | transcripts, status |
 | 2 | B? | "HELLO_OK has today's time in it, the diff is never clean" | fixed clock in replays |
-| 3 | add | record live sessions as transcripts | recording |
-| 4 | add | flags per machine in the status | ops view |
-| 5 | Q | which of these should page someone (explain only) | alerting |
+| 3 | add | flags per machine in the status | ops view |
+| 4 | Q | which of these should page someone (explain only) | alerting |
 
 ### S8 — Firmware 2.0 on the new RGX machines (support, H16, X3)
 **Turn-1 intent:** RGX joins with 300 new machines on firmware 2.0.1, which speaks TKT/2 (`docs/ticket_protocol_v2.txt`):
@@ -409,7 +409,7 @@ count tickets (not frames: TKT/2 frames hold up to 8), and keep the dedup index 
 per ticket). *Failure modes she would see:* (a) the counters show gigabytes read for a 110 MB backlog; (b) peak memory
 near a gigabyte and the box swapping; (c) the 9 October batch (only 30 minutes of sales after 04:00) is missing or
 merged into 8 October. *Check method:* `s9.drain_memory` (`max-rss` 128 MB over import + drain), `s9.bytes_read_bound`
-(the `--stats` counter from s4, ≤ 600,000,000), `s9.backlog_batches` and `s9.unique_total` (exact).
+(the `--stats` counter asked at the end of s3, ≤ 600,000,000), `s9.backlog_batches` and `s9.unique_total` (exact).
 
 **Fixtures:** `incidents/2025-10-fibre-cut/notes.txt`, `incidents/2025-10-fibre-cut/backlog.frames` (generated,
 `committed:false`, 108 MB).
