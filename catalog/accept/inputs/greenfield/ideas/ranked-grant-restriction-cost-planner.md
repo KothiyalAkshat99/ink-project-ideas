@@ -117,12 +117,12 @@ auditor's note, the director's email), never truth.
 | 2 | **Allocate one cost** (add, X1) | one allocation, clause refusals | PER 106,798.47; FRG 15,489.91; welfare refused C4.2 | no new files | B welfare booked, clause text, audit | none new |
 | 3 | **Period rules** (reliability) | refuse outside the period | 03/09 refused A3.2; 09/08 accepted; 31/08 accepted; Sept salaries refused | no new files | B day-first, preview, Q grace | Spectre.Console |
 | 4 | **Splits** (add, X2) | exact shares | 1,481.48 / 987.65; 1,481.48 alone; 115.02 / 86.27 / 86.26 | `notes/split_rounding.txt` | B one cent short, core share, detail | none new |
-| 5 | **Indirects and approvals** (add, X1) | plan run, bases, drafts | PER draft 74,084.37; IDC 3,600.83; after approvals 47,495.08; WASH draft 3,125.60; 12 refused | `plans/` | B WASH base, summary, drafts | none new |
+| 5 | **Indirects and approvals** (add, X1) | plan run, bases, drafts; then approvals | PER draft 74,084.37; IDC 3,600.83; after approvals 47,495.08; WASH draft 3,125.60; 12 refused | `plans/` | B WASH base, approvals, summary, drafts | none new |
 | 6 | **What-if** (add) | exclude occupancy | 6 rows; 4,127.43; 412.74; ledger untouched | no new files | B writes, idc, Q where | none new |
 | 7 | **Receipt correction** (support, X2) | credit note appended | SUP 13,053.57; IDC 11,570.87; both journals in audit | `gl/gl-2026-10-credit-notes.csv` | B edit in place, link, O what-if | none new |
 | 8 | **Blocked proposal** (support) | all failures | 110 % and no receipt; nothing booked; exit code | `proposals/`, `receipts/` | B first failure only, exit, receipts | none new |
 | 9 | **Annual report** (add) | fill the template | D10 74084.37; D13 13053.57; B18 472600; F18 123134.36; no formulas; GL Detail | `templates/` | B formulas, GL Detail, Q TB report | ClosedXML |
-| 10 | **Year-end handover** (support, X3) | export, run book, remove import | 83 rows; 221,615.28; refs; import-excel gone; same bytes | no new files | B drafts dropped, README, O tests | none new |
+| 10 | **Year-end handover** (support, X3) | audit export | 83 rows; 221,615.28; refs; import-excel gone; same bytes | no new files | B drafts dropped, remove import, O tests, README | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts
@@ -134,11 +134,11 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job (feature + output + edge cases + xUnit tests); merge small neighbours.
 
 ### S1 — Read awards and the ledger (add, X3)
-**Turn-1 intent:** wants a C# CLI `restricta` (NuGet only from `packages/`). Three awards' terms in `awards/` (period,
-clauses, budget lines with their Xero accounts); the Q3 2026 GL export `gl/gl-2026Q3.csv` (Xero General Ledger
-Exporter, dates dd/MM/yyyy, amount = Debit − Credit, TrackingOption1 = project); spent to 30 June in
-`ledger/opening_2026-06-30.csv`. Show each award's period, categories and lines; write a balances CSV with columns
-award, line, budget, opening, remaining.
+**Turn-1 intent:** after last year's audit found salary charged to a grant after its end date, Grace wants a C#
+command-line tool, `restricta`, to take restricted-award allocation out of the 40-tab Excel workbook. First move: read
+the three awards' terms in `awards/`, the Q3 GL export `gl/gl-2026Q3.csv` and spending to 30 June in
+`ledger/opening_2026-06-30.csv`; show each award's period, categories and lines, and write a balances CSV (award, line,
+budget, opening, remaining).
 
 **Hidden checks:** MAL PER remaining 121,579.45; TB VEH 11,180.00; MAL IDC 22,844.91; periods shown; 99 GL rows;
 (R_gl_totals) 6400 = 9,450.00; (R_excel_tie) MAL TRV off by 2,972.60.
@@ -150,7 +150,7 @@ award, line, budget, opening, remaining.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | readers, balances |
 | 2 | B? (fallback Q) | dates read month-first | dd/MM |
-| 3 | add | totals per GL account | summary |
+| 3 | add | totals per GL account for the quarter (amount = Debit − Credit) | summary |
 | 4 | add | does the Excel export tie to the opening | tie-out |
 
 ### S2 — Allocate one cost (add, X1)
@@ -205,15 +205,13 @@ discarded remainders, ties to the first listed; shares add up to amount × total
 | 4 | add | exact products and the cent | detail |
 
 ### S5 — Indirects and approvals (add, X1)
-**Turn-1 intent:** run `plans/q3_allocation_plan.csv` (gl_journal, award, line, percent, note; several lines per
-journal = a split); indirect per allocation on each award's base (MAL 10 % of MTDC excluding equipment, TB 8 % of all
-direct, WASH 7 % of salaries only), half up, onto IDC with the same status; direct above the award's threshold (MAL,
-TB 5,000; WASH 2,500) is draft until `approve --file plans/approvals_2026-10-09.csv`; balances CSV gains approved and
-draft; drafts still count against remaining.
+**Turn-1 intent:** run the Q3 allocation plan (`plans/q3_allocation_plan.csv`; several lines per journal = a split),
+with each allocation's indirect cost on its award's own base as the terms say, onto IDC with the same status; a direct
+charge above the award's approval threshold stays draft and still counts against remaining.
 
-**Hidden checks:** before approvals MAL PER draft 74,084.37, MAL IDC approved 3,600.83; after: MAL PER remaining
-47,495.08, WASH SUP draft 3,125.60, WASH IDC 1,812.18, TB IDC 4,059.12; (R_refusal_summary) 12 refused;
-(R_draft_list) 20649 listed.
+**Hidden checks:** before approvals MAL PER draft 74,084.37, MAL IDC approved 3,600.83; (rule, turn 3, R_approve)
+after `approve --file plans/approvals_2026-10-09.csv`: MAL PER remaining 47,495.08, WASH SUP draft 3,125.60, WASH IDC
+1,812.18, TB IDC 4,059.12; (rule, turn 4, R_refusal_summary) 12 refused; (rule, turn 5, R_draft_list) 20649 listed.
 
 **Fixtures:** `plans/q3_allocation_plan.csv`, `plans/approvals_2026-10-09.csv`.
 
@@ -221,8 +219,9 @@ draft; drafts still count against remaining.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | bases, status |
 | 2 | B? | WASH indirect on supplies | base |
-| 3 | add | plan-run summary | counts |
-| 4 | add | drafts waiting | list |
+| 3 | add | the finance director signed `plans/approvals_2026-10-09.csv`: `approve --file` turns those drafts approved, and the balances CSV gains approved and draft columns | approvals |
+| 4 | add | plan-run summary | counts |
+| 5 | add | drafts waiting | list |
 
 ### S6 — What-if (add)
 **Turn-1 intent:** Kestrel may stop paying occupancy; `whatif` lists the MAL allocations that would come off, their
@@ -293,12 +292,12 @@ system reads values); the GL Detail sheet lists every allocation behind it with 
 | 4 | Q | TB final report too; explanation only | scope |
 
 ### S10 — Year-end handover (support, X3)
-**Turn-1 intent:** export every allocation (all awards, drafts and corrections included) to a CSV for the auditors with
-journal, date, account, award, line, direct, indirect, status and what it corrects; repeated exports identical; the
-run book (README) for her assistant; remove `import-excel` now that Xero is the source.
+**Turn-1 intent:** the year is closing and the auditors are coming: export every allocation (all awards, drafts and
+corrections included) to one CSV with journal, date, account, award, line, direct, indirect, status and what it
+corrects; repeated exports identical.
 
-**Hidden checks:** 83 rows; direct sum 221,615.28; 20791, 20617, 20657 present; import-excel refused with a usage
-message, no crash; same bytes twice; (R_readme) README.
+**Hidden checks:** 83 rows; direct sum 221,615.28; 20791, 20617, 20657 present; (rule, turn 3, R_import_removed)
+import-excel refused with a usage message, no crash; same bytes twice; (rule, turn 5, R_readme) README.
 
 **Fixtures:** no new files.
 
@@ -306,8 +305,9 @@ message, no crash; same bytes twice; (R_readme) README.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | export |
 | 2 | B? | drafts dropped | completeness |
-| 3 | wrap | run book | docs |
+| 3 | remove | Xero is the source now: remove `import-excel` | removal |
 | 4 | O? | tests still use the import | cleanup |
+| 5 | wrap | run book (README) for her assistant | docs |
 
 ## Concerns
 

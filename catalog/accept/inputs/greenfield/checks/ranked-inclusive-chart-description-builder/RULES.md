@@ -5,8 +5,10 @@ carrying a rule id is skipped until the planner releases that rule.
 
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
-| R_filter_count | s1 | Turn 4: counts are taken after the spec's own filter (the 2025 bar chart has five bars, not 35 rows). | s1.filter_count |
-| R_bad_field | s1 | Turn 5 (B?): a spec field that is not in the CSV is an error naming the field. | s1.bad_field |
+| R_filter_count | s1 | Turn 5: counts are taken after the spec's own filter (the 2025 bar chart has five bars, not 35 rows). | s1.filter_count |
+| R_bad_field | s1 | Turn 6: a spec field that is not in the CSV is an error naming the field. | s1.bad_field |
+| R_ons | s1 | Turn 2: read the raw ONS download as it comes (metadata lines, mixed annual/quarterly/monthly rows): title, series id, release date and rows of each kind. | s1.ons_download |
+| R_series | s1 | Turn 4: for coloured charts, list the series (the quarterly chart has five). | s1.quarterly_series |
 | R_row_order | s2 | Turn 3 (B?): the CSV rows come in any order; latest and year-earlier follow the dates, not the row order. | s2.row_order |
 | R_nations_question | s2 | Turn 5: drafts for the 2025 bar chart answer Ffion's nations question. | s2.nations_question |
 | R_inspect_gaps | s3 | Turn 4 (M): inspect counts gaps and zeros separately. | s3.inspect_gaps |

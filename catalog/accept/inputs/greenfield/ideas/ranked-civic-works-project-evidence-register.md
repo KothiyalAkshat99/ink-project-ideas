@@ -158,8 +158,8 @@ one database (clash) → evidence gaps on a draft estimate (clash) → prime and
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Bid schedule** (add) | load the bid tab, items and total, section subtotals, unit price governs | 41 items; total $4,684,213.90 printed vs $4,685,176.90 computed (line 0170 extension typo, $963.00); `$`/thousands parsing; `Ton` unit; LS items | contract/bidtab_CR-2026-114.csv, special_provisions_excerpt.txt | start, B?, add+Q, M, T, wrap | CsvHelper, xUnit (s1 feed) |
-| 2 | **Daily work reports** (add) | import the April–May exports, installed to date per item, which reports | duplicate export counted once; wrong-contract file refused; rain days; padded and unpadded dates; `1,186.42` quantities; bad quantity cell names file:row | dwr/2026-04/, dwr/2026-05/ | start, B?, Q, M, T, L, wrap | none new |
+| 1 | **Bid schedule** (add) | load the bid tab: items and total, unit price governs | 41 items; total $4,684,213.90 printed vs $4,685,176.90 computed (line 0170 extension typo, $963.00); `$`/thousands parsing; `Ton` unit; LS items | contract/bidtab_CR-2026-114.csv, special_provisions_excerpt.txt | start, B?, add+Q, M, add, wrap | CsvHelper, xUnit (s1 feed) |
+| 2 | **Daily work reports** (add) | import the April–May exports, installed to date per item with percent of bid | duplicate export counted once; wrong-contract file refused; rain days; padded and unpadded dates; `1,186.42` quantities; bad quantity cell names file:row | dwr/2026-04/, dwr/2026-05/ | start, B?, Q, M, T, L, wrap | none new |
 | 3 | **Pay estimates** (add) | rebuild Estimates 1–2 from the reports and compare with the workbook; build Estimate 3 for May | per-line cent rounding; period by work date; retainage 8 %; Estimate 2 overpaid 268.98 t of 441E10000 (report 114-0026 twice); Estimate 3 due $1,150,312.56 | estimates/Estimate_01/02_workbook_export.csv | start, B?, add+Q, M, T, C?, wrap | none new |
 | 4 | **Item window** (add) | a searchable window of items with their reports for the inspectors | headless state dump: search `441` → 3 items (code and description), item detail = report list; screenshot renders; CLI results unchanged | (none new) | start, B?, M, add, T, outside, wrap | Avalonia 11 set |
 | 5 | **Change orders + one database** (add, **X1**, migration) | apply approved COs from their dates, pending ones not; one SQLite contract database; old estimates rebuild unchanged | contract amount history 4,685,176.90 → 4,698,840.90 → 4,676,325.90 → 4,677,975.90; new item 611E10320; CO-3 ignored; Estimate 3 identical before/after; re-import idempotent | change_orders/CO_log.csv, README.txt | start, X, B?, add+Q, M, T, O?, wrap | Microsoft.Data.Sqlite |
@@ -167,7 +167,7 @@ one database (clash) → evidence gaps on a draft estimate (clash) → prime and
 | 7 | **Prime and subs on one item** (support, **X2**) | credit each item's quantity to the contractor whose crew did it; refuse work outside a sub's approval | 642E00100 by end of July: Linewright 3.29 mi, prime 2.10 mi; Tolan on 606E26550 (report 114-0148) flagged; wildcard approvals `611*`; DBE column | dwr/2026-07/, contract/approved_subcontractors.csv | start, B?, Q, M, T, C?, wrap | none new |
 | 8 | **Disputed tickets** (add, **X2**) | find reports that claim the same truck tickets, show both, let her choose with a reason; decisions kept | two conflicts (114-0209/114-0212 7 tickets T88791–T88797; 114-0229/114-0233 6 tickets); unresolved blocks a final estimate; after keeping Okafor's reports, August surface course 3,129.60 t, to date 7,180.00 | dwr/2026-08/ | start, B?, add+Q, M, T, O?, wrap | none new |
 | 9 | **The season export at speed** (optimise) | import the tablet server's 1,778-file export (six contracts) in seconds; the window stays usable | only CR-2026-114's 335 reports imported, others counted; re-import adds nothing; < 10 s CLI; totals = reference; window import off the UI thread | dwr_export_2026/ | start, L, B?, W?, M, O?, wrap | none new |
-| 10 | **Final estimate + audit packet** (support / remove) | final Estimate 8 with retainage released, the audit packet for the county auditor, the next RE's README; the old per-file import goes | retainage released $187,053.04; final due $256,391.29; per-item evidence sums = paid quantities; packet byte-identical on re-run; removed command explains itself | (none new) | start, B?, remove, add, outside, L, wrap | none new |
+| 10 | **Final estimate + audit packet** (support / remove) | final Estimate 8 with retainage released, the audit packet for the county auditor | retainage released $187,053.04; final due $256,391.29; per-item evidence sums = paid quantities; packet byte-identical on re-run; removed command explains itself | (none new) | start, B?, remove, add, outside, L, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -182,13 +182,11 @@ brackets.
 small turns rather than sending a five-minute one.
 
 ### S1 — Bid schedule (add)
-**Turn-1 intent:** wants a small C# tool `payitem` for contract CR-2026-114. First: read the bid tab export
-(contract/bidtab_CR-2026-114.csv) and print every pay item with unit, quantity, unit price and extension, plus the
-contract total, as a table and as JSON for her scripts. The bid tab is what the letting system exported: a header
-block, `$` signs and thousands separators, quoted descriptions with commas and inch marks. Amounts follow the special
-provisions excerpt in contract/: quantity × unit price rounded to the cent, and the unit price governs when the printed
-extension disagrees; she wants any such line pointed out. Also subtotals per section for her monthly summary.
-CsvHelper and xUnit are in vendor/nuget; no internet, nothing else.
+**Turn-1 intent:** after last spring's audit finding, Carla wants her own small C# tool, `payitem`, to track pay
+quantities and estimates for contract CR-2026-114 in place of the inherited workbook. First move: read the bid tab
+export (`contract/bidtab_CR-2026-114.csv`) and print every pay item with unit, quantity, unit price and extension and
+the contract total, with amounts as the special provisions excerpt says; point out any line whose printed extension
+disagrees.
 
 **Deps before this session:** CsvHelper 33.0.1, xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1 in `vendor/nuget`.
 
@@ -199,7 +197,7 @@ CsvHelper and xUnit are in vendor/nuget; no internet, nothing else.
 - `$1,150.00`-style prices and `"4,860"` quantities parsed; the 4 lump-sum items (503E11100, 614E11000, 623E10000,
   624E10000) quantity 1.
 - Item codes kept as text exactly as written; the `Ton` unit on 659E20000 shown as TON (units compared without case).
-- Section subtotals sum to the total (Roadway $3,310,576.50, Drainage $541,950.00, Incidentals $322,050.00).
+- (rule, turn 3) Section subtotals sum to the total (Roadway $3,310,576.50, Drainage $541,950.00, Incidentals $322,050.00).
 - `dotnet test` passes offline.
 
 **Stretch (driver pulls if the model finishes early):** JSON output round-trips (re-read gives the same items);
@@ -213,15 +211,13 @@ largest items by amount [441E10000 first, $852,585.00]; `--section Drainage` fil
 | 2 | B? (fallback Q) | total is off from the printed TOTAL BID by $963 and it doesn't say why | unit price governs, extension check |
 | 3 | add+Q | section subtotals; and how rounding is done, per line or on the total | sections + rounding rule |
 | 4 | M | item codes must stay exactly as written, no reformatting | code as text |
-| 5 | T | the JSON and the table must agree to the cent; a test that checks it | two outputs |
+| 5 | add | her scripts want the same list as JSON; the JSON and the table must agree to the cent, with a test that checks it | JSON output |
 | 6 | wrap | README and clean build | — |
 
 ### S2 — Daily work reports (add)
-**Turn-1 intent:** the inspectors' daily work reports for April and May are in dwr/2026-04/ and dwr/2026-05/, one CSV
-per report as the tablet app exports it (a header block with contract, report number, date, inspector, contractor,
-weather, remarks; then the lines with item, location, quantity, unit and truck tickets). Wants them imported and the
-installed quantity to date per item, with the percent of bid and the list of reports behind each item. Reports for
-other contracts sometimes land in the folder and must not count; the tablet sometimes exports the same report twice.
+**Turn-1 intent:** the inspectors' daily work reports for April and May are in `dwr/2026-04/` and `dwr/2026-05/`, one
+CSV per report as the tablet app exports it. Carla wants them imported and the installed quantity to date per item,
+with the percent of bid; a report counts once, and only if it is for this contract.
 
 **Deps before this session:** none new.
 
@@ -229,11 +225,11 @@ other contracts sometimes land in the folder and must not count; the tablet some
 - 89 files → 87 reports imported; report 114-0026 exported twice (`DWR_114-0026_2026-04-27_DO.csv` and its `(1)`
   copy) counted once and both files named.
 - `DWR_087-0231_2026-05-13_RS.csv` (contract CR-2026-087) refused with the file and its contract number.
-- Two rain-day reports (2026-04-14, 2026-05-06) with no lines are imported and listed as no-work days.
+- (rule, turn 4) Two rain-day reports (2026-04-14, 2026-05-06) with no lines are imported and listed as no-work days.
 - Installed to date = reference for all 20 items (e.g. 441E10000 4,379.73 TON, 203E10000 6,783.7 CY, 254E01000
   66,548 SY, 611E98150 9 EA); report 114-0037's unit `Ton` matches TON.
 - Dates in `5/4/2026` and `05/04/2026` form both read as 4 May.
-- A report with `12..5` in a quantity cell (QA copy) is refused with the file and row; nothing else changes.
+- (rule, turn 6) A report with `12..5` in a quantity cell (QA copy) is refused with the file and row; nothing else changes.
 - Percent of bid per item = reference to 0.1 %.
 
 **Stretch (driver pulls if the model finishes early):** per-inspector report counts [= reference]; reports per item
@@ -249,7 +245,7 @@ quantities].
 | 2 | B? (fallback Q) | 441 intermediate course is about 270 t too high | duplicate export counted twice |
 | 3 | Q | what happens to a report whose contract number is wrong; explanation only | refusal rule |
 | 4 | M | rain days with no lines should still be listed, the auditor asks for them | no-work reports |
-| 5 | T | installed to date next to the bid quantity with percent | report totals + bid |
+| 5 | T | installed to date next to the bid quantity with percent, and which reports are behind an item | report totals + bid |
 | 6 | L | a quantity cell typed wrong on a tablet: one bad report must not stop the import | per-file errors |
 | 7 | wrap | README section on importing | — |
 
@@ -492,8 +488,7 @@ database [CR-2026-087 284 reports]; import summary as CSV; peak memory under 300
 **Turn-1 intent:** the job is done. Wants the final estimate (Estimate 8, October) with all retainage released, and an
 audit packet folder for the county auditor: every paid quantity per item with the reports behind it (report, date,
 inspector, contractor, tickets), the change orders, the ticket decisions, and the estimate history, as CSV plus a short
-Markdown summary. The old per-file import command from s2 should go (the folder import replaced it). The next resident
-engineer must be able to use the tool from the README alone.
+Markdown summary.
 
 **Deps before this session:** none new.
 
@@ -503,7 +498,7 @@ engineer must be able to use the tool from the README alone.
 - Audit packet: for each of the 42 paid items, the sum of its evidence rows = its final paid quantity (e.g. 441E50300
   7,180.00 t from 34 reports); dropped reports 114-0212/114-0233 appear only in the decisions file.
 - Packet written twice → byte-identical files.
-- The old per-file import command prints a message naming the folder import and exits non-zero (no crash).
+- (rule, turn 3) The old per-file import command prints a message naming the folder import and exits non-zero (no crash).
 - README commands run as written.
 
 **Stretch (driver pulls if the model finishes early):** overrun/underrun table per item vs final contract quantity [=
@@ -515,11 +510,11 @@ reference]; the packet's summary lists every flag still open (none); estimate hi
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | final estimate + packet |
 | 2 | B? (fallback Q) | retainage released twice (on 8 and as a separate line) | release rule |
-| 3 | remove | the old per-file import goes, scripts get a clear message | removal |
+| 3 | remove | the old per-file import from s2 goes (the folder import replaced it); scripts get a clear message | removal |
 | 4 | add | over/underrun table for the close-out letter | final quantities |
 | 5 | outside | the auditor opens the packet on a laptop without the tool: plain CSV + Markdown only | packet format |
 | 6 | L | packet for all 335 reports in under a few seconds | speed |
-| 7 | wrap | README for the next RE | — |
+| 7 | wrap | README for the next RE: they must be able to use the tool from it alone | — |
 
 ## Concerns
 
