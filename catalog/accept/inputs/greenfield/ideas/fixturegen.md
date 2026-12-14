@@ -156,10 +156,10 @@ moved= postponed=`), `fg edit ... --script F --out N` (one line per command), `f
 
 | # | Session theme (kind) | Hard | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|---|
-| 1 | **The draw and the checker** (add) | — | season folder, circle-method draw, check of a given schedule | pilot and 5-team draws; too many rounds; bad schedule rows; Graham's draft | docs/SEASON.md, docs/DRAW.md, docs/SCHEDULE.md, docs/CHECK.md, season/, schedules/draft-pilot.csv, notes/zone-brief.txt | xunit, test SDK, FSharp.Core |
+| 1 | **The draw and the checker** (add) | — | season folder, circle-method draw; later turn: check of a given schedule | pilot and 5-team draws; too many rounds; bad schedule rows; Graham's draft | docs/SEASON.md, docs/DRAW.md, docs/SCHEDULE.md, docs/CHECK.md, season/, schedules/draft-pilot.csv, notes/zone-brief.txt | xunit, test SDK, FSharp.Core |
 | 2 | **Travel and a first schedule** (add) | — | TRAVEL/EARLY/LINK and cost; seeded search with --stats | travel rows and cost; own schedule hard 0, complete, repeatable | docs/TRAVEL.md, docs/SEARCH.md, exports/travel-2026.csv, exports/linked-2026.csv, notes/bridge-and-north.txt | — |
 | 3 | **A language for the clubs' requests** (add) | H8 | .fgc files: show, check, error line and column; --constraints | 5 show truths; 32 malformed files; macron column; C/W rows | docs/CONSTRAINTS.md, constraints/pilot-2026.fgc, notes/constraints-wishlist.txt | — |
-| 4 | **What the zone meeting asked for** (support (Northland centre delegates)) | — | travel sheet, club printout, automatic washouts, status column, pins | sheets; washouts moved/postponed; statuses; pins | docs/REPORTS.md, docs/WASHOUT.md, notes/zone-meeting-april.txt, washouts/2026-05-16.csv | — |
+| 4 | **What the zone meeting asked for** (support (Northland centre delegates)) | — | automatic washouts, status column; later turns: travel sheet, club printout, pins | sheets; washouts moved/postponed; statuses; pins | docs/REPORTS.md, docs/WASHOUT.md, notes/zone-meeting-april.txt, washouts/2026-05-16.csv | — |
 | 5 | **The whole zone** (optimise) | H18 | 801 games under 400,000 nodes, hard 0, cost < 75,000, --budget, same seed | own check hard 0; ids; nodes ≤ bound for 2 seeds; cost; budget; hand draft judged exactly | season-2026/, constraints/zone-2026.fgc, schedules/hand-draft-2026.csv, notes/full-season.txt | — |
 | 6 | **The registration export** (reliability (field report of 11 May)) | — | read the export: BOM, CRLF, quotes, column order, trailing spaces, NFC everywhere | draw/check/travel/club equal the clean season; NFD constraint file; columns in code points | exports/teams-2026-05.csv, exports/zone-2026-mac.fgc, notes/field-report-may.txt | — |
 | 7 | **Saturday requests in an editor** (add) | H1 | `fg edit` with script mode; move/swap/postpone; refusals with code; undo/redo | lines; files after undo 3, undo all (bytes), undo/redo, swap undo, refused-then-undo | docs/EDITOR.md, notes/editing.txt | — |
@@ -180,22 +180,23 @@ assumptions out (s10, refactor). Non-add beats: s4, s5, s6, s8, s9, s10.
 > prompt writer, never wording.
 
 ### S1 — The draw and the checker (add)
-**Turn-1 intent:** wants the zone's fixture tool written in F# on .NET 8 as a command-line program `fg`: read a season folder as docs/SEASON.md says (CSV by header name, the calendar rules for Matariki weekend and school holidays), `fg draw --season DIR --out FILE` with the circle method, ids and byes of docs/DRAW.md (printing `draw grades=G fixtures=F byes=B`, refusing a grade that does not fit with `error: grade G needs R rounds, has D dates` and exit 2), and `fg check --season DIR --schedule FILE --report OUT` that checks a given schedule (docs/SCHEDULE.md) and writes every problem as docs/CHECK.md says, printing `check hard=H soft=S cost=C`. season/ is the pilot and schedules/draft-pilot.csv his hand draft. Packages only from the local feed in packages/ (xunit, the test SDK, FSharp.Core); no parser or CSV libraries; no internet.
+**Turn-1 intent:** Graham is writing `fg`, the zone's fixture tool, because the committee wants the pilot grades drawn and placed by March, with problems caught before the clubs see them (notes/zone-brief.txt); F# on .NET 8, offline, packages from packages/, no CSV libraries. First slice: read a season folder as docs/SEASON.md says and `fg draw --season DIR --out FILE` as docs/DRAW.md says, with its summary line and the refusal of a grade that does not fit. season/ is the pilot.
 **Deps:** xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1, FSharp.Core 8.0.400.
 **Fixtures:** docs/SEASON.md, docs/DRAW.md, docs/SCHEDULE.md, docs/CHECK.md, season/, schedules/draft-pilot.csv, notes/zone-brief.txt.
-**Hidden checks:** the pilot draw (pairings, home teams, Matariki Saturday skipped, Year 10 off in the school holidays, ids, byes) and a five-team two-leg draw equal truth; a grade needing 18 rounds on 17 Saturdays is refused with exit 2; a clean schedule gives `check hard=0`; a bad schedule (2 missing, an unknown id, a bye id, home/away swapped, a duplicate, a Matariki date, a moved date making a team play twice, court 9, an 08:00 start, `9am`, a venue that does not exist, Senior A Central at the arena, a double-booked court) gives exactly the truth's rows and count; Graham's draft gives its two rows.
+**Hidden checks:** the pilot draw (pairings, home teams, Matariki Saturday skipped, Year 10 off in the school holidays, ids, byes) and a five-team two-leg draw equal truth; a grade needing 18 rounds on 17 Saturdays is refused with exit 2; (R_check; rule, turn 3) a clean schedule gives `check hard=0`; a bad schedule (2 missing, an unknown id, a bye id, home/away swapped, a duplicate, a Matariki date, a moved date making a team play twice, court 9, an 08:00 start, `9am`, a venue that does not exist, Senior A Central at the arena, a double-booked court) gives exactly the truth's rows and count; Graham's draft gives its two rows.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | season, draw, check |
+| 1 | start (add) | turn-1 ask | season, draw |
 | 2 | B? | Year 10 has a round on 4 July, the first Saturday of the holidays | school terms |
-| 3 | B? | a game moved onto another team's court at the same hour is not reported | COURT |
-| 4 | Q | why the 9-team grade has a bye row every round (explain only) | byes |
-| 5 | T | xUnit tests for the circle method and every check code | tests |
-| 6 | wrap | README: the folder, the commands, the codes | — |
+| 3 | add | his own hand draft (schedules/draft-pilot.csv) needs checking: `fg check --season DIR --schedule FILE --report OUT` as docs/SCHEDULE.md and docs/CHECK.md say, every problem as a row and the `check hard=H soft=S cost=C` line (R_check) | checker |
+| 4 | B? | a game moved onto another team's court at the same hour is not reported | COURT |
+| 5 | Q | why the 9-team grade has a bye row every round (explain only) | byes |
+| 6 | T | xUnit tests for the circle method and every check code | tests |
+| 7 | wrap | README: the folder, the commands, the codes | — |
 
 ### S2 — Travel and a first schedule (add)
-**Turn-1 intent:** exports/travel-2026.csv and linked-2026.csv go into season/ as travel.csv and linked.csv; he wants the travel rules of docs/TRAVEL.md in `fg check` (TRAVEL, EARLY with the 30-minute warm-up and 07:00, LINK within the hour, and the cost: minutes plus 20 for the harbour bridge before 11) and `fg schedule --season DIR --seed N --out FILE` as docs/SEARCH.md says: every game placed with no hard rows and as little cost as it can, printing `scheduled fixtures=F hard=H cost=C` (exit 3 if hard rows remain), the same bytes for the same seed, and `--stats` printing `stats nodes=N` where a node is one attempt to put a game in a slot, because he wants to watch the effort.
+**Turn-1 intent:** exports/travel-2026.csv and linked-2026.csv go into season/ as travel.csv and linked.csv, and `fg check` learns the travel rules and cost of docs/TRAVEL.md. Then the real move: `fg schedule --season DIR --seed N --out FILE` as docs/SEARCH.md says, every game placed with no hard rows and as little cost as it can, the same bytes for the same seed, and `--stats` printing `stats nodes=N` (a node is one attempt to put a game in a slot), because he wants to watch the effort.
 **Fixtures:** docs/TRAVEL.md, docs/SEARCH.md, exports/travel-2026.csv, exports/linked-2026.csv, notes/bridge-and-north.txt.
 **Hidden checks:** the clean schedule's cost line; a rough schedule's TRAVEL (a Kaitāia club game in Albany), EARLY (a 09:00 premier start for Kaitāia) and LINK rows and line equal truth; the product's own pilot schedule has `check hard=0` by its own check, contains exactly the 190 draw games, is byte-identical for the same seed, and prints `scheduled fixtures=190 hard=0`.
 
@@ -219,7 +220,7 @@ nothing instead of E_UNKNOWN; a stray `;` at the end of a line reported as an un
 before tokenising finished. The check reads `show` for five valid files (sets, dates, layout with BOM/CRLF/tabs,
 apart rules, the pilot file) against truth, runs 32 malformed files for the exact `line`, `col` and `code`, and
 checks the C and W rows and cost on given schedules.
-**Turn-1 intent:** the clubs' requests (notes/constraints-wishlist.txt) as a constraint language exactly as docs/CONSTRAINTS.md says, with a hand-written tokenizer and parser (no parser libraries): `fg constraints check --season DIR FILE` printing `constraints ok rules=R sets=S` or the first error as `error line=L col=C code=CODE: message` with exit 2 (columns in characters as written), `fg constraints show --season DIR FILE` printing one canonical line per rule with teams, venues and season dates expanded, and `--constraints FILE` on check (C and W rows, soft weights in the cost) and schedule. He tests it with a folder of good files and a folder of broken ones; constraints/pilot-2026.fgc is his first file.
+**Turn-1 intent:** the clubs' requests (notes/constraints-wishlist.txt) become a constraint language exactly as docs/CONSTRAINTS.md says, with a hand-written tokenizer and parser (no parser libraries): `fg constraints check --season DIR FILE` with its ok line or the first error at line and column (in characters as written), `fg constraints show --season DIR FILE` with one canonical line per rule, and `--constraints FILE` on check and schedule. He tests it with a folder of good files and a folder of broken ones; constraints/pilot-2026.fgc is his first file.
 **Fixtures:** docs/CONSTRAINTS.md, constraints/pilot-2026.fgc, notes/constraints-wishlist.txt.
 **Hidden checks:** show of five valid files equals truth; the valid folder's `constraints ok` lines; 32 malformed files give the truth's line, column and code (E_CHAR, E_STRING, E_TIME, E_DATE, E_RANGE, E_UNKNOWN for a club without its macron, a misspelt venue, holiday, region and team, E_DUPLICATE, E_SYNTAX at end of line and at extra tokens, E_EMPTY, tokens before grammar); the macron, BOM/CRLF and token-first files on their own; the rough and clean pilot schedules with the pilot rules give the truth's rows and line; a schedule made with the rules has no hard rows by the product's own check.
 
@@ -233,18 +234,20 @@ checks the C and W rows and cost on given schedules.
 | 6 | wrap | README: the language with examples | — |
 
 ### S4 — What the zone meeting asked for (support (Northland centre delegates))
-**Turn-1 intent:** the April zone meeting's actions (notes/zone-meeting-april.txt): `fg travel` (a sheet per team) and `fg club` (every game and bye of a club's teams, `error: no club NAME` exit 2) as docs/REPORTS.md says; schedule files get a status column (MOVED, POSTPONED) and `fg washout --season DIR --schedule FILE --washed WASHED --out NEW [--constraints FILE]` reschedules rained-off games automatically into the catch-up Saturdays, first slot that breaks no hard rule, else POSTPONED, printing `washout washed=W moved=M postponed=P`, as the delegates voted and docs/WASHOUT.md says; and `pin` rules for the two streamed premier games.
+**Turn-1 intent:** the April zone meeting's actions (notes/zone-meeting-april.txt), starting with the one the delegates voted on: rained-off games rescheduled automatically. Schedule files get a status column (MOVED, POSTPONED), and `fg washout --season DIR --schedule FILE --washed WASHED --out NEW [--constraints FILE]` puts washed games into the catch-up Saturdays as docs/WASHOUT.md says, printing its summary line.
 **Fixtures:** docs/REPORTS.md, docs/WASHOUT.md, notes/zone-meeting-april.txt, washouts/2026-05-16.csv.
-**Hidden checks:** the pilot travel sheet and two club printouts (with byes) equal truth; an unknown club is refused; two washout files (13 June at Pōhutukawa and the Mānuka afternoon; a May washout plus late-season closures where one game cannot be placed) give the truth's schedule and line (after s8: all postponed); statuses (a POSTPONED game skipped, MOVED to a spare Saturday fine, MOVED to Matariki Saturday a DATE problem); pins shown and checked; a pin of a game not in the draw refused.
+**Hidden checks:** (R_reports; rule, turn 3) the pilot travel sheet and two club printouts (with byes) equal truth; an unknown club is refused; two washout files (13 June at Pōhutukawa and the Mānuka afternoon; a May washout plus late-season closures where one game cannot be placed) give the truth's schedule and line (after s8: all postponed); statuses (a POSTPONED game skipped, MOVED to a spare Saturday fine, MOVED to Matariki Saturday a DATE problem); (R_pins; rule, turn 5) pins shown and checked; a pin of a game not in the draw refused.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (support) | turn-1 ask | sheets, printouts, washouts, pins |
+| 1 | start (support) | turn-1 ask | washouts, status column |
 | 2 | B? | a washed game went to a court that was itself washed out | washed slots |
-| 3 | B? | the club printout leaves out byes | byes |
-| 4 | Q | how many catch-up Saturdays each grade has left (read, explain) | use |
-| 5 | T | tests for the washout order and the status rules | tests |
-| 6 | wrap | README: reports and washouts | — |
+| 3 | add | the Northland delegates' asks: `fg travel` (a sheet per team) and `fg club` (every game and bye of a club's teams, an unknown club refused) as docs/REPORTS.md says (R_reports) | reports |
+| 4 | B? | the club printout leaves out byes | byes |
+| 5 | add | the regional channel streams two premier games a month: `pin` rules as docs/WASHOUT.md says (R_pins) | pins |
+| 6 | Q | how many catch-up Saturdays each grade has left (read, explain) | use |
+| 7 | T | tests for the washout order and the status rules | tests |
+| 8 | wrap | README: reports and washouts | — |
 
 ### S5 — The whole zone (optimise)
 **Hard part:** the zone season is 801 games of 120 teams in ten grades on five venues with the zone's rules
@@ -257,7 +260,7 @@ every run with the same seed. The check runs the product's search on the zone wi
 judges it by the product's own check (validated in s1–s4 and here on his hand draft and a slipped copy, exactly),
 completeness, `stats nodes` ≤ 400,000, cost < 75,000, same bytes for the same seed, and a budget of 20,000 nodes
 being respected.
-**Turn-1 intent:** the whole zone (season-2026/, constraints/zone-2026.fgc, notes/full-season.txt): `fg schedule` must place all 801 games with no hard rows, cost under 75,000 (his legal hand draft schedules/hand-draft-2026.csv costs 78,817), at most 400,000 nodes as `--stats` prints them (`stats nodes=N`, a node is one attempt to put a game in a slot) for any seed, the same bytes for the same seed, and a new `--budget N` that stops at N nodes and writes the best it has (exit 3 if hard rows remain).
+**Turn-1 intent:** the whole zone (season-2026/, constraints/zone-2026.fgc, notes/full-season.txt): `fg schedule` must place all 801 games with no hard rows, cost under 75,000 (his legal hand draft schedules/hand-draft-2026.csv costs 78,817), at most 400,000 nodes as `--stats` prints them for any seed, the same bytes for the same seed, and a new `--budget N` that stops at N nodes and writes the best it has.
 **Fixtures:** season-2026/, constraints/zone-2026.fgc, schedules/hand-draft-2026.csv, notes/full-season.txt.
 **Hidden checks:** product schedule (seed 1) with zone-2026.fgc: `check hard=0` by its own check, the 801 ids, nodes ≤ 400,000 (seed 1 and 2), cost < 75,000, byte-identical twice; `--budget 20000` reports ≤ 20,000 nodes; the hand draft's line is exactly `check hard=0 soft=173 cost=78817`; a slipped copy's report equals truth.
 
@@ -292,7 +295,7 @@ rows in another order or the status column dropped. The check runs scripts of a 
 schedule with zone-2026.fgc: the printed lines, the file after the edits, after undo 3, after undo 99 (equal to the
 starting file byte for byte), after undo 5 and redo 2, after a swap and its undo, and after a refused edit and an
 undo.
-**Turn-1 intent:** Saturday morning requests (notes/editing.txt): `fg edit --season DIR --schedule FILE [--constraints FILE]` as docs/EDITOR.md says: interactive with a `fg> ` prompt, and a script mode `--script FILE --out FILE` (he tests with scripts) that prints exactly one line per command (`ok move ID`, `ok swap A B`, `ok postpone ID`, `refused move ID code=CODE`, `error unknown fixture ID`, `undone K`, `redone K`); moves, swaps and postpones refused when they add a hard row (code of the first new row), undo/redo of whole edits restoring status too, and undoing everything giving back the starting file byte for byte.
+**Turn-1 intent:** Saturday morning requests (notes/editing.txt): `fg edit --season DIR --schedule FILE [--constraints FILE]` as docs/EDITOR.md says, interactive with a `fg> ` prompt and a script mode `--script FILE --out FILE` (he tests with scripts) printing one line per command; moves, swaps and postpones refused when they add a hard row, undo/redo of whole edits, and undoing everything giving back the starting file byte for byte.
 **Fixtures:** docs/EDITOR.md, notes/editing.txt.
 **Hidden checks:** the Saturday script's 14 lines (a court clash refused, the far-north `not after 13:00` rule C19, court 7 of a six-court venue, an unknown game, undo 2 over a postpone-and-move, redo 0 after a new edit, a travel rule C20 on a swap, a swap with a postponed game) and its file; undo 3; undo 99 equals the starting file exactly; undo 5 + redo 2; swap + undo; refused + undo.
 
