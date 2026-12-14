@@ -193,7 +193,7 @@ Kinds in this file: add, reliability (the s4 fix beat), remove, optimise, suppor
 | 6 | wrap | README: site files | — |
 
 ### S3 — The link budget (add)
-**Turn-1 intent:** now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not push alarms back. Mateus wants the forwarding to live within the UTC day's budget, alarms first, and to see what each day used. Test it on four days of Tamarack Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/).
+**Turn-1 intent:** now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not push alarms back. Mateus wants the forwarding to live within the UTC day's budget, alarms first, and to see what each day used. Test it in the simulator of `notes/link_model.txt` on four days of Tamarack Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/).
 **Fixtures:** gateway/site-17_2027-03-01_to_04.cap, links/site-17_link_2027-03-01_to_04.csv.
 **Hidden checks:** without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes) (rule, turn 5); nothing is booked against 2 March, when the link was down all day.
 
