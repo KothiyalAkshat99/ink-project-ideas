@@ -1,0 +1,47 @@
+# fixturegen s2 -- Venues, travel and a first schedule (add). Truth: docs/TRAVEL.md and docs/SEARCH.md via gen/fgmodel.py.
+session: 2
+rules: {}
+specs:
+- id: s2.travel_clean_line
+  severity: unmissable
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot-t', schedule: '{in:ci}/schedules/pilot-clean.csv', constraints: '-', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s2_clean_travel_line.txt}
+  how_they_know: "the cost of a good schedule (minutes plus the morning bridge) differs"
+- id: s2.travel_rough_report
+  severity: unmissable
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot-t', schedule: '{in:ci}/schedules/pilot-rough.csv', constraints: '-', show: "report"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s2_rough_report.csv, ordered: false, header: compare}
+  how_they_know: "a rough schedule's TRAVEL, EARLY and LINK rows differ (a Kaitāia club game in Albany, a 09:00 premier start for Kaitāia, linked teams within the hour)"
+- id: s2.travel_rough_line
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot-t', schedule: '{in:ci}/schedules/pilot-rough.csv', constraints: '-', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s2_rough_line.txt}
+  how_they_know: "the rough schedule's counts or cost differ"
+- id: s2.schedule_valid
+  severity: unmissable
+  timeout: 600
+  action: {name: schedule, args: {season: '{in:ci}/seasons/pilot-t', constraints: '-', seed: "7", budget: "-", show: "check_line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\Acheck hard=0 soft=0 cost=\\d+\\s*\\Z"}
+  how_they_know: "the product's own pilot schedule still has hard problems by its own check"
+- id: s2.schedule_complete
+  severity: unmissable
+  timeout: 600
+  action: {name: schedule, args: {season: '{in:ci}/seasons/pilot-t', constraints: '-', seed: "7", budget: "-", show: "ids"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s2_pilot_ids.txt}
+  how_they_know: "the schedule leaves out games of the draw or invents some"
+- id: s2.schedule_repeatable
+  timeout: 600
+  action: {name: schedule, args: {season: '{in:ci}/seasons/pilot-t', constraints: '-', seed: "7", budget: "-", show: "file"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: same-bytes-twice}
+  how_they_know: "the same seed gives a different file the second time"
+- id: s2.stats_line
+  timeout: 600
+  action: {name: schedule, args: {season: '{in:ci}/seasons/pilot-t', constraints: '-', seed: "3", budget: "-", show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\Ascheduled fixtures=190 hard=0 cost=\\d+\\s*\\Z"}
+  how_they_know: "the scheduled line is missing or does not say 190 games and no hard rows"

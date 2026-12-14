@@ -1,0 +1,44 @@
+# fixturegen s1 -- The draw and the checker (add). Truth: gen/fgmodel.py over docs/SEASON, DRAW, SCHEDULE, CHECK.
+session: 1
+rules: {}
+specs:
+- id: s1.draw_pilot
+  severity: unmissable
+  action: {name: draw, args: {season: '{in:ci}/seasons/pilot', show: "csv"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_draw_pilot.csv, ordered: true, header: compare}
+  how_they_know: "the pilot draw differs: wrong pairings or home teams (circle method), a round on Matariki Saturday, a Year 10 round in the school holidays, wrong ids or byes"
+- id: s1.draw_tiny
+  action: {name: draw, args: {season: '{in:ci}/seasons/tiny', show: "csv"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_draw_tiny.csv, ordered: true, header: compare}
+  how_they_know: "a five-team grade over two legs gets the wrong byes, second-leg home teams or dates"
+- id: s1.draw_too_many_rounds
+  action: {name: draw, args: {season: '{in:ci}/seasons/toolong', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected:
+  - {compare: exit-code, value: 2}
+  - {compare: regex, value: "grade C2 needs 18 rounds, has 17 dates", of: all}
+  how_they_know: "a grade with more rounds than Saturdays is drawn anyway (or crashes) instead of refused with the grade and counts"
+- id: s1.check_clean
+  severity: unmissable
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot', schedule: '{in:ci}/schedules/pilot-clean.csv', constraints: '-', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s1_clean_line.txt}
+  how_they_know: "a correct pilot schedule is reported with problems"
+- id: s1.check_bad_report
+  severity: unmissable
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot', schedule: '{in:ci}/schedules/pilot-bad.csv', constraints: '-', show: "report"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_bad_report.csv, ordered: false, header: compare}
+  how_they_know: "a schedule with missing games, an unknown id, a bye id, a duplicate, wrong dates, impossible slots, a grade at the wrong venue, a double-booked court and a team playing twice in a day is reported with missing, extra or wrong rows"
+- id: s1.check_bad_line
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot', schedule: '{in:ci}/schedules/pilot-bad.csv', constraints: '-', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s1_bad_line.txt}
+  how_they_know: "the check line miscounts the hard rows of the bad schedule"
+- id: s1.check_draft
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot', schedule: '{in:ci}/schedules/draft-pilot.csv', constraints: '-', show: "report"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_draft_report.csv, ordered: false, header: compare}
+  how_they_know: "Graham's own draft: the court 4 at Kōwhai Arena or the Year 10 game in the holidays is missed"

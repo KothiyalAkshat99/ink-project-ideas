@@ -1,0 +1,99 @@
+# Abstract user actions for fixturegen. Hand-written 2026-12-14 (next50 card #39).
+# Graham's project folder holds docs/ (SEASON, DRAW, SCHEDULE, CHECK; later TRAVEL, SEARCH, CONSTRAINTS, REPORTS,
+# WASHOUT, EDITOR, CANDIDATES, MERGE, MIDWEEK), notes/, season/ (the pilot), exports/, schedules/, constraints/,
+# washouts/ and from s5 season-2026/ (the whole zone). Every action reads committed folders and files directly
+# (the product never writes into a season folder) and writes its outputs under the check's own output folder.
+# "Reshaped by id" = the product's schedule CSV cut to the columns id,date,start,venue,court,status (found by
+# header name; a missing column reads as empty) and sorted by id.
+actions:
+  draw:
+    does: runs `fg draw --season SEASON --out FILE`
+    args:
+      season: absolute path of a season folder
+      show: csv (the draw file) | line (everything the command printed, for refusals)
+    result: the draw CSV, or the printed output (with the exit code)
+  check:
+    does: runs `fg check --season SEASON --schedule FILE --report OUT [--constraints FILE]` on a given schedule
+    args:
+      season: absolute path of a season folder
+      schedule: absolute path of a schedule CSV
+      constraints: absolute path of a .fgc file, or '-'
+      show: report (the report cut to the columns code,fixture,team) | line (the `check hard=.. soft=.. cost=..` line)
+    result: as described under `show`
+  schedule:
+    does: >-
+      runs `fg schedule --season SEASON --seed N --out FILE --stats [--constraints FILE] [--budget N]`; for
+      check_line and cost it then runs the product's own `fg check` (same season and constraints) on the file it
+      wrote. Under a budget, exit 3 (best schedule still has hard rows) counts as an answer.
+    args:
+      season: absolute path of a season folder
+      constraints: absolute path of a .fgc file, or '-'
+      seed: the seed (integer)
+      budget: node budget, or '-'
+      show: >-
+        line (the `scheduled ...` line) | nodes (N of `stats nodes=N`) | file (the schedule file as written) |
+        ids (the fixture ids in the file, sorted, one per line) | check_line (the product's check line on it) |
+        cost (the cost number of that check line)
+    result: as described under `show`
+  cons_one:
+    does: runs `fg constraints show|check --season SEASON FILE`
+    args:
+      season: absolute path of a season folder
+      file: absolute path of a .fgc file
+      cmd: show | check
+    result: >-
+      show on success: the printed rule lines; otherwise the `error line=L col=C code=CODE` or
+      `constraints ok rules=R sets=S` part of the output (message after the code dropped)
+  cons_dir:
+    does: for every *.fgc file of a folder (sorted) runs `fg constraints check --season SEASON FILE`
+    args:
+      season: absolute path of a season folder
+      folder: absolute path of a folder of .fgc files
+    result: >-
+      one line per file, `NAME: error line=L col=C code=CODE` or `NAME: constraints ok rules=R sets=S`
+  travel:
+    does: runs `fg travel --season SEASON --schedule FILE --csv OUT`
+    args:
+      season: absolute path of a season folder
+      schedule: absolute path of a schedule CSV
+    result: the travel CSV
+  club:
+    does: runs `fg club --season SEASON --schedule FILE --club NAME --csv OUT`
+    args:
+      season: absolute path of a season folder
+      schedule: absolute path of a schedule CSV
+      club: the club name as typed
+    result: the club CSV, or the printed output when it exits non-zero
+  washout:
+    does: >-
+      runs `fg washout --season SEASON --schedule FILE --washed WASHED --out NEW [--constraints FILE]`, with
+      `--candidates OUT` when show is candidates
+    args:
+      season: absolute path of a season folder
+      schedule: absolute path of a schedule CSV
+      washed: absolute path of a washed-out CSV
+      constraints: absolute path of a .fgc file, or '-'
+      show: schedule (NEW reshaped by id) | line (the `washout ...` line) | candidates (the candidates CSV)
+    result: as described under `show`
+  edit:
+    does: runs `fg edit --season SEASON --schedule FILE --script SCRIPT --out NEW [--constraints FILE]`
+    args:
+      season: absolute path of a season folder
+      schedule: absolute path of the starting schedule
+      constraints: absolute path of a .fgc file, or '-'
+      script: absolute path of an editor script
+      show: lines (what the editor printed) | file (NEW exactly as written) | schedule (NEW reshaped by id)
+    result: as described under `show`
+  merge:
+    does: >-
+      runs the editor twice from the same base with two scripts (two convenors' copies), then `fg merge --season
+      SEASON --base BASE --ours A --theirs B --out MERGED --conflicts CONFLICTS` with the copies in the given order
+    args:
+      season: absolute path of a season folder
+      base: absolute path of the published schedule
+      constraints: absolute path of a .fgc file used by both editor runs, or '-'
+      ours: absolute path of the first convenor's script
+      theirs: absolute path of the second convenor's script
+      order: ab (first copy as --ours) | ba (second copy as --ours)
+      show: merged (MERGED reshaped by id) | conflicts (CONFLICTS cut to id,kind,with) | line (the `merge ...` line)
+    result: as described under `show`

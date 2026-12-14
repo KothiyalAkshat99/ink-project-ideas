@@ -1,0 +1,81 @@
+# fixturegen s3 -- The constraint language (add, HARD H8). Truth: docs/CONSTRAINTS.md via gen/fgmodel.py (lexer, parser, positions).
+session: 3
+rules: {}
+specs:
+- id: s3.show_v1_pilot
+  action: {name: cons_one, args: {season: '{in:ci}/seasons/pilot-t', file: '{in:ci}/constraints/valid/v1_pilot.fgc', cmd: "show"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_show_v1_pilot.txt}
+  how_they_know: "show of Graham's pilot file expands to the wrong teams, dates, venues or values"
+- id: s3.show_v2_sets
+  severity: unmissable
+  action: {name: cons_one, args: {season: '{in:ci}/seasons/pilot-t', file: '{in:ci}/constraints/valid/v2_sets.fgc', cmd: "show"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_show_v2_sets.txt}
+  how_they_know: "show of set algebra (& before + and -, left to right, brackets, team names) expands to the wrong teams, dates, venues or values"
+- id: s3.show_v3_dates
+  severity: unmissable
+  action: {name: cons_one, args: {season: '{in:ci}/seasons/pilot-t', file: '{in:ci}/constraints/valid/v3_dates.fgc', cmd: "show"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_show_v3_dates.txt}
+  how_they_know: "show of dates (holidays, long weekends of King's Birthday and Matariki, ranges, terms, school holidays, a closure window) expands to the wrong teams, dates, venues or values"
+- id: s3.show_v4_layout
+  action: {name: cons_one, args: {season: '{in:ci}/seasons/pilot-t', file: '{in:ci}/constraints/valid/v4_layout.fgc', cmd: "show"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_show_v4_layout.txt}
+  how_they_know: "show of a BOM/CRLF/tab file expands to the wrong teams, dates, venues or values"
+- id: s3.show_v5_apart
+  action: {name: cons_one, args: {season: '{in:ci}/seasons/pilot-t', file: '{in:ci}/constraints/valid/v5_apart.fgc', cmd: "show"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_show_v5_apart.txt}
+  how_they_know: "show of apart rules expands to the wrong teams, dates, venues or values"
+- id: s3.valid_files
+  action: {name: cons_dir, args: {season: '{in:ci}/seasons/pilot-t', folder: '{in:ci}/constraints/valid'}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_valid_lines.txt}
+  how_they_know: "a valid constraint file is rejected or its rule and set counts are wrong"
+- id: s3.malformed_corpus
+  severity: unmissable
+  action: {name: cons_dir, args: {season: '{in:ci}/seasons/pilot-t', folder: '{in:ci}/constraints/bad'}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_bad_lines.txt}
+  how_they_know: "one of 32 malformed files is accepted or reported at the wrong line, column or code (bad characters, open strings, impossible times and dates, reversed ranges, unknown names without macrons, duplicate sets, missing or extra tokens, empty team sets)"
+- id: s3.macron_column
+  severity: unmissable
+  action: {name: cons_one, args: {season: '{in:ci}/seasons/pilot-t', file: '{in:ci}/constraints/bad/b22_macron_col.fgc', cmd: "check"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_b22.txt}
+  how_they_know: "an error after a club name with macrons is reported at a byte column, not a character column"
+- id: s3.late_line_crlf
+  action: {name: cons_one, args: {season: '{in:ci}/seasons/pilot-t', file: '{in:ci}/constraints/bad/b24_late_line.fgc', cmd: "check"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_b24.txt}
+  how_they_know: "a BOM and CRLF file with blank and comment lines reports its error on the wrong line or column"
+- id: s3.token_error_first
+  action: {name: cons_one, args: {season: '{in:ci}/seasons/pilot-t', file: '{in:ci}/constraints/bad/b29_lex_first.fgc', cmd: "check"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_b29.txt}
+  how_they_know: "a bad character later on a line is not reported before the unknown set name earlier on it"
+- id: s3.check_rough_report
+  severity: unmissable
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot-t', schedule: '{in:ci}/schedules/pilot-rough.csv', constraints: '{in:ci}/constraints/valid/v1_pilot.fgc', show: "report"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s3_rough_pilot_report.csv, ordered: false, header: compare}
+  how_they_know: "the rows of hard (C) and soft (W) rules on the rough schedule differ"
+- id: s3.check_rough_line
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot-t', schedule: '{in:ci}/schedules/pilot-rough.csv', constraints: '{in:ci}/constraints/valid/v1_pilot.fgc', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_rough_pilot_line.txt}
+  how_they_know: "soft rows or the cost with soft weights differ"
+- id: s3.check_clean_report
+  action: {name: check, args: {season: '{in:ci}/seasons/pilot-t', schedule: '{in:ci}/schedules/pilot-clean.csv', constraints: '{in:ci}/constraints/valid/v1_pilot.fgc', show: "report"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s3_clean_pilot_report.csv, ordered: false, header: compare}
+  how_they_know: "the rule rows on the good schedule differ"
+- id: s3.schedule_with_rules
+  severity: unmissable
+  timeout: 600
+  action: {name: schedule, args: {season: '{in:ci}/seasons/pilot-t', constraints: '{in:ci}/constraints/valid/v1_pilot.fgc', seed: "7", budget: "-", show: "check_line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\Acheck hard=0 soft=\\d+ cost=\\d+\\s*\\Z"}
+  how_they_know: "a schedule made with the pilot rules breaks a hard rule by the product's own check"
