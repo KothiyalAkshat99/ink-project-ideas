@@ -390,6 +390,11 @@ def drive_clip(k, copy_of, memo):
         sh = r.randint(-5, 5)
         src = h["fp"][sh:] if sh >= 0 else [r.getrandbits(32) for _ in range(-sh)] + h["fp"]
         fp = [x ^ (r.getrandbits(32) & r.getrandbits(32) & r.getrandbits(32) & r.getrandbits(32)) for x in src[:n]]
+        # the app keeps a few words of a re-encoded copy bit-exact; at least two non-silent words stay equal to the
+        # original's, so every copy shares an exact word with its group (exact-word index + closure finds all pairs)
+        ok = [j for j in range(max(0, -sh), len(fp)) if src[j] != 0]
+        for j in r.sample(ok, 2):
+            fp[j] = src[j]
         rec = h["rec"] + r.randint(3600, 40 * 86400)
         c = {"contributor": h["contributor"], "language": h["language"], "region": h["region"], "ms": ms, "fp": fp, "rec": rec}
     else:
