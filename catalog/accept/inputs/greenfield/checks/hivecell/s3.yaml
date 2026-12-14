@@ -1,0 +1,99 @@
+# hivecell s3 -- The batteries died at Waipawa (optimise, H12). Truth: truth/hivecell.json s3. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 3
+specs:
+- id: s3.energy_budget
+  rule_id: R_energy
+  severity: unmissable
+  action:
+    name: simulate
+    args:
+      config: '{in:cfg}'
+      scenario: '{in:scen}'
+      energy: true
+  inputs:
+    cfg: samples/config/hive_022.cfg
+    scen: check_inputs/energy_month.csv
+  timeout: 900
+  expected:
+    compare: regex
+    value: (?m)^ENERGY total uj=(?:[1-9][0-9]{0,5}|0|[1-3][0-9]{6}|4[0-2][0-9]{5}|43[0-1][0-9]{4}|432[0-2][0-9]{3}|4323000)(?![0-9])(?![0-9])
+      wakes=2882\b
+  how_they_know: a month at 15 minutes costs more than 1.5 mJ per wake on average (4323000 uJ for 2882 wakes); a busy-waiting,
+    send-every-wake firmware is near 11594872
+  notes: 'H12: energy from counted transactions and active time; a careful design is near 3479322'
+- id: s3.records_unchanged
+  severity: unmissable
+  action:
+    name: simulate
+    args:
+      config: '{in:cfg}'
+      scenario: '{in:scen}'
+      energy: true
+  inputs:
+    cfg: samples/config/hive_022.cfg
+    scen: check_inputs/energy_month.csv
+  timeout: 900
+  expected:
+  - compare: regex
+    value: '(?m)^GW\ t=1767571200\ seq=0\ w=3714\ temp=241\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1767841200\ seq=300\ w=3857\ temp=249\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1768111200\ seq=600\ w=4052\ temp=217\ batt=131(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1768381200\ seq=900\ w=4175\ temp=162\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1768651200\ seq=1200\ w=4300\ temp=118\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1768921200\ seq=1500\ w=4423\ temp=113\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1769191200\ seq=1800\ w=4552\ temp=146\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1769461200\ seq=2100\ w=4624\ temp=198\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1769731200\ seq=2400\ w=4713\ temp=238\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1770001200\ seq=2700\ w=4859\ temp=246\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: \A(?>(?:(?!(?m:^GW ))[^\n]*\n)*(?m:^GW )[^\n]*(?:\n|\Z)){2881}(?:(?!(?m:^GW ))[^\n]*(?:\n|\Z))*\Z
+  how_they_know: saving energy lost or changed records
+- id: s3.batched
+  action:
+    name: simulate
+    args:
+      config: '{in:cfg}'
+      scenario: '{in:scen}'
+  inputs:
+    cfg: samples/config/hive_022.cfg
+    scen: samples/scenarios/s3_three_days_15min.csv
+  expected:
+  - compare: regex
+    value: \A(?>(?:(?!(?m:^TX [^\n]* v=1 ))[^\n]*\n)*(?m:^TX [^\n]* v=1 )[^\n]*(?:\n|\Z)){0,80}(?:(?!(?m:^TX [^\n]* v=1
+      ))[^\n]*(?:\n|\Z))*\Z
+  - compare: regex
+    value: \A(?>(?:(?!(?m:^GW ))[^\n]*\n)*(?m:^GW )[^\n]*(?:\n|\Z)){289}(?:(?!(?m:^GW ))[^\n]*(?:\n|\Z))*\Z
+  - compare: regex
+    value: '(?m)^GW\ t=1765756800\ seq=0\ w=3710\ temp=242\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1765792800\ seq=40\ w=3825\ temp=146\ batt=131(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1765828800\ seq=80\ w=3824\ temp=178\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1765864800\ seq=120\ w=3873\ temp=214\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1765900800\ seq=160\ w=3902\ temp=118\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1765936800\ seq=200\ w=3841\ temp=251\ batt=130(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1765972800\ seq=240\ w=3951\ temp=118\ batt=131(?: hum=\d+)?$'
+  - compare: regex
+    value: '(?m)^GW\ t=1766008800\ seq=280\ w=3908\ temp=216\ batt=130(?: hum=\d+)?$'
+  how_they_know: the logger still sends a frame every 15 minutes (289 frames in three days instead of about 73)
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

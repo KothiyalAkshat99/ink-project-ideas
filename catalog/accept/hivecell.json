@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "id": "hivecell",
+  "title": "hivecell - firmware and bench sim for beehive weight loggers",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#5",
+  "about": "I build the hive-weight loggers for a beekeepers' co-op in Hawke's Bay. They sit under hives in hill-country apiaries on two AA cells and report over a long-range radio. I'm rewriting the firmware in no_std Rust with a bench sim of every peripheral, so I can prove each change before it goes up a hill: exact frames, a log that survives battery swaps, a season on one set of cells, a firmware update that keeps the old log, new load cells that must match the co-op's calculator, a new board revision and daily summaries on New Zealand days.",
+  "persona": "Embedded developer at a three-person electronics shop in Hastings that builds hive loggers for a beekeepers' co-op; Cortex-M and datasheets expert, wrote the first logger in Arduino C++, a year of no_std Rust",
+  "stack": {
+    "language": "Rust 1.100.1 (cargo offline, vendored crates); cargo workspace: no_std firmware crate for thumbv7em-none-eabihf behind a hardware-abstraction trait layer + std bench sim with simulated peripherals, flash and virtual clock; heapless and lexopt from s1",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Aroha's docs/, config/, scenarios/, links/, bench/ and notes/ folders and a vendored crate set (vendor/ + .cargo/config.toml) holding heapless, lexopt and tempfile; the thumbv7em-none-eabihf rust-std must be installed for the firmware build. The model creates a cargo workspace with the firmware crate and the sim. No network.",
+    "dependencies": {
+      "1": [
+        "heapless 0.8.0",
+        "lexopt 0.3.1",
+        "tempfile 3.21.0 (dev)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "First bench day",
+      "kind": "add",
+      "intent": "The firmware as a no_std crate that builds for the board, and a bench sim on the PC running it against simulated peripherals as in their hardware notes: each wake measures the bridge ADC, temperature and battery, makes a record with the integer rules (floor, never truncation), sends a version-1 frame; the sim prints TX, BOOT and the gateway's records, deterministically.",
+      "fixtures": "docs/hardware_revB.txt; docs/firmware_rules.txt; docs/frame_format_v1.txt; docs/bench_sim.txt; config/hive_017.cfg; scenarios/s1_two_days.csv; scenarios/s1_empty_scale_frost.csv; notes/first_bench_day.txt",
+      "check": "Hive 17's two hourly days give 49 v1 frames, sampled byte for byte, and exact gateway records; the frosty empty scale gives exact below-zero temperatures and slightly negative weights; the firmware builds for thumbv7em-none-eabihf; two runs are identical."
+    },
+    {
+      "theme": "Flash log",
+      "kind": "add",
+      "intent": "The version-1 flash log: records stored before sending, unsent records kept until acknowledged, backlog after a gateway outage in frames of 4 (at most 3 per wake), boot from a returned logger's flash image, and swarm alerts; last, energy counters from the energy model for the battery work.",
+      "fixtures": "docs/flash_log_v1.txt; docs/alerts.txt; docs/energy_model.txt; scenarios/s2_swarm_and_outage.csv; links/s2_outage.txt; bench/hive_017_returned.bin; scenarios/s2_after_return.csv; notes/hive_017_returned.txt",
+      "check": "After the overnight outage the 10:00 frame is tried and the backlog goes as 4+4+3 with the backlog flag, 73 records once; the swarm and harvest raise alert frames (until s6); hive 17's image sends its 40 unsent records exactly once."
+    },
+    {
+      "theme": "The batteries died at Waipawa",
+      "kind": "optimise",
+      "hard": [
+        "H12"
+      ],
+      "intent": "At 15 minutes the loggers died in two weeks: a wake must average 1.5 mJ on the bench energy model, radio included; batch records (at 4 unsent, or before anything waits an hour, or on an alert) and sleep instead of busy-waiting.",
+      "fixtures": "config/hive_022.cfg; scenarios/s3_three_days_15min.csv; docs/sending_v2.txt; notes/battery_report_waipawa.txt",
+      "check": "A hidden month at 15 minutes totals at most 1.5 mJ per wake on the energy counter, with every record unchanged; three days at 15 minutes need at most 80 frames."
+    },
+    {
+      "theme": "Commands from the co-op's server",
+      "kind": "add",
+      "intent": "Downlinks in the gateway's ack: set interval, tare, alert threshold; config in the spare sector with a version; wakes align to the new interval. Last, power-loss testing on the bench with a cut before the k-th flash operation of a kind.",
+      "fixtures": "docs/downlink.txt; docs/brownout_testing.txt; scenarios/s4_four_days.csv; links/s4_downlinks.txt",
+      "check": "Hemi's plate swap: tare on the empty plate, weights restart from the new zero once the hive is back; hourly over the weekend then 15 minutes again, at aligned times; 301 records."
+    },
+    {
+      "theme": "Battery swaps at Takapau",
+      "kind": "reliability",
+      "hard": [
+        "H4"
+      ],
+      "intent": "Loggers misbehaved after a contractor swapped batteries while they were awake: the log must survive a power cut at any flash operation; at most the record being written is lost, everything else reaches the gateway exactly once, and a zeroed sector from an interrupted erase is erased again.",
+      "fixtures": "config/hive_031.cfg; bench/hive_031_takapau.bin; scenarios/s5_one_day.csv; incidents/2026-02-takapau/field_report.txt",
+      "check": "From a full ring about to start a new sector, cuts at the first erase, the first header, the 20th record's pending, data and commit steps, the first sent-mark and the sector-crossing write: each run reboots, loses at most that wake's record and delivers every other record exactly once."
+    },
+    {
+      "theme": "The gateway flags swarms now",
+      "kind": "remove",
+      "intent": "The co-op's gateway now detects swarms across a site; take the logger's swarm alert out (no flag, no early send); downlink command 03 is accepted and ignored.",
+      "fixtures": "notes/alerts_retired.txt",
+      "check": "No frame carries the alert flag; the downlink run with command 03 still applies its interval changes and gives the same records."
+    },
+    {
+      "theme": "Firmware 2.0 over the air",
+      "kind": "support",
+      "hard": [
+        "H3"
+      ],
+      "intent": "Firmware 2.0 over the air: records gain humidity (log v2); firmware 2 reads v1 sectors and starts a new v2 sector; frames v2 with at most 3 records for hives with the sensor, v1 for the others because old gateways read only v1; a gateway CSV export for the co-op's import.",
+      "fixtures": "docs/flash_log_v2.txt; docs/frame_format_v2.txt; docs/gateway_csv.txt; config/hive_040.cfg; bench/hive_040_before_ota.bin; scenarios/s7_after_ota.csv; notes/ota_plan.txt",
+      "check": "Hive 40's committed pre-update flash image: its 60 unsent v1 records reach the gateway without humidity, new records carry humidity, 157 in all; only v2 frames; the gateway CSV equals the truth."
+    },
+    {
+      "theme": "T2 load cells and the bench calculator",
+      "kind": "support",
+      "hard": [
+        "H10"
+      ],
+      "intent": "The T2 load cells drift with temperature: the documented integer formula with temperature terms, floor at every step, must equal the co-op's bench calculator on every row; T1 hives unchanged.",
+      "fixtures": "docs/calibration_T2.txt; config/hive_050.cfg; bench/bench_table_T2.csv; notes/t2_cells.txt",
+      "check": "2,000 hidden calculator rows run as wakes give a gateway CSV byte-equal to the truth, including weights below the offset and temperatures below zero; hive 17's T1 records are unchanged."
+    },
+    {
+      "theme": "Board rev C",
+      "kind": "refactor",
+      "intent": "The March build is board rev C (SPI temperature in 1/128 degC, 3:1 battery divider): one source tree with the board behind the hardware layer; rev B runs unchanged.",
+      "fixtures": "docs/hardware_revC.txt; config/hive_060.cfg; config/hive_060_on_revB.cfg; scenarios/s9_two_days.csv; notes/revC_build.txt",
+      "check": "Hive 60 on rev C gives exact records, the same values on rev B give the same records, and the firmware still builds for the board."
+    },
+    {
+      "theme": "Daily summaries in New Zealand time",
+      "kind": "add",
+      "intent": "A daily summary frame for each New Zealand local day, sent at the first wake of the next day; the firmware carries the NZ daylight-saving rule since it has no time-zone database.",
+      "fixtures": "docs/daily_summary.txt; scenarios/s10_dst_week.csv",
+      "check": "1-8 April 2026 gives eight exact summaries with 100 records on the 25-hour 5 April; a hidden late-September run gives 92 on the 23-hour 27 September; summary frames byte for byte."
+    }
+  ]
+}
