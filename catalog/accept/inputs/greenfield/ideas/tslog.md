@@ -160,7 +160,7 @@ from outside (`/usr/bin/time -v`). `ctest` passes offline.
 | # | Session theme (kind) | Hard | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|---|
 | 1 | **The card format on the PC** (add) | — | libtslog + `tslog mkfs/append/info/extract` for v3 cards, retention ring | three field cards' info and series (one wrapped, one with a cedilla name); round trip; 68-block retention; two refused appends | docs/FORMAT.md, docs/CLI.md, docs/STATIONS.md, cards/, channels/, import/ | — |
-| 2 | **Old cards and looking up a time** (add) | — | v2 folders in info/extract with local time; `--from/--to` by block headers; `--stats` | repeated and missing hours; ignored files; one hour of a 2 MB card in ≤ 64 reads; wrapped-ring ranges; open ranges | docs/LEGACY.md, docs/RANGES.md, legacy/, notes/legacy-cards.txt | — |
+| 2 | **Old cards and looking up a time** (add) | — | v2 folders in info/extract with local time; later turns: `--from/--to` by block headers, `--stats` | repeated and missing hours; ignored files; one hour of a 2 MB card in ≤ 64 reads; wrapped-ring ranges; open ranges | docs/LEGACY.md, docs/RANGES.md, legacy/, notes/legacy-cards.txt | — |
 | 3 | **Brown-outs: torn writes and fsck** (add) | H4 | the tear hook, syncs, crash-safe append, fsck that repairs | every k of two appends: probe series a prefix, synced kept, old data intact, every k torn; four torn cards' reports | docs/FSCK.md, torn/, notes/iarna-2026.txt | — |
 | 4 | **Hydrological days for the Someș group** (support) | — | `tslog daily`: 07:00-07:00 local, 23/25-hour days, sums for counters | DST days on cards and folders; negative means rounded away from zero; day range | docs/DAILY.md, notes/grup-somes.txt | — |
 | 5 | **The 2 GB Gârda card in 64 MB** (optimise) | H6 | every command streams; ≤ 64 MB peak RSS on any card size | info, full batt extract, 6 h of 1 Hz stage, five years of daily on a 2 GiB wrapped card under 64 MB | notes/garda-card.txt | — |
@@ -183,7 +183,7 @@ s5, s6, s7, s8, s9.
 > prompt writer, never wording.
 
 ### S1 — The card format on the PC (add)
-**Turn-1 intent:** wants libtslog (C11, CMake and Ninja, libc only, no allocation in the core path so it can go back into the logger firmware) and a `tslog` CLI that reads and writes the loggers' v3 SD-card images exactly as docs/FORMAT.md describes them: superblock pair, channel table, a ring of self-describing 512-byte blocks where the oldest block is overwritten when the ring is full. Commands and their exact output in docs/CLI.md: `mkfs` (a fresh card from a channels file), `append` (records from a CSV the way the logger fills blocks, refusing records that go back in time or name an unknown channel, with the line number, and writing nothing then), `info` and `extract` (one channel to CSV with the channel's decimals); station names printed per docs/STATIONS.md. Three cards from the field are in cards/. No internet.
+**Turn-1 intent:** Mihai wants the loggers' SD cards read and written on the PC by the same small C library that can go back into the logger firmware: libtslog (C11, CMake and Ninja, libc only, no allocation in the core path). First slice: a `tslog` CLI over the v3 card images of docs/FORMAT.md with `mkfs`, `append`, `info` and `extract`, exactly as docs/CLI.md says, station names printed per docs/STATIONS.md. Three cards from the field are in cards/. No internet.
 **Deps:** —
 **Fixtures:** docs/FORMAT.md, docs/CLI.md, docs/STATIONS.md, cards/, channels/apuseni.chan, import/rachitele-2026-04-01.csv.
 **Hidden checks:** info of two cards equals truth (one wrapped); the cedilla-named card prints Mărișel; level, air temperature (negative), rain and battery series of three cards equal truth; a fresh card with a day and a half appended in two goes gives back the records; a 68-block card after 9,000 records keeps exactly the newest blocks (and info's seq range); a file going back in time at line 302 and one naming `humidity` at line 151 are refused with exit 2 and nothing written.
@@ -198,18 +198,19 @@ s5, s6, s7, s8, s9.
 | 6 | wrap | README: commands and what a card is | — |
 
 ### S2 — Old cards and looking up a time (add)
-**Turn-1 intent:** the Someș group wants the 2019-2021 series and half of it is on v2 cards (notes/legacy-cards.txt): `info` and `extract` must take a legacy folder wherever they take a card, per docs/LEGACY.md (ISO-8859-2, decimal comma, per-local-day files, Romanian legal time with the October hour that happens twice and the March hour that does not exist, torn last lines and odd files ignored), same outputs. And looking up a time: `extract --from T1 --to T2` (inclusive/exclusive, either may be left out) that finds the start from the block headers instead of reading the whole card, with `--stats` on every command printing `stats: block_reads=N block_writes=M` as the last stderr line (docs/RANGES.md), because the same code will run on the logger over SPI.
+**Turn-1 intent:** the Someș group wants the 2019-2021 series and half of it is on v2 cards (notes/legacy-cards.txt): `info` and `extract` must take a legacy folder wherever they take a card, read as docs/LEGACY.md says (old encoding, decimal comma, per-local-day files, Romanian legal time with its repeated and missing hours, torn last lines and odd files ignored), with the same outputs.
 **Fixtures:** docs/LEGACY.md, docs/RANGES.md, legacy/, notes/legacy-cards.txt.
-**Hidden checks:** two folders' info and series equal truth (25 October's repeated hour in UTC order; the late-switching logger's nonexistent 03:00-03:30 readings and a torn last line dropped); a check-only folder with a README, a channel-7 line and a garbled line; ranges on a 2 MB card (an hour, a day, open-ended both ways) equal truth and the hour reads at most 64 blocks; ranges on the wrapped card (including one starting before its oldest record) equal truth and read at most 64 blocks; a whole-card extract counts between the used blocks and twice the card. From s9 on, a refusal pointing to `tslog migrate` also passes the folder checks.
+**Hidden checks:** two folders' info and series equal truth (25 October's repeated hour in UTC order; the late-switching logger's nonexistent 03:00-03:30 readings and a torn last line dropped); a check-only folder with a README, a channel-7 line and a garbled line; (R_ranges; rule, turn 3) ranges on a 2 MB card (an hour, a day, open-ended both ways) equal truth and the hour reads at most 64 blocks; ranges on the wrapped card (including one starting before its oldest record) equal truth and read at most 64 blocks; a whole-card extract counts between the used blocks and twice the card. From s9 on, a refusal pointing to `tslog migrate` also passes the folder checks.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | legacy reader, seek, stats |
+| 1 | start (add) | turn-1 ask | legacy reader |
 | 2 | B? | the Scărișoara level has the night of 26 October an hour off | repeated hour |
-| 3 | B? | `--from` on the wrapped Albac card returns nothing | search on a wrapped ring |
-| 4 | add | `--to` alone as well, and a range before the oldest record just starts at the oldest | open ranges |
-| 5 | T | a test that counts the blocks read for one hour of a long card | read bound |
-| 6 | wrap | docs: legacy folders and ranges | — |
+| 3 | add | looking up a time: `extract --from T1 --to T2` that finds the start from the block headers instead of reading the whole card, and `--stats` on every command printing `stats: block_reads=N block_writes=M` as the last stderr line (docs/RANGES.md), because the same code will run on the logger over SPI (R_ranges) | seek, stats |
+| 4 | B? | `--from` on the wrapped Albac card returns nothing | search on a wrapped ring |
+| 5 | add | `--to` alone as well, and a range before the oldest record just starts at the oldest | open ranges |
+| 6 | T | a test that counts the blocks read for one hour of a long card | read bound |
+| 7 | wrap | docs: legacy folders and ranges | — |
 
 ### S3 — Brown-outs: torn writes and fsck (add)
 **Hard part:** an append must leave the card repairable to exactly what was committed whichever block write tears,
@@ -221,7 +222,7 @@ the torn block taking the next-oldest with it). The check runs `append --sync-ev
 plain card (nothing of the torn block written) and on a card about to wrap (200 bytes of it written) with
 `TSLOG_TEAR_AT=k` for every k up to the clean run's `block_writes`, then fsck and extract, and requires the probe
 series to be 1..n, n at least the last synced count, the older level data identical, and every k really torn.
-**Turn-1 intent:** January's brown-outs (notes/iarna-2026.txt) tore three cards; torn/ has one. He wants `tslog fsck CARD` repairing in place with the exact report of docs/FSCK.md (superblock line, valid/dropped/oldest/head, `missing` lines for holes, last record, clean or repaired), readers that skip bad blocks rather than stop, `append --sync-every N` printing `synced K` with the guarantee that synced records survive anything, and, because he cannot pull a battery on the PC, the tear hook of docs/FSCK.md in every writing command: `TSLOG_TEAR_AT=k` tears the k-th block write after `TSLOG_TEAR_BYTES` bytes, prints `TORN WRITE at block write k` and exits 75, and `--stats` counts block writes the same way. He will run every k of an append and fsck each one.
+**Turn-1 intent:** January's brown-outs (notes/iarna-2026.txt) tore three cards; torn/ has one. He wants `tslog fsck CARD` repairing in place with the report of docs/FSCK.md, readers that skip bad blocks rather than stop, and `append --sync-every N` whose synced records survive anything. Because he cannot pull a battery on the PC, every writing command gets the tear hook of docs/FSCK.md (`TSLOG_TEAR_AT=k`, `TSLOG_TEAR_BYTES`, exit 75) and `--stats` counts its block writes. He will run every k of an append and fsck each one.
 **Fixtures:** docs/FSCK.md, torn/arieseni-2026-01-17.img, notes/iarna-2026.txt.
 **Hidden checks:** HARD H4 sweeps on two set-ups (every k): probe series 1..n, synced records kept, the older level series' sha256 unchanged, every k torn with exit 75; `synced` lines 25..200; fsck of four torn cards (head torn, torn over the oldest block of a wrapped ring, torn newer superblock copy, a torn block with a day of data after it) equals truth, then their series equal truth; a second fsck says clean; extract on an unrepaired torn card skips the torn block.
 
@@ -235,7 +236,7 @@ series to be 1..n, n at least the last synced count, the older level data identi
 | 6 | wrap | README: what survives a brown-out and why | — |
 
 ### S4 — Hydrological days for the Someș group (support (the Someș hydrology group))
-**Turn-1 intent:** the partner group asks for daily values in hydrological days (notes/grup-somes.txt): `tslog daily CARD --channel NAME --csv OUT` per docs/DAILY.md, a day from 07:00 local time (EET/EEST) to 07:00 the next morning named by its start date, 23 or 25 hours around the clock changes, `day,hours,n,min,max,mean` for samples (mean one decimal finer, rounded half away from zero from the stored integers) and `day,hours,n,sum` for counters, optional inclusive `--from-day/--to-day`, on v3 cards and on legacy folders.
+**Turn-1 intent:** the partner group asks for daily values in hydrological days (notes/grup-somes.txt): `tslog daily CARD --channel NAME --csv OUT` as docs/DAILY.md says, a day running from 07:00 local time to 07:00 the next morning and named by its start date, on v3 cards and on legacy folders.
 **Fixtures:** docs/DAILY.md, notes/grup-somes.txt.
 **Hidden checks:** daily rain, level and air temperature of a winter card (negative means), rain and temperature across the March change (a 23-hour day), battery of the wrapped card, June of a long card via the day range, and rain, level and water temperature of two legacy folders across both clock changes equal truth.
 
@@ -287,7 +288,7 @@ mounting with the old full scan. The check runs `fsck --quick --stats` on a 4 Gi
 checkpoint, torn last write) and on the full, wrapped 2 GiB card, an append of two minutes to the 4 GiB card and an
 extract of its last five minutes, and requires the reports and series to equal truth with at most 2,048 block reads
 each.
-**Turn-1 intent:** the logger runs the check at every power-up and with 4 GB cards the full fsck is forty minutes of SPI reads (notes/power-up.txt); the Răchițele logger's checkpoint is from June. He wants `tslog fsck CARD --quick` per docs/QUICK.md (the same report shape with a `quick` line: head, oldest, the torn blocks right after the head dropped; ckpt_seq rewritten) in at most 2,048 block reads whatever the card size and wherever the head is, and `append` doing the same check first so appending to a big card is cheap and never continues after a torn block; the full fsck stays for the desk.
+**Turn-1 intent:** the logger runs the check at every power-up and with 4 GB cards the full fsck is forty minutes of SPI reads (notes/power-up.txt); the Răchițele logger's checkpoint is from June. He wants `tslog fsck CARD --quick` as docs/QUICK.md says, in at most 2,048 block reads as `--stats` counts them, whatever the card size and wherever the head is, and `append` doing the same check first so appending to a big card is cheap and never continues after a torn block; the full fsck stays for the desk.
 **Fixtures:** docs/QUICK.md, notes/power-up.txt.
 **Hidden checks:** HARD H18: quick check on the 4 GiB sparse card and on the 2 GiB wrapped card equals truth within 2,048 block reads; an append to the 4 GiB card reads at most 2,048 blocks and the stage of the last five minutes afterwards equals truth (≤ 2,048 reads); quick check on three torn cards equals truth and leaves the same series as the full fsck; the s3 sweep with the quick check keeps probe prefixes and synced records; the full fsck of the failing card unchanged.
 
@@ -320,7 +321,7 @@ copied day file `20241030 (2).TXT`, or migrates the repeated October hour differ
 the report's counts disagree with the card. The check migrates four folders and compares reports, series and info
 with the truth and with the s2 truth, and runs info, extract, daily and fsck on a folder expecting a non-zero exit
 that points to `tslog migrate`.
-**Turn-1 intent:** the last v2 loggers are out of the field and all 41 old cards are copied (notes/legacy-end.txt); keeping a second reader in every command has cost two bugs (daily and seek written twice, a DST hour off in the legacy range path). He wants a one-off `tslog migrate DIR CARD --blocks N --report FILE` per docs/MIGRATION.md (all LEGACY.md rules, records that go back in time skipped, a report listing ignored files, per-channel counts and every skipped line with its reason) and the legacy reader removed from info, extract, daily and fsck: given a folder they exit 2 and point to `tslog migrate`, with no option or variable bringing it back.
+**Turn-1 intent:** the last v2 loggers are out of the field and all 41 old cards are copied (notes/legacy-end.txt); keeping a second reader in every command has cost two bugs. He wants a one-off `tslog migrate DIR CARD --blocks N --report FILE` as docs/MIGRATION.md says, and the legacy reader removed from info, extract, daily and fsck: given a folder they exit 2 and point to `tslog migrate`, with no option or variable bringing it back.
 **Fixtures:** docs/MIGRATION.md, notes/legacy-end.txt.
 **Hidden checks:** HARD H17: reports of an archive folder (clock reset, copied day file, torn last line), the late-switching folder, the clean folder and the check-only folder equal truth; migrated series equal the s2 legacy truth (repeated hour, nonexistent hour); migrated info lines and the comma-below name; info, extract, daily and fsck on a folder exit non-zero and mention `tslog migrate`; v3 cards unchanged.
 
