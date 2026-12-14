@@ -1,0 +1,14 @@
+skylane wire protocol v1 (Eric, for the dispatch consoles)
+
+Each message is a frame: 4-byte big-endian payload length, then the payload in UTF-8 (at most 65,536 bytes).
+Client to daemon: one request per frame, the same text as a line of a request file (RESERVE ..., CANCEL ...),
+or "PING". Daemon to client: one response per request, in order:
+  OK <id>                       accepted
+  CONFLICT <id> <id1> <id2>...  rejected, conflicting ids sorted, separated by spaces
+  REFUSED <id> <reason>         rejected by a rule (DUPLICATE, ...)
+  CANCELLED <id> | UNKNOWN <id>
+  PONG
+  ERR <code> <text>             BADFRAME (length over the limit or not UTF-8), BADREQ (cannot parse)
+A BADFRAME closes the connection after the ERR. A frame cut short at end of input is dropped silently.
+For testing, `skylaned --stdio` reads frames on stdin and writes frames on stdout, and `skylane decode FILE` prints
+the payloads of a frame file one per line.
