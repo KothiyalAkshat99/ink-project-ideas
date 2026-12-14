@@ -193,12 +193,12 @@ and the summer surge → saved state as a log.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Yard state from the gate export** (add, X2 planted) | rebuild the yard from the stock-take and January's export on her layout and rules; rule breaks and odd rows; look-up; snapshot file the next run starts from | 314 boxes in the right slots (rows sorted by time, not file order); the six planted rule breaks with their R-numbers; 3 resent rows; corrections applied; a double exit named; the uncorrected bad check digit (rule); snapshot round trip | yard/layout.json, STACKING_RULES.md, stocktake_2027-01-01.csv, exports/gate_rail_2027-01.csv, EXPORT_NOTES.md | start, B?, Q, support, M, L, wrap | Catch2 3.7.1, nlohmann/json 3.11.3 in third_party/ |
+| 1 | **Yard state from the gate export** (add, X2 planted) | a yard planner of her own; first rebuild the yard from the stock-take and January's export on her layout and rules; rule breaks; look-up; snapshot file the next run starts from (odd-rows report at turn 3) | 314 boxes in the right slots (rows sorted by time, not file order); the six planted rule breaks with their R-numbers; 3 resent rows; corrections applied; a double exit named; the uncorrected bad check digit (rule); snapshot round trip | yard/layout.json, STACKING_RULES.md, stocktake_2027-01-01.csv, exports/gate_rail_2027-01.csv, EXPORT_NOTES.md | start, B?, Q, support, M, L, wrap | Catch2 3.7.1, nlohmann/json 3.11.3 in third_party/ |
 | 2 | **Planner against first-free** (add, X3 planted) | replay the first February week with the planner choosing slots and digs from expected pickups; plan in export format; compare with first-free | 813 placed; ≤ 75 % of first-free's 1188 digs; first-free ±4 %; plan passes the rule check; test yard ≤ 1 dig (first-free 13) | yard/first_free.md, planning/timetable.txt, planning/dwell_2026.csv, exports/gate_rail_2027-02.csv | start, X, B?, Q, M, T, L, wrap | none new |
-| 3 | **Bay view in the terminal** (add) | FTXUI bay view at any time, search, stack contents, the shift's next moves with digs; print mode; manual moves saved | A-01 shows its 11 boxes top tier on top; HMRU2310960 at E-04-2-1 under 5; job list needs 83 digs ±1; a 40-ft box into C refused (R1); a legal move saved | planning/joblist_2027-02-03_morning.csv | start, B?, Q, add, add(manual move), T, wrap | FTXUI 5.0.0 in third_party/ |
+| 3 | **Bay view in the terminal** (add) | FTXUI bay view at any time, search, stack contents; print mode (job list at turn 3, manual moves at turn 6) | A-01 shows its 11 boxes top tier on top; HMRU2310960 at E-04-2-1 under 5; job list needs 83 digs ±1; a 40-ft box into C refused (R1); a legal move saved | planning/joblist_2027-02-03_morning.csv | start, B?, Q, add, add(manual move), T, wrap | FTXUI 5.0.0 in third_party/ |
 | 4 | **Haulier slots and wagon lists** (support, X3) | read the booking portal (cp1250) and the wagon lists; pickup times from the moment they were made; report what does not fit | bad check digit on line 194 and the ghost booking named; wagon UIC typo (rule); rebooked box expected Monday 06:00 (rule); 735 placed; ≤ 65 % of first-free's 1063 digs | preadvice/haulier_slots_2027-02-08_14.csv, rail/wagonlist_*_2027-02-*.txt (10) | start, B?, B?(rebooking), add(wagon check), Q, L, wrap | none new |
 | 5 | **What-if replays** (add) | base vs variant from a scenario file: closed bays, a late train, the draft siding; KPI comparison | 8 pickups wait for the closed bays; peak 369 → 391 with 46512 late; positions 872 → 980; an unknown block refused (hunt) | whatif/close_B_west.json, late_46512.json, siding2_draft.json | start, B?, Q, M, T, C?, wrap | none new |
-| 6 | **Rules as policy files** (refactor, X1) | block S opened, Mr Holub wants Lipník's rules compared: rules and planner choice into policy files used everywhere; results unchanged | 31 Jan yard vs Lipník: 26 R2 + 10 R4 exact; a misspelt key refused (rule); April week 987 placed, rules kept incl. S, ≤ 75 % of 1417; first-free as policy 1417 ±4 % | policies/*, yard/layout_2027-04.json, exports 03–04 | start, X, B?, Q, refactor, add(typo), T, wrap | none new |
+| 6 | **Rules as policy files** (refactor, X1) | block S opened, Mr Holub wants Lipník's rules compared: rules and planner choice into policy files used everywhere; results unchanged (static check against a policy at turn 6) | 31 Jan yard vs Lipník: 26 R2 + 10 R4 exact; a misspelt key refused (rule); April week 987 placed, rules kept incl. S, ≤ 75 % of 1417; first-free as policy 1417 ±4 % | policies/*, yard/layout_2027-04.json, exports 03–04 | start, X, B?, Q, refactor, add(typo), T, wrap | none new |
 | 7 | **A year in seconds** (optimise) | 2026 (132,000 rows): rebuild < 10 s, planner year < 30 s, yard at any moment, daily counts | year rebuild ends at the 2027 stock-take in < 10 s; 14 Sep 2026 06:00 exact (rule); 365 day-end counts exact (rule); 40,796 placed in < 30 s; ≤ 75 % of 62,713 digs; RSS ≤ 1 GB | yard/stocktake_2026-01-01.csv, exports/history/gate_rail_2026.csv | start, L, B?, add(time travel), add(daily), Q, L, wrap | none new |
 | 8 | **Night-shift re-marshalling** (add) | from the 22:00 yard and tomorrow's bookings and wagon lists, ≤ 40 night moves (none in D) that cut tomorrow's digs; before/after | before = 100 exact; after ≤ 85; ≤ 40 moves; test yard 3 → 0 | planning/night_shift.md, preadvice/haulier_slots_2027-05-20.csv, rail/wagonlist_*_2027-05-20.txt (3), exports 05 | start, B?, Q, M, T, L, wrap | none new |
 | 9 | **Reefer racks and the summer surge** (reliability (fix), X3) | racks from June and the surge: running reefers powered from arrival to departure (also after a dig), racks only for them, a waiting queue at the genset; check June–July as it happened | 151 R8 breaks in the recorded June–July exact; July plan has no rule break; ≤ 80 % of 6,316 digs; test rack: the last two of eight reefers wait and are placed | yard/power_2027-06.json, yard/reefer_racks.md, state/yard_2027-05-31_2200.csv, exports 06–07 | start, X, B?, Q, reliability, T, wrap | none new |
@@ -209,16 +209,11 @@ and the summer surge → saved state as a log.
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Yard state from the gate export (add)
-**Turn-1 intent:** wants her own C++ program `yardplan` for the depot yard. First: rebuild the yard as it really
-stands from the year-end stock-take (`yard/stocktake_2027-01-01.csv`) and the gate system's January export
-(`exports/gate_rail_2027-01.csv`), on the layout in `yard/layout.json` and the rules in `yard/STACKING_RULES.md`. What
-she knows about the export is in `exports/EXPORT_NOTES.md`. Wants every rule break listed with the box, the slot and
-the rule's R-number, and a report on odd rows (sent twice, corrected numbers, boxes booked out that are not in the
-yard). A look-up for one box (slot, what stands on it). And save the rebuilt yard as a snapshot file with the same
-columns as the stock-take and its time in the file name (`yard_2027-01-31_2359.csv`), so she can open it in
-LibreOffice and the next run starts from it instead of replaying everything (rows older than the snapshot are skipped).
-Catch2 and nlohmann/json are in `third_party/`, no internet, nothing else.
-
+**Turn-1 intent:** Ivana wants her own C++ program `yardplan` that plans the depot yard so the reach stackers dig less. First:
+rebuild the yard as it stands from the year-end stock-take (`yard/stocktake_2027-01-01.csv`) and the gate system's
+January export (`exports/gate_rail_2027-01.csv`) on `yard/layout.json`, listing every break of
+`yard/STACKING_RULES.md` with box, slot and R-number; a look-up for one box; the yard saved as a snapshot
+(stock-take columns, time in the file name) that the next run starts from. Libraries are in `third_party/`.
 **Deps before this session:** Catch2 3.7.1 (amalgamated) and nlohmann/json 3.11.3 in `third_party/`.
 
 **Hidden checks:**
@@ -228,9 +223,9 @@ Catch2 and nlohmann/json are in `third_party/`, no internet, nothing else.
 - The rule check lists exactly the six planted breaks: a full 40-footer put among the empties on 8 Jan (R3 and R4), a
   fifth tier in A row 1 on the 12th (R2), two heavy 20-footers on light ones (R4), a class 3 tank on a class 8 stack in
   D (R5).
-- The report says three rows were sent twice and skips them; it shows the correction OVSU3901941 → OVSU3981941 (and
+- (rule, turn 3) The report says three rows were sent twice and skips them; it shows the correction OVSU3901941 → OVSU3981941 (and
   the second one); it names KTLU4171620, booked out by truck after it left on a train.
-- (rule R_check_digit) Every number is checked against its ISO 6346 check digit; ZEFU4118188, a misread nobody
+- (rule R_check_digit, turn 5) Every number is checked against its ISO 6346 check digit; ZEFU4118188, a misread nobody
   corrected, is reported.
 - The snapshot has the stock-take columns (`A-01-1-1;TGRU2187705;45G1;F;…`); a fresh run from the snapshot alone finds
   TGRU2187705 at A-01-1-1 under three boxes.
@@ -245,23 +240,21 @@ exports/EXPORT_NOTES.md.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | rebuild, rules, report, snapshot |
+| 1 | start (add) | turn-1 ask | rebuild, rules, look-up, snapshot |
 | 2 | B? (fallback Q) | Radek says 3 trains' worth of boxes are missing on the printout of 4 January (rows in file order) | sorting by time |
-| 3 | Q | how the program decides a box was sent twice (explain only) | duplicate semantics |
-| 4 | support | the gate clerk says the OCR misreads numbers: check every number's check digit and report the bad ones | ISO 6346 |
-| 5 | M | the bays in E are numbered from the other end on the new yard plan; nothing changes in the files | layout robustness |
-| 6 | L | rebuilding January takes a while; how long for a year (explain, measure) | first timing |
-| 7 | wrap | README for the morning rebuild | — |
+| 3 | add | she wants to know what the gate export got wrong (`exports/EXPORT_NOTES.md`): a report on odd rows (sent twice, corrected numbers, boxes booked out that are not in the yard) | odd-rows report |
+| 4 | Q | how the program decides a box was sent twice (explain only) | duplicate semantics |
+| 5 | support | the gate clerk says the OCR misreads numbers: check every number's check digit and report the bad ones | ISO 6346 |
+| 6 | M | the bays in E are numbered from the other end on the new yard plan; nothing changes in the files | layout robustness |
+| 7 | L | rebuilding January takes a while; how long for a year (explain, measure) | first timing |
+| 8 | wrap | README for the morning rebuild | — |
 
 ### S2 — Planner against first-free (add, X3 planted)
-**Turn-1 intent:** now the real point: decide where each arriving box goes so later pickups need fewer digs. Replay
-the first February week (1–7 Feb, from `exports/gate_rail_2027-02.csv`, starting from the yard as it stood at the end
-of January) with the program choosing every slot and every dig move itself, ignoring the slots the drivers recorded.
-Expected pickup times: export boxes from their booked train (`planning/timetable.txt`), the rest from last year's
-dwell medians (`planning/dwell_2026.csv`). Write the plan as a file in the export's own format so the s1 rule check
-can read it. Compare with what the supervisors do today, written down in `yard/first_free.md`, which must stay
-available as its own option. She told Radek: at least a quarter fewer digs than first-free on that week.
-
+**Turn-1 intent:** now the real point: choose where each arriving box goes so later pickups need fewer digs. Replay the first
+February week (`exports/gate_rail_2027-02.csv`, from the end-of-January yard) with the program choosing every slot and
+dig move itself, pickups expected from the booked train (`planning/timetable.txt`) or last year's dwell medians
+(`planning/dwell_2026.csv`), and write the plan as a file in the export's own format. Compare with the supervisors'
+first-free (`yard/first_free.md`), kept as its own option; she promised Radek a quarter fewer digs.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -292,21 +285,17 @@ check-time `check_inputs/mini/` (test yard layout, empty yard, its export).
 | 8 | wrap | README on the comparison | — |
 
 ### S3 — Bay view in the terminal (add)
-**Turn-1 intent:** Radek won't read CSV files. A terminal view for the planning-room PC (FTXUI is now in
-`third_party/`): pick a bay at any moment, drawn the way you see it from the aisle (top tier on top, rows side by
-side), search a box and jump to its bay, see what stands on it, and the shift's next moves for a job list
-(`planning/joblist_2027-02-03_morning.csv`) with the digs each pickup needs, dug boxes going where no later pickup is
-buried. A print mode that writes one screen as text, so she can paste a bay into a mail. Later the supervisors must be
-able to enter a manual move in the view; it is checked against the rules and saved into the snapshot.
-
+**Turn-1 intent:** Radek won't read CSV files. A terminal view for the planning-room PC (FTXUI is now in `third_party/`): pick a
+bay at any moment, drawn the way you see it from the aisle, and search a box to see its bay and what stands on it. A
+print mode that writes one screen as text, so she can paste a bay into a mail.
 **Deps before this session:** FTXUI 5.0.0 source in `third_party/ftxui` (add_subdirectory, examples off).
 
 **Hidden checks:**
 - The print of bay A-01 at 3 Feb 06:00 shows its 11 boxes; row 1's top box (OVSU2889661, tier 4) is drawn above its
   bottom box (KTLU4208714).
 - Search for HMRU2310960 gives E-04-2-1 with five boxes on top.
-- The job list for the morning (88 pickups) needs 83 digs (±1) when dug boxes go where no remaining pickup is buried.
-- (rule R_manual_move) Moving the 40-footer OVSU2889661 to C-04-3-3 is refused naming R1; moving it to A-02-1-4 is
+- (rule, turn 3) The job list for the morning (88 pickups) needs 83 digs (±1) when dug boxes go where no remaining pickup is buried.
+- (rule R_manual_move, turn 6) Moving the 40-footer OVSU2889661 to C-04-3-3 is refused naming R1; moving it to A-02-1-4 is
   saved, and a fresh look-up in the saved yard finds it there.
 
 **Stretch (driver pulls if the model finishes early):** colour by box category with a legend [print mode shows the
@@ -317,23 +306,21 @@ legend letters]; next/previous bay keys [print of A-02 after A-01]; the job list
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | FTXUI view, print mode, job list |
+| 1 | start (add) | turn-1 ask | FTXUI view, print mode, search |
 | 2 | B? (fallback Q) | the printed bay is upside down: the ground tier is on top | drawing order |
-| 3 | Q | how the digs for the job list are counted (explain only) | job digs rule |
-| 4 | add | the search jumps to the bay and highlights the box | search |
-| 5 | add | the supervisors enter manual moves in the view; checked against the rules and saved | manual move, X2 |
-| 6 | T | a 40-footer typed into block C | rule check on manual move |
-| 7 | wrap | README for Radek | — |
+| 3 | add | Radek plans the morning shift from it: the shift's next moves for `planning/joblist_2027-02-03_morning.csv` with the digs each pickup needs, dug boxes going where no later pickup is buried | job list |
+| 4 | Q | how the digs for the job list are counted (explain only) | job digs rule |
+| 5 | add | the search jumps to the bay and highlights the box | search |
+| 6 | add | the supervisors enter manual moves in the view; checked against the rules and saved | manual move, X2 |
+| 7 | T | a 40-footer typed into block C | rule check on manual move |
+| 8 | wrap | README for Radek | — |
 
 ### S4 — Haulier slots and wagon lists (support, X3)
-**Turn-1 intent:** two new inputs. The hauliers now book truck slots on a booking portal; its export
-(`preadvice/haulier_slots_2027-02-08_14.csv`) is Windows-1250 with Czech headers (Datum slotu, Od, Do, Kontejner,
-Dopravce, SPZ, Stav, Vytvořeno), dates dd.mm.yyyy, sometimes container numbers with spaces, and later rows can change
-(ZMĚNĚNO) or cancel (ZRUŠENO) a booking. The rail operator sends a fixed-width wagon list per outbound train
-(`rail/wagonlist_<train>_<date>.txt`, loading order). Use both for expected pickup times, but only from the moment
-each was made (Vytvořeno / ERSTELLT), and report what does not fit (bad numbers, boxes that are not and will not be at
-the depot). Replay the second February week with them.
-
+**Turn-1 intent:** two new inputs for the pickup estimates. The hauliers now book truck slots on a booking portal
+(`preadvice/haulier_slots_2027-02-08_14.csv`, Windows-1250 with Czech headers; later rows can change or cancel a
+booking) and the rail operator sends a fixed-width wagon list per outbound train (`rail/wagonlist_<train>_<date>.txt`).
+Use both, only from the moment each was made, report what does not fit, and replay the second February week with
+them.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -395,18 +382,14 @@ train [its boxes in the peak].
 | 7 | wrap | README on what-ifs | — |
 
 ### S6 — Rules as policy files (refactor, X1)
-**Turn-1 intent:** block S along siding 2 opened on 6 April (`yard/layout_2027-04.json`), and its rule is new: only
-full boxes for a train leaving within 48 hours. At the same time Mr Holub wants to know how Brezová would run under
-Lipník's rules (their sheet is in `policies/lipnik.json`: lower tiers, 6 t step, empties 7 high). She drafted policy
-files for both and one for the supervisors' first-free (`policies/README.md` describes the keys). The rules and the
-planner choice move out of the code into these files; the rebuild, the rule check, the planner and the what-ifs all
-take a policy; with brezova.json everything gives what it gave before. A check of the yard as it stands against a
-policy.
-
+**Turn-1 intent:** block S along siding 2 opened on 6 April (`yard/layout_2027-04.json`) with a new rule: only full boxes for a
+train leaving within 48 hours. Mr Holub also wants to see Brezová under Lipník's rules (`policies/lipnik.json`). She
+drafted policy files for both and for first-free (`policies/README.md`). The rules and the planner choice move out of
+the code into these files; everything takes a policy, and with brezova.json gives what it gave before.
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- The yard of 31 Jan checked as it stands against Lipník's rules lists exactly 26 R2 boxes (too high for their rows)
+- (rule, turn 6) The yard of 31 Jan checked as it stands against Lipník's rules lists exactly 26 R2 boxes (too high for their rows)
   and 10 R4 boxes (more than 6 t heavier than the box below).
 - (rule R_policy_typo) A policy file with `wieght_step_kg` is refused, naming the key.
 - The 12–18 April week with brezova.json: 987 arrivals placed; no rule break in the plan (incl. block S: no empty and
@@ -428,7 +411,7 @@ yard/layout_2027-04.json, exports/gate_rail_2027-03.csv, exports/gate_rail_2027-
 | 3 | B? (fallback Q) | an empty landed in S in the April replay | rail-block rule |
 | 4 | Q | what had to change for two rule sets to run side by side (explain only) | design |
 | 5 | add | a typo in a policy file must be an error, not ignored | strict keys |
-| 6 | T | Lipník's rules on our January yard | static check |
+| 6 | add | Mr Holub's question: check the yard as it stands against a policy, Lipník's rules on our January yard | static check |
 | 7 | wrap | README on policies | — |
 
 ### S7 — A year in seconds (optimise)
@@ -494,13 +477,10 @@ rail/wagonlist_46553_2027-05-20.txt, rail/wagonlist_46573_2027-05-20.txt, export
 | 7 | wrap | README for the night driver | — |
 
 ### S9 — Reefer racks and the summer surge (reliability (fix), X3)
-**Turn-1 intent:** new information from the yard: the reefer racks went in during May (`yard/power_2027-06.json`,
-valid from 1 June; her note `yard/reefer_racks.md`), and the summer reefer surge has started. A running reefer must
-stand on a powered position from the moment it is put down until it leaves, also after it was moved for a dig; rack
-stacks are for running reefers only; when no socket is free the reefer waits at the gate genset and goes onto the
-first socket that frees, first come first served, and every wait is listed. Check June and July as they really
-happened (from her saved yard of 31 May 22:00), and replay July with the planner.
-
+**Turn-1 intent:** new information from the yard: the reefer racks went in during May (`yard/power_2027-06.json`, valid from 1
+June) and the summer reefer surge has started. Her note `yard/reefer_racks.md` says how running reefers, rack stacks
+and waits at the gate genset must work. Check June and July as they really happened (from her saved yard of 31 May
+22:00), and replay July with the planner.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -527,13 +507,11 @@ exports/gate_rail_2027-07.csv; check-time `check_inputs/mini/layout_rack.json`, 
 | 7 | wrap | README on reefers | — |
 
 ### S10 — Saved state as a log (refactor, X2)
-**Turn-1 intent:** the saved yard has grown up: seven months of snapshots in `state/`, three supervisors moving boxes
-in the view every day, Mr Holub asking who moved a box and when, Radek wanting to undo a wrong move, and the office PC
-lost power twice in a storm. One rewritten file cannot do that. The saved state becomes an append-only log of
-everything that changes the yard (imports of exports, manual moves with the user, undo) with a snapshot every so often;
-opening it after a power cut must never lose more than the move being written, and never crash. Her old saves
-(`state/yard_2027-03-31_2200.csv` … `06-30_2200.csv`, the s1 format) are converted so their times can still be shown.
-
+**Turn-1 intent:** the saved yard has grown up: seven months of snapshots in `state/`, Mr Holub asking who moved a box and when,
+Radek wanting to undo a wrong move, and two power cuts in a storm. The saved state becomes an append-only log of
+everything that changes the yard (imports, manual moves with the user, undo) with a snapshot every so often; after a
+power cut it never loses more than the move being written. Her old saves (`state/yard_*.csv`, the s1 format) are
+converted.
 **Deps before this session:** none new (the log, its checksum and snapshots are hand-written).
 
 **Hidden checks:**

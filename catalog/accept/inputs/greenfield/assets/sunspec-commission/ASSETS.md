@@ -79,3 +79,8 @@ a point; repeating groups sized per firmware), seed 2318.
 
 Sizes: samples ≈ 0.53 MB (92 files), check_inputs ≈ 0.2 MB, truth ≈ 0.41 MB, gen ≈ 0.1 MB; everything committed,
 nothing above 0.5 MB per file. Staged per session: the whole `commissioning/` folder (0.53 MB) before s1.
+
+**Change 2026-12-14 (front-load pass):** `samples/commissioning/notes/oakfield-visit.md` gained her list of SunSpec's
+not-implemented values per point type and how the tool should treat them (NOT IMPLEMENTED, INCOMPLETE, `set`
+refuses), so the s6 turn-1 ask can point to the note instead of restating the rules. Samples, truth and checks are
+unchanged; MANIFEST hashes regenerated.

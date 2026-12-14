@@ -10,5 +10,6 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_redaction_log | s2 | Turn 2-4: a redaction log per month: each redacted transaction with the supplier number, the register type and the register entry that caused it. | s2.redaction_log |
 | R_reuse | s3 | Turn 2-4: a decision is stored and reused: a supplier decided in December is never queued again in January. | s3.decisions_reused |
 | R_no_empty_version | s5 | Turn 2-4: republishing a month whose content did not change makes no new version. | s5.no_change_no_version |
+| R_cards | s5 | Turn 3: card spend goes in the monthly file too: purchase-card lines over £500 as Purchase card, code 5901, merchant as supplier, blank ID, a Merchant Category column at the end, never the cardholder. | s5.card_lines_in_january |
 | R_reconciliation | s6 | Turn 2-4: a reconciliation per month: ledger net total = published total + total below the threshold, and the netted pairs listed. | s6.reconciliation |
 | R_inactive_all | s9 | Turn 2-4: every payment to a supplier marked INACTIVE on the payment date, not only those over the threshold. | s9.inactive_supplier |

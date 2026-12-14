@@ -130,15 +130,15 @@ explanations only.
 
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
-| 1 | **Kestrel into the outbox** (add) | NewsML-G2 → import files, quarantine, skip pictures, ingest + watcher | 14 files exact; fields; paragraphs; `&`; £ in Latin-1; flash; h2/inline; KW0415 quarantined; log; watcher | captures/kestrel/2026-03-02/, docs/kestrel-feed-guide.md, docs/iptc-mediatopics.csv, newsroom/import-format.md | commander, fast-xml-parser, yaml, typescript, @types/node |
+| 1 | **Kestrel into the outbox** (add) | replace the vendor's ingest module; first NewsML-G2 → import files, quarantine, skip pictures (`ingest`; the watcher comes at turn 5) | 14 files exact; fields; paragraphs; `&`; £ in Latin-1; flash; h2/inline; KW0415 quarantined; log; watcher | captures/kestrel/2026-03-02/, docs/kestrel-feed-guide.md, docs/iptc-mediatopics.csv, newsroom/import-format.md | commander, fast-xml-parser, yaml, typescript, @types/node |
 | 2 | **Story versions** (add) | newest version wins; history; late versions | v4 live; late v2 ignored; first seen at v2; slugline/urgency change; log words; history | captures/kestrel/2026-03-03/ | — |
-| 3 | **The outage night** (reliability: fix from a field report) | resend duplicates, conflicts, half-written files, restart | 8 files after resend; duplicates incl. re-serialised; v2 survives v1 repeat; conflict keeps first + notice; partial waits, completes once, quarantined after 10 min | captures/kestrel/2026-03-04/, 2026-03-05-resend/, 2026-03-05-partial/, notes/night-desk-2026-03-05.txt | — |
+| 3 | **The outage night** (reliability: fix from a field report) | resend duplicates, conflicts, restart (half-written files at turn 4) | 8 files after resend; duplicates incl. re-serialised; v2 survives v1 repeat; conflict keeps first + notice; partial waits, completes once, quarantined after 10 min | captures/kestrel/2026-03-04/, 2026-03-05-resend/, 2026-03-05-partial/, notes/night-desk-2026-03-05.txt | — |
 | 4 | **Embargoes and kills** (add) | hold to the embargo, lift, kill, withhold, correct; held list; clock | nothing early; released on time; update while held; lifted; past embargo; kill removes + notice; kill while held never out; correction marked; withhold back | captures/kestrel/2026-03-09/, 2026-03-10/, notes/embargo-policy.txt | — |
-| 5 | **Desks and pictures** (add) | desk routing via Media Topics; picture captions in the story | soccer → sport via broader; first match; default; unknown code logged; captions before/after text; re-caption | captures/kestrel/2026-03-12/, newsroom/desks.yaml | — |
+| 5 | **Desks and pictures** (add) | desk routing via Media Topics (picture captions in the story at turn 2) | soccer → sport via broader; first match; default; unknown code logged; captions before/after text; re-caption | captures/kestrel/2026-03-12/, newsroom/desks.yaml | — |
 | 6 | **Norgrove's text wire** (support) | the ANPA-style NGS feed through the same model | 7 stories; writethru v3; joined lines, dateline, trailer; Latin-1; mapping; flash; kill notice; correction; HOLD FOR RELEASE; keyword reuse; odd category | captures/norgrove/, docs/norgrove-format.txt | — |
-| 7 | **The clocks weekend** (reliability: fix from new data) | offsets, offset-less = UTC, UK local times that never/twice happen, local held list | offsets honoured; 08:00 not at 07:30; stored UTC; 0130-gap not early, released later; BST without zone; held list local + flags | captures/weekend-2026-03-28/, docs/kestrel-feed-guide-2.4-changes.md, notes/clock-change-weekend.txt | — |
-| 8 | **Ostra Presse and the same story twice** (support) | third agency (prefixed 2.25, NITF, codes, languages) + duplicate flag | outbox; NITF body; UTC; codes mapped; unmapped logged; French skipped; two duplicates; decoy not; later arrival marked; desk from mapped codes | captures/ostra/2026-04-14/, captures/kestrel/2026-04-14/, docs/ostra-feed-guide.md, docs/ostra-codes.csv | — |
-| 9 | **Captions go to the DAM** (remove) | import format v2: remove caption extraction, add pictureRefs, migrate the outbox | schema 2 + refs in order; no photos/captions; empty refs; pictures logged skipped; old outbox migrated | newsroom/import-format-v2.md | — |
+| 7 | **The clocks weekend** (reliability: fix from new data) | offsets, offset-less = UTC, UK local times that never/twice happen (local held list at turn 4) | offsets honoured; 08:00 not at 07:30; stored UTC; 0130-gap not early, released later; BST without zone; held list local + flags | captures/weekend-2026-03-28/, docs/kestrel-feed-guide-2.4-changes.md, notes/clock-change-weekend.txt | — |
+| 8 | **Ostra Presse and the same story twice** (support) | third agency (prefixed 2.25, NITF, codes, languages); duplicate flag at turn 2 | outbox; NITF body; UTC; codes mapped; unmapped logged; French skipped; two duplicates; decoy not; later arrival marked; desk from mapped codes | captures/ostra/2026-04-14/, captures/kestrel/2026-04-14/, docs/ostra-feed-guide.md, docs/ostra-codes.csv | — |
+| 9 | **Captions go to the DAM** (remove) | import format v2: remove caption extraction, add pictureRefs (outbox migration at turn 3) | schema 2 + refs in order; no photos/captions; empty refs; pictures logged skipped; old outbox migrated | newsroom/import-format-v2.md | — |
 | 10 | **Election night** (optimise) | 20,000 deliveries in an hour, quickly, without a watcher storm | < 180 s and < 1 GB; 4,300 stories; final versions; 20,000 log rows; watcher with backlog; small feeds unchanged | election-night/election-night-2026-05-07.tar | — |
 
 Shape: four adds (s1, s2, s4, s5), two fixes driven by new field material (s3 the outage resend, s7 the clocks
@@ -151,22 +151,18 @@ feature (s9) and an optimise beat at the real peak of the year (s10).
 > prompt writer, never wording.
 
 ### S1 — Kestrel into the outbox (add)
-**Turn-1 intent:** wants a TypeScript daemon + CLI `wiredesk` to replace the newsroom system's wire-ingest module
-(its vendor ends support in June). First agency: Kestrel, NewsML-G2, one item per file in a drop folder. Read the
-items, and for each text story write one JSON file into `outbox/` exactly as `newsroom/import-format.md` says (file
-`KWS_<item>.json`; guid, version, headline, slugline, byline, dateline, urgency, Media Topic subjects, body as plain
-paragraphs; desk `news` for now). Files that are not valid XML go to `quarantine/` with the reason; picture items and
-anything that is not a text story are skipped, the newsroom system only takes text. `wiredesk ingest` for a one-off
-pass over a folder, `wiredesk run` as the long-running watcher. Monday's capture is in `captures/kestrel/2026-03-02/`,
-Kestrel's guide in `docs/`. commander, fast-xml-parser, yaml, typescript and @types/node are vendored; tests with
-node:test. The desk server has no internet access.
+**Turn-1 intent:** Joel wants a TypeScript daemon `wiredesk` to replace the newsroom system's wire-ingest module, whose vendor ends
+support in June. First agency: Kestrel (NewsML-G2, one item per file). First move: `wiredesk ingest` over Monday's
+capture (`captures/kestrel/2026-03-02/`, guide in `docs/`) writes each text story into `outbox/` exactly as
+`newsroom/import-format.md` says; invalid XML goes to `quarantine/` with the reason and pictures are skipped. Deps are
+vendored, tests with node:test; no internet.
 **Deps:** typescript 5.6.3, @types/node 22.10.2, commander 12.1.0, fast-xml-parser 4.5.1, yaml 2.6.1.
 **Fixtures:** captures/kestrel/2026-03-02/, docs/kestrel-feed-guide.md, docs/iptc-mediatopics.csv, newsroom/import-format.md.
 **Hidden checks:** outbox = the 14 text stories; KW0401 fields (headline, slugline, version, dateline BIRMINGHAM,
 medtop:09000000, urgency, guid) and its four paragraphs in order; `A&E` decoded; curly quotes intact; KW0415 in
 quarantine; pictures not in the outbox; (rule) £86 and £1,632 from the ISO-8859-1 item; (rule) the flash goes out with
 an empty body; (rule) `h2` becomes its own paragraph and `<b>` is plain text; (rule) the wire log CSV with
-`time_utc,agency,item,version,action,detail` (published / skipped / quarantined); (rule) the watcher takes what is
+`time_utc,agency,item,version,action,detail` (published / skipped / quarantined); (rule, turn 5) the watcher takes what is
 already in the drop folder at start and stops cleanly on Ctrl-C.
 
 | T | Type | Intent | What it tests |
@@ -175,7 +171,7 @@ already in the drop folder at start and stops cleanly on Ctrl-C.
 | 2 | B? (fallback Q) | the energy-bill story shows "?86" | ISO-8859-1 declaration |
 | 3 | add | a wire log CSV, one row per delivered file, with the action and why | log |
 | 4 | B? | the 07:05 flash never reached the desk | headline-only items |
-| 5 | add | after a reboot the watcher must pick up what arrived while it was down; Ctrl-C stops it cleanly | watcher start/stop |
+| 5 | add | the desk wants it running all night: `wiredesk run` as the long-running watcher on the drop folder; after a reboot it picks up what arrived while it was down; Ctrl-C stops it cleanly | watcher start/stop |
 | 6 | Q | how the battery story's sub-heading and bold word come out (explain only) | body rules |
 | 7 | wrap | README: running the watcher, the folders | — |
 
@@ -183,7 +179,8 @@ already in the drop folder at start and stops cleanly on Ctrl-C.
 **Turn-1 intent:** Kestrel sends updates as new versions of the same guid. Keep only the newest in the outbox (the
 newsroom system re-imports the file), keep every version received in a history store, and add `wiredesk history
 <story>` listing each version with its time and headline. Kestrel's two send queues mean versions can arrive out of
-order: a version older than the live one must never overwrite it. Tuesday's capture: `captures/kestrel/2026-03-03/`.
+order: a version older than the live one must never overwrite it. Every delivered file gets a row in a wire log CSV
+(`time_utc,agency,item,version,action,detail`). Tuesday's capture: `captures/kestrel/2026-03-03/`.
 **Fixtures:** captures/kestrel/2026-03-03/.
 **Hidden checks:** outbox = 5 stories; KW0521 live at v4 with the added paragraph; the late v2 headline never in the
 file; KW0533 published at v2 (v1 never came); KW0530's new slugline replaces; KW0536 urgency 3 at v3; (rule) log says
@@ -199,12 +196,9 @@ file; KW0533 published at v2 (v1 never came); KW0530's new slugline replaces; KW
 | 6 | wrap | README | — |
 
 ### S3 — The outage night (reliability: fix from a field report)
-**Turn-1 intent:** first nights live: Kerry's note (`notes/night-desk-2026-03-05.txt`) and the captures. Kestrel
-went down for 80 minutes and re-sent all of Wednesday when it came back: repeats must not reach the desk again, even
-when the agency re-serialised them; the same version with a different headline is a conflict (keep the first, log it,
-leave the night editor a notice). Half-written files sat in the drop folder during catch-up: wait for a file that is
-still being written (no closing `</newsItem>` yet) for up to 10 minutes before quarantining it, but a complete file that
-is broken still goes to quarantine at once. And after the 04:00 restart nothing may come through twice.
+**Turn-1 intent:** first nights live: Kerry's note (`notes/night-desk-2026-03-05.txt`) and the captures. Kestrel went down for 80
+minutes and re-sent all of Wednesday when it came back. Repeats must not reach the desk again, even after the 04:00
+restart; when the same version comes back with a different headline, keep the first.
 **Fixtures:** captures/kestrel/2026-03-04/, captures/kestrel/2026-03-05-resend/, captures/kestrel/2026-03-05-partial/,
 notes/night-desk-2026-03-05.txt.
 **Hidden checks:** after Wednesday then the resend (two separate runs) the outbox has 8 stories; resend rows are
@@ -222,13 +216,10 @@ snapshot nothing is quarantined; KW0790 published once at 03:12:41; KW0791 quara
 | 6 | wrap | README: what the night desk sees | — |
 
 ### S4 — Embargoes and kills (add)
-**Turn-1 intent:** the night desk procedure (`notes/embargo-policy.txt`): embargoed stories wait until their embargo
-and then go out; an agency can lift an embargo with a new version; kills take the story out of the outbox at once
-and leave the night editor a notice saying what the agency said and whether and when it had gone out; withholds are
-temporary kills; corrections replace the story marked as a correction with the agency's note. `wiredesk held` lists
-what is waiting and until when; `wiredesk release` runs the scheduled releases (the watcher does it on its own); a way
-to run with a pretend clock (`--now`) so the desk can test a night without waiting for it. Captures:
-`captures/kestrel/2026-03-09/a`, `…/b`, `captures/kestrel/2026-03-10/`.
+**Turn-1 intent:** the night desk procedure (`notes/embargo-policy.txt`) comes into wiredesk: embargoes, lifts, kills, withholds and
+corrections handled as it says, with a notice for the night editor on a kill. `wiredesk held` lists what is waiting
+and until when; `wiredesk release` runs the scheduled releases; `--now` sets a pretend clock so the desk can test a
+night. Captures: `captures/kestrel/2026-03-09/a`, `…/b`, `captures/kestrel/2026-03-10/`.
 **Fixtures:** captures/kestrel/2026-03-09/, captures/kestrel/2026-03-10/, notes/embargo-policy.txt.
 **Hidden checks:** at 23:59 nothing embargoed is in the outbox; at 00:01:30 KW0602 is out and KW0603 (07:00) is not;
 held list at 23:59 has KW0602/KW0603, not the lifted KW0604 or the killed KW0641; KW0603 released as v2; KW0604 out after
@@ -247,25 +238,23 @@ never out and its notice says never published; (rule) KW0650 back at v3; (rule) 
 | 7 | wrap | README: the night desk's commands | — |
 
 ### S5 — Desks and pictures (add)
-**Turn-1 intent:** the morning conference agreed desk routing (`newsroom/desks.yaml`): a story goes to the first desk
-that has one of its subjects or a broader topic of one (`docs/iptc-mediatopics.csv` has the `broader` column), else
-the default desk. And the subs want Kestrel's picture captions with the stories: attach each picture's caption and
-credit to the story that links it (the `photos` block in the import format), whichever arrives first; a `wiredesk
-captions <story>` command for the picture desk to check them; caption extraction switchable per agency in wiredesk's
-config (on for Kestrel). Captures: `captures/kestrel/2026-03-12/a` and `…/b` twenty minutes later.
+**Turn-1 intent:** the morning conference agreed desk routing (`newsroom/desks.yaml`): a story goes to the first desk that has one of
+its subjects or a broader topic of one (`docs/iptc-mediatopics.csv` has the `broader` column), else the default desk.
+Captures: `captures/kestrel/2026-03-12/a` and `…/b` twenty minutes later.
 **Fixtures:** captures/kestrel/2026-03-12/, newsroom/desks.yaml.
 **Hidden checks:** the stadium story (soccer + business) → sport through `broader`; junior doctors (health + labour) →
 health; factory orders → business; canal (environment) → news; (rule) the unknown code 20001234 → news and named in the
-log; captions for the stadium story include the picture that arrived first and the one that arrived 20 minutes later;
+log; (rule, turn 2) captions for the stadium story include the picture that arrived first and the one that arrived 20 minutes later;
 (rule) the canal picture's v2 caption replaces v1.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | routing + captions |
-| 2 | B? | the stadium story is not on the sports desk | broader chain |
-| 3 | add | unknown subject codes: default desk and a log line | unknown topic |
-| 4 | B? | Kestrel re-captioned the canal picture and the desk still has the old words | picture versions |
-| 5 | wrap | README: desks file, captions | — |
+| 1 | start (add) | turn-1 ask | routing |
+| 2 | add | the subs want Kestrel's picture captions with the stories: attach each picture's caption and credit to the story that links it (the `photos` block in the import format), whichever arrives first; a `wiredesk captions <story>` command for the picture desk; caption extraction switchable per agency in the config (on for Kestrel) | captions |
+| 3 | B? | the stadium story is not on the sports desk | broader chain |
+| 4 | add | unknown subject codes: default desk and a log line | unknown topic |
+| 5 | B? | Kestrel re-captioned the canal picture and the desk still has the old words | picture versions |
+| 6 | wrap | README: desks file, captions | — |
 
 ### S6 — Norgrove's text wire (support)
 **Turn-1 intent:** Norgrove's text service moves from the old module to wiredesk: ANPA-1312-style files
@@ -294,8 +283,7 @@ report held until 00:01 GMT on the 17th and then out with that embargo; (rule) T
 weekend's captures (`captures/weekend-2026-03-28/`) and Kestrel's guide 2.4 note (`docs/kestrel-feed-guide-2.4-changes.md`)
 bring new cases: Kestrel times with `+01:00`/`+02:00` and a few with no offset (UTC, says the guide); Norgrove HOLD FOR
 RELEASE times with and without GMT/BST, one at 0130 on 29 March (that time never existed) and one at 0130 on 25
-October (it happens twice). The desk's rule: never early, so a local time that could mean two instants (or none) uses
-the later one and is flagged on the held list. The held list should show UK local time with GMT/BST as well as UTC.
+October (it happens twice). Nothing may go out early.
 **Fixtures:** captures/weekend-2026-03-28/, docs/kestrel-feed-guide-2.4-changes.md, notes/clock-change-weekend.txt.
 **Hidden checks:** at 07:30 UTC Sunday the care survey (03:00+01:00), the fishing deal (09:00+02:00) and the 0600 BST
 tourism story are out; the care survey's embargo stored as 02:00Z; school meals (2330 Saturday GMT) out at 23:40; (rule)
@@ -313,35 +301,32 @@ the 0001 Monday housing story (BST, zone omitted) out by 00:00 UTC Monday while 
 | 6 | wrap | README | — |
 
 ### S8 — Ostra Presse and the same story twice (support)
-**Turn-1 intent:** from April the publisher takes Ostra Presse (Brussels): NewsML-G2 2.25 with `nar:`-prefixed
-elements, NITF bodies, French and English versions as separate items (English only for the desks; French skipped and
-logged), Ostra's own subject codes mapped with `docs/ostra-codes.csv` (`docs/ostra-feed-guide.md`). With two agencies on
-the same international stories, the desks want the second copy of a story marked: on the later-arriving item set
-`duplicateOf` to the earlier one's `<AGENCY>_<item>`, when the lower-case words of 3+ letters or digits from headline +
-first paragraph have a Jaccard similarity of at least 0.5 and the two are within 12 hours.
+**Turn-1 intent:** from April the publisher takes Ostra Presse (Brussels, `docs/ostra-feed-guide.md`): NewsML-G2 2.25 with
+`nar:`-prefixed elements, NITF bodies, French and English versions as separate items (English only for the desks;
+French skipped and logged), Ostra's own subject codes mapped with `docs/ostra-codes.csv`.
 **Fixtures:** captures/ostra/2026-04-14/, captures/kestrel/2026-04-14/, docs/ostra-feed-guide.md, docs/ostra-codes.csv.
 **Hidden checks:** outbox = 3 Kestrel + 4 English Ostra stories; Ostra's NITF body, headline, UTC versionCreated (09:40Z),
-agency OPX; EUR/ECO → medtop:11000000/04000000 and no `opx:` left; French item `skipped` in the log; the summit and tunnel
-stories marked `duplicateOf` KWS_KW1104 / KWS_KW1107; the farm ministers story not marked; with desks, the summit story
+agency OPX; EUR/ECO → medtop:11000000/04000000 and no `opx:` left; French item `skipped` in the log; (rule, turn 2) the summit and tunnel
+stories marked `duplicateOf` KWS_KW1104 / KWS_KW1107; (rule, turn 2) the farm ministers story not marked; with desks, the summit story
 → business (first desk in file order); (rule) JUS and XYZ reported unmapped; (rule) Ostra first → Kestrel's copy is the
 one marked.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | third adapter, mapping |
-| 2 | add | codes missing from Ostra's table: log them with the story | unmapped |
-| 3 | add | the later copy is the one marked, whichever agency | direction |
-| 4 | Q | how similar the farm ministers story is to the summit story (explain only) | threshold |
-| 5 | L | a week of both agencies: how long the duplicate check takes | scale hint |
-| 6 | wrap | README | — |
+| 2 | add | the desks ran the EU summit story twice: with two agencies on the same stories, mark the second copy: `duplicateOf` the earlier one's `<AGENCY>_<item>` when the lower-case words of 3+ letters or digits from headline + first paragraph have a Jaccard similarity of at least 0.5 and the two are within 12 hours | duplicates |
+| 3 | add | codes missing from Ostra's table: log them with the story | unmapped |
+| 4 | add | the later copy is the one marked, whichever agency | direction |
+| 5 | Q | how similar the farm ministers story is to the summit story (explain only) | threshold |
+| 6 | L | a week of both agencies: how long the duplicate check takes | scale hint |
+| 7 | wrap | README | — |
 
 ### S9 — Captions go to the DAM (remove)
-**Turn-1 intent:** the picture desk has moved to a picture library (DAM) that takes agency pictures directly and keeps
-their captions current; captions copied into stories went stale twice last month (a re-captioned picture printed with
-its old caption). The newsroom system's import format v2 (`newsroom/import-format-v2.md`) drops `photos` and adds
-`schema: 2` and `pictureRefs`. Remove the caption extraction added in s5 (the photos block, the `captions` command and
-the per-agency switch; an old config that still sets it gets a clear message), write format v2, and provide a command
-that rewrites the files already in `outbox/` to v2 before the old importer is switched off.
+**Turn-1 intent:** the picture desk has moved to a picture library (DAM) that takes agency pictures directly and keeps their
+captions current; captions copied into stories went stale twice last month. The newsroom system's import format v2
+(`newsroom/import-format-v2.md`) drops `photos` and adds `schema: 2` and `pictureRefs`. Remove the caption extraction
+from s5 (the photos block, the `captions` command and the per-agency switch; an old config that still sets it gets a
+clear message) and write format v2.
 **Fixtures:** newsroom/import-format-v2.md.
 **Hidden checks:** the stadium story has `schema: 2` and both picture guids in `pictureRefs` in Kestrel's order; no
 `photos`, caption text or credit in import files; stories without pictures have `pictureRefs: []`; (rule) picture

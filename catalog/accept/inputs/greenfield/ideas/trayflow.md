@@ -175,11 +175,10 @@ Kinds: 6 add, 1 fix (card kind `reliability`), 1 refactor, 1 support, 1 optimise
 > prompt writer, never wording.
 
 ### S1 — Tomorrow's tray demand (add)
-**Turn-1 intent:** wants a Go CLI `trayflow` for the unit's planning. First: from tomorrow's theatre lists
-(`sterile/lists/2026-03-11_norbridge.csv` comma export, `…_colne.csv` semicolon export from Colne's theatre system),
-the tray catalogue and the procedure → tray mapping (`sterile/catalogue/`), count the tray uses per tray type for the
-day and compare with the sets owned; print a table with uses, sets owned and the shortfall. Only cobra is vendored, and the unit's planning PC has no outside
-network.
+**Turn-1 intent:** Rhys wants a Go CLI `trayflow` that plans the unit's tray turnaround so Colne stops finding a hip
+set on the cooling racks at 07:30. First: from tomorrow's theatre lists (`sterile/lists/2026-03-11_norbridge.csv`,
+`…_colne.csv` in Colne's semicolon export) with the catalogue and mapping in `sterile/catalogue/`, count uses per tray
+type against the sets owned and show the shortfall. Only cobra is vendored; the planning PC has no outside network.
 **Deps:** github.com/spf13/cobra v1.8.1 (+ pflag v1.0.5, mousetrap v1.1.0).
 **Fixtures:** sterile/sites.csv, sterile/catalogue/trays.csv, sterile/catalogue/procedure_trays.csv,
 sterile/lists/2026-03-11_norbridge.csv, sterile/lists/2026-03-11_colne.csv.
@@ -219,14 +218,11 @@ minimum number of washer loads (21) and steriliser loads (16).
 | 6 | wrap | README | — |
 
 ### S3 — Planning the night: loads and packers (add)
-**Turn-1 intent:** the real plan. Sets claim tomorrow's uses (shelf first, then in the order they come back; each set
-the earliest unclaimed use of its type); every queue is served by urgency (the van the set must catch); washers and
-sterilisers start a load as soon as one is free, with the most urgent waiting sets that fit; and **staff allocation**:
-each set is packed by a named packer from the roster (`sterile/unit/roster_2026-03-10.csv`) who is on shift, holds the
-competency (general, orthopaedic, ophthalmic) and can finish before the shift ends. Output: the plan per set (loads,
-packer, ready time), coverage per case tray (ok if it arrives by start − set-up, late if after that but before the
-start, missed if after the start or no van is left, shortfall if no set), and a work list per packer for the shift
-leads. Planning starts at 2026-03-10 12:00.
+**Turn-1 intent:** now the real plan for the night, from 2026-03-10 12:00. Sets claim tomorrow's uses (shelf first,
+then in return order); every queue serves the set with the earliest van to catch; a washer or steriliser starts a load
+once free. Each set goes to an on-shift packer from `sterile/unit/roster_2026-03-10.csv` who holds the competency and
+can finish before the shift ends. Show the plan per set with coverage per case tray: ok by start − set-up, late before
+the start, missed after it or with no van left, shortfall with no set.
 **Fixtures:** sterile/unit/roster_2026-03-10.csv.
 **Hidden checks:** coverage = truth (124 uses: 114 ok, 1 late, 1 missed, 8 shortfall); CV-77336 / CV-77356 /
 CV-77388 ORTH-POWER shortfall; CV-77379 ORTH-POWER missed; CV-77327 ORTH-POWER late; (rule) plan ready times = truth
@@ -244,12 +240,12 @@ T12 at 23:30, nights pack the hips); (rule) the report names the missed and shor
 | 7 | wrap | README | — |
 
 ### S4 — Warm trays from Colne (fix)
-**Turn-1 intent:** Colne's theatre manager sent `sterile/reports/colne_theatre_report_2026-03-12.txt`: on the 11th
-the first hip sets arrived warm and one reamer tray was a wet pack. Rhys weighed every tray type
+**Turn-1 intent:** Colne's theatre manager reports warm hip sets and a wet reamer tray on the 11th
+(`sterile/reports/colne_theatre_report_2026-03-12.txt`). Rhys weighed every tray type
 (`sterile/catalogue/tray_weights_2026-03.csv`) and the Authorising Engineer set new rules: cooling 30 / 45 / 60 min
 for under 5 kg / 5–8 kg / 8 kg and over, and trays of 10 kg and over only on ST3's extended-dry program (85 min; a
-load with one such tray runs P7). Plan the 11th again with these rules and show what changes. (This is new
-information, not a defect: the s3 plan followed the rules it was given.)
+load with one such tray runs P7). Plan the 11th again with these rules and the same tie-breaks (longest-waiting set,
+then barcode; lowest staff code) and show what changes. (New information, not a defect: s3 followed its rules.)
 **Fixtures:** sterile/catalogue/tray_weights_2026-03.csv, sterile/reports/colne_theatre_report_2026-03-12.txt.
 **Hidden checks:** coverage = truth (112 ok, 2 late, 2 missed); CV-77322's ORTH-HIP-PRIM now missed; (rule) steriliser
 loads = truth: every set of a ≥ 10 kg type on ST3, never ST1/ST2; ORTH-HIP-PRIM/05 sterilised 01:23 on ST3 and ready

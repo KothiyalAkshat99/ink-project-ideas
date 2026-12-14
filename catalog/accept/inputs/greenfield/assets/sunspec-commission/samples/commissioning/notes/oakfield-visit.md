@@ -17,3 +17,12 @@ Back in the office, against these captures, the tool shows nonsense in places:
 So these firmwares fill everything they don't implement with the SunSpec "not implemented" patterns. None of our
 simulator files had a single one of those. Also: I'd like the simulator to replay these captures, so I can show
 the client's engineer the same numbers in the office.
+
+SunSpec's "not implemented" values per point type (from the SunSpec model spec, so they are in one place):
+  int16 and sunssf (scale factors) 0x8000; uint16, enum16, bitfield16 0xFFFF; int32 0x80000000;
+  uint32, enum32, bitfield32 0xFFFFFFFF; accumulators (acc16/acc32/acc64) 0; float32 NaN; strings all zero.
+  A point whose scale factor is not implemented is not implemented either.
+
+How the tool should treat them: "not implemented" everywhere (scan, get, check, report), never a number. In a sheet
+check a required setting that isn't implemented is NOT IMPLEMENTED and the verdict INCOMPLETE (not PASS, not FAIL);
+optional ones are only listed. `set` refuses them.

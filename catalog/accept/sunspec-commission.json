@@ -27,7 +27,7 @@
     {
       "theme": "Modbus client and simulator",
       "kind": "add",
-      "intent": "A hand-written Modbus TCP client (read holding/input registers, write one or several, exceptions by code and name, hex and decimal) and a simulator serving the service tool's CSV export or a modpoll capture of the bench unit.",
+      "intent": "Her own commissioning tool `scom` (TypeScript, Node 22) to read, check and set inverter settings on site; first the plumbing: a hand-written Modbus TCP client (read and write registers, exceptions shown by code and name) and a simulator serving her register dumps (the Arvenko service tool's CSV export) on a local port so she can work without the bench unit. No Modbus package from npm; tests with node:test.",
       "fixtures": "commissioning/dumps/bench/ax20_bench_2026-09-03.csv; commissioning/dumps/bench/ax20_bench_modpoll.txt",
       "check": "Reading 40000 shows 5375 6E53; 39990 gives exception 02 and 130 registers are refused; a write of 700 reaches 40233; the simulator answers EXC 01/02/03, reads back FC6/FC16 writes, keeps transaction ids apart and serves the modpoll capture at address 40000, not 40001."
     },
@@ -48,28 +48,28 @@
     {
       "theme": "Commissioning sheets and signed reports",
       "kind": "add",
-      "intent": "YAML site sheets (expect, tol, min_version, required), a check of a device against a sheet with a verdict and exit code, a Markdown + CSV report with the engineer's sign-off and a SHA-256 fingerprint, and verify-report.",
+      "intent": "YAML site sheets (format in the header of sheets/haverleigh-farm-shop.yaml) and `scom check` of a device against a sheet: expected, actual and PASS/FAIL per setting, an overall verdict, exit code 0 only on PASS, and a Markdown report (site, job, device identity, table, verdict, engineer, date).",
       "fixtures": "commissioning/sheets/haverleigh-farm-shop.yaml",
       "check": "Haverleigh on the bench is FAIL; firmware 2.8.1 fails a 2.10.0 minimum; the export limit 100.0 and DISABLED fail, VRef 230.0 passes within tolerance; a report edited by hand fails verification; a misspelt key is named."
     },
     {
       "theme": "Guarded writes and apply",
       "kind": "add",
-      "intent": "Set one point in engineering units with scale factor, read-back and an append-only write log; refuse read-only points and values the register can't hold; apply a whole sheet's differences after one confirmation.",
+      "intent": "Set one point in engineering units (or an enum name) with the scale factor, current → new, write, read-back and an append-only write log; refuse read-only points and values the register can't hold at its resolution (naming the nearest it can).",
       "fixtures": "commissioning/sheets/haverleigh-farm-shop.yaml",
       "check": "70 % reaches 40233 as raw 700, ENABLED as 1 at 40237; WRtg and 230.25 V are refused with nothing written; a clamped WMax read back as 20000 fails; apply writes exactly the two differing settings and names the firmware line."
     },
     {
       "theme": "The first real site",
       "kind": "reliability",
-      "intent": "Oakfield captures: show the SunSpec not-implemented pattern of every type (and points under an unimplemented scale factor) as not implemented everywhere, NOT IMPLEMENTED / INCOMPLETE in sheet checks, float32 meters, and replay multi-poll captures in the simulator.",
+      "intent": "Oakfield captures (notes/oakfield-visit.md): handle SunSpec's not-implemented pattern of every type as her note says (not implemented everywhere, including points under an unimplemented scale factor; NOT IMPLEMENTED and an INCOMPLETE verdict in sheet checks; set refuses them), and the float32 meter (model 213).",
       "fixtures": "commissioning/notes/oakfield-visit.md; commissioning/dumps/site/oakfield-cold-store/; commissioning/sheets/oakfield-cold-store.yaml",
       "check": "TmpTrns, DCA under a 0x8000 scale factor, ActVAh, Tms, TmSrc and INV04's WH are not implemented; the meter reads -24180.5 W and PFphA is not NaN; INV02 is INCOMPLETE, never 655.35 Hz; INV05 fails on 264.5 V; the replay serves 8000/FFFF raw."
     },
     {
       "theme": "Whole-site check",
       "kind": "optimise",
-      "intent": "Check Eastgate's 40 inverters behind four RS-485 gateways in under 10 s within the hardware's limits (one request per gateway at a time, two connections, 50 ms per inverter, 1 s timeout, retries, exception 0x0B) with a site report.",
+      "intent": "Check Eastgate's 40 inverters behind four RS-485 gateways (notes/eastgate-gateways.md) in under 10 s within what the hardware tolerates, an inverter the gateway reports as not responding shown as unreachable without holding up the rest, and a site report (one line per inverter, totals, failing settings).",
       "fixtures": "commissioning/notes/eastgate-gateways.md; commissioning/sites/eastgate-dc/inventory.csv; commissioning/sheets/eastgate-dc.yaml; commissioning/dumps/site/eastgate-dc/",
       "check": "A04, B09 and C03 fail, D10 is unreachable, C07 and the other 35 pass; the site takes under 10 s with no request inside 50 ms to one inverter and at most 2 connections per gateway.",
       "followups": [
@@ -97,7 +97,7 @@
     {
       "theme": "Pellam on RS-485",
       "kind": "refactor",
-      "intent": "A second transport (Modbus RTU on a serial path, CRC-16, frames by function code and length, retries) and a second register description (map files) behind the same seams, so every command works on Pellam inverters; the simulator answers RTU too.",
+      "intent": "A second transport (Modbus RTU on a serial path, as her Pellam note describes) and a second register description (map files) behind the same seams, so every command works unchanged on an Arvenko over TCP and a Pellam over RTU; ptypair.py gives linked pseudo-terminals for tests.",
       "fixtures": "commissioning/notes/pellam-rs485.md; commissioning/maps/pellam-ps8.yaml; commissioning/dumps/site/mill-lane/; commissioning/sheets/mill-lane-pellam.yaml; commissioning/tools/ptypair.py",
       "check": "Unit 1 reads 6054 W (low word first) despite a garbled first CRC, 48214.8 kWh and -2.7 C; unit 2 fails GridCode and unit 3 the limit and firmware 3.98; 60 % reaches unit 3 over RTU after yes; her simulator answers RTU; TCP checks unchanged.",
       "followups": [
