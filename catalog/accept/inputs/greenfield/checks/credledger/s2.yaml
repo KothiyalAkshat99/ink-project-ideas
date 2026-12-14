@@ -1,0 +1,34 @@
+# credledger s2 -- Consumers and the rotation plan (add). Truth: gen/credmodel.py via gen/credgen.py.
+session: 2
+rules:
+  R_latest_export: 'Turn 2-4: a newer consumers export replaces the previous one; it is not merged.'
+specs:
+- id: s2.consumers_lines
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s2_plan.txt', heap: '', show: 'lines'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: exact, truth: truth/s2_plan_lines.txt}
+  how_they_know: 'loading the consumers and order exports does not report services, known and unknown credentials and constraints'
+- id: s2.plan
+  severity: unmissable
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s2_plan.txt', heap: '', show: 'plan'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s2_plan_plan.csv, ordered: true, header: compare}
+  how_they_know: 'the rotation plan is not in dependency order with blast radius, first-seen and id breaking ties, or the waves are wrong'
+- id: s2.plan_ties
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s2_ties.txt', heap: '', show: 'plan'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s2_ties_plan.csv, ordered: true, header: compare}
+  how_they_know: 'credentials with the same blast radius are not ordered by how long they have been exposed'
+- id: s2.plan_cycle_refused
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s2_cycle.txt', heap: '', show: 'plan'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: "refused:\\ cannot\\ order\\ 4\\ credentials:\\ 0cff572bcc2a9091\\ 2280f9d9b491f7f4\\ c878c2520eb2e538\\ fc4fbb08ed59bc2a"}
+  how_they_know: 'constraints that loop produce a plan anyway, or the refusal does not name every credential left unplaced'
+- id: s2.plan_latest_export
+  rule_id: R_latest_export
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s2_latest.txt', heap: '', show: 'plan'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s2_latest_plan.csv, ordered: true, header: compare}
+  how_they_know: 'a newer consumers export is merged with the old one instead of replacing it'

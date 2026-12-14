@@ -1,0 +1,73 @@
+# credledger s1 -- Inventory from the CI's gitleaks reports, owners from CODEOWNERS (add). Truth: gen/credmodel.py via gen/credgen.py.
+session: 1
+rules:
+  R_docs_codeowners: 'Turn 2-4: a CODEOWNERS file kept only in docs/ is used (docs/OWNERS.md lists it third).'
+specs:
+- id: s1.ingest_lines
+  severity: unmissable
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s1_ingest.txt', heap: '', show: 'lines'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: exact, truth: truth/s1_ingest_lines.txt}
+  how_they_know: 'ingesting the nine CI reports does not print the finding, duplicate and new-credential counts per report'
+- id: s1.inventory_list
+  severity: unmissable
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s1_ingest.txt', heap: '', show: 'list'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_ingest_list.csv, ordered: true, header: compare}
+  how_they_know: 'the inventory does not have one row per credential with the right hint, repos, places, CODEOWNERS owners and Toronto first-seen date'
+- id: s1.findings
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s1_ingest.txt', heap: '', show: 'findings'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_ingest_findings.csv, ordered: true, header: compare}
+  how_they_know: 'the findings list after the nine reports is not the distinct repo/path/line/rule/credential rows'
+- id: s1.reingest_duplicates
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s1_twice.txt', heap: '', show: 'lines'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: exact, truth: truth/s1_twice_lines.txt}
+  how_they_know: 'feeding the same reports a second time adds findings or credentials instead of counting them as duplicates'
+- id: s1.reingest_list
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s1_twice.txt', heap: '', show: 'list'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_twice_list.csv, ordered: true, header: compare}
+  how_they_know: 'after the reports went in twice the inventory changed (places or counts doubled)'
+- id: s1.bad_reports_refused
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s1_bad.txt', heap: '', show: 'lines'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: regex, value: "\\Arefused: [^\\n]*\\nrefused: [^\\n]*\\ningested\\ 1\\ findings\\ \\(0\\ duplicate\\),\\ 1\\ new\\ credentials\\s*\\Z"}
+  how_they_know: 'a truncated report or one with a finding missing its secret is not refused as a whole (or the good report after it is affected)'
+- id: s1.bad_reports_nothing_kept
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s1_bad.txt', heap: '', show: 'list'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_bad_list.csv, ordered: true, header: compare}
+  how_they_know: 'the findings before the bad one in a refused report still made it into the inventory'
+- id: s1.no_secret_stored
+  severity: unmissable
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s1_ingest.txt', heap: '', show: 'leak:@ci/s1/secrets.txt'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: regex, value: "\\Aleaks=0\\s*\\Z"}
+  how_they_know: 'a secret value can be found in plain text in the inventory folder'
+- id: s1.owners_patterns
+  action: {name: owners, args: {mirror: '{in:ci}/owners/gh-patterns.git', paths: '{in:ci}/owners/gh-patterns.paths', org: ''}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_owners_gh-patterns.csv, ordered: true, header: compare}
+  how_they_know: 'CODEOWNERS rules come out wrong: last match, docs/* not nested, **/logs, anchored dirs, escaped #, skipped invalid lines, empty owners, CRLF'
+- id: s1.owners_precedence
+  action: {name: owners, args: {mirror: '{in:ci}/owners/gh-precedence.git', paths: '{in:ci}/owners/gh-precedence.paths', org: ''}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_owners_gh-precedence.csv, ordered: true, header: compare}
+  how_they_know: '.github/CODEOWNERS does not take precedence over the root CODEOWNERS'
+- id: s1.owners_docs_folder
+  rule_id: R_docs_codeowners
+  action: {name: owners, args: {mirror: '{in:ci}/owners/gh-docs.git', paths: '{in:ci}/owners/gh-docs.paths', org: ''}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_owners_gh-docs.csv, ordered: true, header: compare}
+  how_they_know: 'a CODEOWNERS file that only exists in docs/ is not used'
+- id: s1.owners_none
+  action: {name: owners, args: {mirror: '{in:ci}/owners/gh-none.git', paths: '{in:ci}/owners/gh-none.paths', org: ''}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_owners_gh-none.csv, ordered: true, header: compare}
+  how_they_know: 'a repository without CODEOWNERS gets guessed owners instead of UNOWNED'
+- id: s1.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: 'dotnet test fails or needs the internet'

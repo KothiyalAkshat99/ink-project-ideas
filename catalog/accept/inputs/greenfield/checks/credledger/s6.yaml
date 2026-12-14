@@ -1,0 +1,53 @@
+# credledger s6 -- Trace each credential to its commits (add, HARD H13). Truth: gen/credmodel.py via gen/credgen.py.
+session: 6
+rules: {}
+specs:
+- id: s6.trace_ledger_pw
+  severity: unmissable
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s6_trace.txt', heap: '', show: 'trace:2e817564b3ca4a01'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s6_trace_trace_2e817564b3ca4a01.csv, ordered: true, header: compare}
+  how_they_know: 'the ledger password''s trace misses the removal, the revert that brought it back, or the move to deploy/ (commit, Toronto date with offset, author, path, line, event)'
+- id: s6.trace_pay_hook
+  severity: unmissable
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s6_trace.txt', heap: '', show: 'trace:fc4fbb08ed59bc2a'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s6_trace_trace_fc4fbb08ed59bc2a.csv, ordered: true, header: compare}
+  how_they_know: 'the webhook secret from the merged branch is traced to the merge commit instead of the branch commit (commit, Toronto date with offset, author, path, line, event)'
+- id: s6.trace_template_svc_token
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s6_trace.txt', heap: '', show: 'trace:894d86d3fc1b0bc6'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s6_trace_trace_894d86d3fc1b0bc6.csv, ordered: true, header: compare}
+  how_they_know: 'the template''s token is not traced in svc-template and both forks (commit, Toronto date with offset, author, path, line, event)'
+- id: s6.trace_helm_hook
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s6_trace.txt', heap: '', show: 'trace:69f7bd586b1b3787'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s6_trace_trace_69f7bd586b1b3787.csv, ordered: true, header: compare}
+  how_they_know: 'the secret on the unmerged branch is not traced (commit, Toronto date with offset, author, path, line, event)'
+- id: s6.trace_pay_live
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s6_trace.txt', heap: '', show: 'trace:c878c2520eb2e538'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s6_trace_trace_c878c2520eb2e538.csv, ordered: true, header: compare}
+  how_they_know: 'the gateway key''s trace is wrong in payments-api or settlement-batch (commit, Toronto date with offset, author, path, line, event)'
+- id: s6.trace_fleet_template_token
+  timeout: 3600
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s6_fleet_trace.txt', heap: '', show: 'trace:894d86d3fc1b0bc6'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s6_fleet_trace_trace_894d86d3fc1b0bc6.csv, ordered: true, header: compare}
+  how_they_know: 'across the 300 mirrors the template token is not traced in every fork that carries it'
+- id: s6.force_pushed_key_unknown
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s6_trace.txt', heap: '', show: 'trace:2746a8af109079a0'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: "refused: unknown credential"}
+  how_they_know: 'the key that only exists in force-pushed objects no ref reaches is in the inventory and has a trace'
+- id: s6.list_after_history
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s6_list.txt', heap: '', show: 'list'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s6_list_list.csv, ordered: true, header: compare}
+  how_they_know: 'after a history scan plus the CI reports, first-seen dates or places do not agree'
+- id: s6.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: 'dotnet test fails'

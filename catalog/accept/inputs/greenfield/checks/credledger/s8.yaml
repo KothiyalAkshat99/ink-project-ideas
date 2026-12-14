@@ -1,0 +1,28 @@
+# credledger s8 -- ledger-core under the nightly's heap limit (reliability: OOM on the nightly, HARD H6). Truth: gen/credmodel.py via gen/credgen.py.
+session: 8
+rules: {}
+specs:
+- id: s8.monorepo_under_heap_limit
+  severity: unmissable
+  timeout: 5400
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s8_big.txt', heap: '0xC000000', show: 'findings'}}
+  inputs: {s: samples, ci: check_inputs, big: check_inputs/big}
+  expected: {compare: csv-equal, truth: truth/s8_big_findings.csv, ordered: true, header: compare}
+  how_they_know: 'the history scan of ledger-core dies with OutOfMemoryException under the nightly''s 192 MiB heap, or its findings differ (the copied module directory found at one path only)'
+  notes: 'check_inputs/big/ledger-core.git is not committed: python3 -I gen/credgen.py --big check_inputs/big (README.txt)'
+- id: s8.sample_findings
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s8_sample.txt', heap: '', show: 'findings'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s8_sample_findings.csv, ordered: true, header: compare}
+  how_they_know: 'the 41-commit copy of ledger-core does not give its findings'
+- id: s8.sample_under_heap_limit
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s8_sample.txt', heap: '0xC000000', show: 'findings'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s8_sample_findings.csv, ordered: true, header: compare}
+  how_they_know: 'the small copy behaves differently with DOTNET_GCHeapHardLimit set'
+- id: s8.fleet_under_heap_limit
+  timeout: 3600
+  action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s4_fleet.txt', heap: '0xC000000', show: 'findings'}}
+  inputs: {s: samples, ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s4_fleet_findings_after_s7.csv, ordered: true, header: compare}
+  how_they_know: 'the fleet history scan changes its findings (or fails) under the heap limit'
