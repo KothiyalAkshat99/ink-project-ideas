@@ -177,11 +177,11 @@ Non-add sessions: s2, s6, s7, s8, s9, s10.
 
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
-| 1 | **First-come run lists** (add) | validate the form export and build per-instrument run lists with blanks, QCs every 10 and times | three lists exact; FIFO by Submitted (0316 before 0314); 0314+0320 merge into one block; refusals named with lines 59, 69, 100–103; broken form refused | facility/instruments.toml, facility/methods.csv, facility/README.txt, intake/form_export_2027-03-08.csv | pytest 8.3.3 |
+| 1 | **First-come run lists** (add) | a planner for the three LC-MS systems: per-instrument run lists from the form export with blanks, QCs every 10 and times | three lists exact; FIFO by Submitted (0316 before 0314); 0314+0320 merge into one block; refusals named with lines 59, 69, 100–103; broken form refused | facility/instruments.toml, facility/methods.csv, facility/README.txt, intake/form_export_2027-03-08.csv | pytest 8.3.3 |
 | 2 | **Sequence files for the instrument PCs** (support) | write the run lists as Xcalibur, MassLynx and MassHunter import files like the examples | bracket line + header; file names 001…; plate 2 at the 97th sample (G:A1); MassLynx bottle quoting; > 192 refused | instrument_examples/*.csv, instrument_examples/NOTES.txt, intake/form_export_2027-03-15.csv | — |
 | 3 | **Fewer changeovers, open-access slots** (add) | batch by method with costed changeovers; keep PPMS bookings free on the QQQ | three batched lists exact; changeover rows; cancelled booking ignored; after-booking 45 + Blank + QC; summary minutes | facility/changeover.toml, intake/form_export_2027-03-22.csv, bookings/qqq_open_access_2027-03.ics | — |
-| 4 | **Fair share, urgent work and what-if** (add) | shares, urgent, deadlines; late report; what-if for an urgent batch | three lists exact; urgent steroid first on the QQQ; ORBI late 2564 min; what-if table; 0365 and 0366 become late | facility/groups.toml, intake/form_export_2027-03-29.csv, intake/urgent_clinpil_2027-03-29.csv | — |
-| 5 | **A queue that knows what ran** (add) | saved queue, commit plans, update from the nightly logs, e-mail files to the outbox | statuses day 1/day 2; hold after the second failure; day-2 plan starts with the installed P_DIA30; never before 03:51; one mail per event | intake/form_export_2027-04-05.csv, logs/ORBI_2027-04-06.csv, logs/ORBI_2027-04-07.csv, facility/notify.toml | — |
+| 4 | **Fair share, urgent work and what-if** (add) | shares, urgent, deadlines (late report and what-if later in the session) | three lists exact; urgent steroid first on the QQQ; ORBI late 2564 min; what-if table; 0365 and 0366 become late | facility/groups.toml, intake/form_export_2027-03-29.csv, intake/urgent_clinpil_2027-03-29.csv | — |
+| 5 | **A queue that knows what ran** (add) | a queue that remembers: commit plans, update from the nightly logs, completion mail to the outbox | statuses day 1/day 2; hold after the second failure; day-2 plan starts with the installed P_DIA30; never before 03:51; one mail per event | intake/form_export_2027-04-05.csv, logs/ORBI_2027-04-06.csv, logs/ORBI_2027-04-07.csv, facility/notify.toml | — |
 | 6 | **QA finding: QC brackets** (reliability) | QC verdicts decide validity; re-queue unbracketed samples; audit report | week-14 audit exact; failed/aborted QCs; overnight stop; open tail; 14 XL3 samples re-queued, not on hold | qa/QA_review_2027-04.txt, qa/ORBI_week14_log.csv, qa/ORBI_week14_qc_results.csv, intake/form_export_2027-04-19.csv, logs/ORBI_2027-04-20.csv, qa/ORBI_2027-04-20_qc_results.csv | — |
 | 7 | **Open access ends** (remove) | drop booking windows; migrate future bookings into the queue, past ones into history | migrated QQQ plan exact; cancelled skipped; past booking in history; `--bookings` answered with a clear message; migration idempotent | bookings/qqq_open_access_2027-04_to_06.ics, intake/form_export_2027-04-30.csv | — |
 | 8 | **The ZenoTOF arrives** (refactor) | instruments and layouts as drop-in profiles, strategies behind one seam; SCIEX OS batch | ZENO plan + export exact; `--strategy fifo` = s1 rule; unknown strategy refused; all earlier lists unchanged | facility/instruments.d/zeno.toml, instrument_examples/sciex_os_batch_2027-05-06.csv, intake/form_export_2027-05-10.csv | hypothesis 6.115.0 |
@@ -212,15 +212,11 @@ Non-add sessions: s2, s6, s7, s8, s9, s10.
 > prompt writer, never wording.
 
 ### S1 — First-come run lists (add)
-**Turn-1 intent:** the platform goes full-service this month and Annelies wants a Python CLI `msqueue` that turns the
-weekly submission-form export (`intake/form_export_2027-03-08.csv`, straight from the form tool: BOM, CRLF) into one
-run list per instrument for the facility in `facility/` (instruments.toml, methods.csv). First come first served by
-the Submitted column; for every stretch of the same method a solvent blank and a QC first, a QC after every tenth
-sample and at the end of the stretch, one wash blank at the very end; blanks and QCs take the method's run time; a
-start time per row from a given list start. Rows the form got wrong are refused and listed with their line number and
-the reason (unknown method, empty or repeated sample id) instead of silently dropped. pytest is vendored; Python
-standard library otherwise; no internet. Big first step: validation, the three lists, a readable table and a CSV per
-instrument, tests from the real export.
+**Turn-1 intent:** the platform goes full-service this month and Annelies wants a Python CLI `msqueue` to plan the
+runs on the facility's three LC-MS systems. First: turn this week's form export (`intake/`, BOM, CRLF) into a run list
+per instrument, table and CSV, first come first served by Submitted. Each method stretch: solvent blank and QC first,
+a QC after every tenth sample and at the end, then a wash blank; start times from a given start. pytest is vendored;
+no internet.
 **Deps:** pytest 8.3.3 (+ iniconfig 2.0.0, pluggy 1.5.0, packaging 24.1).
 **Fixtures:** facility/instruments.toml, facility/methods.csv, facility/README.txt, intake/form_export_2027-03-08.csv.
 **Hidden checks:** ORBI, XEVO and QQQ lists equal truth (types, sample ids, methods, start times); 0316 (submitted
@@ -266,8 +262,8 @@ MassHunter PLN-01 at P1-A1 with the `.m` method and `.d` data path; (rule) the 9
 **Turn-1 intent:** first come swaps the Orbitrap column four times in a week. Batch by method instead: start from the
 method installed on the instrument (`current_method`), always take the batch with the cheapest changeover next (the
 platform's minutes are in `facility/changeover.toml`), ties to the batch whose first sample came in earliest; a
-changeover row with its minutes in front of each switch; a summary of changeovers and minutes lost. Keep the
-first-come list as an option for comparison. And during the transition the QQQ still has open-access slots that users
+changeover row with its minutes in front of each switch; a summary of changeovers and minutes lost. And during
+the transition the QQQ still has open-access slots that users
 booked in PPMS (`bookings/qqq_open_access_2027-03.ics`): the plan must keep them free.
 **Fixtures:** facility/changeover.toml, intake/form_export_2027-03-22.csv, bookings/qqq_open_access_2027-03.ics.
 **Hidden checks:** ORBI, XEVO, QQQ batched lists equal truth (ORBI starts with P_DDA90 installed: changeovers 10, 10,
@@ -278,7 +274,7 @@ overnight booking turns the 20-minute polarity switch into 45 minutes; summary m
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | batching + costs |
-| 2 | add | keep the PPMS slots free on the QQQ | booking windows |
+| 2 | add | keep the first-come list as an option so she can show the platform board the difference | comparison |
 | 3 | B? | the plan honours a booking the user had cancelled | STATUS:CANCELLED |
 | 4 | add | after a user's slot the column must be reinstalled: 45 min, blank and QC again | re-setup rule |
 | 5 | Q | why the tie-break uses the earliest sample (explain only) | determinism |
@@ -288,35 +284,30 @@ overnight booking turns the 20-minute polarity switch into 45 minutes; summary m
 **Turn-1 intent:** the 2027 service agreement gives each group a share (`facility/groups.toml`, with last month's
 usage); the Cardiac group fills the Orbitrap every week. Inside a method batch, order whole submissions: urgent
 first, then the earliest deadline, then the group with the lowest usage per share (usage grows as the plan assigns
-minutes), then submission time. Urgent submissions pull their batch to the front. A late report per submission
-against its deadline, and a what-if: what happens to everyone's finish if the CSF batch in
-`intake/urgent_clinpil_2027-03-29.csv` is accepted as urgent today.
+minutes), then submission time. Urgent submissions pull their batch to the front.
 **Fixtures:** facility/groups.toml, intake/form_export_2027-03-29.csv, intake/urgent_clinpil_2027-03-29.csv.
 **Hidden checks:** ORBI, XEVO, QQQ lists equal truth; QQQ changes over to the urgent L_STEROID batch first although
-L_LIPID_POS is installed; (rule) the ORBI plan reports 2564 late minutes (SUB-2027-0366); what-if table equals truth;
+L_LIPID_POS is installed; (rule) the ORBI plan reports 2564 late minutes (SUB-2027-0366); (rule, turn 3) what-if table equals truth;
 (rule) the what-if names SUB-2027-0365 and SUB-2027-0366 as late after accepting the CSF batch.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | fair ordering |
 | 2 | add | late report: which submissions miss their deadline and by how much | late minutes |
-| 3 | add | the what-if for the urgent CSF batch, before/after per submission | what-if |
+| 3 | add | the clinical pilot asks: what happens to everyone's finish if the CSF batch in `intake/urgent_clinpil_2027-03-29.csv` is accepted as urgent today (before/after per submission) | what-if |
 | 4 | Q | why the urgent single-nuclei batch gets late in the what-if (explain only) | batch rule consequence |
 | 5 | T | tests: usage grows within a plan | pytest |
 | 6 | wrap | README | — |
 
 ### S5 — A queue that knows what ran (add)
-**Turn-1 intent:** plans are recomputed from form files every morning and nobody knows what really ran. Keep a queue
-folder: add form exports, commit the day's plan (remember its data file names), and update from the nightly
-acquisition-log export of each PC (`logs/ORBI_2027-04-06.csv`: Completed, Failed, Aborted; the sequence stopped after
-18 injections). Done samples leave the queue, failed and aborted ones go back, a sample that fails a second time goes
-on hold for her; samples that never ran go back; the next plan starts from what is installed and not before the
-instrument is free. And tell the groups: one e-mail per event (submission complete, sample on hold) written as `.eml`
-into the outbox folder the institute's relay picks up (`facility/notify.toml`), never twice. A status command per
-submission.
+**Turn-1 intent:** plans are recomputed from form files every morning and nobody knows what really ran. Annelies wants a
+queue that remembers: add form exports, commit the day's plan, and update it from each PC's nightly acquisition log
+(`logs/ORBI_2027-04-06.csv`: Completed, Failed, Aborted). Done samples leave the queue, the rest go back, and the next
+plan starts from what is installed. A status command per submission, and a `.eml` into the relay's outbox
+(`facility/notify.toml`) when a submission completes.
 **Fixtures:** intake/form_export_2027-04-05.csv, logs/ORBI_2027-04-06.csv, logs/ORBI_2027-04-07.csv, facility/notify.toml.
 **Hidden checks:** status after day 1 equals truth (LV-HF-03 and SYN-OB-02 back, ZF-FIN not run); the day-2 plan equals
-truth (starts with P_DIA30 because day 1 ended on its Blank and QC); (rule) after day 2 LV-HF-03 is on hold; (rule) a
+truth (starts with P_DIA30 because day 1 ended on its Blank and QC); (rule) after day 2 LV-HF-03 is on hold; (rule, turn 5) a
 plan asked for 02:00 on 7 April starts at 03:51; mails: 0402 and 0403 complete, LV-HF-03 on hold, To the group contact;
 (rule) updating with the same log twice changes nothing and writes no second mail.
 
@@ -326,20 +317,20 @@ plan asked for 02:00 on 7 April starts at 03:51; mails: 0402 and 0403 complete, 
 | 2 | B? | the zebrafish samples that never ran are shown as done | missing-from-log rule |
 | 3 | add | second failed injection: on hold, and a mail | hold rule |
 | 4 | B? (fallback L) | ran the update twice by accident: two mails went out | idempotence |
-| 5 | Q | where the state lives and how to back it up (explain only) | — |
-| 6 | wrap | README: the morning routine | — |
+| 5 | add | the night sequence overran into the morning: a new plan never starts before the instrument is free (the last injection in the applied logs) | wait for instrument |
+| 6 | Q | where the state lives and how to back it up (explain only) | — |
+| 7 | wrap | README: the morning routine | — |
 
 ### S6 — QA finding: QC brackets (reliability)
 **Turn-1 intent:** the institute's QA office reviewed April (`qa/QA_review_2027-04.txt`, finding 3): results went out
 for samples whose QCs were aborted or failed acceptance. From now on the QC tool's verdict export
 (`qa/ORBI_week14_qc_results.csv`) goes into msqueue: a sample counts only when bracketed by passing QCs of the same
 method with at most ten samples between them; unbracketed samples go back into the queue without counting as failed
-injections; and an audit of any period (`qa/ORBI_week14_log.csv` + verdicts) listing every sample injection as ok,
-invalid or still open. Then the real thing: the 20 April log and its verdicts for this week's submissions. An
+injections. Then the real thing: the 20 April log and its verdicts for this week's submissions. An
 update without a verdict file works as before.
 **Fixtures:** qa/QA_review_2027-04.txt, qa/ORBI_week14_log.csv, qa/ORBI_week14_qc_results.csv,
 intake/form_export_2027-04-19.csv, logs/ORBI_2027-04-20.csv, qa/ORBI_2027-04-20_qc_results.csv.
-**Hidden checks:** week-14 audit equals truth (30 ok, 43 invalid, 8 open); LV-AGE-11 invalid (failed QC after it);
+**Hidden checks:** (rule, turn 3) week-14 audit equals truth (30 ok, 43 invalid, 8 open); (rule, turn 3) LV-AGE-11 invalid (failed QC after it);
 (rule) aborted QC on 15 April invalidates all 19 SYN-THA samples; (rule) the 13 April tail without closing QC is invalid
 because the next day starts another method; (rule) the last day's tail is open; after the 20 April update XL3-11…24
 are back in the queue, not on hold, and 0412 is complete; the re-queue plan equals truth.
@@ -348,7 +339,7 @@ are back in the queue, not on hold, and 0412 is complete; the re-queue plan equa
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask | bracket rule |
 | 2 | B? | an aborted QC was counted as a QC | aborted QC |
-| 3 | add | the audit for week 14 as CSV for the QA office | audit |
+| 3 | add | the QA office wants an audit of any period (`qa/ORBI_week14_log.csv` + verdicts) as CSV: every sample injection ok, invalid or still open | audit |
 | 4 | B? (fallback Q) | Monday's tail stopped overnight: is it valid? | method-change / open |
 | 5 | T | tests from the week-14 files | pytest |
 | 6 | wrap | README: what to do with a failed QC | — |
@@ -378,12 +369,11 @@ bookings file answers with a removal message.
 **Turn-1 intent:** a ZenoTOF 7600 with an ExionLC is installed in May (`facility/instruments.d/zeno.toml`, SCIEX OS
 batch example in `instrument_examples/`), and a fifth system is already in next year's budget. Restructure so an
 instrument is a drop-in profile file, each vendor layout a writer class registered by name, and planning strategies
-(first-come, batched, fair) one interface with `--strategy`; then plan and export the ZenoTOF's first submissions.
-hypothesis is vendored now: property tests that every strategy injects every sample exactly once, never more than ten
-samples between QCs and never overlaps a booking-free gap. Every existing list and export must stay byte-identical.
+(first-come, batched, fair) one interface with `--strategy`; then plan the ZenoTOF's first submissions. Every existing
+list and export must stay byte-identical.
 **Deps:** hypothesis 6.115.0 (+ attrs 24.2.0, sortedcontainers 2.4.0) vendored.
 **Fixtures:** facility/instruments.d/zeno.toml, instrument_examples/sciex_os_batch_2027-05-06.csv, intake/form_export_2027-05-10.csv.
-**Hidden checks:** the ZENO plan equals truth (urgent LV-MIC first, then SYNAPSE, then the EAD batch); the SCIEX OS
+**Hidden checks:** the ZENO plan equals truth (urgent LV-MIC first, then SYNAPSE, then the EAD batch); (rule, turn 2) the SCIEX OS
 batch equals truth (rack positions for blank/QC, plate positions for samples); (rule) `--strategy fifo` reproduces
 the first-come rule for the ZenoTOF; (rule) an unknown strategy is refused listing the available ones; every s1–s4
 list and s2 export unchanged (earlier specs).
@@ -391,16 +381,15 @@ list and s2 export unchanged (earlier specs).
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 ask | profiles + registry |
-| 2 | add | the SCIEX OS batch file from the example | fourth layout |
-| 3 | T | hypothesis properties over random submissions | property tests |
+| 2 | add | the ZenoTOF PC needs its SCIEX OS batch file, like the example in `instrument_examples/` | fourth layout |
+| 3 | T | hypothesis is vendored now: property tests that every strategy injects every sample exactly once, never more than ten samples between QCs and never overlaps a booking-free gap | property tests |
 | 4 | B? | `--strategy fastest` prints a traceback | error path |
 | 5 | Q | what adding a fifth vendor would take (explain only) | seam |
 | 6 | wrap | README for adding an instrument | — |
 
 ### S9 — The LIMS takes over notifications (remove)
 **Turn-1 intent:** research IT's note (`facility/LIMS_status_import.txt`): the LIMS now notifies submitters itself and
-users get every message twice. Remove e-mail from msqueue (no more `.eml`, the notify settings are reported as
-ignored) and instead write `status/msqueue_status.csv` after every update exactly as the LIMS import expects: one row
+users get every message twice. Remove e-mail from msqueue (no more `.eml`) and instead write `status/msqueue_status.csv` after every update exactly as the LIMS import expects: one row
 per submission still open or finished in the last 14 days (counted back from the newest log time in the queue, so a
 replay gives the same file), `updated` = time of its last change, written so the nightly
 import never sees half a file. Try it on today's XEVO day (`logs/XEVO_2027-05-25.csv` with its QC verdicts).
@@ -414,7 +403,7 @@ in the facility folder gives a warning that e-mail is gone; s5's notification ch
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal + status file |
 | 2 | B? | the outbox still fills up | removal complete |
-| 3 | add | warn when notify.toml is still there | config migration |
+| 3 | add | the notify settings are still in the facility folder: report them as ignored, e-mail is gone | config migration |
 | 4 | Q | how the file is written so the import never sees half of it (explain only) | atomic write |
 | 5 | wrap | README | — |
 
