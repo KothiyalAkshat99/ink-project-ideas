@@ -179,7 +179,8 @@ already in the drop folder at start and stops cleanly on Ctrl-C.
 **Turn-1 intent:** Kestrel sends updates as new versions of the same guid. Keep only the newest in the outbox (the
 newsroom system re-imports the file), keep every version received in a history store, and add `wiredesk history
 <story>` listing each version with its time and headline. Kestrel's two send queues mean versions can arrive out of
-order: a version older than the live one must never overwrite it. Tuesday's capture: `captures/kestrel/2026-03-03/`.
+order: a version older than the live one must never overwrite it. Every delivered file gets a row in a wire log CSV
+(`time_utc,agency,item,version,action,detail`). Tuesday's capture: `captures/kestrel/2026-03-03/`.
 **Fixtures:** captures/kestrel/2026-03-03/.
 **Hidden checks:** outbox = 5 stories; KW0521 live at v4 with the added paragraph; the late v2 headline never in the
 file; KW0533 published at v2 (v1 never came); KW0530's new slugline replaces; KW0536 urgency 3 at v3; (rule) log says
