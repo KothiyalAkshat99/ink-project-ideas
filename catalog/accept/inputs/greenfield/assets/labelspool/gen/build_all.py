@@ -731,6 +731,13 @@ def main():
     w("held_2025-08-15_sin_micro_ni_hosp.csv", csv_text([("order_id", "pool", "specimens")] + sorted(
         (p["order"]["order_id"], p["pool"], ";".join(l["specimen"] for l in p["labels"])) for p in held5h)), T)
     truth["s5"]["held_scenario"] = len(held5h)
+    # s5 is before s7: ward copies are still on, so the same runs with copies are right until s7 removes them
+    st5c, _, held5c = dispatch(o2, pc, down, True)
+    st5hc, _, held5hc = dispatch(o2, pc, down_h, True)
+    w("streams_2025-08-15_caidas_copias.csv", streams_csv(st5c), T)
+    w("streams_2025-08-15_sin_micro_ni_hosp_copias.csv", streams_csv(st5hc), T)
+    assert held5hc == held5h or len(held5hc) == len(held5h)   # copies go to SALA pools: the held parts do not change
+    assert st_copy["TOM01"] == st_plain["TOM01"] or [x[2] for x in st_copy["TOM01"]] == [x[2] for x in st_plain["TOM01"]]
     assert held5h
     # ---- s8: trace on the caidas run
     picks = []
