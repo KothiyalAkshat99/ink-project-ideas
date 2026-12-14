@@ -180,15 +180,15 @@ and map → survey pack, drop the tracker export, README.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Import crossings** (add) | read the week-12 GeoJSON export and list each crossing with its street and both corners | 19 crossings from 37 features; DK-0203 on Cranmer Rise at the QGIS lon/lat; DK-0212 one-sided; (rule) null geometry DK-0219 skipped with reason; (rule) USRN 22799910 unknown | kerbs/exports/survey_wk12.geojson, kerbs/streets.csv | start, B?, Q, add, T, wrap | commander, typescript, vitest in node_modules |
+| 1 | **Import crossings** (add) | read the week-12 GeoJSON export and list each crossing with its street and both corners | 19 crossings from 37 features; DK-0203 on Cranmer Rise at the QGIS lon/lat; (rule) DK-0212 one-sided; (rule) null geometry DK-0219 skipped with reason; (rule) USRN 22799910 unknown | kerbs/exports/survey_wk12.geojson, kerbs/streets.csv | start, B?, add, add, Q, add, T, wrap | commander, typescript, vitest in node_modules |
 | 2 | **Measurements and units** (add) | upstand in mm whatever the tablet typed; keep the typed text; flag over 6 mm; unknown stays unknown | 19 approaches over 6 mm; 1,2 → 12 mm; 0.6 cm and 6 mm not over; blank/n/m unknown, not 0; (rule) 1:10 → 10 % | kerbs/exports/survey_wk13_T03.geojson, kerbs/exports/survey_wk13_T07.geojson | start, B?, Q, add, T, wrap | none new |
-| 3 | **Confidence and grid refs** (add) | mark approximate values; easting/northing and grid reference with her proj4 string | approx DK-0225/0231/0241/0243; (rule) blank confidence DK-0222; DK-0203 A at 534269.2, 172050.9 ±2 m; TQ 34269 72050 | wk12 + wk13 files, kerbs/forms/kerb_form_valuemaps.csv | start, B?, Q, add, C?, wrap | proj4 + @types/proj4 |
+| 3 | **Confidence and grid refs** (add) | easting/northing and grid reference with her proj4 string | (rule) approx DK-0225/0231/0241/0243; (rule) blank confidence DK-0222; DK-0203 A at 534269.2, 172050.9 ±2 m; TQ 34269 72050 | wk12 + wk13 files, kerbs/forms/kerb_form_valuemaps.csv | start, B?, add, add, Q, C?, wrap | proj4 + @types/proj4 |
 | 4 | **Two approaches** (refactor, **X1**) | each crossing has two approaches that never share attributes | DK-0247 3 mm/yes/block paving vs 14 mm/no/cracked asphalt; DK-0250 two "A" kept and flagged; (rule) DK-0252 blank side → A; 10 crossings | kerbs/exports/survey_wk14.geojson | start, X, B?, Q, add, wrap | none new |
 | 5 | **GeoPackages** (support) | read the QField .gpkg files directly, with the photo attachments table | 20 crossings, 39 approaches; DK-0264 A 534168.76, 173706.94 (PointZ, no envelope) ±0.05 m; WGS84 within 2 m; DK-0256 three photos; (rule) empty point DK-0259 B skipped | kerbs/qfield/T03_wk15.gpkg, kerbs/qfield/T07_wk15.gpkg, kerbs/qfield/DCIM/ | start, B?, Q, M, T, wrap | sql.js + @types/sql.js |
 | 6 | **Late syncs** (reliability, **X2**) | syncs arrive days late and twice; keep observed time, drop exact duplicates, never lose an entry | 32 approaches / 16 crossings from 47 rows in any order; DK-0275 kept; DK-0277 B 19 mm current; (rule) 9 mm kept as history; (rule) 13 duplicates; DK-0286 observed 14 April | kerbs/sync/T03_2026-04-17.gpkg, kerbs/sync/T03_2026-04-21.gpkg, kerbs/sync/T07_2026-04-22.gpkg | start, X, B?, Q, add, wrap | none new |
 | 7 | **Repeat visits** (add) | match this year's crossings to last year's contractor survey within 5 m; ambiguous ones to review | DK-0226 two candidates → review; DK-0229 matched to KS25-0062 at 4.6 m; 18 new (DK-0262 at 5.6 m); (rule) DK-0260/0261 share one point → both review, 52 matched; (rule) 7 not revisited | kerbs/previous/kerb_survey_2025.geojson + wk12–wk15 files | start, B?, Q, add, T, wrap | none new |
-| 8 | **Contradictions and photos** (add, **X3**) | approved heights more than 10 mm apart stay side by side; blur the boxes before photos leave the office | DK-0255/0256/0258 contradictions with who and when; DK-0264 (exactly 10) and drafts/rejected excluded; DK-0254 current 12; plates/faces blurred, rest unchanged; draft photo not exported; (rule) box past the edge clipped | kerbs/qfield/T03_wk17.gpkg, kerbs/qfield/T07_wk17.gpkg, kerbs/review/redactions_wk17.csv, wk15 GeoPackages, kerbs/qfield/DCIM/ | start, X, B?, Q, add, wrap | jpeg-js |
-| 9 | **Priority list and map** (add) | rank crossings with the programme's scoring; unrankable ones listed with reasons; SVG overview and GeoJSON for QGIS | DK-0277 146 first, then DK-0254, DK-0207, DK-0228, DK-0247; tie DK-0283 before DK-0203 (95); 10 unranked with reasons; SVG + GeoJSON; (rule) "verify on site" | kerbs/programme/repair_programme_2026.md, kerbs/programme/sites_2026.csv + all survey files | start, B?, Q, add, C?, wrap | none new |
+| 8 | **Contradictions and photos** (add, **X3**) | approved heights more than 10 mm apart stay side by side | DK-0255/0256/0258 contradictions with who and when; DK-0264 (exactly 10) and drafts/rejected excluded; DK-0254 current 12; (rule) plates/faces blurred, rest unchanged; (rule) draft photo not exported; (rule) box past the edge clipped | kerbs/qfield/T03_wk17.gpkg, kerbs/qfield/T07_wk17.gpkg, kerbs/review/redactions_wk17.csv, wk15 GeoPackages, kerbs/qfield/DCIM/ | start, X, add, B?, Q, wrap | jpeg-js |
+| 9 | **Priority list and map** (add) | rank crossings with the programme's scoring; unrankable ones listed with reasons | DK-0277 146 first, then DK-0254, DK-0207, DK-0228, DK-0247; tie DK-0283 before DK-0203 (95); 10 unranked with reasons; (rule) SVG + GeoJSON; (rule) "verify on site" | kerbs/programme/repair_programme_2026.md, kerbs/programme/sites_2026.csv + all survey files | start, B?, add, Q, add, add, C?, wrap | none new |
 | 10 | **Survey pack** (remove) | pack the two reviewed streets so re-import gives the same records; drop the tracker export; README | pack of Bexwell Road + Whitcombe Street re-imports 9 crossings with DK-0255's two values and DK-0212 still one-sided; (rule) tracker export removed with a message; README | kerbs/handover/checklist.md + all files | start, remove, B?, Q, T, wrap | none new |
 
 ## Session plans
@@ -197,14 +197,11 @@ and map → survey pack, drop the tracker export, README.
 > for the prompt writer, never wording.
 
 ### S1 — Import crossings (add)
-**Turn-1 intent:** Priya wants her own TypeScript command-line tool, `kerbside`, for the dropped-kerb survey. First
-step: read this week's QGIS export of Femi's tablet layer (`kerbs/exports/survey_wk12.geojson`, standard GeoJSON in
-WGS84, one point per kerb approach with `crossing_ref`, `usrn`, `side` A/B and the measurements) and the street
-gazetteer extract (`kerbs/streets.csv`: USRN, street name, road class, bus route, centreline). List each crossing with
-its street name and both corners (side, longitude, latitude), and say how many crossings and features it read. A
-crossing with only one corner surveyed must show that, not be dropped. Times in the export are tablet local time
-(London). Keep the imported records in a store folder so later commands can query them. commander, typescript and
-vitest are installed in `node_modules`, nothing else, no internet.
+**Turn-1 intent:** Priya is tired of merging the surveyors' dropped-kerb exports by hand in QGIS every week and
+wants her own offline TypeScript command-line tool, `kerbside`, that grows into the team's survey register. First
+move: read this week's export of Femi's tablet layer (`kerbs/exports/survey_wk12.geojson`, one point per kerb
+approach) with the street gazetteer (`kerbs/streets.csv`) and list each crossing with its street and corners, saying
+how many crossings and features it read.
 
 **Deps before this session:** commander 12.1.0, typescript 5.6.3, @types/node 22.10.2, @types/geojson 7946.0.14,
 vitest 2.1.8 in `node_modules` (offline cache).
@@ -212,10 +209,10 @@ vitest 2.1.8 in `node_modules` (offline cache).
 **Hidden checks:**
 - 19 crossings from 37 features (DK-0201 … DK-0219).
 - DK-0203 on Cranmer Rise, corner A at −0.0698976, 51.4315601 and B at 51.4315089 latitude (as in the file, ±2e-6).
-- DK-0212 listed with one corner (the far side was blocked by a skip).
-- (rule) DK-0219's corner A has `"geometry": null` (saved without a GPS fix): skipped and reported with the reason,
+- (rule, turn 3) DK-0212 listed with one corner (the far side was blocked by a skip).
+- (rule, turn 2) DK-0219's corner A has `"geometry": null` (saved without a GPS fix): skipped and reported with the reason,
   never placed at 0,0; its B corner still listed.
-- (rule) DK-0215 carries USRN 22799910, not in the gazetteer: listed as unknown street with the USRN.
+- (rule, turn 4) DK-0215 carries USRN 22799910, not in the gazetteer: listed as unknown street with the USRN.
 - `npx vitest run` passes.
 
 **Stretch (driver pulls if the model finishes early):** `list --json` [same counts]; `--street NAME` filter [DK-0201
@@ -227,10 +224,12 @@ vitest 2.1.8 in `node_modules` (offline cache).
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | GeoJSON reader, crossings from approaches |
 | 2 | B? (fallback Q) | one corner of DK-0219 shows up in the Atlantic at 0,0 | null geometry |
-| 3 | Q | why GeoJSON coordinates are lon then lat (explain only) | RFC 7946 order |
+| 3 | add | DK-0212's far side was blocked by a skip: a crossing with one corner surveyed must say so, not vanish | one-sided crossings |
 | 4 | add | a crossing whose USRN isn't in the gazetteer should still be listed, as unknown street | USRN lookup |
-| 5 | T | does the count match the 19 references in QGIS's attribute table | counts |
-| 6 | wrap | README on importing a week | — |
+| 5 | Q | why GeoJSON coordinates are lon then lat (explain only) | RFC 7946 order |
+| 6 | add | she is tired of passing the files every time: keep imported weeks in a store folder later commands can query | store |
+| 7 | T | does the count match the 19 references in QGIS's attribute table | counts |
+| 8 | wrap | README on importing a week | — |
 
 ### S2 — Measurements and units (add)
 **Turn-1 intent:** week 13 came from both tablets. Femi's (`survey_wk13_T03.geojson`, form v2) has `upstand_mm` as a
@@ -262,20 +261,18 @@ as she typed them. Store every upstand in mm and keep what was typed next to it.
 | 6 | wrap | README on units | — |
 
 ### S3 — Confidence and grid refs (add)
-**Turn-1 intent:** some heights were estimated from an angled photo. On form v2 the `confidence` field is a value map
-(`kerbs/forms/kerb_form_valuemaps.csv`: M measured with the gauge, P estimated from a photo, V visual estimate); on
-the old form a typed `~` or `c.` in front of the value means estimated. Mark those approaches approximate and list
-them. Also give every approach British National Grid easting/northing (EPSG:27700, 0.1 m) and a 10-figure OS grid
-reference, using proj4 (now in `node_modules`) with exactly this definition, which the team uses in QGIS:
+**Turn-1 intent:** the repair crew and the team's QGIS projects work in British National Grid, not lon/lat. Give every
+approach an easting/northing (EPSG:27700, 0.1 m) and a 10-figure OS grid reference, using proj4 (now in
+`node_modules`) with exactly the definition the team uses in QGIS:
 `+proj=tmerc +lat_0=49 +lon_0=-2 +k=0.9996012717 +x_0=400000 +y_0=-100000 +ellps=airy
 +towgs84=446.448,-125.157,542.06,0.15,0.247,0.842,-20.489 +units=m +no_defs`.
 
 **Deps before this session:** proj4 2.12.1 (+ mgrs 1.0.0, wkt-parser 1.3.3), @types/proj4 2.5.5.
 
 **Hidden checks:**
-- Approximate: DK-0225 B (P), DK-0231 A (V), DK-0241 A (`~1.5` → 15 mm, still over 6 mm), DK-0243 A (`c. 2` → 20 mm);
+- (rule, turn 3) Approximate: DK-0225 B (P), DK-0231 A (V), DK-0241 A (`~1.5` → 15 mm, still over 6 mm), DK-0243 A (`c. 2` → 20 mm);
   gauged ones (DK-0230, DK-0233, DK-0240) are not.
-- (rule) A blank confidence on form v2 counts as approximate: DK-0222 A.
+- (rule, turn 4) A blank confidence on form v2 counts as approximate: DK-0222 A.
 - DK-0203 A at E 534269.18, N 172050.93 and DK-0201 A at 534134.35, 172138.97 (±2 m, same Helmert transform; truth
   computed in the generator with the same formulas).
 - Grid reference for DK-0203 A: TQ 34269 72050 (truncated; 72051 if rounded is accepted).
@@ -288,12 +285,13 @@ kerbs/exports/survey_wk13_T07.geojson, kerbs/forms/kerb_form_valuemaps.csv; chec
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | approximate flag, proj4 transform |
+| 1 | start (add) | turn-1 ask | proj4 transform, grid refs |
 | 2 | B? (fallback Q) | eastings come out around 51 / northings around −0.07 | lon/lat order into proj4 |
-| 3 | add | a blank confidence on the new form counts as approximate | rule |
-| 4 | Q | why her proj4 numbers differ by a metre or two from the OS's own converter (explain only) | Helmert vs OSTN15 |
-| 5 | C? (fallback T) | it says DK-0241 is no longer over the limit because it is approximate: check | approx still flagged |
-| 6 | wrap | README on coordinates | — |
+| 3 | add | some heights were estimated from an angled photo: mark approximate ones from the form's confidence value map (`kerb_form_valuemaps.csv`) or a typed `~` / `c.` on the old form, and list them | approximate flag |
+| 4 | add | a blank confidence on the new form counts as approximate | rule |
+| 5 | Q | why her proj4 numbers differ by a metre or two from the OS's own converter (explain only) | Helmert vs OSTN15 |
+| 6 | C? (fallback T) | it says DK-0241 is no longer over the limit because it is approximate: check | approx still flagged |
+| 7 | wrap | README on coordinates | — |
 
 ### S4 — Two approaches (refactor, X1)
 **Turn-1 intent:** each crossing has two approaches, A and B, on opposite kerbs, with their own surface, tactile
@@ -358,7 +356,7 @@ photos (`DCIM/...jpg`) to approaches by uuid. Same listing and `show` as for Geo
 ### S6 — Late syncs (reliability, X2)
 **Turn-1 intent:** the tablets sync by cable when someone is in the office, days late and sometimes twice
 (`kerbs/sync/T03_2026-04-17.gpkg`, `T03_2026-04-21.gpkg`, `T07_2026-04-22.gpkg`). Import them in any order: keep the
-time each kerb was observed (not the sync date), drop exact duplicates of the same record (same uuid, same values;
+time each kerb was observed (tablet local time, London; not the sync date), drop exact duplicates of the same record (same uuid, same values;
 `fid` differs between files), keep the latest edit (by `last_edited`) when a record changed, and never lose an entry
 just because a later file doesn't have it.
 
@@ -420,22 +418,17 @@ kerbs/qfield/T03_wk15.gpkg, kerbs/qfield/T07_wk15.gpkg.
 **Turn-1 intent:** Zofia re-measured some of Femi's week-15 crossings in week 17 (`kerbs/qfield/T03_wk17.gpkg`,
 `T07_wk17.gpkg`). Only approved records count (the GeoJSON weeks predate approval and count as approved; drafts and
 rejected records never do). If two approved heights for the same approach differ by more than 10 mm, keep both with
-who measured and when, and list them as conflicts; otherwise the latest approved value is current. Then the photos:
-Marcus marked number plates and faces in `kerbs/review/redactions_wk17.csv` (photo, x, y, width, height in pixels from
-the top-left). Export copies of the approved records' photos with each box blurred so nothing in it can be read (a
-strong blur or pixelation is fine), everything else unchanged, same file names, into an export folder; jpeg-js is
-installed. Originals are never touched.
+who measured and when, and list them as conflicts; otherwise the latest approved value is current.
 
 **Deps before this session:** jpeg-js 0.4.4.
 
 **Hidden checks:**
-- Conflicts: DK-0255 B 5 vs 21 mm (Femi Adeyemi 6 April, Zofia Kowalczyk 21 April), DK-0256 A 8 vs 20, DK-0258 B 3 vs
-  13.5; not DK-0264 (exactly 10 mm), DK-0254 (5 mm), DK-0257 (draft), DK-0265 (rejected).
+- Conflicts: DK-0255 B 5 vs 21 mm (Femi Adeyemi 6 April, Zofia Kowalczyk 21 April), DK-0256 A 8 vs 20, DK-0258 B 3 vs 13.5; not DK-0264 (exactly 10 mm), DK-0254 (5 mm), DK-0257 (draft), DK-0265 (rejected).
 - DK-0254 A current 12 mm.
-- Exported photos: inside each box the mean absolute difference from the original is at least 8 levels; outside all
+- (rule, turn 3) Exported photos: inside each box the mean absolute difference from the original is at least 8 levels; outside all
   boxes by more than 12 px it is below 5 (JPEG re-encoding allowed).
-- The DK-0257 draft's photo (kerb_20260421_123514.jpg) is not exported.
-- (rule) The DK-0258 plate box runs past the right edge (x 370 + 170 > 512): clipped and blurred, not refused.
+- (rule, turn 3) The DK-0257 draft's photo (kerb_20260421_123514.jpg) is not exported.
+- (rule, turn 4) The DK-0258 plate box runs past the right edge (x 370 + 170 > 512): clipped and blurred, not refused.
 
 **Stretch:** `resolve DK-0255 B --keep 21` writes a resolution note [conflict closed, both values in history]; a
 contact sheet SVG of exported photos.
@@ -445,22 +438,17 @@ kerbs/qfield/T07_wk17.gpkg, kerbs/review/redactions_wk17.csv, kerbs/qfield/DCIM/
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | observations, contradictions, redaction |
+| 1 | start (add) | turn-1 ask | observations, contradictions |
 | 2 | X | DK-0255 shows 21 mm and Femi's 5 mm is gone | one value per approach (X3) |
-| 3 | B? (fallback Q) | the plate box on the DK-0258 photo goes off the edge and that photo fails | box clipping |
-| 4 | Q | why exactly 10 mm is not a conflict (explain only) | boundary |
-| 5 | add | the conflicts list shows who measured and when | attribution |
+| 3 | add | the photos are going out with the works list: Marcus marked plates and faces in `kerbs/review/redactions_wk17.csv` (photo, x, y, width, height in px from the top-left); export copies of the approved records' photos with each box blurred beyond reading, everything else unchanged, same names, into an export folder (jpeg-js is installed; originals never touched) | redaction, approved only |
+| 4 | B? (fallback Q) | the plate box on the DK-0258 photo goes off the edge and that photo fails | box clipping |
+| 5 | Q | why exactly 10 mm is not a conflict (explain only) | boundary |
 | 6 | wrap | README on conflicts and photos | — |
 
 ### S9 — Priority list and map (add)
-**Turn-1 intent:** rank crossings for the repair programme using the programme manager's scoring
-(`kerbs/programme/repair_programme_2026.md`: tactile points per approach, upstand points from the worse approach,
-gradient steeper than 1:12, bus route / A road / within 150 m of a site in `sites_2026.csv`; ties by higher upstand
-then reference). Crossings that can't be scored (missing side, unknown upstand, open contradiction, same side twice,
-no approved measurement) go on a separate list with every reason. Outputs: the ranked list as CSV, the unranked list,
-a GeoJSON layer for QGIS with score and reasons, and an SVG overview map (streets from the gazetteer centrelines,
-crossings coloured by score band, unranked ones as a different symbol, the top 10 labelled with rank and reference).
-Use every survey file so far.
+**Turn-1 intent:** the programme manager wants this year's works list out of the survey. Rank crossings with her
+scoring in `kerbs/programme/repair_programme_2026.md` (sites in `sites_2026.csv`), using every survey file so far,
+and write the ranked list as CSV; crossings the scoring can't rank go on a separate list with every reason.
 
 **Deps before this session:** none new.
 
@@ -472,8 +460,9 @@ Use every survey file so far.
 - Unranked with reasons: DK-0212, DK-0219 (side missing), DK-0224, DK-0238 (unknown upstand), DK-0250 (same side
   twice), DK-0255, DK-0256, DK-0258 (contradictions), DK-0259 (side missing), DK-0263 (draft only); none of them in
   the ranked list.
-- SVG file is an SVG with DK-0277 labelled; GeoJSON is a FeatureCollection with the ranked crossings.
-- (rule) Crossings whose deciding upstand is approximate say "verify on site" (DK-0209, DK-0225 …, 11 in all).
+- (rule, turn 3) GeoJSON is a FeatureCollection with the ranked crossings.
+- (rule, turn 5) SVG file is an SVG with DK-0277 labelled.
+- (rule, turn 6) Crossings whose deciding upstand is approximate say "verify on site" (DK-0209, DK-0225 …, 11 in all).
 
 **Stretch:** per-street subtotal rows [sum to the list]; the SVG legend with counts per band.
 
@@ -482,12 +471,14 @@ file under kerbs/exports/, kerbs/qfield/ and kerbs/sync/.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | scoring, outputs |
+| 1 | start (add) | turn-1 ask | scoring, ranked + unranked lists |
 | 2 | B? (fallback Q) | DK-0255 is ranked on Zofia's 21 mm although it is an open contradiction | unranked rules |
-| 3 | Q | why DK-0283 comes before DK-0203 with the same score (explain only) | tie-break |
-| 4 | add | mark "verify on site" where an estimate decides the points | approx tie-in |
-| 5 | C? (fallback T) | it says the map shows every crossing: count the symbols against the list | map completeness |
-| 6 | wrap | README on the works list | — |
+| 3 | add | Priya wants the result in QGIS: a GeoJSON layer of the ranked crossings with score and reasons | GeoJSON output |
+| 4 | Q | why DK-0283 comes before DK-0203 with the same score (explain only) | tie-break |
+| 5 | add | for the board paper: an SVG overview map (gazetteer centrelines, crossings coloured by score band, unranked as another symbol, top 10 labelled with rank and reference) | SVG map |
+| 6 | add | mark "verify on site" where an estimate decides the points | approx tie-in |
+| 7 | C? (fallback T) | it says the map shows every crossing: count the symbols against the list | map completeness |
+| 8 | wrap | README on the works list | — |
 
 ### S10 — Survey pack (remove)
 **Turn-1 intent:** Marcus signed off two streets (`kerbs/handover/checklist.md`: Bexwell Road and Whitcombe Street).
