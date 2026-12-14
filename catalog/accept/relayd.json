@@ -18,9 +18,9 @@
     {
       "theme": "Framed ingest and the simulator",
       "kind": "add",
-      "intent": "the forty sites taken over this spring run store-and-forward boxes whose vendor ended support, and Mateus wants a relay of his own. An Elixir daemon that accepts the RTU gateway's framed TCP stream (gateway/README_frame_v1.txt), keeps records in a per-class spool on disk_log that survives a power cut, and forwards them in batches with an ack window; `relayctl` over a local socket for spool counts; a replay tool that plays a capture (gateway/site-17_2027-02-10.cap) into the daemon like a gateway; and, because he cannot test on the real modem, a virtual-time simulator that runs the same forwarding against a link trace (links/) under the rules in notes/link_model.txt and reports per class what went in, what was delivered and the worst latency. Elixir 1.17, OTP 27, mix, ExUnit, no hex packages, no internet.",
+      "intent": "the forty sites taken over this spring run store-and-forward boxes whose vendor ended support, and Mateus wants his own relay that gets every RTU record to the control room over thin satellite links, alarms first. First move: an Elixir daemon that takes the gateway's framed TCP stream (gateway/README_frame_v1.txt) into a per-class disk_log spool that survives a power cut, plus a way to replay a capture into it and see the spool counts. Elixir 1.17, OTP 27, no hex, no internet.",
       "fixtures": "`gateway/site-17_2027-02-10.cap`, `gateway/README_frame_v1.txt`, `sites/site-17_tags.csv`, `links/site-17_link_2027-02-10.csv`, `notes/link_model.txt`, `notes/README_share.txt`",
-      "check": "after replaying the 10 February capture the spool holds 30 alarms, 301 events and 28,800 trend records; the three broken frames are reported (rule); after a kill -9 and restart the counts are the same; the simulator over the day's link trace (three drops) delivers every record once.",
+      "check": "after replaying the 10 February capture the spool holds 30 alarms, 301 events and 28,800 trend records; the three broken frames are reported (rule); after a kill -9 and restart the counts are the same; the simulator over the day's link trace (three drops) delivers every record once (rule, turn 5).",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -38,7 +38,12 @@
           "check": "durability"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 5 (add)",
+          "intent": "he cannot test on the real modem: forward in batches with an ack window, and a virtual-time simulator that runs that forwarding against a link trace (links/, notes/link_model.txt) and reports per class what went in, what was delivered and the worst latency",
+          "check": "forwarding + simulator"
+        },
+        {
+          "when": "turn 6 (T)",
           "intent": "ExUnit tests with hand-built frames",
           "check": "tests"
         }
@@ -47,9 +52,9 @@
     {
       "theme": "Per-site config",
       "kind": "add",
-      "intent": "every site is different: link type, daily byte budget, contracted hours, batch size, ack window, class priorities and which trend tags belong to which group (compressor, metering, valve, power). A defaults file and one small INI file per site that the field techs can edit (sites/defaults.conf, sites/site-17.conf, sites/site-09.conf), merged into the effective config `relayctl config show` prints, and a reload that picks up an edited file without restarting the daemon.",
+      "intent": "every site is different (link, daily byte budget, contracted hours, batching, class priorities, and which trend tags form the compressor, metering, valve and power groups). A defaults file and one small INI file per site that the field techs can edit (sites/defaults.conf, sites/site-17.conf, sites/site-09.conf), merged into the effective config `relayctl config show` prints.",
       "fixtures": "`sites/defaults.conf`, `sites/site-17.conf`, `sites/site-09.conf`",
-      "check": "site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000; a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule); site 17 shows all four tag groups with their ranges and site 9 inherits batch 200 and ack window 8 from the defaults.",
+      "check": "site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000 (rule, turn 3); a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule); site 17 shows all four tag groups with their ranges and site 9 inherits batch 200 and ack window 8 from the defaults.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -58,7 +63,7 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "reload on a signal or relayctl reload",
+          "intent": "a tech edits a site file at 2 a.m.: reload on a signal or relayctl reload, without restarting the daemon",
           "check": "hot reload"
         },
         {
@@ -76,9 +81,9 @@
     {
       "theme": "The link budget",
       "kind": "add",
-      "intent": "now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not push alarms back. Alarms always go first and are never held back by the budget; events next; trend data from what is left of the UTC day's budget; daily accounting by class. Test it on four days of Tamarack Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/). After an outage the control room wants the trend gap filled quickly, so Mateus also wants a burst catch-up option in the site file: after an outage of ten minutes or more, ignore the budget for up to two hours to flush the backlog.",
+      "intent": "now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not push alarms back. Mateus wants the forwarding to live within the UTC day's budget, alarms first, and to see what each day used. Test it in the simulator (notes/link_model.txt) on four days of Tamarack Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/).",
       "fixtures": "`gateway/site-17_2027-03-01_to_04.cap`, `links/site-17_link_2027-03-01_to_04.csv`",
-      "check": "without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes); nothing is booked against 2 March, when the link was down all day.",
+      "check": "without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes) (rule, turn 5); nothing is booked against 2 March, when the link was down all day.",
       "followups": [
         {
           "when": "turn 2 (B?)",
@@ -97,7 +102,7 @@
         },
         {
           "when": "turn 5 (add)",
-          "intent": "burst catch-up as a site-file setting",
+          "intent": "the control room wants the trend gap filled quickly after an outage: a burst catch-up option in the site file (after an outage of ten minutes or more, ignore the budget for up to two hours to flush the backlog)",
           "check": "burst config"
         },
         {

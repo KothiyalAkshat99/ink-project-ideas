@@ -6,6 +6,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
 | R_outside | s1 | Turn 4 (B?/hunt): a point outside the tiles she has is refused, naming the tile file that is missing. | s1.outside_named |
+| R_azimuth | s1 | Turn 5 (add): the summary carries the azimuth each way (for the dish alignment sheet) and the highest ground on the path. | s1.L04_azimuth |
 | R_chart | s2 | Turn 5 (add): a profile picture per link (terrain, earth curve, line of sight, the 60 % F1 zone) as SVG for the PCN folder. | s2.chart_svg |
 | R_point | s2 | Turn 4 (Q/T): the numbers at any distance along a path (ground, bulge, F1, line of sight, clearance), to compare with the desktop tool. | s2.bulge_and_f1_mid |
 | R_void_report | s3 | Turn 4 (B?): say how much of a path ran over filled holes, so she knows which numbers to trust. | s3.void_share_reported |
@@ -23,5 +24,6 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_next_week | s9 | Turn 6 (outside): the next Monday file arrives; run it on top and show what it changed for our links. | s9.next_monday |
 | R_ci_option_gone | s10 | Turn 3 (remove): asking for the C/I estimate explains it was removed and why, instead of failing silently or still printing it. | s10.ci_option_explained |
 | R_banner | s10 | Turn 4 (M): every screen report and sheet says it is a screening aid, not a coordination study. | s10.banner |
+| R_sheet | s10 | Turn 5 (add): the coordinator's data sheet per path (pcn_fields.txt): ends in DMS to 0.1 second, ground, heights, antenna, azimuths and ellipsoidal length, frequencies, emission designator, power and EIRP. | s10.sheet_geometry, s10.sheet_radio, s10.sheet_ground |
 
-Specs per session: s1 8, s2 6, s3 8, s4 7, s5 6, s6 6, s7 7, s8 6, s9 4, s10 6
+Specs per session: s1 8, s2 6, s3 8, s4 7, s5 6, s6 6, s7 7, s8 6, s9 4, s10 6 (total 64)

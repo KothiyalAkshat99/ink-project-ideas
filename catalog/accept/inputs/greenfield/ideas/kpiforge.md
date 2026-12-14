@@ -196,16 +196,16 @@ month (X3) → dated definitions → the end of the parallel run.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read the PM drop** (add) | read the Valtek test-cluster drop into a long counter table; inventory; value lookup; DST-correct ROP times | 196 ROPs / 36 cells / 12 sites / 68 counters; `.part` skipped with a note; both 02:30 quarters of 25 Oct distinct; pytest passes | pm/README.txt, pm/valtek/BRNO-JIH/ | start, B?, Q, add, L, wrap | lxml, pytest, tzdata wheels |
-| 2 | **Formula language** (add) | `.kf` formulas per her LANGUAGE.md: parser, checker with line numbers, ROP/hour/day evaluation with type-aware aggregation | family excludes `.Sum`; `RelAbnormalEnb.*` ≠ `RelAbnormalEnbAct.*`; 100-quarter day; CSSR from day KPIs; gauge mean, MAX max; empty not inf; errors on lines 3, 5, 8; 02:00 hour twice | kpi/LANGUAGE.md, kpi/kpis.kf, pm/valtek/Valtek_PM_Counters_L26.2.csv | start, B?, Q, add+T, C?, wrap | none new |
-| 3 | **Network catalogue and the PMX parallel run** (add) | the catalogue for the region; site/network rollups; numpy compilation; daily export with PMX column names; compare with PMX; PMX legacy aggregation mode | site/network ratio of sums; cell availability with an outage; compare: erab_drop and dl_ue_thp disagree, others agree, JMK0030 new-only; legacy mode reproduces PMX throughput; week in seconds | kpi/catalogue.kf, legacy/..., pm/valtek/JMK-VENKOV/2026110x/ | start, B?, Q, add, L, M, wrap | tester adds numpy |
+| 1 | **Read the PM drop** (add) | an auditable KPI tool to replace PMX: read the Valtek test-cluster drop into a long counter table; inventory; value lookup; DST-correct ROP times | 196 ROPs / 36 cells / 12 sites / 68 counters; `.part` skipped with a note; both 02:30 quarters of 25 Oct distinct; pytest passes | pm/README.txt, pm/valtek/BRNO-JIH/ | start, B?, Q, add, L, wrap | lxml, pytest, tzdata wheels |
+| 2 | **Formula language** (add) | `.kf` formulas per her LANGUAGE.md: parser, ROP/hour/day evaluation with type-aware aggregation (checker later) | family excludes `.Sum`; `RelAbnormalEnb.*` ≠ `RelAbnormalEnbAct.*`; 100-quarter day; CSSR from day KPIs; gauge mean, MAX max; empty not inf; errors on lines 3, 5, 8; 02:00 hour twice | kpi/LANGUAGE.md, kpi/kpis.kf, pm/valtek/Valtek_PM_Counters_L26.2.csv | start, B?, Q, add+T, C?, wrap | none new |
+| 3 | **Network catalogue and the PMX parallel run** (add) | the catalogue for the region; site/network rollups; numpy compilation (PMX compare, legacy mode and PMX column names later in the session) | site/network ratio of sums; cell availability with an outage; compare: erab_drop and dl_ue_thp disagree, others agree, JMK0030 new-only; legacy mode reproduces PMX throughput; week in seconds | kpi/catalogue.kf, legacy/..., pm/valtek/JMK-VENKOV/2026110x/ | start, B?, Q, add, L, M, wrap | tester adds numpy |
 | 4 | **Sorana files and vendor mapping** (support, **X1**) | the swap region's Sorana files (p flavour, numeric ids, UTC, bytes, NR) through her mapping draft; one network report over both vendors | lookup by p not position; bytes × 0.008; UTC quarters into Prague days; combined network SR; NR SgNB SR; n/a for re-attempts on Sorana | pm/sorana/..., kpi/mapping/sorana_lte.csv, kpi/nr.kf | start, X, B?, Q, support, wrap | none new |
-| 5 | **Storm week data** (reliability (fix), **X2**) | the storm week: missing ≠ zero, coverage report against the topology, duplicates, re-delivery, broken files, NIL, suspect, locked cell | network attempts not doubled; 84 of 96 quarters with re-delivery; silent site listed; truncated file named; suspect excluded; gauge over present quarters; locked availability empty | topology/cells.csv, pm/valtek/JMK-VENKOV/2026112x/, redelivered/ | start(field facts), B?, Q, reliability, C?, wrap | none new |
-| 6 | **Monday worst-cell review** (add) | weekly review from thresholds.toml and exclusions: persistence, impact ranking, busy hour, cluster table, ticket CSV + Markdown | offenders exactly JMK0028-2, ZLN0009-N2, ZLN0004-L1, JMK0017-3; decoys out; top row JMK0028-2; 5 bad days; busy hour 15; cluster SR | review/..., week 49 both vendors | start, B?, Q, add+T, M, wrap | none new |
+| 5 | **Storm week data** (reliability (fix), **X2**) | the storm week: missing ≠ zero, coverage report against the topology, duplicates, re-delivery (broken files, suspect later) | network attempts not doubled; 84 of 96 quarters with re-delivery; silent site listed; truncated file named; suspect excluded; gauge over present quarters; locked availability empty | topology/cells.csv, pm/valtek/JMK-VENKOV/2026112x/, redelivered/ | start(field facts), B?, Q, reliability, C?, wrap | none new |
+| 6 | **Monday worst-cell review** (add) | weekly review from thresholds.toml and exclusions: persistence, impact ranking, ticket CSV (busy hour, Markdown later) | offenders exactly JMK0028-2, ZLN0009-N2, ZLN0004-L1, JMK0017-3; decoys out; top row JMK0028-2; 5 bad days; busy hour 15; cluster SR | review/..., week 49 both vendors | start, B?, Q, add+T, M, wrap | none new |
 | 7 | **Typed formulas** (refactor) | the team's 48 formulas: a typed AST checked against both dictionaries (unknown counters, units, availability, cycles) before anything runs | draft errors on lines 5, 7, 10 with the suggestion RRU.PrbTotDl; check-time file all 7 lines; clean files pass; KPI values unchanged | kpi/team/*.kf | start, X, B?, Q, refactor, wrap | none new |
 | 8 | **A month of the whole network** (optimise, **X3**) | the November archive (10,000 cells, `.tar.xz` per vendor-day) into a partitioned Parquet store, streaming, incremental, bounded memory | 3 days under 15 min and 2 GB; day 4 alone fast; re-ingest does not double; network KPIs = truth; Parquet files | kpi/monthly.kf, pm/archive/2026-11/ | start, B?, L, optimise, M, wrap | tester adds pyarrow |
-| 9 | **Dated KPI definitions** (add) | the board's decisions: definitions with valid-from and decided-on dates; reports split by definition period; as-published reproduction; explain | erab_drop v1 on 30 Nov, v2 from 1 Dec; dl_ue_thp current vs as published 7 Dec; week split in two periods; explain | kpi/board/*.md | start, B?, Q, add, T, wrap | none new |
-| 10 | **End of the PMX parallel run** (remove) | final sign-off report over both PMX exports with the v1 definitions, then remove compare, the PMX legacy mode and the PMX column names | sign-off agreement per KPI; compare and the legacy option refused with a clear message; export uses catalogue names; values unchanged | legacy/PMX_...W45, legacy/PMX_...W49 | start, Q, remove, B?, wrap | none new |
+| 9 | **Dated KPI definitions** (add) | the board's decisions: definitions with valid-from and decided-on dates; reports split by definition period (as-published, explain later) | erab_drop v1 on 30 Nov, v2 from 1 Dec; dl_ue_thp current vs as published 7 Dec; week split in two periods; explain | kpi/board/*.md | start, B?, Q, add, T, wrap | none new |
+| 10 | **End of the PMX parallel run** (remove) | final sign-off report over both PMX exports with the v1 definitions (removal of compare, legacy mode and PMX names at turn 3) | sign-off agreement per KPI; compare and the legacy option refused with a clear message; export uses catalogue names; values unchanged | legacy/PMX_...W45, legacy/PMX_...W49 | start, Q, remove, B?, wrap | none new |
 
 ## Session plans
 
@@ -213,16 +213,11 @@ month (X3) → dated definitions → the end of the parallel run.
 > for the prompt writer, never wording.
 
 ### S1 — Read the PM drop (add)
-**Turn-1 intent:** wants her own Python tool `kpiforge` that turns the raw PM files from the OSS drop into KPIs she
-can audit, because the KPI formulas live in Valtek PMX, whose licence ends in December. First scope: read the Valtek
-files of the Brno south test cluster in `pm/valtek/BRNO-JIH/` (TS 32.435 measCollec, gzip, one file per 15-minute
-ROP with all 12 eNodeBs in it; notes in `pm/README.txt`) into one long counter table: ROP begin in local time with
-its offset and in UTC, site, cell, measInfo, counter, value. An `inventory` command that says what is in a folder
-(sites, cells, ROPs per day, counters, measInfo groups, skipped files and why), a lookup of one counter for one cell
-in one ROP, and a CSV export of the table for a cell and a day. Everything in Prague local time; the drop covers 25
-October, when the clocks went back. Wheels in `wheels/`: lxml, pytest, tzdata, nothing else, no internet. No pandas:
-the PMX exports went through three notebooks and nobody could say which step made which number; she wants code she
-can read. Tests with pytest.
+**Turn-1 intent:** wants her own Python tool `kpiforge` that turns the OSS drop's PM files into KPIs she can
+audit, because the formulas live in Valtek PMX, whose licence ends in December. First: read the Brno south test
+cluster's files (`pm/valtek/BRNO-JIH/`, notes in `pm/README.txt`) into one long counter table in Prague time (with
+offset) and UTC, an `inventory` of a folder, and a lookup of one counter for one cell and ROP. Wheels in `wheels/`, pytest tests, no
+internet, no pandas.
 
 **Deps before this session:** lxml 5.3.0, pytest 8.3.3 (+ iniconfig, pluggy, packaging), tzdata 2024.2 as wheels.
 
@@ -251,11 +246,9 @@ header `beginTime` disagrees with the file name [none in this drop, the command 
 
 ### S2 — Formula language (add)
 **Turn-1 intent:** KPI formulas as plain text files the team can review, as sketched in `kpi/LANGUAGE.md`; her first
-set is `kpi/kpis.kf` (13 KPIs ported from the PMX screens). Evaluate a KPI for a cell per ROP, per hour and per day,
-with the counters aggregated over the period first and the formula applied after (ratio of sums), and counters that
-are not counts handled by their type from the Valtek counter list (`pm/valtek/Valtek_PM_Counters_L26.2.csv`: GAUGE
-averaged, MAX the highest). A `check` command that reads formula files and reports mistakes with file, line and what
-is wrong, before anything is computed. Output as CSV (empty where there is no value).
+set is `kpi/kpis.kf` (13 KPIs ported from the PMX screens). Evaluate a KPI for a cell per ROP, per hour and per day:
+counters aggregated over the period first, then the formula (ratio of sums), and non-count counters handled by their
+type from `pm/valtek/Valtek_PM_Counters_L26.2.csv`. Output as CSV, empty where there is no value.
 
 **Deps before this session:** none new.
 
@@ -268,7 +261,7 @@ is wrong, before anything is computed. Output as CSV (empty where there is no va
 - `call_setup_sr` BRN0102-2 25 Oct is 99.26 from the day's KPIs (the mean of quarter values would be 99.51).
 - `prb_util_dl` BRN0105-1 24 Oct is the mean of the quarters (12.60), `rrc_users_max` the maximum (24).
 - BRN0111-3 per ROP at night: zero-attempt quarters are empty, never 0, inf or NaN, and nothing crashes.
-- The check-time file with an unclosed bracket (line 3), an unknown function `avg` (line 5) and a dangling operator
+- (rule, turn 4) The check-time file with an unclosed bracket (line 3), an unknown function `avg` (line 5) and a dangling operator
   (line 8) is refused with all three line numbers and a non-zero exit.
 - (rule) The hour beginning 02:00+01:00 on 25 Oct has 29 attempts for BRN0107-2 and the one beginning 02:00+02:00
   has 36: the repeated hour is two hours.
@@ -285,7 +278,7 @@ per-hour output in UTC [same values].
 | 1 | start (add) | turn-1 ask | parser, evaluator |
 | 2 | B? (fallback Q) | the attempts for the 25th are about double what PMX shows | `.Sum` in the family |
 | 3 | Q | why a day's success rate is not the average of the quarters (explain only) | aggregation |
-| 4 | add+T | the night quarters of the lift-lobby cell; a broken copy of the file | safe division, check |
+| 4 | add+T | the night quarters of the lift-lobby cell; and a `check` command, since a broken copy of the file got as far as the numbers: read formula files and report every mistake with file, line and what is wrong, before anything is computed | safe division, check |
 | 5 | C? (fallback L) | it says "handles the clock change": check the 02:00 hour | DST hour |
 | 6 | wrap | formula reference in the README | — |
 
@@ -293,13 +286,8 @@ per-hour output in UTC [same values].
 **Turn-1 intent:** the network catalogue `kpi/catalogue.kf` for the rural JMK region (90 cells, week 45 in
 `pm/valtek/JMK-VENKOV/20261102/` ... `20261108/`), per cell, site and the whole region, per day and per week, with
 site and network values from summed counters like days. numpy is now in `wheels/`: compile each formula once into
-array code over cells x quarters, because the full region will be ten times this. For the parallel run with PMX: a
-daily cell export that carries PMX's column names from `legacy/pmx_columns.csv` so the regional teams' report
-templates keep working; a `compare` against the PMX export `legacy/PMX_DailyCell_JMK-VENKOV_20261102-20261108.csv`
-(cp1250, `;`, decimal comma) that says per KPI how many cell-days agree (within 0.01 after rounding to PMX's two
-decimals), which disagree, and cells only one side has; and, since Ondřej remembers PMX averaged the quarter-hour
-throughput counter (`DRB.UEThpDl`, skipping empty quarters), a PMX legacy aggregation mode for throughput so the
-parallel-run pack lines up.
+array code over cells x quarters, because the full region will be ten times this. This is also the week PMX ran in
+parallel, which comes next.
 
 **Deps before this session:** the tester adds numpy 2.1.3 to `wheels/` (the message says so).
 
@@ -308,7 +296,7 @@ parallel-run pack lines up.
 - Network `erab_drop` 5 Nov = 0.269; network `dl_traffic_gb` 7 Nov = 308.5; network `prb_util_dl` 2 Nov = 28.2.
 - `cell_avail` JMK0008-2 4 Nov = 88.125 (a 3-hour fault outage plus a partial quarter); JMK0019-1 6 Nov = 99.84.
 - Week `rrc_setup_sr` JMK0014-1 = 99.148.
-- Compare: 609 cell-days compared per KPI; `erab_drop` agrees on 203 (PMX leaves MME releases out), `dl_ue_thp` on 0;
+- (rule, turn 4) Compare: 609 cell-days compared per KPI; `erab_drop` agrees on 203 (PMX leaves MME releases out), `dl_ue_thp` on 0;
   RRC, E-RAB, CSSR, traffic and availability agree on all; JMK0030-1..3 only in kpiforge.
 - (rule) Legacy mode: JMK0010-2 throughput on 4 Nov = 33.65 (PMX's figure) instead of 13.48.
 - (rule) The daily export header carries `LTE_RRC_SR(%)` etc.
@@ -325,9 +313,9 @@ pm/valtek/JMK-VENKOV/20261102/ ... 20261108/.
 | 1 | start (add) | turn-1 ask (catalogue + rollups first) | rollups, numpy compile |
 | 2 | B? (fallback Q) | the region's drop rate is lower than PMX for most cells | PMX definition difference |
 | 3 | Q | why a site's throughput is not the average of its cells (explain only) | ratio of sums |
-| 4 | add | the PMX compare and the legacy throughput mode | compare, legacy |
+| 4 | add | the parallel run with PMX: a `compare` against `legacy/PMX_DailyCell_JMK-VENKOV_20261102-20261108.csv` (cp1250, `;`, decimal comma) saying per KPI how many cell-days agree within 0.01 after PMX's rounding, which disagree, and cells only one side has; and, since Ondřej remembers PMX averaged the quarter-hour `DRB.UEThpDl` (skipping empty quarters), a PMX legacy aggregation mode for throughput | compare, legacy |
 | 5 | L | the week for 90 cells: how long | compiled evaluation |
-| 6 | M | the export with PMX column names for the regional templates | aliases |
+| 6 | M | a daily cell export with PMX's column names from `legacy/pmx_columns.csv`, so the regional teams' report templates keep working | aliases |
 | 7 | wrap | parallel-run notes in the README | — |
 
 ### S4 — Sorana files and vendor mapping (support, X1)
@@ -336,8 +324,7 @@ pm/valtek/JMK-VENKOV/20261102/ ... 20261108/.
 `pm/sorana/Sorana_Counter_Reference_SRN24.3.csv`, timestamps in UTC, volumes in bytes. Her draft from the vendor
 workshop, `kpi/mapping/sorana_lte.csv`, maps each standard counter to a Sorana counter with a factor; the same
 catalogue must work on both vendors, and one network report must cover both (Valtek JMK for the same days is in the
-drop). NR KPIs in `kpi/nr.kf` use Sorana's names directly. Where a vendor has no counter for a KPI, say "n/a" for
-those cells instead of a number.
+drop). Where a vendor has no counter for a KPI, "n/a" for those cells.
 
 **Deps before this session:** none new.
 
@@ -363,18 +350,15 @@ pm/sorana/ZLN/20261115/ ... 20261118/; pm/valtek/JMK-VENKOV/20261116/ ... 202611
 | 2 | X | the mapping and the dictionary disagree on one name: how the product shows it | mapping errors |
 | 3 | B? (fallback Q) | Zlín throughput is a thousand times too high | byte factor |
 | 4 | Q | why the Sorana day starts at 23:00 in the file names (explain only) | UTC vs local |
-| 5 | support | NR KPIs and the combined network report | NR, both vendors |
+| 5 | support | the NR KPIs in `kpi/nr.kf` (Sorana's names directly) in the combined network report | NR, both vendors |
 | 6 | wrap | README: adding a vendor | — |
 
 ### S5 — Storm week data (reliability (fix), X2)
 **Turn-1 intent:** field facts from the storm week 23-29 Nov in JMK-VENKOV: the OSS link was down on the 25th
-14:00-20:00 and the first three hours were re-delivered the next day into `pm/valtek/JMK-VENKOV/redelivered/`
-(together with four files that had arrived already); four sites lost power on the 26th; a software upgrade on site
-JMK0003; a cell locked for the mast inspection over the weekend; a site that sent nothing on the 27th; one upload
-that broke. The earlier data always had every quarter. She wants: a missing quarter is missing, not zero; KPIs over
-the quarters that exist; a coverage report per cell and day (expected from `topology/cells.csv`, received, NIL,
-suspect) so a cell with no data still shows up; duplicates counted once; broken files named and skipped; suspect
-quarters (TS 32.435 `suspect`) left out unless asked.
+14:00-20:00 and the first three hours were re-delivered next day into `pm/valtek/JMK-VENKOV/redelivered/` (with four
+files that had arrived already); sites lost power, a cell was locked for a mast inspection, a site sent nothing on the
+27th. She wants a missing quarter to be missing, not zero, KPIs over the quarters that exist, duplicates counted once,
+and a coverage report per cell and day against `topology/cells.csv`.
 
 **Deps before this session:** none new.
 
@@ -398,7 +382,7 @@ holds a file whose name belongs to another day [none here].
 | 1 | start (field facts) | turn-1 ask | coverage, missing ≠ zero |
 | 2 | B? (fallback Q) | the 25th looks like a normal day in attempts but the evening is gone | re-delivery, duplicates |
 | 3 | Q | what PMX did with a locked cell's availability (explain only) | 0/0 |
-| 4 | reliability | the broken upload and the suspect quarters after the power came back | robustness |
+| 4 | reliability | one upload broke, and quarters after the power came back are flagged `suspect` (TS 32.435): name and skip broken files; leave suspect quarters out unless asked | robustness |
 | 5 | C? (fallback T) | "the silent site is in the report" | topology |
 | 6 | wrap | README: what coverage means | — |
 
@@ -406,8 +390,7 @@ holds a file whose name belongs to another day [none here].
 **Turn-1 intent:** the Monday review for week 49 (30 Nov-6 Dec, both regions, both vendors) as described in
 `review/HOW_WE_REVIEW.md`: KPI limits and minimum traffic in `review/thresholds.toml`, planned work in
 `review/exclusions.csv`, clusters from `topology/cells.csv`. A cell is listed for a KPI when it was bad on at least
-three days, ranked by impact (the KPI's failure count over the week); per listed cell the busy hour on its bad days;
-a ticket CSV for the optimisation crew and a Markdown summary with a per-cluster table for the regional managers.
+three days, ranked by impact (the KPI's failure count over the week), with a ticket CSV for the optimisation crew.
 
 **Deps before this session:** none new.
 
@@ -432,17 +415,16 @@ a ticket CSV for the optimisation crew and a Markdown summary with a per-cluster
 | 2 | B? (fallback Q) | the antenna-swap cell is on the list | exclusions |
 | 3 | Q | why the cell with five bad days is last (explain only) | impact ranking |
 | 4 | add+T | busy hour per listed cell | busy hour |
-| 5 | M | the Markdown summary for the managers | report |
+| 5 | M | the regional managers want a Markdown summary with a per-cluster table | report |
 | 6 | wrap | README: the Monday routine | — |
 
 ### S7 — Typed formulas (refactor)
-**Turn-1 intent:** the formulas have grown: 48 KPIs in six files under `kpi/team/` edited by Tereza, Ondřej and
-Pavla, over two vendors and two technologies, and the nightly run should refuse a broken formula before it computes a
-month. Make formulas typed: every counter checked against the Valtek list and the Sorana reference (through the
-mapping), units carried through the arithmetic (counts, users, bits, seconds, percent) and checked against the
-declared unit, KPI references resolved with cycles refused, and for every KPI the vendors and object classes it can
-be computed on. Error messages with file, line, column and a suggestion when a name is close. Pavla's new
-`kpi/team/capacity_draft.kf` is the first customer. The KPI values must not change.
+**Turn-1 intent:** the formulas have grown: 48 KPIs in six files under `kpi/team/`, three editors, two vendors, two
+technologies, and the nightly run should refuse a broken formula before it computes a month. Make formulas typed:
+counters checked against the Valtek list and the Sorana reference (through the mapping), units carried through the
+arithmetic and checked against the declared unit, cycles refused; a `check` command that reports errors with file,
+line, column and a suggestion for a close name. Pavla's `kpi/team/capacity_draft.kf` is the first customer. KPI values
+must not change.
 
 **Deps before this session:** none new.
 
@@ -468,16 +450,15 @@ kpi/team/availability.kf; kpi/team/nr.kf; kpi/team/capacity_draft.kf; check-time
 | 2 | X | the units for `period_s` and percentages: what the checker should accept | unit design |
 | 3 | B? (fallback Q) | Pavla's draft passed and the nightly run printed nonsense for busy_load | dimensions |
 | 4 | Q | how a typo like PrbTotDL is caught and suggested (explain only) | suggestions |
-| 5 | refactor | availability per vendor in the check output | coverage of counters |
+| 5 | refactor | for every KPI, the vendors and object classes it can be computed on, in the check output | coverage of counters |
 | 6 | wrap | README: formula rules for colleagues | — |
 
 ### S8 — A month of the whole network (optimise, X3)
 **Turn-1 intent:** the board wants the monthly network pack from kpiforge. The OSS archive team exported November for
-the rest of the network: about 10,000 cells (Valtek 7,500 in five subnetworks, Sorana 2,500 in two), the KPI PM job
-only, one `.tar.xz` per vendor per day in `pm/archive/2026-11/` (≈ 270 MB, ≈ 11 GB unpacked). `kpi/monthly.kf` has
-the pack's KPIs. pyarrow is now in `wheels/`: ingest into a partitioned Parquet store the capacity team can open,
-streaming from the archives without unpacking to disk, in bounded memory, incrementally (a new day only reads that
-day; ingesting a day again replaces it), and the pack computed from the store.
+the rest of the network: about 10,000 cells (Valtek 7,500, Sorana 2,500), the KPI PM job only, one `.tar.xz` per
+vendor per day in `pm/archive/2026-11/` (≈ 270 MB, ≈ 11 GB unpacked); `kpi/monthly.kf` has the pack's KPIs. pyarrow is
+now in `wheels/`: ingest into a partitioned Parquet store the capacity team can open, streaming from the archives
+without unpacking to disk, in bounded memory, and compute the pack from the store.
 
 **Deps before this session:** the tester adds pyarrow 18.1.0 to `wheels/` (the message says so).
 
@@ -499,17 +480,15 @@ day; ingesting a day again replaces it), and the pack computed from the store.
 | 1 | start (optimise, X3) | turn-1 ask | streaming, store |
 | 2 | B? (fallback Q) | the box swapped and died on the first three days | memory |
 | 3 | L | the whole month: how long | throughput |
-| 4 | optimise | a new day every morning without re-reading the month | incremental |
+| 4 | optimise | a new day every morning without re-reading the month; ingesting a day again replaces it | incremental |
 | 5 | M | the monthly pack from the store | queries |
 | 6 | wrap | README: the store layout for the capacity team | — |
 
 ### S9 — Dated KPI definitions (add)
 **Turn-1 intent:** the KPI board changes definitions (minutes in `kpi/board/`): KPI-26-14 (decided 20 Nov) changes
-`erab_drop` from 1 December; KPI-26-17 (decided 9 Dec) changes `dl_ue_thp` backdated to 1 December, while the week
-49 pack sent on 7 December must stay reproducible as sent. Every KPI keeps its versions with a valid-from date and the
-date it was decided; any report uses the definition in force for each day, a period crossing a change is reported per
-definition period (never mixed), "as published on D" reproduces what was known then, and `explain` shows which
-definition applies to a day.
+`erab_drop` from 1 December; KPI-26-17 (decided 9 Dec) changes `dl_ue_thp` backdated to 1 December. Every KPI keeps
+its versions with a valid-from date and the date it was decided; any report uses the definition in force for each day,
+and a period crossing a change is reported per definition period, never mixed.
 
 **Deps before this session:** none new.
 
@@ -529,25 +508,22 @@ section in the monthly pack.
 | 1 | start (add) | turn-1 ask | versions, valid-from |
 | 2 | B? (fallback Q) | the week 49 drop rate is one number mixing two definitions | period split |
 | 3 | Q | valid-from vs decided-on (explain only) | bitemporal |
-| 4 | add | as-published reproduction of 7 Dec | as-of |
-| 5 | T | explain for a day | — |
+| 4 | add | the week 49 pack sent on 7 December must stay reproducible as sent: "as published on D" reproduces what was known then | as-of |
+| 5 | T | `explain` shows which definition applies to a day | — |
 | 6 | wrap | README: changing a definition | — |
 
 ### S10 — End of the PMX parallel run (remove)
 **Turn-1 intent:** PMX is switched off on 31 December. Before the parallel-run features go: a final sign-off report
 over both PMX exports (week 45 and week 49, `legacy/`) with the definitions PMX used (version 1 throughout), per KPI
-cell-days compared, agreeing and the explanation for the two that never agreed; it goes to the KPI board. Then remove
-what was only there for the parallel run: `compare`, the PMX legacy aggregation mode and the PMX column names in the
-daily export (the regional teams switch their templates to the catalogue names; give them the rename list). Saved
-settings that still ask for the legacy mode or the PMX names get a clear message, not a crash.
+cell-days compared, agreeing and the explanation for the two that never agreed; it goes to the KPI board.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Sign-off: 1,218 cell-days per KPI; `erab_drop` agrees on 428 (35.1 %), `dl_ue_thp` on 0, the other five on all.
-- `compare` and the legacy throughput option answer with a message that says they were removed (non-zero
+- (rule, turn 3) `compare` and the legacy throughput option answer with a message that says they were removed (non-zero
   exit, no traceback).
-- The daily export uses `rrc_setup_sr` etc., no `LTE_RRC_SR(%)`.
+- (rule, turn 3) The daily export uses `rrc_setup_sr` etc., no `LTE_RRC_SR(%)`.
 - Values unchanged: JMK0020-1 `rrc_setup_sr` 3 Dec = 99.411.
 
 **Stretch:** an archive of the sign-off inputs (hashes of both exports in the report) [present]; a deprecation note in
@@ -559,8 +535,8 @@ settings that still ask for the legacy mode or the PMX names get a clear message
 |---|---|---|---|
 | 1 | start (add then remove) | turn-1 ask (sign-off first) | sign-off |
 | 2 | Q | what to tell the board about throughput (explain only) | definition difference |
-| 3 | remove | compare, legacy mode, PMX names | removal |
-| 4 | B? (fallback T) | a regional colleague's saved export still asks for PMX names | migration message |
+| 3 | remove | the sign-off is sent: remove what was only there for the parallel run (`compare`, the PMX legacy aggregation mode, the PMX column names in the daily export) and give the regional teams the rename list | removal |
+| 4 | B? (fallback T) | a regional colleague's saved export still asks for PMX names: saved settings get a clear message, not a crash | migration message |
 | 5 | wrap | README cleaned of PMX | — |
 
 ## Concerns

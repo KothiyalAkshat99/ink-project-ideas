@@ -189,13 +189,13 @@ the Monday refresh from the daily files → coordination sheets, and the C/I est
 | 1 | **Terrain and path summary** (add) | read her SRTM tile, elevation at a point (bilinear), a 30 m profile per planned link, a summary table of the 14 grant paths | NOC ground 412 m; a point on the tile's west edge; a point outside named N42W091; L04 length 27.3 km and azimuths 116.5/296.7; all 14 links listed; the valley grain leg at 243 m | paths/srtm/N43W091.hgt, paths/sites.csv, paths/plan/grant_links.csv | start, B?, Q, support, add, L, wrap | clap, csv, serde, anyhow in `vendor/` |
 | 2 | **Fresnel clearance** (add) | clearance per link with k, F1 fraction and tree clutter from criteria.toml; the worst point with its numbers; pass or fail | `k = "4/3"` as a string; L04 fails 11 km out by about 12 m; L11 passes at about 98 % F1; L13 fails only because of the trees; bulge 11.0 m and F1 13.5 m at L04's middle; SVG profile picture | paths/criteria.toml | start, B?, Q, T, add, C?, wrap | tester adds toml (re-vendor) |
 | 3 | **West batch across tiles** (reliability (fix)) | the west and north batch: three more tiles from the old GIS share, links across seams, sites on edges, holes in the data, a tile she does not have | W01 across -91 with small holes; W02 through three tiles; W05 crosses 2.7 km of holes and is flagged; W07 names N42W091 and the rest still run; a hole point plausible; Sparta on lat 44, Bangor on lon -91 | paths/srtm/N43W092.hgt, paths/srtm/N44W091.hgt, paths/srtm/N44W092.hgt, paths/sites_west.csv, paths/plan/west_links.csv | start(field), B?, Q, B?, T, hunt, wrap | none new |
-| 4 | **Minimum antenna heights** (add) | lowest heights that meet both 2027 criteria: equal, one end fixed, lowest total within the towers' mount limits | L11 51 m with k=2/3 governing; L01 18 m; L05 Hillsboro 85.5 m with Ontario at 30; L10 cannot (tank max 29 m) and names it; L01 within limits | paths/criteria_2027.toml, paths/towers.csv | start, B?, Q, add+M, T, L, wrap | none new |
+| 4 | **Minimum antenna heights** (add) | lowest heights that meet both 2027 criteria: equal, one end fixed (lowest total within the towers' mount limits later) | L11 51 m with k=2/3 governing; L01 18 m; L05 Hillsboro 85.5 m with Ontario at 30; L10 cannot (tank max 29 m) and names it; L01 within limits | paths/criteria_2027.toml, paths/towers.csv | start, B?, Q, add+M, T, L, wrap | none new |
 | 5 | **ULS microwave import** (support) | read her cut of the FCC weekly microwave file (seven record types) and list licensed paths near a site; show one licence | 24 paths within 10 km of Richland, the right call signs, the near misses outside; Viroqua's cluster; WXQW168 at 43.745944 -90.560361, 11075/11245, 80 MHz; licensed gear 335 m from Ontario; a messy older cut | paths/uls/swwi_2026-12-06/ | start, B?, Q, add, M, outside, wrap | none new |
 | 6 | **Licence screen** (add) | screen each planned link on its channels: co- and adjacent-channel licensed paths whose antennas point at ours or that ours point at, both directions, radius by band; a rough C/I per co-channel hit | L13's three receivers 41 km out; decoys aimed elsewhere or beyond 50 km; Viroqua cluster on L09; L05 adjacent only; nothing at 18 GHz on L03; both roles on L01; C/I about 38 dB for WWTI797 | paths/plan/channels.csv, paths/plan/equipment.csv, paths/screening.toml | start, B?, Q, add, T, C?, wrap | none new |
 | 7 | **One geodesy module** (refactor) | the coordinator's numbers are ellipsoidal and the tower company sends DMS and feet: one geodesy and coordinate module used everywhere, tested against known values | L11 31.042 km (not 31.068); L05 125.20 degrees; Westby-Galesville 65.221 km / 320.67; DMS in four styles and feet; Grandad Bluff moved 50 m warned; direct problem; s2 verdicts unchanged | paths/coordinator/pcn_reply_2027-02-11.txt, paths/coordinator/towerco_sites_2027-02.csv | start, Q, refactor, B?, add, T, wrap | none new |
 | 8 | **Three-year plan at speed** (optimise) | the 300-link plan (profiles, clearance, screen) against the state cut in seconds; a re-run after one edit faster still | under the time budget; about 2,024 hits in total; P287's co-channel neighbours kept; byte-identical re-runs; memory under 1 GB; one-link screen unchanged on the bigger cut | paths/uls/wi_2026-12-06/, paths/sites_all.csv, paths/plan/build_2027_2029.csv | start, L, B?, O?, C?, L, wrap | tester adds rayon (re-vendor) |
 | 9 | **Weekly ULS refresh** (support) | apply the FCC daily files to her weekly cut; what changed, what was cancelled, what is new; re-screen only links near a change | WWDY609 and WXXZ242 changed, KZS25/WXTV479 cancelled, WYFA017 new; about 51 of 314 links re-screened; 86 renewals listed separately; the next Monday file names L05 and P244 | paths/uls/daily/ | start, B?, Q, T, M, outside, wrap | none new |
-| 10 | **Coordination sheets, C/I removed** (remove) | after a neighbour quoted the C/I back as if it were a study, remove it; write the coordinator's data sheet per path; reports say "screening aid" | no C/I in screens (hits unchanged); the old flag explains it was removed; the banner; L05 sheet with DMS to 0.1", 125.20 deg, 23.235 km, 10835/11325, 80M0D7W, EIRP 58.8 dBm, ground 397/393 m | paths/coordinator/neighbour_reply_2027-05.txt, paths/coordinator/pcn_fields.txt | start(remove), B?, Q, M, add, T, wrap | none new |
+| 10 | **Coordination sheets, C/I removed** (remove) | after a neighbour quoted the C/I back as if it were a study, remove it (screening-aid line and the coordinator's data sheet per path later in the session) | no C/I in screens (hits unchanged); the old flag explains it was removed; the banner; L05 sheet with DMS to 0.1", 125.20 deg, 23.235 km, 10835/11325, 80M0D7W, EIRP 58.8 dBm, ground 397/393 m | paths/coordinator/neighbour_reply_2027-05.txt, paths/coordinator/pcn_fields.txt | start(remove), B?, Q, M, add, T, wrap | none new |
 
 ## Session plans
 
@@ -203,14 +203,10 @@ the Monday refresh from the daily files → coordination sheets, and the C/I est
 
 ### S1 — Terrain and path summary (add)
 **Turn-1 intent:** wants her own Rust tool `linkpath` for the grant's licensed hops, so she stops redrawing every path
-in the desktop tool. First scope: read the SRTM tile in `paths/srtm/` (3 arc-second HGT, big-endian 16-bit, 1201 x
-1201, the file name is the south-west corner), give the ground elevation at any point with bilinear interpolation
-between the four surrounding posts, and build the terrain profile between two sites from `paths/sites.csv` with a
-sample about every 30 m including both ends, written as a table (distance, position, elevation). For every link in
-`paths/plan/grant_links.csv` a summary: length, azimuth each way, ground at each end, highest ground on the path and
-where. clap, csv, serde and anyhow are in `vendor/`, no internet, nothing else. No geodesy or GIS crate: two earlier
-scripts disagreed with the desktop tool by tens of metres and nobody could tell which was right, so the maths lives
-in the project.
+in the desktop tool and can screen them herself. First: read the SRTM tile in `paths/srtm/` (the file name
+is the south-west corner), the ground at any point by bilinear interpolation, a terrain profile between two sites from
+`paths/sites.csv` about every 30 m, and per grant link (`paths/plan/grant_links.csv`) its length and ground at each
+end. Vendored crates, no internet; no geodesy or GIS crate.
 
 **Deps before this session:** clap 4.5.23, csv 1.3.1, serde 1.0.215, anyhow 1.0.94 in `vendor/`.
 
@@ -218,8 +214,8 @@ in the project.
 - The NOC tower's ground (WESTBY-RIDGE) is 412.0 m within 1 m.
 - A point exactly on the tile's west edge (43.7, -91.0) gives 228 m within 1 m, without a crash (hunt).
 - A point south of the tile (42.9, -90.5) is refused naming N42W091 (rule, turn 4).
-- L04 Wilton-Elroy is 27.315 km within 0.4 % (spherical or ellipsoidal both accepted here); azimuths 116.49 and
-  296.70 within 0.2 degrees.
+- L04 Wilton-Elroy is 27.315 km within 0.4 % (spherical or ellipsoidal both accepted here); (rule, turn 5) azimuths
+  116.49 and 296.70 within 0.2 degrees.
 - The summary lists all fourteen grant links.
 - L10's far end (the Soldiers Grove tank) is at 219.8 m and its highest point about 361 m.
 - L08's ends: the ridge tower at 382.3 m and the co-op grain leg on the valley floor at 243.0 m.
@@ -237,17 +233,16 @@ structure height), paths/plan/grant_links.csv (14 links, band, proposed antenna 
 | 2 | B? (fallback Q) | the NOC's ground comes out about 15 m off the tower drawing | row/column orientation, the north-edge row |
 | 3 | Q | why bilinear and not the nearest post on the ridges (explain only) | interpolation understanding |
 | 4 | support | a point she typed by mistake south of the tile; she wants the missing file named | tile name from the SW corner, refusal |
-| 5 | add | the azimuths for the dish alignment sheet, each way | initial bearing, back azimuth |
+| 5 | add | the summary should carry what the dish alignment sheet needs: azimuth each way, and the highest ground on the path and where | initial bearing, back azimuth |
 | 6 | L | all fourteen profiles at once: how long | speed of the profile loop |
 | 7 | wrap | README with the commands she will use | — |
 
 ### S2 — Fresnel clearance (add)
-**Turn-1 intent:** now the real question: does each grant path clear? For every link, the clearance against the rule in
-`paths/criteria.toml` (k as the planning guide writes it, "4/3"; 60 % of the first Fresnel zone; 15 m of trees on the
-ridges; the band's frequency from the table until channels are picked; 30 m steps). Earth bulge with the effective k,
-F1 at the frequency, antenna heights from the links file on top of the ground at each end, trees on every sample
-between the ends. A pass or fail per link and the worst point: distance from A, ground, bulge, F1, clearance in metres
-and in % of F1. toml was vendored for the criteria file.
+**Turn-1 intent:** now the real question: does each grant path clear? For every link, the clearance against the rule
+in `paths/criteria.toml` (k written "4/3" as the planning guide does): earth bulge with the effective k, the first
+Fresnel zone at the band's frequency, antenna heights from the links file on the ground at each end, trees on every
+sample between the ends. A pass or fail per link and the worst point: distance from A, ground, bulge, F1, clearance in
+metres and in % of F1. toml is vendored.
 
 **Deps before this session:** tester adds toml 0.8.19 (Cargo.toml + re-vendor).
 
@@ -276,14 +271,12 @@ the antenna heights to try given on the command line [overrides the links file, 
 | 7 | wrap | README part on the criteria file | — |
 
 ### S3 — West batch across tiles (reliability (fix))
-**Turn-1 intent:** field report and new data, not a bug: the network is heading west to the river bluffs and north
-past Tomah. Three more tiles came off the old GIS share (`paths/srtm/N43W092.hgt`, `N44W091.hgt`, `N44W092.hgt`); they
-are from the original unfilled release and have holes (-32768) on the steep bluffs. The west batch is in
-`paths/plan/west_links.csv` with sites in `paths/sites_west.csv`: one hop crosses longitude -91, the long 6 GHz shot
-runs through three tiles, the Sparta survey pin is exactly on latitude 44 and the Bangor tank exactly on longitude
--91, and the school-district hop goes south off every tile she has. She wants every link checked as before; small
-holes filled from the surrounding heights; across a stretch of more than about 1 km of missing data no guessing: flag
-the link. A link that needs a tile she does not have is named with that tile and the rest still run.
+**Turn-1 intent:** field report and new data: the network is heading west to the river bluffs. Three more
+tiles came off the old GIS share (`paths/srtm/N43W092.hgt`, `N44W091.hgt`, `N44W092.hgt`), from the original unfilled
+release, with holes (-32768) on the steep bluffs; the west batch is `paths/plan/west_links.csv` with sites in
+`paths/sites_west.csv`. Every link checked as before across tiles: small holes filled from the surrounding heights,
+more than about 1 km of missing data flagged, not guessed, and a link that needs a tile she lacks named with that tile
+while the rest run.
 
 **Deps before this session:** none new.
 
@@ -317,10 +310,8 @@ paths/plan/west_links.csv.
 ### S4 — Minimum antenna heights (add)
 **Turn-1 intent:** for the links that fail, how high do the dishes have to go? The 2027 rule is in
 `paths/criteria_2027.toml`: 60 % F1 at k = 4/3 and 30 % F1 at k = 2/3 (fog and winter inversions), whichever needs
-more, with the same trees. Three ways to ask: the same height at both ends; one end fixed (the monopole is full) and
-the lowest height at the other; the lowest total within the mount limits in `paths/towers.csv` (lowest free mount,
-highest mount the lease allows). When a link cannot be done within the limits, say which end and how high it would
-need to be.
+more, with the same trees. Two ways to ask: the same height at both ends, or one end fixed (the monopole is full) and
+the lowest height at the other.
 
 **Deps before this session:** none new.
 
@@ -345,7 +336,7 @@ link then passes]; the table for all links as CSV [one row per link with mode an
 | 1 | start (add) | turn-1 ask | dual criterion, three modes |
 | 2 | B? (fallback Q) | Hillsboro-Richland's height is lower than the desktop tool's at k = 2/3 | second criterion applied |
 | 3 | Q then T | which rule set each height; then show it in the report | governing criterion |
-| 4 | add+M | the lease limits from towers.csv; say what cannot be done | bounded solve, infeasible message |
+| 4 | add+M | the lowest total within the mount limits in `paths/towers.csv` (lowest free mount, highest mount the lease allows); when a link cannot be done, say which end and how high it would need to be | bounded solve, infeasible message |
 | 5 | T | Ontario stuck at 30 m on the monopole | fixed-end mode |
 | 6 | L | heights for every link in one go | solver speed |
 | 7 | wrap | README part for the tower lead | — |
@@ -386,14 +377,12 @@ from a "lat,lon" instead of a site name [same list for the site's own coordinate
 | 7 | wrap | README part on preparing a ULS cut | — |
 
 ### S6 — Licence screen (add)
-**Turn-1 intent:** the screen the coordinator will do anyway, done first. Planned channels in `paths/plan/channels.csv`
-(A to B on the first frequency, B to A on the second, emission designator), radios and antennas in
-`paths/plan/equipment.csv`, radii in `paths/screening.toml` (11 GHz 50 km, 18 GHz 25 km, 6 GHz 80 km; 3 degrees when
-ULS has no beamwidth). For each planned link and each direction: licensed paths whose receiver is within the radius of
-our transmitter (victim) or whose transmitter is within the radius of our receiver (source), on the same channel
-(occupied bands overlap) or the adjacent one (edges within one channel width), and where their antenna points at our
-site within its ULS beamwidth or ours points at theirs within our beamwidth; same tower always counts. A list per link
-with call sign, path, role, co/adjacent, distance and both off-axis angles.
+**Turn-1 intent:** the screen the coordinator will do anyway, done first. Planned channels, equipment and search radii
+are in `paths/plan/channels.csv`, `paths/plan/equipment.csv` and `paths/screening.toml`. For each planned link and
+direction: licensed paths whose receiver is within the radius of our transmitter (victim) or whose transmitter is
+within the radius of our receiver (source), on the same or the adjacent channel, where either antenna points at the
+other within its beamwidth; same tower always counts. One list per link: call sign, path, role, co/adjacent, distance,
+both off-axis angles.
 
 **Deps before this session:** none new.
 
@@ -425,13 +414,11 @@ each hit [V/H as filed].
 
 ### S7 — One geodesy module (refactor)
 **Turn-1 intent:** growth from outside, not a fix: the coordinator's PCN reply
-(`paths/coordinator/pcn_reply_2027-02-11.txt`) gives lengths and azimuths on the ellipsoid that differ from hers by
-0.1-0.3 % and up to a tenth of a degree, and asks for ellipsoidal values in the package. At the same time the tower
-company sent its site export (`paths/coordinator/towerco_sites_2027-02.csv`): positions in DMS written four different
-ways, ground and structure heights in feet. She wants one geodesy and coordinates module (WGS84 ellipsoid, NAD83 taken
-as the same; distance and azimuths both ways, the point at a distance along an azimuth, intermediate points for the
-profile, DMS in every form she has, feet) used by the summary, the profile, the screen and the site import, with tests
-against known values.
+(`paths/coordinator/pcn_reply_2027-02-11.txt`) gives ellipsoidal lengths and azimuths that differ from hers by 0.1-0.3
+% and up to a tenth of a degree, and asks for ellipsoidal values in the package; the tower company's site export
+(`paths/coordinator/towerco_sites_2027-02.csv`) writes DMS four different ways and heights in feet. She wants one
+geodesy and coordinates module (WGS84, NAD83 taken as the same) used by the summary, the profile, the screen and the
+site import, tested against known values.
 
 **Deps before this session:** none new.
 
@@ -531,11 +518,7 @@ twice is a no-op [second run reports nothing new].
 **Turn-1 intent:** the s6 C/I estimate goes. She sent a heads-up to the neighbouring licensee with the screen
 attached; their reply (`paths/coordinator/neighbour_reply_2027-05.txt`) quoted the "C/I 41 dB OK" back and made clear
 it is no basis for anything. The coordinator agrees: interference numbers are the coordinator's job. Remove the C/I
-column and option from the screen and the plan runs (hits stay the same), say in every report that this is a
-screening aid and not a coordination study, and instead write the data sheet the coordinator asks for, per path
-(`paths/coordinator/pcn_fields.txt`): both ends in DMS to 0.1 second, ground, centreline heights, antenna, gain,
-beamwidth, azimuth each way and length on the ellipsoid, frequencies each way, emission designator, power and EIRP, the
-clearance result for information.
+column and option from the screen and the plan runs; the hits stay the same.
 
 **Deps before this session:** none new.
 
@@ -543,9 +526,9 @@ clearance result for information.
 - The L13 screen has no C/I anywhere and the same three co-channel hits.
 - Asking for C/I (her old command) explains it was removed and why (rule R_ci_option_gone).
 - Every screen report carries the screening-aid line (rule R_banner).
-- The L05 sheet: Ontario 43-44-44.5 N, Hillsboro 90-19-45.4 W, 125.20 degrees, 23.235 km, 10835 and 11325 MHz,
+- (rule, turn 5) The L05 sheet: Ontario 43-44-44.5 N, Hillsboro 90-19-45.4 W, 125.20 degrees, 23.235 km, 10835 and 11325 MHz,
   80M0D7W, EIRP 58.8 dBm (24 dBm + 34.8 dBi), no C/I.
-- The sheet's ground elevations (396.9 m and 392.8 m) match the profile's.
+- (rule, turn 5) The sheet's ground elevations (396.9 m and 392.8 m) match the profile's.
 
 **Stretch (driver pulls if the model finishes early):** a sheet per link for the whole grant list in one folder [14
 files, names = link ids]; the sheet in the coordinator's CSV layout as well [same values]; the tower lead's climb list
@@ -558,8 +541,8 @@ from the sheets [heights per site, sorted].
 | 1 | start (remove) | turn-1 ask (removal first) | C/I gone from every path through the code |
 | 2 | B? (fallback Q) | the plan run's CSV still has an empty C/I column | removal complete |
 | 3 | Q | whether anything else in the reports could be read as a coordination result (explain only) | product honesty |
-| 4 | M | the screening-aid line on every report | banner |
-| 5 | add | the coordinator's sheet per path | DMS, ellipsoid, EIRP |
+| 4 | M | every report should say this is a screening aid, not a coordination study | banner |
+| 5 | add | instead of the C/I, the data sheet the coordinator asks for, per path (`paths/coordinator/pcn_fields.txt`): both ends in DMS to 0.1 second, ground, centreline heights, antenna, gain, beamwidth, azimuth each way and ellipsoidal length, frequencies, emission designator, power and EIRP, clearance for information | DMS, ellipsoid, EIRP |
 | 6 | T | the sheet for Ontario-Hillsboro against the coordinator's own numbers | consistency |
 | 7 | wrap | README: what the tool is and is not | — |
 
