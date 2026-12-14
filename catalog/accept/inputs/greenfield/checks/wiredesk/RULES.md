@@ -21,6 +21,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_embargo_field | s4 | Turn 3-6: the import file carries the embargo that applied (UTC, Z) and the edNote. | s4.embargo_in_import_file |
 | R_unknown_subject | s5 | Turn 2-4: a subject code that is not in the Media Topics file routes to the default desk and is named in the log. | s5.unknown_subject |
 | R_recaption | s5 | Turn 3-5: a new version of a picture replaces its caption on the story. | s5.recaption_replaces |
+| R_captions | s5 | Turn 2: the subs want each Kestrel picture's caption and credit on the story that links it, whichever arrives first, with a captions command and a per-agency switch. | s5.captions_before_and_after_text |
 | R_keyword_day | s6 | Turn 2-4: NGS reuses keywords; the same keyword on another day without a suffix is a new story (item id = mmdd-keyword). | s6.keyword_reused_next_day |
 | R_bad_category | s6 | Turn 3-5: an unknown NGS category code gives no subject and a log line, not a crash. | s6.unknown_category |
 | R_later_reading | s7 | Turn 1-3: a Norgrove local time that does not exist (spring gap) or happens twice (autumn) is read as the LATER instant and flagged on the held list. | s7.nonexistent_time_not_early, s7.nonexistent_time_released_later, s7.flags_on_held_list |
@@ -28,6 +29,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_held_local | s7 | Turn 2-5: the held list shows each embargo in UK local time with GMT/BST, and the UTC instant. | s7.held_list_local_time |
 | R_unmapped | s8 | Turn 2-4: an Ostra code missing from ostra-codes.csv is reported in the log with the story, never guessed. | s8.unmapped_reported |
 | R_dup_direction | s8 | Turn 3-5: the story that arrives LATER is the one marked duplicateOf (agency_item of the earlier), whichever agency it is. | s8.later_arrival_is_marked |
+| R_duplicates | s8 | Turn 2: the later-arriving copy of a story from another agency is marked duplicateOf the earlier AGENCY_item (Jaccard of headline + first paragraph words >= 0.5, within 12 hours). | s8.duplicate_marked, s8.second_duplicate, s8.decoy_not_marked |
 | R_dam_log | s9 | Turn 2-4: picture items are acknowledged in the wire log as skipped (pictures go to the DAM), not silently ignored. | s9.pictures_logged_for_dam |
 | R_migrate_outbox | s9 | Turn 2-5: a command rewrites the files already in outbox/ to version 2 (pictureRefs from the old photos refs, in order). | s9.migrate_old_outbox, s9.migrate_keeps_story |
 | R_log_complete | s10 | Turn 2-4: every one of the 20,000 deliveries has its row in the wire log, also under load. | s10.log_complete |
