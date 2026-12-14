@@ -1,0 +1,65 @@
+{
+  "project": "unmix",
+  "about": "I run the weekly late-blight survey for a potato cooperative in the Noordoostpolder: a contractor flies a HyMap-class imaging spectrometer over the fields and I turn each flight into a blight score per field by unmixing every pixel toward a necrotic-leaf endmember from the USGS spectral library. Until now that was a notebook I re-ran by hand. I'm making it a Python tool: versioned endmember libraries, a season store with per-field history and flight-to-flight changes, a Dutch growers' report, whole flight lines streamed in little memory, incremental updates, shadow screening, an explanation behind every number, identical results on any number of workers, and a delivery to the cooperative's farm-management system. No web.",
+  "persona": "Remote-sensing scientist (she) in the crop-health group of an applied plant research institute in Wageningen; imaging-spectroscopy PhD who knows linear mixing models and the USGS library by heart and has written numpy since her thesis, but has never built software other people run or data bigger than memory",
+  "empty": "Empty project folder with Femke's flights/ (ENVI .hdr + .bil from the contractor), fields/ (the cooperative's parcel file in RD New), library/v1 (three USGS splib07 spectra and her library.txt) and notes/, plus vendor/wheels holding numpy, scipy, shapely and pytest; the model creates the package (pyproject.toml, unmix/, console script unmix). threadpoolctl is added to vendor/wheels before s9. No network.",
+  "marker": "pyproject.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "First flight, field scores",
+      "goals": "Read the contractor's ENVI header and int16 BIL cube of 24 June, library v1 (three splib07 spectra mapped to roles in library.txt), unmix every pixel with fully constrained least squares over the bands her rules allow, assign pixels to the cooperative's fields by her rule (centre inside, holes are not field, at least 10 m from every boundary) and print one row per field with pixels used, canopy, necrotic and soil percent and coverage.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Season history and the growers' report",
+      "goals": "A season store in SQLite that flights are added to, rebuilt from all its flights on every addition; per-field history; the change of each field against its own previous flight with the UITBREIDING signal; and the weekly growers' report by the cooperative's agreement: semicolons, decimal comma, dd-mm-jjjj, a BOM, and the grower's name and phone number from the parcel file on every row so the advisor can call straight from the report.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Library v2 after the rain",
+      "goals": "F03 was flown the morning after 31 mm of rain and eight eastern fields jumped about five points with no blight on the ground; library v2 adds wet soil. Library versions become first-class: every score records the version that made it, a season can be rebuilt with a chosen version, and v1 still reproduces June's numbers.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The full flight line",
+      "goals": "The contractor now delivers whole flight lines: line 07 of 15 July is 1,280 by 6,400 pixels (2.06 GB) with a 1,600-field region parcel file. It has to go through in under 1 GB of memory on the processing VM, and the Emmeloord fields must score what the F04 clip gives.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Only what the new flight touches",
+      "goals": "Rebuilding the season on every delivery is too slow now: adding a flight must unmix only that flight and recompute only the fields it covers and their changes, and equal a full rebuild. F05 covers only the east half. She wants --stats on season commands (flights unmixed, pixels unmixed, field results computed) because she checks incremental code by its counters, and a rerun with nothing new must do nothing.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Cumulus shadow on F06",
+      "goals": "The advisor's scouting round of 30 July disagrees with F06 on the south-west fields, which lay under a cumulus shadow. Her screening rule: pixels with mean reflectance below 0.08 are shadow or water and are not unmixed; a field with fewer than half its pixels usable gets 'onvoldoende dekking'; the rule applies to every flight.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Why this number",
+      "goals": "For the paper and for growers who doubt a score: explain FIELD FLIGHT says how the number was made (member pixels, pixels used, exclusions by reason, the library version and the splib07 record of every spectrum) and a pixel export lists the pixels behind it as numpy indexes the cube, with their abundances.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Grower contacts out",
+      "goals": "The cooperative's privacy officer invokes AVG data minimisation after a grower complained about his number in a forwarded report: remove the grower name and phone columns from the report, every export and the stored season, purge what is already stored, and stop reading those parcel-file columns.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Four workers, same bytes",
+      "goals": "Reprocessing a season for the paper is slow on one core: reprocess --workers N splits the work over processes, BLAS is pinned to one thread inside each worker, and the full-precision archive table must be byte-identical for any N.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Delivery to the farm-management system",
+      "goals": "The cooperative's FMS imports field observations as GeoJSON in WGS84: one Feature per field with its polygon (holes kept), the latest scored flight's date and blight index, affected hectares, a trend from the two latest scored flights and the area-weighted centroid, converted from RD with the published approximation formulas.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

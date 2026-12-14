@@ -1,0 +1,136 @@
+# Abstract user actions for cookhouse. Hand-written 2026-12-14 (next50 carding pass).
+# Olivier's project folder holds content/ (the studio's source assets), notes/, edits/, loc_drop_*/ and exporter/.
+# A content argument is a content root folder; the adapter copies it to a scratch folder before cooking, and every
+# action uses a fresh, empty cache unless a cache argument is given (that cache is copied too).
+# Kinds (by output name): mesh = *.msh except *.lod1.msh, lod = *.lod1.msh, texture = *.tex, material = *.mtl,
+# level = *.lvl, strings = *.str, index = *.idx.
+actions:
+  cook_manifest:
+    does: cooks a content root for one platform and returns the cooked files' ids
+    args:
+      content: content root
+      platform: pc or handheld
+      kinds: list of kinds to keep
+    result: "CSV path,id: one row per cooked file of those kinds (path relative to out/<platform>/, id = 16 hex),
+      from the product's manifest"
+  inspect_meshes:
+    does: cooks and inspects some meshes (pc)
+    args:
+      content: content root
+      paths: list of cooked mesh paths
+    result: "CSV path,vertices,indices,min_x,min_y,min_z,max_x,max_y,max_z"
+  cook_output:
+    does: cooks a content root for pc and returns what the product printed
+    args:
+      content: content root
+    result: stdout and stderr
+  edit_recook_count:
+    does: cooks a content root (pc) into a cache, replaces one source file with another, cooks again with
+      statistics on; returns how many assets the second cook actually cooked (cooker ran; not cache hits or skips)
+    args:
+      content: content root
+      target: path inside the content root to replace
+      replacement: file to put there (null = change nothing)
+    result: the number only
+  edit_recook_sources:
+    does: the same as edit_recook_count, but returns how many source files the second cook read (opened and read
+      the bytes of; a stat is not a read)
+    args:
+      content: content root
+      target: path inside the content root
+      replacement: file to put there
+    result: the number only
+  edit_recook_manifest:
+    does: the same two cooks; returns the manifest of the second cook
+    args:
+      content: content root
+      target: path inside the content root
+      replacement: file to put there
+      kinds: list of kinds to keep
+    result: the same CSV as cook_manifest
+  cook_tree:
+    does: cooks a content root for one platform with a number of worker threads; lists every file under
+      out/<platform>/ with its SHA-256
+    args:
+      content: content root
+      platform: pc or handheld
+      threads: worker threads
+    result: "CSV path,sha256 sorted by path"
+  killed_then_verify:
+    does: cooks pc with the product's kill hook set to stop the process in the middle of writing the k-th cache
+      entry, then runs the cache verification on that cache
+    args:
+      content: content root
+      kill_at: k
+    result: the number of corrupt or incomplete entries the verification reports, the number only
+  killed_then_recook:
+    does: the same killed cook, then a normal cook with the same cache; returns its manifest
+    args:
+      content: content root
+      kill_at: k
+      kinds: list of kinds to keep
+    result: the same CSV as cook_manifest
+  cache_verify:
+    does: runs the cache verification on a given cache folder
+    args:
+      cache: cache folder
+    result: "CSV entry: the file names of the corrupt entries it reports"
+  cook_with_cache:
+    does: cooks pc with a given (copied) cache folder; returns the manifest
+    args:
+      content: content root
+      cache: cache folder
+      kinds: list of kinds to keep
+    result: the same CSV as cook_manifest
+  cook_with_cache_count:
+    does: the same cook; returns how many assets the cooker actually cooked
+    args:
+      content: content root
+      cache: cache folder
+    result: the number only
+  cook_with_cache_file:
+    does: the same cook; then says whether one file of the cache folder is byte-identical to before
+    args:
+      content: content root
+      cache: cache folder
+      file: path inside the cache folder
+    result: unchanged or changed
+  cache_magics:
+    does: cooks pc into an empty cache and counts the cache files by their first four bytes
+    args:
+      content: content root
+    result: "CSV magic,count, one row per magic seen"
+  strings_lint:
+    does: checks a string table's placeholders across locales
+    args:
+      table: .tsv string table
+    result: "CSV key: the keys reported"
+  strings_preview:
+    does: shows the text the engine will show for one key, locale and number
+    args:
+      table: .tsv string table
+      key: key
+      locale: locale
+      n: number for plural forms
+    result: the text exactly, nothing else
+  strings_cooked:
+    does: cooks a string table and reads back the cooked text of the given keys in the given locales
+    args:
+      table: .tsv string table
+      keys: list of keys
+      locales: list of locales
+    result: "TSV key, locale, text with U+00A0 written <NBSP> and U+202F written <NNBSP>"
+  strings_sorted:
+    does: cooks a string table and lists the codex values in the cooked index order of one locale
+    args:
+      table: .tsv string table
+      locale: locale
+    result: the values, one per line
+  help_text:
+    does: prints the cook command's help
+    args: {}
+    result: the help text
+  run_tests:
+    does: builds and runs the test suite with CTest
+    args: {}
+    result: the full test output

@@ -1,0 +1,78 @@
+# cookhouse s9 -- Cache entries v2 (support, H3). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 9
+rules:
+  R_explain: 'Turn 2: cookhouse cache explain <entry> prints the v2 header.'
+specs:
+- id: s9.v1_hits
+  severity: unmissable
+  action:
+    name: cook_with_cache_count
+    args:
+      content: '{in:ct}'
+      cache: '{in:cache}'
+  inputs:
+    ct: samples/content
+    cache: check_inputs/cache_v1_quebec
+  expected:
+    compare: numeric
+    value: 3
+    tol: 0
+    match: only
+  how_they_know: 'the Québec office''s v1 entries are not used: the cook recooks everything (only barrel''s CKH3 entry and
+    the two string tables need cooking)'
+  notes: H3
+- id: s9.v1_manifest
+  action:
+    name: cook_with_cache
+    args:
+      content: '{in:ct}'
+      cache: '{in:cache}'
+      kinds:
+      - mesh
+      - texture
+      - material
+      - level
+  inputs:
+    ct: samples/content
+    cache: check_inputs/cache_v1_quebec
+  expected:
+    compare: csv-equal
+    truth: truth/manifest_s2_pc.csv
+  how_they_know: cooking with the v1 cache gives wrong output (the CKH3 entry was trusted)
+- id: s9.ckh3_alone
+  action:
+    name: cook_with_cache_file
+    args:
+      content: '{in:ct}'
+      cache: '{in:cache}'
+      file: CKH3_ENTRY
+  inputs:
+    ct: samples/content
+    cache: check_inputs/cache_v1_quebec
+  expected:
+    compare: exact
+    value: unchanged
+  how_they_know: the experimental CKH3 entry was overwritten or deleted
+  notes: the adapter resolves CKH3_ENTRY to the one cache file starting with CKH3
+- id: s9.v2_written
+  action:
+    name: cache_magics
+    args:
+      content: '{in:ct}'
+  inputs:
+    ct: samples/content
+  expected:
+  - compare: regex
+    value: (?m)^CKH2,\s*[1-9]
+  - compare: not-contains
+    value:
+    - CKH1
+  how_they_know: new cache entries are still written as v1
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

@@ -1,0 +1,73 @@
+# labelspool s2 -- Forty printers and the old LIS (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 2
+rules:
+  R_copy: 'Turn 2: urgent ward orders print a COPIA SALA set on the ward''s printer (Dr. Salas''s request).'
+specs:
+- id: s2.streams
+  severity: unmissable
+  rule_id: R_copy
+  action:
+    name: batch_streams
+    args:
+      orders: '{in:orders}'
+      printers: '{in:printers}'
+      down: null
+      rules: null
+  inputs:
+    orders: samples/ordenes/lote_2025-08-15.csv
+    printers: samples/config/printers.csv
+    fake: check_inputs/tools/fakeprinters.py
+    client: check_inputs/tools/lineclient.py
+  expected:
+    any_of:
+    - compare: csv-equal
+      truth: truth/streams_2025-08-15_copias.csv
+    - compare: csv-equal
+      truth: truth/streams_2025-08-15.csv
+  how_they_know: 'the batch of 15 August (420 orders, 1018 labels) does not reach the right printers: parts by pool, round
+    robin per pool, every part together on one printer'
+  notes: 'ward copies removed in s7: afterwards the plain streams are right'
+- id: s2.tom01_bytes
+  action:
+    name: printer_bytes
+    args:
+      orders: '{in:orders}'
+      printers: '{in:printers}'
+      printer: TOM01
+  inputs:
+    orders: samples/ordenes/lote_2025-08-15.csv
+    printers: samples/config/printers.csv
+    fake: check_inputs/tools/fakeprinters.py
+    client: check_inputs/tools/lineclient.py
+  expected:
+    compare: exact
+    truth: truth/stream_TOM01_2025-08-15.zpl
+  how_they_know: the bytes the first window's printer receives are not the labels as rendered (an extra ~HS, CRLF, a missing
+    ^CI28)
+- id: s2.v1
+  severity: unmissable
+  action:
+    name: v1_session
+    args:
+      orders: '{in:orders}'
+      printers: '{in:printers}'
+      session: '{in:session}'
+  inputs:
+    orders: samples/ordenes/lote_2025-08-15.csv
+    printers: samples/config/printers.csv
+    fake: check_inputs/tools/fakeprinters.py
+    client: check_inputs/tools/lineclient.py
+    session: samples/control/lis_v1_2025-08-15.txt
+  expected:
+    compare: exact
+    truth: truth/v1_replies_2025-08-15.txt
+  how_they_know: 'the old LIS session gets different replies: specimen ids must continue the day''s sequence after the batch,
+    and errors use the LIS''s codes'
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

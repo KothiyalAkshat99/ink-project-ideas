@@ -1,0 +1,60 @@
+# unmix s4 -- The full flight line (optimise, H6). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 4
+specs:
+- id: s4.full_line_rss
+  severity: unmissable
+  timeout: 5400
+  action:
+    name: full_line
+    args: &id001
+      flight: '{in:line}'
+      fields: '{in:regio}'
+      library: '{in:lib}'
+  inputs: &id002
+    line: project:flights/full/2025-07-15_vlieglijn07.hdr
+    regio: samples/fields/percelen_regio_vlieglijn07.geojson
+    lib: samples/library/v2
+  expected:
+    compare: max-rss
+    max_mb: 1024
+  how_they_know: 'the 2 GB flight line runs the 16 GB laptop into swap and the OOM killer: peak memory above 1 GB'
+  notes: 'H6: input 2.06 GB, bound 1 GB peak RSS'
+- id: s4.full_line_values
+  timeout: 5400
+  action:
+    name: full_line
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/region_necrotic.csv
+    tol: 0.5
+  how_they_know: the 1,600 fields of flight line 07 do not get the scores they get from clipped cubes; fields cut by chunk
+    edges come out wrong
+- id: s4.clip_same
+  action:
+    name: unmix_flight
+    args:
+      flight: '{in:f04}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - necrotic_pct
+  inputs:
+    f04: project:flights/2025-07-15_F04.hdr
+    fields: samples/fields/percelen_2025.geojson
+    lib: samples/library/v2
+  expected:
+    compare: csv-equal
+    truth: truth/F04_necrotic.csv
+    tol: 0.5
+  how_they_know: the clipped F04 cube no longer gives its scores after the streaming rewrite
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

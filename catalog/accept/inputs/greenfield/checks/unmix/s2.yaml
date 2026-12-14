@@ -1,0 +1,73 @@
+# unmix s2 -- Season history and the growers' report (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 2
+rules:
+  R_signal: 'Turn 2: the UITBREIDING signal per field against its own previous flight.'
+specs:
+- id: s2.history
+  severity: unmissable
+  action:
+    name: season
+    args: &id001
+      flights:
+      - '{in:f01}'
+      - '{in:f02}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+  inputs: &id002
+    f01: project:flights/2025-06-24_F01.hdr
+    f02: project:flights/2025-07-01_F02.hdr
+    fields: samples/fields/percelen_2025.geojson
+    lib: samples/library/v1
+  expected:
+    compare: csv-equal
+    truth: truth/season_F01_F02_v1.csv
+    tol: 0.5
+  how_they_know: the season table for F01 and F02 does not hold one score per field and flight
+- id: s2.changes
+  rule_id: R_signal
+  action:
+    name: season_changes
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/changes_F01_F02.csv
+    tol: 0.5
+  how_they_know: the change from F01 to F02 per field is wrong or a field is flagged UITBREIDING although it rose by less
+    than 2 points
+- id: s2.report_format
+  action:
+    name: grower_report
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: (?im)^\ufeff?perceel;
+  - any_of:
+    - compare: regex
+      value: (?m)^EM-033;(?:[^;\n]*;){2,4}F02;01-07-2025;3,[0-9];
+    - compare: regex
+      value: (?m)\A(?![\s\S]*(?:Hoekstra|06-29174405))(?=[\s\S]*^EM-033;Spunta;F02;01-07-2025;3,[0-9];)
+  how_they_know: 'the weekly report does not open in Dutch Excel: no '';'' separator, no decimal comma or no dd-mm-jjjj date'
+  notes: 'teler and telefoon are removed in s8 (AVG): either the s2 row with contacts or the row without them'
+- id: s2.report_contacts
+  action:
+    name: grower_report
+    args: *id001
+  inputs: *id002
+  expected:
+    any_of:
+    - compare: regex
+      value: (?m)^EM-033;A\. Hoekstra;06-?29174405;
+    - compare: regex
+      value: (?m)^EM-033;Spunta;
+  how_they_know: 'the advisor cannot call the grower from the report: teler and telefoon are missing'
+  notes: 'removed in s8 (AVG): either the s2 row with contacts or the s8 row without them'
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

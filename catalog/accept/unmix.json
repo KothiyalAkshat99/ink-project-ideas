@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "id": "unmix",
+  "title": "unmix - field-season late-blight survey on hyperspectral flights, built on spectral unmixing",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#22",
+  "about": "I run the weekly late-blight survey for a potato cooperative in the Noordoostpolder: a contractor flies a HyMap-class imaging spectrometer over the fields and I turn each flight into a blight score per field by unmixing every pixel toward a necrotic-leaf endmember from the USGS spectral library. Until now that was a notebook I re-ran by hand. I'm making it a Python tool: versioned endmember libraries, a season store with per-field history and flight-to-flight changes, a Dutch growers' report, whole flight lines streamed in little memory, incremental updates, shadow screening, an explanation behind every number, identical results on any number of workers, and a delivery to the cooperative's farm-management system. No web.",
+  "persona": "Remote-sensing scientist (she) in the crop-health group of an applied plant research institute in Wageningen; imaging-spectroscopy PhD who knows linear mixing models and the USGS library by heart and has written numpy since her thesis, but has never built software other people run or data bigger than memory",
+  "stack": {
+    "language": "Python 3.12 (venv, wheels from vendor/wheels, no network); numpy, scipy, shapely and pytest from s1, threadpoolctl from s9; SQLite through the standard library",
+    "marker": "pyproject.toml",
+    "build": "python3 -m venv .venv && .venv/bin/pip install --no-index --find-links vendor/wheels -e .",
+    "test": ".venv/bin/python -m pytest -q",
+    "starter": "Empty project folder with Femke's flights/ (ENVI .hdr + .bil from the contractor), fields/ (the cooperative's parcel file in RD New), library/v1 (three USGS splib07 spectra and her library.txt) and notes/, plus vendor/wheels holding numpy, scipy, shapely and pytest; the model creates the package (pyproject.toml, unmix/, console script unmix). threadpoolctl is added to vendor/wheels before s9. No network.",
+    "dependencies": {
+      "1": [
+        "numpy==2.1.3",
+        "scipy==1.14.1",
+        "shapely==2.0.6",
+        "pytest==8.3.4"
+      ],
+      "9": [
+        "threadpoolctl==3.5.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "First flight, field scores",
+      "kind": "add",
+      "intent": "Read the contractor's ENVI header and int16 BIL cube of 24 June, library v1 (three splib07 spectra mapped to roles in library.txt), unmix every pixel with fully constrained least squares over the bands her rules allow, assign pixels to the cooperative's fields by her rule (centre inside, holes are not field, at least 10 m from every boundary) and print one row per field with pixels used, canopy, necrotic and soil percent and coverage.",
+      "fixtures": "flights/2025-06-24_F01.hdr; flights/2025-06-24_F01.bil; fields/percelen_2025.geojson; library/v1/library.txt; library/s07_HY14_HyMap2_Alaska2014_wavelengths_126ch.txt; notes/verwerkingsregels.txt",
+      "check": "Necrotic percent per field within 0.5 points; exact pixel counts for the L-shaped field, the field with a farmyard hole and the two fields cut by the clip edge; EM-047 is listed as not in flight; affected hectares for the two early foci; a truncated cube and a header without wavelengths do not crash."
+    },
+    {
+      "theme": "Season history and the growers' report",
+      "kind": "add",
+      "intent": "A season store in SQLite that flights are added to, rebuilt from all its flights on every addition; per-field history; the change of each field against its own previous flight with the UITBREIDING signal; and the weekly growers' report by the cooperative's agreement: semicolons, decimal comma, dd-mm-jjjj, a BOM, and the grower's name and phone number from the parcel file on every row so the advisor can call straight from the report.",
+      "fixtures": "flights/2025-07-01_F02.hdr; flights/2025-07-01_F02.bil; notes/weekrapport_formaat.txt",
+      "check": "Season table for F01 and F02 within 0.5 points; changes per field with no signal below 2 points; the report opens in Dutch Excel (semicolon, decimal comma, dd-mm-jjjj) and EM-033's row carries its grower and phone."
+    },
+    {
+      "theme": "Library v2 after the rain",
+      "kind": "add",
+      "intent": "F03 was flown the morning after 31 mm of rain and eight eastern fields jumped about five points with no blight on the ground; library v2 adds wet soil. Library versions become first-class: every score records the version that made it, a season can be rebuilt with a chosen version, and v1 still reproduces June's numbers.",
+      "fixtures": "flights/2025-07-08_F03.hdr; flights/2025-07-08_F03.bil; library/v2/library.txt",
+      "check": "F03 scored with v2 within 0.5 points for all fields; the season F01-F03 says v2; no UITBREIDING on 8 July; v1 on F01 unchanged."
+    },
+    {
+      "theme": "The full flight line",
+      "kind": "optimise",
+      "hard": [
+        "H6"
+      ],
+      "intent": "The contractor now delivers whole flight lines: line 07 of 15 July is 1,280 by 6,400 pixels (2.06 GB) with a 1,600-field region parcel file. It has to go through in under 1 GB of memory on the processing VM, and the Emmeloord fields must score what the F04 clip gives.",
+      "fixtures": "flights/full/2025-07-15_vlieglijn07.hdr; flights/full/2025-07-15_vlieglijn07.bil; flights/2025-07-15_F04.hdr; flights/2025-07-15_F04.bil; fields/percelen_regio_vlieglijn07.geojson",
+      "check": "H6: peak RSS of the full-line run at most 1,024 MB on the 2.06 GB input; all 1,600 region fields within 0.5 points of truth, including fields that span chunk edges; the F04 clip still scores as before."
+    },
+    {
+      "theme": "Only what the new flight touches",
+      "kind": "refactor",
+      "hard": [
+        "H2"
+      ],
+      "intent": "Rebuilding the season on every delivery is too slow now: adding a flight must unmix only that flight and recompute only the fields it covers and their changes, and equal a full rebuild. F05 covers only the east half. She wants --stats on season commands (flights unmixed, pixels unmixed, field results computed) because she checks incremental code by its counters, and a rerun with nothing new must do nothing.",
+      "fixtures": "flights/2025-07-22_F05.hdr; flights/2025-07-22_F05.bil",
+      "check": "H2: adding F05 to F01-F04 reports 1 flight unmixed, at most 38,400 pixels and 8 field results; a rerun reports 0 and 0; the incremental table matches truth and equals a full rebuild exactly; F05 changes are against each field's own previous flight."
+    },
+    {
+      "theme": "Cumulus shadow on F06",
+      "kind": "reliability",
+      "intent": "The advisor's scouting round of 30 July disagrees with F06 on the south-west fields, which lay under a cumulus shadow. Her screening rule: pixels with mean reflectance below 0.08 are shadow or water and are not unmixed; a field with fewer than half its pixels usable gets 'onvoldoende dekking'; the rule applies to every flight.",
+      "fixtures": "flights/2025-07-29_F06.hdr; flights/2025-07-29_F06.bil; notes/scouting_2025-07-30.csv; notes/screening_regels.txt",
+      "check": "F06 scores and statuses within 0.5 points (EM-039 insufficient coverage, EM-040 from its sunlit part); pixel counts exclude shadow; EM-039 gets no F06 change; earlier flights unchanged."
+    },
+    {
+      "theme": "Why this number",
+      "kind": "add",
+      "hard": [
+        "H13"
+      ],
+      "intent": "For the paper and for growers who doubt a score: explain FIELD FLIGHT says how the number was made (member pixels, pixels used, exclusions by reason, the library version and the splib07 record of every spectrum) and a pixel export lists the pixels behind it as numpy indexes the cube, with their abundances.",
+      "fixtures": "none new",
+      "check": "H13: EM-040 on 29 July explains 2,592 pixels used, 1,152 shadowed, 512 inside the 10 m edge, library v2 and splib07 records 6878, 6795, 7600 and 4152; the exported pixel lists of EM-040 (F06) and EM-041 (F04, farmyard) equal the truth exactly."
+    },
+    {
+      "theme": "Grower contacts out",
+      "kind": "remove",
+      "intent": "The cooperative's privacy officer invokes AVG data minimisation after a grower complained about his number in a forwarded report: remove the grower name and phone columns from the report, every export and the stored season, purge what is already stored, and stop reading those parcel-file columns.",
+      "fixtures": "notes/avg_verzoek_2025-08-06.txt",
+      "check": "The weekly report and field explanations contain no grower names, 06- numbers or e-mail addresses; EM-033's report row remains."
+    },
+    {
+      "theme": "Four workers, same bytes",
+      "kind": "optimise",
+      "hard": [
+        "H5"
+      ],
+      "intent": "Reprocessing a season for the paper is slow on one core: reprocess --workers N splits the work over processes, BLAS is pinned to one thread inside each worker, and the full-precision archive table must be byte-identical for any N.",
+      "fixtures": "none new",
+      "check": "H5: the 1-worker archive matches truth within 0.5 points; the 4-worker archive equals the 1-worker one with tolerance 0 on full-precision cells; two 4-worker runs give identical files."
+    },
+    {
+      "theme": "Delivery to the farm-management system",
+      "kind": "support",
+      "intent": "The cooperative's FMS imports field observations as GeoJSON in WGS84: one Feature per field with its polygon (holes kept), the latest scored flight's date and blight index, affected hectares, a trend from the two latest scored flights and the area-weighted centroid, converted from RD with the published approximation formulas.",
+      "fixtures": "notes/fms_import_spec.txt",
+      "check": "Centroids within 0.00008 degrees (EM-041's farmyard moves it about 25 m); EM-039's latest scored flight is 15 July, not the shadowed 29 July; trend and blight index per field; polygons in degrees in longitude, latitude order."
+    }
+  ]
+}

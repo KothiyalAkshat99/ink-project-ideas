@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "id": "i18nmod",
+  "title": "i18nmod - codemod moving a Jakarta marketplace monorepo from its in-house i18n API to the new one",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#28",
+  "about": "Our marketplace's web monorepo calls an in-house i18n library from about 5,000 TypeScript files. The platform team has a new ICU-based one, and someone has to move every call, catalog and import without wrecking anyone's diff. jscodeshift and ts-morph are engines, not this migration. I'm writing i18nmod in TypeScript on Node. It rewrites only what must change, so quotes, comments and line endings stay as they are. It migrates the catalogs (Indonesian has no plurals), handles dynamic keys, reruns incrementally from CI, explains every change, and grows to CommonJS code, a date migration and a 50,000-file merged repo. No web.",
+  "persona": "Staff engineer (he) on the platform team of a Jakarta marketplace. He has years of large TypeScript codebases and has run migrations with sed and regexes before, so his first rewriter matches t( as text. He assumes the Indonesian catalog mirrors the English one. He caches by file timestamp, the way his build scripts do.",
+  "stack": {
+    "language": "TypeScript 5.6 on Node.js 24 (node:test, node:fs, node:crypto); the typescript package is also the runtime parser (compiler API: scanner and AST positions for in-place text edits); no recast, no ts-morph, no other runtime dependencies",
+    "marker": "package.json",
+    "build": "npm ci --offline --cache vendor/npm-cache && npx tsc -p .",
+    "test": "node --test dist/",
+    "starter": "Empty project folder next to Arif's fixture repos (repo/ is a 5,000-file slice of the kedai-web monorepo with locales/; later repo-mitra/, repo-backoffice/, repo-laporan/) and notes/; vendor/npm-cache/ holds typescript and @types/node. The model creates package.json, tsconfig.json, the i18nmod CLI and node:test tests. No network.",
+    "dependencies": {
+      "1": [
+        "typescript 5.6.3 (runtime: compiler API for parsing)",
+        "@types/node 22.10.2 (dev; pulls undici-types 6.20.0)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "One package, formatting kept",
+      "kind": "add",
+      "intent": "Rewrite the promo package from @kedai/lang to @kedai/i18n: imports and t() calls. Change only callee names and the import, so quotes, spacing, comments and everything else stay byte for byte. Text in comments and strings and other objects' t methods are never touched, and files without the old import are not re-saved. A dry run shows what would change.",
+      "fixtures": "repo/ (packages/promo first); notes/migrasi.md",
+      "check": "The promo package byte for byte (308 of 500 files change, the rest stay identical). One file with a TODO comment, a string and tracker.t calls exactly. A dry run changes nothing. A broken or binary file does not crash the run."
+    },
+    {
+      "theme": "Plurals, catalogs and dynamic keys",
+      "kind": "add",
+      "intent": "The whole slice. Rewrite tp(key, n) to msg(key, { count: n }) in place, also across lines. Rewrite package barrels and their importers. Migrate the catalogs to ICU: English plural one/other with #, while Indonesian has no grammatical plural (bare keys and .other kept, copied .one dropped with a warning). Files with dynamic keys keep t from a compat shim.",
+      "fixtures": "repo/locales/en.json; repo/locales/id.json; notes/katalog_dinamis.md",
+      "check": "Every one of the 5,003 files exactly (3,104 change). A multi-line plural through a barrel is rewritten in place. A dynamic-key file imports msg and the shim's t. Both ICU catalogs are exact, and the 8 dropped Indonesian .one keys are listed."
+    },
+    {
+      "theme": "The mitra-app report",
+      "kind": "reliability",
+      "intent": "Dimas from the Surabaya team ran it on mitra-app. A row parameter named t was rewritten, t as tr aliases were skipped, calls inside JSX were skipped, and Windows files lost their CRLF and BOM. Fix all of it: aliases keep their local name, a shadowed t is never touched, and line endings and BOMs are kept exactly.",
+      "fixtures": "repo-mitra/; notes/dimas_mitra_2025-09-03.txt",
+      "check": "All 120 mitra-app files byte for byte (24 aliases, JSX calls, 17 CRLF files, 11 with a BOM, shadowed t untouched). The monorepo slice is unchanged."
+    },
+    {
+      "theme": "Reruns from CI",
+      "kind": "optimise",
+      "hard": [
+        "H2"
+      ],
+      "intent": "CI reruns i18nmod on every merge while old-API code keeps arriving. A rerun must re-analyse only files whose content changed (CI checks out fresh, so every mtime is new) and the files whose result depends on them. He asks for --stats with the number of files parsed.",
+      "fixtures": "notes/rerun_ci.md",
+      "check": "H2: after a full run with the cache, three edited files are merged (two leaves and the cart barrel) and the run repeats. The repo equals a full run of the edited repo, and --stats shows at most 149 parses (3 + the 146 files importing the cart barrel)."
+    },
+    {
+      "theme": "Why did this line change",
+      "kind": "add",
+      "hard": [
+        "H13"
+      ],
+      "intent": "Reviewers ask why a line changed. i18nmod explain <repo> <path>:<line> names the rule first (R1-R12, or N0 for a line that mentions t( but is left alone) and gives a short reason, with line numbers from before the rewrite.",
+      "fixtures": "notes/explain.md",
+      "check": "H13: 14 locations in the slice (imports, calls, plurals, the barrel, comments, strings, tracker.t) give the right rule. So do mitra's shadowed t (R7), a JSX call and an alias (R6), and two dynamic-key lines."
+    },
+    {
+      "theme": "CommonJS and namespaces in backoffice",
+      "kind": "support",
+      "intent": "Backoffice jobs are CommonJS and some admin code imports the whole module: require() destructuring, require() into a namespace, and import * as lang, in .js and .ts files. Calls through the namespace follow the same rules.",
+      "fixtures": "repo-backoffice/; notes/backoffice.txt",
+      "check": "All 80 backoffice files byte for byte (another object's t untouched). The monorepo slice is unchanged."
+    },
+    {
+      "theme": "The mapping as data, and dates",
+      "kind": "refactor",
+      "intent": "The platform team has two more migrations queued. The old-to-new mapping becomes data the tool reads, not more special cases, and the first new entry is dates: fmtDate(d, zone?) becomes formatDate(d, { timeZone }) with WIB, WITA and WIT mapped to Asia/Jakarta, Asia/Makassar and Asia/Jayapura.",
+      "fixtures": "repo-laporan/; notes/tanggal.md",
+      "check": "All 60 report files byte for byte (20 Makassar and 20 Jayapura files get their zones), and one Makassar file exactly. The monorepo slice and mitra-app are unchanged."
+    },
+    {
+      "theme": "The shim goes",
+      "kind": "remove",
+      "hard": [
+        "H17"
+      ],
+      "intent": "@kedai/lang leaves the registry at the end of January. The compat shim goes with its last callers: dynamic keys move to msgDynamic(prefix, rest). No file imports the shim, the shim file is gone, and tsc --noEmit passes.",
+      "fixtures": "notes/shim.md",
+      "check": "H17: the slice exactly with the 71 dynamic calls in 67 files on msgDynamic. No import of the shim and no shim file. tsc --noEmit on the migrated repo passes."
+    },
+    {
+      "theme": "The merged 50,000-file repo",
+      "kind": "optimise",
+      "hard": [
+        "H18"
+      ],
+      "intent": "After the merger with the logistics app the monorepo has 50,000 files and CI gives the tool minutes. A full run must parse every file at most once, whatever the number of rules and reports.",
+      "fixtures": "repo-50k/ (made by gen/build_all.py --big, not committed); notes/skala.md",
+      "check": "H18: the 50,015-file repo migrates exactly (the digest of every file's hash), and --stats shows at most one parse per file."
+    },
+    {
+      "theme": "Keys nobody uses",
+      "kind": "add",
+      "intent": "Translators are paid per key, so after the migration he wants the catalog keys no code uses. A key is used when a msg call names it, or when it starts with a msgDynamic prefix.",
+      "fixtures": "notes/kunci_tak_terpakai.md",
+      "check": "The unused-keys report exactly (46 of 1,113 keys; keys under a dynamic prefix count as used)."
+    }
+  ]
+}

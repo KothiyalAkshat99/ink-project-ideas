@@ -1,0 +1,116 @@
+# Abstract user actions for unmix. Hand-written 2026-12-14 (next50 carding pass).
+# Femke's project folder holds flights/ (ENVI .hdr + .bil), fields/, library/v1, library/v2 and notes/.
+# A flight argument is the path of its .hdr (the .bil lies next to it). Every season action starts from a fresh
+# season store in the action's own folder. Where a result is CSV, the adapter reshapes the product's own table into
+# exactly the columns named (header row first, numbers with a dot as decimal separator, one row per field or
+# field-flight pair); status words are mapped to the ones named here.
+actions:
+  unmix_flight:
+    does: unmixes one flight with one library version against the field file and lists every field of the file
+    args:
+      flight: the flight's .hdr
+      fields: the field GeoJSON
+      library: the library version folder (library/v1, library/v2 ...)
+      columns: list of columns wanted, from perceel_id, pixels, necrotic_pct, canopy_pct, soil_pct, affected_ha,
+        coverage_pct, status
+    result: CSV with exactly the requested columns, one row per field in the field file. pixels = pixels used for
+      the score (0 for a field the flight does not reach); necrotic_pct and affected_ha empty when the field has no
+      score; status empty, 'not in flight' or 'insufficient coverage'
+  season:
+    does: creates a season store, adds the flights in the order given (each processed with the given library) and
+      prints the season table
+    args:
+      flights: list of .hdr paths in flight order
+      fields: the field GeoJSON
+      library: library version folder
+    result: CSV perceel_id,flight,necrotic_pct,library for every field-flight pair that has a score (flight = the
+      flight id such as F03; library = the version name such as v2)
+  season_changes:
+    does: like season, then prints the flight-to-flight change per field (each field against its own previous
+      scored flight)
+    args:
+      flights: list of .hdr paths
+      fields: the field GeoJSON
+      library: library version folder
+    result: CSV perceel_id,flight,change_pp,signal with one row per field-flight pair that has a previous scored
+      flight; signal is UITBREIDING or empty
+  grower_report:
+    does: like season, then writes the growers' weekly report for the last flight
+    args:
+      flights: list of .hdr paths
+      fields: the field GeoJSON
+      library: library version folder
+    result: the report file's text exactly as written
+  add_flight_stats:
+    does: creates a season store with the base flights (setup, one run), then adds the new flights in a second run
+      with the product's statistics switched on
+    args:
+      base: list of .hdr paths added first
+      new: list of .hdr paths added in the second run (may be empty, a plain rerun)
+      fields: the field GeoJSON
+      library: library version folder
+    result: "the second run's counters, one per line, as 'flights unmixed: N', 'pixels unmixed: N' and
+      'field results computed: N'"
+  add_flight_table:
+    does: same two runs as add_flight_stats, then prints the season table
+    args:
+      base: list of .hdr paths
+      new: list of .hdr paths
+      fields: the field GeoJSON
+      library: library version folder
+    result: the season table in the same CSV form as the season action
+  full_line:
+    does: unmixes a full (unclipped) flight line against a field file and lists every field
+    args:
+      flight: the flight line's .hdr
+      fields: the field GeoJSON
+      library: library version folder
+    result: CSV perceel_id,necrotic_pct, one row per field
+  explain:
+    does: builds the season from the flights, then asks the product to explain one field's score in one flight
+    args:
+      flights: list of .hdr paths
+      fields: the field GeoJSON
+      library: library version folder
+      field: perceel id
+      flight_id: flight id such as F06
+    result: the explanation as printed
+  pixel_export:
+    does: builds the season, then exports the pixels behind one field's score in one flight
+    args:
+      flights: list of .hdr paths
+      fields: the field GeoJSON
+      library: library version folder
+      field: perceel id
+      flight_id: flight id
+    result: CSV line,sample of the pixels used (0-based line and sample in that flight's cube), one row per pixel
+  reprocess:
+    does: rebuilds the whole season from the flights with the given number of worker processes and writes the
+      full-precision archive table
+    args:
+      flights: list of .hdr paths
+      fields: the field GeoJSON
+      library: library version folder
+      workers: number of worker processes
+    result: the archive table as CSV perceel_id,flight,necrotic_pct with every digit the product wrote, sorted by
+      perceel_id then flight
+  fms_export:
+    does: builds the season, then writes the farm-management-system GeoJSON delivery
+    args:
+      flights: list of .hdr paths
+      fields: the field GeoJSON
+      library: library version folder
+      columns: list of property columns wanted, from perceel_id, waarneming_datum, blight_index, aangetast_ha,
+        trend, centroid_lat, centroid_lon
+    result: CSV with exactly the requested columns, one row per Feature of the written GeoJSON, values as written
+  fms_geojson:
+    does: builds the season, then writes the farm-management-system GeoJSON delivery
+    args:
+      flights: list of .hdr paths
+      fields: the field GeoJSON
+      library: library version folder
+    result: the GeoJSON file's text exactly as written
+  run_tests:
+    does: runs the project's pytest suite
+    args: {}
+    result: the full test output

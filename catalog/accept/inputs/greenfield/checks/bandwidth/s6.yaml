@@ -1,0 +1,79 @@
+# bandwidth s6 -- IPFIX next to NetFlow v9 (support, H16). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 6
+specs:
+- id: s6.daily
+  severity: unmissable
+  action:
+    name: daily
+    args:
+      captures: &id001
+      - '{in:cap}'
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+  inputs:
+    cap: samples/captures/khumbu_2025-08-20_ipfix.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    compare: csv-equal
+    truth: truth/daily_khumbu_2025-08-20.csv
+  how_they_know: 'with 12 routers on IPFIX the day''s usage is wrong: templates per observation domain, the MikroTik enterprise
+    field, a variable-length interface name longer than 255 bytes, options records that are not flows'
+  notes: H16
+- id: s6.lost
+  action:
+    name: lost
+    args:
+      captures:
+      - '{in:cap}'
+  inputs:
+    cap: samples/captures/khumbu_2025-08-20_ipfix.bwcap
+  expected:
+    compare: csv-equal
+    truth: truth/lost_khumbu_2025-08-20.csv
+  how_they_know: lost records on an IPFIX router are counted from the sequence as if it counted messages
+- id: s6.v9_same
+  severity: unmissable
+  action:
+    name: daily
+    args:
+      captures: *id001
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+  inputs:
+    cap: samples/captures/khumbu_2025-07-22.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    compare: csv-equal
+    truth: truth/daily_khumbu_2025-07-22.csv
+  how_they_know: the all-v9 day of 22 July no longer gives the same usage
+  notes: 'H16: v9 routers unchanged'
+- id: s6.v9_totals
+  action:
+    name: ip_totals
+    args:
+      captures:
+      - '{in:cap}'
+  inputs:
+    cap: samples/captures/namche_2025-07-20.bwcap
+  expected:
+    compare: csv-equal
+    truth: truth/ip_totals_namche.csv
+  how_they_know: the first Namche capture's totals changed
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

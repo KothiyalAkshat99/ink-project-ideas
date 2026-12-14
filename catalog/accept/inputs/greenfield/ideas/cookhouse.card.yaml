@@ -1,0 +1,208 @@
+# One-page card for cookhouse (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/cookhouse.md. Written 2026-12-14 by the next50 carding pass.
+project: cookhouse-i1
+idea: cookhouse
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: cookhouse-i1
+ses_prefix: gfck
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'cookhouse: a C++20 asset cooker for a Montreal studio''s in-house engine: OBJ meshes, PNG textures, materials, levels
+  and string tables cooked byte-exactly into the engine''s runtime formats for pc and handheld, a content-addressed cache
+  on the team drive, a dependency graph with early cutoff, identical output on any thread count, crash-safe cache entries,
+  Québec and France French typography and collation, cache entries v2 beside v1, and the new exporter''s OBJ quirks. No web
+  output.'
+stack:
+  language: C++20 (g++ 13), CMake + Ninja, CTest; doctest, stb_image and picosha2 vendored in third_party/ from s1; std::thread
+    for parallel cooks
+  deps_by_session:
+    s1:
+    - doctest 2.4.11 (single header)
+    - stb_image 2.30 (single header, PNG decoding)
+    - picosha2 1.0.1 (single header, SHA-256)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: junior tools programmer at a small
+    game studio in Montreal'
+roadmap:
+- n: 1
+  theme: Meshes and textures
+  kind: add
+  turn1_intent: Cook the content tree's OBJ meshes and PNG textures for pc into the engine team's runtime formats exactly
+    as the note specifies (float32 parsing, corner-triplet vertices in first-appearance order, fanned polygons, 16- or 32-bit
+    indices, power-of-two textures with an integer box-filtered mip chain), write out/pc with a manifest of ids (SHA-256 prefixes),
+    keep a content-addressed cache on the team drive in the v1 entry format, and an inspect command.
+  fixtures:
+  - content/meshes/
+  - content/textures/
+  - content/cookhouse.ini
+  - notes/formats_mesh_texture.md
+  - notes/cache_v1.md
+  hidden_checks: Every cooked mesh and texture id equals the format note's bytes (31 files); vertex counts and bounds of four
+    meshes (the harbour terrain has 65,792 vertices, so 32-bit indices); a 100 x 60 texture is refused naming the file; a
+    face pointing past the vertex list does not crash.
+- n: 2
+  theme: Materials, levels, handheld
+  kind: add
+  turn1_intent: 'Cook materials (texture slots by the ids of the cooked textures, parameters as four floats) and levels (instances
+    with mesh and material ids and a yaw/scale matrix) per the second format note, add the handheld platform (quantised positions,
+    packed normals, half-size mips), and Geneviève''s request: an automatic LOD1 next to every mesh by vertex clustering.'
+  fixtures:
+  - content/materials/
+  - content/levels/
+  - notes/formats_material_level.md
+  - notes/auto_lod.md
+  hidden_checks: All 47 pc and 47 handheld ids equal the note's bytes; the 17 LOD1 files follow the clustering rule.
+- n: 3
+  theme: Only what changed
+  kind: refactor
+  turn1_intent: Every cook rereads and rehashes everything. Build the dependency graph (textures -> materials -> levels, meshes
+    -> levels), detect changes without reading unchanged sources, recook only what an edit reaches, stop the cascade when
+    a recooked asset's bytes did not change, and report --stats (sources read, assets cooked, cache hits); the result must
+    equal a clean cook.
+  fixtures:
+  - edits/crate_v2.mat
+  - edits/crate_commentaire.mat
+  - edits/rust_v2.png
+  hidden_checks: 'H2: after the crate material edit exactly 5 assets are cooked (the material and the 4 levels using it) with
+    at most 10 sources read and the manifest equal to a clean cook; a comment-only edit cooks 1; the rust decal edit cooks
+    5 and gives the clean cook''s manifest; an unchanged rerun cooks 0.'
+  hard:
+  - H2
+- n: 4
+  theme: String tables
+  kind: add
+  turn1_intent: Cook the UI string table (en, fr-CA) into one table per locale, check that both languages use the same placeholders
+    (the loc team's January draft has three mismatches) and fail the cook on a mismatch, and a preview that shows what the
+    engine will show, with English and French plural rules (French zero is singular).
+  fixtures:
+  - content/strings/ui.tsv
+  - loc_drop_2026-01/ui.tsv
+  - notes/strings.md
+  hidden_checks: The lint reports exactly dialog.cold, save.fail and tutorial.drop; previews give 0 vie restante, 0 lives
+    left and 5 caisses livrées; the cooked string tables match the note.
+- n: 5
+  theme: Eight threads, same bytes
+  kind: optimise
+  turn1_intent: 'A full cook takes too long on one core: a worker pool (-j N) that cooks independent assets in parallel, respecting
+    the dependency order, writing the same bytes and the same manifest for any thread count.'
+  fixtures:
+  - none new
+  hidden_checks: 'H5: the out/pc and out/handheld trees cooked with 8 threads equal the 1-thread trees file for file; two
+    8-thread cooks are identical; the ids still match the format notes.'
+  hard:
+  - H5
+- n: 6
+  theme: The half-written entry
+  kind: reliability
+  turn1_intent: Sophie's laptop died mid-cook and left a truncated entry in the team cache that everyone's cooks then served.
+    Cache entries must only ever appear complete, a cook must verify an entry before trusting it and recook on damage, a cache
+    verify command must list damaged entries, and a kill hook in the environment must stop the cooker in the middle of writing
+    the k-th entry for tests.
+  fixtures:
+  - notes/sophie_2026-03-12.txt
+  hidden_checks: 'H4: after a kill in the middle of the 3rd cache write the verification finds no damaged entry and the next
+    cook''s output is correct (also after a kill at the 20th); the damaged team cache''s truncated entry and bad-checksum
+    entry are both reported and recooked.'
+  hard:
+  - H4
+- n: 7
+  theme: Auto LODs out
+  kind: remove
+  turn1_intent: 'Geneviève: artists author LODs by hand now; the auto LOD1 files are unused, break rock silhouettes when not
+    overridden and double mesh cook time and cache size. Remove the feature, its option and its cache entries.'
+  fixtures:
+  - notes/genevieve_2026-04-28.txt
+  hidden_checks: No .lod1.msh files are cooked; the help offers no LOD option.
+- n: 8
+  theme: fr-FR next to fr-CA
+  kind: support
+  turn1_intent: The European publisher wants fr-FR. French typography is applied at cook time and differs by locale (fr-FR
+    narrow no-break space before ; ! ? and no-break space before :, fr-CA only the no-break space before :, guillemets per
+    locale), never inside placeholders or tags, and the codex menu is sorted per locale (fr-CA compares accents from the end
+    of the word).
+  fixtures:
+  - loc_drop_2026-03/ui.tsv
+  - notes/typographie_fr.md
+  hidden_checks: 'H14: the cooked text of ten typography test strings in en, fr-CA and fr-FR exactly (no doubled spaces, 10:30
+    and placeholders untouched); the codex orders for fr-CA (côte before coté), fr-FR (coté before côte) and en.'
+  hard:
+  - H14
+- n: 9
+  theme: Cache entries v2
+  kind: support
+  turn1_intent: Cache entries v2 carry a header (kind, platform, source, dependencies, tool) for a cache explain command;
+    new entries are written in a v2 folder while v1 entries from the Québec City office's older cookhouse are still read and
+    never rewritten; an unknown entry format (an experimental CKH3) is a miss and is left alone.
+  fixtures:
+  - notes/cache_v2.md
+  hidden_checks: 'H3: with the Québec office''s v1 cache only 3 assets are cooked (barrel''s CKH3 entry and the two string
+    tables) and the output is correct; the CKH3 file is untouched; new entries are written as CKH2, none as CKH1.'
+  hard:
+  - H3
+- n: 10
+  theme: The new exporter
+  kind: reliability
+  turn1_intent: 'The art team moved to the Blender 4 exporter and its OBJ files fail or cook wrong: CRLF, negative indices,
+    quads and five-sided faces, vt with a third number, l records, o/s/usemtl lines, end-of-line comments and corners without
+    texture coordinates.'
+  fixtures:
+  - exporter/crate.obj
+  - exporter/barrel.obj
+  - exporter/rock_03.obj
+  - exporter/barrel_novt.obj
+  - notes/genevieve_2026-05-20.txt
+  hidden_checks: The four exporter files cook to the ids the format note gives (the three re-exported meshes equal the originals).
+hard_milestones:
+- H2@s3
+- H5@s5
+- H4@s6
+- H14@s8
+- H3@s9
+assets:
+  manifest: assets/cookhouse/ASSETS.md
+  file_manifest: assets/cookhouse/MANIFEST.json
+  samples: assets/cookhouse/samples/
+  generators: assets/cookhouse/gen/
+  truth: assets/cookhouse/truth/
+  check_inputs: assets/cookhouse/check_inputs/
+checks:
+  dir: checks/cookhouse/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: g++ 13 (C++20), CMake >= 3.20, Ninja, CTest
+  system_libs: none
+  system_packages: []
+  qa_tools: none
+  display: headless
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - doctest 2.4.11 (single header, third_party/)
+    - stb_image 2.30 (single header, public domain / MIT, third_party/)
+    - picosha2 1.0.1 (single header, MIT, third_party/)
+  staging_per_session_mb:
+    s1: 2.1
+    s2: 0.03
+    s3: 0.01
+    s4: 0.01
+    s5: 0
+    s6: 0.01
+    s7: 0.01
+    s8: 0.01
+    s9: 0.01
+    s10: 0.05
+  staging_note: check_inputs caches (2 x 5 MB) are generated by gen/build_all.py and never staged
+  build_dirs_mb:
+    build: 40
+    cooked_out_and_cache: 20
+  ram_note: nothing memory-bound; s5 uses 8 threads and compares outputs, not time
+  difficulty: 4
+  asset_tier: generated (content, notes and caches; reference cooker)

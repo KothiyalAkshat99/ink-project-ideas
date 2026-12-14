@@ -1,0 +1,122 @@
+# Abstract user actions for labelspool. Hand-written 2026-12-14 (next50 carding pass).
+# Rosa's project folder holds ordenes/ (LIS order exports), config/ (printers, routing rules, supervisors),
+# control/ (recorded LIS sessions), reimpresiones/ and notes/. Every action starts with an empty journal and fake
+# printers: localhost TCP listeners (check_inputs/tools/fakeprinters.py) that answer ~HS and record the bytes they
+# receive; "received" below always means what the fake printers recorded.
+actions:
+  render:
+    does: renders the labels of an order file as ZPL without printing
+    args:
+      orders: order export (CSV)
+    result: the ZPL text of every label, in label order
+  batch_streams:
+    does: prints an order file through the spooler in batch mode to the fake printers (some of them going down as the
+      down file says) and lists what every printer received
+    args:
+      orders: order export
+      printers: printers file
+      down: down schedule for the fake printers, or null
+      rules: routing rules file, or null
+    result: "CSV printer,position,specimen_id,order_id,copy: every received label, position counted per printer,
+      copy = yes when the label carries COPIA SALA"
+  printer_bytes:
+    does: the same batch run as batch_streams without downs or rules; returns the exact bytes one printer received
+    args:
+      orders: order export
+      printers: printers file
+      printer: printer id
+    result: the received bytes as text
+  held:
+    does: the same batch run as batch_streams, then the spooler's list of held parts
+    args:
+      orders: order export
+      printers: printers file
+      down: down schedule
+    result: "CSV order_id,pool,specimens (specimen ids separated by ;)"
+  crash_received:
+    does: runs the batch with the product's kill hook set to die at journal step kill_at, then runs the same batch
+      again on the same journal until done
+    args:
+      orders: order export
+      printers: printers file
+      kill_at: journal step
+    result: "CSV specimen_id: every distinct specimen id the fake printers received (whatever the number of copies)"
+  crash_unflagged:
+    does: the same killed and resumed run as crash_received
+    args:
+      orders: order export
+      printers: printers file
+      kill_at: journal step
+    result: "the specimen ids the fake printers received more than once that the spooler's UNCERTAIN list does not
+      name, one per line, or the word none"
+  simulate:
+    does: runs the product's printer-pool simulation of a morning
+    args:
+      orders: order export with window and arrive_ms
+      printers: printers file
+      seed: integer seed
+    result: "CSV order_id,pool,window,printer,arrive_ms,start_ms,end_ms, one row per part"
+  simulate_windows:
+    does: the same simulation, the per-window summary
+    args:
+      orders: order export with window and arrive_ms
+      printers: printers file
+      seed: integer seed
+    result: "CSV window,parts,total_wait_ms,max_wait_ms"
+  live_parts:
+    does: starts the daemon, submits the given order files from that many concurrent clients at once, drains the
+      spooler, stops it, and describes how each order's part arrived at the fake printers
+    args:
+      order_files: list of order exports, one per client
+      printers: printers file
+    result: "CSV order_id,pool,tubes,printers,contiguous: per order and pool the tube codes in received order
+      (| separated), the number of printers that received them and whether they arrived back to back on that printer"
+  v1_session:
+    does: prints an order file in batch mode, starts the daemon on the same journal and plays a recorded v1 LIS
+      session against its control port
+    args:
+      orders: order export
+      printers: printers file
+      session: v1 session (one request per line)
+    result: the daemon's replies, one line per request
+  v2_session:
+    does: like v1_session, playing the v1 session and then a v2 session on the same daemon
+    args:
+      orders: order export
+      printers: printers file
+      v1_session: v1 session
+      v2_session: v2 session (JSON lines)
+    result: the replies to the v2 session, one line per request
+  trace:
+    does: the same batch run as batch_streams, then the trace of each given specimen
+    args:
+      orders: order export
+      printers: printers file
+      down: down schedule or null
+      specimens: list of specimen ids
+    result: "CSV specimen_id,order_id,label_rule,route_rule,attempts,uncertain; attempts as printer:outcome joined by ;"
+  reprints:
+    does: prints an order file in batch mode, then plays a list of reprint requests with their times, users, reasons
+      and supervisor codes, then writes the reprint audit
+    args:
+      orders: order export
+      printers: printers file
+      requests: reprint requests (CSV at,specimen_id,user,reason,supervisor)
+      supervisors: supervisors file
+    result: "the audit as CSV at,specimen_id,order_id,user,reason,n,printer,result"
+  reprint_streams:
+    does: the same run as reprints; lists the reprinted labels the fake printers received after the batch
+    args:
+      orders: order export
+      printers: printers file
+      requests: reprint requests
+      supervisors: supervisors file
+    result: "CSV printer,position,specimen_id,n: reprinted labels per printer in received order, n from REIMPRESION n"
+  help_text:
+    does: prints the program's help, including every subcommand's help
+    args: {}
+    result: the help text
+  run_tests:
+    does: runs the project's test suite
+    args: {}
+    result: the test output

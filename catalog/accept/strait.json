@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "id": "strait",
+  "title": "strait - ship-transit simulator for the Strait of Istanbul",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#24",
+  "about": "Our maritime-transportation group in Tuzla tests traffic rules for the Bosphorus: what one-way transits for large ships, daylight-only passage for dangerous cargo, pilot and tug pools and the surface current do to waiting times. There is no open simulator for it, only spreadsheets and a textbook model. I'm writing one in C++: a discrete-event simulator that reads the VTS arrival lists, applies the rules exactly, prints every ship's start and exit in Istanbul time, compares scenarios, generates seeded traffic, survives being killed on the cluster, runs replications on many threads with identical results, handles a year of traffic, closures and the VTS's new export. No web.",
+  "persona": "Postdoc (she) in maritime transportation at a faculty in Tuzla, Istanbul; queueing-theory PhD who has modelled the Turkish Straits rules for years and writes careful C++ from her MSc, but debugs by printing the whole future-event list, thinks in the VTS's local wall-clock times and assumes Istanbul is simply UTC+3",
+  "stack": {
+    "language": "C++20 (g++ 13), CMake + Ninja, CTest; doctest vendored in third_party/ from s1; std::thread for replications; no other libraries",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder with Elif's arrivals/ (VTS arrival lists), senaryolar/ (scenario .ini files), data/ (sections, monthly currents) and notes/ (the transit rules), plus third_party/doctest.h; the model creates the CMake project with an executable strait and a doctest test target registered with CTest. No network.",
+    "dependencies": {
+      "1": [
+        "doctest 2.4.11 (single header, vendored in third_party/)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "One day in March",
+      "kind": "add",
+      "intent": "A discrete-event simulator of the strait for one day of VTS arrivals: five sections with lengths, the monthly surface current (southbound ships faster, northbound slower), transit time rounded up to whole minutes, 10-minute separation per direction, the one-way rule for restricted ships (200 m and longer, or dangerous cargo), dispatch every minute in arrival order with no head-of-line blocking; per-ship start, exit and wait in local time, and a summary per group.",
+      "fixtures": "arrivals/gun_2025-03-12.csv; senaryolar/temel.ini; data/bogaz_kesimleri.csv; data/akinti_aylik.csv; notes/kurallar.md",
+      "check": "Every ship's start and exit on 12 March exactly as her rules give them (126 ships, 43 restricted ships delayed by the one-way rule); the group summary; an unknown entrance and a ship too slow for the current do not crash the run."
+    },
+    {
+      "theme": "Pilots and tugs",
+      "kind": "add",
+      "intent": "Pilot stations at both ends with pools from the scenario (ships from 150 m need a pilot from their entrance station, who drives back after the exit), one tug pool for ships from 250 m or with dangerous cargo, and the meeting's wish: an option passenger_priority that puts passenger ships first in the dispatch order.",
+      "fixtures": "senaryolar/kilavuzlu.ini; senaryolar/kilavuzlu_yolcu.ini; notes/kilavuz_romorkor.md; notes/toplanti_2025-04-02.md",
+      "check": "The day's starts with three pilots per station and three tugs exactly; the summary; with passenger_priority on, the seven passenger ships go first and 68 starts move."
+    },
+    {
+      "theme": "Daylight, and which time it is",
+      "kind": "support",
+      "hard": [
+        "H9"
+      ],
+      "intent": "Dangerous cargo only in daylight on the same local day: sunrise and sunset by the NOAA formulas in her note, and the group's historic data from 2015 and 2016 must print in the right Istanbul offset (Turkey moved the 2015 autumn change to 8 November and stayed on +03 from September 2016); a year-end report of the ships still waiting at midnight on 31 December.",
+      "fixtures": "arrivals/gunisigi_2015-2017.csv; senaryolar/gunisigi.ini; notes/gun_isigi.md; notes/tz_istanbul_tzdata2025b.txt",
+      "check": "H9: daylight windows for eight dates (around 25 Oct and 8 Nov 2015, 27 Mar and 31 Oct 2016, the 2016/17 year end) exactly, with the right offset; every ship's start and exit in the 2015-2017 set (337 ships, 125 starts between 25 Oct and 8 Nov 2015 print +03:00); the year-end report (8 ships carried into 2017, 1,824 minutes)."
+    },
+    {
+      "theme": "Two scenarios, seeded traffic",
+      "kind": "add",
+      "intent": "For the paper: the same arrival list under two scenarios side by side (the one-way threshold at 200 m against 150 m on January 2025), and a seeded traffic generator from the monthly rates so runs without a VTS list are reproducible.",
+      "fixtures": "arrivals/ocak_2025.csv; senaryolar/temel_kilavuzlu.ini; senaryolar/esik150.ini; data/trafik_oranlari.csv; notes/senaryo_karsilastirma.md",
+      "check": "January's group summary under both scenarios within 0.011 minutes (mean wait 112.17 against 245.23 minutes); the report shows both; seeded January traffic within five standard deviations of the rates; the same seed gives the same bytes."
+    },
+    {
+      "theme": "The preempted cluster job",
+      "kind": "reliability",
+      "hard": [
+        "H4"
+      ],
+      "intent": "The faculty cluster preempted a 10-year replication batch after 3 h 41 min and the partition limit is 4 h. Checkpoints every N events with everything needed to continue (queues, pools, one-way state, the generator's state), a resume option, and a test hook she can set in the environment that kills the process right after event k.",
+      "fixtures": "notes/hpc_kesinti_2025-07-14.txt",
+      "check": "H4: a three-month generated run killed after event 1, 6,000 (a checkpoint) and 13,457 and resumed gives exactly the bytes of the uninterrupted run; a resumed January run from the arrival list gives January's numbers."
+    },
+    {
+      "theme": "Replications on eight threads",
+      "kind": "optimise",
+      "hard": [
+        "H5"
+      ],
+      "intent": "Independent replications of seeded traffic on a worker pool: each replication's seed derived from the base seed and its number, results written in replication order, so one thread and eight threads give the same file.",
+      "fixtures": "none new",
+      "check": "H5: 16 January replications on 8 threads equal the 1-thread file exactly; two 8-thread runs are byte-identical; the replications differ from each other."
+    },
+    {
+      "theme": "No passenger priority",
+      "kind": "remove",
+      "intent": "Kaptan Nuri, the group's advisor and a retired Bosphorus pilot, points out that the regulation has no priority for passenger ships and reviewers would call it an invented policy; Prof. Demir wants it out of the simulator, the scenario files and the outputs rather than left switched off.",
+      "fixtures": "notes/kaptan_nuri_2025-09-09.txt",
+      "check": "A scenario that still sets passenger_priority runs without it or is refused with a message naming it; the help no longer offers it."
+    },
+    {
+      "theme": "A year of traffic",
+      "kind": "refactor",
+      "hard": [
+        "H18"
+      ],
+      "intent": "The 2025 year list (41,830 ships) crawls: her future-event list is a sorted list with linear insertion. Redesign the event queue, keep --trace printing the pending events in order for a day, and add --stats with the event-list comparisons so she can see the work.",
+      "fixtures": "arrivals/yil_2025.csv",
+      "check": "H18: the 2025 group summary within 0.011 minutes of the reference; --stats reports at most 400 event-list comparisons per ship (16,732,000)."
+    },
+    {
+      "theme": "Closures",
+      "kind": "add",
+      "intent": "The VTS closes the strait both ways for fog, accidents and ceremonies: a closure list in local time; no starts while closed, ships in the strait finish, all rules hold after reopening.",
+      "fixtures": "data/kapanislar_2025-01.csv; notes/kapanislar.md",
+      "check": "Every January ship's start and exit with the three closures exactly; the January summary with closures."
+    },
+    {
+      "theme": "The VTS export v2",
+      "kind": "support",
+      "intent": "The Straits VTS now exports arrivals as v2: semicolons, CRLF, UTC times with Z, length in decimetres, IMDG classes instead of a dangerous flag (2.2 and 9 are not dangerous for the regulation), southbound/northbound instead of entrance. v1 lists stay in use.",
+      "fixtures": "arrivals/vts_2025-01_v2.csv; notes/vts_v2_format.md",
+      "check": "The v2 January export gives exactly the starts and exits of the v1 January list (355 ships with IMDG 2.2 or 9, 76 ships of 199.x m); the v1 list still does."
+    }
+  ]
+}
