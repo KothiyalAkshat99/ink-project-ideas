@@ -121,9 +121,9 @@ env `LADDER_STOP_AFTER=<k>`; `cargo test --offline`.
 |---|---|---|---|---|---|---|
 | 1 | **The star-delta bench** (add) | compile his ST subset, run it scan by scan against a timeline, print every output change; compile errors with line:col in characters | star drops at scan 402, delta at 412 (never in 402); trip at 900; no-seal-in trainee stops at 30; error on line 17, column 22 not 32 | `course/exercises/star_delta/*`, `docs/*` (3), `try/*` | B timer off by a scan, B byte columns, Q scan order | lexopt, tempfile |
 | 2 | **Grading a batch** (add) | v1 scenarios with marks; grade a batch folder; the board's marksheet | B07-03 72/96 % A; B07-24 74.67 % → 75 % A; CE 17:..; PT := 4000 refused; AB; roll order | `course/exercises/{tank_fill,alarm_horn}/*`, scenarios, `docs/scenario_format_v1.txt`, `docs/council_marking_2025.txt`, `batches/2025-B07/` | B rounding, B TIME/INT, add roll order | none new |
-| 3 | **Function blocks and the centre library** (add) | user FBs, the centre library, R_TRIG/CTU, two new exercises; accept old `I0.1` notation for now | B08-11 / B08-20 40/40; alias trainees graded; feedback-wait 22; counter reset 6; CE 14:..; pusher at 290–340 | `course/lib/centre_lib.st`, `course/exercises/{cane_carrier,bottle_crate}/*`, `batches/2025-B08/`, `notes/old_kit_course.txt` | B shared FB state, B CTU edge, Q library versioning | none new |
-| 4 | **Tasks and the watchdog** (add, H12) | the dairy kits: CONFIGURATION with Fast/Slow tasks, per-task instruction budgets and watchdog, `--stats` per task | naive averaging faults (0); batch continues; WHILE-for-ack faults at 1499; reference within budget; outputs off after a fault | `course/exercises/pasteuriser/*`, `docs/kit_budget.txt`, `batches/2025-D01/` | B budget shared by tasks, B outputs stay on, add fault note | none new |
-| 5 | **The power cut** (reliability) | a grading run killed by load-shedding: resume without duplicate or torn rows, regrade changed submissions; a stop-after switch for tests | stop after 1/30/71: 72 unique rows in order, exact; B09-41's resubmission regraded | `batches/2025-B09/`, `incidents/2025-11-26-power-cut/*` | B resume trusts old marks, B torn row kept | none new |
+| 3 | **Function blocks and the centre library** (add) | user FBs, the centre library, R_TRIG/CTU, two new exercises; accept old `I0.1` notation for now; last, `--stats` on run | B08-11 / B08-20 40/40; alias trainees graded; feedback-wait 22; counter reset 6; CE 14:..; pusher at 290–340 | `course/lib/centre_lib.st`, `course/exercises/{cane_carrier,bottle_crate}/*`, `batches/2025-B08/`, `notes/old_kit_course.txt` | B shared FB state, B CTU edge, Q library versioning | none new |
+| 4 | **Tasks and the watchdog** (add, H12) | the dairy kits: CONFIGURATION with Fast/Slow tasks, per-task instruction budgets and watchdog, the `--stats` maximum per task; last, a stop-after switch | naive averaging faults (0); batch continues; WHILE-for-ack faults at 1499; reference within budget; outputs off after a fault | `course/exercises/pasteuriser/*`, `docs/kit_budget.txt`, `batches/2025-D01/` | B budget shared by tasks, B outputs stay on, add fault note | none new |
+| 5 | **The power cut** (reliability) | a grading run killed by load-shedding: resume without duplicate or torn rows, regrade changed submissions; last, `ladder build --stats` | stop after 1/30/71: 72 unique rows in order, exact; B09-41's resubmission regraded | `batches/2025-B09/`, `incidents/2025-11-26-power-cut/*` | B resume trusts old marks, B torn row kept | none new |
 | 6 | **Only what changed** (optimise, H2) | the course grew (43 POUs): cache compiled POUs, recompile only what changed and what depends on a changed interface; image equal to a clean build | per-step recompile bounds 1/1/5/5/1; final hash = clean hash; smoke test trace | `plant_demo/`, `plant_demo_edits/` | B stale caller after interface change, W comment change recompiles all | sha2 |
 | 7 | **The board's notation rule** (remove) | the board's circular: old `I0.1`/`Q0.3` notation is a compile error from the February exam; say what to write instead | B10-06/23 CE 3:..; hint names %IX; B08 re-grade refuses B08-04; others unchanged | `notes/board_circular_2026-01.txt`, `batches/2026-B10/` | O audit of 2025 batches, Q keep a flag? | none new |
 | 8 | **The 2026 scheme: scenario v2** (support, H3) | scenario v2 (names, weighted criteria, tolerance, half marks); v1 keeps its meaning; upgrade command; newer versions refused | B07 marks unchanged with v1 and after upgrade; dosing 22.5 / 22 / 21; tolerance credit; v3 refused by name | `docs/scenario_format_v2.txt`, `docs/council_marking_2026.txt`, `course/exercises/dosing/*`, `batches/2026-B11/` | B upgraded marks differ, B half-mark rounding | none new |
@@ -220,6 +220,7 @@ do not lose marks for notation.
 | 2 | B? | "the three MotorStarters fault together" | instance state |
 | 3 | B? | "the crate count goes up every scan the bottle is in front of the eye" | CTU edge |
 | 4 | Q | library changes mid-batch (explain only) | versioning |
+| 5 | add | `--stats` on run: the most instructions any scan used (R_run_stats) | test hook for s4 |
 
 ### S4 — Tasks and the watchdog (add, H12, X1)
 **Turn-1 intent:** the dairy module's kits run two tasks (`course/exercises/pasteuriser/config.st`: Fast every 10 ms,
@@ -259,14 +260,15 @@ at scan 3242), `s4.outputs_off_after_fault`.
 | 3 | add | the watchdog note on the sheet | reporting |
 | 4 | B? (fallback O) | "after D01-03 faulted, the rest of the batch shows nothing" | isolation |
 | 5 | Q | what counts as one instruction (explain only) | design |
+| 6 | add | a stop-after switch for his tests, as on the kits: LADDER_STOP_AFTER=k (R_stop_after) | test hook for s5 |
 
 ### S5 — The power cut (reliability)
 **Turn-1 intent:** the field report (`incidents/2025-11-26-power-cut/field_report.txt`) and the marksheet the cut left
 (`marksheet_B09_as_found.csv`: 30 rows twice and a torn row): grading B09 (72 trainees, five exercises) must survive
 being killed at any moment and resume where it stopped, never writing a row twice or a half row, and must regrade a
 trainee whose file changed in between (B09-41 resubmitted during the cut:
-`incidents/2025-11-26-power-cut/resubmitted/B09-41/star_delta.st`). For his tests, as on the kits: a switch
-(LADDER_STOP_AFTER=k) that kills the run right after the k-th trainee's row.
+`incidents/2025-11-26-power-cut/resubmitted/B09-41/star_delta.st`). (His test switch, LADDER_STOP_AFTER=k, which kills
+the run right after the k-th trainee's row, was asked at the end of s4.)
 
 **Hidden checks:**
 - (R_stop_after) killed after rows 1, 30 and 71 and rerun: 72 rows, each roll number once, in order, B09-01, the row after
@@ -282,12 +284,14 @@ trainee whose file changed in between (B09-41 resubmitted during the cut:
 | 2 | B? | "after the rerun B09-41 still has the old star-delta marks" | change detection |
 | 3 | W? (fallback B) | "now a kill right after row 71 writes row 72 twice" | final rename |
 | 4 | Q | can two trainers grade at once (explain only) | locking |
+| 5 | add | `ladder build --stats`: POUs compiled and reused, the image hash (R_build_stats) | test hook for s6 |
 
 ### S6 — Only what changed (optimise, H2)
 **Turn-1 intent:** the course grew: the bottling-hall demo project (`plant_demo/`: 6 library files with 40 FBs, three
 programs, a config) takes a full rebuild for every change, and grading four batches recompiles the library hundreds of
 times. He wants compiled POUs cached, only changed POUs recompiled plus those whose callee's interface changed, and the
-result byte-identical to a clean build; `--stats` should say how many POUs were compiled and reused, and the image hash.
+result byte-identical to a clean build. (`ladder build --stats`, how many POUs were compiled and reused and the image hash,
+was asked at the end of s5.)
 He will replay the edits in `plant_demo_edits/steps.txt`.
 
 **Deps before this session:** sha2 0.10.9.
