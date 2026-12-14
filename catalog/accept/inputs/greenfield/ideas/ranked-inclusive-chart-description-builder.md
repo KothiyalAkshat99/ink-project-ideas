@@ -178,7 +178,7 @@ accessible SVG → approvals package → long descriptions → archive in CI + r
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read chart + data** (add) | load a Vega-Lite spec + its CSV and print mark, fields, axis titles, units, rows and period span; read the ONS download as it comes | 44 rows for Wales; ONS file 34/138/413 annual/quarterly/monthly rows under its metadata; 155 quarterly rows, five series; 5 bars after the spec's filter; misspelt field named | desk/charts/*.vl.json, desk/data/*.csv, desk/data/ons/ycnm-lms.csv, desk/notes/style-notes.md | start, Q, add, M, B?, wrap | commander, csv-parse, typescript, @types/node, vitest in package.json + cache |
+| 1 | **Read chart + data** (add) | load a Vega-Lite spec + its CSV and print mark, fields, axis titles, units, rows and period span | 44 rows for Wales; (rule) ONS file 34/138/413 annual/quarterly/monthly rows under its metadata; (rule) 155 quarterly rows, five series; (rule) 5 bars after the spec's filter; (rule) misspelt field named | desk/charts/*.vl.json, desk/data/*.csv, desk/data/ons/ycnm-lms.csv, desk/notes/style-notes.md | start, add, Q, add, M, B?, wrap | commander, csv-parse, typescript, @types/node, vitest in package.json + cache |
 | 2 | **Draft a description** (add) | short alt text: what, range, extremes with periods, latest, and the reporter's comparison | max 5.8 Aug–Oct 2025, min 2.8 Aug–Oct 2023; latest 3.4 Jul–Sep 2026 vs 5.3 → 1.9 percentage points; never "1.9%"; middle-month periods; shuffled rows; nations question 0.1 pp | desk/notes/question-wales-unemployment.txt, question-nations-2025.txt | start, X(periods), B?, Q, add, wrap | none new |
 | 3 | **Gaps vs zeros** (support, X1) | a missing month and a real zero must read differently | April/July 2025 not published; worst May 2025 388; six zero months in 2025; no Nov comparison (Nov 2024 gap); 4 gaps counted; 785 over 10 published months | desk/charts/rail-strike-cancellations.vl.json, desk/data/rail_strike_cancellations.csv, desk/notes/question-rail-cancellations.txt | start, X, B?, M, add, wrap | none new |
 | 4 | **Check human text** (add) | check reporters' alt text claim by claim, point to the row, exit non-zero on a wrong claim | 10 texts: complaint text flagged with Aug–Oct 2025; 3.7 vs 3.4; rose vs fell; % vs pp; 3.1 not lowest; vague "around 6%" not checked; bare month flagged; right texts pass | desk/alt/en/alt_01.txt … alt_10.txt, desk/notes/reader-complaint-2026-10.txt | start, B?, B?, Q, M, add, wrap | none new |
@@ -195,13 +195,10 @@ accessible SVG → approvals package → long descriptions → archive in CI + r
 > for the prompt writer, never wording.
 
 ### S1 — Read chart + data (add)
-**Turn-1 intent:** wants his own TypeScript CLI `chartsay` for the desk's chart descriptions. First step: load a
-Vega-Lite spec and its CSV (`desk/charts/unemployment-wales-monthly.vl.json`, data path inside the spec relative to
-it) and print what the chart is: mark, x/y fields with their types, axis titles, unit from `usermeta`, number of rows
-and the period covered, and the series for coloured charts. Also read the ONS download as it comes
-(`desk/data/ons/ycnm-lms.csv`, the CDID file with its metadata lines and annual, quarterly and monthly rows mixed):
-title, series id, release date and how many rows of each kind. commander, csv-parse, typescript and vitest are in
-`package.json` and the npm cache; no internet, nothing else. Style notes in `desk/notes/style-notes.md`.
+**Turn-1 intent:** after a reader's complaint about a wrong alt text, Gethin wants his own TypeScript command-line
+tool, `chartsay`, that checks and drafts the desk's chart descriptions against the chart's own data, in English and
+Welsh. First move: load a Vega-Lite spec with its CSV (`desk/charts/unemployment-wales-monthly.vl.json`; the data path
+is inside the spec) and print what the chart is: mark, fields and types, axis titles, unit, rows and period covered.
 
 **Deps before this session:** commander@12.1.0, csv-parse@5.6.0, typescript@5.6.3, @types/node@22.10.2,
 vitest@2.1.8 in package.json + offline cache.
@@ -209,11 +206,11 @@ vitest@2.1.8 in package.json + offline cache.
 **Hidden checks:**
 - Wales chart: line mark, fields `period` (temporal, yearmonth) and `rate_pct` (quantitative), the two axis titles as
   typed, 44 rows (December 2022 to February 2023 … July to September 2026, stated by middle month or full period).
-- ONS download: title, CDID YCNM, release 17-11-2026; 34 annual, 138 quarterly, 413 monthly rows; metadata lines not
+- (rule, T2) ONS download: title, CDID YCNM, release 17-11-2026; 34 annual, 138 quarterly, 413 monthly rows; metadata lines not
   counted as data.
-- Quarterly chart: five series (UK, England, Wales, Scotland, Northern Ireland), 155 rows.
-- (rule, T4) The 2025 bar chart counts 5 bars after its `filter`, not 35 CSV rows.
-- (rule, T5, hunt) A spec whose y field is `rate_pc` (not in the CSV) → error naming the field, exit ≠ 0.
+- (rule, T4) Quarterly chart: five series (UK, England, Wales, Scotland, Northern Ireland), 155 rows.
+- (rule, T5) The 2025 bar chart counts 5 bars after its `filter`, not 35 CSV rows.
+- (rule, T6, hunt) A spec whose y field is `rate_pc` (not in the CSV) → error naming the field, exit ≠ 0.
 - `npm test` passes offline.
 
 **Stretch:** inline `data.values` specs [same summary as the CSV version]; a `--json` summary [same counts];
@@ -226,12 +223,13 @@ desk/notes/style-notes.md. Check-time input `check_inputs/bad-field.vl.json` (ne
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | spec + CSV + ONS download reading |
-| 2 | Q | how the ONS file tells annual, quarterly and monthly rows apart (explain only) | row kinds |
-| 3 | add | the quarterly chart: list its five series | colour encoding |
-| 4 | M | the 2025 bar chart says 35 rows; the chart shows five bars | spec filter applied |
-| 5 | B? (fallback Q) | a reporter's spec drew an empty chart; the field is misspelt | missing field error |
-| 6 | wrap | README part on inspect | — |
+| 1 | start (add) | turn-1 ask | spec + CSV reading |
+| 2 | add | the desk's tidy CSVs start life as ONS downloads: read `desk/data/ons/ycnm-lms.csv` as it comes (metadata lines, annual/quarterly/monthly rows mixed) and print title, series id, release date and rows of each kind | ONS download reading |
+| 3 | Q | how the ONS file tells annual, quarterly and monthly rows apart (explain only) | row kinds |
+| 4 | add | the quarterly chart: list its five series | colour encoding |
+| 5 | M | the 2025 bar chart says 35 rows; the chart shows five bars | spec filter applied |
+| 6 | B? (fallback Q) | a reporter's spec drew an empty chart; the field is misspelt | missing field error |
+| 7 | wrap | README part on inspect | — |
 
 ### S2 — Draft a description (add)
 **Turn-1 intent:** reporters leave a question note next to each chart. Wants `chartsay draft` to write the short alt
