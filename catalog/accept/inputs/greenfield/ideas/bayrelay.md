@@ -137,11 +137,11 @@ crates are vendored, nothing to download; no HTTP anywhere (machines speak TKT o
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **One machine on the bench** (add) | TKT/1 codec, a relay that stores and ACKs, a sender for captures, a decoder and a queue listing | 36 tickets in order, repeats once, cut frame not stored; offsets 908/1935 named | `captures/unit-0412-20250804T0611.c2s.bin`, `docs/ticket_protocol_v1.txt` | B resync on noise, add offsets, Q what is "stored" | tokio, tokio-util, bytes, crc32fast, lexopt |
-| 2 | **The route 46 pilot** (add) | fleet replayer for bench scripts with `--connections`, a fixed relay clock, dedup after reconnects, gap report, flat-RTC correction | 4,970 tickets once; 0421 in order; gaps of 0406/0421/0438; 0417 corrected to 06:17:11 | `fleet/pilot_route46.devscript`, `docs/devscript_format.txt` | B repeats after drop, add gaps, add RTC rule | none new |
+| 2 | **The route 46 pilot** (add) | fleet replayer for bench scripts with `--connections` and dedup after reconnects; later turns: gap report, flat-RTC correction with a fixed relay clock | 4,970 tickets once; 0421 in order; gaps of 0406/0421/0438; 0417 corrected to 06:17:11 | `fleet/pilot_route46.devscript`, `docs/devscript_format.txt` | B repeats after drop, add gaps, add RTC rule | none new |
 | 3 | **The whole fleet, at once** (refactor, H5) | 900 machines on one relay: one writer task, per-machine order, no repeats, no fd exhaustion; last, `--stats` counters for her tests | 36,460 total (21,060 KBS, 15,400 ULS); 1337/1777 ordered and once; 1 vs 900 connections same total | `fleet/fleet_900.devscript`, `docs/depot_box.txt` | B over-count on reconnect race, L open files, O pilot changed | none new |
-| 4 | **Quotas and the runaway machine** (add) | per-machine daily limit by business day from `config/quotas.toml`, QUOTA frames, SMS spool alert, a crash-point env var for her tests | 0733 capped at 2,500 on 5 Aug, next day accepted; 2,990 ULS; one alert; 400 rejected | `config/quotas.toml`, `fleet/runaway_0733.devscript` | B UTC day, add alert | serde, toml |
-| 5 | **The depot power cut** (reliability, H4) | a field report of doubled and missing tickets after a power cut; ACK only after durable, recover on start, load the laptop's capture | crash at write 1/137/2048 → 3,000 once; import → 3,600 | `fleet/depot_morning.devscript`, `incidents/2025-09-02-depot/*` | B acked but lost, W restart refuses torn tail, add import | none new |
-| 6 | **Daily batches for the back office** (add) | one CSV per SACCO per 04:00–04:00 business day, sha256 file, never rewritten, forget only after the back office's `.ok`; last, `--record` for live sessions | 4 batches of 11–12 Aug with counts and KES; 03:40 sale in the 11 Aug batch; 2nd drain empty | `docs/backoffice_batch_spec.txt` (+ s2/s3 fleets) | B UTC date, B calendar date, add sha, add record | sha2 |
+| 4 | **Quotas and the runaway machine** (add) | per-machine daily limit by business day from `config/quotas.toml`, QUOTA frames; later turns: SMS spool alert, a crash-point env var for her tests | 0733 capped at 2,500 on 5 Aug, next day accepted; 2,990 ULS; one alert; 400 rejected | `config/quotas.toml`, `fleet/runaway_0733.devscript` | B UTC day, add alert | serde, toml |
+| 5 | **The depot power cut** (reliability, H4) | a field report of doubled and missing tickets after a power cut; ACK only after durable, recover on start, tested with a crash-point switch; later: load the laptop's capture | crash at write 1/137/2048 → 3,000 once; import → 3,600 | `fleet/depot_morning.devscript`, `incidents/2025-09-02-depot/*` | B acked but lost, W restart refuses torn tail, add import | none new |
+| 6 | **Daily batches for the back office** (add) | one CSV per SACCO per 04:00–04:00 business day with a drain summary; later turns: sha256 file, never rewritten, forget only after the back office's `.ok`, `--record` for live sessions | 4 batches of 11–12 Aug with counts and KES; 03:40 sale in the 11 Aug batch; 2nd drain empty | `docs/backoffice_batch_spec.txt` (+ s2/s3 fleets) | B UTC date, B calendar date, add sha, add record | sha2 |
 | 7 | **Night operations** (add) | a status for the night (per SACCO depth, flags per machine) and bench transcripts replayable against the relay | v1 transcript replies byte-exact; 4,970 undrained; flat-RTC and gap machines named; recording writes transcripts | `transcripts/v1_unit0412_bench.c2s.transcript` | add flags, Q what to alert on | none new |
 | 8 | **Firmware 2.0 on the new RGX machines** (support, H16) | TKT/2 negotiation and batches with cumulative ACK; old machines exactly as before | v1 transcript unchanged; v2 transcript exact; mixed fleet 9,000 (RGX 3,000); 2050 ordered | `docs/ticket_protocol_v2.txt`, `transcripts/v2_unit2001_bench.c2s.transcript`, `fleet/fleet_mixed_v1v2.devscript` | B v1 gets proto 2, B overlap ack, O pilot | none new |
 | 9 | **Three days in the dark** (optimise, H18) | after a 3-day head-office outage the drain took nine hours and swapped; drain 2 M tickets in one pass, small memory | 12 batches exact; ≤ 600 MB read; ≤ 128 MB peak RSS; 2,468,909 unique | `incidents/2025-10-fibre-cut/notes.txt`, `incidents/2025-10-fibre-cut/backlog.frames` | B memory, B 9 Oct batch, Q batch size | none new |
@@ -158,12 +158,11 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job (protocol or queue feature + CLI + tests); merge small neighbours.
 
 ### S1 — One machine on the bench (add)
-**Turn-1 intent:** she wants her own relay for the vendor's ticket machines. First step on the bench: the TKT/1 framing
-from `docs/ticket_protocol_v1.txt` (her retyped excerpt), a relay daemon that accepts a machine's TCP connection,
-stores every good TICKET in a queue directory on disk and ACKs it (NACK 01 for a bad CRC), a `send` command that pushes
-a capture's raw bytes to the relay the way the machine did, a `decode` command for captures, and a listing of what the
-queue holds for one machine. Her first capture is `captures/unit-0412-20250804T0611.c2s.bin` from machine 0412 this
-morning. Rust, offline, the crates are vendored (tokio, tokio-util, bytes, crc32fast, lexopt).
+**Turn-1 intent:** Wanjiru is writing the company's own relay for the vendor's ticket machines: the vendor's box loses
+or doubles tickets whenever the cellular link flaps, and the treasurers reconcile by hand every Monday. First slice on
+the bench: the TKT/1 framing (`docs/ticket_protocol_v1.txt`, her retyped excerpt), a relay that keeps every good
+ticket in a disk queue and ACKs it, a `send` command that pushes a capture's bytes to it, a `decode` command, and a
+per-machine queue listing. First capture: `captures/unit-0412-20250804T0611.c2s.bin`.
 
 **Deps before this session:** tokio 1.47.1, tokio-util 0.7.16, bytes 1.10.1, crc32fast 1.5.0, lexopt 0.3.1, tempfile 3.21.0.
 
@@ -187,29 +186,26 @@ morning. Rust, offline, the crates are vendored (tokio, tokio-util, bytes, crc32
 | 5 | wrap | README: bench workflow | — |
 
 ### S2 — The route 46 pilot (add, X2 planted)
-**Turn-1 intent:** the pilot puts 40 machines on route 46 tomorrow. Her bench habit is the vendor's bench scripts
-(`fleet/pilot_route46.devscript`, format in `docs/devscript_format.txt`): she wants a `fleet` command that plays them as
-real machines over TCP (`--connections` how many at once, drops and corrupt frames as scripted, resends of unacked
-tickets after a reconnect) and a relay option that fixes the relay clock so every bench run is repeatable. The relay
-must store each ticket once however often a machine resends it. Also a gap report per machine (missing sequence
-numbers), and: two machines in the pilot have flat RTC batteries and boot at 2000-01-01; she wants their ticket times
-corrected with the offset between the relay's time and the machine clock in that boot's first HELLO.
+**Turn-1 intent:** the route 46 pilot puts 40 machines on the relay tomorrow and she wants to rehearse it on the bench
+first. The vendor's bench scripts (`fleet/pilot_route46.devscript`, format in `docs/devscript_format.txt`) should play
+as real machines over TCP: `--connections` at once, drops and corrupt frames as scripted, unacked tickets resent after
+a reconnect. The relay must store each ticket once however often a machine resends it.
 
 **Hidden checks:**
 - With 40 connections the queue holds exactly 4,970 tickets.
 - Machine 0421 (which dropped and resent) has its tickets in sale order, each once.
-- (R_gaps) the gap report names 0406 from 2408, 0421 from 978 and 0438 from 2248, and no gaps for machines that only
+- (R_gaps; rule, turn 3) the gap report names 0406 from 2408, 0421 from 978 and 0438 from 2248, and no gaps for machines that only
   dropped their link.
-- (R_flat_rtc) 0417's first ticket reads 2025-08-04 06:17:11 Nairobi time with the relay clock fixed at 06:00.
+- (R_flat_rtc; rule, turn 4) 0417's first ticket reads 2025-08-04 06:17:11 Nairobi time with the relay clock fixed at 06:00.
 
 **Fixtures:** `fleet/pilot_route46.devscript`, `docs/devscript_format.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent (fleet replayer + fixed clock + dedup) | at-least-once with dedup |
+| 1 | start (add) | turn-1 intent (fleet replayer + dedup) | at-least-once with dedup |
 | 2 | B? | "0421 shows 12 tickets twice after its drop" | dedup by machine + seq |
 | 3 | add | the gap report | gaps vs drops |
-| 4 | add | flat-RTC correction from the HELLO offset | boot-scoped offset |
+| 4 | add | flat-RTC correction from the HELLO offset; a relay option that fixes its clock so the bench run repeats | boot-scoped offset |
 | 5 | Q | per-boot offset or per-connection (explain only) | design |
 
 ### S3 — The whole fleet, at once (refactor, H5)
@@ -246,43 +242,41 @@ varies run to run but every assertion is interleaving-independent, so no free-ru
 | 5 | add | `--stats`: frames in, stored, repeats, rejected, bytes written/read, fsyncs (R_stats, for s4 and s9) | counters |
 
 ### S4 — Quotas and the runaway machine (add)
-**Turn-1 intent:** machine 0733 (ULS, firmware 1.4.0) looped on a stuck print button and sent 2,900 tickets on
-5 August (`fleet/runaway_0733.devscript`). The operations manager agreed limits (`config/quotas.toml`): a machine may
-store at most 2,500 tickets per business day (04:00 to 04:00 Nairobi time); over the limit the relay answers QUOTA and
-keeps nothing; the SACCO's duty phone gets an SMS through the depot gateway, which sends every file dropped in the spool
-folder. Also, as with every service she has written: a crash-point switch for her tests, `BAYRELAY_CRASH_AT=ack-write:<k>`
-makes the relay stop dead right after its k-th acknowledged write.
+**Turn-1 intent:** machine 0733 (ULS, firmware 1.4.0) looped on a stuck print button and sent 2,900 tickets on 5
+August (`fleet/runaway_0733.devscript`). The operations manager agreed a limit (`config/quotas.toml`): a machine may
+store at most 2,500 tickets per business day (04:00 to 04:00 Nairobi time); over it the relay answers QUOTA and keeps
+nothing.
 
 **Deps before this session:** serde 1.0.219, toml 0.9.5.
 
 **Hidden checks:**
 - 0733 keeps tickets up to seq 3129 on 5 August; 3130–3529 are not stored; its 6 August sales (from 3530) are.
 - ULS holds 2,990 tickets for 5 August and the run stores 3,040 in total.
-- (R_alert) one SMS spool file names 0733 (and the ULS duty number).
+- (R_alert; rule, turn 3) one SMS spool file names 0733 (and the ULS duty number).
 - (R_stats) the counters show 400 tickets rejected over quota.
 
 **Fixtures:** `config/quotas.toml`, `fleet/runaway_0733.devscript`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent (limit + QUOTA + crash point) | business-day quota |
+| 1 | start (add) | turn-1 intent (limit + QUOTA) | business-day quota |
 | 2 | B? | "0733's limit ran out at 03:00 our time" | UTC vs 04:00 EAT day |
-| 3 | add | the SMS spool alert, once per machine per day | alerts |
+| 3 | add | the SMS spool alert for the SACCO's duty phone (the depot gateway sends every file dropped in the spool folder), once per machine per day | alerts |
 | 4 | Q | should QUOTA'd tickets be kept somewhere (explain only) | product decision |
+| 5 | add | as in every service she writes: a crash-point switch for her tests, `BAYRELAY_CRASH_AT=ack-write:<k>` | test habit |
 
 ### S5 — The depot power cut (reliability, H4, X1)
-**Turn-1 intent:** a field report (`incidents/2025-09-02-depot/field_report.txt`): the depot lost power at 07:12, the
-old UPS lasted four minutes, the relay box died hard. Back office found 14 tickets twice and 3 missing
-(`backoffice_duplicates.csv`), and three machines' SD logs say ACKED for tickets the relay never handed over. She wants
-the relay to survive a hard stop at any point: a ticket is ACKed only when it is safely on disk, a restart recovers
-whatever the last write left, and machines' resends after the restart are recognised. Her test is the crash-point
-switch from last time on `fleet/depot_morning.devscript`. Also load the depot laptop's capture of the outage
-(`laptop_capture.frames`, raw frames back to back) into the queue.
+**Turn-1 intent:** a field report (`incidents/2025-09-02-depot/field_report.txt`): the depot lost power at 07:12 and
+the relay box died hard. Back office found 14 tickets twice and 3 missing (`backoffice_duplicates.csv`), and three
+machines' SD logs say ACKED for tickets the relay never handed over. She wants the relay to survive a hard stop at any
+point: ACK only once the ticket is safely on disk, recover on restart, recognise the resends. Her test: a crash-point
+switch, `BAYRELAY_CRASH_AT=ack-write:<k>` (stop dead after the k-th acknowledged write), on
+`fleet/depot_morning.devscript`.
 
 **Hidden checks:**
 - Crash after acknowledged write 1, 137 and 2048, restart, replay: exactly 3,000 tickets each time.
 - Machine 0418 after the crash at 137: in order, each once.
-- (R_import) after the depot morning plus the laptop capture: 3,600 tickets (600 new; 60 resends of stored tickets and
+- (R_import; rule, turn 3) after the depot morning plus the laptop capture: 3,600 tickets (600 new; 60 resends of stored tickets and
   43 repeats inside the capture not counted); 0447's capture tickets follow its morning tickets.
 
 **Hard part:** *What makes it hard:* ACK-after-durable means the write path and the reply path must be ordered across
@@ -291,7 +285,7 @@ each machine's "stored up to" from the log, and the dedup state must survive the
 *Failure modes she would see:* (a) after a crash at an unlucky step a machine's log says ACKED for a ticket the queue
 does not have (ACK sent before the fsync); (b) the relay refuses to start ("corrupt segment") after the crash, or starts
 and silently drops the whole last segment; (c) after the restart the machines' resends are stored again and the total
-is above 3,000. *Check method:* `crash_restart` sets `BAYRELAY_CRASH_AT=ack-write:<k>` (asked in s4) for k = 1, 137,
+is above 3,000. *Check method:* `crash_restart` sets `BAYRELAY_CRASH_AT=ack-write:<k>` (named in this session's turn-1 ask) for k = 1, 137,
 2048, restarts on the same queue, replays the same script, and compares the total and 0418's tickets with truth.
 
 **Fixtures:** `fleet/depot_morning.devscript`, `incidents/2025-09-02-depot/field_report.txt`,
@@ -299,18 +293,17 @@ is above 3,000. *Check method:* `crash_restart` sets `BAYRELAY_CRASH_AT=ack-writ
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (fix) | turn-1 intent with the field report quoted | ACK after durable, recovery |
+| 1 | start (fix) | turn-1 intent with the field report quoted (crash-point switch named) | ACK after durable, recovery |
 | 2 | W? (fallback B) | "after the crash at 137 the relay won't start: corrupt segment" | torn tail |
-| 3 | add | import the laptop capture | import with dedup |
+| 3 | add | load the depot laptop's capture of the outage (`laptop_capture.frames`, raw frames back to back) into the queue | import with dedup |
 | 4 | B? | "the restart stored 0418's resends again" | dedup state on restart |
 | 5 | Q | fsync per ticket or per group (explain only) | latency vs safety |
 
 ### S6 — Daily batches for the back office (add)
 **Turn-1 intent:** head office IT agreed the batch format (`docs/backoffice_batch_spec.txt`): one CSV per SACCO per
 business day (04:00 to 04:00 Nairobi time; night matatus sell until 03:59 and that money belongs to the day before),
-named `<SACCO>_<yyyymmdd>_<nnn>.csv`, with a `.sha256` file; a batch is never rewritten, and the relay forgets tickets
-only when the back office drops `<name>.ok` in the inbox. A `drain` command writes the batches and prints a summary per
-batch (tickets, KES). Her test data are the pilot and the 900-machine bench.
+named `<SACCO>_<yyyymmdd>_<nnn>.csv`. A `drain` command writes the batches and prints a summary per batch (tickets,
+KES). Her test data are the pilot and the 900-machine bench.
 
 **Deps before this session:** sha2 0.10.9.
 
@@ -318,8 +311,8 @@ batch (tickets, KES). Her test data are the pilot and the 900-machine bench.
 - The 900-machine run drains into KBS 11 Aug (20,644), KBS 12 Aug (416), ULS 11 Aug (15,096), ULS 12 Aug (304),
   with KES 1,660,120 and 1,373,620 for the 11 August batches.
 - Sales at 03:40, 03:16 and 00:25 on 12 August are in the KBS 11 August batch; a 04:11 sale is not.
-- (R_sha) a `.sha256` next to each batch.
-- (R_once) a second drain with nothing new writes no new batch.
+- (R_sha; rule, turn 3) a `.sha256` next to each batch.
+- (R_once; rule, turn 4) a second drain with nothing new writes no new batch.
 - The pilot drains to one KBS batch of 4,970 tickets.
 
 **Fixtures:** `docs/backoffice_batch_spec.txt`, `fleet/fleet_900.devscript`, `fleet/pilot_route46.devscript`.
@@ -336,16 +329,16 @@ batch (tickets, KES). Her test data are the pilot and the 900-machine bench.
 ### S7 — Night operations (add)
 **Turn-1 intent:** firmware 2.0 is coming for the new RGX machines and she will not touch the protocol code without a
 safety net: a `replay-transcript` command that plays the machine side of a bench transcript
-(`transcripts/v1_unit0412_bench.c2s.transcript`, `C <hex>` lines) against a relay and writes what the relay answered
-as `S <hex>` lines, so she can keep today's answers and diff them later. And a status for the night: per SACCO
-undrained tickets and oldest ticket, machines seen per hour, quota state.
+(`transcripts/v1_unit0412_bench.c2s.transcript`, `C <hex>` lines) against a relay with its clock fixed and writes what
+the relay answered as `S <hex>` lines, so she can keep today's answers and diff them later. And a status for the
+night: per SACCO undrained tickets and oldest ticket, machines seen per hour, quota state.
 
 **Hidden checks:**
 - The v1 transcript gets exactly the TKT/1 replies: HELLO_OK (fixed clock, window 16, protocol 1), an ACK per ticket,
   PONG, NACK 01 for the damaged frame, ACK for its resend, ACK for the repeat of 1305, NACK 02 for an unknown type.
 - Status after the pilot shows the 4,970 undrained tickets.
-- (R_record) with recording on, the relay writes a transcript of 0412's session.
-- (R_status_flags) the status names the flat-RTC machines (0417, 0433) and the machines with gaps (0406, 0421, 0438).
+- (R_record; rule, s6 last turn) with recording on, the relay writes a transcript of 0412's session.
+- (R_status_flags; rule, turn 3) the status names the flat-RTC machines (0417, 0433) and the machines with gaps (0406, 0421, 0438).
 
 **Fixtures:** `transcripts/v1_unit0412_bench.c2s.transcript` (+ the s1 capture and the pilot).
 
