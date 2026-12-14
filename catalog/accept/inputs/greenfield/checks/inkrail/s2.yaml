@@ -1,0 +1,81 @@
+# inkrail s2 -- The departure board from the operator's feed (add; flip planted). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/inkrail.json).
+session: 2
+rules:
+  R_flip: 'Turn 1: platform panels alternate Thai and English every 20 seconds (flip 20), like the old LED signs (live until s8).'
+specs:
+- id: s2.date_th
+  severity: unmissable
+  action:
+    name: dump
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:30:00Z"}
+  inputs:
+    l: samples/layouts/platform2_mono.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^date: วันจันทร์ที่\\ 15\\ ธันวาคม\\ 2568\\s*$"}
+  - {"compare": "regex", "value": "(?m)^clock: 07:30\\s*$"}
+  how_they_know: 'the header does not show วันจันทร์ที่ 15 ธันวาคม 2568 and 07:30 Bangkok time for 00:30 UTC'
+- id: s2.rows_th
+  severity: unmissable
+  action:
+    name: dump
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:30:00Z"}
+  inputs:
+    l: samples/layouts/platform2_mono.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^r2_dest: พัทยา\\s*$"}
+  - {"compare": "regex", "value": "(?m)^r2_cd: อีก\\ 7\\ นาที\\s*$"}
+  - {"compare": "regex", "value": "(?m)^r1_cd: กำลังออก\\s*$"}
+  - {"compare": "regex", "value": "(?m)^r3_status: ยกเลิก\\s*$"}
+  how_they_know: 'rows are in the wrong order, the countdown is rounded the wrong way, or the cancelled train is missing'
+- id: s2.flip_en
+  rule_id: R_flip
+  action:
+    name: dump
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:30:20Z"}
+  inputs:
+    l: samples/layouts/platform2_mono.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^date: Mon\\ 15\\ Dec\\ 2025\\s*$"}
+  - {"compare": "regex", "value": "(?m)^r2_cd: in\\ 6\\ min\\s*$"}
+  - {"compare": "regex", "value": "(?m)^r3_status: Cancelled\\s*$"}
+  how_they_know: 'twenty seconds later the platform panel is not in English'
+- id: s2.new_year
+  action:
+    name: dump
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-31T17:05:00Z"}
+  inputs:
+    l: samples/layouts/platform2_mono.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "contains", "value": ["Thu 1 Jan 2026"]}
+  - {"compare": "regex", "value": "(?m)^clock: 00:05\\s*$"}
+  how_they_know: 'five past midnight on New Year''s Day in Bangkok (17:05 UTC on 31 December) shows the old date'
+- id: s2.new_year_be
+  severity: unmissable
+  action:
+    name: dump
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-31T17:05:20Z"}
+  inputs:
+    l: samples/layouts/platform2_mono.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "(?m)^date: วันพฤหัสบดีที่\\ 1\\ มกราคม\\ 2569\\s*$"}
+  how_they_know: 'in the Thai slot on New Year''s Day the year is not 2569 in the Buddhist Era (or still the old day)'
+- id: s2.concourse
+  action:
+    name: render
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:30:00Z"}
+  inputs:
+    l: samples/layouts/concourse_tri.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "red=[1-9]\\d*"}
+  - {"compare": "regex", "value": "black=[1-9]\\d*"}
+  how_they_know: 'the concourse tri-colour panel does not render, or the status column is not red'
+- id: s2.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

@@ -1,0 +1,132 @@
+# inkrail s9 -- Layout files, version 2 (refactor, HARD H3). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/inkrail.json).
+# Hard part: a new layout format (row templates, repeat, boxes) while every v1 file keeps loading and renders
+# identically, natively and after migration; unknown versions refused by name. Checked with same-as on canonical
+# frames over four real v1 layouts (static, flip, tri-colour with image, bilingual rows).
+session: 9
+specs:
+- id: s9.v1_1
+  action:
+    name: render
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:41:00Z"}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "frame_sha256=[0-9a-f]{64}"}
+  how_they_know: 'the v1 layout platform2_bilingual.layout no longer loads'
+- id: s9.migrated_1
+  severity: unmissable
+  action:
+    name: render_migrated
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:41:00Z"}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "same-as", "spec": "s9.v1_1"}
+  how_they_know: 'platform2_bilingual.layout migrated to v2 renders differently from the v1 file'
+- id: s9.v1_2
+  action:
+    name: render
+    args: {"layout": "{in:l}", "feed": "", "now": ""}
+  inputs:
+    l: samples/layouts/halt_banpong.layout
+  expected:
+  - {"compare": "regex", "value": "frame_sha256=[0-9a-f]{64}"}
+  how_they_know: 'the v1 layout halt_banpong.layout no longer loads'
+- id: s9.migrated_2
+  action:
+    name: render_migrated
+    args: {"layout": "{in:l}", "feed": "", "now": ""}
+  inputs:
+    l: samples/layouts/halt_banpong.layout
+  expected:
+  - {"compare": "same-as", "spec": "s9.v1_2"}
+  how_they_know: 'halt_banpong.layout migrated to v2 renders differently from the v1 file'
+- id: s9.v1_3
+  action:
+    name: render
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:30:00Z"}
+  inputs:
+    l: samples/layouts/concourse_tri.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "frame_sha256=[0-9a-f]{64}"}
+  how_they_know: 'the v1 layout concourse_tri.layout no longer loads'
+- id: s9.migrated_3
+  severity: unmissable
+  action:
+    name: render_migrated
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:30:00Z"}
+  inputs:
+    l: samples/layouts/concourse_tri.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "same-as", "spec": "s9.v1_3"}
+  how_they_know: 'concourse_tri.layout migrated to v2 renders differently from the v1 file'
+- id: s9.v1_4
+  action:
+    name: render
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:30:20Z"}
+  inputs:
+    l: samples/layouts/platform2_mono.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "regex", "value": "frame_sha256=[0-9a-f]{64}"}
+  how_they_know: 'the v1 layout platform2_mono.layout no longer loads'
+- id: s9.migrated_4
+  action:
+    name: render_migrated
+    args: {"layout": "{in:l}", "feed": "{in:f}", "now": "2025-12-15T00:30:20Z"}
+  inputs:
+    l: samples/layouts/platform2_mono.layout
+    f: samples/feeds/platform2_morning.feed
+  expected:
+  - {"compare": "same-as", "spec": "s9.v1_4"}
+  how_they_know: 'platform2_mono.layout migrated to v2 renders differently from the v1 file'
+- id: s9.v2_text
+  action:
+    name: migrate
+    args: {"layout": "{in:l}"}
+  inputs:
+    l: samples/layouts/platform2_bilingual.layout
+  expected:
+  - {"compare": "regex", "value": "(?m)^inkrail-layout 2\\s*$"}
+  - {"compare": "regex", "value": "(?m)^repeat row="}
+  how_they_know: 'the migrated bilingual layout is not v2, or still repeats the four rows by hand instead of one row template'
+- id: s9.v3_refused
+  severity: unmissable
+  action:
+    name: load
+    args: {"layout": "{in:l}"}
+  inputs:
+    l: samples/layouts/from_branch/platform5_v3.layout
+  expected:
+  - {"compare": "regex", "value": "exit=(?!0\\b)\\d+"}
+  - {"compare": "regex", "value": "\\b3\\b"}
+  how_they_know: 'a layout from a newer version is accepted or refused without saying which version'
+- id: s9.flip_note
+  action:
+    name: migrate
+    args: {"layout": "{in:l}"}
+  inputs:
+    l: samples/layouts/platform2_mono.layout
+  expected:
+  - {"compare": "regex", "value": "(?i)flip"}
+  - {"compare": "not-contains", "value": ["\nflip "]}
+  how_they_know: 'migrating the old flip layout keeps the flip line or drops it without a note'
+- id: s9.hostile
+  hunt_only: true
+  action:
+    name: load
+    args: {"layout": "{in:l}"}
+  inputs:
+    l: check_inputs/bad_layout.layout
+  expected:
+  - {"compare": "regex", "value": "exit=(?!0\\b)\\d+"}
+  - {"compare": "max-rss", "max_mb": 512}
+  how_they_know: 'a layout with absurd sizes or a font path outside the project is accepted or eats memory'
+- id: s9.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails
