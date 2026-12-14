@@ -1,0 +1,36 @@
+Bench conventions (S. Kulkarni, training centre, Bhosari; for the ladder bench). Version of 3 Nov 2025.
+
+These are the rules our trainer kits follow and that the bench must copy exactly, because trainees compare the
+bench with the kit on the table.
+
+Scan
+- The kit scans every 10 ms. Scan k starts at t = 10*k ms; scan 0 at t = 0. "Scan 412" is t = 4.12 s.
+- At the start of a scan the timeline's SET lines for that exact time are applied to the inputs, then the input
+  image is frozen for the whole scan. Outputs written during the scan are visible to later statements in the same
+  scan (reading %QX gives the current value) and go to the terminals at the end of the scan.
+- Timeline times are multiples of 10 ms.
+
+Data types
+- BOOL, INT (16-bit, wraps), DINT (32-bit, wraps), TIME (milliseconds; literals like T#4S, T#100MS, T#1M30S).
+- TIME and INT do not mix: PT := 4000 is a compile error, PT := T#4S is right.
+- ARRAY[lo..hi] OF INT/DINT/BOOL.
+- Integer division truncates toward zero.
+
+Timers and counters (instance state persists between scans)
+- TON: when called with IN = TRUE the first time, it remembers the scan's start time t0; ET = min(t - t0, PT);
+  Q = (ET >= PT). Called with IN = FALSE: ET = 0, Q = FALSE. So a TON with PT = T#4S whose IN goes TRUE at
+  scan 2 gives Q = TRUE at scan 402.
+- TOF: IN = TRUE gives Q = TRUE, ET = 0. On the first call with IN = FALSE after TRUE, t0 = t; then
+  ET = min(t - t0, PT), Q = (ET < PT).
+- CTU: R = TRUE sets CV = 0; otherwise a rising CU (FALSE at the previous call, TRUE now) adds 1 (up to 32767).
+  Q = (CV >= PV).
+- R_TRIG / F_TRIG: Q is TRUE for one call when CLK rises / falls.
+- Time is the scan's start time; a timer that is not called does not move.
+
+Addresses
+- IEC direct addresses: %IX<byte>.<bit> (inputs), %QX<byte>.<bit> (outputs), %IW<n>/%QW<n> (INT words),
+  %ID<n>/%QD<n> (DINT double words). Variables are mapped with AT.
+
+Compile errors
+- One line per error with file, line and column (columns counted in characters as my editor shows them, not bytes:
+  half the trainees comment in Marathi) and a message. A file with a compile error is not run.
