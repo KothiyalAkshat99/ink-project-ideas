@@ -293,6 +293,18 @@ def main():
           "  Route / pallet no. / store and drop / layer-by-layer list of cases, bottom layer first /\n"
           "  heavy and glass marked with a red pen / total kg / pallet height / signature of the loader.\n"
           "  Side view drawn by hand when there is time.\n")
+    # s2 note: the plan file layout and the physical rules Liam agreed with the dock
+    write("notes/plan_csv_format.txt",
+          "Pallet plan file (CSV), one row per carton:\n"
+          "  pallet,pallet_type,order,sku,drop,x_mm,y_mm,z_mm,len_mm,wid_mm,hgt_mm\n"
+          "Axes: x along the 1200 mm side; y across it, y = 0 is the open (front) face; z up from the top of the deck.\n"
+          "(x_mm, y_mm, z_mm) is the carton's lowest corner; len/wid/hgt are the placed sizes.\n"
+          "A plan is only good if:\n"
+          "  - no two cartons share space and nothing hangs over the pallet edge;\n"
+          "  - the top of the load stays under the pallet's total height limit (deck included);\n"
+          "  - the cartons stay under the pallet's load limit;\n"
+          "  - every carton stands on the deck or has at least 70 % of its base on carton tops.\n"
+          "A split case is loaded as a whole case.\n")
     write("notes/loader_sheet_columns.txt",
           "Night-shift loader sheet, one row per case, in loading order:\n"
           "  Route, Pallet, LoadSeq, Drop, StoreCode, SKU, Description, Layer, X_mm, Y_mm, Z_mm, Orientation, Kg\n"

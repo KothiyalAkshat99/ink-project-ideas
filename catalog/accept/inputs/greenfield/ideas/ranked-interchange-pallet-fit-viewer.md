@@ -108,7 +108,7 @@ Liam sees (a driver's complaint, a photo description, a supervisor's question), 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Cartons and pallets** (add) | order lines in cases, pallet limits | 24 EA = 4 cases; split case flagged; 1656 mm; SO-…-0003 39 / 316.7 kg / 1.608 m³ | `master/sku_master.csv`, `master/pallets.json`, `wms/orders_2026-05-12.csv` | B eaches, height, totals | CsvHelper, xUnit |
-| 2 | **Layers on a pallet** (add, X1) | plan CSV with geometric rules | 0 overlap/overhang/height/weight/support; complete; same bytes; ≤ 11 pallets | no new files | B floating, determinism, L density | none new |
+| 2 | **Layers on a pallet** (add, X1) | plan CSV in the noted layout, physically sound | 0 overlap/overhang/height/weight/support; complete; same bytes; ≤ 11 pallets | `notes/plan_csv_format.txt` | B floating, determinism, L density | none new |
 | 3 | **Upright and unplaceable cartons** (add) | this-way-up kept, impossible line reported | 0 orientation; parasols out and reported; UK pallets | `wms/orders_2026-05-13.csv` | B tipped, pallet type, Q cage | none new |
 | 4 | **Crush rules** (add, X1) | load above, bottom-only | 0 stackload/bottom-only; complete; load report | `wms/orders_2026-05-14.csv` | B eggs, report, O regression | none new |
 | 5 | **Viewer** (add) | Avalonia top view per layer by drop colour | headless frame with ≥ 3 hues; side view | `notes/current_load_sheet.txt` | B one colour, side view, Q default | Avalonia 11 |
@@ -128,9 +128,11 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 **Turn size:** each turn is a 10–15 minute job (feature + output + edge cases + xUnit test); merge small neighbours.
 
 ### S1 — Cartons and pallets (add)
-**Turn-1 intent:** wants a C# tool `palletplan`. First: read `master/sku_master.csv`, `master/pallets.json` and today's
-WMS export `wms/orders_2026-05-12.csv` (semicolons; UOM CS = cases, EA = eaches) and list each order line with carton
-dimensions, weight and carton count, plus the pallet limits. CsvHelper and xUnit are in `packages/`.
+**Turn-1 intent:** wants `palletplan`, his own C# tool that builds the mixed pallets for the multi-drop convenience
+routes, so drop-2 cartons stop ending up under drop-4 and sauce pallets stop collapsing. First move: read the SKU master,
+`master/pallets.json` and today's WMS export `wms/orders_2026-05-12.csv` (semicolons; CS = cases, EA = eaches) and list
+each order line as cartons with their dimensions and weight; flag any line that is not whole cases and show the pallet
+limits. CsvHelper and xUnit are in `packages/`.
 
 **Hidden checks:** WAT-2L-6 24 EA → 4 cartons; CER-CRN-12 30 EA flagged (2.5 cases); dimensions shown; EUR 1200/800/
 750 and UK 1000; (R_usable_height) 1656 mm; (R_order_totals) SO-260512-0003 39 cartons, 316.7 kg, 1.608 m³.
@@ -146,15 +148,15 @@ dimensions, weight and carton count, plus the pallet limits. CsvHelper and xUnit
 | 5 | wrap | README | — |
 
 ### S2 — Layers on a pallet (add, X1)
-**Turn-1 intent:** build pallets for each order (one order per pallet for now) and write the plan CSV with the columns
-`pallet, pallet_type, order, sku, drop, x_mm, y_mm, z_mm, len_mm, wid_mm, hgt_mm` (x along the 1200 side, y = 0 the open
-face, z from the deck top, lowest corner): no overlaps, inside the footprint, under the height and weight limits,
-every carton on the deck or on carton tops covering ≥ 70 % of its base; a split case travels as a whole case.
+**Turn-1 intent:** now the actual stacking: build a pallet per order (one order per pallet for now) and write the plan
+CSV in the layout he wrote down for the dock (`notes/plan_csv_format.txt`), physically sound by the rules in that note:
+nothing overlapping or hanging off the edge, under the height and weight limits, nothing floating. A split case
+travels as a whole case.
 
 **Hidden checks:** plancheck overlap/overhang/height/weight/support 0; missing/extra 0; (R_deterministic) same bytes
 twice; (R_pallet_count) ≤ 11 pallets.
 
-**Fixtures:** no new files.
+**Fixtures:** `notes/plan_csv_format.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|

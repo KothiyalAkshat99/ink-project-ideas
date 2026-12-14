@@ -21,6 +21,7 @@ Regenerate (from this folder): `python3 -I gen/build_all.py` (about 2 s).
 | `samples/plans/R12_2026-05-12_approved.csv`, `samples/plans/cog_example_R12-06.csv` | last week's approved plan; the pallet Liam worked out by hand | s7, s9 | seed 518 + refpack | CC0 | 25 KB | build_all |
 | `samples/wms/orders_week22.csv` | week 22, routes R20–R24, 825 cartons | s8 | seed 521 | CC0 | 12 KB | build_all |
 | `samples/master/sku_master_v2.csv`, `samples/wms/route_R12_2026-05-26.csv` | cola tray 300 → 310 mm; CAN-ORG-24 without height | s9 | generated | CC0 | 3 KB | build_all |
+| `samples/notes/plan_csv_format.txt` | the plan file layout and physical rules Liam wrote down (added 2026-12-14, front-load fix: the S2 opener points here instead of restating them) | s2+ | hand-written in build_all | CC0 | 1 KB | build_all |
 | `samples/notes/current_load_sheet.txt`, `samples/notes/loader_sheet_columns.txt` | the paper sheet; the night shift's columns | s5, s10 | hand-written in build_all | CC0 | 1 KB | build_all |
 | `truth/palletplan.json` | order totals; pallet ceilings; unplaceable SKU; CoG of the example and per pallet of the approved plan; broken pallets under v2 | s1–s10 | generator | — | 6 KB | build_all |
 | `truth/ref_plan_s4.csv`, `truth/ref_plan_s6_*.csv` | reference plans (feasibility proof) | s4, s6–s8 | refpack | — | 55 KB | build_all |
