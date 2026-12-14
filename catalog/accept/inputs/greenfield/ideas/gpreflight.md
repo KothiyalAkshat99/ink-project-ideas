@@ -321,7 +321,8 @@ shop/setups/1042-17_op1_M03, 3318-01_op1_M03, 3318-01_op1_M05, 4471-01_op1_M03, 
 **Turn-1 intent:** Repeat jobs are coming back from the old library (`shop/library/`, her notes in
 `LIBRARY_NOTES.txt`), and the setters want to run them without Ines re-posting everything. They were written by the
 old Mastercam 9 post and edited at the controls: compact blocks, R-format arcs, CRLF, the Doosan's decimal-less
-numbers. First move: extents, lint and check read all of it correctly, and flag the arcs the controls would refuse.
+numbers. First move: extents and check read all of it correctly, and a lint lists every block the reader or the
+controls would refuse, with its file line.
 
 **Deps before this session:** none new.
 
@@ -394,8 +395,8 @@ shop/posts/6120-01_housing_op1.nc, 7002-01_mold_base_op1.nc, edited_at_control/O
 ### S5 — Drilling cycles and a stock picture (add; plants the preview)
 **Turn-1 intent:** The hole jobs use canned cycles: G81, G82, G83, G73, G84 and G85 with G98/G99 and the R and Z
 planes, and rows in G91 repeated with L on the Haas and K on the Doosan. First move: turn the cycles into real moves
-for extents, travel and time, with the pecks following the profile's clearances. A tap's feed must equal S × pitch
-from the crib, or it is an error.
+for extents, travel and a cycle-time estimate per tool (`machines/README.txt`), with the pecks following the profile's
+clearances. A tap's feed must equal S × pitch from the crib, or it is an error.
 
 **Deps before this session:** none new.
 
