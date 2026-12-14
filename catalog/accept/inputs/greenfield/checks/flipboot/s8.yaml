@@ -1,0 +1,26 @@
+# flipboot s8 -- SMS alerts go (remove). From notes/sms-retired.txt: no SMS in the boot path; a stored number is
+# ignored and the `sms` setting says it has gone; what boots and what is logged do not change.
+session: 8
+rules: {}
+specs:
+- id: s8.no_sms_on_rollback
+  severity: unmissable
+  action: {name: sim_script, args: {sim: '{in:sim}', script: s2_sms.txt, show: all}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: not-contains, value: SMS +212612000417}
+  how_they_know: a rollback still sends the cooperative manager an SMS
+- id: s8.sms_setting_says_gone
+  action: {name: sim_script, args: {sim: '{in:sim}', script: s2_sms.txt, show: all}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: regex, value: '(?i)sms[^\n]*(removed|no longer|retired|ignored)'}
+  how_they_know: an old script with an `sms` line fails, or runs without saying the setting has gone
+- id: s8.rollback_unchanged
+  action: {name: sim_script, args: {sim: '{in:sim}', script: s2_sms.txt, show: out}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: exact, truth: truth/s2_sms_out.txt}
+  how_they_know: taking the SMS code out changed the rollback
+- id: s8.log_unchanged
+  action: {name: sim_script, args: {sim: '{in:sim}', script: s2_sms.txt, show: log}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: csv-equal, truth: truth/s2_sms_log.csv, header: compare, ordered: true}
+  how_they_know: the ROLLBACK record is gone from the boot log, which is now the only place it shows

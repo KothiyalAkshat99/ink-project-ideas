@@ -1,0 +1,39 @@
+# flipboot s5 -- Signed updates and the reviewer's hostile images (support, HARD H15). Truth: truth/s5_*, from
+# gen/fbmodel.py (verify with Ed25519 per RFC 8032 and the counter): each hostile file's code in the order of
+# docs/ERRORS.md; refused files never disturb a pending update; valid images still install and boot.
+session: 5
+rules: {}
+specs:
+- id: s5.hostile_codes
+  severity: unmissable
+  action: {name: verify_dir, args: {folder: '{in:h}', board: B2, counter: 3}}
+  inputs: {h: check_inputs/sim/hostile}
+  expected: {compare: csv-equal, truth: truth/s5_hostile_codes.csv, header: skip}
+  how_they_know: one of 36 malformed or tampered images (overflowing sizes, non-canonical signatures, edited fields, old counters) is accepted or gets the wrong code
+- id: s5.hostile_installs_keep_pending_update
+  severity: unmissable
+  action: {name: sim_script, args: {sim: '{in:sim}', script: s5_hostile_install.txt, show: out}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: exact, truth: truth/s5_hostile_install_out.txt}
+  how_they_know: after eight refused images the good 1.6.1 waiting in slot B no longer boots
+- id: s5.hostile_installs_logged
+  action: {name: sim_script, args: {sim: '{in:sim}', script: s5_hostile_install.txt, show: log}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: csv-equal, truth: truth/s5_hostile_install_log.csv, header: compare, ordered: true}
+  how_they_know: the boot log does not show each refusal with its code
+- id: s5.security_counter
+  severity: unmissable
+  action: {name: sim_script, args: {sim: '{in:sim}', script: s5_counter.txt, show: out}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: exact, truth: truth/s5_counter_out.txt}
+  how_they_know: a confirmed 1.5.1 still lets 1.5.0 back in, or a rollback lowers the counter, or an unconfirmed image raises it
+- id: s5.releases_still_verify
+  action: {name: verify_dir, args: {folder: '{in:r}', board: B2, counter: 0}}
+  inputs: {r: samples/releases}
+  expected: {compare: csv-equal, truth: truth/s5_releases_codes.csv, header: skip}
+  how_they_know: a real signed release is refused once signatures are switched on
+- id: s5.old_scripts_unchanged
+  action: {name: sim_script, args: {sim: '{in:sim}', script: s1_ping_pong.txt, show: out}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: exact, truth: truth/s1_ping_pong_out.txt}
+  how_they_know: his first update sequences behave differently with signatures on
