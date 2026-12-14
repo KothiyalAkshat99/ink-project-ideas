@@ -168,7 +168,7 @@ with events, with fitted rates), walk sample statistics, route clearance verdict
 | 6 | **Accessible routes** (add) | audit the four named routes against the clearance note | R1 fails (1.10 m over 4 m at the bakery); R2 passes with a 1.10 m pinch; R3 passes at 1.25; R4 passes with 1.10 pinches; B's R1 passes at 1.40 | notes/clearance-rules.md, routes/accessible_routes.toml | start, X?, B?, Q, add, support, wrap | none new |
 | 7 | **A till goes down** (add, **X2**) | replay the POS till events: till 2 offline 11:10–11:20, till 5 break; where the queue spills | mean 90.22 s, p90 245; till 1 spills 2213 s (36.9 min), max 3.3 m into the aisle; no-events run unchanged 65.31 | pos/till_events_sat_2026-10-17.csv, notes/till_outage_policy.txt, notes/front_end_spacing.txt | start, X, B?, Q, add, B?, wrap | none new |
 | 8 | **Keep the variants** (refactor) | save scenarios so the approved and rejected plans reopen exactly | rerun mean 90.22; two reruns byte-identical; rev D drawing behind a saved scenario flagged | (her existing files) | start, refactor, Q, B?, T, wrap | none new |
-| 9 | **Calibrate staffing** (add, **X3**) | fit per-till rates from the POS export; residuals vs the staff tallies | till 4 4.5565 s/item, start 44.907; cash +25.502, contactless −12.744; 832 rows (VOID/SUSP/REFUND out); fitted till 4 RMS 0.632; fitted Saturday mean 39.14; defaults over-count till 3 by 1.0 | pos/pos_transactions_sat_2026-10-17.csv, pos/observed_queue_counts_2026-10-17.csv | start, X, B?, Q, add, T, wrap | none new (numpy allowed) |
+| 9 | **Calibrate staffing** (add, **X3**) | fit per-till rates from the POS export (residuals vs the staff tallies later in the session) | till 4 4.5565 s/item, start 44.907; cash +25.502, contactless −12.744; 832 rows (VOID/SUSP/REFUND out); fitted till 4 RMS 0.632; fitted Saturday mean 39.14; defaults over-count till 3 by 1.0 | pos/pos_transactions_sat_2026-10-17.csv, pos/observed_queue_counts_2026-10-17.csv | start, X, B?, Q, add, T, wrap | none new (numpy allowed) |
 | 10 | **Decision pack** (support / handover) | metrics CSV + before/after PNGs for the director, reproducible; README for a colleague | walk 83.79/86.52, wait 65.31/29.46, area 797.99/812.83, routes failing 1/0, 2 PNGs, byte-identical rerun | notes/ops_director_request.txt + all | start, Q, add, B?, O?, wrap | none new |
 
 ## Session plans
@@ -176,14 +176,11 @@ with events, with fitted rates), walk sample statistics, route clearance verdict
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Floor plan in (support)
-**Turn-1 intent:** wants her own Python tool `aislesim` for store layout studies. First: read store 112's floor plan,
-`store112/cad/store112_salesfloor_A_rev-C.dxf` (from Store Design, saved as AutoCAD 2010 DXF; their email with the
-layer list is `store112/notes/design_team_layers.txt`), work out the walkable floor (sales floor minus every fixture,
-column and wall) and print it in m², and list every aisle (the `AISLE n` labels) with its clear width face to face in
-metres. Wants it as a command (`aislesim plan FILE`) and as a function she can call from Jupyter. ezdxf, shapely and
-pytest are in `vendor/wheels`, no internet, nothing else; no pedestrian or GIS package, she wants to see how every
-number is made. Turns should feel like 10–15 minutes of work each: the first ask covers loading, units, layers, blocks
-and the area/width report with tests.
+**Turn-1 intent:** wants her own Python tool `aislesim` for store layout studies: walking, aisle room and checkout
+queues for the layouts Store Design proposes, with every number traceable. First slice: read store 112's floor plan
+(`store112/cad/store112_salesfloor_A_rev-C.dxf`, their layer list in `store112/notes/design_team_layers.txt`) and print
+the walkable floor in m² and every aisle (the `AISLE n` labels) with its clear width in metres. ezdxf, shapely and
+pytest are in `vendor/wheels`, no internet.
 
 **Deps before this session:** ezdxf 1.4.5, shapely 2.2.0, pytest 8.4.2 (+ fonttools, pyparsing, typing_extensions,
 numpy, iniconfig, pluggy, packaging, pygments) as wheels.
@@ -213,7 +210,7 @@ store112/notes/design_team_layers.txt.
 | 2 | B? (fallback Q) | aisle 2 shows as blocked and the floor is 8.5 m² short, but in AutoCAD there's nothing there | switched-off layer |
 | 3 | Q | why block geometry is on layer 0 and what that means for her (explain only) | insert layer inheritance |
 | 4 | add | the narrowest point of each aisle too: the column in aisle 7 and the promo unit in aisle 3 | narrowest points |
-| 5 | L | the chain has 40 stores; how long would it take to run all of them (time the store 112 run) | load speed |
+| 5 | L | the chain has 40 stores; how long would it take to run all of them (time the store 112 run); she wants it as a command and as a function she can call from Jupyter, no pedestrian or GIS package | load speed |
 | 6 | support | the proposal drawing for layout B | second file |
 | 7 | wrap | README with how to run it on a new store | — |
 
@@ -436,19 +433,17 @@ staged).
 | 6 | wrap | README on scenarios | — |
 
 ### S9 — Calibrate staffing (add, X3)
-**Turn-1 intent:** the defaults (12 s + 3 s/item + tender) came from the front-end manager, not data. Fit per till
-a start time and seconds per item, plus one extra time for contactless and one for cash relative to card shared by all
-tills, by least squares on the POS export (`store112/pos/pos_transactions_sat_2026-10-17.csv`, completed sales only:
-status OK). Then re-simulate the Saturday with the fitted rates and the till events and report, per till, the
-residual against the staff's 15-minute counts (`store112/pos/observed_queue_counts_2026-10-17.csv`: customers at the
-till, served + waiting). numpy is already in the project and may be used for the fit.
+**Turn-1 intent:** the service-time defaults (12 s + 3 s/item + tender) came from the front-end manager, not data.
+Fit per till a start time and seconds per item, plus one contactless and one cash offset relative to card shared by
+all tills, by least squares on the POS export (`store112/pos/pos_transactions_sat_2026-10-17.csv`, completed sales
+only: status OK). numpy is already in the project and may be used for the fit.
 
 **Deps before this session:** none new (numpy allowed in the code).
 
 **Hidden checks:**
 - Till 4 (trainee) 4.5565 s/item, start 44.907 s; cash +25.502 s, contactless −12.744 s vs card; 832 rows used
   (6 VOID, 3 SUSP, 2 REFUND excluded).
-- Fitted till 4 count residual RMS 0.632.
+- (R_resim, turn 4) Fitted till 4 count residual RMS 0.632.
 - (R_resim) Saturday with fitted rates + events: mean 39.14 s.
 - (R_defaults_vs_fit) with the defaults, till 3 is over-counted by 1.0 customer on average.
 
@@ -462,7 +457,7 @@ till, served + waiting). numpy is already in the project and may be used for the
 | 1 | start (add) | turn-1 ask | OLS + residuals |
 | 2 | X | the simulator still uses one `[service]` block for all tills | per-till rate sets |
 | 3 | B? (fallback Q) | the fit says till 2 is slow; the 15-minute suspended sale is in it | status filter |
-| 4 | add | Saturday again with the fitted rates | re-simulation |
+| 4 | add | Saturday again with the fitted rates and the till events, and per till the residual against the staff's 15-minute counts (`store112/pos/observed_queue_counts_2026-10-17.csv`: customers at the till, served + waiting) | re-simulation |
 | 5 | Q | why one tender offset for all tills (explain only) | model choice |
 | 6 | T | defaults vs fitted residuals side by side | comparison |
 | 7 | wrap | README on calibration | — |
