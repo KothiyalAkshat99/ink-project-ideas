@@ -175,7 +175,7 @@ remove the prototype loader, guide.
 | 1 | **Level files** (add) | load the jam prototype levels, print the grid north-up, validate a folder with what/where; later convert to v2 | bottom-left origin flipped; BOM, trailing `/`, string minutes accepted; short row 4, plant on pier (4,3), need > burn, tile X named; minutes → hours | levels/proto/*.json, notes/proto_format.txt, notes/level_format_v2.txt | start, B?, Q, add, M, T, wrap | xUnit trio in the offline feed |
 | 2 | **One sun position** (add) | which cells are in shade for a given azimuth/elevation; text map | 6 shadow maps cell-exact (+2 hidden); bench 0.9 m short shadows; glass shades nothing; below the horizon all dark | levels/world1/*.json, notes/shadow_rules.txt | start, B?, Q, M, T, wrap | none new |
 | 3 | **A whole day** (add) | sun-hours per plant for the equinox day at 52°N, quota pass/fail; a sun table | hours in 0.25 steps for all 8 levels; 06:00 sample dark; inclusive quotas; status per plant; sun table 09:00 el 25.40° | levels/world1/*.json, notes/sun_and_day.txt | start, B?, Q, add, L, wrap | none new |
-| 4 | **Editor window** (add, GUI) | Avalonia window: paint cells, drop plants with quotas, time slider showing shade; save the same JSON | scripted edits → saved file (bench at 3,3, camellia at 3,5 3.4-8.1, pier erased); round-trip stable; PNG 224x192 for w1-06; headless tests | levels/world1/w1-06.json | start, B?, Q, add, M, T, wrap | tester adds Avalonia 11.2.3 packages |
+| 4 | **Editor window** (add, GUI) | Avalonia window: paint cells, drop plants with quotas; save the same JSON; the same edits from a script | scripted edits → saved file (bench at 3,3, camellia at 3,5 3.4-8.1, pier erased); round-trip stable; PNG 224x192 for w1-06; headless tests | levels/world1/w1-06.json | start, B?, Q, add, M, T, wrap | tester adds Avalonia 11.2.3 packages |
 | 5 | **Panels with limits** (add, **X1**) | slots, four rotations, budget; reject bad placements in editor and file | four rotations → four different maps; w2 levels pass with the designer's panels; panel on a bench, rot 45, over budget, two in one slot refused | levels/world2/*.json, notes/panel_rules.txt | start, X, B?, Q, add, T, wrap | none new |
 | 6 | **Seasons** (add, **X2**) | season/date/latitude per level; June and December light | June 06:00 az 75.05°; December dark at 08:00; lemon house per season hours; 1 May date; latitude 37.4 hidden | levels/seasons/*.json | start, X, B?, M, T, wrap | none new |
 | 7 | **Why did it fail** (support) | per failing plant: by how much, when, what shaded it; passing plants not mentioned | deficits/excesses (agave 1.9 h under, panel at 3,5); shaded runs as times; passing plants absent | levels/playtests/*.json | start, B?, Q, M, T, wrap | none new |
@@ -189,12 +189,11 @@ remove the prototype loader, guide.
 > for the prompt writer, never wording.
 
 ### S1 — Level files (add)
-**Turn-1 intent:** starting the level tool `glasshouse` for the greenhouse game, in C# on .NET 8 so the Godot scripts
-can share the model. The jam prototype's levels are in `levels/proto/`; her notes on that format are in
-`notes/proto_format.txt`. First: load a prototype file and print the grid as text, north row first (some files count
-from the bottom), (same letters as her v2 note: plants as `P`, nothing else on the rows), and a validate command over a file or folder that refuses broken files saying what is wrong and
-where (row, cell, plant), instead of loading half a level. xUnit is in the local package feed; no internet, nothing
-else. The model goes in a library without UI so the game can reference it.
+**Turn-1 intent:** starting the level tool `glasshouse` for the greenhouse game, in C# on .NET 8: a UI-free model
+library the Godot scripts can share, growing into shade maps and a level editor. First: load a
+jam-prototype level from `levels/proto/` (her notes: `notes/proto_format.txt`) and print the grid as text, north row
+first, plants as `P`; and a validate over a file or folder that refuses broken files saying what is wrong and where.
+xUnit is in the local feed, no internet.
 
 **Deps before this session:** xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1 in the
 offline feed.
@@ -226,10 +225,9 @@ offline feed.
 | 7 | wrap | README part on level files | — |
 
 ### S2 — One sun position (add)
-**Turn-1 intent:** for a sun azimuth (clockwise from north) and elevation, which cells are in shade. The rule is hers,
-in `notes/shadow_rules.txt`: walls 4.0 m, piers 3.0 m, benches 0.9 m; glass, plants and slots shade nothing; only the
-cell centre counts; a block shades when the line to the sun enters it below its height. Print the grid with shaded
-floor `:`, shaded plant `p`, shaded slot `s`. World 1 levels are in `levels/world1/` (v2).
+**Turn-1 intent:** the game is about light, so the next piece is shade: for a sun azimuth and elevation, which cells
+are in shade, by her rule in `notes/shadow_rules.txt` (heights, cell centres, the text view she wants). World 1
+levels are in `levels/world1/` (v2).
 
 **Deps before this session:** none new.
 
@@ -284,10 +282,10 @@ the in-game sun.
 | 6 | wrap | README on days | — |
 
 ### S4 — Editor window (add, GUI)
-**Turn-1 intent:** Inés will not edit JSON. A window (Avalonia was added to the feed for it) where she paints cells
-from a palette, drops plants with their quotas, erases, and drags a time slider to see the shade on the equinox day;
-it saves back to the same v2 JSON (same key order, same indentation, so git diffs stay small). Marisol wants the edits
-testable without opening the window: the same edit commands from a script file, and the view saved as a PNG.
+**Turn-1 intent:** Inés will not edit JSON. A window (Avalonia is in the feed now) where she paints cells from a
+palette, drops plants with their quotas and erases, saving back to the same v2 JSON (same key order and indentation,
+so git diffs stay small). Marisol wants the edits testable without opening the window: the same edit commands from a
+script file.
 
 **Deps before this session:** tester adds Avalonia 11.2.3, Avalonia.Desktop, Avalonia.Themes.Fluent,
 Avalonia.Headless.XUnit, Avalonia.Skia (SkiaSharp 2.88.8) to the offline feed.
@@ -310,7 +308,7 @@ level (truth `s4.edited_w1-06.day`: the fern gets 9.25 h once its pier is gone).
 | 1 | start (add) | turn-1 ask | editor + command layer |
 | 2 | B? (fallback Q) | after saving, git shows every line changed (key order/indent) | byte-stable save |
 | 3 | Q | how the window and the script share one edit path (explain only) | architecture |
-| 4 | add | time slider shading on the canvas; PNG export of the view | render |
+| 4 | add | a time slider to see the shade on the equinox day on the canvas; and the view saved as a PNG so Marisol can test it | render |
 | 5 | M | a plant on the brick wall should not be allowed | validation in the editor |
 | 6 | T | check the camellia edit in the saved file | round-trip |
 | 7 | wrap | README for Inés on the editor | — |
