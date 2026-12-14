@@ -163,7 +163,7 @@ QA clones the session's bundle fresh for every check, records acks with the prod
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Commitments with ids** (add) | clone the handoff bundle; list every commitment and assumption with id, title, owner, team, due, status, depends_on and a file:line link; JSON for his scripts | 24 commitments + 4 assumptions; C-000 example in the 4-backtick appendix fence ignored; `fw_version` 3.10 kept as text; C-012 at board-rev-c.md:177; CRLF fw-rc3 clean; list at the lab's old revision (13 board commitments, no F-); duplicate id / broken YAML named with lines (hunt) | charger-handoffs/handoff-docs-2026-03-30.bundle | start, B?, Q, add, M, hunt, wrap | typescript, @types/node, yaml (npm cache) |
+| 1 | **Commitments with ids** (add) | a tool that shows each team what changed since they last read; first, clone the bundle and list every commitment and assumption with its fields and a file:line link | 24 commitments + 4 assumptions; C-000 example in the 4-backtick appendix fence ignored; `fw_version` 3.10 kept as text; C-012 at board-rev-c.md:177; CRLF fw-rc3 clean; list at the lab's old revision (13 board commitments, no F-); duplicate id / broken YAML named with lines (hunt) | charger-handoffs/handoff-docs-2026-03-30.bundle | start, B?, Q, add, M, hunt, wrap | typescript, @types/node, yaml (npm cache) |
 | 2 | **Last-read pointers** (add) | store each team's ack (firmware b917b17, lab 3a69cfcf0, hardware at the tag) independently; an `acks` listing | full 40-char ids stored; re-ack of one team leaves the others; `main`/tag resolved to the id at that moment; typo id refused; unknown team refused | charger-handoffs/acks-from-leads-2026-03-30.txt | start, B?, add, Q, B?, wrap | tester adds unified, remark-parse |
 | 3 | **Field-level diff** (add, **X1**) | show firmware what changed since their read, per commitment and field, not a text diff | C-009 due 27 Mar → 3 Apr; C-007 scope; C-004 removed, C-015 added; rewrap/move of C-003, C-006, C-011, A-001 is NOT a change; the lab's view (older ack) shows the whole fw-rc3 handoff as new; deterministic | charger-handoffs/handoff-docs-2026-04-07.bundle | start, X, B?, add, Q, T, wrap | none new |
 | 4 | **Assumption impact** (add) | A-002 "J4 pinout frozen" changed; flag every commitment that rests on it, per team | fw: C-012, C-013; lab: + F-104 (transitive, other handoff); fw never sees F-104; due-slip rule adds C-010, C-015; cycle and unknown id reported (hunt) | charger-handoffs/handoff-docs-2026-04-07.bundle | start, B?, Q, add+M, T, hunt, wrap | none new |
@@ -180,12 +180,11 @@ QA clones the session's bundle fresh for every check, records acks with the prod
 > for the prompt writer, never wording.
 
 ### S1 — Commitments with ids (add)
-**Turn-1 intent:** wants a small TypeScript CLI `handoffdiff` for the WB-22 handoff repo. The repo came as a bundle:
-`charger-handoffs/handoff-docs-2026-03-30.bundle`; he clones it into `charger-handoffs/handoff-docs` and points the
-tool at the clone (`--repo`). First scope: list every commitment and assumption in `handoffs/*.md` — id, title, owner,
-team, due, status, depends_on, the handoff it is in and a `file:line` link to its heading — as a table and as JSON his
-release scripts can read. The block format is in the repo's README (`### <ID> — title`, a YAML block, one paragraph
-of scope). typescript, @types/node and yaml are installed from the offline npm cache; nothing else, no internet.
+**Turn-1 intent:** Daniel wants `handoffdiff`, a small TypeScript CLI that shows each team exactly
+which handoff commitments changed since they last read them, so nobody acts on a stale date again. The WB-22 handoff
+repo came as `charger-handoffs/handoff-docs-2026-03-30.bundle`; he clones it to `charger-handoffs/handoff-docs`. First
+move: list every commitment and assumption in `handoffs/*.md` (block format in the repo's README) with its fields and
+a `file:line` link to its heading. Deps are in the offline npm cache.
 
 **Deps before this session:** typescript 5.6.3, @types/node 20.17.6, yaml 2.6.1 in the npm cache; package.json
 lists them.
@@ -197,9 +196,9 @@ lists them.
 - C-012's link is `handoffs/board-rev-c.md:177`; F-104 is at `fw-rc3.md:50`.
 - `fw-rc3.md` was saved with CRLF: titles and values have no stray `\r`.
 - `npm test` passes offline.
-- (rule R_list_rev, T4) `list --rev 3a69cfcf0` (the lab's copy, 6 Mar) shows 13 board commitments incl. C-004 and
+- (rule R_list_rev, turn 4) `list --rev 3a69cfcf0` (the lab's copy, 6 Mar) shows 13 board commitments incl. C-004 and
   C-013, no C-014, no A-004, no F- items (fw-rc3 did not exist).
-- (rule R_block_errors, hunt) a repo whose handoff repeats C-101 (lines 13 and 32) and has `due: [2026-05-11` unclosed
+- (rule R_block_errors, turn 6 hunt) a repo whose handoff repeats C-101 (lines 13 and 32) and has `due: [2026-05-11` unclosed
   (line 27) is reported with file and lines; the other blocks still listed or the whole run refused by a stated rule;
   no stack trace.
 
@@ -211,13 +210,14 @@ never staged).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | block parsing, JSON |
+| 1 | start (add) | turn-1 ask | block parsing |
 | 2 | B? (fallback Q) | the list shows a C-000 "Example commitment" that nobody owns | fenced example parsed as a block |
 | 3 | Q | how the tool decides where a block's scope paragraph ends (explain only) | parsing rules |
 | 4 | add | the lab still reads its 6 Mar copy: list as of an older revision | `--rev`, reading from git objects |
 | 5 | M | firmware's release says 3.10 but the list says 3.1 | YAML number trap |
 | 6 | hunt | a DC-60 draft from another team has the same id twice | duplicate ids, broken YAML with lines |
-| 7 | wrap | README on the block format and the list command | — |
+| 7 | add | his release scripts want the list as JSON too | JSON output |
+| 8 | wrap | README on the block format and the list command | — |
 
 ### S2 — Last-read pointers (add)
 **Turn-1 intent:** the leads replied with what they last read (`charger-handoffs/acks-from-leads-2026-03-30.txt`):
