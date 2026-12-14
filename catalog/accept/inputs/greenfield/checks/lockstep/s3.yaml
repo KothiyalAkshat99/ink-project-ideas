@@ -1,0 +1,80 @@
+# lockstep s3 -- The open-sea desync (reliability, H10). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/lockstep.json, truth/*.txt, truth/*.csv.
+session: 3
+specs:
+- id: s3.open_sea_tick1
+  severity: unmissable
+  action:
+    name: run
+    args:
+      scenario: '{in:scn}'
+      commands:
+      - '{in:c1}'
+      ticks: 1
+      every: 1
+  inputs:
+    scn: samples/scenarios/open_sea.scn
+    c1: samples/commands/open_sea.cmds
+  expected:
+    compare: regex
+    value: (?m)^tick\ 00001\ hash\ 361175a83eed32a8\s*$
+  how_they_know: the first tick on the open-sea map already differs (floating-point square root)
+- id: s3.open_sea
+  severity: unmissable
+  action:
+    name: run
+    args:
+      scenario: '{in:scn}'
+      commands:
+      - '{in:c1}'
+      ticks: 400
+      every: 1
+  inputs:
+    scn: samples/scenarios/open_sea.scn
+    c1: samples/commands/open_sea.cmds
+  expected:
+    compare: exact
+    truth: truth/s3_open_sea_hashes.txt
+  how_they_know: the open-sea replay's per-tick hashes differ from the integer rules
+- id: s3.strait
+  action:
+    name: run
+    args:
+      scenario: '{in:scn}'
+      commands:
+      - '{in:c1}'
+      ticks: 300
+      every: 30
+  inputs:
+    scn: check_inputs/scenarios/strait.scn
+    c1: check_inputs/commands/strait.cmds
+  expected:
+    compare: exact
+    truth: truth/s3_strait_hashes.txt
+  how_they_know: another large map differs
+- id: s3.lint_clean
+  severity: unmissable
+  timeout: 1800
+  action:
+    name: lint
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the no-floats lint gate fails on the simulation crate
+- id: s3.lint_catches_float
+  timeout: 1800
+  action:
+    name: lint_probe
+    args: {}
+  expected:
+    compare: exit-code
+    value: nonzero
+  how_they_know: a function using f64 in the simulation crate passes the lint gate
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails
