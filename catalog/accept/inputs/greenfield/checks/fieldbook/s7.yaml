@@ -1,0 +1,59 @@
+# fieldbook s7 -- Rebuilding last season (optimise). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/fieldbook.json, truth/*.csv, truth/*.txt.
+session: 7
+specs:
+- id: s7.season_notebook
+  severity: unmissable
+  timeout: 3600
+  action:
+    name: season_export
+    args:
+      season: '{in:season}'
+      columns: context,area,trench,description,interpretation,finds,photos
+  inputs:
+    season: samples/season2025
+  expected:
+    compare: csv-equal
+    truth: truth/s7_season2025_contexts.csv
+    header: skip
+    columns:
+    - context
+    - area
+    - trench
+    - description
+    - interpretation
+    - finds
+    - photos
+  how_they_know: the rebuilt 2025 notebook is wrong
+- id: s7.parsed
+  severity: unmissable
+  timeout: 3600
+  action:
+    name: season_stats
+    args:
+      season: '{in:season}'
+  inputs:
+    season: samples/season2025
+  expected:
+    compare: regex
+    value: '(?m)^stats: parsed=(?:\d{1,3}|[1-4]\d\d\d|50\d\d|510\d|511[0-4]|5115) folded='
+  how_they_know: importing all 2025 bundles still decodes more than 5,115 change lines
+- id: s7.folded
+  timeout: 3600
+  action:
+    name: season_stats
+    args:
+      season: '{in:season}'
+  inputs:
+    season: samples/season2025
+  expected:
+    compare: regex
+    value: '(?m)^stats: parsed=\d+ folded=(?:\d{1,3}|1[0-6]\d\d|17[0-1]\d|172[0-5]|1726)\s*$'
+  how_they_know: the notebook state is rebuilt over and over (more than 1,726 changes folded)
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

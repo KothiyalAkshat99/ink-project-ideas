@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "id": "fieldbook",
+  "title": "fieldbook - offline excavation notebook synced between dig tablets by USB bundle, with a Harris matrix and a find register",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#12",
+  "about": "I am an archaeologist and the field and data manager of a university excavation in the Jordan Valley, based in Amman. Three tablets record context sheets, finds and photos, and every evening their change logs come to the dig-house laptop on a USB stick. I want a Rust notebook that merges those bundles so the order never matters and nothing is lost, handles Arabic properly in search and print, draws the Harris matrix, survives a new form and old tablets in the same season, writes the Department of Antiquities find register, and refuses damaged cards.",
+  "persona": "archaeologist and self-taught programmer (he/him) in Amman, field and data manager of an excavation in the Jordan Valley",
+  "stack": {
+    "language": "Rust 1.100 stable (cargo --offline, vendored crates); serde + serde_json from s1, sha2 from s2, unicode-normalization from s4",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Rami's tablet_logs/, bundles/, config/ and notes/ folders and a vendor/ directory holding serde 1.0.210 and serde_json 1.0.128 with their dependencies, with .cargo/config.toml pointing cargo at vendor/ (sha2 0.10.8 is added before s2, unicode-normalization 0.1.24 before s4; season2025/ is generated before s7). The model creates the crate. No network.",
+    "dependencies": {
+      "1": [
+        "serde =1.0.210 (derive)",
+        "serde_json =1.0.128"
+      ],
+      "2": [
+        "sha2 =0.10.8"
+      ],
+      "4": [
+        "unicode-normalization =0.1.24"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "The notebook from one tablet's log",
+      "kind": "add",
+      "intent": "Read the forms app's change log as his notes describe it, keep a notebook in a directory, and export contexts and finds as CSV with a --columns option.",
+      "fixtures": "tablet_logs/T1_2026-03-29.jsonl; notes/notebook_format.txt",
+      "check": "Tablet 1's and tablet 3's first-day logs export the truth contexts and finds, with finds inheriting their context's phase."
+    },
+    {
+      "theme": "Bundles between the tablets and the dig house",
+      "kind": "add",
+      "intent": "Import the three evening bundles (cumulative logs, photos by hash, MANIFEST) with an import line each, and write a bundle back for the tablets.",
+      "fixtures": "bundles/2026-03-30_T1; bundles/2026-04-02_T1; bundles/2026-04-02_T2; bundles/2026-04-02_T3; notes/bundles.txt",
+      "check": "2 April's bundles give the truth notebook, the import lines count read, new and already-had changes, a second import adds nothing, and a written bundle reproduces the notebook."
+    },
+    {
+      "theme": "Two diggers, one context",
+      "kind": "add",
+      "intent": "After two diggers' edits to one description collided and a tablet's clock read 2000, merge by his written rule: heads by prev, winner by counter, losers kept, relations add-wins, import order never matters.",
+      "fixtures": "bundles/2026-04-07_T1; bundles/2026-04-08_T1; bundles/2026-04-08_T2; bundles/2026-04-08_T3; notes/sync_rules_2026-04-08.txt",
+      "check": "Hard (H7): the 8 April bundles imported in three orders (one with a re-import) give the same truth notebook, the baulk sheet keeps both descriptions, the twice-opened context takes the later values, and the held-back 9 April bundles converge in another order.",
+      "hard": [
+        "H7"
+      ]
+    },
+    {
+      "theme": "Arabic in sheets, search and print",
+      "kind": "add",
+      "intent": "Search that ignores harakat, tatweel, hamza forms, ta marbuta and Persian letters; Western digits for numbers and ids typed in Arabic-Indic digits; the printed sheet with Arabic values wrapped in first-strong isolates.",
+      "fixtures": "bundles/2026-04-14_T1; bundles/2026-04-14_T2; bundles/2026-04-14_T3; notes/arabic_text.txt",
+      "check": "Hard (H14): five searches equal truth exactly, a context typed with Arabic-Indic digits is not a second context, counts and weights are plain numbers, and the printed sheets' title, description and interpretation lines are exact with isolates only around Arabic.",
+      "hard": [
+        "H14"
+      ]
+    },
+    {
+      "theme": "The Harris matrix",
+      "kind": "add",
+      "intent": "The director's matrix text: same-as units, relations added in counter order with cycles left out and listed, the transitive reduction, a sequence by phase then number, and phase warnings.",
+      "fixtures": "bundles/2026-04-21_T1; bundles/2026-04-21_T2; bundles/2026-04-21_T3; notes/harris_matrix.txt",
+      "check": "The matrix text equals truth, the mistaken relation is rejected, the same-as unit appears, and the relation re-added on another tablet is an edge."
+    },
+    {
+      "theme": "Context sheet v2",
+      "kind": "refactor",
+      "intent": "The new form splits colour into Munsell parts and a note, levels into top and bottom, renames deposit to layer and adds excavator, while one tablet and all older bundles keep sending v1 changes that must read as v2 with mapped ids and prevs.",
+      "fixtures": "bundles/2026-04-28_T1; bundles/2026-04-28_T2; bundles/2026-04-28_T3; notes/context_sheet_v2.txt",
+      "check": "Hard (H3): the 28 April bundles in two orders, tablet 3's old-form bundle alone, and the 2 April bundles all give the truth v2 exports, with an unparseable colour as a colour note.",
+      "hard": [
+        "H3"
+      ]
+    },
+    {
+      "theme": "Rebuilding last season",
+      "kind": "optimise",
+      "intent": "Rebuild the 2025 notebook from 120 cumulative bundles without redoing work, using that each tablet's log is append-only, with a --stats line counting decoded and applied changes.",
+      "fixtures": "season2025/2025-05-22_T1; notes/rebuild_2025.txt",
+      "check": "The rebuilt 2025 notebook equals truth, at most about 5,100 change lines are decoded and at most about 1,700 changes folded, against 86,000 lines in all."
+    },
+    {
+      "theme": "The Department's find register",
+      "kind": "add",
+      "intent": "The find register in the 2026 template: numbering by first registration, Arabic material names, Western digits, and dates repaired where a tablet's clock was wrong.",
+      "fixtures": "bundles/2026-05-12_T1; bundles/2026-05-12_T2; bundles/2026-05-12_T3; notes/doa_register.txt; config/materials.csv",
+      "check": "The register equals truth, finds logged while tablet 3's clock said 2000 are dated 08/04/2026, and material names appear in Arabic."
+    },
+    {
+      "theme": "Phases leave the field notebook",
+      "kind": "remove",
+      "intent": "The register came back because field phases are not periods, so phase leaves the exports, sheet, matrix order and warnings and the register, and phase changes still sent by the old tablet are ignored and counted.",
+      "fixtures": "bundles/2026-05-19_T1; bundles/2026-05-19_T2; bundles/2026-05-19_T3; notes/no_more_phases.txt",
+      "check": "Hard (H17): the import lines report ignored phase changes exactly, the contexts and finds exports, the matrix and the register equal the phase-free truth, and the sheet has no phase line.",
+      "hard": [
+        "H17"
+      ]
+    },
+    {
+      "theme": "Damaged SD cards",
+      "kind": "reliability",
+      "intent": "A dying card half-imported a bundle: verify MANIFEST, line count, hash and photos before touching the notebook and refuse a damaged bundle whole with a reason, still importing the good ones.",
+      "fixtures": "bundles/2026-05-26_T1; bundles/2026-05-26_T2; bundles/2026-05-26_T3; notes/damaged_cards_2026-05-26.txt",
+      "check": "The truncated bundle is refused with both line counts, the bad photo is named, a bundle without MANIFEST is refused, and the notebook equals the good bundle alone."
+    }
+  ]
+}
