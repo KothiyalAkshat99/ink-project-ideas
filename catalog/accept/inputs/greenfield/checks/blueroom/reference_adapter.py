@@ -75,3 +75,13 @@ def act_pack_diff(ctx, project, rules, world_v1, world_v2):
     r = ctx.run(EXE + ["pack-diff", "--rules", os.path.join(project, rules), world_v1, world_v2])
     r["result"] = r.get("out") or ""
     return r
+
+
+def act_view_dump(ctx, project, world, next_labelled=0):
+    keys = os.path.join(ctx.out, "keys.txt")
+    with open(keys, "w") as f:
+        f.write("n\n" * int(next_labelled) + "q\n")
+    dump = os.path.join(ctx.out, "screen.txt")
+    r = ctx.run(EXE + ["view", world, "--keys", keys, "--dump", dump])
+    r["result"] = ctx.read(dump) if os.path.exists(dump) else ""
+    return r

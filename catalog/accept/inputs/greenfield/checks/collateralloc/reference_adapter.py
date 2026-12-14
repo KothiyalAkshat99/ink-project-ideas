@@ -78,3 +78,19 @@ def act_scale_solve(ctx, setup, which):
 
 def act_run_tests(ctx):
     return _r(ctx.run(["mvn", "-o", "-q", "test"], timeout=900))
+
+
+def act_grid_dump(ctx, setup, pins=None, select=None):
+    keys = os.path.join(ctx.out, "keys.txt")
+    with open(keys, "w") as f:
+        for p in pins or []:
+            f.write("pin %s\n" % p)
+        if pins:
+            f.write("replan\n")
+        if select:
+            f.write("select %s\n" % select)
+        f.write("quit\n")
+    dump = os.path.join(ctx.out, "screen.txt")
+    r = _cl(ctx, ["tui", "--keys", keys, "--dump", dump] + _base(setup))
+    r["result"] = ctx.read(dump) if os.path.exists(dump) else ""
+    return r
