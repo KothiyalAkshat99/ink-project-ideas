@@ -1,0 +1,22 @@
+Cormorán file link, wire format v1 (H. Aravena). All integers big-endian.
+
+Every datagram starts with a 12-byte header:
+  0  2  magic "SH" (0x53 0x48)
+  2  1  version = 1
+  3  1  type
+  4  4  transfer id (chosen by the sender, random)
+  8  4  seq (meaning depends on type)
+
+type 1 HELLO     sender -> receiver, seq 0. Payload: size u32, chunk u16, flags u8 (bit 0 = parity on),
+                 group u8 (parity group size k), name_len u8, name (UTF-8, NFC), sha256 of the file (32 bytes)
+type 2 HELLO_ACK receiver -> sender, seq 0. Payload: status u8 (0 = new, 1 = resuming, 2 = version not supported),
+                 have u32 (chunks the receiver already holds)
+type 3 DATA      seq = chunk index; payload = the chunk (chunk bytes, the last one may be shorter)
+type 4 PARITY    seq = group index g; payload = XOR of chunks g*k .. g*k+k-1, each zero-padded to chunk bytes
+type 5 ACK       seq = cumulative: every chunk below seq is held; payload = 8 bytes, bit i (most significant bit of
+                 byte 0 first) set if chunk seq+1+i is held
+type 6 FIN       sender -> receiver, seq = number of chunks
+type 7 FIN_ACK   receiver -> sender, seq = number of chunks, payload status u8 (0 = sha256 matches, 1 = mismatch)
+
+Chunk size is 1024 unless HELLO says otherwise. A receiver that gets a HELLO with a version it does not speak
+answers HELLO_ACK status 2 in the version it does speak.
