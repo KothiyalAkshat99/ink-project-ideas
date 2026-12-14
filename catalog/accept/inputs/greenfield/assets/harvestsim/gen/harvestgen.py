@@ -268,6 +268,7 @@ def main():
     for name, s in sc.items():
         wj(os.path.join(sdir, f"{name}.json"), s)
     w(os.path.join(sdir, "FORMAT.txt"), SCENARIO_FORMAT)
+    w(os.path.join(S, "PLANNING.txt"), PLANNING)
 
     # ---- s1/s2/s5/s6 deterministic KPI truth
     for name in ("unruh-one-truck", "unruh-two-trucks", "brandt-elevator-line", "unruh-cart", "unruh-hired-truck"):
@@ -689,6 +690,28 @@ seed, replications
 
 Any number may instead be {"tri": [min, mode, max]} for a triangular spread.
 Season files point at ../farms.csv, ../fields.csv, ../roads.csv and ../crews.json.
+
+How a day runs (my rules for now, no cart yet)
+- A combine cuts at acres_per_h x yield until its tank is full or the field is done, then stops and unloads
+  into a semi parked at the field edge at its unload rate (a partly loaded semi first, then by id). Waiting
+  for a semi counts as idle. One unload into a semi at a time, first come first served.
+- A semi leaves when it is full, or when the field is done and nobody holds grain. At the elevator one truck
+  per pit, first come first served, service_min each. Semis drive back unless there is nothing left.
+
+KPI file: entity,metric,value. ALL delivered_bu and finish_min; per combine idle_min; per truck loads and
+elevator_wait_min. The event trace is a CSV too, one row per event.
+"""
+
+PLANNING = """How I plan tomorrow (Dana)
+
+Crews become free in time order (ties by crew id). A crew finishes the field it is on, then that farm's other
+ready fields in field-id order. Then it moves to the ready farm nobody else is on: lowest priority number
+first, then the earliest ready date, then the fewest road miles (roads.csv), then farm id. A move costs
+miles / 25 mph + 1 h to set up and must fit in the day, otherwise the crew stops and moves tomorrow. A crew
+cuts its combines x acres/h.
+
+The plan is a CSV: crew,seq,farm,field,acres,start,end with clock times; a move is a row with field MOVE.
+A saved plan must load back exactly as it was.
 """
 
 FIELD_REPORT = """From: Kurt (crew B)

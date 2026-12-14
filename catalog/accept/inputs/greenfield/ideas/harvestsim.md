@@ -66,7 +66,7 @@ field report), `weather/` (NOAA daily file for Dodge City), `practice/` (a recor
 | `scenarios/unruh-one-truck.json`, `unruh-two-trucks.json`, `brandt-elevator-line.json`, `FORMAT.txt` | one combine + one or two semis on a 96-acre quarter (4,800 bu); two combines, three semis and a slow Kingsdown pit; her format notes | s1 |
 | `scenarios/unruh-cart.json`, `fleet-base.json`, `fleet-plus-truck.json`, `fleet-plus-cart.json` | cart with fixed travel (deterministic); crew A on 320 acres with triangular travel/service times, and the two purchases she is weighing; each has a `map` block for the watch view | s2 |
 | `exports/2023/jd_ops_center_harvest_2023.csv`, `afs_connect_harvest_2023.csv`, `tickets_{spearville,bucklin,ford,kingsdown}_2023.csv` | Operations Center-style summary (comma, US dates, decimal separator hours; one row with 0.00 h); AFS Connect-style (semicolon, decimal commas, `h:mm`, one row exported twice, one with `--`); elevator tickets in two date/time styles with a reprinted ticket, a load across midnight, an AM/PM typo and a truck left on the scale overnight | s3 |
-| `farms.csv`, `fields.csv`, `roads.csv`, `crews.json`, `progress/2024-06-21_0600.csv`, `progress/2024-06-21_crews.json`, `progress/2024-06-21_1400.csv`, `progress/2024-06-21_1400_crews.json`, `scenarios/season-ample.json` | 40 farms (6 with a contract deadline: priority 1), 72 fields with ready dates and row lengths, road miles, three crews; the morning and 14:00 state of 2024-06-21 (crew C on one combine all morning; A and B on the road at 14:00) | s4 |
+| `farms.csv`, `fields.csv`, `roads.csv`, `crews.json`, `PLANNING.txt` (her planner rule), `progress/2024-06-21_0600.csv`, `progress/2024-06-21_crews.json`, `progress/2024-06-21_1400.csv`, `progress/2024-06-21_1400_crews.json`, `scenarios/season-ample.json` | 40 farms (6 with a contract deadline: priority 1), 72 fields with ready dates and row lengths, road miles, three crews; the morning and 14:00 state of 2024-06-21 (crew C on one combine all morning; A and B on the road at 14:00) | s4 |
 | `scenarios/ostrander-long-field.json`, `telematics/2024-06-24_OST-2.csv`, `notes/2024-06-24_field_report.txt` | the mile-long field with the semis 0.6 mi out on the county road; a minute-by-minute monitor log of both combines and the cart; her brother's note | s5 |
 | `scenarios/unruh-hired-truck.json`, `fleet-parked-hired.json` | a hired 400-bu straight truck from 12:00 to 16:00; crew A's fleet with a hired truck that never shows up | s6 |
 | `scenarios/season-2024.json` | the real fleet for a whole season with random travel, pit times and breakdowns, 200 replications | s7 |
@@ -158,14 +158,14 @@ SCEN [--at MIN --once]` (s2-s8), `harvestsim calibrate ops/exports/2023 --crews 
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
 | 1 | **One field, one day** (add) | event core: combines, semis, elevator pit; KPI CSV + trace | one-truck idle 105 / 4 loads / finish 654; two trucks idle 0, finish 549; Kingsdown line wait 27; bad scenarios refused | scenarios/unruh-*.json, brandt-elevator-line.json, FORMAT.txt | Spectre.Console(.Cli), xunit |
-| 2 | **Carts, replications and the watch view** (add) | grain cart with on-the-go unloading, compare with replications + CI, live text map | cart case idle 4; zero-variance CI; base / +truck / +cart bands (cart wins); watch frame | scenarios/unruh-cart.json, fleet-*.json | — |
-| 3 | **Last season's real numbers** (support) | calibrate from Operations Center + AFS Connect exports and elevator tickets | machine acres/h; turnaround mean/p90; midnight ticket kept, typo and overnight excluded; reprint once; 0 h and `--` rows reported | exports/2023/* | CsvHelper |
+| 2 | **Carts, replications and the watch view** (add) | grain cart with on-the-go unloading; then compare with replications + CI and a live text map | cart case idle 4; zero-variance CI; base / +truck / +cart bands (cart wins); watch frame | scenarios/unruh-cart.json, fleet-*.json | — |
+| 3 | **Last season's real numbers** (support) | calibrate from Operations Center + AFS Connect exports; then elevator tickets | machine acres/h; turnaround mean/p90; midnight ticket kept, typo and overnight excluded; reprint once; 0 h and `--` rows reported | exports/2023/* | CsvHelper |
 | 4 | **Tomorrow's crew plan** (add) | day plan from progress, re-plan at 14:00, planner-only season | plan rows = truth; moves and clock times; replan with crews on the road; season finish dates | farms.csv, fields.csv, roads.csv, crews.json, progress/*, scenarios/season-ample.json | — |
-| 5 | **Ostrander 2: where the cart really is** (reliability, fix) | field geometry from the field report; validate the monitor log | logged idle 206/198; impossible C4 rows at 15:40-15:42; geometry predicts ≈ 200 each; geometry only when given; invariants | scenarios/ostrander-long-field.json, telematics/2024-06-24_OST-2.csv, notes/2024-06-24_field_report.txt | — |
-| 6 | **Hired trucks, fair comparisons** (refactor) | component entities, per-entity random streams, hired straight trucks with shift windows | hired truck case (idle 35, finish 584); a parked hired truck leaves T2 and C1 traces identical; unknown type refused | scenarios/unruh-hired-truck.json, fleet-parked-hired.json | — |
+| 5 | **Ostrander 2: where the cart really is** (reliability, fix) | field geometry from the field report; then validate the monitor log and check invariants | logged idle 206/198; impossible C4 rows at 15:40-15:42; geometry predicts ≈ 200 each; geometry only when given; invariants | scenarios/ostrander-long-field.json, telematics/2024-06-24_OST-2.csv, notes/2024-06-24_field_report.txt | — |
+| 6 | **Hired trucks, fair comparisons** (refactor) | component entities, per-entity random streams; then hired straight trucks with shift windows | hired truck case (idle 35, finish 584); a parked hired truck leaves T2 and C1 traces identical; unknown type refused | scenarios/unruh-hired-truck.json, fleet-parked-hired.json | — |
 | 7 | **A season, 200 times** (optimise) | season with day sims inside: 200 replications < 1 min, same answer on 1 or 8 threads | timing; threads-identical; memory; P50/P90 summary | scenarios/season-2024.json | — |
 | 8 | **Rain and dew** (support) | real NOAA daily weather drives cutting hours in plans and seasons | cutting-hours table; start times; season finish with weather; QC flag + gap warned | weather/USW00013985.csv | — |
-| 9 | **Retire the watch view** (remove) | remove the s2 map view; a Markdown day summary instead; old `map` blocks still load | the s2 watch check accepts a clear removal message; map block warns, KPIs unchanged; summary numbers = KPIs; no ANSI when piped | (s2 scenarios) | — |
+| 9 | **Retire the watch view** (remove) | remove the s2 map view, old `map` blocks still load; then a Markdown day summary instead | the s2 watch check accepts a clear removal message; map block warns, KPIs unchanged; summary numbers = KPIs; no ANSI when piped | (s2 scenarios) | — |
 | 10 | **Dispatcher practice** (add) | turn-by-turn truck dispatch on a recorded day, scored against the heuristic | heuristic replay = 100; all-Kingsdown < 100; Ford after closing refused; 14 decisions; repeatable | practice/2024-06-24_crew-b.json | Spectre.Console.Testing |
 
 Shape: add, add, support, add, reliability (fix), refactor, optimise, support, remove, add. Non-add beats sit at s3 and
@@ -177,14 +177,11 @@ s5-s9; the card ends on an add (practice mode builds on everything before it).
 > prompt writer, never wording.
 
 ### S1 — One field, one day (add)
-**Turn-1 intent:** wants a C# console tool `harvestsim` (library + CLI + xunit tests) to simulate one harvest day on
-one field. Scenario files are hers, in `ops/scenarios/` (format in `FORMAT.txt`; JSON). Rules for now: a combine cuts at
-acres_per_h × yield until its tank is full, then stops and unloads into a semi parked at the field edge at its unload
-rate (partly loaded semi first); waiting for a semi counts as idle; one unload at a time, first come first served; a
-semi leaves when full or when the field is done and nobody has grain; at the elevator one truck per pit, first come
-first served, `service_min` each; semis drive back unless there is nothing left. Output: a KPI CSV with columns
-entity,metric,value (ALL delivered_bu and finish_min; per combine idle_min; per truck loads and elevator_wait_min) and
-an event trace CSV. Spectre.Console, Spectre.Console.Cli and xunit are vendored; the shop PC has no internet.
+**Turn-1 intent:** every season the family argues about whether another semi or a second grain cart would pay, so Dana
+starts `harvestsim`, a C# tool (library + CLI + xunit tests) to simulate harvest days and settle it with numbers.
+First move: one field, one day. Run a scenario from `ops/scenarios/` (format, her rules for now and the KPI columns in
+`FORMAT.txt`) and write the KPI CSV and an event trace CSV. Spectre.Console, Spectre.Console.Cli and xunit are
+vendored; no internet.
 **Deps:** Spectre.Console 0.49.1, Spectre.Console.Cli 0.49.1, xunit 2.9.2, xunit.runner.visualstudio 2.8.2,
 Microsoft.NET.Test.Sdk 17.11.1.
 **Fixtures:** ops/scenarios/unruh-one-truck.json, ops/scenarios/unruh-two-trucks.json,
@@ -205,36 +202,28 @@ refused naming the key; the same scenario twice gives identical bytes.
 ### S2 — Carts, replications and the watch view (add)
 **Turn-1 intent:** the real question is the grain cart. Add carts (`carts` in the scenario): combines now unload only
 into the cart; the operator radios at `call_at_pct` and keeps cutting; a full tank with no cart alongside is idle; the
-cart takes the oldest call, drives `travel_min` out, unloads on the go while the combine keeps cutting, drives back after
-every combine and empties into the semis. Then compare scenarios with replications: `compare` runs each file N times
-with a seed and prints scenario,metric,mean,ci_low,ci_high (95 %) for combine_idle_min (sum over combines) and finish_min,
-labelled by file name; numbers may be `{"tri": [min, mode, max]}`. And a live text map in the terminal (`watch`): the
-field, the road and the elevator laid out from the scenario's `map` block, combines, cart and semis moving as the
-simulation runs, so she can see where the semis bunch up; `--at MIN --once` prints a single frame.
+cart takes the oldest call, drives `travel_min` out, unloads on the go while the combine keeps cutting, drives back
+after every combine and empties into the semis.
 **Fixtures:** ops/scenarios/unruh-cart.json, ops/scenarios/fleet-base.json, ops/scenarios/fleet-plus-truck.json,
 ops/scenarios/fleet-plus-cart.json.
 **Hidden checks:** unruh-cart: C1 idle ≈ 4.0, delivered 4,800, K1 15 trips; (rule) 30 replications of the deterministic
-cart case give a CI of width 0 around 4.0; base mean idle in 90-166 min, +truck in 54-100, +cart in 22-45 (200 reps);
+cart case give a CI of width 0 around 4.0; (rule, turn 2) base mean idle in 90-166 min, +truck in 54-100, +cart in 22-45 (200 reps);
 (rule) compare with a seed is repeatable; (rule) a watch frame at minute 150 shows C1, T1 and SPV.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask (carts) | on-the-go unloading |
-| 2 | add | compare with replications and confidence intervals | stats |
-| 3 | add | the watch view with the `map` block | watch view (removed in s9) |
+| 2 | add | compare scenarios with replications: `compare` runs each file N times with a seed and prints scenario,metric,mean,ci_low,ci_high (95 %) for combine_idle_min (sum over combines) and finish_min, labelled by file name; numbers may be `{"tri": [min, mode, max]}` | stats |
+| 3 | add | a live text map in the terminal (`watch`): field, road and elevator laid out from the scenario's `map` block, combines, cart and semis moving as the simulation runs, so she can see where the semis bunch up; `--at MIN --once` prints one frame | watch view (removed in s9) |
 | 4 | B? | a deterministic scenario shows a nonzero CI / NaN | zero variance |
 | 5 | L | 200 replications of the three fleet files: how long, which wins | scale + answer |
 | 6 | wrap | README | — |
 
 ### S3 — Last season's real numbers (support)
-**Turn-1 intent:** her made-up rates are guesses. `calibrate` reads last season's exports in `ops/exports/2023/`:
-the John Deere machines' Operations Center harvest summary (comma CSV, MM/DD/YYYY, Separator Hours as decimals) and the
-Case IH machines' AFS Connect export (semicolon, decimal commas, `Time Harvesting [h:mm]`), mapped to combines by
-`display_name` in `crews.json`; acres/h per combine = Σ area / Σ hours. And the four elevators' ticket logs (two
-date/time styles): turnaround = Time Out − Time In; a reprinted ticket number counts once; a time out before time in is
-past midnight if that gives ≤ 180 min; anything over 180 min is an error, excluded and listed; per elevator: tickets,
-used, excluded, mean_min, p90_min (nearest rank), net_bu (net lb / 60). Rows she cannot use are listed, never dropped
-silently. CsvHelper is now vendored.
+**Turn-1 intent:** her made-up rates are guesses. `calibrate` reads last season's machine exports in
+`ops/exports/2023/`, the John Deere Operations Center harvest summary and the Case IH AFS Connect export, each in its
+own vendor layout, maps them to combines by `display_name` in `crews.json`, and gives acres/h per combine = Σ area / Σ
+hours. Rows she cannot use are listed, never dropped silently. CsvHelper is now vendored.
 **Deps:** CsvHelper 33.0.1.
 **Fixtures:** ops/exports/2023/jd_ops_center_harvest_2023.csv, ops/exports/2023/afs_connect_harvest_2023.csv,
 ops/exports/2023/tickets_spearville_2023.csv, ops/exports/2023/tickets_bucklin_2023.csv,
@@ -242,28 +231,25 @@ ops/exports/2023/tickets_ford_2023.csv, ops/exports/2023/tickets_kingsdown_2023.
 **Hidden checks:** acres/h per combine = truth (C3 14.47 with the AFS `h:mm` and decimal commas; C4 13.70 with the
 duplicate row counted once); turnaround table = truth (SPV 37 used / 1 excluded, mean 23.3, p90 38; BUC 26/1, 15.0, 23);
 (rule) the 23:52 → 00:21 ticket counts as 29 min; (rule) the 0.00 h row (PEN-2, 06/16/2023) and the `--` row are listed;
-(rule) the AM/PM typo ticket 41206 and the overnight 7725 are listed as excluded; net bushels to the hundredth.
+(rule) the AM/PM typo ticket 41206 and the overnight 7725 are listed as excluded; (rule, turn 2) net bushels to the hundredth.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | two vendor layouts |
-| 2 | add | elevator turnaround from the tickets | time parsing |
+| 2 | add | elevator turnaround from the four elevators' ticket logs (two date/time styles): Time Out − Time In, a reprinted ticket number counts once; per elevator tickets, used, excluded, mean_min, p90_min (nearest rank), net_bu (net lb / 60) | time parsing |
 | 3 | B? | Spearville's mean is 40 minutes because of one ticket | midnight / typo rule |
 | 4 | add | write calibrated numbers into a scenario (`--write`) | round trip |
 | 5 | Q | why a reprinted ticket would bias the mean (explain only) | — |
 | 6 | wrap | README | — |
 
 ### S4 — Tomorrow's crew plan (add)
-**Turn-1 intent:** the evening job: plan tomorrow for the three crews from `ops/farms.csv`, `fields.csv`, `roads.csv`,
-`crews.json`, this morning's progress (`progress/2024-06-21_0600.csv`, acres cut per field) and where the crews are
-(`progress/2024-06-21_crews.json`; tomorrow starts 11:00 because of dew, stops 21:00). Her rule (the planner rule above,
-in her words): finish the field you are on, then the farm's other ready fields, then move to the ready farm nobody is on
-with the lowest priority, then earliest ready date, then fewest road miles; moves cost miles/25 mph + 1 h and must fit
-the day. Output a plan CSV crew,seq,farm,field,acres,start,end (clock times; a move is a row with field MOVE). Saved
-plans reload identically.
+**Turn-1 intent:** the evening job: plan tomorrow for the three crews from the farm, field, road and crew files in
+`ops/`, this morning's progress (`progress/2024-06-21_0600.csv`, acres cut per field) and where the crews are
+(`progress/2024-06-21_crews.json`). Tomorrow starts 11:00 because of dew and stops 21:00. Her planner rule and the
+plan CSV are written up in `ops/PLANNING.txt`.
 **Fixtures:** ops/farms.csv, ops/fields.csv, ops/roads.csv, ops/crews.json, ops/progress/2024-06-21_0600.csv,
 ops/progress/2024-06-21_crews.json, ops/progress/2024-06-21_1400.csv, ops/progress/2024-06-21_1400_crews.json,
-ops/scenarios/season-ample.json.
+ops/scenarios/season-ample.json, ops/PLANNING.txt.
 **Hidden checks:** the 2024-06-21 plan = truth (crew, farm, field, acres ± 0.2): A finishes HIE-1 (51.6 ac) then moves to
 VOT; B moves 3.2 h to OST; C cuts 191.4 ac of REG-1; (rule) clock times of moves and cuts; (rule) the 14:00 re-plan from
 actual progress with A and B still on the road = truth (C has 154.0 ac left on REG-1); (rule) `season` on
@@ -281,17 +267,13 @@ byte-identical.
 
 ### S5 — Ostrander 2: where the cart really is (reliability, fix)
 **Turn-1 intent:** Kurt's field report (`ops/notes/2024-06-24_field_report.txt`) and the monitor log
-(`ops/telematics/2024-06-24_OST-2.csv`, one row per unit per minute) say the sim was far off on a long field: rows a
-mile long, the semis parked 0.6 mile out on the county road. Add field geometry (optional `length_ft`,
-`staging_offset_ft`, `ground_mph`, cart `empty_mph`/`loaded_mph`; `ostrander-long-field.json`): cart travel = (offset +
-the combine's distance along its pass) / speed, positions from serpentine passes. Without those keys nothing changes.
-And `validate SCEN --log LOG`: logged idle minutes per combine (state IDLE_FULL) next to the model's, plus rows that
-cannot be true (a combine UNLOAD while the cart is not out at it) reported and left out. A `--check` that asserts the
-invariants on any run: no unload without the cart alongside, tanks within capacity, bushels cut = delivered + in tanks,
-carts and semis.
+(`ops/telematics/2024-06-24_OST-2.csv`) say the sim was far off on a long field: rows a mile long, the semis parked
+0.6 mile out on the county road. Add field geometry (optional `length_ft`, `staging_offset_ft`, `ground_mph`, cart
+`empty_mph`/`loaded_mph`; `ostrander-long-field.json`): cart travel = (offset + the combine's distance along its pass)
+/ speed, positions from serpentine passes. Without those keys nothing changes.
 **Fixtures:** ops/scenarios/ostrander-long-field.json, ops/telematics/2024-06-24_OST-2.csv,
 ops/notes/2024-06-24_field_report.txt.
-**Hidden checks:** logged idle C3 206 min, C4 198 min; (rule) C4's UNLOAD rows at 15:40-15:42 while K2 is at the trucks
+**Hidden checks:** (rule, turn 2) logged idle C3 206 min, C4 198 min; (rule) C4's UNLOAD rows at 15:40-15:42 while K2 is at the trucks
 are reported; geometry model: C3 and C4 idle each in 150-256 min (the fixed-travel model said ≈ 4 and 10); (rule) the
 same field without geometry keys still gives ≈ 4 / 10; (rule) `--check` reports no violations on the cart and Ostrander
 scenarios.
@@ -302,21 +284,20 @@ offset and log validation are new model capability brought by new data.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask | geometry |
-| 2 | add | validate against the monitor log | log reading |
+| 2 | add | `validate SCEN --log LOG`: logged idle minutes per combine (state IDLE_FULL) next to the model's | log reading |
 | 3 | B? (fallback Q) | the log says C4 unloaded with the cart up at the road | impossible rows |
-| 4 | add | `--check` invariants | invariants |
+| 4 | add | a `--check` that asserts the invariants on any run: no unload without the cart alongside, tanks within capacity, bushels cut = delivered + in tanks, carts and semis | invariants |
 | 5 | T | analytic test: one combine, cart, trucks plenty | — |
 | 6 | wrap | README | — |
 
 ### S6 — Hired trucks, fair comparisons (refactor)
-**Turn-1 intent:** two things grew at once. For the peak week they hire straight trucks from a neighbour (400 bu, only
-12:00-16:00: `start_min`/`end_min`, `type: straight`; they take no new grain after the window), and next winter she wants
-to try other machine types, but every new type is another branch in the simulation's switch. And comparisons are not
-fair: adding a truck reshuffles every random draw, so the "same day" is not the same. Restructure: machines as
-components (cuts / carries / hauls capabilities), each entity with its own random stream seeded from (scenario seed,
-entity id), so adding a machine never changes anybody else's draws. Old scenario files must run unchanged.
+**Turn-1 intent:** two things grew at once. For the peak week they hire straight trucks from a neighbour, and next
+winter she wants to try other machine types, but every new type is another branch in the simulation's switch. And
+comparisons are not fair: adding a truck reshuffles every random draw, so the "same day" is not the same. Restructure:
+machines as components (cuts / carries / hauls), each entity with its own random stream seeded from (scenario seed,
+entity id). Old scenario files must run unchanged.
 **Fixtures:** ops/scenarios/unruh-hired-truck.json, ops/scenarios/fleet-parked-hired.json.
-**Hidden checks:** hired-truck case: C1 idle 35.0, H1 2 loads, T1 4 loads, finish 584.0; (rule) crew A with a hired truck
+**Hidden checks:** (rule, turn 3) hired-truck case: C1 idle 35.0, H1 2 loads, T1 4 loads, finish 584.0; (rule) crew A with a hired truck
 that never arrives: T2's and C1's traces at seed 11 identical to the base fleet's; (rule) an unknown truck type
 (`belly-dump`) is refused naming it; the same seed twice gives identical traces; s1-s5 checks keep passing.
 
@@ -324,7 +305,7 @@ that never arrives: T2's and C1's traces at seed 11 identical to the base fleet'
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 ask | components + streams |
 | 2 | B? | adding the parked truck changed crew A's idle | common random numbers |
-| 3 | add | the hired truck's window | shift rule |
+| 3 | add | the hired straight trucks: 400 bu, only 12:00-16:00 (`start_min`/`end_min`, `type: straight`), no new grain after the window | shift rule |
 | 4 | T | old scenarios: golden KPI tests still pass | regression |
 | 5 | wrap | README / ARCHITECTURE notes | — |
 
@@ -348,10 +329,8 @@ season-ample finish dates unchanged.
 
 ### S8 — Rain and dew (support)
 **Turn-1 intent:** use the real weather: `ops/weather/USW00013985.csv` is NOAA's GHCN-Daily file for Dodge City (no
-header: station, date, element, value, mflag, qflag, sflag, obs time; PRCP in tenths of mm, `T` = trace). Her rule: no
-cutting with PRCP ≥ 6.4 mm; the day after ≥ 12.7 mm starts 14:00; otherwise 11:00 if RHMX ≥ 90, else 10:00; stop 21:00.
-`weather` prints date,start,hours; plans and seasons take `--weather` and use those hours. A QC-flagged or missing value
-is reported with its date, never guessed silently.
+header; PRCP in tenths of mm, `T` = trace). Her rule: no cutting with PRCP ≥ 6.4 mm; the day after ≥ 12.7 mm starts
+14:00; otherwise 11:00 if RHMX ≥ 90, else 10:00; stop 21:00. `weather` prints the start and cutting hours per date.
 **Fixtures:** ops/weather/USW00013985.csv.
 **Hidden checks:** cutting hours for 2023-06-10…07-20 and 2024-06-10…07-20 = truth (e.g. 2024-06-18 and -19 rain, 06-20
 starts 14:00, 06-21 starts 11:00); (rule) start times; (rule) season-ample with 2024 weather: farm finish dates = truth
@@ -361,35 +340,34 @@ starts 14:00, 06-21 starts 11:00); (rule) start times; (rule) season-ample with 
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | GHCN format + rule |
 | 2 | B? | 2024-06-15 lost a day: the `T` flag read as rain | trace precipitation |
-| 3 | add | plans and seasons with `--weather` | integration |
+| 3 | add | plans and seasons take `--weather` and use those hours; a QC-flagged or missing value is reported with its date, never guessed | integration |
 | 4 | Q | why PRCP is attributed to the observation day (explain only) | — |
 | 5 | wrap | README | — |
 
 ### S9 — Retire the watch view (remove)
-**Turn-1 intent:** the live map from s2 goes. After the first week nobody watched it; its frame pacing slowed every run
-it touched, and it garbles output when the evening job runs from Task Scheduler on the shop PC. Remove `watch` and the
-rendering code; a `map` block in old scenario files loads with a one-line warning, not an error; plain output never
-contains terminal escape codes when piped. What the family actually reads is a short Markdown day summary (`summary
-SCEN`): per combine idle, per truck loads and waits, delivered bushels and finish time, the same numbers as the KPIs.
+**Turn-1 intent:** the live map from s2 goes. After the first week nobody watched it; its frame pacing slowed every
+run it touched, and it garbles output when the evening job runs from Task Scheduler on the shop PC. Remove `watch` and
+the rendering code; old scenario files with a `map` block still run, and plain output never contains terminal escape
+codes when piped.
 **Fixtures:** none new (s2 scenarios carry `map` blocks).
 **Hidden checks:** the s2 watch check accepts a clear "removed" message (no s9 spec calls the old command); (rule) unruh-cart.json with its `map` block runs and warns
-about it, delivered still 4,800; summary of unruh-one-truck shows a Markdown heading, idle 105 and 4 loads; KPI output
+about it, delivered still 4,800; (rule, turn 2) summary of unruh-one-truck shows a Markdown heading, idle 105 and 4 loads; KPI output
 has no ANSI escapes.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal |
-| 2 | add | the Markdown summary | summary = KPIs |
+| 2 | add | what the family actually reads: a short Markdown day summary (`summary SCEN`) with per combine idle, per truck loads and waits, delivered bushels and finish time, the same numbers as the KPIs | summary = KPIs |
 | 3 | B? | an old scenario now fails on the `map` key | backward compatibility |
 | 4 | wrap | README + changelog | — |
 
 ### S10 — Dispatcher practice (add)
-**Turn-1 intent:** the cousins who dispatch on the radio want to practise. `practice ops/practice/2024-06-24_crew-b.json`
-replays the recorded day; at every semi departure it asks which elevator (SPV, FRD, KDN; Ford closes 19:00, Spearville
-has a line of other farmers' trucks listed in the file), shows the state, and at the end scores the player against the
-built-in heuristic (the elevator with the earliest expected dump finish): cost = combine idle minutes + 0.5 × truck
-minutes; score = 100 × heuristic cost / player cost, one decimal. Scriptable: `--moves FILE` (one elevator code per line
-in decision order, `#` comments) and `--export-heuristic FILE`. Spectre.Console.Testing is vendored for prompt tests.
+**Turn-1 intent:** the cousins who dispatch on the radio want to practise. `practice
+ops/practice/2024-06-24_crew-b.json` replays the recorded day; at every semi departure it shows the state and asks
+which elevator (SPV, FRD, KDN), and at the end scores the player against the built-in heuristic (the elevator with the
+earliest expected dump finish): cost = combine idle minutes + 0.5 × truck minutes; score = 100 × heuristic cost /
+player cost, one decimal. For her tests it also takes `--moves FILE` (one elevator code per line, `#` comments) and
+`--export-heuristic FILE`.
 **Deps:** Spectre.Console.Testing 0.49.1.
 **Fixtures:** ops/practice/2024-06-24_crew-b.json.
 **Hidden checks:** the exported heuristic moves replayed score 100.0; (rule) 14 decisions (13,200 bu in 1,000-bu semis);
@@ -401,7 +379,7 @@ give identical output.
 | 1 | start (add) | turn-1 ask | decision loop |
 | 2 | add | `--moves` and `--export-heuristic` | scripting |
 | 3 | B? | Ford accepted a load at 19:30 | closing time |
-| 4 | T | prompt tests with Spectre.Console.Testing | — |
+| 4 | T | prompt tests with Spectre.Console.Testing (vendored) | — |
 | 5 | wrap | README for the cousins | — |
 
 ## Concerns
