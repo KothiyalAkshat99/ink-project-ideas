@@ -217,9 +217,9 @@ plays contain no jingles or ads.
 
 ### S3 — The clock change (reliability)
 **Turn-1 intent:** new data: the October export week (`logs/SLT/2026-10-19.csv` … `10-25.csv`, FEL the same week)
-includes the night the clocks went back (25 October 2026, 01:00–01:59 happens twice). It is the first winter export
-the tool sees: both hours' plays must stay, in air order, with the right offset (+01:00 for the first pass, +00:00
-for the second); the 25 October summary is a 25-hour day. Saltwick's file has no event numbers, so its order is the
+includes the night the clocks went back (25 October 2026, 01:00–01:59 happens twice): both hours' plays must stay, in
+air order, with the right offset (+01:00 for the first pass, +00:00 for the second); the per-day summary (items, music
+plays, music seconds) shows 25 October as a 25-hour day. Saltwick's file has no event numbers, so its order is the
 file order; Fellside has EVNO. Tests for March too (the hour that does not exist).
 **Fixtures:** logs/SLT/2026-10-19.csv … 2026-10-25.csv, logs/FEL/FEL_20261019.txt … FEL_20261025.txt.
 **Hidden checks:** the week summaries equal truth for both stations (25 Oct: SLT 608 items / 78,440 s; FEL 623 /
