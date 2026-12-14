@@ -232,7 +232,8 @@ catalogue for the ICD review rounds it off.
 2025-06-12T06:40:00Z, with a changed housekeeping layout; NILA-1 stays on the old one. The 14 June BLR pass
 (`archive/NILA2_2025-06-14_0731_BLR.pkt`) has realtime housekeeping and recorder playback in it. Arjun wants layout
 versions per packet, per spacecraft, from an on-board time; every archived packet must still decode exactly as before;
-the generated types must carry both layouts so the OBC can build against the new one and ground tools against both.
+the generated types must carry both layouts so the OBC can build against the new one and ground tools against both; a
+selftest example checks this pass against the CLI, printing the packet count.
 
 **Hard part:** the layout is chosen by spacecraft and by the packet's own on-board time, not by when it arrived. The
 playback HK arrives after the upload but was recorded before it, interleaved with realtime HK of the same APID. The
