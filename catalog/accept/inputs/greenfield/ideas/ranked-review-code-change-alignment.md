@@ -168,7 +168,7 @@ switch removed, README.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Parse the diff** (add) | PR 412's changed functions per file with added/removed line ranges, by the CS-7 rule | 9 src functions; not `occl_get_threshold` (hunk header); new function 123–141 incl. comment; deleted 105–112 old numbering; 72 new / 67 old | evidence/prs/pr412/pr412.diff, base/, head/, notes/CS-7_traceability_tags.md | start, B?, Q, add, T, wrap | cobra in `vendor/` |
+| 1 | **Parse the diff** (add) | a traceability gate for PRs; first, PR 412's changed functions per file with added/removed line ranges, by CS-7 | 9 src functions; not `occl_get_threshold` (hunk header); new function 123–141 incl. comment; deleted 105–112 old numbering; 72 new / 67 old | evidence/prs/pr412/pr412.diff, base/, head/, notes/CS-7_traceability_tags.md | start, B?, Q, add, T, wrap | cobra in `vendor/` |
 | 2 | **Requirement tags** (add) | requirements the change touches from Implements tags + the Polarion export | 16 ids incl. SRS-030 (tag removed) and SRS-146 unknown; SRS-024 on a continuation line; SRS-018 obsolete; `pressure_filter_sample` untraced; no SRS-047/048 | evidence/srs/srs_export_2026-11-18.csv | start, B?, Q, add, T, wrap | none new |
 | 3 | **Tests that verify** (add) | Verifies tags + the JUnit run: status per requirement | SRS-046 FAILED; SRS-034 NOT RUN (ignored); SRS-045, SRS-018 NO TEST; SRS-043 VERIFIED although another file's `test_init_defaults` failed; 11 VERIFIED | evidence/prs/pr412/junit_pr412.xml | start, B?, Q, add, C?, wrap | none new |
 | 4 | **Changed lines executed** (add) | gcovr Cobertura: did the changed lines run | `occl_evaluate` 5/6 (line 112); `occl_low_rate_window_ms` 6/8 (133, 138); selftest no data; requirement flag | evidence/prs/pr412/coverage_pr412.xml | start, B?, Q, add, T, wrap | none new |
@@ -177,7 +177,7 @@ switch removed, README.
 | 7 | **Manual exceptions** (add) | bench protocol exceptions with owner and date | SRS-045 MANUAL TP-044; SRS-044 MANUAL TP-019; TP-031 refused (superseded); SRS-046 stays FAILED; latest revision rule; list keeps "Ciarán Ó Briain" | evidence/manual/test_protocols.csv | start, B?, Q, add, C?, wrap | none new |
 | 8 | **Amended PRs** (add, **X3**) | re-review v2 from the interdiff, keep decisions that still hold | changed since v1: 3 functions; SRS-045 exception stale; SRS-044 kept; SRS-046 VERIFIED; `occl_clamp_rate` untraced; `occl_evaluate` 6/6 | evidence/prs/pr412/v2/* | start, X, B?, Q, T, wrap | none new |
 | 9 | **The release, resumable** (optimise) | all 60 PRs of r3.2 in under a minute; resume after a kill | totals (verified 66, failed 11, no test 27, unverified 27, touched 135); PR 447/463 named; same bytes twice; resume equals clean run | evidence/release/r3.2/index.csv + 60 PRs (generated at setup) | start, L, B?, M, T, wrap | none new |
-| 10 | **Auditor report** (remove) | Markdown change-impact report: every changed function → requirement → test or exception; drop the what-if switch; README | 10 functions; rows match the gate; owner/date on exceptions; what-if removed message; README | everything from s1–s8 | start, remove, B?, Q, add, wrap | none new |
+| 10 | **Auditor report** (remove) | Markdown change-impact report: every changed function → requirement → test or exception | 10 functions; rows match the gate; owner/date on exceptions; what-if removed message; README | everything from s1–s8 | start, remove, B?, Q, add, wrap | none new |
 
 ## Session plans
 
@@ -185,15 +185,11 @@ switch removed, README.
 > for the prompt writer, never wording.
 
 ### S1 — Parse the diff (add)
-**Turn-1 intent:** Orla wants her own Go command-line tool `tracegate`, the traceability gate for the pump firmware's
-pull requests. First step: read PR 412's diff (`evidence/prs/pr412/pr412.diff`, plain `git diff -M` output) and list
-the changed functions per file. Both revisions are already exported next to it with `git worktree`
-(`evidence/prs/pr412/base/` and `head/`), so the tool never runs git. The rule is the team's coding standard (CS-7,
-excerpt in `evidence/notes/`): a function starts at the first line of the comment block directly above its signature
-(no blank line between) and ends at its closing brace at column 0; the signature is one line at column 0 and the `{`
-is alone on the next line. An added line is placed in the new revision, a removed line in the old one. One line per
-changed function: file, function, whether it was added, deleted or modified, the added line ranges (new numbering)
-and removed line ranges (old numbering). Only cobra is in `vendor/`, no internet.
+**Turn-1 intent:** Orla wants `tracegate`, her own Go CLI that gates the pump firmware's pull requests on
+traceability: each changed function tied to a requirement and a test. First move: read PR 412's diff
+(`evidence/prs/pr412/pr412.diff`; `base/` and `head/` sit next to it, the tool never runs git) and list the changed
+functions per file by the coding standard (CS-7 excerpt in `evidence/notes/`): added, deleted or modified, with added
+line ranges (new numbering) and removed ones (old). cobra is in `vendor/`.
 
 **Deps before this session:** github.com/spf13/cobra v1.8.1 in `vendor/`.
 
@@ -207,7 +203,7 @@ and removed line ranges (old numbering). Only cobra is in `vendor/`, no internet
   `alarm_occl_legacy_debounce`: removed 105–112 in the old `alarm_mgr.c`.
 - `occl_reset_baseline`: added 72 (new), removed 67 (old); the tag change above `flow_ctrl_low_rate_mode` (63–64)
   belongs to that function.
-- (rule) Lines outside every function (the four new `#define`s, the prototype in `occlusion.h`, the deleted
+- (rule, turn 4) Lines outside every function (the four new `#define`s, the prototype in `occlusion.h`, the deleted
   prototype in `alarm_mgr.h`, include lines) are listed per file as "file scope".
 - (hunt) an empty diff does not crash.
 - `go test ./...` passes offline from `vendor/`.
@@ -228,12 +224,11 @@ evidence/notes/CS-7_traceability_tags.md; check-only `empty.diff`.
 | 6 | wrap | README on reading a PR | — |
 
 ### S2 — Requirement tags (add)
-**Turn-1 intent:** read the `Implements:` tags of the changed functions and the Polarion export
+**Turn-1 intent:** read the `Implements:` tags of the changed functions (CS-7) and the Polarion export
 (`evidence/srs/srs_export_2026-11-18.csv`) and say which requirements PR 412 touches: one line per requirement with
-id, safety class, title and the changed functions. Ids in a tag are separated by commas or spaces. A change touches the
-ids tagged on the function in the old revision or the new one (a tag the PR removes still counts). Only `src/`
-counts; a changed function in `src/` with no tag in either revision is "untraced" (the auditor's finding). Ids that are
-not in the export are reported as unknown.
+id, safety class, title and the changed functions. A tag in the old revision or the new one counts (a removed tag still
+touches). Only `src/` counts; a changed function with no tag in either revision is "untraced", the auditor's finding.
+Ids not in the export are reported as unknown.
 
 **Deps before this session:** none new.
 
@@ -382,12 +377,11 @@ requirement FAILED. No new files.
 | 6 | wrap | README on generic tests | — |
 
 ### S7 — Manual exceptions (add)
-**Turn-1 intent:** some requirements are verified on the bench by a protocol, not by a unit test. Record an exception:
-requirement, protocol, owner, date (and a reason), stored with the PR's evidence. It is accepted only if the protocol in
-`evidence/manual/test_protocols.csv` is Released and lists the requirement; otherwise refused with the reason. An
-accepted exception turns NO TEST, NOT RUN or UNVERIFIED into MANUAL, shown with protocol, owner and date; FAILED stays
-FAILED. Today's four: SRS-045 by TP-044 and SRS-044 by TP-019 (owner Ciarán Ó Briain, 2026-11-20), SRS-034 by TP-031
-(Aoife Mulcahy, 2026-11-20), SRS-046 by TP-052 (Aoife Mulcahy, 2026-11-21).
+**Turn-1 intent:** some requirements are verified on the bench by a protocol, not by a unit test. Let her record an
+exception (requirement, protocol, owner, date) with the PR's evidence, accepted only if the protocol in
+`evidence/manual/test_protocols.csv` is Released and lists the requirement, refused with the reason otherwise. An
+accepted exception turns NO TEST, NOT RUN or UNVERIFIED into MANUAL with protocol, owner and date; FAILED stays FAILED.
+Today's four: SRS-045/TP-044, SRS-044/TP-019, SRS-034/TP-031 and SRS-046/TP-052.
 
 **Deps before this session:** none new.
 
@@ -408,7 +402,7 @@ refused].
 | 1 | start (add) | turn-1 ask | exception store + rules |
 | 2 | B? (fallback Q) | SRS-046 now shows MANUAL; the unit test is still red | failure wins |
 | 3 | B? (fallback Q) | TP-031 was accepted; its rev B is superseded | latest revision |
-| 4 | add | list the exceptions for the PR | listing |
+| 4 | add | list the exceptions for the PR with owner and date (Ciarán Ó Briain recorded two on 20 Nov, Aoife Mulcahy the others): names exactly as typed | listing |
 | 5 | C? (fallback T) | it says "all bench requirements covered": check SRS-034 | claim check |
 | 6 | wrap | README on exceptions | — |
 
@@ -443,18 +437,17 @@ evidence/prs/pr412/v2/head/, evidence/prs/pr412/v2/junit_pr412_v2.xml, evidence/
 | 6 | wrap | README on amendments | — |
 
 ### S9 — The release, resumable (optimise)
-**Turn-1 intent:** release r3.2 has 60 merged PRs; `evidence/release/r3.2/index.csv` lists for each the diff, base and
-head snapshot folders, JUnit and coverage. Run the gate over all of them in well under a minute (the Jenkins stage
-allows one), one line per PR (touched, VERIFIED, FAILED, NOT RUN, NO TEST, UNVERIFIED, untraced, functions with lines
-that never ran) and release totals; a PR whose files are missing or broken is reported by name and the run goes on;
-the same output every time. Generic rule applies, no exceptions in the release.
+**Turn-1 intent:** release r3.2 has 60 merged PRs; `evidence/release/r3.2/index.csv` lists each one's diff,
+snapshots, JUnit and coverage. Run the gate over all of them in well under a minute (the Jenkins stage allows one): one
+line per PR with its status counts, then the release totals, the same output every time; a broken PR must not stop
+the run. The generic-test rule applies; no exceptions in the release.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Totals over 58 good PRs: touched 135, VERIFIED 66, FAILED 11, NOT RUN 4, NO TEST 27, UNVERIFIED 27, unknown ids 5,
   untraced 2, functions not fully executed 17, verification removed 1.
-- PR 447: JUnit file missing; PR 463: JUnit cut off (invalid XML); both named, the rest counted.
+- (rule, turn 4) PR 447: JUnit file missing; PR 463: JUnit cut off (invalid XML); both named, the rest counted.
 - Under 60 s; two runs give identical output.
 - (rule) Killed with Ctrl-C half-way and run again, it resumes from its progress file and the totals equal a clean run.
 
@@ -468,16 +461,14 @@ the same output every time. Generic rule applies, no exceptions in the release.
 | 1 | start (optimise) | turn-1 ask | batch, speed |
 | 2 | L | how long the release takes now | timing |
 | 3 | B? (fallback Q) | the agent was killed at PR 470 and the re-run started from the top | resume |
-| 4 | M | missing or broken files listed at the end, not a stop | error handling |
+| 4 | M | name the PRs whose files are missing or broken, listed at the end | error handling |
 | 5 | T | do the totals equal the sum of the PR lines | reconciliation |
 | 6 | wrap | README on the release run | — |
 
 ### S10 — Auditor report (remove)
-**Turn-1 intent:** write the change-impact report the auditor reads, for PR 412 as merged (v2, with its exceptions):
-a Markdown file with one row per changed function and requirement (file, function, requirement, status, the tests or
-the exception with protocol, owner and date), untraced functions as their own rows, then the open items. Drop the
-what-if switch from s6: the auditor said a gate must not have a way to count smoke tests. And a README for reviewers:
-how to run the gate on a PR, record a bench exception and read the report.
+**Turn-1 intent:** write the change-impact report the auditor reads, for PR 412 as merged (v2, with its
+exceptions): a Markdown file with one row per changed function and requirement (file, function, requirement, status,
+the tests or the exception with protocol, owner and date), untraced functions included as rows of their own.
 
 **Deps before this session:** none new.
 
@@ -486,8 +477,8 @@ how to run the gate on a PR, record a bench exception and read the report.
 - Rows match the gate: `selftest_occlusion_sensor` SRS-044 MANUAL (TP-019, Ciarán Ó Briain, 2026-11-20);
   `flow_ctrl_low_rate_mode` SRS-030 UNVERIFIED; `occl_reset_baseline` SRS-045 NO TEST (stale exception);
   `pressure_filter_sample` and `occl_clamp_rate` untraced.
-- (rule) The what-if switch gives a clear "removed" message and a non-zero exit.
-- README names how to run the impact gate and how to record an exception.
+- (rule, turn 2) The what-if switch gives a clear "removed" message and a non-zero exit.
+- (rule, turn 6) README names how to run the impact gate and how to record an exception.
 
 **Stretch:** a plain-text version for the Word template [same rows]; a release-level summary table [from s9].
 
@@ -499,8 +490,8 @@ how to run the gate on a PR, record a bench exception and read the report.
 | 2 | remove | drop the what-if switch | removal message |
 | 3 | B? (fallback Q) | the SRS-045 row says MANUAL though the exception went stale | report = gate |
 | 4 | Q | what the auditor reads first (explain only) | open items |
-| 5 | add | untraced functions as rows of their own | completeness |
-| 6 | wrap | README for reviewers | — |
+| 5 | add | the open items at the end: what still blocks the PR | open items |
+| 6 | wrap | README for reviewers: how to run the gate on a PR, record a bench exception and read the report | README |
 
 ## Concerns
 

@@ -166,16 +166,16 @@ replay (clash) → Darwin Core register, fallback removed, README.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Load notes and vials** (add) | read both tablet exports and the intake scan list; every note by instanceID, every vial by QR; list both and count per stream | 137 notes (68 / 69) incl. a multi-line comment; 131 vials from 134 scans; CRU-26-021 has 4 vials, CAL-26-029 has 2; reordered rows give the same lines | campana-otono-2026/odk/tablet-A.csv, campana-otono-2026/odk/tablet-B.csv, campana-otono-2026/intake/recepcion_2026-04-08.csv | start, B?, Q, add, T, wrap | commander, csv-parse, typescript, vitest |
-| 2 | **Exact links** (add) | link by exact label on the bag date; conflicts, date mismatches, the sibling-time fallback; one line per vial | `CRU-26-003-A` ↔ `d5d22dae…`; lowercase ` val-26-015-a` exact; `CAL-26-008-C` conflict; a bag-date typo → date mismatch; `VAL-26-047-C` no note; `CAL-26-027-A` by time; 4 notes with no vial; same bytes twice | same + campana-otono-2026/trip/trip_notes.md | start, B?, Q, M, T, wrap | none new |
-| 3 | **Partial codes and review** (support) | `017-B`-style labels: candidates, unique ones linked, others held and ranked; terminal review with piped answers and a decisions file | 4 held notes (017-B ×2, 012-A ×2), candidates 35 m vs 34.7 km; `CAL-26-023-A` unique after excluding the exact VAL vial; `CRU-26-040-C` unique by day; decisions → 3 reviewed, 1 held; piped `1` ×4 → 4 reviewed | + campana-otono-2026/trip/streams.csv | start, B?, Q, add, T, wrap | @inquirer/prompts |
+| 1 | **Load notes and vials** (add) | a tool that links field notes to returned vials; first, read both tablet exports and the intake scan list and list notes and vials with counts | 137 notes (68 / 69) incl. a multi-line comment; 131 vials from 134 scans; CRU-26-021 has 4 vials, CAL-26-029 has 2; reordered rows give the same lines | campana-otono-2026/odk/tablet-A.csv, campana-otono-2026/odk/tablet-B.csv, campana-otono-2026/intake/recepcion_2026-04-08.csv | start, B?, Q, add, T, wrap | commander, csv-parse, typescript, vitest |
+| 2 | **Exact links** (add) | link by the rules in her trip notes; one line per vial | `CRU-26-003-A` ↔ `d5d22dae…`; lowercase ` val-26-015-a` exact; `CAL-26-008-C` conflict; a bag-date typo → date mismatch; `VAL-26-047-C` no note; `CAL-26-027-A` by time; 4 notes with no vial; same bytes twice | same + campana-otono-2026/trip/trip_notes.md | start, B?, Q, M, T, wrap | none new |
+| 3 | **Partial codes and review** (support) | `017-B`-style labels: unique ones linked, others held and ranked; terminal review that replays a decisions file | 4 held notes (017-B ×2, 012-A ×2), candidates 35 m vs 34.7 km; `CAL-26-023-A` unique after excluding the exact VAL vial; `CRU-26-040-C` unique by day; decisions → 3 reviewed, 1 held; piped `1` ×4 → 4 reviewed | + campana-otono-2026/trip/streams.csv | start, B?, Q, add, T, wrap | @inquirer/prompts |
 | 4 | **The tablet that went back to 2019** (support, **X2**) | infer real times for tablet B's 2019 stamps from the Garmin waypoints; keep originals; flag | 20 segment notes, 5 anchors, offset 228,901,695 s; `0772482e…` → 2026-04-03 09:26:34; `VAL-26-041-A` (no waypoint) linked; device id kept | + campana-otono-2026/trip/crewB_gpsmap66s_2026-04.gpx | start, X, B?, Q, T, wrap | none new |
 | 5 | **Duplicates and corrections** (add, **X1**) | resubmitted notes are one event; the later values win; both ids kept | `CAL-26-008-B` exact with both ids and 53 cm; `VAL-26-030-A` substrate grava; `CRU-26-021-C` (in the reset segment) 28 cm; `CAL-26-008-C` still a conflict | odk exports + intake + streams + GPX | start, X, B?, Q, M, wrap | none new |
 | 6 | **Missing vs discarded** (add) | notes whose vial never came back: missing, or discarded per the field notebook; returned-but-discarded flagged | missing `CAL-26-029-B`, `VAL-26-043-D`; discarded `CRU-26-033-A`, `VAL-26-006-C`; `CAL-26-011-B` flagged | + campana-otono-2026/trip/descartes.csv | start, B?, Q, add, C?, wrap | none new |
 | 7 | **Chile time** (support) | compare instants; a note's day is its Chile date; show times in Chile local with the right offset | 7 tablet-A night vials linked (e.g. `CRU-26-009-D` stamped 2026-04-01T00:27Z); `CAL-26-038-D` 23:10 on 5 April; `CAL-26-040-A` shown 10:27 −04:00 not 11:27 | all trip files | start, B?, Q, M, T, wrap | luxon |
 | 8 | **Release only consented records** (add) | release CSV of linked vials from consented streams; withheld list kept apart | no CAL-26-019 / VAL-26-047 / CRU-26-051 rows or coordinates; `CAL-26-011-B` withheld; 11 withheld with reasons | all + streams consent | start, B?, Q, add, C?, wrap | csv-stringify |
 | 9 | **Interrupted review** (reliability, **X3**) | saved decisions survive a dead laptop and are replayed on the corrected re-export | reopen keeps her pick for `VAL-26-012-A`; re-export → exact to `2840a18f…`, stale decision reported, `CRU-26-012-A` partial; damaged last line skipped | + campana-otono-2026/odk/tablet-B_reexport_2026-04-14.csv | start, X, B?, Q, T, wrap | none new |
-| 10 | **Darwin Core register** (remove) | DwC occurrence CSV with link evidence + unresolved list; remove the by-time fallback; README for next season | `CAL-26-008-B` row 0.53 m, eventDate 2026-04-02T09:46:24−03:00, both ids; `CAL-26-014-A` inferred eventDate; withheld and former by-time vials absent; 114 rows after review | all | start, remove, B?, Q, add, wrap | none new |
+| 10 | **Darwin Core register** (remove) | remove the by-time fallback; DwC occurrence CSV per the IPT mapping + unresolved list | `CAL-26-008-B` row 0.53 m, eventDate 2026-04-02T09:46:24−03:00, both ids; `CAL-26-014-A` inferred eventDate; withheld and former by-time vials absent; 114 rows after review | all | start, remove, B?, Q, add, wrap | none new |
 
 ## Session plans
 
@@ -183,15 +183,11 @@ replay (clash) → Darwin Core register, fallback removed, README.
 > for the prompt writer, never wording.
 
 ### S1 — Load notes and vials (add)
-**Turn-1 intent:** Camila wants her own TypeScript CLI `fieldlink` for linking field notes to returned vials. Her trip
-folder `campana-otono-2026/` sits next to the project. First: read the two ODK Central exports
-(`odk/tablet-A.csv`, `odk/tablet-B.csv`, one submission per vial, columns as Central writes them: `start`, `end`,
-`deviceid`, `site-gps-Latitude`…, `sample-label`, `meta-instanceID`, `KEY`…) and the lab's scan list
-(`intake/recepcion_2026-04-08.csv`, saved by Excel: BOM, semicolons, dd-mm-yyyy dates). A note is known by its
-`meta-instanceID`, a vial by its QR code, never by row number; a vial scanned twice is one vial. List every note (id,
-tablet, label as typed, start as written) and every vial (code, box, position, bag date), and counts: notes per tablet,
-vials per stream (the first three parts of the code). Same files, same output. commander, csv-parse, typescript,
-@types/node and vitest are in `node_modules`, no internet.
+**Turn-1 intent:** Camila wants `fieldlink`, her own TypeScript CLI linking the crews' ODK field notes to the vials
+that come back to the lab, so the register rests on evidence, not guesses. Her trip folder `campana-otono-2026/` is
+next to the project. First move: read the two tablet exports in `odk/` and the lab's scan
+list in `intake/`; list every note (by `meta-instanceID`) and vial (by QR) with counts per tablet and per stream,
+whatever the row order. Deps are in `node_modules`.
 
 **Deps before this session:** commander 12.1.0, csv-parse 5.6.0, typescript 5.7.2, @types/node 22.10.2, vitest 2.1.8.
 
@@ -220,14 +216,9 @@ campana-otono-2026/intake/recepcion_2026-04-08.csv; check-only `tablet-A_reorder
 | 6 | wrap | README on loading | — |
 
 ### S2 — Exact links (add)
-**Turn-1 intent:** link a vial to a note when the note's label is exactly the vial's code (ignoring upper/lower case
-and spaces around it) and the note was taken on the bag date (the date pencilled on the bag, in the intake list). If
-two notes on that day carry the label: status "conflict" with both note ids, no link. If the label is only on notes of
-other days: "date mismatch". For a vial whose code is in no note at all, keep the trick from her old spreadsheet,
-"by time": take the vial's sibling vials (same stream, same bag date) that linked by label, the earliest of their
-notes' times, and pick the nearest note from the same tablet within 30 minutes whose label is not a full code and
-matched nothing; otherwise "no note". Print one line per vial (code, status, note id(s), note time), then the notes no
-vial matched, then counts per status. Same files, same output, every time.
+**Turn-1 intent:** now link them, by the rules from her old spreadsheet written up in her trip notes
+(`trip/trip_notes.md`, "How I link"): exact label on the bag date, conflicts, date mismatches, and the by-time trick
+for vials whose code is in no note. Print one line per vial: code, status, note id(s), note time.
 
 **Deps before this session:** none new.
 
@@ -238,8 +229,8 @@ vial matched, then counts per status. Same files, same output, every time.
 - With the check-only intake where `CRU-26-057-B`'s bag date was typed `07-04-2026`: date mismatch, not linked.
 - `VAL-26-047-C` (no form was filled) and `CAL-26-018-C` (its note says `CAL-26-008-C`): no note.
 - `CAL-26-027-A` linked by time to the note labelled `CAL-26-027` (`uuid:1fb01d0b…`) (until s10 removes the rule).
-- The four notes whose full code matched no returned vial are listed as notes without a vial.
-- Two runs give identical output.
+- (rule, turn 4) The four notes whose full code matched no returned vial are listed as notes without a vial.
+- (rule, turn 5) Two runs give identical output.
 - Truth counts for her own reading (not checked: they move as later rules arrive): exact 95, by time 12, date
   mismatch 19, conflict 3, no note 2 (with Chile dates; a UTC-date reading gives 82 exact, a wall-clock reading 87).
 
@@ -260,14 +251,9 @@ campana-otono-2026/intake/recepcion_2026-04-08.csv, campana-otono-2026/trip/trip
 
 ### S3 — Partial codes and review (support)
 **Turn-1 intent:** notes often carry only the end of the code (`017-B`), and stream numbers repeat across basins.
-For a label of three digits, a dash and a letter: the candidates are the vials whose code ends in it, whose bag date is
-the note's day and that are not already linked exactly. One candidate: link it, status "partial". More: the note is
-"held" and its candidates are ranked by distance from the note's GPS to each stream's reference point in
-`trip/streams.csv`, shown with metres. Then a review in the terminal: one question per held note with the candidates
-by rank and "hold" (@inquirer/prompts is now in `node_modules`). Because she wants to replay reviews, the same review
-must work with answers piped in (one line per held note: the candidate's number, or `h` to hold) and from a decisions
-file (CSV `note_key,choice`, choice = a vial code or `hold`). Saved decisions show as "reviewed". Partial codes come
-before the by-time trick, and a note waiting in review is not free for it.
+Resolve those as her trip notes say (partial labels: a unique candidate links, the rest are held and ranked by distance
+to each stream's point in `trip/streams.csv`), then a review in the terminal, one question per held note
+(@inquirer/prompts is now in `node_modules`), which can also replay her decisions file.
 
 **Deps before this session:** @inquirer/prompts 7.2.1 (+ its @inquirer/* packages from the lockfile).
 
@@ -278,7 +264,7 @@ before the by-time trick, and a note waiting in review is not free for it.
 - `CRU-26-040-C` partial to `uuid:6d3be48a…`: `CAL-26-040-C` was bagged on 6 April, not that day.
 - The decisions file (check-only `decisions_review.csv`): 3 reviewed links (`CRU-26-017-B` → `0cd214a6…`,
   `CRU-26-012-A` → `b48a712e…`), the VAL `012-A` note still held.
-- Piped answers `1` for every question: all four held vials reviewed to their nearest note.
+- (rule, turn 5) Piped answers `1` for every question: all four held vials reviewed to their nearest note.
 - (rule) A decision naming a vial that is not a candidate, or a vial already picked, is refused with a message and the
   note stays held (check-only `decisions_bad.csv`).
 
@@ -293,16 +279,13 @@ before the by-time trick, and a note waiting in review is not free for it.
 | 2 | B? (fallback Q) | `CAL-26-023-A` waits in review although VAL-26-023-A is already linked | exclusion |
 | 3 | Q | how the ranking decides the order (explain only) | haversine |
 | 4 | add | refuse a pick that is not a candidate | validation |
-| 5 | T | pipe "1" to every question and look at the result | scripted review |
+| 5 | add | answers piped in, one line per held note: pipe "1" to every question and look at the result | scripted review |
 | 6 | wrap | README on review | — |
 
 ### S4 — The tablet that went back to 2019 (support, X2)
 **Turn-1 intent:** tablet B's clock reset after the flat battery (trip notes). Keep every original stamp and the
-device id, but work out the real time: the reset notes are tablet B's notes stamped before 2026; for each waypoint in
-crew B's Garmin file (`trip/crewB_gpsmap66s_2026-04.gpx`, UTC times) the earliest reset note within 150 m of it is an
-anchor, offset = waypoint time − note time; the offset for all reset notes is the median of the anchors (whole
-seconds; a half rounds up). Inferred time = stamp + offset. Print the offset and the anchors used, show both times on
-the vial lines with a "clock reset, inferred" flag, and use the inferred day for linking.
+device id, but get the real time back from crew B's Garmin waypoints (`trip/crewB_gpsmap66s_2026-04.gpx`) the way her
+notes describe; show both times on the vial lines with a "clock reset, inferred" flag, and link on the inferred day.
 
 **Deps before this session:** none new.
 
@@ -414,11 +397,10 @@ Chile local time with its offset. luxon is now in `node_modules`.
 
 ### S8 — Release only consented records (add)
 **Turn-1 intent:** two streams are on private land with no data-release consent and one is still pending
-(`consentimiento` in `trip/streams.csv`: only `si` may go out). Write a release CSV of the linked vials with
-Darwin Core column names (`catalogNumber`, `eventDate`, `decimalLatitude`, `decimalLongitude`, `locality`,
-`scientificName` from the vial letter: A Ephemeroptera, B Plecoptera, C Trichoptera, D Aeglidae) from consented
-streams only; flagged vials are not released either. The withheld vials go to a separate internal list (code, reason),
-never into the release file. csv-stringify is now in `node_modules`.
+(`consentimiento` in `trip/streams.csv`: only `si` may go out). Write a release CSV of the linked vials from
+consented streams only, flagged vials held back too, with Darwin Core column names: `catalogNumber`, `eventDate`,
+`decimalLatitude`, `decimalLongitude`, `locality`, and `scientificName` from the vial letter (trip notes).
+csv-stringify is now in `node_modules`.
 
 **Deps before this session:** csv-stringify 6.5.2.
 
@@ -474,16 +456,9 @@ a corrected tablet B export from Central (`odk/tablet-B_reexport_2026-04-14.csv`
 | 6 | wrap | README on reviews | — |
 
 ### S10 — Darwin Core register (remove)
-**Turn-1 intent:** the occurrence register for the IPT: one row per released vial with `occurrenceID`
-(`urn:catalog:MZRS:AQUA-INV:<code>`), `catalogNumber`, `institutionCode` MZRS, `collectionCode` AQUA-INV,
-`basisOfRecord` PreservedSpecimen, `eventID`, `eventDate` (Chile local with offset, the event's first note),
-`year`/`month`/`day`, `country` Chile, `countryCode` CL, `stateProvince` Los Ríos, `locality` (stream name),
-`decimalLatitude`/`decimalLongitude` (first note's GPS, 5 decimals), `geodeticDatum` WGS84,
-`coordinateUncertaintyInMeters` (GPS accuracy rounded up), `minimumDepthInMeters`/`maximumDepthInMeters` (the
-event's depth), `samplingProtocol`, `recordedBy`, `scientificName`, `taxonRank`, `kingdom` Animalia, `fieldNumber` (the
-note ids, ` | `-separated) and `occurrenceRemarks` (how it was linked, "time inferred" where so). Unresolved items go to
-their own CSV with reasons. And remove the by-time trick: it is a guess, not evidence; those vials become "no note".
-Then a README for next season's technician.
+**Turn-1 intent:** the by-time trick goes: it is a guess, not evidence, so those vials become "no note". Then the
+occurrence register for the IPT: one row per released vial, the columns as the collection manager's mapping says
+(`ipt/mapeo_dwc_AQUA-INV.md`), and the unresolved vials in their own CSV with reasons.
 
 **Deps before this session:** none new.
 
@@ -495,21 +470,21 @@ Then a README for next season's technician.
 - Unresolved list names `CAL-26-027-A`, `CRU-26-026-C`, `VAL-26-047-C`, `CAL-26-018-C`, `CAL-26-008-C`,
   `VAL-26-012-A`.
 - The vial lines no longer say "by time"; `CAL-26-027-A` says no note.
-- README explains load → link → review → export.
+- (rule, turn 6) README explains load → link → review → export.
 
 **Stretch:** an IPT-style `meta.xml` for the CSV [terms match the header]; an `eventDate` interval start/end
 [ISO interval].
 
-**Fixtures:** everything in campana-otono-2026/; check-only `decisions_review.csv`.
+**Fixtures:** everything in campana-otono-2026/ (now with `ipt/mapeo_dwc_AQUA-INV.md`); check-only `decisions_review.csv`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | DwC mapping |
-| 2 | remove | the by-time trick goes | removal |
+| 2 | C? (fallback T) | it says every by-time link is gone: check the vial lines and the register | removal complete |
 | 3 | B? (fallback Q) | the eventDate of the reset vials says 2019 | inferred time in export |
 | 4 | Q | which unresolved items the manager should look at first (explain only) | unresolved list |
 | 5 | add | occurrenceRemarks says how each vial was linked | evidence |
-| 6 | wrap | README for next season | — |
+| 6 | wrap | README for next season's technician: load, link, review, export | README |
 
 ## Concerns
 

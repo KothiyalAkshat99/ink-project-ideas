@@ -167,7 +167,7 @@ her colleague rerun everything for another commune.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **The walking graph** (add) | build the walking network from the old-town test pull and the quartier export; nodes, edges, km, what was left out | quartier 158 nodes / 242 edges / 18.756 km; roads with `sidewalk=separate` and the private impasse left out; real extract 1,031 / 1,272 / 27.44 km; (rule) 11 missing references at the edge | walk/osm/chambery_vieille_ville.osm, walk/osm/quartier_pentes.osm | start, B?, Q, add, T, wrap | clap, quick-xml, serde, serde_json in `vendor/` |
+| 1 | **The walking graph** (add) | a walking-access tool for the CMS move; first, the walking network from the test pull and the quartier export | quartier 158 nodes / 242 edges / 18.756 km; roads with `sidewalk=separate` and the private impasse left out; real extract 1,031 / 1,272 / 27.44 km; (rule) 11 missing references at the edge | walk/osm/chambery_vieille_ville.osm, walk/osm/quartier_pentes.osm, walk/notes/regles_profils.md | start, B?, Q, add, T, wrap | clap, quick-xml, serde, serde_json in `vendor/` |
 | 2 | **Ten minutes from the CMS** (add) | catchment from the CMS at 1.2 m/s (steps 0.6), exact partial edges, minutes to the other services, GeoJSON for QGIS | 76 nodes, 8,121.9 m; Plateau health centre 10.77 min, Rivière 16.38, avenue pharmacy 13.63; lon/lat order; (rule) car comparison 17.85 km | walk/services.csv | start, B?, Q, M, T, wrap | tester adds csv |
 | 3 | **Wheelchair profile** (add) | a second profile with the CCA's rules; compare the two | 45 nodes; médiathèque 11.21 (ramped steps), Rivière 20.81 (6 % allowed), mairie 15.01 (raised kerb); short 8 % ramp allowed; (rule) cycle barrier blocks | walk/notes/regles_profils.md | start, B?, Q, add, C?, wrap | none new |
 | 4 | **Gates by the clock** (add, **X1**) | the December export has gate hours; catchments at a given time | 10:00 park open (wrapped Oct-Mar) 16.38; 18:47 → 20.10 (south gate after 19:00); 19:05 school passage shut → 8.19; Saturday 14:00; July 20:30; no time = open | walk/osm/quartier_pentes_2026-12.osm | start, X, B?, Q, T, wrap | none new |
@@ -176,7 +176,7 @@ her colleague rerun everything for another commune.
 | 7 | **Unknown kerbs** (support, **X2**) | half the crossings have no kerb tag: a verified and a possible wheelchair catchment | 31 crossings without kerb tag; verified 7,473 vs possible 8,353; CMS verified 3,975.7 m vs 4,047.6 m | walk/osm/quartier_pentes_2026-12.osm | start, X, B?, Q, T, wrap | none new |
 | 8 | **Saved scenarios** (add) | scenario files: CMS at site B, rue des Tisserands closed for works; each reopens with its own edits | site B 10,518 / 8,510; works 11,425 / 6,531; baseline unchanged 11,614 / 7,473; reopen identical; (rule) both edits 10,329 / 8,321 | walk/scenarios/note_site_B.txt, walk/scenarios/note_travaux_rue_des_tisserands.txt | start, B?, Q, add, T, wrap | none new |
 | 9 | **The whole town** (optimise) | all 34 services, both profiles, the whole town in under a minute | health centres 15,108 / 5,531.5; schools 25,755; pharmacies 20,537.5 not 22,036.5; < 60 s; identical output twice | walk/ville/ville_complete.osm, walk/ville/services_ville.csv, walk/ville/grille200m_ville.csv | start, L, B?, M, T, wrap | tester adds rayon |
-| 10 | **Worksheet and handover** (remove) | the planning worksheet CSV with limits, drop the old car option, README for her colleague | totals 11,614 / 7,473; Plateau cell 2.87 vs 15.71 min; limits listed; (rule) `--profile car` says removed; README | walk/osm/quartier_pentes_2026-12.osm, walk/insee/grille200m_pentes.csv | start, remove, B?, Q, add, wrap | none new |
+| 10 | **Worksheet and handover** (remove) | the planning worksheet CSV with limits | totals 11,614 / 7,473; Plateau cell 2.87 vs 15.71 min; limits listed; (rule) `--profile car` says removed; README | walk/osm/quartier_pentes_2026-12.osm, walk/insee/grille200m_pentes.csv | start, remove, B?, Q, add, wrap | none new |
 
 ## Session plans
 
@@ -184,16 +184,11 @@ her colleague rerun everything for another commune.
 > for the prompt writer, never wording.
 
 ### S1 — The walking graph (add)
-**Turn-1 intent:** Léa wants her own Rust command-line tool, `walkshed`, for walking-access studies. First: read an
-OSM XML extract and build the walking network. Two files in `walk/osm/`: `chambery_vieille_ville.osm` (a small real
-pull of Chambéry's old town she tried the idea on) and `quartier_pentes.osm` (the study quartier, November export).
-Walkable: ways with `highway` = footway, pedestrian, path, steps, living_street, residential, service, unclassified,
-tertiary, secondary, primary, their `_link`s, track, and cycleway only with `foot=yes|designated|permissive`. Left out:
-`area=yes`, `foot=no`, `access=no|private` unless foot allows it, and roads whose sidewalks are drawn separately
-(`sidewalk=separate` or `sidewalk:both=separate`; the sidewalks are walked instead). A graph node is a way end or a node
-shared by two walkable ways (or used twice by one); an edge runs between two consecutive graph nodes along a way;
-lengths are great-circle (haversine, R = 6,371,008.8 m). Print nodes, edges, total length in km and how many ways were
-left out for each reason. Only clap, quick-xml, serde and serde_json are in `vendor/`, no internet.
+**Turn-1 intent:** Léa wants `walkshed`, her own Rust CLI for walking-access studies: before the council moves the CMS
+out of les Pentes, she must show which homes are within 10 minutes of a health centre, on foot and by wheelchair.
+First move: build the walking network from OSM XML by the rules in her notes
+(`walk/notes/regles_profils.md`), on the old-town pull and the study quartier in `walk/osm/`; print nodes, edges, km
+and the ways left out per reason. Crates are in `vendor/`.
 
 **Deps before this session:** clap 4.5.37, quick-xml 0.37.5, serde 1.0.219, serde_json 1.0.140 in `vendor/`.
 
@@ -204,14 +199,14 @@ left out for each reason. Only clap, quick-xml, serde and serde_json are in `ven
 - Real extract: 1,031 nodes, 1,272 edges, 27.441 km (±1 %), with 34 `area=yes` squares, 44 private ways, 22 roads with
   separate sidewalks, 17 non-walkable highway types, 4 `access=no`, 2 `foot=no` left out; no panic on real tags,
   entities or the Overpass `<note>`/`<meta>` lines.
-- (rule) Three ways at the extract edge point to nodes that aren't in the file (osmium's simple strategy): no panic,
+- (rule, turn 4) Three ways at the extract edge point to nodes that aren't in the file (osmium's simple strategy): no panic,
   the present part is kept, "11 missing node references" reported.
 - `cargo test --offline` passes.
 
 **Stretch (driver pulls if the model finishes early):** `--geojson` of the whole network [one LineString per edge,
 total length matches]; a `--json` summary [same numbers].
 
-**Fixtures:** walk/osm/chambery_vieille_ville.osm, walk/osm/quartier_pentes.osm.
+**Fixtures:** walk/osm/chambery_vieille_ville.osm, walk/osm/quartier_pentes.osm, walk/notes/regles_profils.md.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -223,12 +218,10 @@ total length matches]; a `--json` summary [same numbers].
 | 6 | wrap | README on building the graph | — |
 
 ### S2 — Ten minutes from the CMS (add)
-**Turn-1 intent:** the catchment of a service: from the CMS entrance (`cms_pentes` in `walk/services.csv`; each service
-has its entrance node id), everything within 10 minutes walking at 1.2 m/s, steps at 0.6 m/s. A node is inside if its
-time is at most 600 s. Report the nodes reached, the length of network reached (an edge you can only partly walk counts
-the part reachable before the limit from each end, never more than the edge), and the minutes from the CMS to every
-other service in the file. Write a GeoJSON she can open in QGIS (reached nodes with their time, reached edges). csv is
-now in `vendor/`.
+**Turn-1 intent:** the catchment of a service: everything within 10 minutes' walk of the CMS entrance (`cms_pentes`
+in `walk/services.csv`, which gives each service's entrance node), at the walker speeds in her notes. Report the nodes
+reached, the length of network reached (a partly walkable edge counts only what is reachable from each end, never more
+than the edge) and the minutes to every other service, plus a GeoJSON she can open in QGIS. csv is now in `vendor/`.
 
 **Deps before this session:** tester adds csv 1.3.1 (Cargo.toml + re-vendor).
 
@@ -237,7 +230,7 @@ now in `vendor/`.
 - Minutes: maison de santé du Plateau 10.77, centre de santé de la Rivière 16.38, pharmacie de l'Avenue 13.63 (±0.05);
   the private impasse is not a shortcut.
 - GeoJSON is a FeatureCollection with `[lon, lat]` (5.96…, 45.62…), not lat first.
-- (rule) Car comparison like the old QGIS plug-in: same network without steps at 30 km/h → 17,846.5 m reached (the
+- (rule, turn 4) Car comparison like the old QGIS plug-in: same network without steps at 30 km/h → 17,846.5 m reached (the
   whole quartier minus its steps).
 - (hunt) A service whose entrance node isn't in the extract → a clear error naming the node, no panic.
 
@@ -255,12 +248,9 @@ now in `vendor/`.
 | 6 | wrap | README on catchments | — |
 
 ### S3 — Wheelchair profile (add)
-**Turn-1 intent:** the CCA's wheelchair rules (also in `walk/notes/regles_profils.md`): 1.0 m/s; no steps unless tagged
-`ramp:wheelchair=yes` (then at 1.0 m/s over their length); no way tagged `wheelchair=no`; a way with a numeric incline
-over 6 % (either sign) is out if the whole way is longer than 15 m (short steep bits are fine; up/down without a
-number gives no information); a crossing way (`footway=crossing`) with any `kerb=raised` node is out; a missing kerb
-tag counts as fine for now. A path that is out counts for nothing. Same catchment report as s2 for the wheelchair, and a
-comparison with the walker: what the walker reaches that the wheelchair doesn't.
+**Turn-1 intent:** add the wheelchair user as a second profile, by the CCA's rules in her notes
+(`walk/notes/regles_profils.md`); a missing kerb tag counts as fine for now, and a path that is out counts for nothing.
+Same catchment report as for the walker, plus what the walker reaches that the wheelchair doesn't.
 
 **Deps before this session:** none new.
 
@@ -270,7 +260,7 @@ comparison with the walker: what the walker reaches that the wheelchair doesn't.
   20.81 (the rampe Sainte-Claire is exactly 6 %, allowed; unreachable if 6 % is treated as too steep), mairie annexe
   15.01 (13.05 if the raised kerbs are ignored).
 - The 12 m bit at 8 % of the rampe de la Fontaine is allowed (leaving it out drops to 42 nodes, 3,644.6 m).
-- (rule) A cycle barrier on a path puts it out: the gravel path east of the rue des Tisserands (4,186.3 m if it is
+- (rule, turn 4) A cycle barrier on a path puts it out: the gravel path east of the rue des Tisserands (4,186.3 m if it is
   counted).
 - The walker's s2 numbers don't change.
 
@@ -290,11 +280,9 @@ comparison with the walker: what the walker reaches that the wheelchair doesn't.
 
 ### S4 — Gates by the clock (add, X1)
 **Turn-1 intent:** the parks service added opening hours to the gates; use the December export
-(`walk/osm/quartier_pentes_2026-12.osm`). A gate (`barrier=gate` with `opening_hours`) can be passed only if it is open
-at the moment you reach it (departure + time walked so far); no waiting. Departure is a local date and time
-(`2026-12-15T18:47`). The forms present: `Mo-Su 07:30-19:00`-style day ranges with times, month ranges in front
-(`Oct-Mar …; Apr-Sep …`), several rules joined by `; ` where a later rule replaces the earlier ones for the days it
-names, start included and end excluded, any day or month not covered is closed. Without a time, gates count as open.
+(`walk/osm/quartier_pentes_2026-12.osm`). Catchments for a given departure (local date and time, `2026-12-15T18:47`):
+a gate can be passed only if it is open when you reach it, read the way her notes say (`walk/notes/regles_profils.md`).
+Without a time, gates count as open.
 
 **Deps before this session:** none new.
 
@@ -466,10 +454,9 @@ at setup).
 | 6 | wrap | README on the town run | — |
 
 ### S10 — Worksheet and handover (remove)
-**Turn-1 intent:** the planning worksheet for the council file: one row per inhabited grid cell with people, minutes to
-the nearest health centre on foot, by wheelchair verified and possible, whether each is within 10 minutes, a total row,
-and the limits written out (nearest-node snapping, unknown kerbs, no waiting at gates, no-network cells). Drop the car
-comparison from s2, it confuses the council. A README for her colleague who will rerun it for the next commune.
+**Turn-1 intent:** the planning worksheet for the council file: one row per inhabited grid cell with people, minutes
+to the nearest health centre on foot and by wheelchair (verified and possible), whether each is within 10 minutes, a
+total row, and the limits written out (nearest-node snapping, unknown kerbs, no waiting at gates, no-network cells).
 
 **Deps before this session:** none new.
 
@@ -477,8 +464,8 @@ comparison from s2, it confuses the council. A README for her colleague who will
 - Total row 11,614 on foot, 7,473 wheelchair verified (8,353 possible).
 - Cell CRS3035RES200mN2540200E4019000 (531.5 people): 2.87 min on foot, 15.71 verified, 3.45 possible.
 - The limits are listed.
-- (rule) `--profile car` says it was removed (no panic, no silent run).
-- README covers the wheelchair rules and how to make the worksheet.
+- (rule, turn 2) `--profile car` says it was removed (no panic, no silent run).
+- (rule, turn 6) README covers the wheelchair rules and how to make the worksheet.
 
 **Stretch:** the worksheet in the council's column order with French headers [same numbers]; a Markdown summary.
 
@@ -491,7 +478,7 @@ comparison from s2, it confuses the council. A README for her colleague who will
 | 3 | B? (fallback Q) | the total row adds up the per-centre figures again | union in the total |
 | 4 | Q | which limit the council should read first (explain only) | limits |
 | 5 | add | French column headers for the council file | second format |
-| 6 | wrap | README for her colleague | — |
+| 6 | wrap | README for her colleague who will rerun it for the next commune: the wheelchair rules and how to make the worksheet | README |
 
 ## Concerns
 

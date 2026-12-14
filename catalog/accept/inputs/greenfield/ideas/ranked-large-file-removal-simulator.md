@@ -158,16 +158,16 @@ export, runbook, drop the file-size figure.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read manifests** (support) | read a chunkvault copy and print per-chunk reference counts and a vault summary, starting with the 2016 test vault | trio 24 refs / 7 chunks / 2,414,981 B; zero block 9 refs in 3 snapshots; archive 26,904 refs, 1,049 chunks, 39,994,039,558 B with the 3 duplicate index lines counted once; paths with spaces | vaultmeta/FORMAT.md, vaultmeta/trio/, vaultmeta/archive/ | start, B?, Q, add, T, wrap | Unity in `third_party/` |
-| 2 | **Bytes back for one person** (add) | drop everything owned by `jlee` in every snapshot: bytes that come back, bytes that stay because shared, and the file-size figure the partners know from `du` | jlee 4,989,959,558 B freed, 820,553,252 B shared; `jleeuwen` not matched (12.9 GB); orphans not counted (7.9 GB); stored not raw | vaultmeta/archive/ | start, B?, Q, M, T, wrap | none new |
+| 1 | **Read manifests** (support) | a read-only dry-run tool; first, a vault summary from the test vault, then the archive | trio 24 refs / 7 chunks / 2,414,981 B; zero block 9 refs in 3 snapshots; archive 26,904 refs, 1,049 chunks, 39,994,039,558 B with the 3 duplicate index lines counted once; paths with spaces | vaultmeta/FORMAT.md, vaultmeta/trio/, vaultmeta/archive/ | start, B?, Q, add, T, wrap | Unity in `third_party/` |
+| 2 | **Bytes back for one person** (add) | drop everything owned by `jlee` in every snapshot: bytes that come back and bytes that stay because shared | jlee 4,989,959,558 B freed, 820,553,252 B shared; `jleeuwen` not matched (12.9 GB); orphans not counted (7.9 GB); stored not raw | vaultmeta/archive/ | start, B?, Q, M, T, wrap | none new |
 | 3 | **Folder removal** (add) | preview removing `projects/2017-competitions/` from every snapshot | 4,950,881,135 B; `-archief` sibling not taken (6.6 GB); nested `references/2017-competitions/` copy keeps 625 MB; no-slash same; (rule) 2017+2018 together 10,149,340,056 ≠ sum 9,906,051,470 | vaultmeta/archive/ | start, B?, Q, add, C?, wrap | none new |
 | 4 | **Legal holds** (add) | the office's hold list applies: held bytes and which hold protects them | 2017 with holds 413,894,786 freed / 4,536,986,349 held; LH-2025-004 4,340,052,033, LH-2026-002 3,522,236,873, 87 chunks under both; tab-separated path with a space; (rule) LH-2024-009 reported; (rule) explain a chunk | vaultmeta/holds.txt, vaultmeta/archive/ | start, B?, Q, add, T, wrap | none new |
-| 5 | **Plan files** (refactor) | selections move into plan files; the partners' two options compared, reproducibly, with JSON | A 3,700,584,995 B; B 559,107,601 B (9.59 GB held); hidden plan C 3,724,484,299; JSON identical twice; (rule) A+B 4,259,692,596; (rule) typo named | vaultmeta/plans/option-a-thin-monthlies.plan, vaultmeta/plans/option-b-old-competitions.plan, vaultmeta/holds.txt | start, B?, Q, M, T, wrap | cJSON in `third_party/` |
+| 5 | **Plan files** (refactor) | selections move into plan files; the partners' two options compared | A 3,700,584,995 B; B 559,107,601 B (9.59 GB held); hidden plan C 3,724,484,299; JSON identical twice; (rule) A+B 4,259,692,596; (rule) typo named | vaultmeta/plans/option-a-thin-monthlies.plan, vaultmeta/plans/option-b-old-competitions.plan, vaultmeta/holds.txt | start, B?, Q, M, T, wrap | cJSON in `third_party/` |
 | 6 | **Orphans** (add) | chunks in the index nobody references, as their own group | 42 chunks / 2,909,281,243 B in two groups (2024-11-03_0200: 19, 2025-06-15_0200: 23); plans unchanged; (rule) explain an orphan; (rule) pack pk202506150200-00 is all orphans | vaultmeta/archive/ | start, B?, Q, add, add, wrap | none new |
 | 7 | **Missing manifest** (support, **X1**) | the scrub ate one manifest: the estimate must become a range | 2026-11-08_0200 named; option B 223,618,826–436,684,814 B; (rule) 2 unaccounted chunks 57,616,254 B; (rule) dropping the lost snapshot refused | vaultmeta/archive-1214/ | start, X, B?, Q, add, wrap | none new |
 | 8 | **Stale dry runs** (reliability, **X2**) | a dry run saved Monday must say it's stale when a snapshot landed since | stale + `2026-12-08_1430` named, nonzero exit; 559,107,601 → 490,616,446 B; unchanged copy valid; (rule) moved copy valid | vaultmeta/archive/, vaultmeta/archive-1208/ | start, X, B?, Q, M, wrap | sha256.c in `third_party/` |
 | 9 | **The projects vault** (optimise, **X3**) | the real vault: delta manifests, and a cut-off table that matches full dry runs, fast | 29,598,523 refs, 86,405 chunks; drop-before 2026-03-01 54,214,552,521 B = table row k=119; rows k=100/300; plan < 60 s, table < 120 s; (rule) < 1 GB RSS; same output twice | vaultmeta/projects/ (generated) | start, L, X, M, T, wrap | none new |
-| 10 | **Sign-off export** (remove) | export option B with freed/held/shared and the hashes of what was read; runbook for the partners; drop the file-size figure | 559,107,601 / 9,590,232,455 / 382,088,257 B; catalog + index sha256 listed; vault byte-identical after; (rule) the 10,792,630,406 file-size figure gone; RUNBOOK.md | vaultmeta/plans/option-b-old-competitions.plan, vaultmeta/archive/ | start, remove, B?, Q, add, wrap | none new |
+| 10 | **Sign-off export** (remove) | export option B with freed/held/shared and the hashes of what was read | 559,107,601 / 9,590,232,455 / 382,088,257 B; catalog + index sha256 listed; vault byte-identical after; (rule) the 10,792,630,406 file-size figure gone; RUNBOOK.md | vaultmeta/plans/option-b-old-competitions.plan, vaultmeta/archive/ | start, remove, B?, Q, add, wrap | none new |
 
 ## Session plans
 
@@ -175,13 +175,11 @@ export, runbook, drop the file-size figure.
 > for the prompt writer, never wording.
 
 ### S1 — Read manifests (support)
-**Turn-1 intent:** Bram wants a separate C tool, `reclaim`, that reads copies of chunkvault metadata and never writes
-to them. The copies are in `vaultmeta/` next to the project and the format is in `vaultmeta/FORMAT.md`. First: read a
-vault copy (VAULT, catalog, chunks.idx, manifests) and print, per chunk, how many references it has (every `c` line
-counts, also when a chunk repeats inside one file) and in how many snapshots, plus a summary: snapshots, files,
-references, distinct chunks, and the bytes on disk (the `stored` column) of the chunks the manifests use. Start with
-the three-snapshot test vault `vaultmeta/trio/`, then the archive vault `vaultmeta/archive/`. C11 with CMake; Unity is in
-`third_party/unity/` for the tests; nothing else, no internet.
+**Turn-1 intent:** Bram wants `reclaim`, a separate C tool that answers "what would deleting this really give back?"
+on copies of chunkvault metadata, never writing to them, so the partners can choose what to prune before the NAS
+fills. The format is in `vaultmeta/FORMAT.md`. First move: read a vault copy and print a summary (snapshots, files,
+chunk references, distinct chunks and their bytes on disk), on the test vault `vaultmeta/trio/`, then
+`vaultmeta/archive/`. C11 with CMake, Unity in `third_party/unity/`, no internet.
 
 **Deps before this session:** Unity v2.6.0 in `third_party/unity/`.
 
@@ -191,7 +189,7 @@ the three-snapshot test vault `vaultmeta/trio/`, then the archive vault `vaultme
   duplicate lines in chunks.idx (FORMAT.md §3) are counted once (counting them twice adds the three chunks again).
 - Paths with spaces (`projects/2019-Bibliotheek Zuid/...`, `.../Kade Oost/...`) are read whole: the counts above
   depend on it.
-- (rule) Looking up one chunk: the trio zero block (`84b85849…`) has 9 references in 3 snapshots; the first render chunk
+- (rule, turn 4) Looking up one chunk: the trio zero block (`84b85849…`) has 9 references in 3 snapshots; the first render chunk
   (`645e6f55…`) 4 in 3 (the copy in the second snapshot); the archive's 128 MiB zero block 363 in 33.
 - `ctest` passes offline.
 
@@ -202,7 +200,7 @@ per-snapshot reference counts [sum = 26,904].
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (support) | turn-1 ask | readers, chunk table, summary |
+| 1 | start (support) | turn-1 ask | readers, summary |
 | 2 | B? (fallback Q) | the stored total is 196 MB higher than his `awk` over chunks.idx with `sort -u` | duplicate index lines |
 | 3 | Q | why the zero block has so many references but takes almost no space (explain only) | stored vs raw, repeats |
 | 4 | add | look up one chunk by its hash | per-chunk lookup |
@@ -210,12 +208,10 @@ per-snapshot reference counts [sum = 26,904].
 | 6 | wrap | README: build, run, what the numbers mean | — |
 
 ### S2 — Bytes back for one person (add)
-**Turn-1 intent:** Jia Lee (`jlee`) left in 2025; the partners ask what deleting her files from every snapshot of the
-archive vault would give back. A chunk comes back only if every reference to it is one of the dropped ones; chunks
-referenced by any other file in any snapshot stay. Print the bytes that come back (bytes on disk from `stored`, exact,
-plus GiB), how many chunks, the bytes of her chunks that stay because someone else's file uses them, and next to it
-the plain file-size total of what is dropped (each file version once: same path, size and mtime), the figure the
-partners know from `du`, so he can show why they differ. Chunks nobody references at all are not part of this.
+**Turn-1 intent:** Jia Lee (`jlee`) left in 2025, and the partners ask what deleting her files from every snapshot of
+the archive vault would give back. Add that dry run: the bytes on disk that come back and how many chunks, and the
+bytes of hers that stay because some other file still uses them. A chunk comes back only when every reference to it
+is dropped; chunks nobody references are not part of this.
 
 **Deps before this session:** none new.
 
@@ -236,7 +232,7 @@ partners know from `du`, so he can show why they differ. Chunks nobody reference
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | selection by owner, freed vs shared |
 | 2 | B? (fallback Q) | the figure includes Jan van Leeuwen's films | exact owner match |
-| 3 | Q | why her 10.8 GB of files give back only 5 GB (explain only) | dedup across snapshots |
+| 3 | add | the partners quote her 10.8 GB from `du`: show that plain file-size total (each file version once: same path, size and mtime) next to the bytes back, and say why they differ | dedup across snapshots |
 | 4 | M | several owners at once | combined selection |
 | 5 | T | a unit test where a shared chunk must stay | accounting rule |
 | 6 | wrap | README on dry runs | — |
@@ -304,11 +300,10 @@ once in the total).
 | 6 | wrap | README on holds | — |
 
 ### S5 — Plan files (refactor)
-**Turn-1 intent:** the partners have two options, written as plan files in `vaultmeta/plans/`. Bram's plan syntax, one
-rule per line, `#` comments: `drop-snapshot ID`, `drop-before YYYY-MM-DD` (snapshots created before that date, UTC),
-`keep ID` (never dropped as a whole snapshot), `drop-path FOLDER`, `drop-owner USER`. Move the selection model onto
-plan files (the command-line options become shorthand for the same thing), run both options with the holds, and write
-the result as JSON too (cJSON is in `third_party/cjson/`) — the same plan must give identical output every time.
+**Turn-1 intent:** the partners have two options, written as plan files in `vaultmeta/plans/`. Move the selection
+model onto plan files, one rule per line with `#` comments, in Bram's syntax: `drop-snapshot ID`, `drop-before
+YYYY-MM-DD` (created before, UTC), `keep ID` (never dropped whole), `drop-path FOLDER`, `drop-owner USER`. The
+command-line options become shorthand for the same thing. Run both options with the holds.
 
 **Deps before this session:** cJSON v1.7.18 in `third_party/cjson/`.
 
@@ -318,7 +313,7 @@ the result as JSON too (cJSON is in `third_party/cjson/`) — the same plan must
 - Option B (both competition folders): 559,107,601 freed, 9,590,232,455 held, 382,088,257 shared — the snapshot hold
   keeps over 90 % of it.
 - A plan file the checks bring (owner + two snapshots + a home folder): 3,724,484,299 freed.
-- JSON for the same plan is byte-identical across runs and carries the same figures and hold ids.
+- (rule, turn 5) JSON for the same plan is byte-identical across runs and carries the same figures and hold ids.
 - (rule) Both options in one run: 4,259,692,596.
 - (rule) An unknown keyword (`drop-paht` on line 3) stops the run and names the line.
 
@@ -330,11 +325,11 @@ vaultmeta/holds.txt; check-only `plan-c-office-whatif.plan`, `plan-typo.plan`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (refactor) | turn-1 ask | plan parser, one selection model, JSON |
+| 1 | start (refactor) | turn-1 ask | plan parser, one selection model |
 | 2 | B? (fallback Q) | option B gives back only half a gigabyte: is that real | holds dominate (explain) |
 | 3 | B? (fallback Q) | a typo in a plan is silently ignored | parse errors with line numbers |
 | 4 | M | both options at once | union of plans |
-| 5 | T | run the same plan twice and diff the JSON | determinism |
+| 5 | add | the partners want the result as JSON they can diff (cJSON is in `third_party/cjson/`); the same plan must give identical output every time | JSON, determinism |
 | 6 | wrap | README on plan files | — |
 
 ### S6 — Orphans (add)
@@ -457,11 +452,9 @@ same output].
 | 6 | wrap | README on the big vault | — |
 
 ### S10 — Sign-off export (remove)
-**Turn-1 intent:** the partners sign option B on paper. Export it as one JSON file: the plan, the holds, freed / held /
-shared bytes (with chunk counts), per hold, and the sha256 of every metadata file reclaim read, so anyone can check with
-`sha256sum` that the copy is what was reviewed and that reclaim changed nothing. Write `RUNBOOK.md` for the partners:
-how to check the hashes, re-verify the dry run before the prune, what the holds mean. And drop the file-size ("du")
-figure from every report: the partners keep quoting it.
+**Turn-1 intent:** the partners sign option B on paper. Make the sign-off export: one JSON file with the plan, the
+holds, the freed / held / shared bytes (with chunk counts, per hold) and the sha256 of every metadata file reclaim
+read, so anyone can check with `sha256sum` that the copy is what was reviewed and that reclaim changed nothing.
 
 **Deps before this session:** none new.
 
@@ -469,8 +462,8 @@ figure from every report: the partners keep quoting it.
 - The export for option B: freed 559,107,601, held 9,590,232,455, shared 382,088,257 (sum 10,531,428,313 touched).
 - It lists the sha256 of `catalog` and `chunks.idx`; `sha256sum` over the vault copy after the export matches all 36
   files' hashes from before (nothing written into the copy).
-- (rule) The file-size total is gone: the jlee run no longer prints 10,792,630,406.
-- RUNBOOK.md covers hashes, re-verify and holds.
+- (rule, turn 2) The file-size total is gone: the jlee run no longer prints 10,792,630,406.
+- (rule, turn 5) RUNBOOK.md covers hashes, re-verify and holds.
 
 **Stretch:** a plain-text summary page for printing [same figures]; `reclaim proof --check EXPORT VAULT` re-hashing
 [matches].
@@ -483,7 +476,7 @@ figure from every report: the partners keep quoting it.
 | 2 | remove | drop the file-size figure everywhere | removal |
 | 3 | B? (fallback Q) | the export's three figures don't add up to what the plan touches | bucket invariant |
 | 4 | Q | how a partner checks nothing was changed (explain only) | read-only proof |
-| 5 | add | RUNBOOK.md | runbook |
+| 5 | add | RUNBOOK.md for the partners: how to check the hashes, re-verify the dry run before the prune, what the holds mean | runbook |
 | 6 | wrap | README for whoever maintains chunkvault next | — |
 
 ## Concerns

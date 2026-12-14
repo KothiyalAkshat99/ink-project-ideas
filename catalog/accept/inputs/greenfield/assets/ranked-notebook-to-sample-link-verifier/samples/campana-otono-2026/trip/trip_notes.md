@@ -37,3 +37,29 @@ lab intake 8–9 April.
   Excel and saved it as CSV (intake/recepcion_2026-04-08.csv). Some vials got scanned twice.
 - trip/streams.csv: stream list with reference coordinates, land tenure and data-release consent (si / no /
   pendiente). Only "si" may be published.
+
+## How I link vials to notes (rules from my old spreadsheet)
+- Exact: the note's label is the vial's code (upper/lower case and spaces around it don't matter) and the note was
+  taken on the bag date (the date pencilled on the bag, in the intake list).
+- Two notes on that day carry the label: "conflict", with both note ids, no link.
+- The label is only on notes of other days: "date mismatch".
+- Partial labels (three digits, a dash and a letter, e.g. 017-B): the candidates are the vials whose code ends in it,
+  bagged on the note's day and not already linked exactly. One candidate: link it, "partial". More: the note is
+  "held" and its candidates are ranked by distance from the note's GPS to each stream's reference point in
+  trip/streams.csv (show the metres).
+- "By time", the old trick, last: for a vial whose code is in no note, take its sibling vials (same stream, same bag
+  date) that linked by label and the earliest of their notes' times; pick the nearest note from the same tablet within
+  30 minutes whose label is not a full code and matched nothing (a note waiting in review is not free). Otherwise
+  "no note".
+
+## Reviewing held notes
+- One question per held note: its candidates by rank, or hold.
+- Replaying a review: answers piped in, one line per held note (the candidate's number, or h to hold), or a
+  decisions file, CSV note_key,choice (choice = a vial code or hold). A saved decision shows as "reviewed".
+
+## Tablet B's clock (how to get the real times back)
+- The reset notes are tablet B's notes stamped before 2026.
+- For each waypoint in crew B's Garmin file, the earliest reset note within 150 m of it is an anchor;
+  its offset = waypoint time - note time.
+- The offset for all reset notes is the median of the anchors' offsets (whole seconds; a half rounds up).
+  Inferred time = stamp + offset. Keep the original stamp and the device id.

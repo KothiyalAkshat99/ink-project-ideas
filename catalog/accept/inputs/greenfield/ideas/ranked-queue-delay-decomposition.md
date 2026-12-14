@@ -170,7 +170,7 @@ PSP timeouts, and everything waited.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read spans** (support) | one job's lifecycle in order from the collector lines, UTC ms, hosts, queue wait, total | lines in export order; 10 spans; enqueue 08:21:07.405, attempts on wrk-02 (nack) and wrk-06 (ack 13.63); queue 0.178 s; total 6.227 s, not stretched by the e-mail hand-off | confirm-p99/one_job.jsonl | start, B?, Q, add, T, wrap | none |
+| 1 | **Read spans** (support) | a tool that splits job latency for the post-mortems; first, one job's lifecycle from the collector lines, queue wait, total | lines in export order; 10 spans; enqueue 08:21:07.405, attempts on wrk-02 (nack) and wrk-06 (ack 13.63); queue 0.178 s; total 6.227 s, not stretched by the e-mail hand-off | confirm-p99/one_job.jsonl | start, B?, Q, add, T, wrap | none |
 | 2 | **Phase durations** (add) | queued / working / retry per job for the 09:00 window, adding up to total; counts and sums | 552 jobs (health checks, order look-ups, e-mail spans aren't jobs); 54 with a retry; working 218.63 s; sample job ±2 ms; sums = total 1,949.7 s | confirm-p99/window_0900.jsonl | start, B?, Q, M, T, wrap | none |
 | 3 | **Retries and the cap** (add) | at most 4 attempts; backoff is retry; work of jobs that hit the cap is cancelled | 2 dead-lettered; 21 confirmed on the 4th attempt are not capped (550 confirmed); cancelled 6.76 s; working 211.87 s; (rule) attempts 498/21/10/23 | confirm-p99/window_0900.jsonl, confirm-p99/rabbitmq/definitions-checkout.json | start, B?, Q, add, T, wrap | none |
 | 4 | **Clock skew** (add, **X1**) | subtract the measured offsets per host; no queue time may go negative | queued sum −62.85 → +1.53 s; 59 negatives → 0; total 2,020.9 s; wrk-07 job 0.339 s; (rule) wrk-08 named as missing, taken as 0 | confirm-p99/clock_offsets.toml, confirm-p99/window_0900.jsonl | start, X, B?, Q, add, wrap | none |
@@ -187,13 +187,11 @@ PSP timeouts, and everything waited.
 > for the prompt writer, never wording.
 
 ### S1 — Read spans (support)
-**Turn-1 intent:** Lena wants a Go command-line tool, `qsplit`, to take apart confirmation latency from the
-collector's trace exports. Start small: `confirm-p99/one_job.jsonl` is one confirmation job copied out of the gateway
-collector's file export (OTLP/JSON, one export batch per line, lines in the order the collector wrote them). Print
-the job's lifecycle in time order: enqueue (the end of the `confirmations publish` span), and for each attempt the
-dequeue (start of its `confirmations process` span), its end and how it was settled (ack / nack / reject, from the
-settle span under it), with the host for each step. Times in UTC with milliseconds. Under it: how long the message
-waited before the first dequeue, and the total from enqueue to the final ack. Standard library only, no internet.
+**Turn-1 intent:** Lena wants `qsplit`, a Go CLI that splits each confirmation job's latency into queueing, work and
+retry from the collector's trace exports: two post-mortems argued over graphs. Start small: `confirm-p99/one_job.jsonl`
+is one job from the collector's OTLP/JSON file export. Print its lifecycle in time order (enqueue at the end of the
+`confirmations publish` span, then each attempt with host and settle outcome) in UTC milliseconds, then the queue wait
+and the total to the final ack. Standard library only.
 
 **Deps before this session:** none.
 
@@ -220,13 +218,11 @@ parent/child structure [10 spans, the settle spans under their attempts].
 | 6 | wrap | README: what a job is in this tool | — |
 
 ### S2 — Phase durations (add)
-**Turn-1 intent:** now a whole window: `confirm-p99/window_0900.jsonl` has every span the collector wrote for the
-jobs published from 09:00 to 09:10 local on 18 Nov (08:00–08:10 UTC), plus whatever else the services traced. A job
-is a trace with a publish to `confirmations`; its attempts are the `confirmations process` spans. For every job:
-queued (enqueue to the first dequeue), working (the attempts' durations added up), retry (the gaps between one
-attempt's end and the next attempt's start) and the total (enqueue to the last attempt's end). The three must add up
-to the total, to the microsecond. Under the table: number of jobs, how many needed more than one attempt, and the sum
-and mean of each phase. One job on its own when she gives a trace id.
+**Turn-1 intent:** now a whole window: `confirm-p99/window_0900.jsonl` holds every span written for the jobs
+published 09:00–09:10 local on 18 Nov, plus whatever else got traced. A job is a trace with a publish to
+`confirmations`. Split every job into queued (to the first dequeue), working (its attempts) and retry (the gaps
+between attempts), adding up to its total to the microsecond; under the table the job count, how many retried and
+each phase's sum. A trace id shows one job alone.
 
 **Deps before this session:** none new.
 
@@ -250,11 +246,10 @@ and mean of each phase. One job on its own when she gives a trace id.
 | 6 | wrap | README on phases | — |
 
 ### S3 — Retries and the cap (add)
-**Turn-1 intent:** a job gets at most 4 attempts: the first plus 3 retries (5 s, 15 s, 45 s TTL queues, see
-`rabbitmq/definitions-checkout.json`). The gap between attempts counts as retry. When the 4th attempt fails the
-worker rejects the message into `confirmations.dlq`: the work of every attempt of such a job is wasted and goes into a
-fourth phase, cancelled, instead of working. Show per outcome (confirmed, dead-lettered) how many jobs, and the
-cancelled sum next to the others. There was a PSP 503 blip at 09:04 in this window.
+**Turn-1 intent:** a job gets at most 4 attempts, the first plus three retries (`notes/confirm-worker.md`); the gap
+between attempts counts as retry. When the 4th attempt fails the message is rejected into the DLQ: the work of all
+that job's attempts was wasted and goes into a fourth phase, cancelled, instead of working. Show per outcome
+(confirmed, dead-lettered) how many jobs, and the cancelled sum next to the others.
 
 **Deps before this session:** none new.
 

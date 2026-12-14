@@ -16,6 +16,8 @@ rule id is skipped until the planner releases that rule.
 | R_list | s7 | Turn 4 (add): list the recorded exceptions with requirement, protocol, owner, date. | s7.list |
 | R_stale | s8 | Turn 3 (B?): an exception goes stale when a function implementing its requirement changed in the new commits. | s8.stale_decision |
 | R_resume | s9 | Turn 3 (B?): a run killed half-way resumes from its progress file without redoing finished PRs, same totals. | s9.resume |
+| R_bad_inputs | s9 | Turn 4 (M): the PRs whose files are missing or broken are named, listed at the end. | s9.bad_inputs_named |
 | R_no_count_generic | s10 | Turn 2 (remove): the what-if switch that counted generic tests is dropped with a clear message. | s10.no_count_generic |
+| R_readme | s10 | Turn 6 (wrap): a README for reviewers: how to run the gate on a PR, record a bench exception and read the report. | s10.readme |
 
 Specs per session: s1 8, s2 8, s3 6, s4 5, s5 5, s6 5, s7 7, s8 6, s9 5, s10 6
