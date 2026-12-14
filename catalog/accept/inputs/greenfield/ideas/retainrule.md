@@ -132,14 +132,14 @@ action), `queue/trigger-needed.csv` (system,key,class,missing_trigger), `manifes
 
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
-| 1 | **The schedule as code** (add) | her schedule language: parse, check every revision, diff two revisions | 3 revisions clean; draft with 5 errors, all reported with lines; diffs match CHANGES.txt; revision in force on a date | schedule/, schedule/LANGUAGE.md, schedule/CHANGES.txt | xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1 |
+| 1 | **The schedule as code** (add) | retention schedule as code: parse and check her revisions (diff and dates later in the session) | 3 revisions clean; draft with 5 errors, all reported with lines; diffs match CHANGES.txt; revision in force on a date | schedule/, schedule/LANGUAGE.md, schedule/CHANGES.txt | xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1 |
 | 2 | **Classifying the exports** (add) | mapping files for the share and the case system; classification CSV; unclassified report | first match; `*` is one segment; NTFS paths case-insensitive; `where … in (…)`; unclassified listed | mappings/fileshare.map, mappings/cases.map, exports/fileshare-2026-01.csv, exports/cases-2026-01.csv | CsvHelper 33.0.1 |
 | 3 | **Monthly proposals and the approval chain** (add) | monthly disposal proposals; signed approval chain; delete approved folders on the share | due = trigger + period; FY end; 29 Feb; permanent/open never; one open batch per record; order enforced; digest; deletes exactly the batch | exports/fileshare-testcopy.csv, share-testcopy/ | Microsoft.Data.Sqlite 8.0.11 |
 | 4 | **Trigger needed** (reliability (fix from a records officer's spot check and new exports)) | missing trigger dates never make a record due; trigger-needed queue; record a trigger date | 43 queued; none proposed; recently active not queued; recorded date makes PRJ-L101 due, PRJ-L108 not | notes/spot-check-2026-02.txt, exports/fileshare-2026-02.csv, exports/cases-2026-02.csv | — |
 | 5 | **Legal holds** (add) | holds by class, path, case or custodian override disposal; release with a reason; hold report | held never proposed; release restores; case hold covers its share folder; custodian covers cases + folders; hold after approval | exports/fileshare-2026-02.csv, exports/cases-2026-02.csv | — |
 | 6 | **Revision 4** (support (new published revision)) | revision 4 with transitional rules; proposals name the revision applied | transition keeps 3y for applications closed before 1 April; 7y personnel for all; revision column; diff shows transitions | schedule-incoming/rev4-2026-04-01.rrs | — |
 | 7 | **Manifests instead of deletes** (remove) | the security review withdraws delete rights: remove direct deletion; disposal manifests for the storage team | manifest = approved destroy items; share untouched; old delete refused; fields incl. revision and digest | notes/security-review-2026-05.txt | — |
-| 8 | **Certificates** (add) | import the storage team's confirmations; destruction certificate per complete batch; ageing of unconfirmed items | no certificate while incomplete; unexpected path flagged; 37 days; certificate content; ageing clears | storage/confirmations-2026-02-12.csv, storage/confirmations-2026-03-20.csv | — |
+| 8 | **Certificates** (add) | import the storage team's confirmations; destruction certificate per complete batch (ageing later in the session) | no certificate while incomplete; unexpected path flagged; 37 days; certificate content; ageing clears | storage/confirmations-2026-02-12.csv, storage/confirmations-2026-03-20.csv | — |
 | 9 | **Decision tables and explanations** (refactor (auditors want stable explanations)) | compile evaluation to decision tables; stable JSON explanation per record; decisions unchanged | explain names map file:line, class, revision, trigger date + source, due; trigger-needed explained; same bytes twice; sample in one go | notes/explain-request.txt, notes/sample-2026.csv | — |
 | 10 | **The mail archive** (support (third source system)) | the mail archive's JSON-lines export with its own tags, dates and litigation-hold flag | classes via tags; earlier systems unchanged; dd/MM/yyyy; archive hold; grants folders queued | exports/mailarchive-2026-06.jsonl, mappings/mailarchive.map, notes/mail-archive-export.txt | — |
 
@@ -154,19 +154,20 @@ source system (s10, support). Non-add beats: s4, s6, s7, s9, s10.
 > prompt writer, never wording.
 
 ### S1 — The schedule as code (add)
-**Turn-1 intent:** wants a C# (.NET 8) command-line tool `retainrule` that treats the agency's records retention schedule as code. She has typed the three published revisions into schedule/ in a small language she describes in schedule/LANGUAGE.md (schedule, revision, effective, supersedes; classes with cite, trigger, retain, action). First: parse it, `schedule check` a file or the whole folder (every problem with its line number, non-zero exit), and `schedule diff` two revisions (classes added, removed, and changed period, trigger or action), so the revision history in schedule/CHANGES.txt can be checked against the files. xUnit for tests; packages come from the local feed in packages/, no internet.
+**Turn-1 intent:** wants a C# (.NET 8) command-line tool `retainrule` that treats the agency's records retention schedule as code, so the systems' exports can one day be classified and disposed of from it, not from a PDF. She has typed the three published revisions into schedule/ in the small language described in schedule/LANGUAGE.md. First: parse it, and `schedule check` a file or the whole folder (problems with line numbers, non-zero exit). xUnit tests; packages from the local feed (packages/), no internet.
 **Deps:** xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1.
 **Fixtures:** schedule/, schedule/LANGUAGE.md, schedule/CHANGES.txt.
-**Hidden checks:** `schedule check schedule/` exits 0; the colleague's draft (check_inputs, five problems: ADM-02 without cite at 13, `6 yrs` at 21, duplicate FIN-03 at 24, trigger `left-agency` at 32, action `shred` at 34) exits non-zero; (rule) all five reported with lines in one run; diff rev2→rev3 names ADM-03, IT-01, GRT-02 5→3, GRT-03, ADM-02 and not FIN-04/HR-01; diff rev1→rev2 names FIN-03 7→6, FIN-04, GRT-03, ADM-04; (rule) `schedule at 2019-12-31` shows revision 1's classes (ADM-03 yes, FIN-04 no) and 2020-01-01 revision 2's.
+**Hidden checks:** `schedule check schedule/` exits 0; the colleague's draft (check_inputs, five problems: ADM-02 without cite at 13, `6 yrs` at 21, duplicate FIN-03 at 24, trigger `left-agency` at 32, action `shred` at 34) exits non-zero; (rule) all five reported with lines in one run; (rule, turn 3) diff rev2→rev3 names ADM-03, IT-01, GRT-02 5→3, GRT-03, ADM-02 and not FIN-04/HR-01; (rule, turn 3) diff rev1→rev2 names FIN-03 7→6, FIN-04, GRT-03, ADM-04; (rule) `schedule at 2019-12-31` shows revision 1's classes (ADM-03 yes, FIN-04 no) and 2020-01-01 revision 2's.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | parser, check, diff |
+| 1 | start (add) | turn-1 ask | parser, check |
 | 2 | add | check should list every problem in the file at once, each with its line | all problems |
-| 3 | add | which revision was in force on a given date, with its classes | schedule at |
-| 4 | B? | the 18-month class in her test file was read as 18 years | months |
-| 5 | Q | how the differ decides that a class changed rather than was removed and re-added (explain only) | design |
-| 6 | wrap | README: the language, check and diff | — |
+| 3 | add | she wants to hold schedule/CHANGES.txt against the files: `schedule diff` two revisions (classes added, removed, and changed period, trigger or action) | diff |
+| 4 | add | which revision was in force on a given date, with its classes | schedule at |
+| 5 | B? | the 18-month class in her test file was read as 18 years | months |
+| 6 | Q | how the differ decides that a class changed rather than was removed and re-added (explain only) | design |
+| 7 | wrap | README: the language, check and diff | — |
 
 ### S2 — Classifying the exports (add)
 **Turn-1 intent:** next: classify the systems' metadata exports into schedule classes. She has written a mapping file per system (mappings/fileshare.map and mappings/cases.map: the export's key column, which columns hold which dates, then rules in order, first match wins; path rules with * for one folder level and ** for any depth, and the share is Windows so paths are not case-sensitive; where-rules on the case export's fields). `retainrule classify` writes classification.csv (system,key,class, UNCLASSIFIED when no rule matches) for January's exports in exports/.
@@ -184,7 +185,7 @@ source system (s10, support). Non-add beats: s4, s6, s7, s9, s10.
 | 6 | wrap | README: writing mapping files | — |
 
 ### S3 — Monthly proposals and the approval chain (add)
-**Turn-1 intent:** now the monthly cycle. `retainrule propose 2026-01` writes proposals/2026-01.csv (system,key,class,revision,trigger,trigger_date,due_date,action) with every record due by the month's last day under the revision in force then. Each batch goes through approvals in order: the business owner, then the records lead, then legal, each entry with name, role and date, kept in the workspace. Once all three have approved, `retainrule dispose` should delete the approved destroy folders on the file share itself; the storage team's request queue takes weeks and she wants the approved backlog gone before the migration. She has a test copy of the Finance area (share-testcopy/, listed in exports/fileshare-testcopy.csv) to try it on. Every command takes --today so she can replay a month.
+**Turn-1 intent:** now the monthly cycle she will run from here on. `retainrule propose 2026-01` writes proposals/2026-01.csv (system,key,class,revision,trigger,trigger_date,due_date,action) with every record due by the month's last day under the revision in force then. The business owner, the records lead and legal approve a batch (kept in the workspace); then `retainrule dispose` deletes the approved destroy folders on the share itself, since the storage team's queue takes weeks. Try it on the Finance test copy (share-testcopy/). Commands take --today.
 **Deps:** Microsoft.Data.Sqlite 8.0.11.
 **Fixtures:** exports/fileshare-testcopy.csv, share-testcopy/.
 **Hidden checks:** proposals/2026-01.csv equals truth/s3_proposal_2026-01.csv; no Finance/Accounts (permanent) or FY2025-26 (open) rows; PV-1388's row reads `end-of-financial-year,2014-03-31,2020-03-31`; FOI-2020-099 is `2020-02-29,2023-02-28`; the test copy's proposal equals truth; (rule) February after January (not disposed) equals truth/s3_proposal_2026-02_after_jan.csv; (rule) approval entries show business-owner, records-lead, legal, the three names and a 64-hex digest; after the full chain the share test copy keeps exactly truth/s3_testcopy_remaining.txt; (rule) with legal before the records lead, nothing is deleted.
@@ -199,7 +200,7 @@ source system (s10, support). Non-add beats: s4, s6, s7, s9, s10.
 | 6 | wrap | README: the monthly cycle | — |
 
 ### S4 — Trigger needed (reliability (fix from a records officer's spot check and new exports))
-**Turn-1 intent:** field report: the records officer's spot check of the 2024 manual disposals (notes/spot-check-2026-02.txt) found project folders destroyed on last-modified dates because nobody had closed them, and February's exports now include 30 project folders migrated from the old ECM with no closure date, personnel folders never closed and a few cases marked CLOSED without a date. Her ruling: a missing trigger date never makes a record due. Records whose trigger date is missing and that have been dormant longer than their retention period go to a trigger-needed queue (queue/trigger-needed.csv: system,key,class,missing_trigger) so someone can find the real date; `retainrule trigger set` records a date with who and a note.
+**Turn-1 intent:** field report: the records officer's spot check of the 2024 manual disposals (notes/spot-check-2026-02.txt) found project folders destroyed on last-modified dates because nobody had closed them, and February's exports now include 30 project folders migrated from the old ECM with no closure date, personnel folders never closed and a few cases marked CLOSED without a date. Her ruling: a missing trigger date never makes a record due. Records whose trigger date is missing and that have been dormant longer than their retention period go to a trigger-needed queue (queue/trigger-needed.csv: system,key,class,missing_trigger) so someone can find the real date.
 **Fixtures:** notes/spot-check-2026-02.txt, exports/fileshare-2026-02.csv, exports/cases-2026-02.csv.
 **Hidden checks:** queue/trigger-needed.csv equals truth/s4_queue.csv; the February proposal contains none of PRJ-L101, L178, L304, E2000, GR-2013-3304 and equals truth/s4_proposal_2026-02.csv; (rule) PRJ-L404/L411/L439 (active in November 2025) not queued; (rule) after `trigger set` the proposal has `fileshare,Projects/PRJ-L101,PRJ-01,3,closed,2015-06-30,2022-06-30,destroy`, not PRJ-L108, and neither is still queued while PRJ-L115 is.
 
@@ -239,27 +240,27 @@ source system (s10, support). Non-add beats: s4, s6, s7, s9, s10.
 | 6 | wrap | README: adding a revision | — |
 
 ### S7 — Manifests instead of deletes (remove)
-**Turn-1 intent:** the internal security review (notes/security-review-2026-05.txt) bans application accounts from holding delete rights on corporate storage from 1 June; destruction is done by the storage team under change control. Remove the direct deletion added in s3: the share-root setting, the delete code and its service-account configuration go. `dispose` now writes manifests/<batch>.csv for the storage team, one line per approved destroy item with path, size, class, schedule revision, batch and the batch's approval digest. Asking for the old direct delete must say clearly that it is gone.
+**Turn-1 intent:** the internal security review (notes/security-review-2026-05.txt) bans application accounts from holding delete rights on corporate storage from 1 June; destruction is done by the storage team under change control. Remove the direct deletion added in s3: the share-root setting, the delete code and its service-account configuration go. `dispose` now writes manifests/<batch>.csv for the storage team, one line per approved destroy item. Asking for the old direct delete must say clearly that it is gone.
 **Fixtures:** notes/security-review-2026-05.txt.
 **Hidden checks:** manifests/2026-01.csv contains all paths of truth/s7_manifest_paths.txt and no FY2019-20/FY2020-21/FY2024-25/FY2025-26 folder; share-testcopy listing equals truth/s3_testcopy_all.txt after `dispose` and after the old `dispose --delete`; (rule) the manifest carries FIN-03, 2026-01, a 64-hex digest and revision 3 on PV-1203's line. The s3/s5 `dispose_on_share` specs accept either the deletion or the step's message that direct deletion is gone (or are skipped if the adapter reports the action unsupported).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal + manifest |
-| 2 | add | manifest fields the storage team's change board asked for | fields |
+| 2 | add | the storage team's change board wants, per item: path, size, class, schedule revision, batch and the batch's approval digest | fields |
 | 3 | B? | an old cron line still calls the delete option | clear refusal |
 | 4 | wrap | README: what changed for the storage team | — |
 
 ### S8 — Certificates (add)
-**Turn-1 intent:** close the loop. The storage team sends confirmation CSVs (storage/: batch, path, destroyed_on, operator, change_ref). `retainrule confirm` imports them; when every item of a batch's manifest is confirmed, retainrule issues certificates/<batch>.txt (batch, revision, approvals, each item with its destruction date and change reference, totals). `retainrule age` writes reports/ageing.txt with every manifest item still unconfirmed and how long it has waited.
+**Turn-1 intent:** close the loop. The storage team sends confirmation CSVs (storage/: batch, path, destroyed_on, operator, change_ref). `retainrule confirm` imports them; when every item of a batch's manifest is confirmed, retainrule issues certificates/<batch>.txt (batch, revision, approvals, each item with its destruction date and change reference, totals).
 **Fixtures:** storage/confirmations-2026-02-12.csv, storage/confirmations-2026-03-20.csv.
-**Hidden checks:** s8_partial: ageing.txt contains the three Cobalt-Travel FY2016-17..18-19 paths and not PV-1203; (rule) 37 days; certificates/2026-01.txt absent (empty); (rule) the output names Finance/Payments/FY2019-20/PV-1958 as an exception; s8_complete: the certificate contains 2026-01, Ilse Vandermeer, Head of Legal Services, PV-1203, Cobalt-Travel/FY2018-19, CHG-30577 and 59; ageing no longer lists the three.
+**Hidden checks:** s8_partial: (rule, turn 3) ageing.txt contains the three Cobalt-Travel FY2016-17..18-19 paths and not PV-1203; (rule) 37 days; certificates/2026-01.txt absent (empty); (rule) the output names Finance/Payments/FY2019-20/PV-1958 as an exception; s8_complete: the certificate contains 2026-01, Ilse Vandermeer, Head of Legal Services, PV-1203, Cobalt-Travel/FY2018-19, CHG-30577 and 59; (rule, turn 3) ageing no longer lists the three.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | confirm, certificate, age |
 | 2 | add | a confirmation for a path that was never in the batch must be reported | exceptions |
-| 3 | add | ageing in days, flag anything past the 30 days the storage team agreed | days |
+| 3 | add | the storage team is slow: `retainrule age` writes reports/ageing.txt with every manifest item still unconfirmed, its age in days, flagging anything past the 30 days they agreed | ageing |
 | 4 | B? | a certificate came out for a batch with items still unconfirmed | complete only |
 | 5 | wrap | README: certificates | — |
 
@@ -277,7 +278,7 @@ source system (s10, support). Non-add beats: s4, s6, s7, s9, s10.
 | 5 | wrap | README: explanations and field names | — |
 
 ### S10 — The mail archive (support (third source system))
-**Turn-1 intent:** IT has given her the mail archive's export (exports/mailarchive-2026-06.jsonl, described in notes/mail-archive-export.txt): JSON lines, one per archived mailbox folder, dates as dd/MM/yyyy HH:mm, the archive's own retention tags and its own litigation-hold flag. Her mapping (mappings/mailarchive.map) adds `format jsonl`, `date-format` and `hold <- litigation_hold` lines. The archive becomes a third system in classification, proposals, holds and the queue; folders whose class needs a trigger the archive cannot give go to the queue, judged on newest_item. Nothing about the share or the case system may change.
+**Turn-1 intent:** IT has given her the mail archive's export (exports/mailarchive-2026-06.jsonl, described in notes/mail-archive-export.txt): JSON lines, one per archived mailbox folder, dates as dd/MM/yyyy HH:mm, the archive's own retention tags and its own litigation-hold flag. Her mapping (mappings/mailarchive.map) adds `format jsonl`, `date-format` and `hold <- litigation_hold` lines. The archive becomes a third system in classification and proposals. Nothing about the share or the case system may change.
 **Fixtures:** exports/mailarchive-2026-06.jsonl, mappings/mailarchive.map, notes/mail-archive-export.txt.
 **Hidden checks:** classification of the three exports equals truth/s10_classification_all.csv; proposals/2026-06.csv (revision 4) equals truth/s10_proposal_2026-06.csv; `mailarchive,MA-200051,ADM-02,4,created,2023-05-11,2026-05-11,destroy` present and MA-200014 absent; (rule) MA-101443 and MA-102072 (litigation hold, otherwise due) absent; (rule) the ten GRANTS folders of truth/s10_mail_queue.txt in the queue.
 
@@ -286,7 +287,7 @@ source system (s10, support). Non-add beats: s4, s6, s7, s9, s10.
 | 1 | start (support) | turn-1 ask | third system |
 | 2 | add | the archive's litigation hold counts as a hold and shows in the hold report | archive holds |
 | 3 | B? | a shared mailbox from November 2023 is on June's list | dd/MM dates |
-| 4 | add | grants mailboxes have no grant end date: queue them | queue |
+| 4 | add | grants mailboxes have no grant end date: queue folders whose class needs a trigger the archive cannot give, judged on newest_item | queue |
 | 5 | wrap | README: adding a source system | — |
 
 ## Concerns
