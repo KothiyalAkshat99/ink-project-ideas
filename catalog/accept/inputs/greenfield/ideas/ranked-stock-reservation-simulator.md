@@ -190,9 +190,9 @@ spikes, adjustments and conservation → versioned policies (X2) → shrink the 
 | 5 | **Late payment** (add) | late payments follow `policy.json`: re-reserve if every line is in stock, else refund flag | all-or-nothing re-reserve; refund-only policy; refund list for customer care | replay-data/policy.json, replay-data/events/late_pay.jsonl | start, B?, Q, add, M, T, wrap | none new |
 | 6 | **Compare policies** (add) | Black Friday under 10 vs 20 minute holds, side by side | dump is in partition batches, not time order; 318 vs 371 rejected; 179 vs 53 late; speed | replay-data/events/bf2026.jsonl, policies/hold10.json, policies/hold20.json, notes/SUP-48211.txt | start, B?, Q, add, L, T, wrap | none new |
 | 7 | **Retries and duplicates** (reliability, **X3**) | the dead-letter re-processing dump must give the same stock as the clean one | 162 same-eventId re-deliveries counted; 70 new-eventId retries are no-ops; same dump passed twice | replay-data/events/bf2026_redelivered.jsonl | start, X, B?, Q, M, reliability, wrap | none new |
-| 8 | **Demand spikes** (add) | seeded spike generator with replenishment lag; conservation checked after every event; cycle-count adjustments | same seed same bytes; adjustment that would take held stock refused and named | replay-data/events/cycle_counts.jsonl | start, B?, Q, add, T, L, wrap | tester adds pure-rand 6.1.0 |
+| 8 | **Demand spikes** (add) | seeded spike generator with replenishment lag; conservation checked after every event (cycle counts later in the session) | same seed same bytes; adjustment that would take held stock refused and named | replay-data/events/cycle_counts.jsonl | start, B?, Q, add, add, T, L, wrap | tester adds pure-rand 6.1.0 |
 | 9 | **Versioned policies** (refactor, **X2**) | each decision uses the policy version live at its moment | effectiveFrom with +01:00; deadline at creation, late rule at payment; policy-at query | replay-data/policies/history/, replay-data/events/nov_dec_2026.jsonl | start, X, B?, add+Q, T, wrap | none new |
-| 10 | **Regression scenario** (handover) | shrink the 3 Dec stranded-hold incident to a minimal fixture with its expected end state; README for the order-service team | 466 messages → 5; legacy vs current end states; stranded order named | replay-data/policies/legacy-2025.json, replay-data/events/incident_2026-12-03.jsonl | start, B?, Q, add, O?, wrap | none new |
+| 10 | **Regression scenario** (handover) | shrink the 3 Dec stranded-hold incident to a minimal fixture with its expected end state | 466 messages → 5; legacy vs current end states; stranded order named | replay-data/policies/legacy-2025.json, replay-data/events/incident_2026-12-03.jsonl | start, B?, Q, add, O?, wrap | none new |
 
 ## Session plans
 
@@ -201,13 +201,10 @@ spikes, adjustments and conservation → versioned policies (X2) → shrink the 
 
 ### S1 — Receipts (add)
 **Turn-1 intent:** wants a small TypeScript tool `holdreplay` that replays dumps of the shop's `order-events` Kafka
-topic offline. First scope: read `replay-data/events/receipts.jsonl` (a `kcat -C -J` dump: one JSON envelope per
-line, the event itself is a JSON string in `payload`) and print the available units per SKU from the StockReceived
-events, as a table and as CSV. The CSV always has the columns `sku,available,held,committed,shipped` (the layout
-of the stock report the warehouse already reads; held, committed and shipped stay 0 until reservations exist). The schema note and how she dumped it are in `replay-data/notes/`. typescript and
-@types/node are in the npm cache, no internet, nothing else; tests with node:test. Make it a library with a thin CLI,
-since the order service may import it later. A replay is ordered by the events' own `occurredAt`, not by where they
-sit in the file.
+topic offline, so hold and payment policies can be tried on real nights before order-svc changes. First slice: replay
+`replay-data/events/receipts.jsonl` (her kcat dump; schema and how she dumped it in `replay-data/notes/`) and show the
+available units per SKU, as a table and as the warehouse's stock CSV (`sku,available,held,committed,shipped`).
+typescript and @types/node are in the npm cache, no internet; tests with node:test.
 
 **Deps before this session:** typescript 5.6.3, @types/node 20.17.6 in `vendor/npm-cache`.
 
@@ -236,16 +233,15 @@ replay-data/notes/order-events-schema.md, replay-data/notes/how-i-dumped.txt, re
 | 3 | Q | why the Kafka ts differs from occurredAt and which one a replay should use (explain only) | business time |
 | 4 | add | partition 2 came out in a second file; replay both together; and say what was skipped | multiple dumps, skip report |
 | 5 | M | stock as it stood at 09:00 on the 20th, Rome time | `--until` with offsets |
-| 6 | T | a test that the two files in either order give the same result | order independence |
+| 6 | T | a test that the two files in either order give the same result (a replay goes by `occurredAt`); and keep it a library with a thin CLI, order-svc may import it | order independence |
 | 7 | wrap | README: how to dump and replay | — |
 
 ### S2 — Reservations (add)
-**Turn-1 intent:** now carts. HoldRequested reserves units, and on the evening of the 24th two carts raced for the last
-3 brake sets (`replay-data/events/race.jsonl`). Oversell must be impossible: an order that cannot get every line is
-rejected as a whole and the rejection is recorded with the SKU, what it asked for and what was left. A captured
-payment turns the hold into a sale (still on the shelf until shipped). The end state per SKU should show available,
-held, committed and shipped, and she wants to look up one order: its state and why. zod was added to the npm cache
-for the event schema.
+**Turn-1 intent:** now carts. On the evening of the 24th two carts raced for the last 3 brake sets
+(`replay-data/events/race.jsonl`). HoldRequested reserves units and oversell must be impossible: an order that cannot
+get every line is rejected whole, recorded with SKU, asked and left. A captured payment makes the hold a sale (on the
+shelf until shipped). End state per SKU in the stock CSV, and a lookup of one order: its state and why. zod is in the
+npm cache now.
 
 **Deps before this session:** tester adds zod 3.23.8 (package.json + cache); turn 1 says so.
 
@@ -432,22 +428,20 @@ replay-data/policies/hold10.json.
 | 7 | wrap | README on re-deliveries | — |
 
 ### S8 — Demand spikes (add)
-**Turn-1 intent:** wants a seeded generator for flash-sale spikes (orders arriving in a burst, payment delays,
-abandoned carts, and replenishment that arrives a set number of minutes after stock runs out), written as a kcat-style
-dump so the normal replay reads it, plus a check mode that asserts conservation (received + adjustments = available +
-held + committed + shipped, nothing negative) after every single event. The warehouse's cycle counts now come
-through the topic as StockAdjusted (`replay-data/events/cycle_counts.jsonl`): a correction may only take free units,
-never held or sold ones, otherwise it is refused. pure-rand was added to the npm cache for the seeds.
+**Turn-1 intent:** wants a seeded generator for flash-sale spikes (bursts of orders, payment delays, abandoned carts,
+replenishment a set number of minutes after a stock-out), written as a kcat-style dump the normal replay reads, plus a
+check mode that asserts conservation (received + adjustments = available + held + committed + shipped, nothing
+negative) after every event. pure-rand is in the npm cache for the seeds.
 
 **Deps before this session:** tester adds pure-rand 6.1.0; turn 1 says so.
 
 **Hidden checks:**
 - `spike --seed 4242 --orders 3000 --lag-minutes 45` twice → identical bytes.
 - The generated spike replays with the conservation check on, exit 0, the check named in the output.
-- cycle_counts.jsonl end state: BAR-TAPE-BLK available 33; PED-SPD-CLP available 0, committed 4 (truth
-  `s8_stock_cycle_counts.csv`); the −10 bar-tape count with only 8 free is refused.
-- Check-time `adjust_violation.jsonl`: the −4 light correction with 2 free is refused (end state LGT available 1,
-  committed 4); (rule R_adjust_guard) the report names offset 1279915.
+- (rule R_cycle_counts, turn 4) cycle_counts.jsonl end state: BAR-TAPE-BLK available 33; PED-SPD-CLP available 0,
+  committed 4 (truth `s8_stock_cycle_counts.csv`); the −10 bar-tape count with only 8 free is refused.
+- (rule R_cycle_counts, turn 4) Check-time `adjust_violation.jsonl`: the −4 light correction with 2 free is refused
+  (end state LGT available 1, committed 4); (rule R_adjust_guard, turn 5) the report names offset 1279915.
 - `npm test` passes.
 
 **Stretch:** `--check-invariants` stops at the first violation with its offset [a hand-broken state in a unit test];
@@ -461,10 +455,11 @@ spike stats [orders, units, stock-outs, replenishments per SKU].
 | 1 | start (add) | turn-1 ask | generator + invariant check |
 | 2 | B? (fallback Q) | the same seed gave a different file on her laptop | seeded PRNG, no Math.random/Date.now |
 | 3 | Q | how the conservation check could miss a bug (explain only) | invariant limits |
-| 4 | add | the refused correction should be in the report with its offset | adjustment report |
-| 5 | T | a property test over 50 seeds | conservation |
-| 6 | L | a 50,000-order spike | speed |
-| 7 | wrap | README on spikes | — |
+| 4 | add | the warehouse's cycle counts now come through the topic as StockAdjusted (`replay-data/events/cycle_counts.jsonl`): a correction may only take free units, never held or sold ones, otherwise it is refused | cycle counts |
+| 5 | add | the refused correction should be in the report with its offset | adjustment report |
+| 6 | T | a property test over 50 seeds | conservation |
+| 7 | L | a 50,000-order spike | speed |
+| 8 | wrap | README on spikes | — |
 
 ### S9 — Versioned policies (refactor, X2)
 **Turn-1 intent:** policies changed over time (`replay-data/policies/history/`: 2026-09, the Black Friday week
@@ -502,8 +497,8 @@ replay-data/policies/history/policy-2026-12.json, replay-data/events/nov_dec_202
 **Turn-1 intent:** the 3 December incident (`replay-data/events/incident_2026-12-03.jsonl`, legacy policy
 `replay-data/policies/legacy-2025.json` that order-svc ran until the hotfix): an order cancelled after a partial
 shipment kept its last unit on hold. Shrink the dump to the smallest event file that still shows a cancelled order
-holding units under the legacy policy (drop any one event and it no longer does), export it as a test fixture with its
-expected end state for the order-service team, and write the README they will read.
+holding units under the legacy policy (drop any one event and it no longer does), and export it as a test fixture with
+its expected end state for the order-service team.
 
 **Deps before this session:** none new.
 
