@@ -1,0 +1,120 @@
+# passplan s1 -- TLEs, hand-written SGP4 and a pass list (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/passplan.json, truth/*.csv.
+session: 1
+rules:
+  R_wib: 'Turn 1: all times shown to the team in WIB (UTC+7).'
+  R_doppler: 'Turn 3: a Doppler table for a chosen pass, 435 MHz downlink, offsets in Hz.'
+specs:
+- id: s1.high_pass
+  severity: unmissable
+  action:
+    name: passes
+    args:
+      tles:
+      - '{in:bn}'
+      station: '{in:st}'
+      mask: ''
+      from: '2025-11-17'
+      days: 7
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:2025-11-17))(?=.*(?:(?:22:53:33|22:53:34|22:53:35|22:53:36|22:53:37)))(?=.*(?:(?<![\d.])(?:86\.2|86\.3|86\.4)\d*°?(?![\d]))).*$
+  how_they_know: the 86-degree pass on the evening of 17 November is missing or has the wrong AOS / maximum elevation
+- id: s1.los_time
+  action:
+    name: passes
+    args:
+      tles:
+      - '{in:bn}'
+      station: '{in:st}'
+      mask: ''
+      from: '2025-11-17'
+      days: 7
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:2025-11-17))(?=.*(?:(?:23:05:09|23:05:10|23:05:11|23:05:12|23:05:13))).*$
+  how_they_know: LOS of the 22:53 pass is not 23:05:11 WIB
+- id: s1.wib_not_utc
+  rule_id: R_wib
+  action:
+    name: passes
+    args:
+      tles:
+      - '{in:bn}'
+      station: '{in:st}'
+      mask: ''
+      from: '2025-11-17'
+      days: 7
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:(?:11:05:17|11:05:18|11:05:19|11:05:20|11:05:21)))(?=.*(?:(?<![\d.])(?:39\.7|39\.8|39\.9)\d*°?(?![\d]))).*$
+  how_they_know: the late-morning pass shows 04:05 (UTC) instead of 11:05 WIB
+- id: s1.doppler_aos
+  rule_id: R_doppler
+  action:
+    name: doppler
+    args:
+      tles:
+      - '{in:bn}'
+      station: '{in:st}'
+      aos: 2025-11-17 22:53
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+  expected:
+    compare: numeric
+    value: 10307
+    tol: 60
+  how_they_know: the Doppler offset at AOS of the overhead pass is not about +10.3 kHz at 435 MHz
+  notes: 'Removed in s9 (the new radio corrects Doppler itself): fails after s9 by design.'
+- id: s1.doppler_los
+  rule_id: R_doppler
+  action:
+    name: doppler
+    args:
+      tles:
+      - '{in:bn}'
+      station: '{in:st}'
+      aos: 2025-11-17 22:53
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+  expected:
+    compare: numeric
+    value: -10327
+    tol: 60
+  how_they_know: the offset at LOS is not about -10.3 kHz (sign flipped or the range rate is taken in the wrong frame)
+  notes: 'Removed in s9: fails after s9 by design.'
+- id: s1.bad_checksum
+  action:
+    name: passes
+    args:
+      tles:
+      - '{in:typo}'
+      station: '{in:st}'
+      mask: ''
+      from: '2025-11-17'
+      days: 1
+  inputs:
+    typo: check_inputs/tle/BDG-SAT1_typo.txt
+    st: samples/config/station_bdg-itx.txt
+  expected:
+    compare: regex
+    value: (?i)check ?sum
+  how_they_know: a TLE with a copy-paste typo is used silently instead of being rejected for its checksum
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails
