@@ -22,7 +22,7 @@
     {
       "theme": "October from the ledger",
       "kind": "add",
-      "intent": "wants a Python tool `spendpub` that builds the council's monthly spending-over-£500 file from the finance service's AP report, replacing the spreadsheet macro. The file must follow docs/hollins-publication-notes.md exactly (columns, dd/mm/yyyy dates, net amount strictly over £500, credits by absolute value). Put everything council-specific in a publication profile from the start (columns, date format, threshold and its basis, redaction wording, file name), because Marshby's publication is coming to him too. For now names on notes/redaction-list.txt are replaced by the redaction wording with the Supplier ID left blank. October's extract is ledger/hollins/ap-2025-10.csv. Stdlib plus pytest from vendor/wheels/; no internet.",
+      "intent": "wants a Python tool `spendpub` to replace the spreadsheet macro behind the council's monthly spending-over-£500 file. Marshby's publication is coming to him too, so everything council-specific lives in a publication profile from the start. First: October (ledger/hollins/ap-2025-10.csv) into a file that follows docs/hollins-publication-notes.md exactly, with names on notes/redaction-list.txt redacted and the Supplier ID left blank. Stdlib plus pytest from vendor/wheels/; no internet.",
       "fixtures": "`ledger/hollins/ap-2025-10.csv`, `docs/hollins-publication-notes.md`, `docs/ledger-extracts.txt`, `notes/redaction-list.txt`",
       "check": "October's file equals the truth (552 rows); the header is exactly the notes' columns; £500.00 out, £500.01 in, £499.99 out; listed sole traders redacted with blank ID; dd/mm/yyyy dates; a row count and net total printed; two runs give identical bytes.",
       "followups": [
@@ -80,13 +80,13 @@
     {
       "theme": "The review queue",
       "kind": "add",
-      "intent": "December has suppliers the register doesn't know and some it can't be sure about. Implement his review rules (notes/review-rules.txt): payments to a supplier not in the register, of type UNKNOWN, or with a personal-looking name under a non-personal type are held; a month with any held payment is not published. A review queue (council,supplier_no,supplier_name,reason) for the information governance officer, and a `decide` command that records the supplier's type, who decided and a note; decisions are stored and apply to every later month. Finance's December additions to the register are in register/suppliers-2025-12-additions.csv.",
+      "intent": "December has suppliers the register doesn't know and some it can't be sure about. Implement his review rules (notes/review-rules.txt): held payments stop the month from being published and go to a review queue (council,supplier_no,supplier_name,reason) for the information governance officer, with a `decide` command that records the supplier's type, who decided and a note, kept for later months. Finance's December additions are in register/suppliers-2025-12-additions.csv.",
       "fixtures": "`ledger/hollins/ap-2025-12.csv`, `register/suppliers-2025-12-additions.csv`, `notes/review-rules.txt`",
       "check": "With the queue open no December file exists; the queue lists the ten suppliers with reasons; after decisions December equals the truth and no decided-personal name appears; in January only the two new suppliers are queued.",
       "followups": [
         {
-          "when": "turn 2 (add)",
-          "intent": "a decision made once applies to every later month",
+          "when": "turn 2 (B? fallback add)",
+          "intent": "January's queue still lists suppliers the officer decided in December",
           "check": "reuse"
         },
         {
@@ -133,7 +133,7 @@
     {
       "theme": "Publication history and card spend",
       "kind": "add",
-      "intent": "two things. First, the end of overwriting: every publication of a month becomes an immutable version (file, hash, date); a corrected extract republishes the month as a new version, and a 'what changed since first publication' report lists added, removed and changed transactions; republishing with nothing changed makes no version. Finance's October correction is in ledger/hollins/ap-2025-10-corrected.csv (notes/correction-2025-10.txt). Second, the Head of Finance wants card spend in the same monthly file: import the purchase-card extract (cards/hollins-card-2026-01.csv) and publish card transactions over £500 with Expense Type 'Purchase card', Expense Code 5901, the merchant as Supplier Name, a blank Supplier ID and a new Merchant Category column at the end (blank on ledger lines); cardholders are never published.",
+      "intent": "the end of overwriting. Every publication of a month becomes an immutable version (file, hash, date); a corrected extract republishes the month as a new version, with a 'what changed since first publication' report of added, removed and changed transactions. Finance's October correction is in ledger/hollins/ap-2025-10-corrected.csv (notes/correction-2025-10.txt).",
       "fixtures": "`ledger/hollins/ap-2025-10-corrected.csv`, `notes/correction-2025-10.txt`, `ledger/hollins/ap-2026-01.csv`, `cards/hollins-card-2026-01.csv`",
       "check": "After the correction, version 1 of October still equals the first file and the current file equals version 2; the change report lists 700127, 700186, 700202, 700099; republishing an unchanged month makes no version 2; January with cards equals the truth.",
       "followups": [
@@ -144,16 +144,21 @@
         },
         {
           "when": "turn 3 (add)",
+          "intent": "the Head of Finance wants purchase-card spend over £500 in the same monthly file from January (cards/hollins-card-2026-01.csv): Expense Type 'Purchase card', Expense Code 5901, the merchant as Supplier Name, blank Supplier ID, a Merchant Category column at the end; cardholders never published",
+          "check": "card lines"
+        },
+        {
+          "when": "turn 4 (add)",
           "intent": "the what-changed report as a CSV the portal can link to",
           "check": "change report"
         },
         {
-          "when": "turn 4 (B?)",
+          "when": "turn 5 (B?)",
           "intent": "a cardholder's name shows in the January file",
           "check": "cardholder"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 6 (T)",
           "intent": "tests for versions",
           "check": "tests"
         }
@@ -162,7 +167,7 @@
     {
       "theme": "The complaint about February",
       "kind": "reliability",
-      "intent": "an open-data user complained that February's file does not add up (notes/complaint-2026-03.txt): invoices are published at full value although credited the same month, because the credit notes are under £500. Rhodri agreed a rule with the chief accountant (at the end of the note): credit notes whose invoice is paid in the same month are netted into it, published under the invoice's transaction number and date if the net is over the threshold; fully credited invoices disappear; credits for earlier months stand alone. Each month also gets a reconciliation: ledger total = published total + total below the threshold, listing the netted pairs. February's extract is ledger/hollins/ap-2026-02.csv.",
+      "intent": "an open-data user complained that February's file does not add up (notes/complaint-2026-03.txt): invoices are published at full value although credited the same month, because the credit notes are under £500. Rhodri agreed a netting rule with the chief accountant (at the end of the note); apply it to February (ledger/hollins/ap-2026-02.csv): same-month credits netted into their invoice, fully credited invoices gone, credits for earlier months standing alone.",
       "fixtures": "`ledger/hollins/ap-2026-02.csv`, `notes/complaint-2026-03.txt`",
       "check": "February equals the truth; 714557 at £4,900.00, 714561 at £1,350.00, 714565 at £860.00; the £620/£200 and £2,400/£2,400 pairs and every credit of a pair absent; the reconciliation gives 1,708,163.83 = 1,475,015.74 + 233,148.09 and lists the pairs.",
       "followups": [
