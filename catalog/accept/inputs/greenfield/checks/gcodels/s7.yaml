@@ -1,0 +1,68 @@
+# gcodels s7 -- The post that crashed the server (reliability). Truth: truth/gcodels.json s7. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 7
+specs:
+- id: s7.survives_and_answers
+  severity: unmissable
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/incidents/2025-12-post-crash/replay_after_indexing.jsonl
+  timeout: 600
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*2(?![0-9]))(?=[^\n]*O9010\.nc)(?=[^\n]*"line"\s*:\s*1(?![0-9]))(?=[^\n]*"character"\s*:\s*0(?![0-9]))(?=[^\n]*"character"\s*:\s*5(?![0-9]))[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*3(?![0-9]))(?=[^\n]*O3005_latin1\.nc)(?=[^\n]*"line"\s*:\s*3(?![0-9]))(?=[^\n]*"character"\s*:\s*7(?![0-9]))(?=[^\n]*"character"\s*:\s*11(?![0-9]))[^\n]*$
+  how_they_know: 'after the garbage files from the new post the server dies or stops answering; the definition of #150 (written
+    in the old post''s Latin-1 file) is not found'
+- id: s7.hostile_diagnostics
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/incidents/2025-12-post-crash/replay_after_indexing.jsonl
+  timeout: 600
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O3001_brackets\.nc)(?=[^\n]*(?<![0-9])3:3-3:4(?![0-9]))(?=[^\n]*\bE002\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O3003_nul\.nc)(?=[^\n]*(?<![0-9])4:0-4:1(?![0-9]))(?=[^\n]*\bE001\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O3004_cr\.nc)(?=[^\n]*(?<![0-9])4:4-4:11(?![0-9]))(?=[^\n]*\bW101\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O3004_cr\.nc)(?=[^\n]*(?<![0-9])5:4-5:9(?![0-9]))(?=[^\n]*\bE005\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O3002_longcomment)(?=[^\n]*(?<![0-9])3:10-3:\d+)(?=[^\n]*\bE006\b)[^\n]*$
+  how_they_know: the 50,000 open brackets, the NUL bytes and the CR-only file do not get their diagnostics on the right
+    lines (the CR file's X2000.0 is on line 4)
+- id: s7.no_crash
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/incidents/2025-12-post-crash/replay_after_indexing.jsonl
+  timeout: 600
+  expected:
+    compare: no-crash
+  how_they_know: the server panics on the incoming_post folder
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

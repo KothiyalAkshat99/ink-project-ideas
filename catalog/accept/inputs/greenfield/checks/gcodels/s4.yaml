@@ -1,0 +1,78 @@
+# gcodels s4 -- The CAM room's old editor (support). Truth: truth/gcodels.json s4. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 4
+specs:
+- id: s4.full_sync
+  severity: unmissable
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s4_old_editor.jsonl
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*(?m:^)DIAG[(?m:^)\n]*O1002\.nc)
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O1006\.nc)(?=[^\n]*(?<![0-9])9:4-9:9(?![0-9]))(?=[^\n]*\bE005\b)[^\n]*$
+  how_they_know: after she fixes X30.5 to X29.5 in the old editor (it resends the whole file) the W101 stays, or the server
+    ignores the old editor's documents
+- id: s4.definitions_old_client
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s4_old_editor.jsonl
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*2(?![0-9]))(?=[^\n]*O9010\.nc)(?=[^\n]*"line"\s*:\s*1(?![0-9]))(?=[^\n]*"character"\s*:\s*0(?![0-9]))(?=[^\n]*"character"\s*:\s*5(?![0-9]))[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*3(?![0-9]))(?=[^\n]*O1005\.nc)(?=[^\n]*"line"\s*:\s*4(?![0-9]))(?=[^\n]*"character"\s*:\s*0(?![0-9]))(?=[^\n]*"character"\s*:\s*4(?![0-9]))[^\n]*$
+  how_they_know: with rootPath instead of workspace folders, go-to-definition finds nothing
+- id: s4.unknown_request
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s4_old_editor.jsonl
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*4(?![0-9]))(?=[^\n]*-32601)[^\n]*$
+  how_they_know: the old plugin's unknown request gets no 'method not found' error (the plugin waits forever)
+- id: s4.cancel_unknown_id
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s4_old_editor.jsonl
+  expected:
+    any_of:
+    - compare: regex
+      value: \A(?=[\s\S]*?(?m:^(?=[^\n]*DIAG)(?=[^\n]*O1005\.nc)(?=[^\n]*(?<![0-9])4:0-4:4(?![0-9]))(?=[^\n]*\bW301\b)[^\n]*$))(?=[\s\S]*?(?m:^(?=[^\n]*DIAG)(?=[^\n]*O1005\.nc)(?=[^\n]*(?<![0-9])9:0-9:22(?![0-9]))(?=[^\n]*\bE006\b)[^\n]*$))
+    - compare: regex
+      value: \A(?=[\s\S]*?\A(?![\s\S]*(?m:^)DIAG[^\n]*O1005\.nc[^\n]*\bW301\b))(?=[\s\S]*?(?m:^(?=[^\n]*DIAG)(?=[^\n]*O1005\.nc)(?=[^\n]*(?<![0-9])9:0-9:22(?![0-9]))(?=[^\n]*\bE006\b)[^\n]*$))
+  how_they_know: after a $/cancelRequest for an id that never existed, the server stops answering (O1005 opened afterwards
+    gets no diagnostics)
+  notes: 'W301 is removed in s8: either answer'
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

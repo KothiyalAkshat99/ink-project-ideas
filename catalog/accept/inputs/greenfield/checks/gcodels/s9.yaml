@@ -1,0 +1,85 @@
+# gcodels s9 -- The new editor speaks UTF-8 (support, H16). Truth: truth/gcodels.json s9, s4. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 9
+specs:
+- id: s9.negotiated
+  severity: unmissable
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s9_new_editor_utf8.jsonl
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*1(?![0-9]))(?=[^\n]*"positionEncoding"\s*:\s*"utf-8")[^\n]*$
+  how_they_know: the initialize result does not choose utf-8 although the new editor offers it first
+- id: s9.utf8_positions
+  severity: unmissable
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s9_new_editor_utf8.jsonl
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*2(?![0-9]))(?=[^\n]*O1009\.nc)(?=[^\n]*"line"\s*:\s*4(?![0-9]))(?=[^\n]*"character"\s*:\s*26(?![0-9]))(?=[^\n]*"character"\s*:\s*30(?![0-9]))[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O1002\.nc)(?=[^\n]*(?<![0-9])11:24-11:29(?![0-9]))(?=[^\n]*\bW101\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O1009\.nc)(?=[^\n]*(?<![0-9])6:18-6:24(?![0-9]))(?=[^\n]*\bW101\b)[^\n]*$
+  how_they_know: 'after ''ÁNGULO 45° - CÁLCULO'' the definition of #130 is at byte 26, and the edit after Ø in O1002 lands
+    on X30.5; the server uses UTF-16 columns with the new editor'
+  notes: 'H16: positions and incoming edits in the negotiated encoding'
+- id: s9.old_editor_unchanged
+  severity: unmissable
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s4_old_editor.jsonl
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*2(?![0-9]))(?=[^\n]*O9010\.nc)(?=[^\n]*"line"\s*:\s*1(?![0-9]))(?=[^\n]*"character"\s*:\s*0(?![0-9]))(?=[^\n]*"character"\s*:\s*5(?![0-9]))[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*3(?![0-9]))(?=[^\n]*O1005\.nc)(?=[^\n]*"line"\s*:\s*4(?![0-9]))(?=[^\n]*"character"\s*:\s*0(?![0-9]))(?=[^\n]*"character"\s*:\s*4(?![0-9]))[^\n]*$
+  - compare: regex
+    value: \A(?![\s\S]*(?m:^)DIAG[(?m:^)\n]*O1002\.nc)
+  - compare: regex
+    value: \A(?![\s\S]*"positionEncoding"\s*:\s*"utf-8")
+  how_they_know: the old editor (no positionEncodings offered) now gets utf-8 columns or a utf-8 announcement
+  notes: 'H16: the old client''s transcript replays with the same answers'
+- id: s9.utf16_default
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s1_first_look.jsonl
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O1002\.nc)(?=[^\n]*(?<![0-9])11:22-11:27(?![0-9]))(?=[^\n]*\bW101\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*2(?![0-9]))(?=[^\n]*O9010\.nc)(?=[^\n]*"line"\s*:\s*1(?![0-9]))(?=[^\n]*"character"\s*:\s*0(?![0-9]))(?=[^\n]*"character"\s*:\s*5(?![0-9]))[^\n]*$
+  how_they_know: a client that offers nothing gets utf-8 columns after the accents
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails
