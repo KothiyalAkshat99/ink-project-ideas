@@ -235,11 +235,11 @@ custom request the server does not know. She recorded a session (`transcripts/s4
 ### S5 — The 200,000-line surfacing program (optimise, H18)
 **Turn-1 intent:** the mould shop's posts are 200,000 lines of G01 (`posted/O7000_excerpt.nc` is the start of one);
 opening is acceptable, but every keystroke re-parses the whole file and the editor freezes. Only what changed should be
-re-parsed. (`--stats` in replay, which prints per document change how many lines were re-parsed, was asked at the end
-of s4.)
+re-parsed. In turn 1 she says how she will check it: `--stats` in replay (first asked at the end of s4) prints one line
+per document change, `change 12: reparsed 3 lines`.
 
 **Hidden checks:**
-- (R_stats) on the generated 200,000-line program with 30 recorded edits: 30 counter lines, none above 100 lines.
+- (`--stats`) on the generated 200,000-line program with 30 recorded edits: 30 counter lines, none above 100 lines.
 - The final diagnostics equal a full parse of the final text (14, sampled exactly), including a WHILE/END1 pair and a
   GOTO500/N500 pair added in separate edits 199,000 lines apart.
 
