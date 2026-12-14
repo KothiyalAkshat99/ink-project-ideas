@@ -8,6 +8,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_unmapped | s1 | Turn 2-4: entities on layers the convention does not map (construction layers, materials not in DS-90) are skipped and the layer names are reported per sheet. | s1.unmapped_layers |
 | R_missing_attr | s1 | Turn 3-5: a main whose tag lacks YR is still converted with an empty install year and reported, not dropped. | s1.missing_year_kept |
 | R_valve_named | s2 | Turn 2-4: unconnected valves are listed by their valve number. | s2.valve_named |
+| R_gap_close | s2 | Turn 5: an option closes gaps up to 2 m automatically and reports how many connections it added and where. | s2.gap_closing |
 | R_detect | s3 | Turn 1-3: the convention is detected per drawing from its layers and blocks, and printed; a sheet that matches none is refused by name. | s3.detect_NZ2456W, s3.detect_NZ2856E, s3.detect_NZ3052W, s3.detect_NZ2652NE |
 | R_inches | s3 | Turn 2-4: inch sizes become nominal mm by the records office table (3in 75 ... 12in 300). | s3.assets_1970s |
 | R_extrusion | s4 | Turn 2-4: inserts with extrusion direction (0,0,-1) are mirrored through the OCS (arbitrary axis algorithm), insertion point included. | s4.extrusion_insert |
