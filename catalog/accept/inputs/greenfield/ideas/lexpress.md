@@ -246,10 +246,11 @@ anchors that point at branch articles. *Failure modes he would see:* (a) 女子 
 
 ### S5 — The whole collection overnight (optimise)
 **Turn-1 intent:** 400 acts take the night (`notes/collection.txt`); with a cache folder, a rebuild redoes only the
-acts whose feed (or plugin list) changed, and plugin modules are compiled once and kept.
+acts whose feed (or plugin list) changed, and plugin modules are compiled once and kept. In turn 1 he says he will
+judge it by `--stats` (first asked at the end of s4): `stats: built N`, `stats: reused N`, `stats: compiled N`.
 
 **Hidden checks:**
-- (R_stats) 400 acts, then the same 400 with three changed: second run `stats: built` ≤ 3, `reused` 397-399,
+- (`--stats`) 400 acts, then the same 400 with three changed: second run `stats: built` ≤ 3, `reused` 397-399,
   `compiled 0`.
 - A changed act's chapter shows its new text.
 
