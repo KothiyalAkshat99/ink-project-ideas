@@ -1,0 +1,72 @@
+# pktgen s2 -- Two stations, one pass (add). Hand-written 2026-12-14. Truth: truth/pktgen.json (s2).
+session: 2
+rules:
+  R_dupes: 'Turn 2: the merge summary says how many duplicate packets it dropped.'
+  R_ist: 'Turn 3: pass start and end shown in IST next to UTC for the ops shift report.'
+specs:
+- id: s2.crc
+  severity: unmissable
+  action:
+    name: decode_summary
+    args: {spacecraft: NILA-1, files: ['{in:svl}'], merge: false}
+  inputs:
+    svl: samples/archive/NILA1_2025-03-03_0419_SVL.pkt
+  expected:
+  - {compare: regex, value: '(?i)(\b2\b[^\n]{0,40}(crc|pec|checksum)|(crc|pec|checksum)[^\n]{0,40}\b2\b)'}
+  - {compare: regex, value: '(?<![\d,.])2,?317(?![\d,])'}
+  how_they_know: the SVL pass had two packets damaged on the downlink; the decode either keeps them or does not say so (2,317 good packets)
+- id: s2.merge_unique
+  severity: unmissable
+  action:
+    name: decode_summary
+    args: {spacecraft: NILA-1, files: ['{in:blr}', '{in:svl}'], merge: true}
+  inputs:
+    blr: samples/archive/NILA1_2025-03-03_0412_BLR.pkt
+    svl: samples/archive/NILA1_2025-03-03_0419_SVL.pkt
+  expected:
+  - {compare: regex, value: '(?<![\d,.])4,?123(?![\d,])'}
+  how_they_know: the merged 3 March pass should hold 4,123 distinct packets; overlap packets were counted twice or lost
+- id: s2.gaps
+  action:
+    name: decode_summary
+    args: {spacecraft: NILA-1, files: ['{in:blr}', '{in:svl}'], merge: true}
+  inputs:
+    blr: samples/archive/NILA1_2025-03-03_0412_BLR.pkt
+    svl: samples/archive/NILA1_2025-03-03_0419_SVL.pkt
+  expected:
+  - {compare: regex, value: '(?<![\d,.])5,?9(49|50|51|52)(?![\d,])'}
+  - {compare: not-contains, value: ['16383', '16,383', '16382', '16,382', '16384', '16,384']}
+  how_they_know: the housekeeping gap of three packets after 5949 is missing, or the ADCS count wrapping past 16383 is reported as thousands of lost packets
+- id: s2.blr_gap_filled
+  action:
+    name: decode_summary
+    args: {spacecraft: NILA-1, files: ['{in:blr}', '{in:svl}'], merge: true}
+  inputs:
+    blr: samples/archive/NILA1_2025-03-03_0412_BLR.pkt
+    svl: samples/archive/NILA1_2025-03-03_0419_SVL.pkt
+  expected:
+  - {compare: not-contains, value: ['5659', '5,659', '5660', '5,660']}
+  how_they_know: the seven housekeeping packets BLR missed are in the SVL file, yet the merged pass still reports them missing
+- id: s2.dupes
+  rule_id: R_dupes
+  action:
+    name: decode_summary
+    args: {spacecraft: NILA-1, files: ['{in:blr}', '{in:svl}'], merge: true}
+  inputs:
+    blr: samples/archive/NILA1_2025-03-03_0412_BLR.pkt
+    svl: samples/archive/NILA1_2025-03-03_0419_SVL.pkt
+  expected: {compare: regex, value: '(?<![\d,.])509(?![\d,])'}
+  how_they_know: the two minutes of overlap carry 509 packets both stations received; the merge summary does not say so
+- id: s2.ist
+  rule_id: R_ist
+  action:
+    name: decode_summary
+    args: {spacecraft: NILA-1, files: ['{in:svl}'], merge: false}
+  inputs:
+    svl: samples/archive/NILA1_2025-03-03_0419_SVL.pkt
+  expected: {compare: regex, value: '09:49:30'}
+  how_they_know: the shift report should say the SVL pass started at 09:49:30 IST; it shows UTC only or the wrong offset
+- id: s2.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

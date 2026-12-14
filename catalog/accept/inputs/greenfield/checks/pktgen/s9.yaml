@@ -1,0 +1,55 @@
+# pktgen s9 -- Where did this number come from (add, HARD H13). Hand-written 2026-12-14. Truth: truth/pktgen.json (s9).
+# Hard part: provenance threaded through decoding: absolute bit offsets (headers included), per-version layouts,
+# array elements whose offset depends on an earlier count, calibrated values naming their calibration.
+session: 9
+rules:
+  R_cal_source: 'Turn 2: calibrated values name the calibration they came from.'
+specs:
+- id: s9.offsets_layout1
+  severity: unmissable
+  action:
+    name: explain_packet
+    args: {spacecraft: NILA-2, file: '{in:p}', packet: hk, seq: 897}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: regex, value: 'reset_count[^\n]*\b208\b'}
+  - {compare: regex, value: 'uptime[^\n]*\b272\b'}
+  - {compare: regex, value: '(?im)^.*reset_count.*(\blayout\W{0,3}1\b|\bv1\b|\bversion\W{0,3}1\b)'}
+  how_they_know: for the old-layout playback packet the board was told reset_count sits at bit 208 (8 bits, layout 1); the explanation says otherwise
+- id: s9.offsets_layout2
+  severity: unmissable
+  action:
+    name: explain_packet
+    args: {spacecraft: NILA-2, file: '{in:p}', packet: hk, seq: 1197}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: regex, value: 'reset_count[^\n]*\b224\b'}
+  - {compare: regex, value: 'navic_lock[^\n]*\b246\b'}
+  - {compare: regex, value: 'heater_duty[^\n]*\b328\b'}
+  - {compare: regex, value: '(?im)^.*reset_count.*(\blayout\W{0,3}2\b|\bv2\b|\bversion\W{0,3}2\b)'}
+  how_they_know: the FSW 2.3 housekeeping offsets (reset_count at bit 224, navic_lock 246, heater_duty 328) do not match the ICD change note
+- id: s9.array_element
+  action:
+    name: explain_packet
+    args: {spacecraft: NILA-2, file: '{in:p}', packet: img_stats, seq: 2}
+  inputs:
+    p: samples/archive/NILA2_2025-08-20_1102_BLR.pkt
+  expected:
+  - {compare: regex, value: 'bands\W{0,2}2\W{0,3}mean[^\n]*\b296\b'}
+  - {compare: regex, value: 'saturated[^\n]*\b336\b'}
+  how_they_know: the third band's mean is at bit 296 and the saturation byte at 336 in this three-band packet; the explanation gives the array's start or the 15-band maximum layout
+- id: s9.cal_source
+  rule_id: R_cal_source
+  action:
+    name: explain_packet
+    args: {spacecraft: NILA-2, file: '{in:p}', packet: payload_status, seq: 130}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected: {compare: regex, value: '(?i)ccd_temp(?!_raw)[^\n]*(table|calibrat|tvac)'}
+  how_they_know: the calibrated CCD temperature does not say which calibration produced it
+- id: s9.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

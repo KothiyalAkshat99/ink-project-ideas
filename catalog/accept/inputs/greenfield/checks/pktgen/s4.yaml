@@ -1,0 +1,89 @@
+# pktgen s4 -- NILA-2 gets FSW 2.3 (support, HARD H16). Hand-written 2026-12-14. Truth: truth/pktgen.json (s4).
+# Hard part: one pass file holds realtime HK in layout 2 and recorder playback HK from before the upload (layout 1),
+# interleaved; the layout is chosen by spacecraft and ON-BOARD time, not by reception time; NILA-1 stays on layout 1.
+session: 4
+rules:
+  R_layout_counts: 'Turn 2: the decode summary splits housekeeping counts by layout version.'
+specs:
+- id: s4.playback_layout1
+  severity: unmissable
+  action:
+    name: decode_packet
+    args: {spacecraft: NILA-2, files: ['{in:p}'], packet: hk, seq: 897}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: regex, value: 'batt_v[^\n]*?(?<![\d.])7\.935(?!\d)'}
+  - {compare: regex, value: 'uptime[^\n]*?(?<![\d.])872,?570(?!\d)'}
+  - {compare: regex, value: 'reset_count[^\n]*?(?<![\d.])1(?![\d.])'}
+  how_they_know: housekeeping recorded on 12 June before the upload (played back on 14 June) decodes as nonsense; the battery was at 7.935 V with 1 reset and uptime 872,570 s
+- id: s4.boundary
+  action:
+    name: decode_packet
+    args: {spacecraft: NILA-2, files: ['{in:p}'], packet: hk, seq: 999}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: regex, value: 'uptime[^\n]*?(?<![\d.])873,?590(?!\d)'}
+  - {compare: regex, value: 'batt_v[^\n]*?(?<![\d.])7\.944(?!\d)'}
+  how_they_know: the last packet before the switch-over (06:39:50 on board) is decoded with the new layout
+- id: s4.first_layout2
+  action:
+    name: decode_packet
+    args: {spacecraft: NILA-2, files: ['{in:p}'], packet: hk, seq: 1000}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: regex, value: 'fsw_build[^\n]*?(?<![\d.])2,?301(?!\d)'}
+  - {compare: regex, value: 'heater_duty[^\n]*?(?<![\d.])18(?![\d.])'}
+  - {compare: regex, value: 'uptime[^\n]*?(?<![\d.])873,?600(?!\d)'}
+  how_they_know: the first packet after the switch-over (06:40:00 on board) does not show FSW build 2301 and an 18 % heater duty
+- id: s4.realtime_layout2
+  severity: unmissable
+  action:
+    name: decode_packet
+    args: {spacecraft: NILA-2, files: ['{in:p}'], packet: hk, seq: 1197}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: regex, value: 'fsw_build[^\n]*?(?<![\d.])2,?301(?!\d)'}
+  - {compare: regex, value: 'batt_v[^\n]*?(?<![\d.])7\.862(?!\d)'}
+  - {compare: regex, value: 'heater_duty[^\n]*?(?<![\d.])30(?![\d.])'}
+  - {compare: regex, value: 'uptime[^\n]*?(?<![\d.])149,?547(?!\d)'}
+  how_they_know: live housekeeping from NILA-2 after the upload does not match the ops console (FSW 2301, 7.862 V, heater 30 %)
+- id: s4.nila1_untouched
+  action:
+    name: decode_packet
+    args: {spacecraft: NILA-1, files: ['{in:p}'], packet: hk, seq: 5410}
+  inputs:
+    p: samples/archive/NILA1_2025-03-03_0412_BLR.pkt
+  expected:
+  - {compare: not-contains, value: [fsw_build, heater_duty]}
+  - {compare: regex, value: 'batt_v[^\n]*?(?<![\d.])7\.864(?!\d)'}
+  how_they_know: NILA-1, which never got FSW 2.3, suddenly shows the new fields
+- id: s4.selftest
+  severity: unmissable
+  action:
+    name: generated_selftest
+    args: {spacecraft: NILA-2, file: '{in:p}'}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, value: '(?<![\d,.])2,?820(?![\d,])'}
+  how_they_know: the generated types (what the OBC team builds against) cannot hold both housekeeping layouts, or disagree with the CLI on this pass
+- id: s4.layout_counts
+  rule_id: R_layout_counts
+  action:
+    name: decode_summary
+    args: {spacecraft: NILA-2, files: ['{in:p}'], merge: false}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: regex, value: '(?<![\d,.])120(?![\d,])'}
+  - {compare: regex, value: '(?<![\d,.])720(?![\d,])'}
+  how_they_know: the pass has 120 old-layout and 720 new-layout housekeeping packets; the summary does not tell them apart
+- id: s4.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

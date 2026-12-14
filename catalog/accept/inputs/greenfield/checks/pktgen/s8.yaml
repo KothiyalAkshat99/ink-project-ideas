@@ -1,0 +1,37 @@
+# pktgen s8 -- Retire the C header generator (remove). Hand-written 2026-12-14. Truth: truth/pktgen.json (s7, s8).
+session: 8
+specs:
+- id: s8.emit_c_gone
+  severity: unmissable
+  action: {name: emit_c_header, args: {}}
+  expected:
+    any_of:
+    - {compare: exit-code, value: nonzero}
+    - {compare: regex, value: '(?i)(removed|no longer|not supported|unknown (sub)?command|unrecognized)'}
+  how_they_know: the C header generator the imager team gave up is still there
+- id: s8.c_name_still_loads
+  severity: unmissable
+  action:
+    name: decode_with_spec
+    args: {specs: ['{in:old}'], spacecraft: NILA-1, file: '{in:p}', packet: payload_status, seq: 627}
+  inputs:
+    old: samples/specs/archive/nila_2024-11.layout
+    p: samples/archive/NILA1_2024-11-18_0207_BLR.pkt
+  expected:
+  - {compare: regex, value: 'frame_count[^\n]*?(?<![\d.])40,?121(?!\d)'}
+  - {compare: regex, value: 'focus_step[^\n]*?-26(?!\d)'}
+  - {compare: regex, value: 'img_mode[^\n]*?STANDBY'}
+  how_they_know: layout files that still carry the c_name column (every archived snapshot does) stop loading
+- id: s8.c_name_v2
+  action:
+    name: decode_packet
+    args: {spacecraft: NILA-2, files: ['{in:p}'], packet: payload_status, seq: 130}
+  inputs:
+    p: samples/archive/NILA2_2025-06-14_0731_BLR.pkt
+  expected:
+  - {compare: regex, value: 'ccd_temp_raw[^\n]*?(?<![\d.])3,?300(?!\d)'}
+  how_they_know: payload status packets no longer decode with the mission's own layout file after the cleanup
+- id: s8.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails
