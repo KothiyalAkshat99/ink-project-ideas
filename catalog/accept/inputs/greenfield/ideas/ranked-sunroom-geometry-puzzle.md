@@ -345,8 +345,8 @@ anything else. Levels in `levels/world2/`.
 
 ### S6 — Seasons (add, X2)
 **Turn-1 intent:** levels can name a season (spring/summer/autumn/winter = 20 Mar/21 Jun/22 Sep/21 Dec 2025) or an
-exact date, and a latitude if not 52°N. June and December must follow the real sun. The Lemon House in four seasons
-is in `levels/seasons/`.
+exact date, and a latitude if not 52°N. June and December must follow the real sun, and the sun table (azimuth and
+elevation through the day) takes a date and latitude. The Lemon House in four seasons is in `levels/seasons/`.
 
 **Deps before this session:** none new.
 
