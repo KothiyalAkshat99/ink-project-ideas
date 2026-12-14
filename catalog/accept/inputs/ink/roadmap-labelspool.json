@@ -1,0 +1,65 @@
+{
+  "project": "labelspool",
+  "about": "Our hospital lab in Lima prints every tube label on 40 Zebra printers over raw TCP 9100. The LIS sends orders and a creaky middleware turns them into labels. CUPS classes or LPrint could pool the printers, but none of them knows our specimen rules: order of draw, tube grouping, the specimen id with its check character, two Spanish surnames on a 26-character line. None keeps an audit of which tube got which label, either. I'm writing our own spooler in Go. It applies the rules, routes to pools, survives a power cut without losing a label (possible duplicates flagged for reception), stays fair when eight windows submit at once, moves on when a printer goes down, speaks the old LIS protocol and a new one, traces every label and audits reprints. No web.",
+  "persona": "Lab systems engineer (she) at a public teaching hospital's central laboratory in Lima. She has nine years in hospital IT and LIS integrations, and writes Go since she replaced the lab's middleware. She trusts that a successful TCP write means a printed label. She tests with ASCII names. She thinks one lock per printer is enough to keep orders together.",
+  "empty": "Empty project folder with Rosa's ordenes/ (LIS exports), config/ (printers.csv), data/pruebas.csv (test catalogue), control/ (a recorded LIS session) and notes/; the model creates the Go module with a command labelspool and packages for rules, ZPL, routing, the journal and the control protocol. No network beyond localhost.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Labels by the rules",
+      "goals": "Render tube labels from the LIS order export by the lab's labelling rules. One tube per tube type and section, the gel tube split at 6 tests, one bottle per blood culture, order of draw, the specimen id with its daily sequence and mod-11 check character, and the name line cut at 26 characters. Output the ZPL in her notes, UTF-8 with ^CI28.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Forty printers and the old LIS",
+      "goals": "Print in batch mode to the 40 printers in pools over raw 9100. Routing rules P1-P5. One part per order and pool printed together, a round robin per pool, ~HS before each part. A journal, and a daemon that speaks the old LIS's v1 line protocol. Dr. Salas wants urgent ward orders to print a COPIA SALA set on the ward's own printer.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The simulacro power cut",
+      "goals": "Jorge's note from the night of the national earthquake drill: the building's power was cut, the spooler died mid-queue, and two emergency tubes had no label while another got two. Raw 9100 has no acknowledgement. So no label may ever be lost, a label that may already have printed is printed again and listed as UNCERTAIN for reception, and specimen ids never change. She asks for an environment-variable hook that kills the spooler at journal step k.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The morning queue",
+      "goals": "From 06:30 eight windows submit at once, and on Mondays a company group of 40 at one window held up the other seven. The pool serves windows in turn. A seeded simulation of the morning (printing times from her formula) lets her size the TOMA pool. The daemon must keep every order's part together and in order of draw under eight concurrent submitters, and she wants a drain command.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Printers that go down",
+      "goals": "Printers run out of paper, get paused, have their head up or simply vanish from the network. Read the ~HS flags, mark a printer down for the run, move the part to the pool's next printer, then once to a fallback pool, and list parts with nowhere to go as held.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Control protocol v2",
+      "goals": "The new LIS speaks v2: JSON lines with request ids and fixed key order. A connection is v2 when its first line says so. The old LIS stays on v1 until 2026 and must get the same replies as before.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "No more ward copies",
+      "goals": "The quality committee's adverse-event report: a ward copy left in a tray was stuck on another patient's tube two hours later. Labels print only where the sample is taken, so the ward copies come out of the code and the config, and the SALA printers receive nothing.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Every label traced",
+      "goals": "For the ISO 15189 audit: labelspool trace <specimen> shows the order, the label rule (E1-E3), the routing rule (P1-P5), and every printer tried for its part with the outcome, and whether it is UNCERTAIN.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Sede Comas",
+      "goals": "The network opens a collection site in Comas with 24 printers, and the four SALA printers become HOSP reserve. Routing moves from code into a rules file with ids and priorities (the lowest number wins), and the old P1-P5 ids are kept. The central lab's printers.csv without a rules file keeps working.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Reprints and their audit",
+      "goals": "Reception reprints damaged or lost labels to the label's pool, marked REIMPRESION n. A third reprint needs a supervisor code, and refusals are audited too. The reprint audit lists every request.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}
