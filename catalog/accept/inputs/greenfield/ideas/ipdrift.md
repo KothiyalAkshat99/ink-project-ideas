@@ -226,14 +226,14 @@ Sundbåt's Windows DHCP + Kea 2.6 → SNMP out, switch dumps in → phpIPAM impo
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Plan versus Kea leases** (add) | import phpIPAM subnets + addresses; read Kea lease4 files (with `.csv.2`) per export at its capture time; used vs planned per subnet; leases in no planned subnet | HQ staff 58/100, ALV ticketing 38/81, guest /25 with "140-250" 52/111, voice 47/150; released/expired/reclaimed not in use, `.csv.2`-only leases in use; reassigned address shows the newer client; 10.31.4.x outside the plan; declined shown; a cut file doesn't crash | netdata/ipam/*, netdata/exports/hq/*, netdata/exports/alv/* | start, B?, Q, M, T, L, wrap | clap, serde, serde_derive, serde_json, csv, anyhow, chrono vendored |
+| 1 | **Plan versus Kea leases** (add) | a drift tool for the whole network: import phpIPAM subnets + addresses; read Kea lease4 files (with `.csv.2`) per export at its capture time; used vs planned per subnet (outside-plan list later) | HQ staff 58/100, ALV ticketing 38/81, guest /25 with "140-250" 52/111, voice 47/150; released/expired/reclaimed not in use, `.csv.2`-only leases in use; reassigned address shows the newer client; 10.31.4.x outside the plan; declined shown; a cut file doesn't crash | netdata/ipam/*, netdata/exports/hq/*, netdata/exports/alv/* | start, B?, Q, M, T, L, wrap | clap, serde, serde_derive, serde_json, csv, anyhow, chrono vendored |
 | 2 | **Terminals, ships and zone files** (support, X2) | ISC dhcpd leases from SKO, NES and MF Lauvøy, and the BIND master files (A/AAAA/PTR) | SKO two ranges 30/102; Lauvøy judged at its own capture time 22/101; free and already-ended "active" leases not in use; `ends never` and the late crew tablet listed; octal hostname decoded; `$INCLUDE`/`$GENERATE`/inherited owner/upper case read; the relative PTR kept as BIND reads it; a self-including zone doesn't hang | netdata/exports/sko/*, nes/*, lauvoy/*, netdata/dns/* | start(support), X, B?, Q, M, C?, wrap | none new |
 | 3 | **Drift report** (add) | the nine classes in Eirik's note, per planned subnet, summary + detail + CSV | undocumented (label printer, CFO laptop, kiosk-03, SKO lease above the documented range) vs decoys (documented gate, pool lease, keep row); stale reservations; MAC conflict (printer swapped); dns-orphans not pool names; ptr-mismatch incl. the off-by-ten reverse `$GENERATE`; missing-ptr; outside-plan; declined | netdata/notes/drift-classes.md | start, B?, Q, M, T, L, wrap | none new |
 | 4 | **Where is it plugged in** (add) | `ip neigh` + ALV switch MAC tables → port per address; live SNMP v2c poll of hq-core1's bridge table against his responder | gate-03 on alv-sw2 Gi1/0/3 not the trunk; handhelds behind the AP port; a MAC on two edge ports shows both; FAILED neighbour = not seen (camera 42); swapped camera + hand-set laptop = MAC conflicts; neighbour-only camera undocumented; SNMP gives the printer on Gi2/0/17; a wrong community gives up with an error | netdata/exports/hq/ip-neigh.txt, alv/ip-neigh.txt, alv/alv-sw1_…, alv-sw2_…, netdata/notes/switch-ports.md, netdata/snmp/hq-core1.snmprec, netdata/tools/snmp_replay.py | start, B?, Q, add, C?, B?, wrap | none new |
-| 5 | **IPv6 pilot at HQ** (support, X1) | the HQ pilot's lease6, `ip -6 neigh`, Wi-Fi client list, AAAA + ip6.arpa zones and v6 plan; one canonical form everywhere; which device holds an address; a property test for spellings | AAAA in full/upper/`0:0:0` not orphans, the gone test box is; the unknown Pi (EUI-64) undocumented, known SLAAC laptops not; own gateway addresses not "not seen"; v6 missing-ptr for ups1; 60 devices, one unattributed DUID-EN address; the full-form query finds 10.20.10.108; `::ffff:10.20.10.66` undocumented; tests pass | netdata/exports/hq-v6/*, netdata/dns/db.ipv6.ykf.internal, db.2001-db8-4f20.ip6.arpa, netdata/ipam/phpipam_*_v6.csv, netdata/notes/ipv6-pilot.md | start(support), X, B?, Q, M, T, wrap | tester adds proptest 1.5.0 (dev) |
-| 6 | **One observation model** (refactor) | sources reach nine and Breisund is back: one timestamped, source-tagged observation model, `sites.toml` instead of path conventions, `explain ADDRESS` | Breisund picked up from config alone (bridge PC, ECDIS, the yard's Pi undocumented; 14/101; its A record no longer an orphan); explain 10.31.1.57 shows the Kea lease time 01:45:40 UTC, the neighbour sighting and alv-sw1 Gi1/0/13; explain with the upper-case IPv6 spelling joins MAC + AAAA; all earlier checks unchanged | netdata/exports/breisund/*, netdata/notes/sources.md | start(refactor), Q, M, T, O?, wrap | tester adds toml 0.8.19 |
-| 7 | **Nightly history** (add, X3) | import `history/<date>/<site>/`, first/last seen and nights seen per address and MAC, new/gone since a date | consultant 9–17 March (Oslo dates, not UTC); Lauvøy bridge PC 21 of 21 exported nights, last 30 March; gate-06's MAC on .36 then .46 from 16 March; new since 23 March = the NAS, gone = dead printer, printer 7, consultant, old gate address; no ship device "gone" through the yard week; re-import doesn't double | netdata/history/, netdata/notes/history.md | start, X, B?, Q, M, L, wrap | tester adds rusqlite 0.32.1 (bundled) |
-| 8 | **Sundbåt's Windows DHCP and Kea 2.6** (support) | Windows DHCP exports (PowerShell CSV and the console's Unicode "Export List") and their plan; the first Kea 2.6 lease file from ALV, with the relay circuit-id | quay office 31/101, workshop 18/101; the expired Windows lease not in use; PLC reservation undocumented, BAD_ADDRESS = declined, inactive reservation stale; Kea 2.6 file gives 38/81 like before; kiosk-03's circuit-id alv-sw1:Gi1/0/13 shown | netdata/exports/sundbat-kai/*, sundbat-verk/*, netdata/ipam/sundbat/*, netdata/incoming/alv-kea26/*, netdata/notes/sundbat.md | start(support), B?, Q, M, T, wrap | none new |
+| 5 | **IPv6 pilot at HQ** (support, X1) | the HQ pilot's lease6, `ip -6 neigh`, Wi-Fi client list, AAAA + ip6.arpa zones and v6 plan; one canonical form everywhere (whois and property test later) | AAAA in full/upper/`0:0:0` not orphans, the gone test box is; the unknown Pi (EUI-64) undocumented, known SLAAC laptops not; own gateway addresses not "not seen"; v6 missing-ptr for ups1; 60 devices, one unattributed DUID-EN address; the full-form query finds 10.20.10.108; `::ffff:10.20.10.66` undocumented; tests pass | netdata/exports/hq-v6/*, netdata/dns/db.ipv6.ykf.internal, db.2001-db8-4f20.ip6.arpa, netdata/ipam/phpipam_*_v6.csv, netdata/notes/ipv6-pilot.md | start(support), X, B?, Q, M, T, wrap | tester adds proptest 1.5.0 (dev) |
+| 6 | **One observation model** (refactor) | sources reach nine and Breisund is back: one timestamped, source-tagged observation model, `sites.toml` instead of path conventions (`explain ADDRESS` later) | Breisund picked up from config alone (bridge PC, ECDIS, the yard's Pi undocumented; 14/101; its A record no longer an orphan); explain 10.31.1.57 shows the Kea lease time 01:45:40 UTC, the neighbour sighting and alv-sw1 Gi1/0/13; explain with the upper-case IPv6 spelling joins MAC + AAAA; all earlier checks unchanged | netdata/exports/breisund/*, netdata/notes/sources.md | start(refactor), Q, M, T, O?, wrap | tester adds toml 0.8.19 |
+| 7 | **Nightly history** (add, X3) | import `history/<date>/<site>/`, first/last seen and nights seen per address and MAC (new/gone later) | consultant 9–17 March (Oslo dates, not UTC); Lauvøy bridge PC 21 of 21 exported nights, last 30 March; gate-06's MAC on .36 then .46 from 16 March; new since 23 March = the NAS, gone = dead printer, printer 7, consultant, old gate address; no ship device "gone" through the yard week; re-import doesn't double | netdata/history/, netdata/notes/history.md | start, X, B?, Q, M, L, wrap | tester adds rusqlite 0.32.1 (bundled) |
+| 8 | **Sundbåt's Windows DHCP and Kea 2.6** (support) | Windows DHCP exports (PowerShell CSV and the console's Unicode "Export List") and their plan (Kea 2.6 and circuit-id later) | quay office 31/101, workshop 18/101; the expired Windows lease not in use; PLC reservation undocumented, BAD_ADDRESS = declined, inactive reservation stale; Kea 2.6 file gives 38/81 like before; kiosk-03's circuit-id alv-sw1:Gi1/0/13 shown | netdata/exports/sundbat-kai/*, sundbat-verk/*, netdata/ipam/sundbat/*, netdata/incoming/alv-kea26/*, netdata/notes/sundbat.md | start(support), B?, Q, M, T, wrap | none new |
 | 9 | **SNMP out, switch dumps in** (remove) | drop the SNMP poller (security review, VPN timeouts, ships), read the switch team's nightly dumps for HQ, old configs keep working and never print the community | the poll command says it was removed and polls nothing; printer on hq-acc2 Gi1/0/17, CFO laptop on hq-acc1 Gi1/0/45, uplinks never an answer; community string never in output; tests pass | netdata/switches/nightly/2026-04-14/*, netdata/switches/nightly/README.txt, netdata/notes/security-review-2026-04.md | start(remove), Q, M, B?, T, wrap | none new |
 | 10 | **Back into phpIPAM** (add) | an import file in phpIPAM's template from the plan + history by his rules, with a dry run | rows == truth (5 Offline, 2 MAC changes, 7 new incl. the gate-06 move, never the keep row, a gateway or the printer seen ten days ago); dry run lists counts and the 6 addresses needing a subnet; two runs byte-identical | netdata/ipam/phpipam_import_template.csv, netdata/notes/ipam-update-rules.md | start, B?, Q, add, T, wrap | none new |
 
@@ -242,15 +242,11 @@ Sundbåt's Windows DHCP + Kea 2.6 → SNMP out, switch dumps in → phpIPAM impo
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Plan versus Kea leases (add)
-**Turn-1 intent:** wants his own Rust command-line tool, `ipdrift`, to compare what the network uses with what the
-address plan says. The plan is the old phpIPAM export in `netdata/ipam/` (subnets and addresses, notes in
-`EXPORT_NOTES.txt` on the quirks Arne left: the DHCP range custom field in three spellings, a dotted mask, MACs typed
-any way). The two Kea servers (HQ and the Alvøy terminal) are in `netdata/exports/hq/` and `netdata/exports/alv/`, each
-with the `MANIFEST.txt` his pull script writes; HQ has a `kea-leases4.csv.2` next to the current file. First scope: a
-per-subnet usage table (pool size, leases in use inside the pool, percentage, leases outside the pool), judged at the
-time each export was taken, not now; and the list of leases that fall in no planned subnet. Read the lease files the
-way Kea does. Crates are vendored (clap, serde, csv, serde_json, anyhow, chrono), no internet, nothing else; no IP or
-DNS helper crates, he wants to see every edge case handled in the tool's own code.
+**Turn-1 intent:** wants his own Rust command-line tool, `ipdrift`, that shows where the network has drifted from the
+address plan, across HQ, the terminals and the ships. First: read the old phpIPAM export (`netdata/ipam/`, Arne's
+quirks in `EXPORT_NOTES.txt`) and the two Kea servers' lease files (`netdata/exports/hq/`, `alv/`, each with its
+`MANIFEST.txt`) the way Kea does, and print a per-subnet usage table judged at each export's capture time. Crates are
+vendored, no internet; no IP or DNS helper crates.
 
 **Deps before this session:** clap 4.5.21, serde 1.0.215 (+derive), serde_json 1.0.133, csv 1.3.1, anyhow 1.0.93,
 chrono 0.4.38 (std only), vendored.
@@ -260,7 +256,7 @@ chrono 0.4.38 (std only), vendored.
   file wins per address).
 - ALV ticketing 10.31.1.0/24: 38 of 81 in the pool (POS, gates and kiosks are reservations outside the pool).
 - ALV guest 10.31.3.128/25 with the range typed "140-250": 52 of 111; HQ voice "50-199": 47 of 150.
-- The three EV chargers on 10.31.4.31–33 (a VLAN configured in Kea, not in phpIPAM) are listed as outside the plan.
+- (rule, turn 3) The three EV chargers on 10.31.4.31–33 (a VLAN configured in Kea, not in phpIPAM) are listed as outside the plan.
 - HQ leases not in use: a released lease (last row valid_lifetime 0), one that expired 40 minutes before the export,
   one reclaimed (state 2); leases that only live in `.csv.2` and are still valid are in use.
 - 10.31.1.177 was leased to one handheld, released, then leased to TC52-901: the list shows TC52-901's MAC.
@@ -280,11 +276,12 @@ kea-leases4.csv; check-time input `check_inputs/hq-cut/`.
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | plan import, Kea memfile semantics, usage table |
 | 2 | B? (fallback Q) | HQ shows more leases than Kea's own statistics say (released and expired rows counted) | last-row-wins, valid_lifetime 0, expire vs capture time |
-| 3 | Q | what state 1 and state 2 mean in Kea's file (explain only) | lease states |
-| 4 | M | the declined ones should show as declined, they mean someone squats on the address | declined handling |
-| 5 | T | how does it treat Arne's "50-199" and "two ranges" rows | range parsing |
-| 6 | L | the HQ file will be 40,000 rows after a year without cleanup: how long | streaming parse |
-| 7 | wrap | README: where the exports come from, how to run it | — |
+| 3 | add | the EV chargers' VLAN is in Kea but not in phpIPAM: list the leases that fall in no planned subnet | outside the plan |
+| 4 | Q | what state 1 and state 2 mean in Kea's file (explain only) | lease states |
+| 5 | M | the declined ones should show as declined, they mean someone squats on the address | declined handling |
+| 6 | T | how does it treat Arne's "50-199" and "two ranges" rows | range parsing |
+| 7 | L | the HQ file will be 40,000 rows after a year without cleanup: how long | streaming parse |
+| 8 | wrap | README: where the exports come from, how to run it | — |
 
 ### S2 — Terminals, ships and zone files (support, X2)
 **Turn-1 intent:** the other three DHCP servers are old ISC dhcpd boxes: Skorvik and Nesvåg terminals and the bridge PC
@@ -365,13 +362,11 @@ showing only lines not in the previous run's CSV [second run with no change prin
 | 7 | wrap | README on the classes | — |
 
 ### S4 — Where is it plugged in (add)
-**Turn-1 intent:** for every address the tool knows, which switch port it is on. The firewalls' neighbour tables are
-now pulled too (`exports/hq/ip-neigh.txt`, `exports/alv/ip-neigh.txt`, with a header naming the router's own
-addresses), and the ALV switches' `show mac address-table` dumps (`exports/alv/alv-sw1_…`, `alv-sw2_…`); uplinks and
-the AP port are in `notes/switch-ports.md`. HQ has no dump job, so also poll the core switch's bridge table live over
-SNMP v2c (Q-BRIDGE-MIB, bridge port → ifIndex → ifName); to try it at his desk he recorded a walk
-(`snmp/hq-core1.snmprec`) and wrote `tools/snmp_replay.py`, which answers on 127.0.0.1 like the switch (community in the
-note). A `locate` command for an address or MAC, and the neighbour tables now count as "seen" in the drift report.
+**Turn-1 intent:** for every address the tool knows, which switch port it is on: a `locate` command for an address or
+MAC, from the firewalls' neighbour tables (`exports/hq|alv/ip-neigh.txt`) and the ALV switches' MAC-table dumps
+(uplinks and AP port in `notes/switch-ports.md`); neighbour entries now count as "seen" in the drift report. HQ has no
+dump job, so poll hq-core1's bridge table live over SNMP v2c; his recorded walk and `tools/snmp_replay.py` answer on
+127.0.0.1 like the switch (community in the note).
 
 **Deps before this session:** none new (the SNMP client is BER over `std::net::UdpSocket`).
 
@@ -410,10 +405,8 @@ netdata/snmp/hq-core1.snmprec, netdata/tools/snmp_replay.py.
 **Turn-1 intent:** HQ started an IPv6 pilot on 1 March; Eirik's notes in `notes/ipv6-pilot.md`. New exports in
 `exports/hq-v6/` (Kea DHCPv6 leases, `ip -6 neigh`, and the Wi-Fi controller's client list), Kjetil's pilot zones
 `dns/db.ipv6.ykf.internal` and `dns/db.2001-db8-4f20.ip6.arpa`, and the v6 subnets and addresses typed into phpIPAM
-(`ipam/phpipam_*_v6.csv`). The same address shows up written five ways across these, IPv4 sometimes as `::ffff:…`,
-link-local with `%vlan10`; DHCPv6 gives DUIDs, not MACs. Everything in the usage, drift and locate output should treat
-one address as one address and show it in the short lower-case form; a `whois`-style question "which device has this
-address" (MAC and its other addresses); and a property test that random spellings of the same address compare equal.
+(`ipam/phpipam_*_v6.csv`). Usage, drift and locate should take them in, treating one address as one address however it is written, and
+show it in the short lower-case form.
 
 **Deps before this session:** tester adds proptest 1.5.0 as a dev-dependency (re-vendor).
 
@@ -424,11 +417,11 @@ address" (MAC and its other addresses); and a property test that random spelling
   addresses of known laptops are not; nothing `fe80`, nothing `::ffff:`.
 - not-seen: never the firewall's own 2001:db8:4f20:10::1 / 99::1 (typed as `2001:DB8:4F20:10::1` and in full with zeros).
 - missing-ptr: 2001:db8:4f20:99::41 (ups1).
-- 60 distinct devices on 2001:db8:4f20:10::/64 (DUID-LLT/LL MACs, Kea hwaddr, EUI-64, neighbour and Wi-Fi MACs agree);
+- (rule, turn 5) 60 distinct devices on 2001:db8:4f20:10::/64 (DUID-LLT/LL MACs, Kea hwaddr, EUI-64, neighbour and Wi-Fi MACs agree);
   2001:db8:4f20:10::1117 (DUID-EN, never in the neighbour table) unattributed; the expired lease not counted.
-- `whois 2001:0DB8:4F20:0010:0000:0000:0000:1027` → MAC d4:81:d7:fe:64:e6 and 10.20.10.108.
+- (rule, turn 6) `whois 2001:0DB8:4F20:0010:0000:0000:0000:1027` → MAC d4:81:d7:fe:64:e6 and 10.20.10.108.
 - (rule) 10.20.10.66, visible only in the Wi-Fi export as `::ffff:10.20.10.66`, is undocumented IPv4.
-- (rule) `cargo test` passes, including the spelling property test.
+- (rule, turn 8) `cargo test` passes, including the spelling property test.
 
 **Stretch:** `/64` usage for DHCPv6 pools [active leases in ::1000-1fff: 39]; privacy-address detection by the missing
 ff:fe [count of non-EUI-64 addresses]; zone ids kept in display for link-local [`fe80::1%vlan10`].
@@ -444,23 +437,23 @@ phpipam_addresses_v6.csv; netdata/notes/ipv6-pilot.md.
 | 3 | B? (fallback Q) | the Wi-Fi export makes 10.20.10.66 invisible | IPv4-mapped |
 | 4 | Q | how can a MAC be read out of an IPv6 address or a DUID (explain only) | EUI-64, DUID types |
 | 5 | M | count devices, not addresses, for the pilot report | identity by MAC |
-| 6 | T | the firewall's own addresses appear as not seen | own-address list |
-| 7 | wrap | README on IPv6 | — |
+| 6 | add | the service desk asks "which device has this address?": a `whois`-style lookup giving the MAC and its other addresses | whois |
+| 7 | T | the firewall's own addresses appear as not seen | own-address list |
+| 8 | add | proptest is vendored now: a property test that random spellings of the same address compare equal | property test |
+| 9 | wrap | README on IPv6 | — |
 
 ### S6 — One observation model (refactor)
-**Turn-1 intent:** the sources keep coming: `notes/sources.md` lists nine (Kea v4/v6, dhcpd, two neighbour tables, Wi-Fi
-controller, switch dumps, SNMP, DNS), MF Breisund is back from refit with its own exports (`exports/breisund/`), Sundbåt
-and Kea 2.6 are next, and he wants a nightly history after that. Before adding more: one observation model for
-everything (address, MAC, name, site, source, file, time, state), a `sites.toml` that says which folder is which site and
-which source kind instead of folder-name conventions, and an `explain ADDRESS` that lists every observation with source
-and time. Everything the tool says today must stay the same.
+**Turn-1 intent:** the sources keep coming: `notes/sources.md` lists nine, MF Breisund is back from refit with its own
+exports (`exports/breisund/`), and Sundbåt and Kea 2.6 are next. Before adding more: one timestamped, source-tagged
+observation model for everything, and a `sites.toml` that says which folder is which site and source kind instead of
+folder-name conventions. Everything the tool says today must stay the same.
 
 **Deps before this session:** tester adds toml 0.8.19 (re-vendor).
 
 **Hidden checks:**
 - Breisund appears by adding it to `sites.toml` only: 10.42.0.30 (bridge PC), 10.42.0.31 (ECDIS) and 10.42.0.60 (a
   Raspberry Pi the yard left) undocumented; its crew subnet 14 of 101; bro-pc1.breisund's A record is no longer an orphan.
-- `explain 10.31.1.57`: the Kea lease with its lease time 01:45:40 UTC (02:45:40 Oslo; expire − valid_lifetime), the
+- (rule, turn 2) `explain 10.31.1.57`: the Kea lease with its lease time 01:45:40 UTC (02:45:40 Oslo; expire − valid_lifetime), the
   neighbour sighting with alv-fw1's capture time, alv-sw1 Gi1/0/13.
 - (rule) `explain 2001:DB8:4F20:10::1027` joins the lease, the neighbour entry, the Wi-Fi row and the AAAA pc-0404 with
   MAC d4:81:d7:fe:64:e6.
@@ -475,16 +468,17 @@ DNS for the hostname].
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 ask | observation model, sites.toml |
-| 2 | Q | what would adding the firewall session log take now (explain only) | seam |
-| 3 | M | explain should accept any spelling, also IPv6 | identity in explain |
-| 4 | T | Breisund in the usage and drift output | config-only site |
-| 5 | O? (fallback L) | rerun everything; nothing may change | regression |
-| 6 | wrap | README: sites.toml reference | — |
+| 2 | add | now the model can answer it: `explain ADDRESS` lists every observation with source and time | explain |
+| 3 | Q | what would adding the firewall session log take now (explain only) | seam |
+| 4 | M | explain should accept any spelling, also IPv6 | identity in explain |
+| 5 | T | Breisund in the usage and drift output | config-only site |
+| 6 | O? (fallback L) | rerun everything; nothing may change | regression |
+| 7 | wrap | README: sites.toml reference | — |
 
 ### S7 — Nightly history (add, X3)
 **Turn-1 intent:** since 3 March the pull job also keeps a copy per night in `history/<date>/<site>/` (hq, alv,
 lauvoy; `notes/history.md`). Import them into a history (SQLite file), then per address and per MAC: first seen, last
-seen, on how many of the exported nights, and which addresses a MAC used; plus "new since DATE" and "gone since DATE".
+seen, on how many of the exported nights, and which addresses a MAC used.
 Dates are the Oslo night in the folder name. The ship was at the yard 12–18 March with no exports. Importing the same
 nights again must not double anything.
 
@@ -495,7 +489,7 @@ nights again must not double anything.
   captures are 00:30 Oslo) are wrong.
 - 10.41.0.30 (Lauvøy bridge PC): last 2026-03-30, 21 of 21 exported nights; the yard week is not absence.
 - MAC 00:1b:1b:26:60:10 (gate-06): 10.31.1.36 until 15 March, 10.31.1.46 from 16 March.
-- since 2026-03-23: new = 10.20.30.52 (a NAS, neighbour table only); gone = 10.20.10.133, 10.20.30.22, 10.20.30.27,
+- (rule, turn 5) since 2026-03-23: new = 10.20.30.52 (a NAS, neighbour table only); gone = 10.20.10.133, 10.20.30.22, 10.20.30.27,
   10.31.1.36; never a Lauvøy device, never the label printer that is there every night.
 - (rule) importing the same folder twice leaves 9 nights for the consultant.
 - Captures on 29 March are still CET, from 30 March CEST: dates stay the folder dates.
@@ -513,7 +507,7 @@ ip-neigh.txt); netdata/notes/history.md.
 | 2 | X | Lauvøy's bridge PC "disappeared" on 12 March | no export ≠ absent |
 | 3 | B? (fallback Q) | the consultant came on the 9th, the tool says the 8th | Oslo dates |
 | 4 | Q | how does the nightly job running twice affect the counts (explain only) | idempotency |
-| 5 | M | what has gone since the 23rd, for the insurer's list | gone list |
+| 5 | M | the insurer wants a list: "new since DATE" and "gone since DATE" (what has gone since the 23rd) | new/gone lists |
 | 6 | L | a year of nights: import time | batch inserts |
 | 7 | wrap | README on history | — |
 
@@ -521,8 +515,7 @@ ip-neigh.txt); netdata/notes/history.md.
 **Turn-1 intent:** the Sundbåt purchase closed (`notes/sundbat.md`). Their two sites run the Windows DHCP role: the quay
 office export is PowerShell's `Export-Csv` of `Get-DhcpServerv4Lease` (`exports/sundbat-kai/`), the workshop only has
 the DHCP console's "Export List" as Unicode text (`exports/sundbat-verk/`). Their plan is in `ipam/sundbat/`. Same
-usage and drift for them. Also ALV was upgraded to Kea 2.6 and the first lease file (`incoming/alv-kea26/`) breaks the
-import; Kea 2.6 also records the relay agent's circuit-id for the kiosks, which he would like to see next to the lease.
+usage and drift for them.
 
 **Deps before this session:** none new.
 
@@ -534,7 +527,7 @@ import; Kea 2.6 also records the relay agent's circuit-id for the kiosks, which 
 - 10.50.1.149 (expired five hours before the export) not in use.
 - drift: 10.51.1.40 undocumented (PLC reservation nobody typed in), 10.51.1.177 declined (BAD_ADDRESS), 10.50.1.31
   stale-reservation (InactiveReservation, MAC nowhere).
-- the Kea 2.6 file alone gives the same 38 of 81 for ALV ticketing (extra `pool_id` column, `&#x2c` inside
+- (rule, turn 4) the Kea 2.6 file alone gives the same 38 of 81 for ALV ticketing (extra `pool_id` column, `&#x2c` inside
   user_context).
 - (rule) kiosk-03's lease shows circuit-id alv-sw1:Gi1/0/13 decoded from the option-82 sub-options hex.
 
@@ -550,9 +543,10 @@ kea-leases4.csv; netdata/notes/sundbat.md.
 | 1 | start (support) | turn-1 ask | Windows formats, plan merge |
 | 2 | B? (fallback Q) | the workshop file reads as garbage | UTF-16 |
 | 3 | Q | what is BAD_ADDRESS (explain only) | conflict detection |
-| 4 | M | the circuit-id next to the kiosk leases | option 82 |
-| 5 | T | the 2.6 file and the old file side by side | layout tolerance |
-| 6 | wrap | README for the Sundbåt sources | — |
+| 4 | add | ALV was upgraded to Kea 2.6 and the first lease file (`incoming/alv-kea26/`) breaks the import | Kea 2.6 layout |
+| 5 | M | Kea 2.6 records the relay agent's circuit-id for the kiosks: show it next to the lease | option 82 |
+| 6 | T | the 2.6 file and the old file side by side | layout tolerance |
+| 7 | wrap | README for the Sundbåt sources | — |
 
 ### S9 — SNMP out, switch dumps in (remove)
 **Turn-1 intent:** the security review (`notes/security-review-2026-04.md`) wants no SNMP community strings on laptops,
