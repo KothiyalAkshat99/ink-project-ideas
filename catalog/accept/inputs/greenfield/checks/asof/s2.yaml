@@ -1,0 +1,40 @@
+# asof s2 -- Labels, maturity and training sets (add; snapshots planted). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/asof.json).
+session: 2
+rules:
+  R_snapshots: 'Turn 1: daily snapshot files that the training build reads when present (live until s8).'
+specs:
+- id: s2.train_counts
+  severity: unmissable
+  action:
+    name: training
+    args: {"source": "{in:s}", "labels": "{in:l}", "snapshot": "2019-04-01T03:00:00Z", "maturity_days": 21, "policy": "", "columns": ["label"], "txn_ids": []}
+  inputs:
+    s: samples/extract/transactions_2019-02-03.csv
+    l: samples/labels/labels_2019.csv
+  expected:
+  - {"compare": "regex", "value": "rows=32830\\b"}
+  - {"compare": "regex", "value": "positives=92\\b"}
+  how_they_know: 'the 21-day-mature training set at 1 April should have 32,830 rows and 92 fraud labels'
+- id: s2.train_rows
+  severity: unmissable
+  action:
+    name: training
+    args: {"source": "{in:s}", "labels": "{in:l}", "snapshot": "2019-04-01T03:00:00Z", "maturity_days": 21, "policy": "", "columns": ["n_txn_24h", "sum_amount_7d", "n_merchants_30d", "prior_labels", "label"], "txn_ids": ["T0039300001", "T0005900006", "T0034200003", "T0015600007", "T0024000017", "T0016700048", "T0064600059", "T0026200054", "T0021900043", "T0053500020", "T0031600056", "T0059600097"]}
+  inputs:
+    s: samples/extract/transactions_2019-02-03.csv
+    l: samples/labels/labels_2019.csv
+  expected:
+  - {"compare": "csv-equal", "value": "txn_id,n_txn_24h,sum_amount_7d,n_merchants_30d,prior_labels,label\nT0039300001,0,0,0,0,0\nT0005900006,2,48541,4,0,0\nT0034200003,0,4433,2,0,0\nT0015600007,0,38314,3,0,0\nT0024000017,0,81245,9,0,0\nT0016700048,3,226782,11,0,0\nT0064600059,1,222761,17,0,0\nT0026200054,1,57166,18,0,0\nT0021900043,2,117758,10,0,0\nT0053500020,0,59872,7,0,0\nT0031600056,1,43931,16,0,0\nT0059600097,2,238270,32,0,0", "ordered": true}
+  how_they_know: 'sampled training rows have the wrong features or labels (decision time, maturity cut-off, prior labels)'
+- id: s2.snapshot
+  rule_id: R_snapshots
+  action:
+    name: snapshot_cmd
+    args: {"day": "2019-03-15"}
+  expected:
+  - {"compare": "regex", "value": "exit=0\\b"}
+  how_they_know: 'the daily snapshot cannot be written'
+- id: s2.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

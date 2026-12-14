@@ -1,0 +1,170 @@
+# One-page card for asof (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/asof.md. Written 2026-12-14 by the next50 carding pass (w3).
+project: asof-i1
+idea: asof
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: asof-i1
+ses_prefix: gfas
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'asof: a std-only Rust bitemporal feature engine for a São Paulo bank''s fraud models: point-in-time features from
+  an extract and then a versioned raw log as known at each point, label maturity and policies (chargeback, Pix MED), São Paulo
+  summer time, a year under 512 MB, partner fixed-width files, an incremental restated table equal to a rebuild, snapshot
+  removal and lineage. Hard milestones: H9@s3, H6@s5, H2@s7, H13@s9. No web output.'
+stack:
+  language: Rust 1.100 (stable), Cargo, std only (CSV and fixed-width parsing, timestamps, the São Paulo rule table, window
+    state, the restated state store and lineage are hand-written)
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Beatriz Nogueira (she/her), ML
+    platform engineer at a São Paulo digital bank; four years of pandas and SQL before Rust; trusts extracts and loads whole
+    tables by habit'
+roadmap:
+- n: 1
+  theme: Point-in-time features from the extract
+  kind: add
+  turn1_intent: 'Features for each point of a review-queue file from the data team''s extract: 24-hour count, 7-day sum and
+    30-day distinct card merchants, in points order.'
+  fixtures:
+  - extract/transactions_2019-02-03.csv
+  - points/review_queue_march.csv
+  - notes/features_v1.txt
+  hidden_checks: All three features for the 200 March points match exactly, with the header first and rows in points order.
+- n: 2
+  theme: Labels, maturity and training sets
+  kind: add
+  turn1_intent: Training sets cut at a snapshot with a label maturity, features at each transaction's own moment, a prior-labels
+    feature, and daily snapshot files the training build reads to save time.
+  fixtures:
+  - labels/labels_2019.csv
+  - notes/training_sets.txt
+  hidden_checks: The 21-day training set at 1 April has the exact row and fraud-label counts and sampled rows match; a daily
+    snapshot is written.
+- n: 3
+  theme: 'Leakage: as known at the time'
+  kind: reliability
+  hard:
+  - H9
+  turn1_intent: A model validation finding shows the extract leaked corrections and late arrivals; features now use the raw
+    versioned log as known at each point, and a local-day feature follows São Paulo's 2018-19 summer time.
+  fixtures:
+  - log/known_date=*/part-0.csv
+  - points/review_queue_feb_mar.csv
+  - notes/validation_finding.txt
+  hidden_checks: Five features for 240 points, chosen where the extract leaks and around local midnights in summer time, match
+    exactly, and the training set from the log matches.
+- n: 4
+  theme: Pix payees
+  kind: add
+  turn1_intent: 'Pix features: distinct payee keys over 7 days and a new-payee flag for points that carry the payee key.'
+  fixtures:
+  - points/pix_payments_march.csv
+  - notes/pix_features.txt
+  hidden_checks: Both Pix features for 150 points match exactly and points files without a key still work.
+- n: 5
+  theme: The year in 512 MB
+  kind: add
+  hard:
+  - H6
+  turn1_intent: Weekly features for 40,000 customers over a year of the raw log on a VM that gives a job 512 MB.
+  fixtures:
+  - year/ (generated, about 1.6 GB)
+  - points/weekly_2018_2019.csv
+  - notes/the_year.txt
+  hidden_checks: All 2.08 million rows come out in points order, sampled customers' 52 weeks of six features match exactly,
+    and peak memory stays under 512 MB.
+- n: 6
+  theme: The partner acquirer's files
+  kind: support
+  turn1_intent: The partner acquirer's daily fixed-width files with local wall times and a repeated-hour flag, known only
+    from delivery.
+  fixtures:
+  - partner/acq_20190216.txt
+  - partner/acq_20190217.txt
+  - points/partner_review.csv
+  - notes/partner_files.txt
+  hidden_checks: Points around the repeated hour and before and after delivery get exact counts, sums, merchants and local-day
+    counts, and points without partner files are unchanged.
+- n: 7
+  theme: The restated daily table, incrementally
+  kind: refactor
+  hard:
+  - H2
+  turn1_intent: A restated daily table of every customer and local day with everything known now, updated incrementally from
+    each new partition and reporting how many rows it recomputed.
+  fixtures:
+  - notes/restated_table.txt
+  hidden_checks: Sampled rows match, the table after a week of incremental updates is byte-identical to a full rebuild, and
+    the recompute count stays far below a per-customer recompute.
+- n: 8
+  theme: Retire the snapshots
+  kind: remove
+  turn1_intent: Daily snapshots are removed after taking 61 GB and twice feeding stale data to a model; training never reads
+    them.
+  fixtures:
+  - notes/snapshots_decision.txt
+  hidden_checks: The snapshot command is refused and training sets are unchanged.
+- n: 9
+  theme: Where did this value come from
+  kind: add
+  hard:
+  - H13
+  turn1_intent: For the model risk review, any feature value lists the exact source rows it was computed from, under the same
+    rules as the value.
+  fixtures:
+  - notes/lineage.txt
+  hidden_checks: For nine sampled values the listed source rows, with their versions, match exactly.
+- n: 10
+  theme: MED 2.0 label policy
+  kind: support
+  turn1_intent: MED reports can be withdrawn; label policy v2 ignores withdrawn reports with 28-day maturity while policy
+    v1 stays exactly reproducible.
+  fixtures:
+  - labels/labels_2019_v2.csv
+  - notes/med2.txt
+  hidden_checks: Policy v2 gives the exact counts and sampled labels, and policy v1 on the new labels file reproduces the
+    earlier training set.
+assets:
+  manifest: assets/asof/ASSETS.md
+  file_manifest: assets/asof/MANIFEST.json
+  samples: assets/asof/samples/
+  generators: assets/asof/gen/
+  truth: assets/asof/truth/
+  check_inputs: assets/asof/check_inputs/
+checks:
+  dir: checks/asof/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust 1.100.1 stable (cargo, x86_64-unknown-linux-gnu std only); no crates
+  system_libs: none
+  system_packages: []
+  qa_tools: none
+  display: headless
+  jade_ok: true
+  jade_missing: 'nothing (s5 needs 1.7 GB of generated data: python3 -I gen/build_all.py --big, about 9 minutes)'
+  deps_by_session: {}
+  test_hooks: points files and output in points order (s1 turn 1); training builder with snapshot/maturity (s2 turn 1); restated
+    build/update with a recomputed= count (s7 turn 1); explain (s9 turn 1); label policy flag (s10 turn 1)
+  staging_per_session_mb:
+    s1: 3.8
+    s2: 0.03
+    s3: 5.9
+    s4: 0.01
+    s5: 1700
+    s6: 0.03
+    s7: 0.0
+    s8: 0.0
+    s9: 0.0
+    s10: 0.02
+  build_dirs_mb:
+    target: 150
+  asset_tier: generated
+  difficulty: 5
