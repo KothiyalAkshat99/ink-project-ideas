@@ -181,10 +181,10 @@ check-only `check_inputs/CAFEED_broken.psv`.
 | 5 | wrap | README with the desk's daily routine | — |
 
 ### S2 — Stock dividends, rights and auto-apply (add, X2 planted)
-**Turn-1 intent:** the autumn 2023 feed (`feed/CAFEED_20231031.psv`) brings a 5 % stock dividend, a 2 % stock
-dividend and a 1-for-4 rights issue at EUR 8.40; the funds' rights elections are in
-`elections/RHTS_DE-Q9047-2023-RIGHTS.csv` (SUBSCRIBE or LAPSE). Fractions as cash in lieu, subscribed shares as a new
-lot on the pay date, adjustment factors (stock dividend 1/(1+rate); rights TERP over the last cum close).
+**Turn-1 intent:** the autumn 2023 feed (`feed/CAFEED_20231031.psv`) brings a 5 % stock dividend, a 2 % stock dividend
+and a 1-for-4 rights issue at EUR 8.40; the funds' rights elections are in `elections/RHTS_DE-Q9047-2023-RIGHTS.csv`
+(SUBSCRIBE or LAPSE). Fractions as cash in lieu, subscribed shares as a new lot on the pay date, adjustment factors
+applied to the closes before each ex-date (stock dividend 1/(1+rate); rights TERP over the last cum close).
 
 **Hidden checks:**
 - F07 S08 after the 5 % stock dividend: 54 626 shares, cost 2 157 692.54, cash in lieu USD 48.30.
