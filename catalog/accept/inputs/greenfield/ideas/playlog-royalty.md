@@ -153,14 +153,14 @@ Every command accepts `--root` (the `royalty/` folder) so it runs against a copy
 
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
-| 1 | **Read the playout logs** (add) | Saltwick + Fellside daily exports → one plays table + per-day summary | plays tables exact; ms cut; cp1252 accents; week summaries; bad lines named; cut file warned | logs/SLT/2026-07-*.csv, logs/FEL/FEL_202607*.txt, notes/stations.txt | typescript, @types/node, csv-parse |
-| 2 | **Libraries and carts** (add) | join plays to the music libraries; unknown carts; library check | cart 1047 changes song on 3 Aug; ISRC hyphens removed; 9931 unknown ×16; invalid ISRCs and duplicate carts listed | libraries/SLT_library.csv, libraries/FEL_library.txt | — |
+| 1 | **Read the playout logs** (add) | a returns tool to replace the hand-built ones: Saltwick + Fellside daily exports → one plays table (day summary later) | plays tables exact; ms cut; cp1252 accents; week summaries; bad lines named; cut file warned | logs/SLT/2026-07-*.csv, logs/FEL/FEL_202607*.txt, notes/stations.txt | typescript, @types/node, csv-parse |
+| 2 | **Libraries and carts** (add) | join plays to the music libraries; unknown carts (library check later) | cart 1047 changes song on 3 Aug; ISRC hyphens removed; 9931 unknown ×16; invalid ISRCs and duplicate carts listed | libraries/SLT_library.csv, libraries/FEL_library.txt | — |
 | 3 | **The clock change** (reliability) | the October week with the night the clocks go back | both 01:xx hours kept in order with +01:00 / +00:00; 25-hour day totals | logs/SLT/2026-10-19…25.csv, logs/FEL/FEL_20261019…25.txt | — |
 | 4 | **Match to the catalogue** (add) | ISRC, then normalised title/artist + 5 s; one candidate is auto-accepted; review queue | radio edit / club mix land on their version; feat/“, The” variants; invalid ISRC falls back; 30-char prefix; live version → review; locals unmatched | reference/catalogue.jsonl | — |
 | 5 | **Quarterly returns** (add) | both societies' Q3 returns from their layouts and letter | sample return = truth; census = truth; header; duplicate carts merged (328); unidentified as logged; stable bytes | societies/*_layout*.json, societies/recording_rights_letter_2026Q3.txt | — |
 | 6 | **Live-assist breakfast** (reliability) | Saltwick's new live-assist export with segues and cue rows | day totals for four weeks; 3 Nov table; segue split 262/175; early fade trimmed to 198 | logs/SLT/2026-10-26…2026-11-22.csv | — |
 | 7 | **Kirkstead and Lowdale** (support) | two taken-over stations: broadcast-day files, cart-only logs; Q3 for four | KST/LWD day summaries; 1 Aug 00:00–05:59 from BD0731; LWD titles from library; D0999 exception; four-station sample return | logs/KST/*, logs/LWD/*, libraries/KST_library.csv, libraries/LWD_library.csv, notes/KST_log_layout.txt | — |
-| 8 | **No more auto-accept** (remove) | the society's new terms accept only person-confirmed matches: remove auto-accept, import confirmations | no `auto` status; old config refused; re-recordings confirmed to 2025 ids; return = truth; original ISRCs gone; pending in queue | societies/recording_rights_matching_terms_2026.txt, review/confirmed_2026Q3.csv | — |
+| 8 | **No more auto-accept** (remove) | the society's new terms accept only person-confirmed matches: remove auto-accept (confirmations imported later) | no `auto` status; old config refused; re-recordings confirmed to 2025 ids; return = truth; original ISRCs gone; pending in queue | societies/recording_rights_matching_terms_2026.txt, review/confirmed_2026Q3.csv | — |
 | 9 | **A year in one go** (optimise) | Oct 2025 – Sep 2026, four stations, for the board; re-runs fast | year totals exact; < 180 s; < 1.5 GB; Q3 return < 60 s | logs/*/ (Oct 2025 – Jun 2026, generated) | — |
 | 10 | **Recording-rights v2** (support) | v2 census layout with licence ids, ISO durations and trailer; Q3 in both | v2 return = truth; header; trailer 2928/98120/23090138; v1 refused for 2026Q4 | societies/recording_rights_layout_v2.json, societies/recording_rights_v2_notice.txt | — |
 
@@ -173,17 +173,15 @@ remove ×1 (s8, removes s4's auto-accept), optimise ×1 (s9). Non-add sessions: 
 > prompt writer, never wording.
 
 ### S1 — Read the playout logs (add)
-**Turn-1 intent:** wants a TypeScript CLI `playlog` for the music-use returns the office manager used to build by
-hand. First: read Saltwick's daily mAirList exports (`royalty/logs/SLT/`, semicolons, day/month/year, m:ss) and
-Fellside's Rivendell reports (`royalty/logs/FEL/`, tab-separated, Windows-1252, length in ms) into one plays table
-(station, start with its UTC offset, seconds played, cart, title, artist, category), and a per-day summary (items,
-music plays, music seconds) for any date range. Music categories per station are in `royalty/notes/stations.txt`.
-Seconds are whole seconds, milliseconds cut. A small config file names the stations, formats and folders.
-typescript, @types/node and csv-parse are already in the npm cache, and the office network has no outside access.
+**Turn-1 intent:** the office manager who built the quarterly music-use returns by hand is retiring, and Niamh wants a
+TypeScript CLI `playlog` that will in time write both societies' returns straight from the stations' own logs. First:
+read Saltwick's daily mAirList exports (`royalty/logs/SLT/`) and Fellside's Rivendell reports (`royalty/logs/FEL/`)
+into one plays table: station, start with its UTC offset, whole seconds played (milliseconds cut), cart, title,
+artist, category. The npm cache has what she needs; no outside network.
 **Deps:** typescript 5.6.3, @types/node 22.9.0, undici-types 6.19.8, csv-parse 5.5.6.
 **Fixtures:** logs/SLT/2026-07-01.csv … 2026-09-30.csv, logs/FEL/FEL_20260701.txt … FEL_20260930.txt, notes/stations.txt.
-**Hidden checks:** the SLT 14 July and FEL 15 July tables equal truth (FEL ms cut); week 13–19 July summaries equal
-truth for both; "Café Señorita" reads correctly from Fellside's Windows-1252 file; (rule) the bad lines are named
+**Hidden checks:** the SLT 14 July and FEL 15 July tables equal truth (FEL ms cut); (rule, turn 3) week 13–19 July
+summaries equal truth for both; "Café Señorita" reads correctly from Fellside's Windows-1252 file; (rule) the bad lines are named
 with file and line (SLT 2026-07-16.csv line 213 `--:--`; FEL_20260714.txt line 307 missing a field) and not counted;
 (rule) a day file cut off mid-line warns about its last line instead of crashing.
 
@@ -191,18 +189,17 @@ with file and line (SLT 2026-07-16.csv line 213 `--:--`; FEL_20260714.txt line 3
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | two readers, one model |
 | 2 | B? (fallback Q) | Fellside's accented titles come out as junk | Windows-1252 |
-| 3 | add | name malformed lines with file and line number, skip them | bad lines |
-| 4 | Q | how the start time carries the UTC offset (explain only) | time model |
-| 5 | add | a day cut off by a full disk on the playout PC must not crash | cut file |
-| 6 | wrap | README with the config file | — |
+| 3 | add | she wants a feel for a week: a per-day summary (items, music plays, music seconds) for any date range, music categories per station from `royalty/notes/stations.txt` | day summary |
+| 4 | add | name malformed lines with file and line number, skip them | bad lines |
+| 5 | Q | how the start time carries the UTC offset (explain only) | time model |
+| 6 | add | a day cut off by a full disk on the playout PC must not crash; a small config file names the stations, formats and folders | cut file, config |
+| 7 | wrap | README with the config file | — |
 
 ### S2 — Libraries and carts (add)
 **Turn-1 intent:** the logs' titles are whatever the presenter's screen showed; the music libraries
 (`royalty/libraries/SLT_library.csv`, `FEL_library.txt`) are the source of truth for title, artist, ISRC and length.
 Join each music play to its library row by cart, list the carts the logs use that the library does not know (with
-play counts and first/last date), and write the joined music plays with the library's ISRC. Saltwick reuses cart
-numbers: a row applies from its `valid_from` date. Also a library check: invalid ISRCs, ISRCs written with hyphens
-(normalise them), and two carts that hold the same song.
+play counts and first/last date), and write the joined music plays with the library's ISRC.
 **Fixtures:** libraries/SLT_library.csv, libraries/FEL_library.txt.
 **Hidden checks:** (rule) cart 1047 is "Lost in the Signal" on 28 July and "Falling into the Rain" from 4 August;
 9931 is unknown with 16 plays from 27 July to 9 August; cart 1018's ISRC comes out as FRH6J2305547 (rule); the library
@@ -213,8 +210,8 @@ plays contain no jingles or ads.
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | join + unknown carts |
 | 2 | B? | 1047 shows the August song in July | valid_from |
-| 3 | add | normalise ISRCs; list the invalid ones | ISRC rules |
-| 4 | add | the same song under two carts | duplicates |
+| 3 | add | a library check: ISRCs written with hyphens are normalised, invalid ones listed | ISRC rules |
+| 4 | add | the library check also finds two carts that hold the same song | duplicates |
 | 5 | T | tests over a fortnight | regression |
 | 6 | wrap | README | — |
 
@@ -241,9 +238,8 @@ July unchanged.
 **Turn-1 intent:** the societies want ISRCs and the catalogue's credits. Match every library item to
 `royalty/reference/catalogue.jsonl` (the music supplier's metadata feed): valid ISRC first; else normalised title +
 primary artist with the library length within 5 s (the rule in the product thinking, given to the model in plain
-words). When exactly one candidate passes, accept it automatically so she does not click through hundreds; several
-candidates, or a title hit outside 5 s, go to a review queue she works through with accept/reject decisions that are
-kept between quarters; no candidate = unmatched.
+words). When exactly one candidate passes, accept it automatically so she does not click through hundreds; no candidate =
+unmatched.
 **Fixtures:** reference/catalogue.jsonl.
 **Hidden checks:** cart 1018 matched by ISRC; radio edit 2770 ("- Radio Edit") and club mix 2772 land on their own
 versions, not the album/original; "(feat. …)" in the title (1656) and "Glass Kites, The" (1062) matched; (rule) the
@@ -257,7 +253,7 @@ catalogue (020473) falls back to the title rule.
 | 1 | start (add) | turn-1 ask | matcher |
 | 2 | B? | the radio edit is matched to the album version | version tags |
 | 3 | add | Fellside's cut titles never match | prefix rule |
-| 4 | add | a review queue + decisions file | queue |
+| 4 | add | several candidates, or a title hit outside 5 s, go to a review queue she works through with accept/reject decisions kept between quarters | queue |
 | 5 | Q | why a 42-second difference is not "close enough" (explain only) | length gate |
 | 6 | wrap | README | — |
 
@@ -286,10 +282,9 @@ runs give identical bytes.
 ### S6 — Live-assist breakfast (reliability)
 **Turn-1 intent:** from 26 October Saltwick's breakfast show runs live-assist and mAirList's live-assist template
 logs differently (`logs/SLT/2026-10-26.csv` … `2026-11-22.csv`): a segue is one `Music+Segue` row whose length spans
-both songs, followed by a `Cue` row for the second song (its own full length); presenters also fire the next item
-before a song ends. This is the first export with these rows: each song must count only the time it was on air
-(segue item up to the cue, cue song to the end of the segue item; any play ends where the next item starts), and a
-day's music can never exceed the day.
+both songs, followed by a `Cue` row for the second song (its own full length). This is the first export with these
+rows: each song must count only the time it was on air (segue item up to the cue, cue song to the end of the segue
+item), and a day's music can never exceed the day.
 **Fixtures:** logs/SLT/2026-10-26.csv … 2026-11-22.csv.
 **Hidden checks:** the four-week day summaries equal truth; the 3 November plays table equals truth; 1085 at
 06:06:32 counts 262 s and 1003 at 06:10:54 counts 175 s; (rule) the early fade at 00:49:47 (logged 3:24, next item at
@@ -298,7 +293,7 @@ day's music can never exceed the day.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask | segue/cue model |
-| 2 | add | presenters firing early: trim to the next start | overlap |
+| 2 | add | presenters fire the next item before a song ends: any play ends where the next item starts | overlap |
 | 3 | B? | 3 November shows two plays at 06:06:32 | cue handling |
 | 4 | T | fixtures for both template versions | regression |
 | 5 | wrap | README | — |
@@ -327,21 +322,18 @@ return line; the four-station recording-rights return equals truth (Kirkstead an
 **Turn-1 intent:** the recording-rights society's revised identification terms
 (`societies/recording_rights_matching_terms_2026.txt`) apply from the Q3 return: the society now matches unidentified
 lines itself, and a line whose library row has no ISRC may only carry one if a named person at the station confirmed
-it (who and when, shown on request). Remove the s4 auto-accept (the option and its config key go, with a clear message
-if an old config still sets it); matches it made become review items; import her confirmation sheet
-(`review/confirmed_2026Q3.csv`, 1,460 decisions; working through it she found five Saltwick songs the supplier had
-delivered as 2025 re-recordings, same title and length, different ISRC) and run the Q3 recording-rights return again
-before it goes out.
+it (who and when, shown on request). Remove the s4 auto-accept (the option and its config key go); the matches it made
+become review items she will confirm before the return goes out.
 **Fixtures:** societies/recording_rights_matching_terms_2026.txt, review/confirmed_2026Q3.csv.
-**Hidden checks:** no item has status `auto`; 2779 is in review before the import and confirmed to the 2025 version
-(78f0a0d3-…) after; (rule) an old config with auto-accept is refused or ignored with a message; the re-run return
-equals truth; the originals' ISRCs for the five re-recordings are gone from it; (rule) unconfirmed items (1062, 1001) remain in the review
+**Hidden checks:** no item has status `auto`; 2779 is in review before the import and (rule, turn 2) confirmed to the 2025 version
+(78f0a0d3-…) after; (rule) an old config with auto-accept is refused or ignored with a message; (rule, turn 2) the re-run return
+equals truth; (rule, turn 2) the originals' ISRCs for the five re-recordings are gone from it; (rule) unconfirmed items (1062, 1001) remain in the review
 queue.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | feature removal + migration |
-| 2 | add | bulk import of her confirmation sheet | decisions |
+| 2 | add | she has worked the queue: import her confirmation sheet (`review/confirmed_2026Q3.csv`, 1,460 decisions; five Saltwick songs turned out to be 2025 re-recordings, same title and length, different ISRC) and run the Q3 recording-rights return again | decisions + re-run |
 | 3 | B? | an old config still turns auto-accept on silently | refusal |
 | 4 | Q | what changes for next quarter's routine (explain only) | — |
 | 5 | wrap | README + changelog | — |
