@@ -150,7 +150,7 @@ C... [--releases R...] --from --to [--csv]`, `import --check FILE`, `grid --dump
 
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
-| 1 | **Block utilisation from the case exports** (add) | template + Q1 exports → utilisation per block, per service; surgeon blocks with own/cover minutes | blocks table = truth; TH4 Mon AM 12 occurrences (shutdown); alternating Wed TH6 AM split odd/even; other-specialty minutes not counted; surgeon own/cover; bad rows named | template_2026Q1.csv, cases/theatre_cases_2026-01..03.csv, theatres.csv, services.csv, closures_2026.csv, NOTES.txt | picocli, junit-jupiter |
+| 1 | **Block utilisation from the case exports** (add) | template + Q1 exports → utilisation per block, per service; surgeon own/cover minutes and unusable rows follow in later turns | blocks table = truth; TH4 Mon AM 12 occurrences (shutdown); alternating Wed TH6 AM split odd/even; other-specialty minutes not counted; surgeon own/cover; bad rows named | template_2026Q1.csv, cases/theatre_cases_2026-01..03.csv, theatres.csv, services.csv, closures_2026.csv, NOTES.txt | picocli, junit-jupiter |
 | 2 | **Releases and picked-up time** (add) | apply the 72-hour release policy, picked-up time per service | service figures = truth; 72:00 is early, 71:59 late; release columns = truth; blocks after release | releases/release_log_2026Q1.csv, releases/RELEASE_POLICY.txt | — |
 | 3 | **The day-surgery unit's export** (support) | DSU joins: semicolon cp1252 export, all-day lists, its own names | combined services = truth; DSU blocks; bad row reported; DNA rows ignored; main figures unchanged | dsu/dsu_theatres.csv, dsu/template_dsu_2026Q1.csv, dsu/dsu_cases_2026Q1.csv, dsu/README_dsu_export.txt | — |
 | 4 | **Week grid in the terminal** (add) | Lanterna grid: blocks with utilisation, edit and save allocations | screen shows ids, surgeon, TH2 Mon AM %; edit saved; imaging check; one alternate week edited | tug/tug_requests_2026-03.txt | lanterna |
@@ -170,22 +170,19 @@ s7 and s9; the card ends on an add (the optimiser the clinical director asked fo
 > prompt writer, never wording.
 
 ### S1 — Block utilisation from the case exports (add)
-**Turn-1 intent:** wants a Java 21 command-line tool `blockplan` for the theatres directorate. First: read the Q1 block
-template (`theatres/template_2026Q1.csv`: day, theatre, session, service, surgeon, weeks all/odd/even) and the theatre
-system's monthly case exports (`theatres/cases/theatre_cases_2026-01.csv` … `-03.csv`), and report utilisation per
-block for Q1 (1 Jan - 31 Mar): sessions that happened (closures in `closures_2026.csv` skipped), allocated minutes,
-minutes the owning service's patients were in theatre inside the session window, utilisation %, overrun minutes; and
-the same per service. Three consultants hold personal blocks: report those per surgeon too, with how much of the time
-the named surgeon operated and how much was cover by colleagues. Maven runs offline; picocli and JUnit are already in the local
-repository; the hospital network blocks the internet.
+**Turn-1 intent:** the new clinical director wants evidence before every Theatre User Group, and every service says
+it is the busiest, so Marta starts `blockplan`, a Java 21 command-line tool for planning theatre block time from the
+directorate's own rules. First move: read the Q1 block template (`theatres/template_2026Q1.csv`) and the theatre
+system's monthly case exports, and report Q1 utilisation per block and per service, closed sessions
+(`closures_2026.csv`) skipped. Maven runs offline; picocli and JUnit are in the local repository.
 **Deps:** info.picocli:picocli:4.7.6, org.junit.jupiter:junit-jupiter:5.11.3 (test), the pinned build plugins.
 **Fixtures:** theatres/template_2026Q1.csv, theatres/cases/theatre_cases_2026-01.csv, theatres/cases/theatre_cases_2026-02.csv,
 theatres/cases/theatre_cases_2026-03.csv, theatres/theatres.csv, theatres/services.csv, theatres/closures_2026.csv,
 theatres/NOTES.txt.
 **Hidden checks:** the block table (block, service, occurrences, allocated, used, utilisation) equals truth; per-service
 figures equal truth (other services' minutes on a list never count to the owner); TH4 Monday AM has 12 occurrences
-(16-20 Feb shut), not 13; (rule) the alternating Wednesday TH6 AM slot is two rows, ENT odd weeks and GYN even weeks,
-6 occurrences each; (rule) surgeon blocks: own and cover minutes equal truth; (rule) a case row for unknown theatre
+(16-20 Feb shut), not 13; (rule, turn 2) the alternating Wednesday TH6 AM slot is two rows, ENT odd weeks and GYN even weeks,
+6 occurrences each; (rule, turn 3) surgeon blocks: own and cover minutes equal truth; (rule, turn 5) a case row for unknown theatre
 TH9 and one with time out before time in are named by CaseRef and left out, the good row kept.
 
 | T | Type | Intent | What it tests |
