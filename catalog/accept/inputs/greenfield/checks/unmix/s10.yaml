@@ -1,0 +1,110 @@
+# unmix s10 -- Delivery to the farm-management system (support). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 10
+specs:
+- id: s10.centroids
+  severity: unmissable
+  action:
+    name: fms_export
+    args:
+      flights:
+      - '{in:f01}'
+      - '{in:f02}'
+      - '{in:f03}'
+      - '{in:f04}'
+      - '{in:f05}'
+      - '{in:f06}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - centroid_lat
+      - centroid_lon
+  inputs: &id001
+    f01: project:flights/2025-06-24_F01.hdr
+    f02: project:flights/2025-07-01_F02.hdr
+    f03: project:flights/2025-07-08_F03.hdr
+    f04: project:flights/2025-07-15_F04.hdr
+    f05: project:flights/2025-07-22_F05.hdr
+    f06: project:flights/2025-07-29_F06.hdr
+    fields: samples/fields/percelen_2025.geojson
+    lib: samples/library/v2
+  expected:
+    compare: csv-equal
+    truth: truth/fms_centroids.csv
+    tol: 8.0e-05
+  how_they_know: 'the FMS puts the field pins in the wrong place: EM-041''s pin ignores its farmyard, or RD was not converted
+    to WGS84'
+- id: s10.latest_trend
+  action:
+    name: fms_export
+    args:
+      flights:
+      - '{in:f01}'
+      - '{in:f02}'
+      - '{in:f03}'
+      - '{in:f04}'
+      - '{in:f05}'
+      - '{in:f06}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - waarneming_datum
+      - trend
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/fms_dates_trend.csv
+  how_they_know: EM-039 is sent with the shadowed 29 July flight, or a trend is computed against a flight without a score
+- id: s10.index
+  action:
+    name: fms_export
+    args:
+      flights:
+      - '{in:f01}'
+      - '{in:f02}'
+      - '{in:f03}'
+      - '{in:f04}'
+      - '{in:f05}'
+      - '{in:f06}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - blight_index
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/fms_index.csv
+    tol: 0.5
+  how_they_know: the blight_index in the delivery differs from the season table
+- id: s10.geometry
+  action:
+    name: fms_geojson
+    args:
+      flights:
+      - '{in:f01}'
+      - '{in:f02}'
+      - '{in:f03}'
+      - '{in:f04}'
+      - '{in:f05}'
+      - '{in:f06}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: 5\.772[12]\d*\s*,\s*52\.708[01]\d*
+  - compare: not-contains
+    value:
+    - '181020'
+    - '524585'
+  how_they_know: the polygons in the delivery are still in RD metres, or longitude and latitude are swapped
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

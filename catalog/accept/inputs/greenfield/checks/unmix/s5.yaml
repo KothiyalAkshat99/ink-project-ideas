@@ -1,0 +1,118 @@
+# unmix s5 -- Only what the new flight touches (refactor, H2). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 5
+specs:
+- id: s5.stats_new
+  severity: unmissable
+  action:
+    name: add_flight_stats
+    args: &id001
+      base:
+      - '{in:f01}'
+      - '{in:f02}'
+      - '{in:f03}'
+      - '{in:f04}'
+      new:
+      - '{in:f05}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+  inputs: &id002
+    f01: project:flights/2025-06-24_F01.hdr
+    f02: project:flights/2025-07-01_F02.hdr
+    f03: project:flights/2025-07-08_F03.hdr
+    f04: project:flights/2025-07-15_F04.hdr
+    f05: project:flights/2025-07-22_F05.hdr
+    fields: samples/fields/percelen_2025.geojson
+    lib: samples/library/v2
+  expected:
+  - compare: regex
+    value: (?im)^flights unmixed:\s*1\s*$
+  - compare: regex
+    value: (?im)^field results computed:\s*8\s*$
+  - compare: regex
+    value: (?im)^pixels unmixed:\s*(?:\d{1,4}|[12]\d{4}|3[0-7]\d{3}|38[0-3]\d{2}|38400)\s*$
+  how_they_know: 'adding F05 re-reads the four old flights or recomputes all 16 fields: --stats should show 1 flight, at most
+    the 38,400 pixels of F05 and the 8 fields it covers'
+  notes: 'H2: 8 fields have data in F05 (truth/unmix.json s5)'
+- id: s5.stats_rerun
+  action:
+    name: add_flight_stats
+    args:
+      base:
+      - '{in:f01}'
+      - '{in:f02}'
+      - '{in:f03}'
+      - '{in:f04}'
+      - '{in:f05}'
+      new: []
+      fields: '{in:fields}'
+      library: '{in:lib}'
+  inputs:
+    f01: project:flights/2025-06-24_F01.hdr
+    f02: project:flights/2025-07-01_F02.hdr
+    f03: project:flights/2025-07-08_F03.hdr
+    f04: project:flights/2025-07-15_F04.hdr
+    f05: project:flights/2025-07-22_F05.hdr
+    fields: samples/fields/percelen_2025.geojson
+    lib: samples/library/v2
+  expected:
+  - compare: regex
+    value: (?im)^flights unmixed:\s*0\s*$
+  - compare: regex
+    value: (?im)^field results computed:\s*0\s*$
+  how_they_know: a rerun with nothing new still unmixes flights
+- id: s5.table
+  action:
+    name: add_flight_table
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/season_F01_F05_v2.csv
+    tol: 0.5
+  how_they_know: 'after adding F05 the season table is wrong: the west fields must keep their F04 history and get no F05 row'
+- id: s5.equals_full
+  skip_if_failed: s5.table
+  action:
+    name: season
+    args:
+      flights:
+      - '{in:f01}'
+      - '{in:f02}'
+      - '{in:f03}'
+      - '{in:f04}'
+      - '{in:f05}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+  inputs: *id002
+  expected:
+    compare: same-as
+    spec: s5.table
+    tol: 0
+  how_they_know: the incremental season differs from a season built from scratch with the same five flights
+- id: s5.changes
+  rule_id: R_signal
+  action:
+    name: season_changes
+    args:
+      flights:
+      - '{in:f01}'
+      - '{in:f02}'
+      - '{in:f03}'
+      - '{in:f04}'
+      - '{in:f05}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/changes_F01_F05.csv
+    tol: 0.5
+  how_they_know: F05 changes are computed against the season's previous flight instead of each field's own previous flight
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails
