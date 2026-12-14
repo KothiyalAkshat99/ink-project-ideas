@@ -949,6 +949,14 @@ def write_misc(ids):
     wfile(os.path.join(WALK, "notes", "regles_profils.md"),
           "# Profils de marche - notes de travail (Léa)\n\n"
           "Agreed with the accessibility committee (CCA) in October; English because the regional report is in English.\n\n"
+          "## Walking network (what counts as walkable)\n"
+          "- Ways with highway = footway, pedestrian, path, steps, living_street, residential, service, unclassified,\n"
+          "  tertiary, secondary, primary, their _link roads, track; cycleway only with foot=yes|designated|permissive.\n"
+          "- Left out: area=yes; foot=no; access=no|private unless foot= allows it; roads whose sidewalks are drawn\n"
+          "  separately (sidewalk=separate or sidewalk:both=separate) - the sidewalks are walked instead.\n"
+          "- A graph node is a way end, or a node shared by two walkable ways (or used twice by one way).\n"
+          "  An edge runs between two consecutive graph nodes along a way.\n"
+          "- Lengths are great-circle (haversine, R = 6,371,008.8 m).\n\n"
           "## Walker\n- 1.2 m/s on everything walkable, 0.6 m/s on steps.\n"
           "- 10 minutes = 600 s, a node is inside if its time is at most 600 s.\n\n"
           "## Wheelchair user\n- 1.0 m/s.\n"
@@ -959,7 +967,14 @@ def write_misc(ids):
           "- Crossings: a crossing way (footway=crossing) with any kerb=raised node is out.\n"
           "- Cycle barriers, kissing gates, stiles and turnstiles on a path put that path out.\n\n"
           "## Open questions\n- Half the crossings on the Plateau have no kerb tag at all. For now: assume fine.\n"
-          "- Gates of the parc des Tilleuls: opening hours added by the parks service in December.\n")
+          "- Gates of the parc des Tilleuls: opening hours added by the parks service in December.\n\n"
+          "## Gates with opening hours (how I read them)\n"
+          "- A gate (barrier=gate with opening_hours) can be passed only if it is open at the moment you reach it\n"
+          "  (departure + time walked so far); no waiting. Departure is a local date and time (2026-12-15T18:47).\n"
+          "- Forms the parks service uses: day ranges with times (Mo-Su 07:30-19:00), month ranges in front\n"
+          "  (Oct-Mar ...; Apr-Sep ...), several rules joined by '; ' - a later rule replaces the earlier ones for\n"
+          "  the days it names. Start included, end excluded; any day or month not covered is closed.\n"
+          "- Without a departure time, gates count as open.\n")
     la, lo = ll(*SERVICES[0][4])
     rows = ["id,name,kind,entrance_node,lat,lon",
             "cms_pentes,\"Centre médico-social des Pentes\",sante,%d,%.7f,%.7f" % (ids["cms_pentes"], la, lo),
