@@ -1,0 +1,86 @@
+# geezeval s2 -- Two models side by side (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 2
+rules:
+  R_sera: 'Turn 3: SERA transliteration of reference and output in the line view, from notes/sera_table.tsv, for the Leipzig
+    collaborators.'
+specs:
+- id: s2.cer_convtr
+  severity: unmissable
+  action:
+    name: evaluate
+    args:
+      evalset: '{in:am}'
+      output: '{in:convtr_am}'
+  inputs:
+    am: samples/evalsets/am_synth_v1
+    convtr_am: samples/outputs/convtr-2602/am_synth_v1.tsv
+  expected:
+    compare: csv-equal
+    truth: truth/eval_am_synth_v1_convtr-2602.csv
+    tol: 0.011
+  how_they_know: the new model's scores on the Amharic set are wrong
+- id: s2.report
+  action:
+    name: compare_report
+    args:
+      evalset: '{in:am}'
+      baseline: '{in:base}'
+      candidate: '{in:conv}'
+  inputs:
+    am: samples/evalsets/am_synth_v1
+    base: samples/outputs/baseline-2511/am_synth_v1.tsv
+    conv: samples/outputs/convtr-2602/am_synth_v1.tsv
+  expected:
+  - compare: regex
+    value: (?<![\d.])3\.16
+  - compare: regex
+    value: (?<![\d.])2\.01
+  how_they_know: the comparison report does not show both models' overall CER
+- id: s2.line_view
+  action:
+    name: line_view
+    args:
+      evalset: '{in:am}'
+      output: '{in:base}'
+      line_id: am-0007
+  inputs:
+    am: samples/evalsets/am_synth_v1
+    base: samples/outputs/baseline-2511/am_synth_v1.tsv
+  expected:
+    compare: contains
+    value:
+    - ደጃች
+    - am-0007
+  how_they_know: the line view does not show line am-0007's reference
+- id: s2.sera
+  rule_id: R_sera
+  action:
+    name: sera_view
+    args:
+      evalset: '{in:am}'
+      output: '{in:base}'
+      line_id: am-0007
+  inputs:
+    am: samples/evalsets/am_synth_v1
+    base: samples/outputs/baseline-2511/am_synth_v1.tsv
+  expected:
+    any_of:
+    - compare: contains
+      value:
+      - dejac
+      - wbE
+      - '`sefer'
+      - yemi`seraw
+    - compare: regex
+      of: all
+      value: (?i)\b(removed|retired|no longer (available|supported|offered))\b
+  how_they_know: the SERA line does not follow her table (ሠ is `s, ጠ is T)
+  notes: 'removed in s8: either the transliteration or a clear removal message; skipped once the adapter lists sera_view unsupported'
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

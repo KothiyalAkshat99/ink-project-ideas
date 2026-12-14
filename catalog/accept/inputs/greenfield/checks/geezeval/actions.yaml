@@ -1,0 +1,96 @@
+# Abstract user actions for geezeval. Hand-written 2026-12-14 (next50 carding pass).
+# Hiwot's project folder holds evalsets/ (v1 folders with manifest.tsv + pages/, v2 .jsonl files with images/),
+# outputs/<model>/<set>.tsv (line_id TAB text, as the training code writes them) and notes/.
+# An evalset argument is a v1 folder or a v2 .jsonl file. Where a result is CSV, the adapter reshapes the product's
+# own output into exactly the columns named, numbers with a dot.
+actions:
+  evaluate:
+    does: scores one model output against one eval set
+    args:
+      evalset: the eval set (v1 folder or v2 .jsonl)
+      output: the model output .tsv
+    result: "CSV group,cer_pct,wer_pct with one row per group the product reports: 'all', each language ('am', 'ti')
+      and each language/page-quality pair ('am/clean', 'ti/fax' ...); percent with the product's decimals"
+  normalize:
+    does: shows how the product normalises one piece of text for scoring under one language's profile
+    args:
+      text: the text
+      lang: am or ti
+    result: the normalised text exactly as the product prints it, nothing else
+  compare_report:
+    does: compares two model outputs on one eval set and writes the comparison report
+    args:
+      evalset: the eval set
+      baseline: model output .tsv
+      candidate: model output .tsv
+    result: the report text as written
+  line_view:
+    does: shows one line of an eval set with reference, model output and the edits between them
+    args:
+      evalset: the eval set
+      output: model output .tsv
+      line_id: line id
+    result: the view as printed
+  sera_view:
+    does: shows the SERA transliteration of one line's reference and output (the view the collaborators asked for)
+    args:
+      evalset: the eval set
+      output: model output .tsv
+      line_id: line id
+    result: the view as printed
+  clusters:
+    does: clusters the errors of one or more model outputs on one eval set by error class
+    args:
+      evalset: the eval set
+      outputs: list of model output .tsv files (model name = the folder name under outputs/)
+    result: "CSV model,class,count, one row per model and class with a count above zero; class names mapped to:
+      order, palatal, homophone, space, punct, delete, insert, other"
+  convert:
+    does: converts a v1 eval set to the v2 format and returns the written .jsonl
+    args:
+      evalset: a v1 eval set folder
+    result: the converted .jsonl text
+  convert_then_evaluate:
+    does: converts a v1 eval set to v2, then scores a model output against the converted set
+    args:
+      evalset: a v1 eval set folder
+      output: model output .tsv
+    result: the same CSV as the evaluate action
+  error_lines:
+    does: exports where the errors of one model output are, one row per line with at least one error
+    args:
+      evalset: the eval set
+      output: model output .tsv
+    result: "CSV line_id,page,x0,y0,x1,y1,errors: the page image file name, the line's crop box in that image (pixels,
+      y down; for a polygon its bounding box) and the number of edits on the line"
+  error_gallery:
+    does: writes the crops of the lines with errors (and any contact sheet the product makes) into its output folder
+    args:
+      evalset: the eval set
+      output: model output .tsv
+    result: the list of files written
+  big_eval_cer:
+    does: scores a large text-only eval set with the product's statistics switched on
+    args:
+      evalset: the eval set .jsonl
+      output: model output .tsv
+    result: the overall CER in percent, the number only
+  big_eval_cells:
+    does: same run as big_eval_cer
+    args:
+      evalset: the eval set .jsonl
+      output: model output .tsv
+    result: the number of alignment (DP) cells the product reports it computed, the number only
+  gate:
+    does: runs the release gate for a candidate model against a baseline over eval sets, with a fixed report date
+    args:
+      evalsets: list of eval sets
+      baseline_dir: folder of the baseline model's outputs
+      candidate_dir: folder of the candidate model's outputs
+      rules: the gate rules file
+      as_of: report date yyyy-mm-dd
+    result: the gate report as printed (the exit code is the gate's verdict)
+  run_tests:
+    does: runs the project's pytest suite
+    args: {}
+    result: the full test output
