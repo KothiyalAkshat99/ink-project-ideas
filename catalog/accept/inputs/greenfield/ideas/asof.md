@@ -355,4 +355,4 @@ from the new labels file.
   52 weeks × 6 features recomputed from the written year files by an independent script match (936 values).
 - **Recompute count is self-reported** (H2). Equality with a full rebuild is the hard guarantee; the count bound
   (2,500, versus 45,430 for per-customer recompute) is the minimality signal.
-- **Removal (s8):** `s2.snapshot` fails from s8 on, as the spec of a removed feature.
+- **Removal (s8):** `s2.snapshot` accepts either a written snapshot (exit=0) or, from s8, a refusal naming snapshots (`any_of`, matched on stdout+stderr so a nonzero exit is fine).

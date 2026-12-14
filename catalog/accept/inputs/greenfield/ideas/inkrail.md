@@ -397,4 +397,4 @@ cost model.
   keeps checks exact, but screenshots look like barcode text. The persona knows this from s1.
 - **Refresh checks are relational.** Correctness is plan replay equal to a full redraw. Minimality is bounded by
   per-field boxes, so a planner tighter than the boxes is fine and one looser fails.
-- **Removal (s8):** `s2.flip_en` and `s5.flip_equal` fail from s8 on, as specs of the removed feature.
+- **Removal (s8):** `s2.flip_en` accepts either the English slot or, from s8, the same rows still in Thai twenty seconds later (`any_of` per row). `s5.flip_equal` needs no change: replaying the (empty) plan still equals a full redraw.

@@ -386,4 +386,4 @@ store.
   So the exact answer needs a near-word key. The 1-bit-probe design in the Hard part is estimated to stay within
   3,000,000 comparisons but was not built during carding.
 - **comparisons is self-reported** (H18). The pair list's sha256 is the guarantee, and the bound is the signal.
-- **Removal (s8):** `s2.cache` fails from s8 on, as the spec of a removed feature.
+- **Removal (s8):** `s2.cache` and `s7.cache` accept either the cache contents or, from s8, an empty cache (`any_of`), so the removal is not reported as a regression.

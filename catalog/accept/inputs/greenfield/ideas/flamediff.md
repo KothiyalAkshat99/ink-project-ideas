@@ -362,4 +362,4 @@ builds are refused with the id.
   rewritten; v2 deltas). During carding the whole 10 M dump was re-decoded and matched the truth exactly. The first 8 MB of the 2 GB
   dump (912,672 records) decoded cleanly, and every one of its addresses symbolized.
 - **The lookup count is self-reported** (H18). Output equality is the guarantee, and the bound is the signal.
-- **Removal (s8):** `s2.fold_isr` fails from s8 on, as the spec of a removed feature.
+- **Removal (s8):** `s2.fold_isr` accepts either the folded stacks or, from s8, a refusal of `--fold-isr` with no `[ISR]` stack (`any_of`, matched on stdout+stderr so a nonzero exit is fine).

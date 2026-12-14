@@ -362,4 +362,4 @@ not comparable.
   clicks are at least 3 ms apart and kept 2 ms from snaps, and whistles stay under 14 kHz (below the click band's
   skirt). Any reasonable implementation of the spec should give the exact counts. An independent numpy detector
   written during carding (zero-phase Butterworth magnitude, not shipped) reproduced every count.
-- **Removal (s9):** `s1.energy_file3` fails from s9 on, as a removed feature's spec.
+- **Removal (s9):** `s1.energy_file3` accepts either 623 events or, from s9, a refusal naming the energy detector without the old count (`any_of`, matched on stdout+stderr so a nonzero exit is fine).

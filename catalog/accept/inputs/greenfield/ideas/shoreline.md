@@ -401,4 +401,4 @@ still works; weather still first.
   and byte checks are ranges taken from the feasibility study, with headroom.
 - **Captures are synthetic:** they follow `wire_v1.txt`/`wire_v2.txt` exactly (independently decoded during carding).
   A product that reads the spec differently from the generator would fail s7. The spec is byte-exact to prevent that.
-- **Removal (s8):** `s2.parity_on` fails from s8 on, as the spec of a removed feature.
+- **Removal (s8):** `s2.parity_on` accepts either parity bytes sent or, from s8, 0 or no `parity_bytes` in the stats (`any_of`).

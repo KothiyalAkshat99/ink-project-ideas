@@ -406,7 +406,7 @@ pass file, with packets reassembled per virtual channel, the spacecraft taken fr
 
 ## Concerns
 
-- **Removal (s8):** `s3.c_header` fails from s8 on as a removed feature's spec.
+- **Removal (s8):** `s3.c_header` accepts either the header or, from s8, a refusal naming the C header generator with no header printed (`any_of`, matched on stdout+stderr so a nonzero exit is fine).
 - **Generated-code check:** the selftest example is the only way the checks see the proc macro. The persona asks for it
   in s1 as his own differential test, and s4 relies on it.
 - **Time:** OBT counts UTC seconds from 2020-01-01 with no leap seconds (the mission's ground convention, stated in the
