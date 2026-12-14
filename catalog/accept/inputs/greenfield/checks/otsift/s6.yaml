@@ -1,0 +1,225 @@
+# otsift s6 -- Order language from the planning office (add; hard H8). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/otsift.json.
+session: 6
+specs:
+- id: s6.sol_reconcile
+  severity: unmissable
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sol}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sol: samples/orders/sol/CENTRAL_20251102.sol
+  expected:
+  - compare: regex
+    value: (?im)^(?=.*(?:\bCB-201\b))(?=.*(?:13:31:00))(?=.*(?:unauthori[sz]ed)).*$
+  - compare: regex
+    value: (?im)^(?=.*(?:\bCB-412\b))(?=.*(?:14:22:1[01]))(?=.*(?:out.?of.?window)).*$
+  how_they_know: orders written in the planning office's language give different results from the same orders on sheets
+- id: s6.sol_standing
+  rule_id: R_matched
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sol}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sol: samples/orders/sol/CENTRAL_20251102.sol
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCAP-2\b))(?=.*(?:12:05:1[23]))(?=.*(?:ST-1447-007)).*$
+  how_they_know: the standing permission written in the language no longer covers the 12:05 capacitor switching
+- id: s6.out_of_sequence
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:c}'
+      orders:
+      - '{in:o}'
+      points: '{in:pts}'
+  inputs:
+    c: samples/captures/CC-SPAN_20251112.pcapng
+    o: samples/orders/sol/CENTRAL_20251112.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-424\b))(?=.*(?:08:01:1[56]))(?=.*(?:(sequence|order of steps|before step|after 1))).*$
+  how_they_know: a close executed before the open it must follow (step 2 after 1) is not flagged
+- id: s6.err_e01
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e01_unknown_keyword.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])8:1(?![\d])
+  how_they_know: 'e01_unknown_keyword.sol: the error is not reported at line 8, column 1 (unknown keyword)'
+- id: s6.err_e02
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e02_bad_time.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])3:39(?![\d])
+  how_they_know: 'e02_bad_time.sol: the error is not reported at line 3, column 39 (hour 25)'
+- id: s6.err_e03
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e03_unknown_tag.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])9:13(?![\d])
+  how_they_know: 'e03_unknown_tag.sol: the error is not reported at line 9, column 13 (tag not in the point list)'
+- id: s6.err_e04
+  severity: minor
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e04_after_unknown_step.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])11:27(?![\d])
+  how_they_know: 'e04_after_unknown_step.sol: the error is not reported at line 11, column 27 (after 9: no step 9)'
+- id: s6.err_e05
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e05_unterminated_string.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])4:9(?![\d])
+  how_they_know: 'e05_unterminated_string.sol: the error is not reported at line 4, column 9 (string not closed)'
+- id: s6.err_e06
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e06_missing_end.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])13:1(?![\d])
+  how_they_know: 'e06_missing_end.sol: the error is not reported at line 13, column 1 (order without end)'
+- id: s6.err_e07
+  severity: minor
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e07_duplicate_step.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])9:6(?![\d])
+  how_they_know: 'e07_duplicate_step.sol: the error is not reported at line 9, column 6 (step 3 twice)'
+- id: s6.err_e08
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e08_extra_after_string.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])4:17(?![\d])
+  how_they_know: 'e08_extra_after_string.sol: the error is not reported at line 4, column 17 (token after the string (character
+    column 17; the byte column would be 22))'
+- id: s6.err_e09
+  severity: minor
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e09_window_backwards.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])3:28(?![\d])
+  how_they_know: 'e09_window_backwards.sol: the error is not reported at line 3, column 28 (end before start, reported at
+    the end date)'
+- id: s6.err_e10
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:bad}'
+      points: '{in:pts}'
+  inputs:
+    bad: check_inputs/bad_orders/e10_tab_before_error.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?<![\d])6:20(?![\d])
+  how_they_know: 'e10_tab_before_error.sol: the error is not reported at line 6, column 20 (a tab counts as one character)'
+- id: s6.good_file_ok
+  action:
+    name: check_orders
+    args:
+      orders:
+      - '{in:sol}'
+      points: '{in:pts}'
+  inputs:
+    sol: samples/orders/sol/CENTRAL_20251102.sol
+    pts: samples/config/points.csv
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: a correct .sol file from the planning office is refused
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

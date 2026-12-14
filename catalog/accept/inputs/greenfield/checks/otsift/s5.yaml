@@ -1,0 +1,128 @@
+# otsift s5 -- Position feedback and equipment state (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/otsift.json.
+session: 5
+rules:
+  R_report: 'Turn 3: a monthly summary per finding type with the compliance team''s OTCC reference and owner.'
+specs:
+- id: s5.no_position_change
+  severity: unmissable
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sh}'
+      - '{in:st}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sh: samples/orders/sheets
+    st: samples/orders/standing
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bES-412\b))(?=.*(?:08:10:0[56]))(?=.*(?:(position|indication))).*$
+  how_they_know: the earth switch commanded closed at 08:10 never indicated closed, and nobody is told
+- id: s5.state_after_trip
+  action:
+    name: state
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+      tag: CB-201
+      at: '2025-11-02 13:32:00'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?i)\bopen
+  how_they_know: the bus coupler shows closed right after its 13:31 trip
+- id: s5.state_after_close
+  action:
+    name: state
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+      tag: CB-201
+      at: '2025-11-02 13:40:00'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?i)\bclosed?\b
+  how_they_know: the bus coupler shows open after it was closed again at 13:33
+- id: s5.failed_close_no_change
+  action:
+    name: state
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+      tag: DS-412A
+      at: '2025-11-02 11:47:30'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?i)\bopen
+  how_they_know: the disconnector is shown closed after a close the RTU refused
+- id: s5.cut_frame_unknown
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:tap}'
+      orders:
+      - '{in:sh}'
+      - '{in:st}'
+      points: '{in:pts}'
+  inputs:
+    tap: samples/captures/QASR380_TAP_20251109.pcapng
+    pts: samples/config/points.csv
+    sh: samples/orders/sheets
+    st: samples/orders/standing
+  expected:
+  - compare: regex
+    value: (?im)^(?=.*(?:\bCB-412\b))(?=.*(?:09:02:0))(?=.*(?:(unknown|truncat|cut|not captured|cannot))).*$
+  - compare: regex
+    value: (?ism)\A(?!.*^(?=[^\n]*(?:\bCB-412\b))(?=[^\n]*(?:09:02:0))(?=[^\n]*(?:no.?position)))
+  how_they_know: the cut indication frame after the 09:02 trip is reported as a missing position change
+- id: s5.otcc_report
+  rule_id: R_report
+  action:
+    name: compliance_report
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sh}'
+      - '{in:st}'
+      points: '{in:pts}'
+      mapping: '{in:map}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sh: samples/orders/sheets
+    st: samples/orders/standing
+    map: samples/config/otcc_mapping.csv
+  expected:
+  - compare: regex
+    value: (?im)^(?=.*(?:unauthori[sz]ed))(?=.*(?:(?<![\d.])2(?![\d.]))).*$
+  - compare: regex
+    value: OTCC 2-3
+  - compare: regex
+    value: OTCC 2-11
+  how_they_know: the monthly summary does not count the two unauthorised controls or lacks the OTCC references
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails
