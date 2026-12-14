@@ -188,31 +188,27 @@ same files.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Records and checks** (add) | the north loop from her typed lists into one records file; checks; a fibre lookup | 24 vs 3x12 cable; fibre 14 twice in CL-0103; 13 in a 12 tray; DST-0106-2 not at CL-0103; lines 22 (Yelow) and 75 (tube VI) named, exit ≠ 0; PK/GY kept (tray 1 slot 11, tray 2 slot 5) | osp/README.txt, closure_models.csv, route01/*.csv | start, B?, Q, M, add, T, wrap | cobra in `vendor/` |
+| 1 | **Records and checks** (add) | her own splice records tool; first the north loop from her typed lists into one records file with checks with a fibre lookup | 24 vs 3x12 cable; fibre 14 twice in CL-0103; 13 in a 12 tray; DST-0106-2 not at CL-0103; lines 22 (Yelow) and 75 (tube VI) named, exit ≠ 0; PK/GY kept (tray 1 slot 11, tray 2 slot 5) | osp/README.txt, closure_models.csv, route01/*.csv | start, B?, Q, M, add, T, wrap | cobra in `vendor/` |
 | 2 | **Contractor splice sheets** (support) | the old contractor's sheets for the west road in two layouts, with a report of rows that do not add up | 81 splices; 5 bad rows by file:line; GR 1-12 → fibre 30 → DST-0203-1 18 tray 2; page-break header and total line not data; `0.05*` and `n/a` losses | route02/*.csv, legacy/contractor_2022/ | start, B?, Q, support, M, wrap | none new |
-| 3 | **Closure editor** (add, plants checkouts) | a terminal editor for one closure + every edit as a command + checkout/check-in to crew laptops | scripted keys show CL-0103 tray 1; added splice listed; used end refused; office blocked while CL-0106 is with crew B; check-in fills the CL-0106 gap (40145 traces) | closure_models.csv, route01/splices.csv | start, B?, Q, add, T, M, wrap | tester adds bubbletea, lipgloss, bubbles |
-| 4 | **Trace and loss budget** (add) | customer → OLT port and port → customers through splitters; paper budget at 1310/1490 | 40114 path and 22.22/21.31 dB (gainer = default, 0.00 = zero); 40132 flagged at 2.82 dB; 40145 stops at CL-0106; OLT1 1/1/3 → 10 customers; west-road 41203 → OLT1 1/1/5 | loss_assumptions.txt | start, B?, Q, add, M, L, wrap | none new |
+| 3 | **Closure editor** (add, plants checkouts) | a terminal editor for one closure + every edit as a command (checkout/check-in to crew laptops at turn 4) | scripted keys show CL-0103 tray 1; added splice listed; used end refused; office blocked while CL-0106 is with crew B; check-in fills the CL-0106 gap (40145 traces) | closure_models.csv, route01/splices.csv | start, B?, Q, add, T, M, wrap | tester adds bubbletea, lipgloss, bubbles |
+| 4 | **Trace and loss budget** (add) | customer → OLT port through splitters; paper budget at 1310/1490 (port → customers at turn 4) | 40114 path and 22.22/21.31 dB (gainer = default, 0.00 = zero); 40132 flagged at 2.82 dB; 40145 stops at CL-0106; OLT1 1/1/3 → 10 customers; west-road 41203 → OLT1 1/1/5 | loss_assumptions.txt | start, B?, Q, add, M, L, wrap | none new |
 | 5 | **Crew changesets** (add) | crew copies, work orders applied on the copy, changesets on a stick, office three-way merge with record conflicts | April A+C: 50301, 50315, P2P 50304 trace; office edit of CL-0302 tray 3 slot 2 is a conflict and the rest merges; identical edit is not a conflict; a twice-merged stick changes nothing | spring_build/design/*, field/WORK_ORDERS.txt, wo_A_2026-04-14.csv, wo_C_2026-04-15.csv | start, B?, Q, add, M, T, wrap | none new |
 | 6 | **Spring build merge** (reliability (fix), X3) | May changesets from A and B, each valid alone, clash together; merge with invariants, hold with reasons, follow tray moves | B alone clean; A then B: CL-0305 (fibre 31 twice), CL-0309 (leg 6 twice), CL-0306 (dead 50325) held; 50318, P2P 50322, 50326, 50329, 50330 trace; 50325 not working; CL-0307 drop in tray 4 or held | field/wo_A_2026-05-19.csv, wo_B_2026-05-20.csv | start(field report), X, B?, Q, reliability, T, wrap | none new |
-| 7 | **Retire checkouts** (remove) | take out the s3 checkout locks, clear old locks, explain, and a report of copies still out | checkout explains and points to copies; office edits CL-0106 directly; cut of the duplicate row works; copies report: B out, A back | field/WORK_ORDERS.txt, wo_A_2026-04-14.csv | start, B?, remove, add, Q, wrap | none new |
+| 7 | **Retire checkouts** (remove) | take out the s3 checkout locks, clear old locks, explain (copies report at turn 3) | checkout explains and points to copies; office edits CL-0106 directly; cut of the duplicate row works; copies report: B out, A back | field/WORK_ORDERS.txt, wo_A_2026-04-14.csv | start, B?, remove, add, Q, wrap | none new |
 | 8 | **One file per closure** (refactor, X1) | per-closure text files + migration; crew copies stay one file | a file per closure (19); one CL-0303 splice changes one file; identical bytes twice; a crew copy migrated into a fresh store lists CL-0103 identically | route01/splices.csv, spring_build/design/closures.csv | start, Q, refactor, B?, M, L, wrap | none new |
 | 9 | **Ribbon cable** (support, X2) | 288f ribbon feeder: R01-R24, mass splices, breakouts, the R13/R14 roll | single re-splice inside R05 caught; 288 = 24x12 no false alarm; 60420 → fibre 145 → ge-0/0/13; FDR-04A 150 → FDR-04B 162; 60401 at 14.46 dB; editor shows a mass position | route04/* | start, X, B?, Q, support, M, wrap | none new |
-| 10 | **Whole network at speed** (optimise) | the whole network: instant traces, index kept after merges, not-reached report, GeoJSON/KML | 100 traces ≤ 45 s; 13 not-reached customers; after a merge 106109 → OLT3 1/7/2 and 123214 no longer; 2,013 points + 2,013 lines; CL-0517 coordinates; 115332 at 26.80 dB | network_2026/ | start, L, B?, O?, add, M, wrap | none new |
+| 10 | **Whole network at speed** (optimise) | the whole network: instant traces, index kept after merges, not-reached report (GeoJSON at turn 5, KML at turn 6) | 100 traces ≤ 45 s; 13 not-reached customers; after a merge 106109 → OLT3 1/7/2 and 123214 no longer; 2,013 points + 2,013 lines; CL-0517 coordinates; 115332 at 26.80 dB | network_2026/ | start, L, B?, O?, add, M, wrap | none new |
 
 ## Session plans
 
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Records and checks (add)
-**Turn-1 intent:** she wants her own records tool, `splicebook`, for the co-op's fibre splices. First scope: build the
-north loop from the lists she typed off the paper sheets (`osp/route01/`: closures, cables, splitters, splices, OLT
-ports, customers; closure models in `osp/closure_models.csv`; her notes in `osp/README.txt`) into ONE records file for
-the whole network, the one she will copy to a stick. A check that knows the TIA-598 colour order and finds what can't
-be right: a cable whose fibre count doesn't match its tubes, a fibre end in two splices, a tray with more splices
-than positions, a splice on a cable that doesn't come into that closure, and rows it can't read (with the file line).
-It exits non-zero when anything is wrong so she can script it. And a lookup: where is fibre N of a cable in a closure
-(tray, slot, the other side). cobra is in `vendor/`, no internet, nothing else.
-
+**Turn-1 intent:** Teresa wants her own records tool, `splicebook`, so the co-op's fibre splices stop living on paper. First:
+the north loop from her typed lists (`osp/route01/`, `osp/closure_models.csv`, `osp/README.txt`) into ONE records file
+for her stick; a check that names what can't be right (fibre count vs tubes, an end used twice, a full tray, a cable
+not at that closure, unreadable rows by line) and exits non-zero; a lookup of where a fibre sits in a closure. cobra is
+vendored.
 **Deps before this session:** github.com/spf13/cobra v1.9.1 (+ pflag, mousetrap) in `vendor/`.
 
 **Hidden checks:**
@@ -239,7 +235,7 @@ olt_ports.csv, customers.csv.
 | 2 | B? (fallback Q) | the PK rows in CL-0101 did not come in ("unknown colour") | aliases from her README |
 | 3 | Q | how a fibre number maps to tube and colour, e.g. 31 (explain only) | TIA-598 numbering |
 | 4 | M | the check should also say which closure each problem is in, she works closure by closure | finding detail |
-| 5 | add | a lookup of where a fibre is spliced in a closure | `where` |
+| 5 | add | she is on the phone with a splicer who reads colours: colour names both ways (fibre 31 of a 144f cable prints as GR/RD and `GR/RD` resolves to 31) | colour names |
 | 6 | T | does the check stop her script when something is wrong | exit codes |
 | 7 | wrap | README on importing and checking | — |
 
@@ -279,21 +275,17 @@ osp/legacy/contractor_2022/CL-0201.csv .. CL-0206.csv.
 | 6 | wrap | README on legacy import | — |
 
 ### S3 — Closure editor (add, plants checkouts)
-**Turn-1 intent:** the crews need to edit closures themselves. A terminal editor for one closure: the trays as a grid
-of positions, pick a position, splice by choosing cable, tube and colour on each side (with the colours shown), add
-notes, save. It must refuse a fibre end already used elsewhere and say where. Everything the editor does must also be
-a command (splice, cut, move a tray's splices to another tray, note, and applying a work order file) and the editor
-needs a way to feed it keys from a file and print the last screen, so she can test it like everything else. And
-checkout: when a crew takes a closure out on a laptop, the office can't change it until the crew checks it back in;
-check-in brings the crew's changes into the office records. Bubble Tea, Lip Gloss and Bubbles are now in `vendor/`.
-
+**Turn-1 intent:** the crews need to edit closures themselves. A terminal editor for one closure: trays as a grid of positions,
+splice by picking cable, tube and colour on each side, notes, save. Every edit is also a command (splice, cut, move a
+tray, note, apply a work order file), and the editor takes keys from a file and prints its last screen so she can test
+it like everything else. Bubble Tea, Lip Gloss and Bubbles are now in `vendor/`.
 **Deps before this session:** tester adds github.com/charmbracelet/bubbletea v1.3.4, lipgloss v1.1.0, bubbles v0.20.0.
 
 **Hidden checks:**
 - Scripted keys on CL-0103 tray 1 show SP-0103-1 and the DST-0102-1 express fibres; quitting exits 0.
 - A splice added with the editor (CL-0106 tray 1 slot 4, DST-0106-1 BL/BR to DST-0106-2 BL/OR) is in the CLI listing.
 - (rule) Splicing DST-0106-1 BL/BL again is refused with where it is used.
-- With CL-0106 checked out to crew B, an office edit on CL-0106 is refused naming crew B.
+- (rule, turn 4) With CL-0106 checked out to crew B, an office edit on CL-0106 is refused naming crew B.
 - (rule) Check-in of crew B's copy with the missing express makes 40145 trace to OLT1 1/1/3 (s4's trace; until then
   the listing).
 - `go test` passes; the s1/s2 checks still pass.
@@ -306,21 +298,19 @@ refused, listing unchanged].
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | editor, commands, checkout |
+| 1 | start (add) | turn-1 ask | editor, commands |
 | 2 | B? (fallback Q) | the editor let her splice DST-0106-1 BL/BL a second time | used-end refusal |
 | 3 | Q | how the scripted-keys mode works and how to test it (explain only) | headless design |
-| 4 | add | crew B's laptop copy comes back: check-in | check-in |
+| 4 | add | crews take closures out on laptops: checkout, so the office can't change a closure until the crew checks it back in; crew B's laptop copy comes back: check-in brings its changes into the office records | checkout, check-in |
 | 5 | T | the editor and the command give the same listing | parity |
 | 6 | M | move all splices of a cracked tray to another tray | move-tray |
 | 7 | wrap | README for the crews | — |
 
 ### S4 — Trace and loss budget (add)
-**Turn-1 intent:** the point of the records: trace a customer account from its drop through every splice and splitter
-up to the OLT port, and an OLT port down to everyone it feeds. With each trace a paper loss budget at 1310 and
-1490 nm from her figures in `osp/loss_assumptions.txt` (attenuation per km, splice and connector losses, splitter
-losses, the B+ budget and her 3 dB margin), using the crew's recorded loss where there is one, as the file explains.
-Flag circuits under the margin for the re-splice list. When the records have a gap, the trace says where it stops.
-
+**Turn-1 intent:** the point of the records: trace a customer account from its drop through every splice and splitter up to the
+OLT port, with a paper loss budget at 1310 and 1490 nm from her figures in `osp/loss_assumptions.txt`, using the crew's
+recorded loss where there is one, as the file explains. Flag circuits under the margin for the re-splice list. When
+the records have a gap, the trace says where it stops.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -384,15 +374,12 @@ osp/field/WORK_ORDERS.txt, wo_A_2026-04-14.csv, wo_C_2026-04-15.csv; check-time 
 | 7 | wrap | README for the office merge | — |
 
 ### S6 — Spring build merge (reliability (fix), X3)
-**Turn-1 intent:** new information from the field: crews A and B took copies on 18 May and brought back their work
-orders (`osp/field/wo_A_2026-05-19.csv`, `wo_B_2026-05-20.csv`). She checked each against the records on its own
-and both are fine. Merged together, the slot comparison sees no conflict, but the plant would be wrong: the same fibre
-in CL-0305 used twice, one splitter leg in CL-0309 feeding two drops, A cut the CL-0304 express that feeds the
-splitter B just put a new customer on, and A moved CL-0307's cracked tray 3 to tray 4 while B added a drop in tray 3.
-The office merge must keep the plant true: after each change, one use per fibre end and splitter leg, trays that
-exist and have room, every connected customer still tracing to a port. Anything that would break that is held with
-the reason; the rest goes in; a change to a tray the office moved follows the move.
-
+**Turn-1 intent:** new information from the field: crews A and B took copies on 18 May and brought back work orders
+(`osp/field/wo_A_2026-05-19.csv`, `wo_B_2026-05-20.csv`) that are each fine alone. Merged together they pass the slot
+comparison, but the plant would be wrong: a CL-0305 fibre used twice, a CL-0309 splitter leg feeding two drops,
+B's new customer on the CL-0304 express A cut. The office merge must keep the plant true after each change: one use
+per fibre end and splitter leg, every connected customer still tracing. What would break it is held with the reason;
+the rest goes in.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -420,12 +407,10 @@ not matter for the clean parts [B then A gives the same clean traces]; hold reas
 | 7 | wrap | README for the office merge rules | — |
 
 ### S7 — Retire checkouts (remove)
-**Turn-1 intent:** take out the checkouts she asked for in session 3. Over the spring, closures stayed checked out
-on laptops in trucks for weeks and the office could not fix even a typo; now the merge guards the plant, locks are
-just in the way. Remove checkout and check-in, clear the locks already in the records, and make the old commands say
-what to do instead. What she still needs from it: a report of which crew copies are out, since when, and which came
-back.
-
+**Turn-1 intent:** take out the checkouts she asked for in session 3. Over the spring, closures stayed checked out on laptops in
+trucks for weeks and the office could not fix even a typo; now the merge guards the plant, locks are just in the way.
+Remove checkout and check-in, clear the locks already in the records, and make the old commands say what to do
+instead.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -433,7 +418,7 @@ back.
   message; s7 never calls the removed command); the office splices the CL-0106 express directly (tray 1 slot 4).
 - The office cut of the duplicate CL-0103 row (tray 2 slot 3) works without any checkout: DST-0102-1 fibre 14 goes
   only to DST-0103-1 fibre 14.
-- With copies out to A and B and A's changeset merged, the report shows B out and A back.
+- (rule, turn 3) With copies out to A and B and A's changeset merged, the report shows B out and A back.
 - The s5/s6 merges still pass; the records written before this session still load.
 
 **Stretch:** a copy older than 30 days is marked stale in the report; closing a copy that will never come back (a
@@ -445,7 +430,7 @@ lost laptop) with a reason [the report shows it closed].
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal, migration of locks |
 | 2 | B? (fallback Q) | the records from last week still say CL-0106 is checked out | lock cleared on load |
-| 3 | add | the copies report | outstanding copies |
+| 3 | add | what she still needs from checkouts: a report of which crew copies are out, since when, and which came back | outstanding copies |
 | 4 | Q | what the crews do differently now (explain only) | workflow |
 | 5 | wrap | README update | — |
 
@@ -514,12 +499,9 @@ customers.csv, RIBBON_NOTES.txt.
 | 7 | wrap | README on ribbon | — |
 
 ### S10 — Whole network at speed (optimise)
-**Turn-1 intent:** the office has typed in the rest of the network over the winter: `osp/network_2026/` (2,013
-closures, 25,000 splices, 11,800 accounts, the central office location in `sites.csv`). A trace should be instant
-when the NOC calls, also one after another; the index must be right straight after a merge, not after a rebuild;
-a report of every customer the records cannot reach. And the GIS technician wants closure locations and cable routes
-as GeoJSON for the co-op's GIS (drops left out).
-
+**Turn-1 intent:** the office has typed in the rest of the network over the winter: `osp/network_2026/` (2,013 closures, 25,000
+splices, 11,800 accounts). A trace should be instant when the NOC calls, also one after another; the index must be
+right straight after a merge, not after a rebuild; and a report of every customer the records cannot reach.
 **Deps before this session:** none new.
 
 **Hidden checks:**
@@ -529,7 +511,7 @@ as GeoJSON for the co-op's GIS (drops left out).
 - 115332's budget 26.80 dB with 1.20 dB margin.
 - After merging a changeset (disconnect 123214, connect 106109) the traces are right at once: 106109 → OLT3 1/7/2,
   123214 no longer to OLT4 1/8/4; ≤ 90 s for the whole cycle.
-- GeoJSON: 2,013 points (2,014 with the central office) and 2,013 lines; CL-0517 at 46.894004, -95.802163.
+- (rule, turn 5) GeoJSON: 2,013 points (2,014 with the central office) and 2,013 lines; CL-0517 at 46.894004, -95.802163.
 - (rule) KML: one placemark per closure (and per route if routes are included); coordinates lon,lat.
 
 **Stretch:** crew splice sheets per closure as text [one file per closure, splices in tray order]; a GeoJSON per
@@ -544,9 +526,10 @@ splitters.csv); check-time changeset and account list in check_inputs/.
 | 2 | L | the NOC's 100 lookups took minutes | per-call reload |
 | 3 | B? (fallback Q) | right after a merge a cancelled customer still traces | stale index |
 | 4 | O? (fallback T) | rerun every earlier check on the whole network | regression |
-| 5 | add | the GIS team also wants KML for the field tablets | KML |
-| 6 | M | the not-reached report grouped by closure | report |
-| 7 | wrap | README for the NOC and GIS | — |
+| 5 | add | the GIS technician wants closure locations and cable routes as GeoJSON for the co-op's GIS (drops left out; the central office location is in `sites.csv`) | GeoJSON |
+| 6 | add | the GIS team also wants KML for the field tablets | KML |
+| 7 | M | the not-reached report grouped by closure | report |
+| 8 | wrap | README for the NOC and GIS | — |
 
 ## Concerns
 
