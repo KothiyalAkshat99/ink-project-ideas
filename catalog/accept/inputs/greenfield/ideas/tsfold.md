@@ -130,14 +130,14 @@ printout, a gap line, an analyst's ticket), never truth.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **The prototype's archive and today's files** (add) | read the prototype's TSF v1 segments, ingest today's miniSEED 2, summaries of any window, Steim decoding | proto 2 h = 720,000; window across segments; incoming HHZ 356,250 + sum; quake window; HHZ hole | `archive_proto/`, `docs/tsf_segment_v1.txt`, `incoming/2025-11-03/` | B 30-bit diffs, add gaps, Q what a summary is | crc32fast, lexopt |
-| 2 | **Late packets from the Andes** (add) | VAL03's backfill after a radio outage, repeats and disorder, a WAL, gaps that close, a crash-point switch | 1,060,000 after backfill; repeats not doubled; only the 200 s gap left; ingest crash safe | `incoming/2025-11-04/*`, `notes/val03_radio.txt` | B repeats doubled, add WAL, add crash switch | none new |
+| 1 | **The prototype's archive and today's files** (add) | read the prototype's TSF v1 segments, ingest today's miniSEED 2, summaries of any window, Steim decoding; last, a crash-point switch for his tests | proto 2 h = 720,000; window across segments; incoming HHZ 356,250 + sum; quake window; HHZ hole | `archive_proto/`, `docs/tsf_segment_v1.txt`, `incoming/2025-11-03/` | B 30-bit diffs, add gaps, Q what a summary is | crc32fast, lexopt |
+| 2 | **Late packets from the Andes** (add) | VAL03's backfill after a radio outage, repeats and disorder, a WAL, gaps that close | 1,060,000 after backfill; repeats not doubled; only the 200 s gap left; ingest crash safe | `incoming/2025-11-04/*`, `notes/val03_radio.txt` | B repeats doubled, add WAL, add crash switch | none new |
 | 3 | **Compaction** (add, H4) | merge the trickle of tiny segments per stream and day, drop repeats, crash-safe at every step | crash at step 1/7/40: reads equal before and after re-compaction; 720,000 | `incoming/2025-11-05/trickle/` | B torn segment, W lost block, add stats | none new |
 | 4 | **The partner network's old dataloggers** (support) | 4096-byte Steim1, little-endian headers, location 10, time correction with its flag | 144,000 at 40 Hz; BHZ starts 00:00:00 (correction applied); BHN not corrected twice | `partner/2025-11-06/*`, `docs/partner_datalogger.txt` | B byte order, B correction twice, O our streams | none new |
 | 5 | **A month in 256 MB** (optimise, H6) | October of PAN01 (6 × 100 Hz, 1.25 GB) without swapping the archive VM | peak RSS ≤ 256 MB; 2 h window exact; month total; 3 outages, 30 late records not gaps | `notes/october_request_crash.txt` (+ check-only month) | B memory, B late records as gaps | none new |
 | 6 | **Requests from the duty analysts** (add) | local-day requests (Santiago DST, Magallanes), TSPAIR export, fill holes < 1 s for the old picking program | 7 Sep = 82,800 s in Santiago, 86,400 in Punta Arenas; 6,000 + 5,963 pieces; filled = 12,000 | `archive_lh/*`, `requests/requests_2025-09_mesa.csv`, `notes/analysts_local_days.txt` | B 24-hour day, add TSPAIR, add fill | chrono, chrono-tz |
-| 7 | **miniSEED 3 from the new digitizers** (support, H3) | PAN02 switches to miniSEED 3; TSF v2 (his spec), v1 readable, compaction rewrites v1 as v2, a newer version refused | mS3 hour exact; continuous across 10:00; proto unchanged after compaction; listing v2 only; v3 named | `incoming/2025-11-10/*`, `docs/tsf_segment_v2.txt`, `notes/pan02_new_digitizer.txt` | B two streams, B v1 lost, add listing | crc32c |
-| 8 | **Partner networks: ten thousand streams** (refactor) | three partner networks: layout and catalog restructured for 10,000 streams; counters for every command | 200-stream excerpt: gaps and total 18; `--stats` shows seeks | `soh/soh_200streams_2025-11-01_02.mseed`, `docs/partner_networks.txt` | B startup time, O old reads, add stats | none new |
+| 7 | **miniSEED 3 from the new digitizers** (support, H3) | PAN02 switches to miniSEED 3; TSF v2 (his spec), v1 readable, compaction rewrites v1 as v2, a newer version refused; last, `--stats` counters | mS3 hour exact; continuous across 10:00; proto unchanged after compaction; listing v2 only; v3 named | `incoming/2025-11-10/*`, `docs/tsf_segment_v2.txt`, `notes/pan02_new_digitizer.txt` | B two streams, B v1 lost, add listing | crc32c |
+| 8 | **Partner networks: ten thousand streams** (refactor) | three partner networks: layout and catalog restructured for 10,000 streams | 200-stream excerpt: gaps and total 18; `--stats` shows seeks | `soh/soh_200streams_2025-11-01_02.mseed`, `docs/partner_networks.txt` | B startup time, O old reads, add stats | none new |
 | 9 | **The monthly availability report** (optimise, H18) | the 10,000-stream report from the index, at most 2,000 seeks | gaps exact (359 total, samples by stream); seeks ≤ 2,000; down stations shown | `notes/availability_report.txt` (+ check-only 10k set) | B per-stream scan, B index stale after late data | none new |
 | 10 | **No made-up samples** (remove) | the committee bans interpolated samples: remove the fill option, say so, mark holes | no 12,000-sample piece; still 6,000 + 5,963; option refused by name; hole marked | `notes/dq_committee_2025-12.txt` | B option silently ignored, Q what to mark, wrap | none new |
 
@@ -178,15 +178,16 @@ last sample time (the numbers he compares with ObsPy). Steim decoding by hand, n
 | 2 | B? (fallback Q) | "the quake window's peak is wrong, ObsPy says 583,898" | Steim2 30-bit and 6-bit codes |
 | 3 | add | the gap list per stream | gaps |
 | 4 | Q | where ingested records go before they are segments (explain only) | design |
-| 5 | wrap | README: commands and the format note | — |
+| 5 | add | the crash-point switch, as in all his acquisition daemons (R_crash_env) | test hook for s2/s3 |
+| 6 | wrap | README: commands and the format note | — |
 
 ### S2 — Late packets from the Andes (add)
 **Turn-1 intent:** VAL03 on the Valle Nevado ridge lost its radio for 90 minutes (`notes/val03_radio.txt`); its live file
 (`incoming/2025-11-04/TS.VAL03..HH.D.2025.308.realtime.mseed`) has the hole and a dozen records that came up to a
 minute late; the station's buffer arrived hours later (`...backfill-0612.mseed`), repeating five records it had already
 sent. The engine must take records in any order, store each sample once, close gaps that late data fills, and never
-leave a half-ingested file: ingest goes through a write-ahead log. And, as in all his acquisition daemons, a crash-point
-switch for tests: `TSFOLD_CRASH_AT=<phase>:<k>` stops the engine dead at step k of that phase.
+leave a half-ingested file: ingest goes through a write-ahead log. (The crash-point switch for his tests,
+`TSFOLD_CRASH_AT=<phase>:<k>`, which stops the engine dead at step k of that phase, was asked at the end of s1.)
 
 **Hidden checks:**
 - After live + backfill: VAL03 HHZ 00:00–03:00 has 1,060,000 samples with the exact sum; HHN too (repeats not doubled).
@@ -202,8 +203,7 @@ switch for tests: `TSFOLD_CRASH_AT=<phase>:<k>` stops the engine dead at step k 
 | 1 | start (add) | turn-1 intent | out-of-order ingest |
 | 2 | B? | "VAL03's HHN has 4,000 samples too many after the backfill" | repeats |
 | 3 | add | the WAL | ingest atomicity |
-| 4 | add | the crash-point switch | test hook |
-| 5 | Q | repeats with different bytes: which wins (explain only) | design |
+| 4 | Q | repeats with different bytes: which wins (explain only) | design |
 
 ### S3 — Compaction (add, H4)
 **Turn-1 intent:** QLL04's telemetry trickles in as tiny files, one per poll (`incoming/2025-11-05/trickle/`, 340
@@ -350,6 +350,7 @@ all; (c) one unknown segment makes the whole store refuse to open. *Check method
 | 3 | add | segment listing with versions | inspection |
 | 4 | O? (fallback B) | "the 2023 segments read 1 µs off after compaction" | time units |
 | 5 | Q | keep v1 writing for a while? (explain only) | migration policy |
+| 6 | add | `--stats` counters for every command: files opened, seeks, bytes read (R_stats) | test hook for s8/s9 |
 
 ### S8 — Partner networks: ten thousand streams (refactor)
 **Turn-1 intent:** from December the centre archives three partner networks (`docs/partner_networks.txt`): about 1,700
@@ -371,7 +372,6 @@ what a command costs.
 | 1 | start (refactor) | turn-1 intent | layout, catalog |
 | 2 | O? (fallback B) | "the prototype archive no longer opens" | v1 adoption |
 | 3 | add | availability report | report |
-| 4 | add | `--stats` counters | test hook for s9 |
 
 ### S9 — The monthly availability report (optimise, H18)
 **Turn-1 intent:** the monthly availability report (`notes/availability_report.txt`) for the 10,000 SOH streams ran 40
@@ -389,7 +389,7 @@ be maintained by ingest, by late data that closes gaps, and by compaction, and m
 *Failure modes he would see:* (a) the counters show tens of thousands of seeks (one or more per stream); (b) the index
 says a gap is open after late data closed it, or misses gaps after compaction; (c) the report is fast but the total is
 off by the streams whose first record arrived late. *Check method:* `s9.seek_bound` (the `--stats` seeks counter asked
-in s8, ≤ 2,000), `s9.availability_10k`, `s9.gap_total`, `s9.stations_down` against truth from `gen/bulk.py soh10k`.
+at the end of s7, ≤ 2,000), `s9.availability_10k`, `s9.gap_total`, `s9.stations_down` against truth from `gen/bulk.py soh10k`.
 
 **Fixtures:** `notes/availability_report.txt`; check-only `check_inputs/soh/soh_10k_2025-11-01_02.mseed` (generated,
 `committed:false`).
