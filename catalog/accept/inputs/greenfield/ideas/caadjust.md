@@ -125,8 +125,8 @@ D [--as-published]`, `report holdings --fund F --as-of D --as-published`, `elect
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Inbox, approve, apply** (add, X1 planted) | load funds, lots, prices; import the Q2 2023 feed; approve and apply splits, a reverse split and cash dividends; journal; adjust closes in place | F01 S05 8 750 sh / 624 565.81; F19 S40 3 177 sh + CIL 14.22; F04 S43 dividend 114 067.20; S05 adjusted 106.56 on 31 Mar 2023; nothing applied before approval | refdata, lots, prices, `feed/CAFEED_20230630.psv`, notes | B fraction per lot, B factor direction, add `inbox --all` | clikt, commons-csv, H2, JUnit |
-| 2 | **Stock dividends, rights and auto-apply** (add, X2 planted) | DVSE and RHTS with cash in lieu and elections; vendor-confirmed events skip approval | F07 S08 54 626 sh, CIL 48.30; F22 S47 2 428 sh / 147 847.64; S47 adjusted 86.8720 (TERP); 7 PREL events left in the inbox | `feed/CAFEED_20231031.psv`, `elections/…` | B TERP uses ex-day close, add election import, Q CIL per lot | none new |
+| 1 | **Inbox, approve, apply** (add, X1 planted) | load funds, lots, prices; import the Q2 2023 feed; approve and apply splits, a reverse split and cash dividends; journal; closes adjusted in place in a later turn | F01 S05 8 750 sh / 624 565.81; F19 S40 3 177 sh + CIL 14.22; F04 S43 dividend 114 067.20; S05 adjusted 106.56 on 31 Mar 2023; nothing applied before approval | refdata, lots, prices, `feed/CAFEED_20230630.psv`, notes | B fraction per lot, B factor direction, add `inbox --all` | clikt, commons-csv, H2, JUnit |
+| 2 | **Stock dividends, rights and auto-apply** (add, X2 planted) | DVSE and RHTS with cash in lieu and elections; then vendor-confirmed events skip approval | F07 S08 54 626 sh, CIL 48.30; F22 S47 2 428 sh / 147 847.64; S47 adjusted 86.8720 (TERP); 7 PREL events left in the inbox | `feed/CAFEED_20231031.psv`, `elections/…` | B TERP uses ex-day close, add election import, Q CIL per lot | none new |
 | 3 | **The week's resends** (reliability (fix)) | the 8 and 12 January files: same event resent, a new version, a cancellation, a change to an event already applied | one Q91070 event with pay date 20 Feb; S33 withdrawn; unchanged resend once; the S27 change held, not re-applied | `feed/CAFEED_20240108.psv`, `feed/CAFEED_20240112.psv` | B duplicate by MsgRef, Q what "held" means, add inbox history | none new |
 | 4 | **Mergers, spin-offs and `why`** (add) | cash and stock mergers, a spin-off with the issuer's basis split; `why` per fund, security, date with approver | F02 S20 closed, 2 623 786.75 proceeds; F09 S38 43 721 sh / 12 160 287.48; F02 S61 18 566 sh / 903 491.63; `why F09 S38` shows the S50 merger | `feed/CAFEED_20240430.psv`, spin notice | B new lot trade date, B CIL on merger, add realised gain | none new |
 | 5 | **Reverse and re-apply** (add) | issuer corrections after application: reversal entries, re-application, lineage | F02 S15 6 174 057.72; F07 S08 54 107 sh; F09 S03 dividend 4 022.48; S15 adjusted 122.5203 | `feed/CAFEED_20240715.psv`, amended notice | B lots created by the old event, O adjusted closes double-adjusted, add `why` lineage | none new |
@@ -148,14 +148,11 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 merge small neighbours.
 
 ### S1 — Inbox, approve, apply (add, X1 planted)
-**Turn-1 intent:** after the fund migration the event workbook is not keeping up, and Cathal wants `caadjust`, a Kotlin
-CLI over one H2 file. Load the security master (`refdata/securities.csv`), the funds, the opening lots as at 2 January
-2023 and the published closes; import the vendor's Q2 2023 feed (`feed/CAFEED_20230630.psv`, layout in
-`notes/vendor_feed_layout.txt`); `inbox` lists what waits; `approve <ref> --by <name>` and `apply` book splits, the
-reverse split and cash dividends by the desk's rules (`notes/desk_rules.txt`: entitlement by trade date before the
-ex-date, fractions per lot as cash in lieu, dividends per fund to the cent). Every application writes journal entries
-with before and after. And because the analysts' tools read the prices table directly, applying a split rewrites the
-stored closes before the ex-date so the history stays split-adjusted. Maven works offline from the local repository.
+**Turn-1 intent:** since the fund migration doubled the weekly events, the desk's workbook cannot keep up; Cathal
+wants `caadjust`, a Kotlin CLI over one H2 file where every adjustment is a journal entry with a named approver. First
+move: load the security master, funds, opening lots and closes, import the vendor's Q2 2023 feed (layout in
+`notes/vendor_feed_layout.txt`), and let the desk `inbox`, `approve` and `apply` its splits and cash dividends by
+`notes/desk_rules.txt`. Maven works offline.
 
 **Deps before this session:** clikt-jvm 5.0.1, commons-csv 1.12.0, h2 2.3.232, kotlin-test-junit5 2.0.21,
 junit-jupiter 5.11.3 (+ the Maven plugins in the card).
@@ -165,7 +162,7 @@ junit-jupiter 5.11.3 (+ the Maven plugins in the card).
   1 394 922.44 (fractions paid out).
 - F19 S40 after the 1-for-10 reverse split: 3 177 shares, cost 3 080 987.83, cash in lieu EUR 14.22.
 - F04's S43 dividend EUR 114 067.20 (whole fund holding × 2.40).
-- (R_inplace) S05's close on 31 March 2023 reads 106.56 after the split (213.12 published); S12 on 9 June 117.1867;
+- (R_inplace; rule, turn 3) S05's close on 31 March 2023 reads 106.56 after the split (213.12 published); S12 on 9 June 117.1867;
   S40 on 21 April 19.00.
 - Nothing is applied before approval: after import, all 15 events wait in the inbox.
 - (hunt) a feed with an unknown ISIN and an impossible date is reported by line, no crash.
@@ -179,7 +176,7 @@ check-only `check_inputs/CAFEED_broken.psv`.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | load, inbox, approve, apply |
 | 2 | B? | F02 holds 17 873.5 shares of S12 | fractions per lot |
-| 3 | add | split-adjusted closes in place | X1 planted |
+| 3 | add | the analysts' tools read the prices table directly, so applying a split rewrites the stored closes before the ex-date (history stays split-adjusted) | X1 planted |
 | 4 | B? (fallback Q) | the reverse split made S40 ten times cheaper | factor direction |
 | 5 | wrap | README with the desk's daily routine | — |
 
@@ -187,16 +184,14 @@ check-only `check_inputs/CAFEED_broken.psv`.
 **Turn-1 intent:** the autumn 2023 feed (`feed/CAFEED_20231031.psv`) brings a 5 % stock dividend, a 2 % stock
 dividend and a 1-for-4 rights issue at EUR 8.40; the funds' rights elections are in
 `elections/RHTS_DE-Q9047-2023-RIGHTS.csv` (SUBSCRIBE or LAPSE). Fractions as cash in lieu, subscribed shares as a new
-lot on the pay date, adjustment factors (stock dividend 1/(1+rate); rights TERP over the last cum close). The desk
-also wants the routine work to stop needing clicks: an auto-apply setting so that events the vendor marks CONF are
-applied on import without an approval, while PREL events wait.
+lot on the pay date, adjustment factors (stock dividend 1/(1+rate); rights TERP over the last cum close).
 
 **Hidden checks:**
 - F07 S08 after the 5 % stock dividend: 54 626 shares, cost 2 157 692.54, cash in lieu USD 48.30.
 - F22 subscribed: S47 2 428 shares, cost 147 847.64 (a new lot of 485 at 8.40); F21 lapsed: 7 600 shares unchanged.
 - S47's close on 22 September 2023 adjusted by TERP: 86.8720.
 - F22 S44 after 2 %: 1 811 shares.
-- (R_auto_apply) with auto-apply on, importing the feed leaves only the 7 PREL events in the inbox.
+- (R_auto_apply; rule, turn 3) with auto-apply on, importing the feed leaves only the 7 PREL events in the inbox.
 - S1 numbers unchanged.
 
 **Fixtures:** `feed/CAFEED_20231031.psv`, `elections/RHTS_DE-Q9047-2023-RIGHTS.csv`.
@@ -205,21 +200,20 @@ applied on import without an approval, while PREL events wait.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | DVSE, RHTS |
 | 2 | B? | TERP used the ex-day close | cum price |
-| 3 | add | auto-apply for CONF events | X2 planted |
+| 3 | add | the desk wants routine work to stop needing clicks: an auto-apply setting so events the vendor marks CONF are applied on import without approval, while PREL events wait | X2 planted |
 | 4 | Q | cash in lieu per lot or per fund (explain only) | convention |
 
 ### S3 — The week's resends (reliability (fix))
 **Turn-1 intent:** the vendor resent several events in the week of 8 January 2024 and the inbox showed two of the same
 dividend. Cathal brings both files (`feed/CAFEED_20240108.psv`, `feed/CAFEED_20240112.psv`): an event's identity is the
 issuer reference plus version; a new version supersedes a pending older one; a CANC version withdraws it; an unchanged
-resend (new MsgRef, same reference and version) is ignored; a new version of an event already applied must not be
-applied silently: it is held for a decision. Inbox history shows what happened to each message.
+resend (new MsgRef, same reference and version) is ignored.
 
 **Hidden checks:**
 - After both files, with the two CONF events of the first file applied: US-Q91070-202401-DIV is pending once, version 2,
   pay date 20 February 2024 (no 15 February).
 - US-Q93348-202401-DIV (CANC) is gone from the open items; the unchanged S30 resend appears once.
-- (R_held) US-Q92718-202401-DIV version 2 (rate 1.21) is an open item marked as an amendment to an applied event; the
+- (R_held; rule, turn 3) US-Q92718-202401-DIV version 2 (rate 1.21) is an open item marked as an amendment to an applied event; the
   applied dividend is not changed.
 - S1/S2 numbers unchanged.
 
@@ -229,7 +223,7 @@ applied silently: it is held for a decision. Inbox history shows what happened t
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 intent | identity, supersede |
 | 2 | B? | the resend shows twice | MsgRef vs identity |
-| 3 | add | the held amendment | applied events |
+| 3 | add | a new version of an event already applied must not be applied silently: hold it for a decision; inbox history shows what happened to each message | applied events |
 | 4 | Q | what to do with held items until reversals exist (explain only) | workflow |
 
 ### S4 — Mergers, spin-offs and `why` (add)
