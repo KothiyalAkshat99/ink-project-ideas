@@ -1,0 +1,32 @@
+Reconciliation rules (Faisal, draft 3, agreed with the ACC shift supervisor on 2025-11-04)
+
+Times
+- Captures are stamped in UTC by the capture host. Orders, permits and everything we report are in AST (UTC+3,
+  no daylight saving). A window "20:00 - 00:30" on an order runs past midnight into the next date.
+- Windows include the start minute and exclude the end: 14:00 on a 06:00 - 14:00 order is already outside.
+
+What counts as an executed control
+- DNP3: OPERATE (FC 4) or DIRECT_OPERATE (FC 5) on a CROB (g12v1). SELECT (FC 3) alone is not an execution
+  (list it in the timeline, nothing else).
+- IEC 104: C_SC_NA_1 / C_DC_NA_1 with cause of transmission 6 (activation) and S/E = 0 (execute). A select
+  (S/E = 1) is not an execution.
+- Trip = OPEN, close = CLOSE (DNP3 trip/close code; IEC 104 DCS 1 = OFF/OPEN, 2 = ON/CLOSE).
+- A TCP retransmission of the same bytes is the same control, counted once.
+- An execution the outstation refused (DNP3 response status not 0, IEC 104 negative ACTCON) is a failed attempt:
+  list it, but it does not use up an order step and raises no finding by itself.
+
+Findings
+- UNAUTHORISED: no order (or standing permission) for that station, equipment and operation.
+- OUT_OF_WINDOW: there is an order step for it, but the execution time is outside the order's window, or outside the
+  standing permission's days and hours. Only orders whose window touches the execution's date, the day before or
+  the day after count here: a matching order from last week does not make a control "out of window", it is
+  UNAUTHORISED.
+- MISSING_CONFIRMATION: IEC 104 activation with no ACTCON within 10 s; DNP3 OPERATE/DIRECT_OPERATE with no
+  response within 10 s.
+- NOT_EXECUTED: an order step with no matching execution inside the window. Only for orders whose whole window lies
+  inside the capture (between its first and last frame); we cannot judge orders the capture does not cover.
+- Each execution uses at most one step; when two steps fit, take the earliest unused one.
+
+Equipment names on typed sheets
+- The sheets are typed by the desk and tags are not always clean: "C.B. 110", "CB110", "cb-110" all mean CB-110,
+  and sometimes only the description from the point list is written ("Feeder 1 breaker").

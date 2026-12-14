@@ -1,0 +1,74 @@
+# floodcore s9 -- The cusec mode goes (remove, H17). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/floodcore.json, truth/*.csv, truth/*.txt.
+session: 9
+specs:
+- id: s9.cusec_refused
+  severity: unmissable
+  action:
+    name: route_any
+    args:
+      network: '{in:old}'
+      boundary: '{in:ob}'
+  inputs:
+    old: samples/networks/legacy/gbm_main_1998_cusec.cfg
+    ob: samples/events/1998/boundary_cusec.csv
+  expected:
+    compare: regex
+    value: (?is)(cusec|units).*migrate|migrate.*(cusec|units)
+  how_they_know: a cusec network file still runs (or fails without saying to migrate it)
+- id: s9.migration_report
+  action:
+    name: migrate
+    args:
+      network: '{in:old}'
+      boundary: '{in:ob}'
+  inputs:
+    old: samples/networks/legacy/gbm_main_1998_cusec.cfg
+    ob: samples/events/1998/boundary_cusec.csv
+  expected:
+  - compare: regex
+    value: (?im)^(?=.*(?:\bJAM-1\b))(?=.*(?:LENGTH_FT=203412\.1))(?=.*(?:LENGTH_M=62000\.01)).*$
+  - compare: regex
+    value: (?im)^(?=.*(?:\bMEG-2\b))(?=.*(?:WIDTH_FT=4921\.3))(?=.*(?:WIDTH_M=1500\.01)).*$
+  - compare: regex
+    value: (?im)^(?=.*(?:BOUNDARY))(?=.*(?:\b960\b))(?=.*(?:cusec)).*$
+  how_they_know: the migration report does not list each converted length and width with old and new values
+- id: s9.migrated_routes
+  severity: unmissable
+  action:
+    name: route_migrated
+    args:
+      network: '{in:old}'
+      boundary: '{in:ob}'
+  inputs:
+    old: samples/networks/legacy/gbm_main_1998_cusec.cfg
+    ob: samples/events/1998/boundary_cusec.csv
+  expected:
+    compare: csv-equal
+    truth: truth/route_1998_migrated.csv
+    header: skip
+    tol: 0.05
+  how_they_know: the migrated 1998 network routes differently from the same network in SI
+- id: s9.v1_caller_still_links
+  action:
+    name: c_caller
+    args:
+      source: '{in:src}'
+      network: '{in:net}'
+      raw: '{in:raw}'
+      nb: 4
+  inputs:
+    src: check_inputs/abi/v1_caller.c
+    raw: check_inputs/abi/boundary_2024.f64
+    net: samples/networks/gbm_main.cfg
+  expected:
+    compare: exact
+    truth: truth/v1_caller_2024.txt
+  how_they_know: removing the cusec mode broke the v1 interface
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

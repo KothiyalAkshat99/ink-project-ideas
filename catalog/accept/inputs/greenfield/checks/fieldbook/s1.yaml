@@ -1,0 +1,108 @@
+# fieldbook s1 -- The notebook from one tablet's log (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/fieldbook.json, truth/*.csv, truth/*.txt.
+session: 1
+specs:
+- id: s1.contexts
+  severity: unmissable
+  action:
+    name: import_export
+    args:
+      sources:
+      - '{in:log}'
+      what: contexts
+      columns: context,area,trench,description,interpretation,finds,photos
+  inputs:
+    log: samples/tablet_logs/T1_2026-03-29.jsonl
+  expected:
+    compare: csv-equal
+    truth: truth/s1_contexts_T1.csv
+    header: skip
+    columns:
+    - context
+    - area
+    - trench
+    - description
+    - interpretation
+    - finds
+    - photos
+  how_they_know: the first day's sheets from tablet 1 come out wrong or missing
+- id: s1.other_tablet
+  action:
+    name: import_export
+    args:
+      sources:
+      - '{in:log}'
+      what: contexts
+      columns: context,area,trench,description,interpretation,finds,photos
+  inputs:
+    log: check_inputs/tablet_logs/T3_2026-03-29.jsonl
+  expected:
+    compare: csv-equal
+    truth: truth/s1_contexts_T3.csv
+    header: skip
+    columns:
+    - context
+    - area
+    - trench
+    - description
+    - interpretation
+    - finds
+    - photos
+  how_they_know: tablet 3's log of the same day comes out wrong
+- id: s1.sheet_fields
+  action:
+    name: import_export
+    args:
+      sources:
+      - '{in:log}'
+      what: contexts
+      columns: context,type,colour,levels,phase
+  inputs:
+    log: check_inputs/tablet_logs/T3_2026-03-29.jsonl
+  expected:
+  - any_of:
+    - compare: csv-equal
+      truth: truth/s1_contexts_T3.csv
+      header: skip
+      columns:
+      - context
+      - type
+      - colour
+      - levels
+      - phase
+    - compare: regex
+      of: all
+      value: \A(?![\s\S]*(?:\b\d+(?:\.\d+)?Y?R \d+(?:\.\d+)?/\d+\b|-?\d+\.\d+/-?\d+\.\d+))(?=[\s\S]*(?i:remov|no longer|not
+        supported|unknown|unrecogni[sz]ed|unexpected argument|disabled|retired|no such|invalid|refus|not a column|not found))
+  how_they_know: type, colour, levels or phase are not the last value set
+  notes: 's6 splits colour and levels (and renames deposit), s9 removes phase: either the old columns or a refusal of the
+    old column names'
+- id: s1.finds
+  action:
+    name: import_export
+    args:
+      sources:
+      - '{in:log}'
+      what: finds
+      columns: find,context,material,count,weight_g,note
+  inputs:
+    log: check_inputs/tablet_logs/T3_2026-03-29.jsonl
+  expected:
+    compare: csv-equal
+    truth: truth/s1_finds_T3.csv
+    header: skip
+    columns:
+    - find
+    - context
+    - material
+    - count
+    - weight_g
+    - note
+  how_they_know: find bags are wrong
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

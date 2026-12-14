@@ -1,0 +1,79 @@
+# otsift s7 -- Legacy pcap, VLANs and a non-standard port (support). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/otsift.json.
+session: 7
+specs:
+- id: s7.legacy_pcap
+  severity: unmissable
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:w}'
+      points: '{in:p2}'
+  inputs:
+    w: samples/captures/WADI132_20251112_legacy.pcap
+    p2: samples/config/points_2025-11-12.csv
+    wo: samples/orders/sol/CENTRAL_20251112_WADI.sol
+  expected:
+  - compare: regex
+    value: (?im)^(?=.*(?:\bCB-305\b))(?=.*(?:09:10:0[01]))(?=.*(?:(open|off))).*$
+  - compare: regex
+    value: (?im)^(?=.*(?:\bTR-2LV\b))(?=.*(?:09:48:0[01])).*$
+  how_they_know: the classic .pcap from WADI's relay room (nanosecond, VLAN-tagged, IEC 104 on 2405) gives no controls
+- id: s7.wadi_unauthorised
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:w}'
+      orders:
+      - '{in:wo}'
+      points: '{in:p2}'
+  inputs:
+    w: samples/captures/WADI132_20251112_legacy.pcap
+    p2: samples/config/points_2025-11-12.csv
+    wo: samples/orders/sol/CENTRAL_20251112_WADI.sol
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bTR-2LV\b))(?=.*(?:09:48:0[01]))(?=.*(?:unauthori[sz]ed)).*$
+  how_they_know: the transformer incomer opened without an order is not flagged
+- id: s7.wadi_matched
+  rule_id: R_matched
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:w}'
+      orders:
+      - '{in:wo}'
+      points: '{in:p2}'
+  inputs:
+    w: samples/captures/WADI132_20251112_legacy.pcap
+    p2: samples/config/points_2025-11-12.csv
+    wo: samples/orders/sol/CENTRAL_20251112_WADI.sol
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bDS-305B\b))(?=.*(?:11:20:0[01]))(?=.*(?:SO-1447-0251)).*$
+  how_they_know: WADI's line disconnector close is not matched to its order step
+- id: s7.old_points_still_work
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:p2}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    p2: samples/config/points_2025-11-12.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-201\b))(?=.*(?:13:31:00)).*$
+  how_they_know: the new point list breaks the Sunday capture
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

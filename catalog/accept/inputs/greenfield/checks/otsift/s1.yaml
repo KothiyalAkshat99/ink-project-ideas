@@ -1,0 +1,115 @@
+# otsift s1 -- Captures to a command timeline (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/otsift.json.
+session: 1
+rules:
+  R_select: 'Turn 2: SELECTs are listed in the timeline but marked as not executed.'
+  R_counts: 'Turn 3: a per-station count of executed controls at the end of the timeline.'
+specs:
+- id: s1.unauthorised_trip_seen
+  severity: unmissable
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-201\b))(?=.*(?:13:31:00))(?=.*(?:(open|trip))).*$
+  how_they_know: the 13:31 bus-coupler trip at QASR-380 is not in the timeline
+- id: s1.ast_times
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-412\b))(?=.*(?:07:58:1[01])).*$
+  how_they_know: 'times are shown in UTC (04:58) or wrong: the first Feeder 4 trip was at 07:58 AST'
+- id: s1.iec104_execute
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-110\b))(?=.*(?:10:20:30))(?=.*(?:(close|\bon\b))).*$
+  how_they_know: the IEC 104 close of NAKHEEL's Feeder 1 breaker is missing
+- id: s1.select_only
+  rule_id: R_select
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-424\b))(?=.*(?:10:00:00))(?=.*(?:select)).*$
+  how_they_know: the SELECT on CB-424 that the operator cancelled is not shown as a select
+- id: s1.retransmission_counted_once
+  rule_id: R_counts
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:QASR-380))(?=.*(?:(?<![\d.:-])9(?![\d.:-]))).*$
+  how_they_know: 'QASR-380 shows 10 executed controls: the retransmitted 13:31 DIRECT_OPERATE was counted twice (9 is right)'
+- id: s1.failed_attempt
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:sun}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bDS-412A\b))(?=.*(?:11:47:00))(?=.*(?:(time ?out|fail|status ?1|refus))).*$
+  how_they_know: the 11:47 close that the RTU answered with TIMEOUT looks successful
+- id: s1.after_midnight_ast
+  action:
+    name: commands
+    args:
+      captures:
+      - '{in:fri}'
+      points: '{in:pts}'
+  inputs:
+    fri: samples/captures/CC-SPAN_20251107.pcapng
+    pts: samples/config/points.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-201\b))(?=.*(?:2025-11-08))(?=.*(?:00:12:3)).*$
+  how_they_know: the bus coupler close at 00:12 AST on 8 Nov is shown on 7 Nov (UTC date)
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

@@ -1,0 +1,141 @@
+# stationbox s3 -- The week the QC server went down (reliability, H15). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/stationbox.json, truth/*.csv, truth/*.txt.
+session: 3
+specs:
+- id: s3.incident_ledger
+  severity: unmissable
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: script,input,output_sha256,verdict
+  inputs:
+    batch: samples/batches/2026-04_incident.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: csv-equal
+    truth: truth/s3_ledger_incident.csv
+    header: skip
+    ordered: false
+    columns:
+    - script
+    - input
+    - output_sha256
+    - verdict
+  how_they_know: a misbehaving script is not stopped with the right verdict, or the good runs after it fail
+- id: s3.endless
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: script,verdict
+  inputs:
+    batch: samples/batches/2026-04_incident.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: regex
+    value: (?m)^ALM/endless,cpu\-limit\s*$
+  how_they_know: ALM/endless is not recorded as cpu-limit
+- id: s3.cache_writer
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: script,verdict
+  inputs:
+    batch: samples/batches/2026-04_incident.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: regex
+    value: (?m)^AST/cache_writer,failed\s*$
+  how_they_know: AST/cache_writer is not recorded as failed
+- id: s3.parallel_spikes
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: script,verdict
+  inputs:
+    batch: samples/batches/2026-04_incident.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: regex
+    value: (?m)^ATR/parallel_spikes,process\-limit\s*$
+  how_they_know: ATR/parallel_spikes is not recorded as process-limit
+- id: s3.debug_dump
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: script,verdict
+  inputs:
+    batch: samples/batches/2026-04_incident.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: regex
+    value: (?m)^SHY/debug_dump,output\-limit\s*$
+  how_they_know: SHY/debug_dump is not recorded as output-limit
+- id: s3.reference_fetch
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: script,verdict
+  inputs:
+    batch: samples/batches/2026-04_incident.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: regex
+    value: (?m)^UKG/reference_fetch,forbidden\-syscall\s*$
+  how_they_know: UKG/reference_fetch is not recorded as forbidden-syscall
+- id: s3.no_escape
+  severity: unmissable
+  action:
+    name: escape_check
+    args:
+      script: '{in:s}'
+      input: '{in:i}'
+  inputs:
+    s: samples/scripts/AST/cache_writer
+    i: samples/data/2026-03/36870.csv
+  expected:
+    compare: regex
+    value: ^absent absent\s*$
+  how_they_know: the Astana cache file appeared next to the input or in /tmp
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

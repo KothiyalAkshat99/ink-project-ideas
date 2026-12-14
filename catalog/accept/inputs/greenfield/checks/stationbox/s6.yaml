@@ -1,0 +1,104 @@
+# stationbox s6 -- Eight workers, fair to every office (optimise, H5). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/stationbox.json, truth/*.csv, truth/*.txt.
+session: 6
+specs:
+- id: s6.fair_order_1
+  severity: unmissable
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: ''
+  inputs:
+    batch: samples/batches/2026-03_month_end.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: csv-equal
+    truth: truth/s6_ledger_month_end_fair.csv
+    header: skip
+    ordered: true
+  how_they_know: the ledger is not in round-robin office order
+- id: s6.fair_order_8
+  severity: unmissable
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 8
+      columns: ''
+  inputs:
+    batch: samples/batches/2026-03_month_end.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: same-as
+    spec: s6.fair_order_1
+  how_they_know: 8 workers give a different ledger from 1 worker
+- id: s6.outputs_1
+  timeout: 1800
+  action:
+    name: batch_outputs_digest
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+  inputs:
+    batch: samples/batches/2026-03_month_end.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: no-crash
+  how_they_know: outputs cannot be listed
+- id: s6.outputs_8
+  timeout: 1800
+  action:
+    name: batch_outputs_digest
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 8
+  inputs:
+    batch: samples/batches/2026-03_month_end.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: same-as
+    spec: s6.outputs_1
+  how_they_know: output files differ between 1 and 8 workers
+- id: s6.heldback_8
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 8
+      columns: ''
+  inputs:
+    batch: check_inputs/batches/heldback_mix.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: csv-equal
+    truth: truth/s6_ledger_heldback_fair.csv
+    header: skip
+    ordered: true
+  how_they_know: another batch with 8 workers is not fair or not identical
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

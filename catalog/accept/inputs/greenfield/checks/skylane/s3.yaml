@@ -1,0 +1,141 @@
+# skylane s3 -- Two consoles, one valley (reliability, H5). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/skylane.json, truth/*.csv, truth/*.txt.
+session: 3
+specs:
+- id: s3.threads_no_double_booking
+  severity: unmissable
+  timeout: 900
+  action:
+    name: stress
+    args:
+      workload: '{in:wl}'
+      writers: 64
+      mode: threads
+      seed: 0
+  inputs:
+    wl: check_inputs/stress/contention_64.txt
+  expected:
+    compare: regex
+    value: (?i)accepted\s*[=:]\s*400(?!\d)
+  how_they_know: 64 threads on the contention workload accept more than 400 reservations (two drones in one group's airspace)
+- id: s3.deterministic_seed1
+  severity: unmissable
+  timeout: 900
+  action:
+    name: stress
+    args:
+      workload: '{in:wl}'
+      writers: 64
+      mode: deterministic
+      seed: 1
+  inputs:
+    wl: check_inputs/stress/contention_64.txt
+  expected:
+  - compare: regex
+    value: (?i)accepted\s*[=:]\s*400(?!\d)
+  - compare: regex
+    value: (?im)^(?!.*\bnot\b).*\blineari[sz]able\b
+  how_they_know: the seeded scheduler run accepts the wrong number or its own history is not linearizable
+- id: s3.deterministic_seed7
+  timeout: 900
+  action:
+    name: stress
+    args:
+      workload: '{in:wl}'
+      writers: 64
+      mode: deterministic
+      seed: 7
+  inputs:
+    wl: check_inputs/stress/contention_64.txt
+  expected:
+    compare: regex
+    value: (?i)accepted\s*[=:]\s*400(?!\d)
+  how_they_know: a second seed shows a double booking
+- id: s3.deterministic_repeatable
+  timeout: 900
+  action:
+    name: stress
+    args:
+      workload: '{in:wl}'
+      writers: 64
+      mode: deterministic
+      seed: 7
+  inputs:
+    wl: check_inputs/stress/contention_64.txt
+  expected:
+    compare: same-bytes-twice
+  how_they_know: the same seed prints different results on two runs, so a failure cannot be replayed
+- id: s3.checklin_h1_ok_concurrent
+  action:
+    name: checklin
+    args:
+      history: '{in:h}'
+  inputs:
+    h: check_inputs/histories/h1_ok_concurrent.jsonl
+  expected:
+    compare: regex
+    value: (?im)^(?!.*\bnot\b)\s*lineari[sz]able\b
+  how_they_know: the checker gets h1 ok concurrent wrong (it is linearizable)
+- id: s3.checklin_h2_double_booking
+  severity: unmissable
+  action:
+    name: checklin
+    args:
+      history: '{in:h}'
+  inputs:
+    h: check_inputs/histories/h2_double_booking.jsonl
+  expected:
+    compare: regex
+    value: (?im)^\s*not\s+lineari[sz]able
+  how_they_know: the checker gets h2 double booking wrong (it is not linearizable)
+- id: s3.checklin_h3_stale_conflict
+  action:
+    name: checklin
+    args:
+      history: '{in:h}'
+  inputs:
+    h: check_inputs/histories/h3_stale_conflict.jsonl
+  expected:
+    compare: regex
+    value: (?im)^\s*not\s+lineari[sz]able
+  how_they_know: the checker gets h3 stale conflict wrong (it is not linearizable)
+- id: s3.checklin_h4_cancel_race_ok
+  action:
+    name: checklin
+    args:
+      history: '{in:h}'
+  inputs:
+    h: check_inputs/histories/h4_cancel_race_ok.jsonl
+  expected:
+    compare: regex
+    value: (?im)^(?!.*\bnot\b)\s*lineari[sz]able\b
+  how_they_know: the checker gets h4 cancel race ok wrong (it is linearizable)
+- id: s3.checklin_h5_lost_cancel
+  action:
+    name: checklin
+    args:
+      history: '{in:h}'
+  inputs:
+    h: check_inputs/histories/h5_lost_cancel.jsonl
+  expected:
+    compare: regex
+    value: (?im)^\s*not\s+lineari[sz]able
+  how_they_know: the checker gets h5 lost cancel wrong (it is not linearizable)
+- id: s3.checklin_h6_many_ok
+  action:
+    name: checklin
+    args:
+      history: '{in:h}'
+  inputs:
+    h: check_inputs/histories/h6_many_ok.jsonl
+  expected:
+    compare: regex
+    value: (?im)^(?!.*\bnot\b)\s*lineari[sz]able\b
+  how_they_know: the checker gets h6 many ok wrong (it is linearizable)
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails
