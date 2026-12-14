@@ -751,6 +751,21 @@ def verify_regex(cfg, data):
     return rf"\AOK entries={parts['entries']} checkpoints={parts['checkpoints']} head=[0-9a-f]{{64}}\s*\Z"
 
 
+def tw_after_s8(tw, cfg, batches, stem):
+    reg = M.Register(cfg)
+    outs = []
+    for now, _b, text, _o in batches:
+        try:
+            outs.append(M.append(reg, text, now, REG_D))
+        except M.Refused as e:
+            outs.append(str(e))
+    assert any("E_PIN" in o for o in outs), stem
+    tw(f"{stem}_appends_after_s8.txt", "".join(o + "\n" for o in outs))
+    tw(f"{stem}_balance_after_s8.csv", M.balance_csv(reg))
+    tw(f"{stem}_totals_after_s8.csv", M.totals_csv(reg))
+    tw(f"{stem}_verify_regex_after_s8.txt", verify_regex(cfg, M.serialize(reg)))
+
+
 def build_s2(tw):
     cfg = config(2)
     s2 = Sim(cfg, 3, pin=True)
@@ -762,6 +777,8 @@ def build_s2(tw):
     b = reg_bytes(s2)
     tw("s2_week_verify_regex.txt", verify_regex(cfg, b))
     w(os.path.join(CI, "registers", "s2-week.cdl"), b)
+    # after s8 (PIN witnessing removed) the same replay refuses the PIN-witnessed batches with E_PIN
+    tw_after_s8(tw, cfg, s2.batches, "s2_week")
     reg = s2.reg
     day = D(2026, 3, 12)
     rn = lambda wd, i=0: sid("RN", wd, i, day)  # noqa: E731
@@ -890,6 +907,7 @@ def build_s3(tw):
     write_replay(os.path.join(CI, "replays", "s3-days"), s3r.batches)
     tw("s3_days_balance.csv", M.balance_csv(s3r.reg))
     tw("s3_days_totals.csv", M.totals_csv(s3r.reg))
+    tw_after_s8(tw, cfg, s3r.batches, "s3_days")
     # refusals and an exact-conversion batch after April
     reg = s3.reg
     day = D(2026, 5, 1)

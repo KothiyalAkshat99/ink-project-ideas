@@ -326,9 +326,9 @@ entry from the next day's batch placed by the time of its batch or dropped; the 
 the evening after the March change counted as on the day because the UTC date was used. The check replays the change
 weekend (plain times in the repeated hour, explicit offsets, a late entry), compares the shift reports and lines
 (13 hours), pages and balances with truth, and runs clock refusals on an empty register.
-**Turn-1 intent:** before this year's change (notes/clocks-2025.txt): `when` may carry `+00:00` or `+01:00` (firmware 4.2), plain local times in the repeated hour are resolved by the order of their batch, the skipped hour and wrong offsets are E_TIME (straight after E_SYNTAX), reports keep register order and print the resolved offset, and shift lengths are real, as docs/CLOCKS.md says.
+**Turn-1 intent:** before this year's change (notes/clocks-2025.txt): `when` may carry `+00:00` or `+01:00` (firmware 4.2), plain local times in the repeated hour are resolved by the order of their batch, the skipped hour and wrong offsets are E_TIME (straight after E_SYNTAX), reports keep register order and print the resolved offset, and shift lengths are real, as docs/CLOCKS.md says: a 13-hour night on the October change and an 11-hour night on the March one.
 **Fixtures:** docs/CLOCKS.md, notes/clocks-2025.txt.
-**Hidden checks:** Ward 6's night of 24 October (10 rows incl. the second 01:05 and the late 01:50, 13 hours), Ward 204's offsets, the CAU's single 01:30, the day after, an ordinary night, two pages and the balances equal truth; (rule) 28 March is 11 hours; the skipped 01:30, a GMT offset in July and a BST offset in December are E_TIME, an entry from 28 March appended at 00:30 BST on the 30th is E_LATE while one from the 29th is accepted, an explicit BST time in the repeated hour is accepted.
+**Hidden checks:** Ward 6's night of 24 October (10 rows incl. the second 01:05 and the late 01:50, 13 hours), Ward 204's offsets, the CAU's single 01:30, the day after, an ordinary night, two pages and the balances equal truth; 28 March is 11 hours; the skipped 01:30, a GMT offset in July and a BST offset in December are E_TIME, an entry from 28 March appended at 00:30 BST on the 30th is E_LATE while one from the 29th is accepted, an explicit BST time in the repeated hour is accepted.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
@@ -366,7 +366,7 @@ weekend (plain times in the repeated hour, explicit offsets, a late entry), comp
   product's own `write_steps`. The s6 bounds are on records read, not time. Verify heads are matched by pattern where
   checkpoint signatures are the product's own (non-deterministic ECDSA).
 - **Removed-feature specs:** s2's PIN append and its balance accept the old result or E_PIN; s2's bad-signature set
-  accepts the code list before or after s8; s1's append lines accept with or without checkpoints in the seq ranges.
+  accepts the code list before or after s8; the s2 signed week and the s3 two-day replay (both carry agency PIN witnesses) accept their results before s8 or with those batches refused with E_PIN after it; s1's append lines accept with or without checkpoints in the seq ranges.
 - **Model conventions** the checks depend on are all in Fiona's docs: field order and escapes, the statement bytes,
   refusal code order, effects and roles, unit rules, the correction effect, report columns and number format, the
   verify order, and the clock resolution rule.

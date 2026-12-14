@@ -8,4 +8,4 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_old_registers_valid | s2 | Turn 1-3: registers written before checkpoints existed stay valid (SIGNING.md). | s2.old_register_still_valid |
 | R_latest_correction | s4 | Turn 2-4: when an entry is corrected twice, the latest correction is what counts (the difference is taken from the earlier correction, not the original). | s4.after_corrections_balance |
 | R_never_stale | s6 | Turn 2-4: if register.cdl no longer matches what the side files were built from, rebuild or refuse; never answer from them. | s6.register_replaced |
-| R_spring_night | s9 | Turn 2-4: the night of 28 March 2026 is 11 hours long. | s9.spring_night_hours |
+| R_spring_night | s9 | Turn 2-4: the night of 28 March 2026 is 11 hours long. |  |
