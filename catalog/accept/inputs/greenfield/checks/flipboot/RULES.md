@@ -6,4 +6,7 @@ carrying a rule id is skipped until the planner releases that rule.
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
 | R_replace_pending | s1 | Turn 2-4: a second install before the reboot replaces the update waiting in the other slot (the newest one wins). | s1.second_install_replaces_pending |
+| R_fbimg | s1 | Turn 5: `fbimg verify IMAGE --board B2` checks an image against docs/IMAGE-V1.md and prints the code docs/ERRORS.md gives, in its order (signatures not checked yet). | s1.verify_codes |
+| R_sim_stats | s1 | Turn 6: `--stats` on the simulator prints `write_steps=N flash_reads=M hash_bytes=K` at the end of the run, as docs/SIM.md says. | s1.stats_counts_write_steps |
+| R_sms | s2 | Turn 5: a `sms NUMBER` script step stores the number, and on a rollback the trace shows `SMS NUMBER ROLLBACK VERSION`. | s2.sms_on_rollback, s2.rollback_with_sms_number |
 | R_torn_count | s4 | Turn 3-5: the summary line counts torn records (0xB1 with a bad CRC) instead of failing on them. | s4.return_0731_summary |

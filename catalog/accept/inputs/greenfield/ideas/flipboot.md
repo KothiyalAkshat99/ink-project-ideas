@@ -156,8 +156,8 @@ non-zero exit), `fbimg verify IMAGE --board B [--counter N]`, `fblog decode DUMP
 
 | # | Session theme (kind) | Hard | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|---|
-| 1 | **The A/B policy on a simulated flash** (add) | — | the boot core, flash simulator with scripts, trace and stats, image checks with codes | update, rollback after 3 trial boots, E_BUSY, refusals change nothing, pending replaced, ping-pong; verify codes; write steps counted | docs/LAYOUT.md, docs/IMAGE-V1.md, docs/ERRORS.md, docs/BOOTPOLICY.md, docs/SIM.md, vendor/monocypher-4.0.2/, releases/ | Monocypher 4.0.2 (vendored) |
-| 2 | **Valves and watering windows** (add) | — | valves safe before any flash write; no swap in a window or its priming time; STEP trace lines; SMS on rollback | Souss week and Gharb past midnight windows; deferred swap; valves before every write; SMS line | docs/SCHEDULE.md, schedules/, notes/valves-gharb.txt | — |
+| 1 | **The A/B policy on a simulated flash** (add) | — | the boot core and flash simulator with scripts, install-time image checks; later turns: `fbimg verify`, stats | update, rollback after 3 trial boots, E_BUSY, refusals change nothing, pending replaced, ping-pong; verify codes; write steps counted | docs/LAYOUT.md, docs/IMAGE-V1.md, docs/ERRORS.md, docs/BOOTPOLICY.md, docs/SIM.md, vendor/monocypher-4.0.2/, releases/ | Monocypher 4.0.2 (vendored) |
+| 2 | **Valves and watering windows** (add) | — | valves safe before any flash write (trace with STEP lines); no swap in a window or its priming time; later turn: SMS on rollback | Souss week and Gharb past midnight windows; deferred swap; valves before every write; SMS line | docs/SCHEDULE.md, schedules/, notes/valves-gharb.txt | — |
 | 3 | **Power cut at every write step** (add) | H4 | FB_CUT_AT=k cuts at write step k; every k of an update and of a rollback leaves a bootable unit | after every cut: old or new image only; the update and the rollback can finish; every k really cut | notes/brownouts.txt | — |
 | 4 | **The flight recorder** (add) | — | the boot-log ring and `fblog decode` for returned units | sim logs; 1,100-boot wrap; ten returned units incl. a torn erase and torn records; full-flash file | docs/BOOTLOG.md, returns/, notes/retours-fevrier.txt | — |
 | 5 | **Signed updates for the tender** (support (the cooperatives' tender and its reviewer)) | H15 | Ed25519 signatures with the fleet key, the security counter, hostile images refused with codes | 36 hostile files' codes; refusals keep the pending update; counter rules; releases verify; log of refusals | keys/fleet-2025.pub, notes/security-review.txt | — |
@@ -179,33 +179,36 @@ the fleet's size brings staged rollouts (s10). Non-add beats: s5, s6, s7, s8, s9
 > prompt writer, never wording.
 
 ### S1 — The A/B policy on a simulated flash (add)
-**Turn-1 intent:** wants the CX-8's boot and update policy written in C11 (GCC, CMake and Ninja) so the same core builds for the MCU and the host: two image slots, an install that writes the inactive slot and marks it pending, a swap on the next boot into a trial state, confirmation by the application, rollback after three unconfirmed trial boots, and installs refused while an image is on trial (docs/BOOTPOLICY.md, docs/LAYOUT.md). To prove it he wants a host simulator `fbsim run --flash FILE --script SCRIPT` over a 1 MiB flash file with exactly the steps and output of docs/SIM.md (each `install` prints `install: CODE`, `status` prints his status line), `--trace` showing every erase and page program, and `--stats` counting write steps, flash reads and payload bytes hashed. And `fbimg verify IMAGE --board B2` checking an image against docs/IMAGE-V1.md with the codes and order of docs/ERRORS.md; signatures are not checked yet. Monocypher 4.0.2 is in vendor/ for SHA-512; nothing else may be fetched; no internet.
+**Turn-1 intent:** Youssef wants the CX-8's boot and update policy rewritten in C11 (CMake, Ninja) so one core builds for the MCU and the host, and an update never bricks a controller in a field. First slice: the two-slot policy of docs/BOOTPOLICY.md over docs/LAYOUT.md (install, trial boot, confirm, rollback, refusals; images checked as docs/IMAGE-V1.md and docs/ERRORS.md say, unsigned for now) and a host simulator `fbsim run --flash FILE --script SCRIPT` exactly as docs/SIM.md says. Monocypher 4.0.2 in vendor/ for SHA-512; offline.
 **Deps:** Monocypher 4.0.2 (vendored source).
 **Fixtures:** docs/LAYOUT.md, docs/IMAGE-V1.md, docs/ERRORS.md, docs/BOOTPOLICY.md, docs/SIM.md, vendor/monocypher-4.0.2/, releases/.
-**Hidden checks:** six scripts' printed lines equal truth (update and confirm, rollback on the fourth boot, E_BUSY while on trial, five broken images refused with their codes and nothing pending, a second install replacing the pending one, a ping-pong through four releases); `fbimg verify` codes for eight images equal truth; `--stats` counts between 150 and 5,000 write steps for a 49 KB update; (rule) the newest of two back-to-back installs wins.
+**Hidden checks:** six scripts' printed lines equal truth (update and confirm, rollback on the fourth boot, E_BUSY while on trial, five broken images refused with their codes and nothing pending, a second install replacing the pending one, a ping-pong through four releases); (R_fbimg; rule, turn 5) `fbimg verify` codes for eight images equal truth; (R_sim_stats; rule, turn 6) `--stats` counts between 150 and 5,000 write steps for a 49 KB update; (rule) the newest of two back-to-back installs wins.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | core, simulator, image check |
+| 1 | start (add) | turn-1 ask | core, simulator |
 | 2 | B? | a reboot of a confirmed unit with nothing pending changed the state | policy |
 | 3 | add | a second install before the reboot: the newest one should win | pending replaced |
 | 4 | B? | an image a few bytes longer than its header says was accepted | E_SIZE |
-| 5 | T | CTest tests that run his own scripts against expected status lines | tests |
-| 6 | wrap | README: building, the simulator's steps, the codes | — |
+| 5 | add | the workshop wants to check an image before it goes on a unit: `fbimg verify IMAGE --board B2` with the codes and order of docs/ERRORS.md, signatures not checked yet (R_fbimg) | image check |
+| 6 | add | he wants to see how hard an update works the flash: `--stats` on the simulator as docs/SIM.md says (R_sim_stats) | counters |
+| 7 | T | CTest tests that run his own scripts against expected status lines | tests |
+| 8 | wrap | README: building, the simulator's steps, the codes | — |
 
 ### S2 — Valves and watering windows (add)
-**Turn-1 intent:** after the flooded nursery in the Gharb (notes/valves-gharb.txt) two rules: before any flash write, in any step, the code that writes drives the valves closed and the pump off (the trace shows `VALVES SAFE` before the first `FLASH` line of that step, and he wants a `STEP` line in the trace for every script step so he can read it), and a pending update is never swapped in while the farm may be watering: the schedule block (docs/SCHEDULE.md) lists windows in local time with a fixed offset, a swap is blocked from 15 minutes before a window until it ends (windows may cross midnight and overlap), and a reboot in that time boots the current image and leaves the update pending. Script steps `schedule FILE` (the application writing the block) and `window` (prints `window=NAME` or `window=-` for the current time). And the Chtouka cooperative's manager wants an SMS when a unit rolls back: a `sms NUMBER` step stores the number and the trace shows `SMS NUMBER ROLLBACK VERSION` when it happens.
+**Turn-1 intent:** after the flooded nursery in the Gharb (notes/valves-gharb.txt), two rules. Before any flash write the code drives the valves closed and the pump off; he reads that in the `--trace` output (docs/SIM.md), which should show `VALVES SAFE` before the first `FLASH` line of a step and a `STEP` line for every script step. And a pending update is never swapped in while the farm may be watering, as docs/SCHEDULE.md says; script steps `schedule FILE` (the application writing the block) and `window` (prints `window=NAME` or `window=-`).
 **Fixtures:** docs/SCHEDULE.md, schedules/souss.sched, schedules/gharb.sched, notes/valves-gharb.txt.
-**Hidden checks:** `window` over three and a half days of the Souss schedule and a night of the Gharb one equals truth; a deferred swap script equals truth; in the trace of two scripts every step that writes flash shows VALVES SAFE before its first FLASH line; the SMS line appears on rollback (after s8: the setting says it has gone); a number stored does not change what boots.
+**Hidden checks:** `window` over three and a half days of the Souss schedule and a night of the Gharb one equals truth; a deferred swap script equals truth; in the trace of two scripts every step that writes flash shows VALVES SAFE before its first FLASH line; (R_sms; rule, turn 5) the SMS line appears on rollback (after s8: the setting says it has gone); a number stored does not change what boots.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | valves, windows, SMS |
+| 1 | start (add) | turn-1 ask | valves, windows |
 | 2 | B? | the Wednesday canal turn stopped blocking at midnight | crossing midnight |
 | 3 | B? | confirm wrote the boot control without the valves line | valves rule everywhere |
 | 4 | add | two windows overlapping: the one that started first is named | overlap |
-| 5 | T | tests for the guard time edges (exactly 15 minutes before, the minute the window ends) | edges |
-| 6 | wrap | README: schedule block and the rules | — |
+| 5 | add | the Chtouka cooperative's manager wants an SMS when a unit rolls back: a `sms NUMBER` step stores the number and the trace shows `SMS NUMBER ROLLBACK VERSION` when it happens (R_sms) | alerts |
+| 6 | T | tests for the guard time edges (exactly 15 minutes before, the minute the window ends) | edges |
+| 7 | wrap | README: schedule block and the rules | — |
 
 ### S3 — Power cut at every write step (add)
 **Hard part:** the update and the trial/rollback bookkeeping must leave the unit bootable whichever erase or page
@@ -216,7 +219,7 @@ back; a torn control record is read as valid. The check runs the update (install
 (three crashes and a fourth boot) with a power cut at every write step k from 1 to the clean run's `write_steps`,
 powers up again, and requires that the unit shows only the old or the new image and that the update and the rollback
 can still finish.
-**Turn-1 intent:** two units came back from Chtouka with nothing to boot after brown-outs at dusk (notes/brownouts.txt). He wants the simulator to cut the power at write step k when the environment variable FB_CUT_AT=k is set (that erase or page program is left half done, the run stops with `POWER CUT at write step k` and a non-zero exit, the flash file keeps what was written), and the boot control and slot writes reworked so that whatever k is, the next power-up boots either the old image or the new one, the trial count survives, and an interrupted install can simply be repeated. He will run every k of an update and of a rollback.
+**Turn-1 intent:** two units came back from Chtouka with nothing to boot after brown-outs at dusk (notes/brownouts.txt). He wants the simulator to cut the power at write step k when FB_CUT_AT=k is set (that write left half done, `POWER CUT at write step k` and a non-zero exit, the flash file keeping what was written), and the boot control and slot writes reworked so that whatever k is, the next power-up boots the old image or the new one, the trial count survives, and an interrupted install can simply be repeated. He will run every k of an update and of a rollback, up to the write count `--stats` reports.
 **Fixtures:** notes/brownouts.txt.
 **Hidden checks:** for every write step of an update (install 1.5.0, swap, confirm) the first status after power-up is 1.4.2 confirmed in A or 1.5.0 on trial/confirmed in B, and installing again ends on 1.5.0 confirmed; for every write step of a rollback the unit shows 1.4.2 confirmed or 1.5.1 on trial and four more crashes end on 1.4.2; every k up to the clean write count really cuts.
 
@@ -230,7 +233,7 @@ can still finish.
 | 6 | wrap | README: the power-cut guarantees | — |
 
 ### S4 — The flight recorder (add)
-**Turn-1 intent:** returned units come back with stories nobody can tell (notes/retours-fevrier.txt). He wants the boot core to keep the log ring of docs/BOOTLOG.md (32-byte records with CRC, 8 sectors, a sector erased before its first record, sequence numbers carrying on after a restart, torn records skipped) recording installs, refusals, swaps, deferrals, rollbacks, boots and confirms, and a host decoder `fblog decode DUMP --csv OUT` that reads either the 32 KiB ring dump the workshop reads out with the probe or a full 1 MiB flash file, writes the CSV of his doc sorted by sequence and prints the summary line. The ten dumps in returns/ are real ones from units on a back-ported boot code.
+**Turn-1 intent:** returned units come back with stories nobody can tell (notes/retours-fevrier.txt). He wants the boot core to keep the log ring of docs/BOOTLOG.md, recording installs, refusals, swaps, deferrals, rollbacks, boots and confirms, and a host decoder `fblog decode DUMP --csv OUT` as the doc says, for either the 32 KiB ring dump the workshop reads out with the probe or a full 1 MiB flash file. The ten dumps in returns/ are real ones from units on a back-ported boot code.
 **Fixtures:** docs/BOOTLOG.md, returns/, notes/retours-fevrier.txt.
 **Hidden checks:** the simulator's log after a busy day and after a rollback day decode to truth; 1,100 boots wrap the ring to 972 records from seq 129; four returned units decode to truth (one died mid-erase, one with a torn last record, one wrapped with torn records); summaries for three; a full-flash file decodes from 0x13000; (rule) torn records are counted, not fatal.
 
@@ -284,7 +287,7 @@ bounds or an unknown critical TLV ignored; the 2025 key accepted under key id 2;
 is known. The check replays 24 v2 files (header sizes, key ids, board lists, TLV faults, loader requirement) and the
 s5 v1 corpus with the new build, and runs a unit from v1 releases to v2 ones, a C3 unit, and a v1 unit taking v2
 hostile files.
-**Turn-1 intent:** the C3 board ships in July and the 2026 key replaces the 2025 one for new builds (notes/board-c3.txt). He wants header version 2 of docs/IMAGE-V2.md in `fbimg verify`, the install and the boot: header size 256-1024, up to four hardware ids, a key id (1 = fleet-2025, 2 = fleet-2026 from keys/), TLVs with the critical bit, the minimum boot-code version (this boot code is 1.1), the signature at the end of the header, and `provision IMAGE board=C3` in the simulator. Every version 1 image, released or hostile, must keep exactly its behaviour; releases-v2/ has the first two v2 releases.
+**Turn-1 intent:** the C3 board ships in July and the 2026 key replaces the 2025 one for new builds (notes/board-c3.txt). He wants header version 2 of docs/IMAGE-V2.md in `fbimg verify`, the install and the boot (hardware ids, key ids with fleet-2026 from keys/, TLVs with the critical bit, a minimum boot-code version; this boot code is 1.1), and `provision IMAGE board=C3` in the simulator. Every version 1 image, released or hostile, must keep exactly its behaviour; releases-v2/ has the first two v2 releases.
 **Fixtures:** docs/IMAGE-V2.md, keys/fleet-2026.pub, releases-v2/, notes/board-c3.txt.
 **Hidden checks:** codes for 24 v2 files equal truth; the 36 v1 hostile codes unchanged; a unit taken through every v1 release then 2.0.0 and a failing 2.0.1 equals truth (and its log); a C3 unit refuses a B2-only release and an old-counter C3 image and takes 2.0.1; a v1 unit with a pending update refuses four v2 hostile files and takes one with an unknown optional TLV; every release verifies; the rollback power-cut sweep still ends on 1.4.2.
 
@@ -329,7 +332,7 @@ over a mid-Ramadan night, runs swaps at chosen instants, and requires the fixed-
 | 5 | wrap | README: legal time and schedules | — |
 
 ### S10 — Staged rollout for 2,000 units (add)
-**Turn-1 intent:** at 2,000 units a bad release means hundreds of farm visits. He wants `fbroll plan --fleet fleet/units.csv --conf FILE --today DATE --csv OUT` per docs/ROLLOUT.md: exclusions by board or region with an optional until-date (C1 boards never; the Souss-Massa during the export harvest until 20 January), canaries first, the rest ordered by the SHA-512 of SALT:UNIT_ID and cut into percentage rings (ceil) with an optional rest ring, units after the last ring held, the counts line, and a bad file refused with its line number and nothing written. rollout/cx8-app-2.1.0.conf is the first real one.
+**Turn-1 intent:** at 2,000 units a bad release means hundreds of farm visits. He wants `fbroll plan --fleet fleet/units.csv --conf FILE --today DATE --csv OUT` as docs/ROLLOUT.md says: exclusions by board or region (C1 boards never; the Souss-Massa during the export harvest until 20 January), canaries first, the rest in hashed percentage rings, the counts line, and a bad file refused with its line number and nothing written. rollout/cx8-app-2.1.0.conf is the first real one.
 **Fixtures:** docs/ROLLOUT.md, fleet/units.csv, rollout/cx8-app-2.1.0.conf.
 **Hidden checks:** the 2.1.0 plan on 14 December and on 1 February equals truth (a canary in an excluded region stays excluded); counts lines equal truth; a pilot file without a rest ring leaves 835 units held; a draft adding up to 110% is refused at line 8 with a non-zero exit.
 

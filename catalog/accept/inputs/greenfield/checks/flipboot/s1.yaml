@@ -2,6 +2,8 @@
 # what boots after each script step, per docs/BOOTPOLICY.md, and the refusal codes of docs/ERRORS.md.
 session: 1
 rules:
+  R_sim_stats: 'Turn 6: `--stats` on the simulator prints `write_steps=N flash_reads=M hash_bytes=K` at the end of the run, as docs/SIM.md says.'
+  R_fbimg: 'Turn 5: `fbimg verify IMAGE --board B2` checks an image against docs/IMAGE-V1.md and prints the code docs/ERRORS.md gives, in its order (signatures not checked yet).'
   R_replace_pending: 'Turn 2-4: a second install before the reboot replaces the update waiting in the other slot (the newest one wins).'
 specs:
 - id: s1.update_and_confirm
@@ -39,12 +41,14 @@ specs:
   expected: {compare: exact, truth: truth/s1_ping_pong_out.txt}
   how_they_know: after four updates and a rollback in the middle the unit runs the wrong slot or the wrong version
 - id: s1.verify_codes
+  rule_id: R_fbimg
   severity: unmissable
   action: {name: verify_dir, args: {folder: '{in:imgs}', board: B2, counter: 0}}
   inputs: {imgs: check_inputs/s1-verify}
   expected: {compare: csv-equal, truth: truth/s1_verify_codes.csv, header: skip}
   how_they_know: fbimg verify gives a different code from his table for a broken image, or refuses a good release
 - id: s1.stats_counts_write_steps
+  rule_id: R_sim_stats
   action: {name: stats_run, args: {sim: '{in:sim}', setup: s6_setup.txt, script: s6_update.txt, counter: write_steps}}
   inputs: {sim: check_inputs/sim}
   expected: {compare: numeric, value: 2575, tol: 2425, match: only}
