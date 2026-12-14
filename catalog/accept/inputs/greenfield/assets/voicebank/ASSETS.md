@@ -10,8 +10,10 @@ with it from the very files written.
 
 During carding an independent script that does not import `gen/` re-derived the truth from the shipped files and
 the notes. On the small set it covered the reports, rejects, splits, lineage, pairs, payouts, transcripts, consent
-versions, erasure views and the Tamale corpus. On the drive it rebuilt the pair list from an exact-word index over
-the 280 MB export and recomputed the split statistics.
+versions, erasure views and the Tamale corpus. On the drive, its own rule over every pair inside every planned group
+of the shipped 280 MB export gave the truth's 26,167 pairs and sha256. A plan-free search (exact-word index plus
+closure over found groups) found 26,165. One copy shares no exact word with its group, so the exact answer needs a
+near-word key.
 
 Nothing comes from outside:
 - The audio is synthetic and voice-like (three formants, a syllable envelope, noise), 8 kHz, 16-bit mono.

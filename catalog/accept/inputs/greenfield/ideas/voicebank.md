@@ -245,10 +245,16 @@ rule, and a `--stats` line counting the clip pairs actually compared.
 **Hard part:** all pairs would be 8 × 10¹⁰ comparisons. The work needs an index over fingerprint words to find
 candidates, followed by the exact rule. 30 % of clips start with all-zero words (silence), so indexing every word
 makes every silent clip a candidate of every other, which is billions of pairs. Candidates must cover every true
-pair, because the rule allows bit errors and offsets.
+pair, because the rule allows bit errors and offsets. Two re-uploads of the same recording each differ from the
+original in about 1 bit in 16, so they share an exact word with each other only about 2 % of the time. A
+short pair can share none, even though both share several words with the original. Exact-word candidates alone miss
+832 pairs. Closing over the groups found recovers all but 2 of them: one re-upload shares no exact word with
+anything in its group. A near-word key, such as probing the 1-bit neighbours of each word and comparing only clip
+pairs with at least two hits, finds every pair within the comparison bound.
 - Likely failure modes: "it ran all weekend again"; "fast now, but the counter says 7 billion comparisons" (silence
-  words indexed); "the drive list has 25,900 pairs, the coordinator's sample has more" (candidate generation too
-  strict, e.g. needing two exact words in a row).
+  words indexed); "the drive list has 25,335 pairs and misses some of the coordinator's sample" (candidates from
+  exact words only, so copy-to-copy pairs are lost); "26,165 pairs, two short of the coordinator's count" (group
+  closure without a near-word key).
 - **Check:** the pair count (26,167) and the sha256 of the sorted list are exact. comparisons, from the product's
   `--stats`, is at most 3,000,000. Twenty sampled pairs are present.
 
@@ -373,7 +379,11 @@ store.
   characters were checked, but no native speaker reviewed it. It is fixture text only.
 - **Fake phone numbers.** MSISDNs are `2330` + 8 digits, a national prefix that does not exist.
 - **The drive's truth** comes from the generator's planned copy groups, evaluated exhaustively within each group. An
-  independent pass over the 280 MB export (exact-word index excluding zero words, then the rule on every candidate)
-  found exactly the same 26,167 pairs and the same split statistics.
+  independent rule implementation, run over every pair inside every planned group of the shipped 280 MB export,
+  gives the same 26,167 pairs and the same sha256. An independent search without the plan used an exact-word index
+  excluding zero words (602,660 candidates) plus closure over the groups found (830 more comparisons). It found
+  26,165, missing the 2 pairs of one copy that shares no exact word with its group. Exact words alone find 25,335.
+  So the exact answer needs a near-word key. The 1-bit-probe design in the Hard part is estimated to stay within
+  3,000,000 comparisons but was not built during carding.
 - **comparisons is self-reported** (H18). The pair list's sha256 is the guarantee, and the bound is the signal.
 - **Removal (s8):** `s2.cache` fails from s8 on, as the spec of a removed feature.
