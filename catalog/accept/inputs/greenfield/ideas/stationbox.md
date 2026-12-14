@@ -115,7 +115,7 @@ env `STATIONBOX_KILL_AT_STEP`; `cargo test --offline`.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **One script, one station file** (add; X1, X3 planted) | run a QC script in a scratch dir with manifest limits, print output, ledger record | range flags; step flags | `scripts/ALM/range_check/`, `scripts/ALM/step_check/`, `data/2026-03/36870.csv`, `notes/sandbox_v1.txt`, `notes/ledger.txt` | B stdout buffered and lost | libc, sha2 |
-| 2 | **Batches and the run ledger** (add; X2 planted) | batch files, output files, ledger export | Almaty ledger; output file; archive allowed (fails after s8) | `batches/2026-03_alm.txt`, `data/stations.csv` | B run_id formula, Q ledger storage | none |
+| 2 | **Batches and the run ledger** (add; X2 planted) | batch files, output files, ledger export | Almaty ledger; output file; archive allowed (or output-limit after s8) | `batches/2026-03_alm.txt`, `data/stations.csv` | B run_id formula, Q ledger storage | none |
 | 3 | **The week the QC server went down** (reliability; **H15**) | namespaces, seccomp, rlimits, process watch, verdicts | incident ledger; five verdicts; no escape | `batches/2026-04_incident.txt`, `scripts/ATR/parallel_spikes/`, `scripts/SHY/debug_dump/`, `scripts/UKG/reference_fetch/`, `scripts/AST/cache_writer/`, `scripts/ALM/endless/`, `notes/incident_2026-04-02.txt` | B NPROC counts the whole user, W killing the supervisor | none |
 | 4 | **Quarantine and a test hook for restarts** (add) | quarantine by script hash, release, the STATIONBOX_KILL_AT_STEP hook | quarantine flow; month-end ledger; held-back batch | `batches/2026-03_month_end.txt`, `notes/quarantine.txt` | B quarantine only after the batch | none |
 | 5 | **The supervisor dies mid-batch** (reliability; **H4**) | resume: every line exactly once | killed at 3, 8, 20; outputs once; seq unique | `notes/quarantine.txt` | O orphaned sandboxes, B doubled run | none |
@@ -156,7 +156,7 @@ his notes say (`notes/sandbox_v1.txt`, `notes/ledger.txt`).
 
 **Hidden checks:**
 - Almaty's batch ledger equals truth; the first output file equals the script's output; Shymkent's archive listing is
-  allowed its 8 MB (fails after s8 by design).
+  allowed its 8 MB (or output-limit after s8).
 
 **Fixtures:** `batches/2026-03_alm.txt`, `data/stations.csv`.
 
@@ -326,7 +326,7 @@ station flag counts with Kazakh and Russian names, March counted in UTC+5.
 
 ## Concerns
 
-- **By-design failure:** s2.archive_allowed fails after s8 (limits removed from manifests).
+- **Removal tolerance:** s2.archive_allowed also accepts output-limit after s8 (limits removed from manifests).
 - **Safety on the check machine:** misbehaving scripts are bounded (200 short-lived forks, 18 MB output, one connect
   attempt to 10.255.255.1 with a 2 s timeout, two small files, a CPU loop the check timeout ends), so a sandbox that
   fails a check does not harm jade.

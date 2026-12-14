@@ -409,7 +409,7 @@ step per satellite per station). Dewi wants the same passes within 750,000 calls
 
 ## Concerns
 
-- **Removed feature (s9):** `s1.doppler_aos` and `s1.doppler_los` fail after s9 by design.
+- **Removed feature (s9):** `s1.doppler_aos` and `s1.doppler_los` also accept the refusal after s9.
 - **Near-threshold passes:** a few January passes peak at 10.1–10.4 degrees; truth uses a geodetic up-vector, no
   refraction, as `notes/tle_rules.txt` states. A product using geocentric latitude for the horizon could flip one
   status; the notes are explicit about it.

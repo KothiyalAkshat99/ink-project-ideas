@@ -371,7 +371,7 @@ requests, and Eric removes the hard-coded Umuganda rule.
 
 ## Concerns
 
-- **Removed feature (s10):** `s4.umuganda` and `s4.decisions` fail after s10 by design (the hard-coded rule goes).
+- **Removed feature (s10):** `s4.umuganda` and `s4.decisions` also accept the state after s10 (the hard-coded rule goes).
 - **Staging (s7):** the national day is generated on the machine (`python3 -I gen/build_all.py --big`, sha256 in
   MANIFEST.json); its full decisions CSV is not committed, only counts and spot decisions. The day was cut from
   60,000 to 32,000 requests while carding because the stdlib generator's reference planner took over 50 minutes for

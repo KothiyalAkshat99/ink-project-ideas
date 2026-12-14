@@ -144,7 +144,7 @@ together · C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?`
 
 **Hidden checks:**
 - Tablet 1's and tablet 3's first-day logs export the truth contexts (stable columns) and finds.
-- type, colour, levels and phase are the last values set (fails after s6/s9 by design).
+- type, colour, levels and phase are the last values set (also accepts the state after s6/s9).
 
 **Fixtures:** `tablet_logs/T1_2026-03-29.jsonl`, `notes/notebook_format.txt`.
 
@@ -188,7 +188,7 @@ winner by counter, losers kept in `also_recorded`, relations add-wins, import or
 
 **Hidden checks:**
 - Orders 1-2-3, 3-2-1, 2-1-3-2 equal truth; both descriptions kept; twice-opened context right; tablet 3's colour wins
-  (fails after s6 by design); held-back 9 April bundles converge.
+  (also accepts the state after s6); held-back 9 April bundles converge.
 
 **Fixtures:** `bundles/2026-04-07_*`, `bundles/2026-04-08_*`, `notes/sync_rules_2026-04-08.txt`.
 
@@ -213,7 +213,7 @@ normalisation, Western digits for numbers and ids, and the printed sheet with is
   numbers; sheet title, Description and Interpretation lines exact (isolates only around Arabic values).
 
 **Hidden checks:**
-- Searches exact; no duplicate context; numbers normalised; sheet lines exact; levels normalised (fails after s6).
+- Searches exact; no duplicate context; numbers normalised; sheet lines exact; levels normalised (also accepts the state after s6).
 
 **Fixtures:** `bundles/2026-04-14_*`, `notes/arabic_text.txt`.
 
@@ -228,7 +228,7 @@ normalisation, Western digits for numbers and ids, and the printed sheet with is
 order with cycles left out and listed, the transitive reduction, a sequence by phase then number, phase warnings.
 
 **Hidden checks:**
-- Matrix text exact (fails after s9 by design); the mistaken relation is rejected; same-as unit; the re-added
+- Matrix text exact (or the after-s9 truth); the mistaken relation is rejected; same-as unit; the re-added
   relation is an edge.
 
 **Fixtures:** `bundles/2026-04-21_*`, `notes/harris_matrix.txt`.
@@ -282,7 +282,7 @@ night. Logs are append-only per tablet; Rami wants a `--stats` line and an impor
 first registration, Arabic material names, dates repaired for tablet 3's wrong clock.
 
 **Hidden checks:**
-- Register exact (fails after s9 by design); bad-clock finds dated 08/04/2026; Arabic material.
+- Register exact (or the after-s9 truth); bad-clock finds dated 08/04/2026; Arabic material.
 
 **Fixtures:** `bundles/2026-05-12_*`, `notes/doa_register.txt`, `config/materials.csv`.
 
@@ -333,8 +333,8 @@ MANIFEST, line counts, hash and photos before touching the notebook; refuse dama
 
 ## Concerns
 
-- **By-design failures:** s1.sheet_fields, s3.bad_clock and s4.levels fail after s6 (colour and levels split); s5.harris
-  and s8.register fail after s9 (phase removed). Their meaning is re-checked by the s6 and s9 specs.
+- **Removal tolerance:** s1.sheet_fields, s3.bad_clock and s4.levels also accept the state after s6 (colour and levels
+  split); s5.harris and s8.register also accept the after-s9 truth (phase removed). The s6 and s9 specs check the change.
 - **Counted work (s7):** `parsed` and `folded` are self-reported via `--stats`, asked for in s7's first turn.
 - **Season size:** the 2025 season is about 1,400 distinct changes in 86,000 log lines; a naive Rust importer is
   quick in seconds, so the check is the counted bound, not time.

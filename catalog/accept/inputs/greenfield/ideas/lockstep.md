@@ -193,7 +193,7 @@ build, and exact integer square roots.
 tick only with every peer's inputs, a netsim of two peers, v1 replays, pause and resume.
 
 **Hidden checks:**
-- Two peers' final hashes equal truth; the ford replay matches; the pause run matches (fails after s10 by design).
+- Two peers' final hashes equal truth; the ford replay matches; the pause run matches (or pause is refused after s10).
 
 **Fixtures:** `scenarios/ford.scn`, `commands/ford_peer1.cmds`, `commands/ford_peer2.cmds`, `commands/ford_pause_peer1.cmds`,
 `notes/lockstep_net.txt`.
@@ -323,7 +323,7 @@ files that use them are refused with the first offending tick.
 
 ## Concerns
 
-- **By-design failure:** s4.pause fails after s10 (pause removed).
+- **Removal tolerance:** s4.pause also accepts a refusal after s10 (pause removed).
 - **Lint probe:** `lint_probe` appends a function to the sim crate's library source; the adapter guesses the path
   (`crates/sim/src/lib.rs`), the check adapter must point it at the real one.
 - **Counted work (s9):** pair checks are self-reported via `--stats`, asked for in s8.

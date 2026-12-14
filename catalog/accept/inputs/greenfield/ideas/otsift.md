@@ -433,7 +433,7 @@ timestamps from them (interpolated between syncs, nearest outside), report the c
 
 ## Concerns
 
-- **Removed feature (s9):** `s2.loose_tag_match` fails after s9 by design (the description match is withdrawn).
+- **Removed feature (s9):** `s2.loose_tag_match` and `s5.otcc_report` also accept the state after s9 (the description match is withdrawn).
 - **Staging (s4):** the 2.87 GB capture exceeds the old 300 MB staging rule; next50's check conventions allow
   generated inputs up to about 4 GB. It is generated on the machine by `python3 -I gen/build_all.py --big` (about
   40 s, sha256 in MANIFEST.json), never pushed.
