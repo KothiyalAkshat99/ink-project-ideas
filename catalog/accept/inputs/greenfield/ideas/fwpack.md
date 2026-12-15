@@ -213,16 +213,16 @@ flags + README for Rasmus → the field issue list: 8 MB delta speed and the bug
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Keypad HEX merge** (add, X1 setup) | bootloader hex + app hex → one hex for the line, overlap reported, info as CSV; raw .bin export for the old ISP programmer; `cmp` of two hex files (turn ask) | type 02 ext segment (×16) vs 04 linear; checksum errors with line; overlap with different bytes = error, identical bytes = ok (stated); record length 32 vs 16 out; EOF missing; CRLF; lowercase hex; start address record 03 kept | images/s1: 9 hex files + 40 calibration fixtures | start, B?, Q, add, L, C?, B?, wrap | clap, thiserror, anyhow, serde, csv, serde_json in `vendor/`; Cargo.lock tracked |
-| 2 | **CRC + header** (add, X3 setup) | bootloader checks a header at 0x3E00 (magic, version, length, CRC32 of the app); fwpack writes it; `verify` reads a header back; custom CRC models by parameters; named-model list (turn ask) | CRC models vs check value 0xCBF43926 (CRC-32), 0x29B1 (CCITT-FALSE), 0x31C3 (XMODEM); header little-endian; CRC over app excl. header CRC field; pad to 128-byte page with 0xFF and CRC includes fill (stated per bootloader doc in images/s2/boot-header.txt); version "1.4.2" → 0x010402 | images/s2: app images, bootloader doc, truth | start, B?, add+Q, T, M, C?, wrap | none new |
-| 3 | **STM32 lock: ELF + QSPI** (support, **X1**) | the lock: ELF from the STM32 build plus audio blobs for QSPI at 0x90000000; same merge and header; ELF section list in info; one region exported as .bin; per-region use (turn ask) | PT_LOAD by LMA; .data LMA 0x080272A0 VMA 0x20000000; .bss not in image; flat array blow-up avoided (RSS < 50 MB); fill only inside named regions; gap between flash and QSPI never filled; ELF with sections but no PHDR fallback refused/handled (stated); 64-bit ELF → clear error (object parses it; refusal is policy) | images/s3: lock.elf, qspi blobs, regions.cfg | start, X, B?, add+Q, T, L, wrap | object (read_core, elf) added by the tester, re-vendored (message says it was added for reading ELF) |
-| 4 | **Who ate the flash** (add, X2 setup) | flash and RAM per module from the map file, sorted, CSV; modules = own folders and each library; text/rodata/data/bss columns; top-N biggest objects; stack/heap reservation line (turn ask) | GNU map: wrapped long section names, `*fill*` counted to the previous object or "padding" (stated), COMMON, discarded sections excluded, archive(member) parsing, .rodata.str merge; totals equal ELF segment sizes ±0; RAM = .data+.bss | images/s4: 2 GNU maps + truth | start, B?, Q, add+M, T, C?, wrap | none new |
-| 5 | **Release diff + budgets + size history** (add, adopt SQLite) | compare release 2.3 to 2.4 per module; CI fails if crypto > 40K or app > 448K; warn levels; markdown diff table for the merge request; per-region headroom (turn ask) | diff per module with added/removed/renamed modules; budget file syntax errors with line; exit codes 0/1/2; percent of region; threshold equality (exactly at budget = pass); `record` twice = same rows; JUnit XML parses and names the failing budget; trend of 30 releases in batched queries < 1 s | images/s5: 4 releases + budgets, 30-release set | start, B?, Q, add+M, T, L, B?, wrap | rusqlite (bundled) + quick-xml added and re-vendored (message says both were added) |
+| 1 | **Keypad HEX merge** (add, X1 setup) | bootloader hex + app hex → one hex for the line, overlap reported, info as CSV; then `cmp` of two hex files, raw .bin export for the old ISP programmer (turn asks) | type 02 ext segment (×16) vs 04 linear; checksum errors with line; overlap with different bytes = error, identical bytes = ok (stated); record length 32 vs 16 out; EOF missing; CRLF; lowercase hex; start address record 03 kept | images/s1: 9 hex files + 40 calibration fixtures | start, B?, Q, add, add, L, C?, B?, wrap | clap, thiserror, anyhow, serde, csv, serde_json in `vendor/`; Cargo.lock tracked |
+| 2 | **CRC + header** (add, X3 setup) | bootloader checks a header at 0x3E00 (magic, version, length, CRC32 of the app); fwpack writes it; then `crc` over a range with a named-model list, `verify` reads a header back, custom CRC models by parameters (turn asks) | CRC models vs check value 0xCBF43926 (CRC-32), 0x29B1 (CCITT-FALSE), 0x31C3 (XMODEM); header little-endian; CRC over app excl. header CRC field; pad to 128-byte page with 0xFF and CRC includes fill (stated per bootloader doc in images/s2/boot-header.txt); version "1.4.2" → 0x010402 | images/s2: app images, bootloader doc, truth | start, B?, add+Q, T, add, add, M, C?, wrap | none new |
+| 3 | **STM32 lock: ELF + QSPI** (support, **X1**) | the lock: ELF from the STM32 build plus audio blobs for QSPI at 0x90000000; same merge and header; then per-region use, ELF section list in info, one region exported as .bin (turn asks) | PT_LOAD by LMA; .data LMA 0x080272A0 VMA 0x20000000; .bss not in image; flat array blow-up avoided (RSS < 50 MB); fill only inside named regions; gap between flash and QSPI never filled; ELF with sections but no PHDR fallback refused/handled (stated); 64-bit ELF → clear error (object parses it; refusal is policy) | images/s3: lock.elf, qspi blobs, regions.cfg | start, X, B?, add+Q, add, add, T, L, wrap | object (read_core, elf) added by the tester, re-vendored (message says it was added for reading ELF) |
+| 4 | **Who ate the flash** (add, X2 setup) | flash and RAM per module from the map file, sorted, CSV; modules = own folders and each library; text/rodata/data/bss columns; then a stack/heap reservation line, top-N biggest objects (turn asks) | GNU map: wrapped long section names, `*fill*` counted to the previous object or "padding" (stated), COMMON, discarded sections excluded, archive(member) parsing, .rodata.str merge; totals equal ELF segment sizes ±0; RAM = .data+.bss | images/s4: 2 GNU maps + truth | start, B?, Q, add+M, add, T, C?, wrap | none new |
+| 5 | **Release diff + budgets + size history** (add, adopt SQLite) | compare release 2.3 to 2.4 per module; CI fails if crypto > 40K or app > 448K; then warn levels, markdown diff table with per-region headroom for the merge request, size history, JUnit report (turn asks) | diff per module with added/removed/renamed modules; budget file syntax errors with line; exit codes 0/1/2; percent of region; threshold equality (exactly at budget = pass); `record` twice = same rows; JUnit XML parses and names the failing budget; trend of 30 releases in batched queries < 1 s | images/s5: 4 releases + budgets, 30-release set | start, B?, Q, add+M, T, add, add, L, add, B?, wrap | rusqlite (bundled) + quick-xml added and re-vendored (message says both were added) |
 | 6 | **More formats** (support) | QSPI tool wants S-records, the old line PC TI-TXT, and the vendor delivered raw .bin with a base address; `convert` any → any; `--offset` relocation; format + record count in info (turn ask) | SREC S1/S2/S3 chosen by max address, S0 header, S5 count, S7/S8/S9; TI-TXT `@ADDR` blocks and `q`; bin with --base; round-trips equal segments; mixed-format merge | images/s6: format zoo | start, B?, Q, T, add+M, O?, wrap | none new |
-| 7 | **OTA delta patches** (add, **X3**) | OTA: a small patch 2.4 → 2.5 that the device applies with a 4 KB buffer; `patch-info`; `apply --check` without writing; batch patches from every older release (turn ask) | apply(old, patch) == new byte-exact incl. header; patch size ≤ 25 % of new on a shifted-code release; device-side window constraint (ops reference old within window rules, stated); corrupt patch detected by CRC; patch against wrong base refused | images/s7: release images + device-apply.txt (the checks' reference apply is written from it) | start, X, B?, add, L, W?, wrap | none new |
+| 7 | **OTA delta patches** (add, **X3**) | OTA: a small patch 2.4 → 2.5 that the device applies with a 4 KB buffer; then batch patches from every older release, `patch-info`, `apply --check` without writing (turn asks) | apply(old, patch) == new byte-exact incl. header; patch size ≤ 25 % of new on a shifted-code release; device-side window constraint (ops reference old within window rules, stated); corrupt patch detected by CRC; patch against wrong base refused | images/s7: release images + device-apply.txt (the checks' reference apply is written from it) | start, X, B?, add, add, L, W?, wrap | none new |
 | 8 | **Clang/lld + LTO** (support, **X2**) | lock moved to clang with LTO; the size report now puts everything in ld-temp.o; top-20 symbols by size; text/rodata/data/bss split for lld maps; JSON size report (turn ask) | lld map columns VMA/LMA/Size/Align; LTO pseudo-object → attribute by symbol prefix map file; GNU maps still parse; budgets keep working with a symbol-based group file; unknown symbols bucket; `sizes.db` v1 → v2 (attribution method) keeps every s5 release | images/s8: lld maps (LTO + non-LTO), LTO ELF, modules.txt; s5 sizes.db | start, X, B?, add+Q, M, T, O?, wrap | none new |
-| 9 | **Variant configs + simplify** (remove/outside) | Rasmus on the line can't remember flags: one config file per product variant; drop unused options; `build --all` with a summary; `config show` with the source of each value; `--set` overrides (turn ask) | variant TOML config (regions, header, crc spec, inputs) → same output as flags; removed flags give helpful message; Windows paths `C:\line\images\lock rev C\` ; config errors line:col; unknown key rejected; hex addresses as strings vs TOML integers (stated) | images/s9: 4 variant input folders + build_all.bat | start, B?, outside, remove, B?, add+Q, T, wrap | toml added and re-vendored (message says it was added for the config files) |
-| 10 | **Field issues + 8 MB audio** (optimise / stabilise) | issue list from the first month in the field (images/s10/issues.txt); QSPI audio is 8 MB and delta takes over a minute in CI; `check` a variant before building; JSON build report for the OTA backend; progress output for long deltas (turn ask) | delta 8 MB < 10 s, RSS < 256 MB, patches still apply (reference apply); the issue list: base-CRC mismatch on rev B locks traced to header/CRC order (B? or Q), rev C fi output differs desk vs line PC (region file chosen relative to cwd vs config), relative config path on Windows, stale modules.txt → 0-byte crypto (warn, not silent); golden battery identical; `cargo build` 0 warnings | images/s10/issues.txt + images/s10/broken/ (2 bad variants); images/s10/audio8mb/ (8 MB pair, generated with `--big8mb`, gitignored) | start(L), W?, B?, outside, B?, O?, add, wrap | none new |
+| 9 | **Variant configs + simplify** (remove/outside) | Rasmus on the line can't remember flags: one config file per product variant; drop unused options; then `config show` with the source of each value, `--set` overrides, `build --all` with a summary (turn asks) | variant TOML config (regions, header, crc spec, inputs) → same output as flags; removed flags give helpful message; Windows paths `C:\line\images\lock rev C\` ; config errors line:col; unknown key rejected; hex addresses as strings vs TOML integers (stated) | images/s9: 4 variant input folders + build_all.bat | start, B?, add, outside, remove, B?, add+Q, add+T, wrap | toml added and re-vendored (message says it was added for the config files) |
+| 10 | **Field issues + 8 MB audio** (optimise / stabilise) | issue list from the first month in the field (images/s10/issues.txt); QSPI audio is 8 MB and delta takes over a minute in CI; then `check` a variant before building, JSON build report for the OTA backend, progress output for long deltas (turn asks) | delta 8 MB < 10 s, RSS < 256 MB, patches still apply (reference apply); the issue list: base-CRC mismatch on rev B locks traced to header/CRC order (B? or Q), rev C fi output differs desk vs line PC (region file chosen relative to cwd vs config), relative config path on Windows, stale modules.txt → 0-byte crypto (warn, not silent); golden battery identical; `cargo build` 0 warnings | images/s10/issues.txt + images/s10/broken/ (2 bad variants); images/s10/audio8mb/ (8 MB pair, generated with `--big8mb`, gitignored) | start(L), W?, B?, outside, B?, O?, add, add, add, wrap | none new |
 
 ## Session plans
 
@@ -231,12 +231,11 @@ flags + README for Rasmus → the field issue list: 8 MB delta speed and the bug
 Turn-type legend as in tapedeck.md.
 
 ### S1 — Keypad HEX merge (add, X1 setup)
-**Turn-1 intent:** wants a small Rust firmware image tool `fwpack` for the production line. First the ATmega keypad:
-merge bootloader hex and app hex into one hex for the flashing station, report any overlap, and `fwpack info
-file.hex` prints address ranges as CSV. clap, serde, csv, anyhow and thiserror are already in the project, no
-internet, nothing else; hex parsing stays in the project's own code. Files in `images/s1/`. The old ISP programmer
-only takes raw binaries, so `fwpack bin` also writes a .bin from the lowest used address, with the fill byte in the
-gaps.
+**Turn-1 intent:** Mira's flashing station wants one merged image per product, and today that is Python scripts and a
+cryptic conversion tool. She wants one small Rust tool, `fwpack`, that never writes a wrong image silently. First
+move: merge the ATmega keypad's bootloader hex and app hex (`images/s1/`) into one hex and report any overlap; `fwpack
+info file.hex` prints the address ranges as CSV. Only the vendored crates, no internet; hex parsing stays in the
+project's own code.
 
 **Deps before this session:** clap, thiserror, anyhow, serde, csv, serde_json in `vendor/`; Cargo.lock tracked.
 
@@ -253,12 +252,12 @@ gaps.
 - `info`: contiguous ranges merged.
 - `info` CSV parses with a standard reader; addresses printed as `0x%08X`; `--fill 0xFF` and `--fill 255` both
   accepted (hex value parser), `--fill 0x1FF` rejected with a clear message.
-- (new) `bin` of the merged keypad image: length = highest used address + 1 − lowest used address; gaps hold the fill
+- (rule R_bin, turn 5) `bin` of the merged keypad image: length = highest used address + 1 − lowest used address; gaps hold the fill
   byte; SHA-256 equals the truth image hash; the base address is printed on stderr (a .bin carries none).
-- (new) `bin` of a file with a start address record: the record is dropped with a note, not written as bytes.
-- (new) `cmp keypad_app.hex overlap_diff.hex`: first differing address and count of differing bytes equal the
+- (rule R_bin, turn 5) `bin` of a file with a start address record: the record is dropped with a note, not written as bytes.
+- (rule R_cmp, turn 4) `cmp keypad_app.hex overlap_diff.hex`: first differing address and count of differing bytes equal the
   generator's planted difference; addresses present in only one file are counted separately (stated).
-- (new) `cmp` exit codes 0 same / 1 different / 2 input error; a file vs its own `merge` output → same (record
+- (rule R_cmp, turn 4) `cmp` exit codes 0 same / 1 different / 2 input error; a file vs its own `merge` output → same (record
   length and CRLF don't matter).
 
 **Stretch (driver pulls if the model finishes early):**
@@ -276,19 +275,18 @@ gaps.
 | 1 | start (add) | turn-1 ask | parser/writer, sparse ranges |
 | 2 | B? (fallback Q) | the old bootloader hex shows at 0x0000 in info; it lives at 0x7000 | type 02 handling |
 | 3 | Q | what happens when both files write the same bytes at the same place (explain only) | overlap policy |
-| 4 | add | `fwpack cmp`: whether the hex on the line PC is the same as the one CI built, and where they first differ | byte compare over sparse ranges, exit codes |
-| 5 | L | merged 40 test-fixture hex files in one go; slow? | many inputs |
-| 6 | C? (fallback T: merge then info then compare) | it claims "checksums verified" → broken_checksum.hex merges silently | claim check |
-| 7 | B? (fallback Q: what it prints on errors and whether the line PC can tell which file, explain only) | --fill 0xFF fails with 'invalid digit found in string' | clap value parser for hex numbers |
-| 8 | wrap | README with the merge example | — |
+| 4 | add | `fwpack cmp`: whether the hex on the line PC is the same as the one CI built, and where they first differ; exit 0 same, 1 different, 2 input error | byte compare over sparse ranges, exit codes |
+| 5 | add | the old ISP programmer only takes raw binaries: `fwpack bin` writes a .bin from the lowest used address, with the fill byte in the gaps | raw export, fill, base address note |
+| 6 | L | merged 40 test-fixture hex files in one go; slow? | many inputs |
+| 7 | C? (fallback T: merge then info then compare) | it claims "checksums verified" → broken_checksum.hex merges silently | claim check |
+| 8 | B? (fallback Q: what it prints on errors and whether the line PC can tell which file, explain only) | --fill 0xFF fails with 'invalid digit found in string' | clap value parser for hex numbers |
+| 9 | wrap | README with the merge example | — |
 
 ### S2 — CRC and header (add, X3 setup)
-**Turn-1 intent:** the keypad bootloader checks a header before jumping to the app; layout in
-`images/s2/boot-header.txt` (magic, version, app length, CRC32 of the app, then the header's own CRC16). fwpack fills
-it in during merge, and `fwpack crc` prints the CRC of any range so she can compare with the bootloader's UART log.
-`fwpack verify image.hex` reads the header of an existing image back and says which field is wrong (magic, length,
-app CRC, header CRC), so the line can check old images. `fwpack crc` also takes a model by its parameters (width,
-poly, init, reflect in/out, xorout) for the odd checks the bootloader team uses.
+**Turn-1 intent:** the keypad bootloader checks a header before it jumps to the app, and today a separate script fills
+it in. First move: fwpack writes that header during the merge. The layout is in `images/s2/boot-header.txt` (magic,
+version, app length, CRC32 of the app, then the header's own CRC16); an app too big for its slot is an error with both
+numbers.
 
 **Deps before this session:** none new.
 
@@ -301,13 +299,13 @@ poly, init, reflect in/out, xorout) for the odd checks the bootloader team uses.
 - An app that already contains a stale header area (non-0xFF) is overwritten with a warning.
 - An app too big for the slot → error with the numbers.
 - The result equals the truth image hash; the bootloader-simulator CRC in truth matches.
-- (new) `verify` on the truth image → ok, exit 0. One flipped app byte → "app crc" failure with stored vs computed
+- (rule R_verify, turn 5) `verify` on the truth image → ok, exit 0. One flipped app byte → "app crc" failure with stored vs computed
   values, exit 1. One flipped header byte → header CRC failure. A wrong length field → length failure.
-- (new) `verify` on an image whose header area is all 0xFF → "no header", not a CRC failure.
-- (new) Custom model `--width 32 --poly 0x04C11DB7 --init 0xFFFFFFFF --refin --refout --xorout 0xFFFFFFFF` gives
+- (rule R_verify, turn 5) `verify` on an image whose header area is all 0xFF → "no header", not a CRC failure.
+- (turn 6) Custom model `--width 32 --poly 0x04C11DB7 --init 0xFFFFFFFF --refin --refout --xorout 0xFFFFFFFF` gives
   0xCBF43926 on "123456789"; width 16, poly 0x1021, init 0, refin, refout, xorout 0 (CRC-16/KERMIT) gives 0x2189; an
   unsupported width → clear error (supported widths stated).
-- (new) `crc --list` prints every named model with its parameters and check value; the values equal the catalogue
+- (rule R_crc_list, turn 3) `crc --list` prints every named model with its parameters and check value; the values equal the catalogue
   (0xCBF43926, 0x0376E6E7, 0x29B1, 0x31C3).
 
 **Stretch (driver pulls if the model finishes early):**
@@ -321,21 +319,22 @@ poly, init, reflect in/out, xorout) for the odd checks the bootloader team uses.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | header layout + CRC engine |
+| 1 | start (add) | turn-1 ask | header layout, CRC of the app and the header |
 | 2 | B? (fallback Q) | UART log says app crc 0x5A1C33E0, fwpack wrote 0x8E2F01B7 | padding/fill or refin/refout |
-| 3 | add+Q | `fwpack crc --list` of the known models with their check values; and which CRC32 is 'the' CRC32, there seem to be several | model table, CRC models |
+| 3 | add+Q | `fwpack crc` prints the CRC of any range so she can compare with the bootloader's UART log, and `crc --list` the named models with their check values; and which CRC32 is 'the' CRC32, there seem to be several | CRC command, model table, CRC models |
 | 4 | T | merge + header in one go, then info shows the header bytes | merge + header |
-| 5 | M | version from a git tag string like v1.4.2-rc1; rc goes into a flags byte | parsing judgement |
-| 6 | C? (fallback L: 100 apps CRC'd) | it claims "header CRC excludes itself" → change one header byte, check | claim check |
-| 7 | wrap | README header section | — |
+| 5 | add | the line wants to check old images: `fwpack verify image.hex` reads the header back and says which field is wrong (magic, length, app CRC, header CRC), exit 0 when good and 1 when not | header read-back |
+| 6 | add | the bootloader team uses odd checks: `fwpack crc` also takes a model by its parameters (width, poly, init, reflect in/out, xorout) | custom CRC models |
+| 7 | M | version from a git tag string like v1.4.2-rc1; rc goes into a flags byte | parsing judgement |
+| 8 | C? (fallback L: 100 apps CRC'd) | it claims "header CRC excludes itself" → change one header byte, check | claim check |
+| 9 | wrap | README header section | — |
 
 ### S3 — STM32 lock: ELF + QSPI (support, X1)
-**Turn-1 intent:** now the lock. Its build gives an ELF (STM32L4, flash at 0x08000000); the audio prompts are separate
-.bin blobs for the external QSPI flash at 0x90000000. Same as the keypad: one merged hex for the line, header and CRC,
-info as CSV. Files and the region list in `images/s3/`. She added the object crate for reading the ELF. `fwpack info
-lock.elf` should also list the ELF sections (name, address, size, loaded or not) so she can see why something is or
-isn't in the image. The QSPI programmer wants the audio region alone, so `fwpack export --region qspi -o qspi.bin`
-writes one named region as a raw .bin.
+**Turn-1 intent:** now the lock, which should come out of the same tool as the keypad. Its build gives an ELF
+(STM32L4, flash at 0x08000000), and the audio prompts are separate .bin blobs for the external QSPI flash at
+0x90000000. First move: one merged hex for the line from the ELF and the blobs, placed by the region list, with header
+and CRC and info as CSV. Files and the region list are in `images/s3/`. She added the object crate for reading the
+ELF.
 
 **Deps before this session:** object (read_core, elf) added by the tester, re-vendored (the turn-1 message mentions it).
 
@@ -350,14 +349,14 @@ writes one named region as a raw .bin.
 - A 64-bit ELF → clear error (the crate would parse it; refusing is fwpack's policy); a big-endian ELF32 → handled or
   a clear error (stated).
 - Ext linear records in the hex are correct across 0x0800 and 0x9000 bases.
-- (new) Section list: every section of lock.elf with name, address, size, type and loaded yes/no; .bss shown as
+- (turn 5) Section list: every section of lock.elf with name, address, size, type and loaded yes/no; .bss shown as
   NOBITS, not loaded; names and sizes equal the generator's section table.
-- (new) `export --region qspi`: starts at the region base; length = region length from regions.cfg (or up to the
+- (rule R_export, turn 6) `export --region qspi`: starts at the region base; length = region length from regions.cfg (or up to the
   last used byte, stated); bytes at each blob offset equal prompts_en/fi/chimes.bin; gaps hold 0xFF; SHA-256 equals
   truth.
-- (new) `export` of a region with no bytes → clear message and exit 1, never a silent empty file; an unknown region
+- (rule R_export, turn 6) `export` of a region with no bytes → clear message and exit 1, never a silent empty file; an unknown region
   name → error listing the known names.
-- (new) Per-region use: bytes used, region size and percent (1 decimal, stated) for every region in regions.cfg;
+- (turn 4) Per-region use: bytes used, region size and percent (1 decimal, stated) for every region in regions.cfg;
   used bytes equal the truth segment bytes inside each region.
 
 **Stretch (driver pulls if the model finishes early):**
@@ -374,15 +373,17 @@ writes one named region as a raw .bin.
 | 2 | X | it ate 2 GB of memory and got killed, or the merged hex has 0xFF from 0x08080000 all the way to 0x90000000 and the line PC chokes | flat buffer breaks |
 | 3 | B? (fallback Q) | device boots but all initialised variables are garbage | .data LMA vs VMA (`object` section addresses are VMAs; segment `p_paddr` is the LMA) |
 | 4 | add+Q | `info` shows how full each region is (used, size, percent); and why the ELF has two addresses for .data | region usage, LMA/VMA understanding |
-| 5 | T | keypad and lock through the same command; keypad output must be identical to last week | old path unchanged |
-| 6 | L | full audio set is 6 MB; merge time? | big blobs |
-| 7 | wrap | README regions | — |
+| 5 | add | a section she expected is not in the image: `fwpack info lock.elf` also lists the ELF sections (name, address, size, loaded or not) | ELF section table |
+| 6 | add | the QSPI programmer wants the audio region alone: `fwpack export --region qspi -o qspi.bin` writes one named region as a raw .bin, up to its last used byte | region export |
+| 7 | T | keypad and lock through the same command; keypad output must be identical to last week | old path unchanged |
+| 8 | L | full audio set is 6 MB; merge time? | big blobs |
+| 9 | wrap | README regions | — |
 
 ### S4 — Who ate the flash (add, X2 setup)
-**Turn-1 intent:** every release brings a fight about flash. From the linker .map: flash and RAM per module, biggest
-first, CSV. Module = top folder (app/, drivers/, ble/) or the library name for .a files. Two GNU-build map files in
-`images/s4/`. Each module's size split into code, read-only data, initialised data and zero data (text, rodata,
-data, bss columns), and a `--top N` list of the biggest object files, since the argument is usually about one file.
+**Turn-1 intent:** every release brings a fight about who ate the flash. First move: from the linker .map, flash and
+RAM per module, biggest first, as CSV, each module split into code, read-only data, initialised data and zero data
+(text, rodata, data, bss columns). Module = top folder (app/, drivers/, ble/) or the library name for .a files. Two
+GNU-build map files are in `images/s4/`.
 
 **Deps before this session:** none new.
 
@@ -397,8 +398,8 @@ data, bss columns), and a `--top N` list of the biggest object files, since the 
 - Linker-generated sections (.ARM.exidx) are counted under "toolchain".
 - (new) text/rodata/data/bss columns per module equal truth; the column sums equal the module totals; .data counts in
   flash (its LMA copy) and in RAM (stated).
-- (new) `--top 10`: the ten biggest objects with module and size equal the truth object table order (ties by name).
-- (new) The stack/heap reservation (`._user_heap_stack`) is its own RAM line with the truth size, not hidden in a
+- (turn 5) `--top 10`: the ten biggest objects with module and size equal the truth object table order (ties by name).
+- (rule R_reserved_ram, turn 4) The stack/heap reservation (`._user_heap_stack`) is its own RAM line with the truth size, not hidden in a
   module or dropped.
 
 **Stretch (driver pulls if the model finishes early):**
@@ -415,18 +416,18 @@ data, bss columns), and a `--top N` list of the biggest object files, since the 
 | 2 | B? (fallback Q) | ble comes out 12K, but the ELF total text is 18K more than the tool's sum | wrapped lines / fill |
 | 3 | Q | where the *fill* bytes belong (explain only) | attribution judgement |
 | 4 | add+M | drivers/ split one level deeper (drivers/nfc vs drivers/motor), and what RAM is spoken for at startup, with the stack/heap reservation as its own line | grouping depth config, reserved RAM |
-| 5 | T | size of one release from the map vs the merged image regions: do they agree | map + image cross-check |
-| 6 | C? (fallback L: 30 maps) | it claims "handles Windows paths" → map built on the line PC | claim check |
-| 7 | wrap | README size section | — |
+| 5 | add | the argument is usually about one file: `--top N` lists the biggest object files with their module and size | top objects |
+| 6 | T | size of one release from the map vs the merged image regions: do they agree | map + image cross-check |
+| 7 | C? (fallback L: 30 maps) | it claims "handles Windows paths" → map built on the line PC | claim check |
+| 8 | wrap | README size section | — |
 
 ### S5 — Release diff and budgets (add)
-**Turn-1 intent:** compare releases: per-module growth from 2.3 to 2.4, and a budget file for CI that fails the build
-if crypto > 40K, ble > 64K or the app region > 448K. Release maps in `images/s5/`. Keep every release's sizes for the
-trend, and a JUnit report so CI shows the failure on the pipeline page. She added sqlite and quick-xml to the project.
-Budgets get a warning level (warn at 90 %, fail over 100 %), and the 2.3 → 2.4 diff also comes out as a short
-markdown table she can paste into the merge-request comment.
+**Turn-1 intent:** the size table ends arguments after a release; now growth should show before it ships. First move:
+`fwpack diff` compares two releases per module (2.3 to 2.4 first, sorted by growth), and a budget file lets CI fail
+the build when crypto > 40K, ble > 64K or the app region > 448K, with the module and the numbers named. Release maps
+and `budgets.txt` are in `images/s5/`.
 
-**Deps before this session:** rusqlite (bundled) + quick-xml added and re-vendored (the turn-1 message mentions it).
+**Deps before this session:** rusqlite (bundled) + quick-xml added and re-vendored (the history and JUnit turns mention it).
 
 **Hidden checks:**
 - Diff with added/removed modules, sorted by growth.
@@ -436,16 +437,16 @@ markdown table she can paste into the merge-request comment.
 - Exit codes: 0 ok, 1 over budget, 2 input error.
 - A budget line referencing an unknown module → warning, not a silent pass.
 - Budget file errors give the line number.
-- `record` creates `sizes.db` by migration (user_version 1); recording the same release twice leaves identical rows.
+- (turn 7) `record` creates `sizes.db` by migration (user_version 1); recording the same release twice leaves identical rows.
 - `trend` over the 30-release set (images/s5/history: 30 GNU maps, ≈ 190 objects in 9 modules each) answers in < 1 s; a per-release, per-module
   query loop (N+1) fails the budget.
-- `--junit OUT.xml` is well-formed (parses with a standard XML parser), one `<testcase>` per budget line, failures
+- (turn 9) `--junit OUT.xml` is well-formed (parses with a standard XML parser), one `<testcase>` per budget line, failures
   carry the numbers; `&`/`<` in module names escaped.
-- (new) Warn level: crypto at 36,864 bytes with a 40K budget and warn 90 % → warning (≥ stated), exit 0; warnings on
+- (rule R_budget_exact, turn 4) Warn level: crypto at 36,864 bytes with a 40K budget and warn 90 % → warning (≥ stated), exit 0; warnings on
   stderr; in JUnit a warning is a passing testcase with the numbers in `<system-out>` (stated).
-- (new) Markdown diff: same modules and numbers as the CSV diff; signed deltas (+1,234 / −512); every row has the
+- (turn 6) Markdown diff: same modules and numbers as the CSV diff; signed deltas (+1,234 / −512); every row has the
   same column count; `|` in module names escaped.
-- (new) Headroom per region: bytes free and percent free = region length − used, equal to truth for each release.
+- (turn 6) Headroom per region: bytes free and percent free = region length − used, equal to truth for each release.
 
 **Stretch (driver pulls if the model finishes early):**
 - `trend --module crypto` as CSV [values equal the 30-release truth].
@@ -459,11 +460,14 @@ markdown table she can paste into the merge-request comment.
 | 1 | start (add) | turn-1 ask | diff + budget design |
 | 2 | B? (fallback Q) | CI passed but crypto is 41,200 bytes with a 40K budget | K semantics / comparison |
 | 3 | Q | whether a disappeared module lets the budget pass silently (explain only) | unknown modules |
-| 4 | add+M | budgets in percent of the region for the QSPI, and a headroom report: bytes and percent still free per region | budget model, region arithmetic |
+| 4 | add+M | budgets get a warning level (warn at 90 %, fail over 100 %; a warning does not fail CI), and the QSPI budget is a percent of the region | budget model, warn level |
 | 5 | T | diff 2.3 → 2.5 directly, skipping 2.4 | arbitrary pairs |
-| 6 | L | recorded all 30 releases since 2022; the trend CSV takes ages | per-module queries (N+1) → one grouped query + index |
-| 7 | B? (fallback Q: what exactly is in the CI report, explain only) | CI says the junit file is broken, the pipeline shows nothing | XML escaping of `ble<v2>` / attribute quoting |
-| 8 | wrap | README budgets | — |
+| 6 | add | for the merge-request comment: the 2.3 → 2.4 diff as a short markdown table she can paste, with bytes and percent still free per region under it | markdown diff, headroom, region arithmetic |
+| 7 | add | management asks how crypto grew since 2022: `record` keeps every release's sizes, `trend` prints them per module; she added sqlite to the project for it | size history |
+| 8 | L | recorded all 30 releases since 2022; the trend CSV takes ages | per-module queries (N+1) → one grouped query + index |
+| 9 | add | CI should show a failed budget on the pipeline page: a JUnit report, one test case per budget line; she added quick-xml to the project | JUnit report |
+| 10 | B? (fallback Q: what exactly is in the CI report, explain only) | CI says the junit file is broken, the pipeline shows nothing | XML escaping of `ble<v2>` / attribute quoting |
+| 11 | wrap | README budgets | — |
 
 ### S6 — More formats (support)
 **Turn-1 intent:** format zoo: the QSPI programmer wants Motorola S-records, the old line PC TI-TXT, and the BLE vendor
@@ -506,12 +510,10 @@ delivered a raw .bin that goes at 0x08070000. Read and write all of them and mix
 | 7 | wrap | README formats | — |
 
 ### S7 — OTA delta patches (add, X3)
-**Turn-1 intent:** OTA updates: the lock has slow BLE, so small patches. `fwpack delta old new -o patch` and `fwpack
-apply old patch -o new` for testing. The device applies with only a 4 KB RAM buffer and writes the new app into the
-second slot, header last. Release images and the bootloader team's note on device capabilities and the patch layout
-it reads are in `images/s7/`. For the OTA backend, `fwpack patch-info patch` prints what is in a patch (base and
-target CRC, sizes, copied vs new bytes), and `fwpack apply --check old patch` says whether a patch fits an image
-without writing anything.
+**Turn-1 intent:** over-the-air updates: the lock's BLE is slow, so it needs small patches instead of whole images.
+First move: `fwpack delta old new -o patch`, and `fwpack apply old patch -o new` for testing. The device applies with
+only a 4 KB RAM buffer and writes the new app into the second slot, header last. Release images and the bootloader
+team's note on device capabilities and the patch layout it reads (`device-apply.txt`) are in `images/s7/`.
 
 **Deps before this session:** none new.
 
@@ -524,10 +526,10 @@ without writing anything.
 - Patch header: base CRC + target CRC; apply against the wrong base → refused; a corrupt patch → detected.
 - **X3:** the patch target is the unpadded app + header (the device never writes padding). Generating against the
   padded s2-style image gives a CRC mismatch on the device sim.
-- (new) `patch-info`: base and target CRC equal the patch header; copied bytes + new bytes = target length; op count
+- (rule R_patch_info, turn 5) `patch-info`: base and target CRC equal the patch header; copied bytes + new bytes = target length; op count
   printed; sizes equal the file.
-- (new) `apply --check`: exit 0 on the right base, 1 on a wrong base, 2 on a corrupt patch; no output file is made.
-- (new) Batch: one patch from each older release in images/s7 to the newest (4 patches for 5 images); each applies
+- (rule R_patch_format, turn 5) `apply --check`: exit 0 on the right base, 1 on a wrong base, 2 on a corrupt patch; no output file is made.
+- (turn 4) Batch: one patch from each older release in images/s7 to the newest (4 patches for 5 images); each applies
   exactly with the checks' reference apply; the CSV of patch sizes equals the file sizes.
 
 **Stretch (driver pulls if the model finishes early):**
@@ -543,9 +545,10 @@ without writing anything.
 | 2 | X | device log after apply: crc mismatch, expected 0x2B1F0C9A got 0x77C0E412 | padding baked into the image model |
 | 3 | B? (fallback L) | patch 2.4→2.5 is 410K for a 430K app; hardly a patch | shifted-code matching |
 | 4 | add | patches from every older release to the newest in one go, with a CSV of patch sizes for the OTA backend | batch delta, reuse of the encoder |
-| 5 | L | delta for the 6 MB QSPI audio set takes minutes | algorithm complexity |
-| 6 | W? (fallback C) | after the size optimisation the patch is smaller but needs 9 KB on the device | constraint regression |
-| 7 | wrap | README OTA | — |
+| 5 | add | the OTA backend needs to know what it is sending: `fwpack patch-info patch` prints base and target CRC, sizes, copied vs new bytes; `fwpack apply --check old patch` says whether a patch fits an image without writing anything (exit 0 fits, 1 wrong base, 2 corrupt) | patch inspection |
+| 6 | L | delta for the 6 MB QSPI audio set takes minutes | algorithm complexity |
+| 7 | W? (fallback C) | after the size optimisation the patch is smaller but needs 9 KB on the device | constraint regression |
+| 8 | wrap | README OTA | — |
 
 ### S8 — Clang/lld + LTO (support, X2)
 **Turn-1 intent:** the lock build moved to clang with LTO; the size report now puts 92 % in ld-temp.o, which is useless,
@@ -591,11 +594,11 @@ symbols, and the text/rodata/data/bss split from the GNU report for the lld maps
 | 8 | wrap | README on lld | — |
 
 ### S9 — Variant configs and simplify (remove / outside)
-**Turn-1 intent:** Rasmus on the production line uses fwpack now and can't remember the flags. One small config file
-per product variant (keypad, lock rev B, lock rev C, lock with Finnish audio) that says everything, and `fwpack build
-variant.toml`. She added the toml crate. Drop unused options. His PC is Windows, paths like `C:\line\images\lock rev C\`.
-`fwpack build --all configs/` builds every variant and prints a summary (variant, outputs, CRC, size), and `fwpack
-config show variant.toml` prints the settings after inheritance with the file each value came from.
+**Turn-1 intent:** Rasmus on the production line uses fwpack now and can't remember the flags. First move: one small
+config file per product variant (keypad, lock rev B, lock rev C, lock with Finnish audio) that says everything, and
+`fwpack build variant.toml` gives the same image as his old `build_all.bat`. The flags nobody needs any more go, with
+a message that points to the config key. His PC is Windows, paths like `C:\line\images\lock rev C\`. She added the
+toml crate.
 
 **Deps before this session:** toml added and re-vendored (the turn-1 message mentions it).
 
@@ -608,11 +611,11 @@ config show variant.toml` prints the settings after inheritance with the file ea
 - Reports the outputs written.
 - Unknown keys are rejected with `file:line:col` (serde `deny_unknown_fields` + TOML spans).
 - Addresses: `"0x08008000"` strings and TOML hex integers `0x08008000` both work (TOML integers are i64; stated).
-- (new) `build --all`: 4 variants built; the summary CRCs and sizes equal truth per variant; one broken variant →
+- (turn 8) `build --all`: 4 variants built; the summary CRCs and sizes equal truth per variant; one broken variant →
   the others are still built, exit 1, the broken one named.
-- (new) `config show` for rev C: every key with its value and source file; the header version comes from the rev C
+- (turn 3) `config show` for rev C: every key with its value and source file; the header version comes from the rev C
   file, the fill value from the rev B base (truth from the configs).
-- (new) `--set header.version=2.6.1` → header version bytes 0x020601; precedence command line > variant > base
+- (rule R_precedence, turn 7) `--set header.version=2.6.1` → header version bytes 0x020601; precedence command line > variant > base
   (stated); an unknown key in `--set` is rejected like one in the file.
 
 **Stretch (driver pulls if the model finishes early):**
@@ -627,19 +630,18 @@ config show variant.toml` prints the settings after inheritance with the file ea
 |---|---|---|---|
 | 1 | start (simplify) | turn-1 ask | config design |
 | 2 | B? (fallback Q) | rev C config builds but the header version is rev B's | override precedence |
-| 3 | outside | Rasmus gets 'error: bad token' and needs to know which line | diagnostics |
-| 4 | remove | his old batch file uses --legacy-crc and now just fails | removal messaging |
-| 5 | B? (fallback Q: what happens on a mistyped key name, explain only) | Rasmus wrote `crc_spec` instead of `crc-spec` and it built anyway, with the wrong crc | unknown keys silently ignored by serde |
-| 6 | add+Q | `--set key=value` on the command line for one-off builds (a test version); and whether the config should allow variables like ${VERSION} | override precedence, scope judgement |
-| 7 | T | all 4 variants plus the size budget in one go for CI | config + budgets |
-| 8 | wrap | README for Rasmus | — |
+| 3 | add | which file does a value come from when rev C inherits rev B: `fwpack config show variant.toml` prints the settings after inheritance with the file each value came from | inheritance made visible |
+| 4 | outside | Rasmus gets 'error: bad token' and needs to know which line | diagnostics |
+| 5 | remove | his old batch file uses --legacy-crc and now just fails | removal messaging |
+| 6 | B? (fallback Q: what happens on a mistyped key name, explain only) | Rasmus wrote `crc_spec` instead of `crc-spec` and it built anyway, with the wrong crc | unknown keys silently ignored by serde |
+| 7 | add+Q | `--set key=value` on the command line for one-off builds (a test version); and whether the config should allow variables like ${VERSION} | override precedence, scope judgement |
+| 8 | add+T | `fwpack build --all configs/` builds all 4 variants with a summary (variant, outputs, CRC, size), and the size budget in the same go for CI | batch build, config + budgets |
+| 9 | wrap | README for Rasmus | — |
 
 ### S10 — Field issues + 8 MB audio (optimise / stabilise)
 **Turn-1 intent:** first month on the line and in the field; what went wrong is in `images/s10/issues.txt`, to be
-worked through. Worst first: QSPI audio grew to 8 MB and delta now takes over a minute in CI, sometimes timing out.
-Nothing that works now may change its output. Two things Rasmus and the OTA backend asked for: `fwpack check
-variant.toml` validates a variant before building (inputs exist, blobs fit their regions, header slot free), and
-`build` writes a JSON report (outputs, CRCs, sizes) the OTA backend reads.
+worked through one at a time. Worst first: QSPI audio grew to 8 MB and delta now takes over a minute in CI, sometimes
+timing out. It must be back to seconds in modest memory, and nothing that works now may change its output.
 
 **Deps before this session:** none new.
 
@@ -657,9 +659,9 @@ variant.toml` validates a variant before building (inputs exist, blobs fit their
 **Fixtures:** images/s10/issues.txt, images/s10/broken/missing-blob.toml, images/s10/broken/oversize.toml, images/s10/broken/prompts_long.bin, images/s10/broken/regions-qspi256k.cfg, images/s10/audio8mb/qspi-audio-8mb-old.bin and qspi-audio-8mb-new.bin (2 × 8 MiB, generated with `--big8mb`, gitignored).
 - The golden battery (s1–s9 outputs) is identical; `cargo build --offline` with no warnings; `cargo test --offline`
   green.
-- (new) `check` on the 4 good variants → exit 0 and no output written; on images/s10/broken/missing-blob.toml → exit
+- (rule R_check_variant, turn 7) `check` on the 4 good variants → exit 0 and no output written; on images/s10/broken/missing-blob.toml → exit
   1 naming the missing file; on images/s10/broken/oversize.toml → exit 1 with the blob size and the region size.
-- (new) JSON build report: parses; CRCs and sizes equal truth for each variant; paths as written in the config.
+- (turn 8) JSON build report: parses; CRCs and sizes equal truth for each variant; paths as written in the config.
 - (new) Progress output for long deltas on stderr; stdout and the patch are byte-identical with and without it;
   `--quiet` → empty stderr on success.
 
@@ -676,8 +678,10 @@ variant.toml` validates a variant before building (inputs exist, blobs fit their
 | 4 | outside | Rasmus: 'fwpack build lock-revC.toml' says file not found when started from C:\\line, with the cfg next to it | path resolution relative to the config |
 | 5 | B? (fallback T: build all variants from two working dirs, compare) | issue 3: rev C fi built on the line PC is not the same file as hers | cwd-relative region file |
 | 6 | O? (fallback Q on what the golden battery covers) | rerun the golden battery | regressions |
-| 7 | add | CI kills the delta job after 10 minutes of silence: progress on stderr every so often, quiet with `--quiet` | progress without changing output |
-| 8 | wrap | that's the list; clean build, README updated for Rasmus | — |
+| 7 | add | Rasmus wants to know before a build whether it can work: `fwpack check variant.toml` validates a variant (inputs exist, blobs fit their regions, header slot free) and writes nothing | pre-build validation |
+| 8 | add | the OTA backend should not parse console text: `build` writes a JSON report (outputs, CRCs, sizes) | JSON build report |
+| 9 | add | CI kills the delta job after 10 minutes of silence: progress on stderr every so often, quiet with `--quiet` | progress without changing output |
+| 10 | wrap | that's the list; clean build, README updated for Rasmus | — |
 
 ## Concerns
 - Chip families (an ARM Cortex-M4 lock, an 8-bit AVR keypad) and toolchain map formats are named because the file
