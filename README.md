@@ -1,6 +1,6 @@
 # Ready cards
 
-164 ideas from `cards/all` that can be run now. Every card here opens with one step instead of the whole product, has valid check specs, and imports into the live pipeline without problems. These are static checks: no end-to-end run is recorded for these cards yet, so try a few before starting many.
+164 finished ideas from `cards/all`. 18 can run now; the rest need packages added first. Every card here opens with one step instead of the whole product, has valid check specs, and imports into the live pipeline without problems. These are static checks: no end-to-end run is recorded for these cards yet, so try a few before starting many.
 
 Import one, from the pipeline folder:
 
