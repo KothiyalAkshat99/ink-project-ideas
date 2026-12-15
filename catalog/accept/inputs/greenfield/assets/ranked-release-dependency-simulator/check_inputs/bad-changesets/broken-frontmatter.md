@@ -1,5 +1,0 @@
----
-"@carambola/tokens" major
----
-
-Typo.

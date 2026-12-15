@@ -1,6 +1,6 @@
 # Shared idea catalog
 
-The [accepted shortlist](accept/README.md) contains 181 ideas with ten milestones each and inputs for both pipeline formats. Each JSON card is the source for its exports and links to the original collection.
+The [accepted shortlist](accept/README.md) contains the ready ideas, with ten milestones each and inputs for both pipeline formats. Each JSON card is the source for its exports and links to the original collection.
 
 ## Review ideas
 
@@ -46,4 +46,4 @@ Use the generated `roadmap-<idea>.json` with the roadmap runner after staging th
 
 Supply `project`, `machine`, `model`, `folder`, and `ses_prefix`. Optional runtime fields are `seed` and `prompt_engine`.
 
-Copy `ideas/<idea>.md` into the Greenfield pipeline, merge `project-entry.yaml` into its existing project map, and use `assets/<idea>/ASSETS.md` to stage the workshop files. The export follows the supplied input notes. Use `validation/<idea>.json` to implement the pipeline's native action specs and adapters. The 181 accepted ideas already have these under `accept/inputs/greenfield/checks/` and `assets/`. Keep hidden checks and truth outside the workspace opened by the model.
+Copy `ideas/<idea>.md` into the Greenfield pipeline, merge `project-entry.yaml` into its existing project map, and use `assets/<idea>/ASSETS.md` to stage the workshop files. The export follows the supplied input notes. Use `validation/<idea>.json` to implement the pipeline's native action specs and adapters. The accepted ideas already have these under `accept/inputs/greenfield/checks/` and `assets/`. Keep hidden checks and truth outside the workspace opened by the model.

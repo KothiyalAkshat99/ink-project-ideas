@@ -1,1 +1,0 @@
-am_synth_v1: synthetic page renders of Amharic Wikipedia text (CC BY-SA 4.0), Noto Sans Ethiopic 30 px, page qualities clean, scan, fax. Format v1: manifest.tsv (line_id, page, x0, y0, x1, y1, quality, text) and pages/.
