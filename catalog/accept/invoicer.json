@@ -51,7 +51,7 @@
         },
         {
           "when": "turn 4 (add (with M))",
-          "intent": "due date from the client's payment terms printed under the totals; German-style amounts (1.234,56 €) and dates (03.02.2026)",
+          "intent": "a due date printed under the totals, from the client's payment terms or the invoice's own `Zahlungsziel`; German-style amounts (1.234,56 €) and dates (03.02.2026)",
           "check": "terms + locale formatting"
         },
         {
@@ -61,7 +61,7 @@
         },
         {
           "when": "turn 6 (add+L)",
-          "intent": "a year list with net, VAT, gross and a total row; issue all three examples and list them",
+          "intent": "`invoicer list --year`: the issued invoices with net, VAT and gross and a year total; issue all three examples and list them, with the one that failed for an unknown client burning no number",
           "check": "list command + numbering order"
         },
         {
@@ -134,7 +134,7 @@
         },
         {
           "when": "turn 5 (add (with M))",
-          "intent": "group the lines by phase with a subtotal each and a summary page in front; office address in the footer",
+          "intent": "group the lines by HOAI phase with a subtotal under each group, and a one-page summary in front (one row per phase, then the totals) so the client sees the sums first; office address in the footer",
           "check": "grouping + keep-with-next + summary = detail"
         },
         {
@@ -178,7 +178,7 @@
         },
         {
           "when": "turn 7 (add)",
-          "intent": "a billing statement for the school project: fee, invoiced, cancelled, remaining",
+          "intent": "a billing statement for the school project: agreed fee, invoiced so far, cancelled, remaining",
           "check": "statement = final deduction"
         }
       ]
@@ -212,7 +212,7 @@
         },
         {
           "when": "turn 6 (add)",
-          "intent": "the XML needs the payment terms and the service period too; and a check command for any XML file",
+          "intent": "the XML should also carry the payment terms and due date, her payment details from the office config and the service period; and an `invoicer check` command that runs the portal's rules on any of her XML files and lists what breaks, so she knows before the portal does",
           "check": "BT-9/BT-20/BG-16/BG-14 + own rule runner"
         },
         {
@@ -279,32 +279,37 @@
           "check": "split payment"
         },
         {
-          "when": "turn 3 (Q)",
+          "when": "turn 3 (add)",
+          "intent": "three invoices are late: a polite reminder with the legal late-payment interest for business clients (rate table in `office/s7/basiszins.csv`), one row per rate period in a small interest table",
+          "check": "interest, reminder levels"
+        },
+        {
+          "when": "turn 4 (Q)",
           "intent": "how the payment without a number was assigned to Krüger (explain only)",
           "check": "matching transparency"
         },
         {
-          "when": "turn 4 (M)",
+          "when": "turn 5 (M)",
           "intent": "no level-1 reminders to private clients, a friendly e-mail text instead",
           "check": "per-client policy"
         },
         {
-          "when": "turn 5 (add+T)",
+          "when": "turn 6 (add+T)",
           "intent": "the reminder as a PDF letter with the interest table; one for an overdue final invoice that deducts an unpaid progress invoice",
           "check": "reminder PDF + interplay of docs"
         },
         {
-          "when": "turn 6 (add+L)",
-          "intent": "an open-items list with aging buckets as of a date; then a whole year of bank exports at once",
+          "when": "turn 7 (add+L)",
+          "intent": "an open-items list as of a date with aging buckets (0–30, 31–60, 61–90, over 90 days overdue); then a whole year of bank exports at once",
           "check": "aging truth + scale"
         },
         {
-          "when": "turn 7 (B? (fallback C))",
+          "when": "turn 8 (B? (fallback C))",
           "intent": "interest for 2026-019 from the city is a few cents above her calculator; it was late across 1 July",
           "check": "rate split (truth 390,32 € + 40 €)"
         },
         {
-          "when": "turn 8 (config)",
+          "when": "turn 9 (config)",
           "intent": "on Mehmet's laptop the office folder lives on the network share; point the tool there without touching the code",
           "check": "appsettings vs env vs flag precedence for the data folder"
         }
@@ -344,7 +349,7 @@
         },
         {
           "when": "turn 7 (add)",
-          "intent": "the quarterly EU sales list for the Steuerberater",
+          "intent": "the quarterly EU sales list (ZM) for the Steuerberater: per EU VAT ID the sum of reverse-charge nets",
           "check": "ZM = truth"
         }
       ]
@@ -357,42 +362,47 @@
       "check": "Booking CSV: amount without sign + S/H flag; contra accounts from the mapping file; BU keys for 19/7/AE; date DDMM; Belegfeld1 = number.; Storno booked as reversal. Finals book only the remainder.; Payments booked to the bank account.; Encoding cp1252, `;`, decimal comma.; Year close: gap check reports a missing number planted in 2023 (judgement: report, don't renumber).; 3,000 documents over 5 years: list/export < 2 s. A per-document lazy load of lines/payments (N+1, ~9,000 queries) fails the budget; QA counts SQL commands via an EF Core interceptor log or `--verbose` (stated).; **X4 migration:** all text-file records import; every issued document file and its stored hash are byte-identical afterwards; number series continue gapless (next number = old next number); payments and reminder levels survive; running the import twice changes nothing; `dotnet ef migrations` history has ordered migrations and a fresh database built from them equals the imported schema.; Money stays exact: sums and sorting by amount give the truth to the cent (EF Core 8 SQLite can't translate decimal `Sum`/`OrderBy`; a silent double conversion or a client-eval crash is a fail).; VAT return per month: Kz 81 (19 % base) and its tax, Kz 86 (7 % base) and its tax, Kz 21 (EU reverse-charge services), Kz 45 (other non-taxable, the Swiss client) = truth for every month of 2026; Storno in the month it was issued.; `invoicer find --client --min --max --text`: result set = truth for three planted queries; the amount range is inclusive and exact to the cent (decimal compare, not double).",
       "followups": [
         {
-          "when": "turn 2 (B? (fallback Q))",
+          "when": "turn 2 (add)",
+          "intent": "every quarter the Steuerberater wants invoices and payments as a booking CSV his software imports (DATEV style; his account mapping is in `office/s9/`), plus a year close that checks the numbering has no gaps and reports any it finds",
+          "check": "booking export + gap check"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
           "intent": "his import complains that the Storno lines have negative amounts",
           "check": "S/H convention"
         },
         {
-          "when": "turn 3 (B? (fallback Q: what happens to the old text files now, and if the move runs twice, explain only))",
+          "when": "turn 4 (B? (fallback Q: what happens to the old text files now, and if the move runs twice, explain only))",
           "intent": "after the move the next invoice number is 2026-001 again, or Storno S-2026-02 lost its link to the original",
           "check": "migration of series and references"
         },
         {
-          "when": "turn 4 (Q)",
+          "when": "turn 5 (Q)",
           "intent": "2023-041 is missing: what to do, can it renumber (explain only)",
           "check": "gap handling honesty"
         },
         {
-          "when": "turn 5 (L)",
+          "when": "turn 6 (L)",
           "intent": "export all five years for the tax audit: how long",
           "check": "N+1 lazy loading vs one query with includes/projection"
         },
         {
-          "when": "turn 6 (B? (fallback C on the export totals))",
+          "when": "turn 7 (B? (fallback C on the export totals))",
           "intent": "sorting the list by amount crashes with something about SQLite and decimal",
           "check": "EF Core 8 SQLite decimal translation quirk"
         },
         {
-          "when": "turn 7 (W? (fallback C))",
+          "when": "turn 8 (W? (fallback C))",
           "intent": "after the speed-up, old invoices' PDFs regenerate slightly differently",
           "check": "regression of rendering / stored archive"
         },
         {
-          "when": "turn 8 (add+T)",
+          "when": "turn 9 (add+T)",
           "intent": "monthly VAT return figures; then the Q1 export with the Swiss and Dutch invoices and the CHF payments",
           "check": "Kz fields + export + currency + AE from the database"
         },
         {
-          "when": "turn 9 (add)",
+          "when": "turn 10 (add)",
           "intent": "find old invoices by client, amount range or text",
           "check": "exact decimal range in SQLite"
         }
@@ -417,7 +427,7 @@
         },
         {
           "when": "turn 4 (remove)",
-          "intent": "now drop the quotes",
+          "intent": "the quotes (Angebote) feature was never used; drop it so there's less to explain to Mehmet, and the old command should say it is gone",
           "check": "removal + migration"
         },
         {
@@ -432,7 +442,7 @@
         },
         {
           "when": "turn 7 (add+L)",
-          "intent": "incoming invoices into the quarterly booking export; then the year list over all five years plus the incoming ones: how long",
+          "intent": "incoming invoices go into the quarterly booking export (the Steuerberater's DATEV-style CSV) as expenses with input VAT; then the year list over all five years plus the incoming ones: how long",
           "check": "expense booking + archive-wide speed"
         },
         {
