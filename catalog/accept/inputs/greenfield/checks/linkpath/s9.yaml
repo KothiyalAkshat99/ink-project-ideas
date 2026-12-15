@@ -1,0 +1,49 @@
+# linkpath s9 -- weekly licence refresh from the ULS daily transaction files (support). Hand-written 2026-12-12.
+# Real data: the six daily files after the 2026-12-06 weekly file, cut to Wisconsin. A licence in a daily file replaces
+# all its records; status other than A = cancelled. "Changed" = any LO/AN/FR/PA/EM difference other than dates.
+# Re-screen = planned links with an end within the band radius of any location of a changed/new/cancelled licence.
+# check_inputs/daily_extra/2026-12-14_mon is QA-made from WYVH156's real records plus one new path (see ASSETS.md).
+session: 9
+rules:
+  R_admin: 'Turn 3 (Q then T): renewals and paperwork-only updates (dates, contact changes) are listed separately and trigger no re-screen.'
+  R_next_week: 'Turn 7 (outside): the next Monday file arrives; run it on top and show what it changed for our links.'
+  R_rescreen: 'Turn 4: only the planned links within reach of a technical change are re-screened, and links whose hits changed are shown.'
+specs:
+- id: s9.week_classified
+  severity: unmissable
+  timeout: 400
+  action: {name: refresh, args: {baseline: '{in:base}', dailies: ['{in:d1}', '{in:d2}', '{in:d3}', '{in:d4}', '{in:d5}', '{in:d6}'], links: ['{in:grant}', '{in:plan}'], sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}'}}
+  inputs: {base: samples/paths/uls/wi_2026-12-06, d1: samples/paths/uls/daily/2026-12-06_sun, d2: samples/paths/uls/daily/2026-12-07_mon, d3: samples/paths/uls/daily/2026-12-08_tue, d4: samples/paths/uls/daily/2026-12-09_wed, d5: samples/paths/uls/daily/2026-12-10_thu, d6: samples/paths/uls/daily/2026-12-11_fri, grant: samples/paths/plan/grant_links.csv, plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml}
+  expected:
+  - {compare: contains, value: [WWDY609, WXXZ242, KZS25, WXTV479, WYFA017]}
+  - {compare: regex, of: all, value: '(?i)cancel'}
+  how_they_know: the week's files change the McGregor and Bridgeport licences (WWDY609, WXXZ242), cancel KZS25 and WXTV479 and add WYFA017; the report misses some of them
+- id: s9.rescreen_only_near
+  rule_id: R_rescreen
+  timeout: 400
+  action: {name: refresh, args: {baseline: '{in:base}', dailies: ['{in:d1}', '{in:d2}', '{in:d3}', '{in:d4}', '{in:d5}', '{in:d6}'], links: ['{in:grant}', '{in:plan}'], sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}'}}
+  inputs: {base: samples/paths/uls/wi_2026-12-06, d1: samples/paths/uls/daily/2026-12-06_sun, d2: samples/paths/uls/daily/2026-12-07_mon, d3: samples/paths/uls/daily/2026-12-08_tue, d4: samples/paths/uls/daily/2026-12-09_wed, d5: samples/paths/uls/daily/2026-12-10_thu, d6: samples/paths/uls/daily/2026-12-11_fri, grant: samples/paths/plan/grant_links.csv, plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s9.rescreen_count, tol: 6, match: any}
+  - {compare: timing, max_seconds: 30}
+  how_they_know: only about 50 of the 314 planned links are within reach of a changed licence; re-running everything every Monday is what she wanted to stop
+- id: s9.renewals_quiet
+  rule_id: R_admin
+  severity: minor
+  timeout: 400
+  action: {name: refresh, args: {baseline: '{in:base}', dailies: ['{in:d1}', '{in:d2}', '{in:d3}', '{in:d4}', '{in:d5}', '{in:d6}'], links: ['{in:grant}', '{in:plan}'], sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}'}}
+  inputs: {base: samples/paths/uls/wi_2026-12-06, d1: samples/paths/uls/daily/2026-12-06_sun, d2: samples/paths/uls/daily/2026-12-07_mon, d3: samples/paths/uls/daily/2026-12-08_tue, d4: samples/paths/uls/daily/2026-12-09_wed, d5: samples/paths/uls/daily/2026-12-10_thu, d6: samples/paths/uls/daily/2026-12-11_fri, grant: samples/paths/plan/grant_links.csv, plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml}
+  expected:
+  - {compare: regex, of: all, value: '(?i)\b(admin(istrative)?|paperwork|renewal|no technical)\b'}
+  - {compare: numeric, truth: truth/checks.json, key: s9.administrative_count, tol: 3, match: any}
+  how_they_know: Friday's file is 70-odd licence renewals in the north; they flood the report as if each one were a new conflict
+- id: s9.next_monday
+  rule_id: R_next_week
+  severity: unmissable
+  timeout: 400
+  action: {name: refresh, args: {baseline: '{in:base}', dailies: ['{in:d1}', '{in:d2}', '{in:d3}', '{in:d4}', '{in:d5}', '{in:d6}', '{in:d7}'], links: ['{in:grant}', '{in:plan}'], sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}'}}
+  inputs: {base: samples/paths/uls/wi_2026-12-06, d1: samples/paths/uls/daily/2026-12-06_sun, d2: samples/paths/uls/daily/2026-12-07_mon, d3: samples/paths/uls/daily/2026-12-08_tue, d4: samples/paths/uls/daily/2026-12-09_wed, d5: samples/paths/uls/daily/2026-12-10_thu, d6: samples/paths/uls/daily/2026-12-11_fri, d7: check_inputs/daily_extra/2026-12-14_mon, grant: samples/paths/plan/grant_links.csv, plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml}
+  expected:
+  - {compare: contains, value: [L05, WYVH156, P244]}
+  - {compare: regex, of: all, value: '(?i)\bL05\b'}
+  how_they_know: the Monday file adds a WYVH156 hop that aims a receiver straight down our Ontario-Hillsboro path on 11325 MHz; the refresh has to name L05

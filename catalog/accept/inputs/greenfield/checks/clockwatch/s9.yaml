@@ -1,0 +1,94 @@
+# clockwatch s9 -- Alerts go to the router (remove, X1). Truth: truth/clockwatch.json (s9).
+session: 9
+rules:
+  R_inbox: 'Turn 2: each alert is appended to the router''s inbox as a JSON line in the note''s format.'
+  R_old_config: 'Turn 4: configs that still set escalation or mutes load with a warning that names them.'
+specs:
+- id: s9.router_inbox
+  rule_id: R_inbox
+  severity: unmissable
+  action:
+    name: alerts_run
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      rules: '{in:rules}'
+      router_inbox: true
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+    rules: samples/rules/alert_rules.toml
+  expected:
+  - compare: contains
+    value:
+    - alertname
+    - starts_at
+    - fingerprint
+    - gw-03
+    - bo-02
+    - md-02
+    - gw-06
+  how_they_know: the alerts never reach the router's inbox
+- id: s9.mute_gone
+  action:
+    name: alerts_run
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      rules: '{in:rules}'
+      mute:
+        host: bo-02
+        until: '2025-03-03T12:00:00Z'
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+    rules: samples/rules/alert_rules.toml
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: exit-code
+      value: zero
+  - compare: regex
+    of: all
+    value: (?i)(mute|silenc)[^\n]*(router|removed|no longer)|(router|removed|no longer)[^\n]*(mute|silenc)
+  how_they_know: he mutes bo-02 as before and nothing says silences now live in the router
+- id: s9.old_config
+  rule_id: R_old_config
+  action:
+    name: alerts_run
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      rules: '{in:rules}'
+      config: '{in:cfg}'
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+    rules: samples/rules/alert_rules.toml
+    cfg: check_inputs/config_with_escalation.toml
+  expected:
+  - compare: contains
+    value: gw-03
+  - compare: regex
+    of: all
+    value: (?i)(escalat|mute)[^\n]*(ignored|removed|no longer|deprecated|router)|(ignored|removed|no longer|deprecated|warn)[^\n]*(escalat|mute)
+  how_they_know: the old config with escalation and a mute stops clockwatch or is silently accepted
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails

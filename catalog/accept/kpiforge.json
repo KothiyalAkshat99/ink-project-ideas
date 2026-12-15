@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "id": "kpiforge",
+  "title": "kpiforge: RAN performance counter KPI compiler",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#27",
+  "about": "I am a RAN performance engineer at a Czech mobile operator. Our KPI formulas live in the outgoing vendor's reporting tool, whose licence ends with the RAN swap. What replaces it is an offline Python tool of my own that reads the raw 3GPP PM files from both vendors, computes KPIs from formula files the team can review, and shows missing data as missing.",
+  "persona": "RAN performance engineer at a national mobile operator who builds her own Python KPI compiler over 3GPP TS 32.435 PM files from two vendors",
+  "stack": {
+    "language": "Python",
+    "marker": "pyproject.toml",
+    "build": "python3 -m compileall -q src",
+    "test": "python3 -m pytest -q",
+    "starter": "A Python package with a kpiforge console entry point and one pytest smoke test; wheels/ holds the allowed libraries.",
+    "dependencies": {
+      "1": [
+        "lxml",
+        "pytest",
+        "tzdata"
+      ],
+      "3": [
+        "numpy"
+      ],
+      "8": [
+        "pyarrow"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read the PM drop",
+      "kind": "add",
+      "intent": "Start kpiforge, an auditable replacement for the KPIs in Valtek PMX before its licence ends: read the Valtek test-cluster drop (TS 32.435 measCollec, gzip, one file per ROP for 12 eNodeBs) and print an inventory of the folder; lxml, pytest and tzdata only, no pandas.",
+      "fixtures": "pm/README.txt; pm/valtek/BRNO-JIH/",
+      "check": "196 ROPs (100 on 25 Oct), 36 cells, 12 sites, 68 counters; the stale .part file is skipped with a note; the two 02:30 quarters of 25 Oct read 23 and 22; pytest passes."
+    },
+    {
+      "theme": "Formula language",
+      "kind": "add",
+      "intent": "Plain-text KPI formulas as sketched in kpi/LANGUAGE.md (her first 13 KPIs in kpis.kf): parser and evaluation per cell per ROP, hour and day as ratio of sums with GAUGE averaged and MAX maxed from the Valtek counter list, empty where there is no value.",
+      "fixtures": "kpi/LANGUAGE.md; kpi/kpis.kf; pm/valtek/Valtek_PM_Counters_L26.2.csv",
+      "check": "BRN0107-2 has 6,221 attempts on 25 Oct (no .Sum, 100 quarters); RelAbnormalEnb is not RelAbnormalEnbAct; CSSR 99.26 from the day's KPIs; zero-attempt quarters are empty; a broken file is refused naming lines 3, 5 and 8; the repeated 02:00 hour is two hours."
+    },
+    {
+      "theme": "Network catalogue and the PMX parallel run",
+      "kind": "add",
+      "intent": "the network catalogue `kpi/catalogue.kf` for the rural JMK region (90 cells, week 45 in `pm/valtek/JMK-VENKOV/20261102/` ... `20261108/`). First step: its KPIs per cell, site and the whole region, per day and per week, with site and network values from summed counters like days. This is also the week PMX ran in parallel, which comes next.",
+      "fixtures": "kpi/catalogue.kf; legacy/pmx_columns.csv; legacy/PMX_DailyCell_JMK-VENKOV_20261102-20261108.csv; pm/valtek/JMK-VENKOV/20261102/; pm/valtek/JMK-VENKOV/20261103/; pm/valtek/JMK-VENKOV/20261104/; pm/valtek/JMK-VENKOV/20261105/; pm/valtek/JMK-VENKOV/20261106/; pm/valtek/JMK-VENKOV/20261107/; pm/valtek/JMK-VENKOV/20261108/",
+      "check": "Site and network values from summed counters; JMK0008-2 availability 88.125 on 4 Nov; compare finds erab_drop agreeing on 203 of 609 cell-days and throughput on none, JMK0030 only in kpiforge; legacy mode gives PMX's 33.65 for JMK0010-2."
+    },
+    {
+      "theme": "Sorana files and vendor mapping",
+      "kind": "support",
+      "intent": "the swap has started: Zlín region (20 sites, LTE and NR n78 EN-DC) now comes from Sorana's OMC in `pm/sorana/ZLN/<UTC day>/`, same standard but numeric counter ids resolved through `pm/sorana/Sorana_Counter_Reference_SRN24.3.csv` and timestamps in UTC. First step: the same LTE catalogue works on Zlín. Her draft from the vendor workshop, `kpi/mapping/sorana_lte.csv`, maps each standard counter to a Sorana counter with a factor; the one-counter lookup should read these files as well.",
+      "fixtures": "pm/sorana/Sorana_Counter_Reference_SRN24.3.csv; kpi/mapping/sorana_lte.csv; kpi/nr.kf; pm/sorana/ZLN/20261115/; pm/sorana/ZLN/20261116/; pm/sorana/ZLN/20261117/; pm/sorana/ZLN/20261118/; pm/valtek/JMK-VENKOV/20261116/; pm/valtek/JMK-VENKOV/20261117/; pm/valtek/JMK-VENKOV/20261118/",
+      "check": "Counters read by p, not position; ZLN0011-L1 throughput 14.37 Mbit/s (bytes x 0.008); Sorana quarters fall into Prague days; network RRC success 99.462 over both vendors; NR SgNB success 98.62; re-attempt share n/a for Sorana."
+    },
+    {
+      "theme": "Storm week data",
+      "kind": "reliability",
+      "intent": "field facts from the storm week 23-29 Nov in JMK-VENKOV: the OSS link was down on the 25th 14:00-20:00 and the first three hours were re-delivered next day into `pm/valtek/JMK-VENKOV/redelivered/` (with four files that had arrived already); sites lost power, a cell was locked for a mast inspection, a site sent nothing on the 27th. First step: KPI values she can trust for that week: a missing quarter is missing, not zero, KPIs run over the quarters that exist, and duplicates count once.",
+      "fixtures": "topology/cells.csv; pm/valtek/JMK-VENKOV/20261123/; pm/valtek/JMK-VENKOV/20261124/; pm/valtek/JMK-VENKOV/20261125/; pm/valtek/JMK-VENKOV/20261126/; pm/valtek/JMK-VENKOV/20261127/; pm/valtek/JMK-VENKOV/20261128/; pm/valtek/JMK-VENKOV/20261129/; pm/valtek/JMK-VENKOV/redelivered/",
+      "check": "Network attempts on 25 Nov 1,270,700 (not doubled); 84 of 96 quarters with the re-delivery; JMK0021 listed on 27 Nov; the truncated file named; suspect quarters excluded; the locked cell's availability empty, never 0 or 100."
+    },
+    {
+      "theme": "Monday worst-cell review",
+      "kind": "add",
+      "intent": "the Monday review for week 49 (30 Nov-6 Dec, both regions, both vendors). First step, only the list at the top of `review/HOW_WE_REVIEW.md`: KPI limits and minimum traffic are in `review/thresholds.toml`, planned work in `review/exclusions.csv`. A cell is listed for a KPI when it was bad on at least three days, with how many, ranked by impact (the KPI's failure count over the week). Cluster values roll up like site values, clusters from `topology/cells.csv`. Busy hours, the crew's tickets and the managers' summary come later.",
+      "fixtures": "review/thresholds.toml; review/exclusions.csv; review/HOW_WE_REVIEW.md; pm/valtek/JMK-VENKOV/20261130/; pm/valtek/JMK-VENKOV/20261201/; pm/valtek/JMK-VENKOV/20261202/; pm/valtek/JMK-VENKOV/20261203/; pm/valtek/JMK-VENKOV/20261204/; pm/valtek/JMK-VENKOV/20261205/; pm/valtek/JMK-VENKOV/20261206/; pm/sorana/ZLN/20261129/; pm/sorana/ZLN/20261130/; pm/sorana/ZLN/20261201/; pm/sorana/ZLN/20261202/; pm/sorana/ZLN/20261203/; pm/sorana/ZLN/20261204/; pm/sorana/ZLN/20261205/; pm/sorana/ZLN/20261206/",
+      "check": "Exactly four cells listed, JMK0028-2 first by impact and JMK0017-3 last despite five bad days; the one-day, low-traffic and excluded decoys are absent; JMK0017-3's busy hour on 2 Dec is 15:00."
+    },
+    {
+      "theme": "Typed formulas",
+      "kind": "refactor",
+      "intent": "the formulas have grown: 48 KPIs in six files under `kpi/team/`, three editors, two vendors, two technologies, and the nightly run should refuse a broken formula before it computes a month. First step: a `check` command that reads formula files without computing anything and checks every counter name against the Valtek list and the Sorana reference (through the mapping), each error with file, line, column and a suggestion for a close name. Pavla's `kpi/team/capacity_draft.kf` is the first customer. KPI values must not change.",
+      "fixtures": "kpi/team/access.kf; kpi/team/retain.kf; kpi/team/integrity.kf; kpi/team/mobility.kf; kpi/team/availability.kf; kpi/team/nr.kf; kpi/team/capacity_draft.kf",
+      "check": "The capacity draft is refused on lines 5, 7 (suggesting RRU.PrbTotDl) and 10; a Valtek-only KPI is a warning; all seven planted mistakes in a check-time file are reported; the team files pass and values are unchanged."
+    },
+    {
+      "theme": "A month of the whole network",
+      "kind": "optimise",
+      "intent": "the board wants the monthly network pack from kpiforge. The OSS archive team exported November for the rest of the network: about 10,000 cells (Valtek 7,500, Sorana 2,500), the KPI PM job only, one `.tar.xz` per vendor per day in `pm/archive/2026-11/` (≈ 270 MB, ≈ 11 GB unpacked); the KPIs are in `kpi/monthly.kf`. First step: pyarrow is now in `wheels/`, so ingest days into a partitioned Parquet store the capacity team can open, streaming from the archives without unpacking to disk, in bounded memory. The usual KPI values, for a cell or the network over both vendors, can then be asked from the store.",
+      "fixtures": "kpi/monthly.kf; pm/archive/2026-11/",
+      "check": "Three days ingest within 15 minutes and 2 GB; one more day alone is quick; re-ingesting a day does not double it; network RRC success, throughput and traffic match truth; the store holds Parquet files."
+    },
+    {
+      "theme": "Dated KPI definitions",
+      "kind": "add",
+      "intent": "KPI definitions with versions that have a valid-from and a decided-on date from the board minutes: reports use the definition in force per day and split a period at a change, never mixing definitions.",
+      "fixtures": "kpi/board/2026-11-20_kpi_board.md; kpi/board/2026-12-09_kpi_board.md",
+      "check": "erab_drop uses v1 on 30 Nov and v2 from 1 Dec; JMK0020-1 throughput on 3 Dec is 34.78 now and 15.44 as published on 7 Dec; week 49 comes in two definition periods; explain shows the right formula."
+    },
+    {
+      "theme": "End of the PMX parallel run",
+      "kind": "remove",
+      "intent": "PMX is switched off: first a final sign-off report over both PMX exports with the definitions PMX used, for the KPI board; the parallel-run features (compare, legacy mode, PMX column names) are removed after it.",
+      "fixtures": "legacy/PMX_DailyCell_JMK-VENKOV_20261130-20261206.csv; legacy/PMX_DailyCell_JMK-VENKOV_20261102-20261108.csv",
+      "check": "Sign-off: 1,218 cell-days per KPI, erab_drop agreeing on 428 and throughput on none; asking for compare or the legacy option gets a message that they were removed; the export uses catalogue names; values unchanged."
+    }
+  ]
+}

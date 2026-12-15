@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "id": "cookhouse",
+  "title": "cookhouse - incremental asset cooker for a Montreal studio's in-house engine",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#25",
+  "about": "I'm a tools programmer at a small Montreal studio with its own engine. Our assets are cooked by a pile of Python scripts that recook everything every time and sometimes give different bytes on different machines. I'm writing cookhouse in C++: it cooks OBJ meshes, PNG textures, materials, levels and string tables into the exact runtime formats the engine team specifies, for pc and our handheld target, with a content-addressed cache on the team drive, a dependency graph so an edit recooks only what depends on it, identical bytes on any number of threads, a cache that survives a laptop dying mid-cook, French string rules for Québec and France, and a cache format that can evolve while the other office still runs the old version. No web.",
+  "persona": "Junior tools programmer (he), 18 months at a small game studio in Montreal; writes clean modern C++ and knows the engine's formats well, but has never had to make output deterministic across threads, writes files in place, and assumes French is one locale",
+  "stack": {
+    "language": "C++20 (g++ 13), CMake + Ninja, CTest; doctest, stb_image and picosha2 vendored in third_party/ from s1; std::thread for parallel cooks",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder with Olivier's content/ (meshes as OBJ, textures as PNG, cookhouse.ini) and notes/ (the engine team's runtime format note and the cache note), plus third_party/ with doctest.h, stb_image.h and picosha2.h; the model creates the CMake project with an executable cookhouse and a doctest test target registered with CTest. No network.",
+    "dependencies": {
+      "1": [
+        "doctest 2.4.11 (single header)",
+        "stb_image 2.30 (single header, PNG decoding)",
+        "picosha2 1.0.1 (single header, SHA-256)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Meshes and textures",
+      "kind": "add",
+      "intent": "the studio's assets are cooked by a pile of Python scripts that recook everything every time and sometimes give different bytes on different machines, so Olivier is writing `cookhouse`, a C++ cooker that makes exactly what the engine reads. First step, pc and meshes only: cook `content/meshes/*.obj` into `out/pc/` byte for byte as the mesh part of Mathieu's note says (`notes/formats_mesh_texture.md`), with the `manifest.tsv` of ids, and a small `inspect` that prints a cooked mesh's vertex and index counts and its bounds so he can check one by eye.",
+      "fixtures": "content/meshes/; content/textures/; content/cookhouse.ini; notes/formats_mesh_texture.md; notes/cache_v1.md",
+      "check": "Every cooked mesh and texture id equals the format note's bytes (31 files); vertex counts and bounds of four meshes (the harbour terrain has 65,792 vertices, so 32-bit indices); a 100 x 60 texture is refused naming the file; a face pointing past the vertex list does not crash.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the textures: cook `content/textures/*.png` for pc by the texture part of the same note, into the same manifest; a texture with a wrong size is refused by name",
+          "check": "ids, refusals"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"the harbour terrain is garbage in the engine\"",
+          "check": "32-bit indices"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the artists should not cook the same file twice: a cache on the team drive (`--cache DIR`) in Mathieu's v1 entry format (`notes/cache_v1.md`)",
+          "check": "cache (no spec here; s6 and s9 use the entries)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`inspect` for a cooked texture too: the stored mips with their sizes, and one mip written out as a PNG to look at",
+          "check": "texture inspect (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Materials, levels, handheld",
+      "kind": "add",
+      "intent": "a level still cannot run from the new cooker's output: it needs its materials and the level file itself. Cook `content/materials/` and `content/levels/` for pc into the same output and manifest, with the byte layouts in `notes/formats_material_level.md`.",
+      "fixtures": "content/materials/; content/levels/; notes/formats_material_level.md; notes/auto_lod.md",
+      "check": "All 47 pc and 47 handheld ids equal the note's bytes; the 17 LOD1 files follow the clustering rule.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the same content for the handheld, the studio's second platform: every mesh, texture, material and level in its handheld layout, side by side with pc",
+          "check": "quantisation, half-size mips"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Geneviève's request (`notes/auto_lod.md`): a first LOD cooked next to every mesh, listed in the manifest",
+          "check": "R_lod"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "two materials show each other's textures in the engine",
+          "check": "slot order"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "inspect reads the new files too: a material with its textures by name, a level with what it places and where, so he can see why a level looks wrong without starting the engine",
+          "check": "inspect for MAT1 and LVL1 (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Only what changed",
+      "kind": "refactor",
+      "hard": [
+        "H2"
+      ],
+      "intent": "artists wait for a full cook after every small edit: it rereads and rehashes everything. Keep a dependency graph, so that after an edit only the assets it reaches are recooked and unchanged sources are not even read, with `--stats` (sources read, assets cooked, cache hits) to show it. Geneviève's first edit to try is `edits/crate_v2.mat`.",
+      "fixtures": "edits/crate_v2.mat; edits/crate_commentaire.mat; edits/rust_v2.png",
+      "check": "H2: after the crate material edit exactly 5 assets are cooked (the material and the 4 levels using it) with at most 10 sources read and the manifest equal to a clean cook; a comment-only edit cooks 1; the rust decal edit cooks 5 and gives the clean cook's manifest; an unchanged rerun cooks 0.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "\"quai_03 still has the old crate in the engine\"",
+          "check": "stale ids"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Geneviève only changed a comment in the crate material (`edits/crate_commentaire.mat`) and four levels were recooked: when a recooked file comes out with the same bytes, stop there",
+          "check": "early cutoff"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "artists ask why their cook took long: a `why` command that says for an asset which changed source pulled it in, along the chain texture, material, level",
+          "check": "explain the graph (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "the repainted rust texture (`edits/rust_v2.png`), and a source file deleted and added back: the same result as a clean cook",
+          "check": "graph survives changes"
+        }
+      ]
+    },
+    {
+      "theme": "String tables",
+      "kind": "add",
+      "intent": "the writers' strings join the cook: `content/strings/ui.tsv` holds the texts in English and fr-CA, and the engine wants one cooked table per locale, in the layout `notes/strings.md` gives. They go into the manifest like every other asset.",
+      "fixtures": "content/strings/ui.tsv; loc_drop_2026-01/ui.tsv; notes/strings.md",
+      "check": "The lint reports exactly dialog.cold, save.fail and tutorial.drop; previews give 0 vie restante, 0 lives left and 5 caisses livrées; the cooked string tables match the note.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the loc team's January draft (`loc_drop_2026-01/ui.tsv`) crashed the game on a placeholder that does not exist in English: a lint that names the key and the placeholder names that differ, and fails the cook",
+          "check": "lint"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "QA reads every fr-CA string before a release: a preview that shows one key in one locale with a given number, exactly as the engine will show it",
+          "check": "plural forms"
+        },
+        {
+          "when": "turn 4 (B? (fallback T))",
+          "intent": "\"QA: 0 vies restantes is wrong\"",
+          "check": "French plural"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "lint as error or warning (explain)",
+          "check": "judgement"
+        }
+      ]
+    },
+    {
+      "theme": "Eight threads, same bytes",
+      "kind": "optimise",
+      "hard": [
+        "H5"
+      ],
+      "intent": "a full cook of pc and handheld takes too long on one core: a worker pool (`-j N`) for the cook, with the same files and the same manifest for any N.",
+      "fixtures": "none new",
+      "check": "H5: the out/pc and out/handheld trees cooked with 8 threads equal the 1-thread trees file for file; two 8-thread cooks are identical; the ids still match the format notes."
+    },
+    {
+      "theme": "The half-written entry",
+      "kind": "reliability",
+      "hard": [
+        "H4"
+      ],
+      "intent": "Sophie's mail (`notes/sophie_2026-03-12.txt`): a laptop died mid-cook, and a truncated cache entry was served to everyone. Entries must only ever appear complete, and a damaged one is never used but cooked again. To prove it Olivier wants a kill hook that stops the cooker in the middle of writing the k-th entry, and a `cache verify` that counts the damaged entries afterwards.",
+      "fixtures": "notes/sophie_2026-03-12.txt",
+      "check": "H4: after a kill in the middle of the 3rd cache write the verification finds no damaged entry and the next cook's output is correct (also after a kill at the 20th); the damaged team cache's truncated entry and bad-checksum entry are both reported and recooked.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the count says two are damaged in the team cache but not which: list each one by its asset with what is wrong (cut short, checksum), so he can tell whose cook it was",
+          "check": "listing"
+        },
+        {
+          "when": "turn 3 (W? (fallback L))",
+          "intent": "\"every cook now rehashes the whole cache\"",
+          "check": "verification cost"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the team drive fills up: a `cache clean` that removes damaged entries, leftover temp files of dead cooks and entries nobody used for N days, with a dry run first, and safe while a colleague is cooking",
+          "check": "clean-up (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Auto LODs out",
+      "kind": "remove",
+      "intent": "Geneviève: artists author LODs by hand now; the auto LOD1 files are unused, break rock silhouettes when not overridden and double mesh cook time and cache size. Remove the feature, its option and its cache entries.",
+      "fixtures": "notes/genevieve_2026-04-28.txt",
+      "check": "No .lod1.msh files are cooked; the help offers no LOD option."
+    },
+    {
+      "theme": "fr-FR next to fr-CA",
+      "kind": "support",
+      "hard": [
+        "H14"
+      ],
+      "intent": "the European publisher wants French too: the March drop (`loc_drop_2026-03/ui.tsv`) adds an fr-FR column, and France does not space its punctuation the way Québec does. Cook the third locale and apply each locale's spacing and quotation marks at cook time, as in the typography part of `notes/typographie_fr.md`.",
+      "fixtures": "loc_drop_2026-03/ui.tsv; notes/typographie_fr.md",
+      "check": "H14: the cooked text of ten typography test strings in en, fr-CA and fr-FR exactly (no doubled spaces, 10:30 and placeholders untouched); the codex orders for fr-CA (côte before coté), fr-FR (coté before côte) and en.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the codex menu comes out in code-point order: cook its sorted key list per locale, following the sorting part of the note",
+          "check": "orders"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"Ouah !!! has three spaces in fr-FR\"",
+          "check": "runs"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the publisher's reviewer wants to check the French without the game: a review sheet with every key, the text as typed, and the cooked fr-CA and fr-FR side by side, with the invisible spaces made visible and the lines where the two differ marked",
+          "check": "review export (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Cache entries v2",
+      "kind": "support",
+      "hard": [
+        "H3"
+      ],
+      "intent": "the Québec City office still runs the old cookhouse on the same team drive while Mathieu wants a richer entry format. Write new entries in his v2 layout (`notes/cache_v2.md`) under `v2/`; keep using the v1 entries that are there without rewriting them, and treat a file of an unknown kind as a miss and leave it alone.",
+      "fixtures": "notes/cache_v2.md",
+      "check": "H3: with the Québec office's v1 cache only 3 assets are cooked (barrel's CKH3 entry and the two string tables) and the output is correct; the CKH3 file is untouched; new entries are written as CKH2, none as CKH1.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "Mathieu wants to see what an entry is: `cache explain` on an entry, v1 or v2, prints its kind, platform, source and dependencies, or says what the old format cannot tell",
+          "check": "R_explain"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"Québec says their cookhouse can't read the cache any more\"",
+          "check": "no rewrite"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "when can v1 go? After a cook, and for the whole team drive, show how many hits came from v1 and from v2, how many entries and bytes each still holds, and when a v1 entry was last used",
+          "check": "cache report (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "The new exporter",
+      "kind": "reliability",
+      "intent": "The art team moved to the Blender 4 exporter and its OBJ files fail or cook wrong: CRLF, negative indices, quads and five-sided faces, vt with a third number, l records, o/s/usemtl lines, end-of-line comments and corners without texture coordinates.",
+      "fixtures": "exporter/crate.obj; exporter/barrel.obj; exporter/rock_03.obj; exporter/barrel_novt.obj; notes/genevieve_2026-05-20.txt",
+      "check": "The four exporter files cook to the ids the format note gives (the three re-exported meshes equal the originals)."
+    }
+  ]
+}

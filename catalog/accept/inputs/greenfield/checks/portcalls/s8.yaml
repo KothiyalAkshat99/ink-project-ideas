@@ -1,0 +1,59 @@
+# portcalls s8 -- The port's own receiver: AIVDM (support). Hand-written 2026-12-12. Truth: truth/portcalls.json.
+session: 8
+specs:
+- id: s8.same_calls
+  severity: unmissable
+  action: &id001
+    name: register_nmea
+    args:
+      logs: '{in:logs}'
+      zones: '{in:zones}'
+      from: '2023-01-06'
+      to: '2023-01-08'
+  inputs: &id002
+    logs: samples/receiver
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+  - compare: regex
+    value: (?is)UNI SUNSHINE.{0,250}2023-01-06[T ]10:07|2023-01-06[T ]10:07.{0,250}UNI SUNSHINE
+  - compare: regex
+    value: (?is)COSCO BOSTON.{0,250}2023-01-07[T ]10:02|2023-01-07[T ]10:02.{0,250}COSCO BOSTON
+  - compare: contains
+    value:
+    - MAERSK TAURUS
+    - TK-1
+  how_they_know: calls decoded from the receiver log differ from the Marine Cadastre ones for the same days (names from type
+    5, positions from types 1-3)
+- id: s8.jumps
+  action: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*(BASIC GLORY|CMB CHARDONNAY)[^\n]*CT-1)
+  how_they_know: the receiver's position jumps into CT-1 create calls for anchored ships
+- id: s8.static_names
+  action:
+    name: register_nmea
+    args:
+      logs: '{in:logs}'
+      zones: '{in:zones}'
+      from: '2023-01-06'
+      to: '2023-01-08'
+  inputs:
+    logs: samples/receiver
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+    compare: contains
+    value:
+    - AOM ELENA
+    - CLAUDE A. DESGAGNES
+    - SEASPAN FRASER
+  how_they_know: vessel names from the two-part static reports (type 5) are missing, so calls show bare MMSIs
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

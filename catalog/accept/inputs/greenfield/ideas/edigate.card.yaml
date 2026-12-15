@@ -1,0 +1,186 @@
+# One-page card for edigate (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/edigate.md. Written 2026-12-12 by the new50 carding pass.
+project: edigate-i1
+idea: edigate
+model: tinker/inkling-1106-1040
+machine: other (needs a JDK 21 host; jade has no JDK)
+sessions: 10
+folder: edigate-i1
+ses_prefix: gfeg
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'edigate: a Java 21 / Maven (offline) CLI and library that tokenizes UN/EDIFACT interchanges (UNA, release character,
+  syntax levels UNOA/UNOC), checks envelopes, validates IFTMIN/IFTSTA/DESADV against real directory definitions (D96A, D01B,
+  D16B), overlays each partner''s implementation guide written in the persona''s YAML, reports errors by segment position
+  and rule, diffs guide versions with impact on stored messages, and validates 200 000 messages a day. No web output.'
+stack:
+  language: Java 21, Maven 3.9 offline (local repository), JUnit 5
+  deps_by_session:
+    s1:
+    - picocli
+    - junit-jupiter
+    s3:
+    - snakeyaml
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: an EDI analyst at a freight forwarder
+    who used to develop the forwarder''s transport management system in Java'
+roadmap:
+- n: 1
+  theme: Tokenizer and envelope
+  kind: add
+  turn1_intent: 'Partner errors only surface when a container goes missing, so Mirela starts edigate, a Java CLI that will
+    check every inbound EDIFACT interchange against the directories and her partner guides. First move: read interchanges
+    with their UNA service string or default separators and the release character, and check the envelope references and counts
+    over a day''s inbound folder.'
+  fixtures:
+  - interchanges/inbound/20250303/
+  hidden_checks: The four interchanges with wrong UNT or UNZ counts, a UNT reference mismatch or no UNZ are named; UNA and
+    one-segment-per-line files read clean.
+- n: 2
+  theme: 'The D96A directory: IFTMIN'
+  kind: add
+  turn1_intent: 'the envelope gate runs; next it has to understand the messages, because a booking with a piece missing still
+    gets through. Validate Nordline''s IFTMIN booking messages (`interchanges/inbound/20250304/`) against the message structure
+    in the D96A directory (`directories/D96A/`): which segments and groups may come, in which order, which are mandatory and
+    how often each may repeat. Elements inside the segments come later.'
+  fixtures:
+  - directories/D96A/
+  - directories/service_V3/
+  - interchanges/inbound/20250304/
+  - notes/coded_elements.txt
+  hidden_checks: Six bad IFTMINs are flagged (missing BGM, ten DTMs, unknown XYZ, 78-character text, a letter in a weight,
+    party XX); correct ones are clean.
+- n: 3
+  theme: Partner guides on top
+  kind: add
+  turn1_intent: 'the standard lets through what a partner''s own guide forbids. Her guide files (`guides/*.yaml`, her own
+    layout, transcribed from the partners'' PDFs) hold those rules: apply each sender''s guide on top of the standard to a
+    day''s messages (`interchanges/inbound/20250305/`), and name the guide''s own rule id in the finding.'
+  fixtures:
+  - guides/
+  - interchanges/inbound/20250305/
+  hidden_checks: Eight guide rule hits are named; a message with one BM reference among several RFFs does not trip the at-least-one-BM
+    rule.
+- n: 4
+  theme: An error report people can act on
+  kind: add
+  turn1_intent: 'operations and partners need a report per interchange they can act on. For each finding, whether it comes
+    from the standard (structure, element lengths, numbers, code lists) or from a guide rule: segment position in the message,
+    segment tag, element position and id, the rule, and the value found, in plain sentences.'
+  fixtures:
+  - interchanges/inbound/20250304/
+  - interchanges/inbound/20250305/
+  hidden_checks: The over-long FTX is reported at segment 14 and the CA party at segment 11 under rule NRI-01.
+- n: 5
+  theme: Release characters in free text
+  kind: reliability
+  turn1_intent: 'Lough Freight''s first day of test messages (`interchanges/inbound/20250310/`, `notes/loughfreight_onboarding.txt`)
+    is flagged from end to end, and the partner says every file is valid: their driver notes escape apostrophes, plus signs
+    and colons. Find out who is right and get the files read properly; she checks by printing a file''s segments with the
+    notes as readable text.'
+  fixtures:
+  - interchanges/inbound/20250310/
+  - notes/loughfreight_onboarding.txt
+  hidden_checks: All eight interchanges are valid and their free texts come out intact, including doubled and trailing release
+    characters.
+- n: 6
+  theme: Baltic Ro-Ro moves to D01B
+  kind: support
+  turn1_intent: Baltic Ro-Ro moved IFTSTA to D01B on 17 March (`notes/balticro_migration.txt`, their guide 2.0), and the tool
+    knows only D96A. Load the D01B directory next to it so that their new messages (`interchanges/inbound/20250317/`) validate;
+    their older D96A messages stay valid.
+  fixtures:
+  - directories/D01B/
+  - interchanges/inbound/20250317/
+  - guides/BALTICRO_IFTSTA_D01B_v2.0.yaml
+  - notes/balticro_migration.txt
+  hidden_checks: Correct D01B messages are clean, the ZZZZ party is flagged, and the partner's D96A messages still pass.
+- n: 7
+  theme: What changed in a partner's guide
+  kind: add
+  turn1_intent: Nordline sent IFTSTA guide v4.0 (`guides/NORDLINE_IFTSTA_D96A_v4.0.yaml`) and, as always, no list of changes.
+    Before she answers them she wants to see what changed from v3.2, rule by rule.
+  fixtures:
+  - guides/NORDLINE_IFTSTA_D96A_v4.0.yaml
+  hidden_checks: Added, removed and changed rules are listed, with the two stored interchanges newly failing and two newly
+    passing.
+- n: 8
+  theme: Rules from guide files, sixty partners
+  kind: refactor
+  turn1_intent: she has now transcribed all 60 partners (`guides_all/`), and rule kinds are still hard-coded for the first
+    partners in places. Make every rule come from the guide files through one engine, and run the day with all 60 partners
+    (`interchanges/inbound/20250324/`) through it.
+  fixtures:
+  - guides_all/
+  - interchanges/inbound/20250324/
+  hidden_checks: The sixty-partner day reports partner-rule findings by rule id; the original partners' results are unchanged.
+- n: 9
+  theme: D16B and UNOC for Alpentrans
+  kind: support
+  turn1_intent: Alpentrans (road, DE/AT/CH/FR) connects on 31 March with IFTSTA in directory D16B, UNOC syntax version 4;
+    the files are ISO-8859-1. Get their first day (`interchanges/inbound/20250331/`) read and validated against `directories/D16B/`.
+  fixtures:
+  - directories/D16B/
+  - directories/service_V4/
+  - interchanges/inbound/20250331/
+  - notes/alpentrans_onboarding.txt
+  hidden_checks: Alpentrans messages are clean with umlauts intact; a UNOA message with lowercase and accented letters is
+    flagged.
+- n: 10
+  theme: 200 000 messages a day
+  kind: optimise
+  turn1_intent: the company wants every message checked on arrival, and a full day's volume (`interchanges/volume/20250407/`,
+    2 000 files, 200 000 messages) takes far too long. It must validate in one run in a couple of minutes, with the same findings.
+  fixtures:
+  - interchanges/volume/20250407/
+  hidden_checks: The day validates within two minutes and finds every message with a wrong UNT count; small days are unchanged.
+assets:
+  manifest: assets/edigate/ASSETS.md
+  file_manifest: assets/edigate/MANIFEST.json
+  samples: assets/edigate/samples/
+  generators: assets/edigate/gen/
+  truth: assets/edigate/truth/
+  check_inputs: assets/edigate/check_inputs/
+checks:
+  dir: checks/edigate/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: OpenJDK 21 (Temurin 21.0.x) + Maven 3.9.x with a pre-filled local repository (~/.m2), mvn -o
+  system_libs: none
+  system_packages:
+  - temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine)
+  - maven 3.9.9 (user-space tarball is fine)
+  qa_tools: none beyond the product
+  display: headless
+  jade_ok: false
+  deps_by_session:
+    s1:
+    - info.picocli:picocli:4.7.6
+    - org.junit.jupiter:junit-jupiter:5.11.3
+    - org.apache.maven.plugins:maven-surefire-plugin:3.5.2
+    - org.apache.maven.plugins:maven-compiler-plugin:3.13.0
+    - org.apache.maven.plugins:maven-jar-plugin:3.4.2
+    s3:
+    - org.yaml:snakeyaml:2.3
+  staging_per_session_mb:
+    s1: 5.4
+    s2: 5.4
+    s3: 5.4
+    s4: 5.4
+    s5: 5.4
+    s6: 5.5
+    s7: 5.5
+    s8: 5.6
+    s9: 5.6
+    s10: 59
+  build_dirs_mb:
+    m2_repository: 60
+    target: 15
+  difficulty: 4
+  asset_tier: real

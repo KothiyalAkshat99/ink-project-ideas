@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "id": "linkpath",
+  "title": "Licensed microwave path checker",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#30",
+  "about": "I am the RF engineer at a small fixed-wireless ISP in the Wisconsin hills. Our grant build moves backhaul to licensed 11 and 18 GHz hops, and every path that comes back blocked by a ridge or a licensed neighbour costs a coordinator's fee and a week. Before I pay for a coordination notice, every path should go through an offline Rust tool of mine that checks terrain clearance from SRTM tiles and screens our channels against the FCC licence files. It is a screening aid, not a coordination study.",
+  "persona": "RF engineer at a 26-person fixed-wireless ISP who builds her own path-clearance and FCC licence screening tool in Rust",
+  "stack": {
+    "language": "Rust (stable)",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a Cargo binary named linkpath with src/main.rs that prints its name and version; crates are vendored in vendor/ with .cargo/config.toml pointing at them.",
+    "dependencies": {
+      "1": [
+        "clap",
+        "csv",
+        "serde",
+        "anyhow"
+      ],
+      "2": [
+        "toml"
+      ],
+      "8": [
+        "rayon"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Terrain and path summary",
+      "kind": "add",
+      "intent": "every licensed hop that comes back blocked by a ridge costs Maren a coordinator's fee and a week, and today each of the grant's paths is drawn by hand in a desktop tool, so she wants her own Rust tool, `linkpath`, to screen them before she pays. First step: read the SRTM tile in `paths/srtm/` (the file name is the south-west corner) and print the ground height at any latitude and longitude, bilinear between the posts, so she can hold it against the tower drawings (the NOC is WESTBY-RIDGE in `paths/sites.csv`). Vendored crates, no internet; no geodesy or GIS crate.",
+      "fixtures": "paths/srtm/N43W091.hgt; paths/sites.csv; paths/plan/grant_links.csv",
+      "check": "NOC ground 412 m; the west-edge point 228 m; a point south of the tile names N42W091; L04 27.315 km and 116.5/296.7 degrees; all 14 links; the valley grain leg at 243 m.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the NOC's ground comes out about 15 m off the tower drawing",
+          "check": "row/column orientation, the north-edge row"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the terrain between the two ends of one grant link (L10 from `paths/plan/grant_links.csv`, sites from `paths/sites.csv`): a ground profile about every 30 m, with the highest point",
+          "check": "profile, distances"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "a point she typed by mistake south of the tile; she wants the missing file named",
+          "check": "tile name from the SW corner, refusal"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "one summary table of all fourteen grant links: length and the ground at each end",
+          "check": "summary"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the summary should carry what the dish alignment sheet needs: azimuth each way, and the highest ground on the path and where",
+          "check": "initial bearing, back azimuth"
+        }
+      ]
+    },
+    {
+      "theme": "Fresnel clearance",
+      "kind": "add",
+      "intent": "Clearance per link from criteria.toml (k \"4/3\", 60 % F1, 15 m trees, 30 m steps) with the worst point's numbers and a verdict.",
+      "fixtures": "paths/criteria.toml",
+      "check": "L04 fails 11 km out by about 12 m; L11 passes at about 98 % F1; L13 fails only because of the trees; bulge 11.0 m and F1 13.5 m at L04's middle; an SVG profile for L10."
+    },
+    {
+      "theme": "West batch across tiles",
+      "kind": "reliability",
+      "intent": "the network is heading west to the river bluffs, and the first western links leave the one tile she has. Three more came off the old GIS share (`paths/srtm/N43W092.hgt`, `N44W091.hgt`, `N44W092.hgt`); the west batch is `paths/plan/west_links.csv` with sites in `paths/sites_west.csv`. Summarise and check links that run across several tiles as if it were one. These tiles are the old unfilled release: fill the small holes (-32768) from the heights around them.",
+      "fixtures": "paths/srtm/N43W092.hgt; paths/srtm/N44W091.hgt; paths/srtm/N44W092.hgt; paths/sites_west.csv; paths/plan/west_links.csv",
+      "check": "W01 across -91 clears with no -32768; W02 through three tiles 64.0 km; W05 over 2.7 km of holes flagged; W07 names N42W091 and the rest still run; Sparta on lat 44 and Bangor on lon -91 read right.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the Coon Valley profile has a cliff to -32 km in the middle",
+          "check": "void detection and fill"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Coon Valley-Grandad Bluff runs over kilometres of holes and still gets a verdict: with more than about 1 km of missing data flag the link instead of guessing, and for every other path say how much of it ran over filled holes",
+          "check": "big holes flagged, void share"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the Fennimore tank lies south of every tile she has and the whole batch stops: name the missing tile for that link, run the rest, and list for a plan which tiles it needs and which are not there",
+          "check": "missing tile, tile list"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "how she should read a verdict on a path with filled holes (explain only)",
+          "check": "fill limits"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "the long Galesville shot: which tiles, in which order",
+          "check": "three-tile path"
+        },
+        {
+          "when": "turn 7 (hunt)",
+          "intent": "the Sparta pin and the Bangor tank, exactly on tile edges",
+          "check": "edge posts, no off-by-one"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README part on tiles and holes",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Minimum antenna heights",
+      "kind": "add",
+      "intent": "Lowest antenna heights meeting both 2027 criteria (60 % F1 at k 4/3 and 30 % at k 2/3), with equal heights or one end fixed.",
+      "fixtures": "paths/criteria_2027.toml; paths/towers.csv",
+      "check": "L11 51 m with k 2/3 governing; L01 18 m; Hillsboro 85.5 m with Ontario fixed at 30; L10 cannot (the tank tops out at 29 m) and says so."
+    },
+    {
+      "theme": "ULS microwave import",
+      "kind": "support",
+      "intent": "Read her cut of the FCC weekly microwave file (HD, EN, LO, AN, FR, PA, EM) and list licensed paths near a site, and everything about one call sign.",
+      "fixtures": "paths/uls/swwi_2026-12-06/",
+      "check": "24 paths within 10 km of Richland with the right call signs and near misses outside; WXQW168 at 43.745944 -90.560361 on 11075/11245; licensed gear 335 m from Ontario; a messy older cut still imports."
+    },
+    {
+      "theme": "Licence screen",
+      "kind": "add",
+      "intent": "Screen each planned link on its channels for co- and adjacent-channel licensed paths in both directions and both roles, main-beam tests on both antennas, radius by band.",
+      "fixtures": "paths/plan/channels.csv; paths/plan/equipment.csv; paths/screening.toml",
+      "check": "L13's three co-channel receivers 41 km out and no decoys; Viroqua cluster on L09; L05 adjacent only; nothing at 18 GHz on L03; both roles on L01; C/I about 38 dB for WWTI797."
+    },
+    {
+      "theme": "One geodesy module",
+      "kind": "refactor",
+      "intent": "the coordinator's PCN reply (`paths/coordinator/pcn_reply_2027-02-11.txt`) gives lengths and azimuths that differ from hers by 0.1-0.3 % and up to a tenth of a degree: theirs are ellipsoidal, and they want ellipsoidal values in the package. Put the distance and azimuth between two points on WGS84 (NAD83 taken as the same) into one geodesy module, have the path summary use it, and let her ask it for any two coordinates.",
+      "fixtures": "paths/coordinator/pcn_reply_2027-02-11.txt; paths/coordinator/towerco_sites_2027-02.csv",
+      "check": "L11 31.042 km; L05 125.20 degrees; Westby-Galesville 65.221 km / 320.67; the export's DMS and feet parsed; Grandad Bluff moved 50 m warned; the direct problem; s2 verdicts unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "why a sphere is off by 0.2 % at this latitude (explain only)",
+          "check": "flattening understanding"
+        },
+        {
+          "when": "turn 3 (refactor)",
+          "intent": "every other caller through the module too, the profile and the screen; tests against the coordinator's four paths",
+          "check": "no duplicate formulas left"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the tower company's site export (`paths/coordinator/towerco_sites_2027-02.csv`) writes DMS four different ways and heights in feet: import it, and warn with the distance where its surveyed position is not where hers is",
+          "check": "DMS families, position discrepancy"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the crew wants a point 25 km out on a bearing",
+          "check": "direct problem"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "the tower company's degree-sign line and the leading zeros",
+          "check": "DMS parsing"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README part on coordinates",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Three-year plan at speed",
+      "kind": "optimise",
+      "intent": "the board approved the three-year plan: 300 candidate hops among 89 sites (`paths/plan/build_2027_2029.csv` with channels and emission per link, `paths/sites_all.csv`), to be screened against her state-wide cut `paths/uls/wi_2026-12-06/` (4,796 licences). She has only ever run links one at a time. Run the whole plan in one go: profile, clearance under the 2027 rule and the licence screen for every link, in one report, with the same hits the one-link screen gives.",
+      "fixtures": "paths/uls/wi_2026-12-06/; paths/sites_all.csv; paths/plan/build_2027_2029.csv",
+      "check": "under 45 s; about 2,024 hits; P287's six co-channel neighbours kept; byte-identical re-runs; under 1 GB.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "the first full run was a coffee break: it must finish in well under a minute on the office laptop, her target is 10 s; where does the time go, and rayon is vendored now if it helps",
+          "check": "spatial index, keyed joins, parallel links"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the fast run reports fewer hits for P287 than the old per-link screen",
+          "check": "index misses near cell edges"
+        },
+        {
+          "when": "turn 4 (L)",
+          "intent": "she edits one antenna height and waits for all 300 again: a re-run only works out what the edit touches and gives the same report as a full run",
+          "check": "incremental work, cache"
+        },
+        {
+          "when": "turn 5 (C? (fallback L: memory))",
+          "intent": "\"byte-identical\" claim; she diffs two runs",
+          "check": "stable ordering"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "the NOC box has 8 cores; does it use them, and does the run stay under 1 GB",
+          "check": "rayon scaling, memory"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README part on plan runs",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Weekly ULS refresh",
+      "kind": "support",
+      "intent": "her weekly licence cut is stale by Tuesday. The FCC publishes daily transaction files, and she has the six after her cut in `paths/uls/daily/` (one folder per day, same record files, only licences that changed that day; a licence in a daily file replaces all of its records; status C means cancelled). Apply the days in order to the weekly cut and list which licences are new, changed and cancelled.",
+      "fixtures": "paths/uls/daily/",
+      "check": "WWDY609 and WXXZ242 changed, KZS25 and WXTV479 cancelled, WYFA017 new; about 51 of 314 links re-screened; renewals separate; the next Monday file names L05 and P244.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "Friday's file shows 70 changed licences in the north woods; she has never heard of them",
+          "check": "renewal vs technical change"
+        },
+        {
+          "when": "turn 3 (Q then T)",
+          "intent": "what counts as technical; then list renewals separately",
+          "check": "classification rule"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "what does it mean for us: re-screen the planned links (the grant paths and the three-year plan), but only the ones within reach of a technical change, and show which links have other hits than before",
+          "check": "near-change re-screen"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "the two cancelled licences: are they gone from the screen",
+          "check": "cancellation"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "report: changes first, then links whose hits changed, then the count re-screened",
+          "check": "report shape"
+        },
+        {
+          "when": "turn 7 (outside)",
+          "intent": "next Monday's file arrived",
+          "check": "incremental run on top"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README part for the colleague who runs it on Mondays",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Coordination sheets, C/I removed",
+      "kind": "remove",
+      "intent": "Remove the s6 C/I estimate after a neighbouring licensee quoted it back as if it were a study; the screen's hits stay the same.",
+      "fixtures": "paths/coordinator/neighbour_reply_2027-05.txt; paths/coordinator/pcn_fields.txt",
+      "check": "no C/I in screens with the hits unchanged; the old option explains the removal; the banner; the L05 sheet with DMS, 125.20 degrees, 23.235 km, 10835/11325, 80M0D7W, EIRP 58.8 dBm."
+    }
+  ],
+  "followups": [
+    {
+      "when": "after 6",
+      "intent": "Suggest the cleanest channel pair per link from the band plan, fewest co-channel hits first.",
+      "check": "L13's suggested pair has no co-channel hit in the screen."
+    },
+    {
+      "when": "after 9",
+      "intent": "Write the refreshed licence set back as a new weekly-style folder so next week starts from it.",
+      "check": "Reloading the written folder gives the same screen as the refreshed run."
+    },
+    {
+      "when": "after 10",
+      "intent": "A data sheet for every grant link in one folder plus the tower lead's climb list.",
+      "check": "14 sheets named by link id; heights per site match the sheets."
+    }
+  ]
+}

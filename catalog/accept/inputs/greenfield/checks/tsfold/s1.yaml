@@ -1,0 +1,144 @@
+# tsfold s1 -- The prototype's archive and today's files (add). Truth: truth/tsfold.json s1. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 1
+rules:
+  R_crash_env: 'Last turn: a crash-point switch for his tests (TSFOLD_CRASH_AT=<phase>:<k>) that stops the engine hard at
+    step k of ingest (and of later phases).'
+  R_gaps: 'Turn 4: a gap list per stream (last sample before, first sample after).'
+  R_ingest: 'Turn 2: today''s miniSEED 2 files can be ingested into a store and summarised like the archive.'
+specs:
+- id: s1.proto_two_hours
+  severity: unmissable
+  action:
+    name: read_summary
+    args:
+      adopt: '{in:proto}'
+      stream: TS.PAN01..HHZ
+      start: '2025-11-02T00:00:00Z'
+      end: '2025-11-02T02:00:00Z'
+  inputs:
+    proto: samples/archive_proto
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])720[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])334[,_  ]?971[,_  ]?999(?![0-9])
+  how_they_know: the prototype's own report says PAN01 HHZ has 720,000 samples for 00:00-02:00 on 2 November with sum 334,971,999;
+    the new engine reads a different count or sum from the same segments
+- id: s1.proto_across_segments
+  action:
+    name: read_summary
+    args:
+      adopt: '{in:proto}'
+      stream: TS.PAN01..HHE
+      start: '2025-11-02T00:59:50Z'
+      end: '2025-11-02T01:00:10Z'
+  inputs:
+    proto: samples/archive_proto
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])2[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])143[,_  ]?209(?![0-9])
+  how_they_know: a 20-second window across the hourly segment boundary does not have 2,000 samples, or the values differ
+    from the prototype
+- id: s1.incoming_hour
+  rule_id: R_ingest
+  severity: unmissable
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:inc}'
+      stream: TS.PAN01..HHZ
+      start: '2025-11-03T00:00:00Z'
+      end: '2025-11-03T01:00:00Z'
+  inputs:
+    inc: samples/incoming/2025-11-03
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])356[,_  ]?250(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])163[,_  ]?498[,_  ]?941(?![0-9])
+  how_they_know: ObsPy on his laptop reads 356,250 samples for PAN01 HHZ 00:00-01:00 on 3 November (a 37.5 s hole) with
+    sum 163,498,941; the engine disagrees
+- id: s1.quake_window
+  rule_id: R_ingest
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:inc}'
+      stream: TS.PAN01..HHZ
+      start: '2025-11-03T00:33:20Z'
+      end: '2025-11-03T00:33:30Z'
+  inputs:
+    inc: samples/incoming/2025-11-03
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])1[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])1[,_  ]?019[,_  ]?523(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])583[,_  ]?898(?![0-9])
+  how_they_know: the M5 at 00:33:20 peaks at 583,898 counts on HHZ in ObsPy; the engine's window shows other values (large
+    Steim2 differences decoded wrong)
+- id: s1.strong_motion
+  rule_id: R_ingest
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:inc}'
+      stream: TS.PAN01..HNE
+      start: '2025-11-03T00:00:00Z'
+      end: '2025-11-03T01:00:00Z'
+  inputs:
+    inc: samples/incoming/2025-11-03
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])360[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])57[,_  ]?464[,_  ]?338(?![0-9])
+  how_they_know: the accelerometer channel HNE does not have its full hour (360,000 samples)
+- id: s1.gap_hhz
+  rule_id: R_gaps
+  action:
+    name: gap_list
+    args:
+      ingest:
+      - '{in:inc}'
+      stream: TS.PAN01..HHZ
+  inputs:
+    inc: samples/incoming/2025-11-03
+  expected:
+  - compare: regex
+    value: 00:41:12\.49
+  - compare: regex
+    value: 00:41:50(?![.:]?\d*[1-9])
+  how_they_know: the 37.5 s telemetry hole on HHZ (after 00:41:12.49, data again at 00:41:50.00) is not in the gap list
+- id: s1.damaged_records
+  rule_id: R_ingest
+  hunt_only: true
+  severity: minor
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:bad}'
+      stream: TS.PAN01..HHE
+      start: '2025-11-03T00:00:00Z'
+      end: '2025-11-03T01:00:00Z'
+  inputs:
+    bad: check_inputs/damaged_records.mseed
+  expected:
+    compare: no-crash
+  how_they_know: a file with a record claiming 9,999 samples, a garbage Steim control word and a cut-off record makes the
+    engine panic
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

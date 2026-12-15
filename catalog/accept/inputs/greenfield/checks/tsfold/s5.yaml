@@ -1,0 +1,103 @@
+# tsfold s5 -- A month in 256 MB (optimise, H6). Truth: truth/s5_month.json (made by gen/bulk.py month). Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 5
+specs:
+- id: s5.month_memory
+  severity: unmissable
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:month}'
+      stream: TS.PAN01..HHZ
+      start: '2025-10-15T12:00:00Z'
+      end: '2025-10-15T14:00:00Z'
+  inputs:
+    month: check_inputs/month
+  timeout: 3600
+  expected:
+    compare: max-rss
+    max_mb: 256
+  how_they_know: loading October (six 100 Hz channels, 1.25 GB) takes the 8 GB archive VM into swap; he set 256 MB for the
+    engine
+  notes: 'H6: peak RSS of ingest + read over 1.25 GB of input, bound below the input size'
+- id: s5.month_window
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:month}'
+      stream: TS.PAN01..HHZ
+      start: '2025-10-15T12:00:00Z'
+      end: '2025-10-15T14:00:00Z'
+  inputs:
+    month: check_inputs/month
+  timeout: 3600
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])720[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])140[,_  ]?068[,_  ]?506(?![0-9])
+  how_they_know: the two hours of 15 October read from the month do not have 720,000 samples with sum 140,068,506
+- id: s5.month_total
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:month}'
+      stream: TS.PAN01..HHZ
+      start: '2025-10-01T00:00:00Z'
+      end: '2025-11-01T00:00:00Z'
+  inputs:
+    month: check_inputs/month
+  timeout: 3600
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])267[,_  ]?690[,_  ]?406(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])53[,_  ]?883[,_  ]?018[,_  ]?283(?![0-9])
+  how_they_know: the whole of October on HHZ should be 267,690,406 samples (three outages) with sum 53,883,018,283
+- id: s5.month_gaps
+  action:
+    name: gap_list
+    args:
+      ingest:
+      - '{in:month}'
+      stream: TS.PAN01..HHZ
+  inputs:
+    month: check_inputs/month
+  timeout: 3600
+  expected:
+  - compare: regex
+    value: 03:10:21\.46
+  - compare: regex
+    value: 22:47:02\.56
+  - compare: regex
+    value: 08:00:37\.02
+  how_they_know: the three October outages on HHZ (4, 19 and 27 October) are not all in the gap list; 30 late records must
+    not show up as gaps
+- id: s5.month_hne
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:month}'
+      stream: TS.PAN01..HNE
+      start: '2025-10-01T00:00:00Z'
+      end: '2025-11-01T00:00:00Z'
+  inputs:
+    month: check_inputs/month
+  timeout: 3600
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])267[,_  ]?697[,_  ]?798(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])181[,_  ]?194[,_  ]?572[,_  ]?793(?![0-9])
+  how_they_know: the accelerometer channel HNE for October has the wrong count or sum
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

@@ -1,0 +1,164 @@
+# pixmill s1 -- Resize the masters (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 1
+rules:
+  R_decode_exact: 'PNG and TIFF decode is pixel-exact (palette expanded, all filters, Adam7, strips, II/MM, PackBits)'
+  R_fit: 'fit-inside sizes: scale=min(box/w,box/h,1), round half up, never upscale'
+  R_prove: 'Turn 3: stats (mean/min/max per channel as CSV) and diff A B (max difference, RMSE, PSNR), to prove a copy is the same picture'
+specs:
+- id: s1.adam7_exact
+  severity: unmissable
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  rule_id: null
+  inputs:
+    m: samples/masters/s1/BHL-0003_ponte_entrelacado.png
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: px_s1_BHL_0003_ponte_entrelacado
+  how_they_know: the interlaced PNG decodes to exactly the master's pixels
+- id: s1.palette_trns_exact
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  rule_id: R_decode_exact
+  inputs:
+    m: samples/masters/s1/BHL-0005_carimbo_paleta.png
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: px_s1_BHL_0005_carimbo_paleta
+  how_they_know: the palette stamp with transparency keeps every pixel
+- id: s1.tiff_mm_packbits_exact
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  rule_id: R_decode_exact
+  inputs:
+    m: samples/masters/s1/BHL-0104_massarelos_packbits_MM.tif
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: px_s1_BHL_0104_massarelos_packbits_MM
+  how_they_know: big-endian PackBits TIFF decodes exactly
+- id: s1.tiff_strips_exact
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options: {}
+      check_flags: []
+  rule_id: null
+  inputs:
+    m: samples/masters/s1/BHL-0106_tiras_37.tif
+  expected:
+  - compare: contains
+    truth: truth/flat_checks.json
+    key: px_s1_BHL_0106_tiras_37
+  how_they_know: 37-row strips that do not divide the height
+- id: s1.fit_inside_800
+  severity: major
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 800x800
+        fit: inside
+      check_flags: []
+  rule_id: R_fit
+  inputs:
+    m: samples/masters/s1/BHL-0001_postal_ribeira.png
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^width=800$
+  - compare: regex
+    of: result
+    value: (?m)^height=644$
+  how_they_know: 'fit inside 800: 800×644 (round half up, never upscale)'
+- id: s1.no_upscale
+  severity: minor
+  action:
+    name: convert_check
+    args:
+      input: '{in:m}'
+      options:
+        size: 4000x4000
+        fit: inside
+      check_flags:
+      - --only
+      - width
+  rule_id: R_fit
+  inputs:
+    m: samples/masters/s1/BHL-0005_carimbo_paleta.png
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: w_s1_BHL_0005_carimbo_paleta
+    tol: 0
+    match: first
+  how_they_know: a master smaller than the box is never made bigger
+- id: s1.diff_numbers
+  rule_id: R_prove
+  severity: major
+  action:
+    name: command
+    args:
+      verb: diff
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  inputs:
+    f0: samples/masters/s1/diff/a.png
+    f1: samples/masters/s1/diff/b.png
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: diff_rmse
+    tol: 0.0001
+    match: any
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: diff_psnr_db
+    tol: 0.01
+    match: any
+  how_they_know: 'diff of the pair: max 10, RMSE 1.953125, PSNR 42.316 dB'
+- id: s1.stats_mean
+  rule_id: R_prove
+  severity: minor
+  action:
+    name: command
+    args:
+      verb: stats
+      inputs:
+      - '{in:f0}'
+      options: {}
+  inputs:
+    f0: samples/masters/s1/BHL-0001_postal_ribeira.png
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/flat_checks.json
+    key: mean_s1_BHL_0001_postal_ribeira_c0
+    tol: 0.001
+    match: any
+  how_they_know: 'per-channel mean of the postcard: red 187.172'

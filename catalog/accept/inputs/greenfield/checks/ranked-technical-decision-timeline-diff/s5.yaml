@@ -1,0 +1,118 @@
+# adrtrail s5 -- What depends on what. Truth: truth/adrtrail.json (values written into the specs).
+session: 5
+rules:
+  R_paths: 'Turn 3: show the path from the contradicted assumption to each affected decision.'
+  R_marks_listed: 'Turn 4: list shows contradicted assumptions.'
+specs:
+- id: s5.all
+  severity: unmissable
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - mark A-12 bench/2026-08-pg-writes.json
+      - impact A-12
+      report: last
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: contains
+    value:
+    - ADR-0031
+    - ADR-0040
+    - ADR-0052
+    - ADR-0059
+    - ADR-0064
+    - ADR-0072
+  how_they_know: 'affected: 0031, 0052 (A-12), 0040 (A-31 needs A-12), 0064 (A-57 needs A-31), 0059 and 0072 (depend on
+    0052, 0059)'
+- id: s5.prose
+  severity: unmissable
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - mark A-12 bench/2026-08-pg-writes.json
+      - impact A-12
+      report: last
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: not-contains
+    value:
+    - ADR-0076
+    - A-120
+  how_they_know: ADR-0076 mentions A-12 in its prose and lists A-120; neither makes it depend on A-12
+- id: s5.assumptions
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - mark A-12 bench/2026-08-pg-writes.json
+      - impact A-12
+      report: last
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: contains
+    value:
+    - A-31
+    - A-57
+  how_they_know: 'assumptions affected through ''needs'': A-31 and A-57'
+- id: s5.no_crash
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - mark A-12 bench/2026-08-pg-writes.json
+      - impact A-12
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: no-crash
+  how_they_know: mark or impact crashes
+- id: s5.paths
+  rule_id: R_paths
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - mark A-12 bench/2026-08-pg-writes.json
+      - impact A-12
+      report: last
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: regex
+    value: A-31[^\n]*A-57|A-57[^\n]*A-31
+  how_they_know: no path A-12 -> A-31 -> A-57 -> ADR-0064
+- id: s5.listed
+  rule_id: R_marks_listed
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - mark A-12 bench/2026-08-pg-writes.json
+      - list
+      report: last
+  inputs:
+    bundle: samples/repos/platform.bundle
+  expected:
+    compare: regex
+    value: (?im)^(?=[^\n]*A-12\b)(?=[^\n]*contradict)[^\n]*$
+  how_they_know: list does not show A-12 as contradicted
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails
+  timeout: 900

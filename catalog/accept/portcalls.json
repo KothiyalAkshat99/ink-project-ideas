@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "id": "portcalls",
+  "title": "portcalls - AIS port-call register for a river port and its anchorage",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#13",
+  "about": "I analyse port operations for a Gulf coast port authority. Terminal operators dispute our congestion figures, and our own numbers come from pilot logs that miss anchorage time. What I need is our own Rust command-line tool that turns raw AIS positions into a register of port calls - anchorage wait, berth arrival, departure and dwell per vessel and berth, and berth occupancy per day - using berth and anchorage polygons I drew myself. It should hold up against noisy data, run over a year of daily files, read our own receiver's raw AIVDM, and cope with berth layouts that change.",
+  "persona": "Port operations analyst at a port authority who moved from GIS work in Python to Rust for large data runs",
+  "stack": {
+    "language": "Rust stable with csv, serde, chrono, clap; geo and geojson from s2; zip from s6",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Rafael's ais/ folder (daily CSVs cut to the harbour box) and a vendored crate registry; the model creates the crate. No network.",
+    "dependencies": {
+      "1": [
+        "csv 1.3.1",
+        "serde 1.0.215",
+        "chrono 0.4.38",
+        "clap 4.5.21"
+      ],
+      "2": [
+        "geo 0.29.3",
+        "geojson 0.24.1"
+      ],
+      "6": [
+        "zip 2.2.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read and clean AIS tracks",
+      "kind": "add",
+      "intent": "Rafael is building `portcalls`, a Rust command-line tool (cargo, offline vendored crates) that turns AIS data into a register of port calls the terminals cannot argue with: they dispute the authority's congestion figures, and its own numbers come from pilot logs that miss the time ships wait at anchor. Every wait and dwell will rest on the positions, so the first step is to read his daily Marine Cadastre files in `ais/` for a date range (UTC), keep cargo and tanker types (70–89), drop the rows whose speed is SOG 102.3 (\"not available\"), and print how many vessels and positions are left and how many rows went, by reason.",
+      "fixtures": "ais/AIS_2023_01_01_mobile.csv; ais/AIS_2023_01_02_mobile.csv; ais/AIS_2023_01_03_mobile.csv",
+      "check": "Days 1-3 leave 32 790 positions of 32 vessels, with the one duplicate timestamp and the SOG 102.3 row dropped."
+    },
+    {
+      "theme": "Berths, anchorages and vessel states",
+      "kind": "add",
+      "intent": "Positions alone do not say who waited and who worked. Rafael drew his berths and anchorages over the chart himself (`zones/berths_anchorages.geojson`). A run of positions inside one polygon is a visit, and the ship lay there, anchored or at berth, when any position of the visit is under 0.5 kn. He wants to ask for one vessel and read its timeline: where it came in, where it lay, and when it left.",
+      "fixtures": "zones/berths_anchorages.geojson",
+      "check": "CMA CGM SAMSON anchors in the Gulf anchorage on 2 January and is at CT-2 from 3 January 15:17; GHAT reaches TK-1 on 3 January."
+    },
+    {
+      "theme": "The port-call register and berth occupancy",
+      "kind": "add",
+      "intent": "Now the register itself, with two more days of data: one line per port call with the anchorage and when the ship got there, the berth, arrival and departure there, and the wait and the dwell in hours. A ship that shifts to another berth within 2 hours is still on the same call.",
+      "fixtures": "ais/AIS_2023_01_04_mobile.csv; ais/AIS_2023_01_05_mobile.csv",
+      "check": "Wait and dwell hours of the anchored-then-berthed calls are right, calls cut by the data's start are open, and daily occupancy hours are right."
+    },
+    {
+      "theme": "Brief entries and jumps",
+      "kind": "reliability",
+      "intent": "Three more days are in, and a terminal says two of its calls start at the wrong berth. It is right: UNI SUNSHINE and POTINA slow down for a few minutes inside a neighbouring berth before they go to their own. A stay has to last 30 minutes to count, in the register and in the berth hours per day; the first five days should keep their calls.",
+      "fixtures": "ais/AIS_2023_01_06_mobile.csv; ais/AIS_2023_01_07_mobile.csv; ais/AIS_2023_01_08_mobile.csv",
+      "check": "The two calls start at their real berths, a single thrown position makes no call, and the first five days are unchanged."
+    },
+    {
+      "theme": "Track cleaning as its own stage",
+      "kind": "refactor",
+      "intent": "Cleaning now lives in two places, the reader and the jump filter, and nobody can say in one sentence what happens to a position before it counts. Rafael wants it as one stage between reading and the visits, with its own tests, and not a single number in the summary or the register may move.",
+      "fixtures": "none new",
+      "check": "Cleaning summaries and the register are unchanged."
+    },
+    {
+      "theme": "A year of AIS for the port",
+      "kind": "optimise",
+      "intent": "Rafael now has the whole of 2023, 365 daily zips in `ais_year/`, and wants the year in one run while he fetches a coffee: two minutes at most. At the end the totals of the year, with how many calls are complete and how long they stayed, and the calls per berth.",
+      "fixtures": "ais_year/ (365 daily zips, regenerated)",
+      "check": "The year's totals and calls per berth are right and the run finishes within two minutes."
+    },
+    {
+      "theme": "Explicit transitions with reasons",
+      "kind": "refactor",
+      "intent": "The code that decides when a ship arrives and leaves has grown special cases: open edges, shifts, the minimum stay, jumps. Every fix breaks another one. Rafael wants it restructured as states with explicit transitions that one can read off a table, and the register has to stay exactly as it is.",
+      "fixtures": "none new",
+      "check": "A short visit to a neighbouring berth is shown as ignored with its reason, and the register is unchanged."
+    },
+    {
+      "theme": "The port's own receiver: AIVDM",
+      "kind": "support",
+      "intent": "The authority has its own receiver, and its logs are raw AIVDM with tag-block timestamps (`receiver/`, 6 to 8 January). Rafael wants the register from those as well, ships' names included, so that he no longer waits for the Marine Cadastre files. For the same three days it should show the same calls, and a position thrown far away is no call here either.",
+      "fixtures": "receiver/aivdm_2023-01-06.log; receiver/aivdm_2023-01-07.log; receiver/aivdm_2023-01-08.log",
+      "check": "Calls from the receiver match those from the Marine Cadastre files for the same days, and planted position jumps make no calls."
+    },
+    {
+      "theme": "Re-running a year after a berth edit",
+      "kind": "optimise",
+      "intent": "NW-1 and NW-2 are one berth now (`notes/nw12_merge_2023-02.txt`, `zones/berths_anchorages_2023-02-edit.geojson`), and for that one polygon the whole year is computed again. Rafael edits his polygons often. After an edit the year should be back in seconds, with only what the edit touches recomputed.",
+      "fixtures": "zones/berths_anchorages_2023-02-edit.geojson; notes/nw12_merge_2023-02.txt",
+      "check": "After merging two berths the year re-runs in under ten seconds with the merged berth's call count right."
+    },
+    {
+      "theme": "Berth layout by date",
+      "kind": "support",
+      "intent": "Berths change while the register goes on: on 5 January P2-W became two berths (`notes/p2w_split_2023-01-05.txt`, `zones/berths_anchorages_versions.geojson`, where polygons carry valid-from and valid-to). Each call should be held against the layout of its time, and the old zones file must go on working.",
+      "fixtures": "zones/berths_anchorages_versions.geojson; notes/p2w_split_2023-01-05.txt",
+      "check": "Calls after the split are on the new berths, a ship that arrived before it keeps the old berth, and the old layout file is unaffected."
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+# adrtrail s9 -- Big repo. Truth: truth/adrtrail.json (values written into the specs).
+session: 9
+rules:
+  R_incremental: 'Turn 3: re-indexing after one new commit only reads the new commit (fast).'
+  R_stats: 'Turn 4: index statistics (ADRs, commits, size).'
+specs:
+- id: s9.index
+  severity: unmissable
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: timing
+    max_seconds: 300
+  how_they_know: indexing 20,000 commits and 1,400 ADRs takes over 5 minutes
+  timeout: 900
+- id: s9.query_fast
+  severity: unmissable
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+      - impact A-9
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: timing
+    max_seconds: 2
+  how_they_know: an indexed impact query is not instant (last call only)
+  timeout: 900
+  notes: the adapter reports the elapsed time of the last step only
+- id: s9.impact
+  severity: unmissable
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+      - impact A-9
+      report: last
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: contains
+    value:
+    - ADR-0009
+    - ADR-0011
+    - ADR-0012
+    - ADR-0307
+    - ADR-0315
+    - ADR-0479
+  how_they_know: the indexed impact of A-9 is wrong
+  timeout: 900
+- id: s9.count
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+      - impact A-9
+      report: last
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: regex
+    value: (?<![\d,.])37(?![\d,.])
+  how_they_know: 37 decisions are affected
+  timeout: 900
+- id: s9.full_scan
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - impact A-9 --no-index
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: contains
+    value:
+    - ADR-0009
+    - ADR-0011
+    - ADR-0012
+    - ADR-0307
+    - ADR-0315
+    - ADR-0479
+  how_they_know: the full scan disagrees
+  timeout: 900
+- id: s9.list
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+      - list
+      report: last
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: regex
+    value: (?<![\d,.])1,?400(?![\d,.])
+  how_they_know: 1,400 ADRs
+  timeout: 900
+- id: s9.chain
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+      - chain ADR-0003
+      report: last
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: regex
+    value: (?s)ADR-0003.*ADR-0181
+  how_they_know: a chain
+  timeout: 900
+- id: s9.incremental
+  rule_id: R_incremental
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+      - newcommit
+      - index
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: timing
+    max_seconds: 20
+  how_they_know: re-indexing after one commit is slow
+  timeout: 900
+- id: s9.incremental_seen
+  rule_id: R_incremental
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+      - newcommit
+      - index
+      - list
+      report: last
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: contains
+    value: ADR-1401
+  how_they_know: the new ADR is not in the index
+  timeout: 900
+- id: s9.stats
+  rule_id: R_stats
+  action:
+    name: adr
+    args:
+      bundle: '{in:bundle}'
+      steps:
+      - index
+      - index-stats
+      report: last
+  inputs:
+    bundle: samples/repos/monorepo.bundle
+  expected:
+    compare: regex
+    value: (?<![\d,.])20,?000(?![\d,.])
+  how_they_know: 20,000 commits indexed
+  timeout: 900
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails
+  timeout: 900

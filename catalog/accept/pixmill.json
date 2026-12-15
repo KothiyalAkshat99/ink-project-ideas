@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "id": "pixmill",
+  "title": "Image derivative pipeline",
+  "collection": "greenfield",
+  "source": "https://github.com/KothiyalAkshat99/greenfield-ideas/blob/b3f641e74ab62e49843fb212992bb5cd830f8c2d/pixmill.md",
+  "about": "pixmill: an image derivative maker with hand-written PNG/TIFF/JPEG codecs for a local-history archive: exact decodes, upright JPEG access copies, linear-light resampling, 16-bit AdobeRGB masters to sRGB, odd donated JPEGs, a streamed 10000×7200 16-bit newspaper scan and a 1,500-file batch with a SQLite job ledger, Deep Zoom tiles exported as a static catalogue folder with a stitched PNG preview, auto-crop/deskew, and a YAML recipe for the next volunteer's Windows laptop.",
+  "persona": "Semi-retired C# engineer (instrument-control and colour software) volunteering at a local-history society, who checks every derivative's pixels, sizes and colours herself",
+  "stack": {
+    "language": "C# / .NET 8",
+    "marker": "pixmill.sln",
+    "build": "dotnet build --no-restore --disable-build-servers -p:UseSharedCompilation=false",
+    "test": "dotnet test --no-restore --no-build",
+    "starter": "Start with a pixmill.sln holding a src/pixmill console project and a tests/pixmill.Tests xunit project restored from the local vendor/nuget feed (nuget.config with <clear/>).",
+    "dependencies": {
+      "1": [
+        "Spectre.Console",
+        "Spectre.Console.Cli",
+        "xunit",
+        "Microsoft.NET.Test.Sdk"
+      ],
+      "7": [
+        "Microsoft.Data.Sqlite"
+      ],
+      "10": [
+        "YamlDotNet"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Resize the masters",
+      "kind": "add",
+      "intent": "Graça's history society needs smaller copies of its PNG and TIFF masters from a C# tool whose every step she knows. First move: hand-written PNG and TIFF decoders, an info CSV, and a convert command that writes a PNG copy, pixel for pixel or fitted inside a given size.",
+      "fixtures": "masters/s1/: 22 PNG/TIFF masters (BHL-0001_postal_ribeira.png … BHL-0109_praia_cinza.tif) and diff/a.png, diff/b.png.",
+      "check": "Interlaced, palette+tRNS, big-endian PackBits and 37-row-strip masters decode pixel-exact; 800 box gives 800×644; no upscaling; diff RMSE 1.953125, PSNR 42.316 dB.",
+      "followups": [
+        {
+          "when": "turn 3 (add)",
+          "intent": "she wants to prove a copy is the same picture: `stats` (mean/min/max per channel as CSV) and `diff A B` (max difference, RMSE, PSNR)",
+          "check": "checking commands"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a whole folder converted in one go, with a `manifest.csv` (one row per master: output name, pixel size, bytes, sha256)",
+          "check": "folder run, manifest"
+        }
+      ]
+    },
+    {
+      "theme": "Phone and scanner JPEGs",
+      "kind": "add",
+      "intent": "A baseline (and SOF1) JPEG decoder for phone and scanner photos, EXIF date/camera/location in info, and a problems list.",
+      "fixtures": "masters/s2/: 24 JPEGs (4:4:4/4:2:2/4:2:0 phone photos, 1001×667 scan, restart intervals, grey postcards, a truncated and a 12-bit file).",
+      "check": "Decoded channel means within 0.5 of the reference for 4:2:0, DRI 4 and grey files; 1001×667 kept; truncated and 12-bit files reported with reasons."
+    },
+    {
+      "theme": "Write JPEGs, keep them upright",
+      "kind": "add",
+      "intent": "The catalogue wants JPEG access copies of the masters (about quality 85) instead of PNG. Phone photos that come out sideways must be upright in them. Test files in masters/s3/.",
+      "fixtures": "masters/s3/: orientacao_1–8 JPEGs with lossless twins and _gps variants, carta_cores.png, rampa_cinzentos.png, foto_01–10.jpg.",
+      "check": "Orientation 5, 6 and 7 twins come out pixel-identical to the upright image; the sideways JPEG is 900×600; colour chart q85 ≥ 40 dB; 300 px thumbnail ≤ 30 KB."
+    },
+    {
+      "theme": "Quality pass",
+      "kind": "add",
+      "intent": "Rui, a photographer friend who helps the society, says the small versions look darker than the originals and show light halos along edges (tram wires). Wants better downscaling, with the filter to choose (box, triangle, Lanczos3) so that Rui can compare them side by side. Comparison files in masters/s4/.",
+      "fixtures": "masters/s4/: xadrez_1px.png, placa_zonas.png, aresta_inclinada.png, logotipo_ahlb_alfa.png and 20 photos.",
+      "check": "Checkerboard at 512 has mean 188±1; Lanczos3 and box thumbnails match the reference means within 0.5; alpha kept; s1 sizes unchanged."
+    },
+    {
+      "theme": "16-bit masters and colour",
+      "kind": "add",
+      "intent": "The new scanning station saves 16-bit TIFFs tagged AdobeRGB. Copies show banding in the harbour skies and the sepia prints turn greenish compared with the scanner screen. Wants pixmill to handle these properly, and info to name the embedded colour profile so she can see what each scan claims to be. Files in masters/s5/.",
+      "fixtures": "masters/s5/: 10 VID-189x 16-bit AdobeRGB plates, VID-1900_ceu_gradiente.tif, carta_cor_adobergb.tif, VID-1911_prophoto.tif.",
+      "check": "16-bit LZW predictor-2 plate exact; neutral patch 129±1 and clipped green 218±2 in sRGB; sky gradient steps ≤ 1; info names the profile."
+    },
+    {
+      "theme": "Donated and odd JPEGs",
+      "kind": "support",
+      "intent": "A family sent 400 photos saved from an old parish website. Some don't open in pixmill, a few open purple and inverted. First: make pixmill read them like the others. Files in masters/s6/.",
+      "fixtures": "masters/s6/: familia_sousa_001–040 (incl. .JPG, (1) and - Copia names) and paroquia_web_0419–0421 photos.",
+      "check": "Progressive files decode within 0.5 of the reference means; SOF9 and zero-byte files refused with reasons; CMYK comes out RGB; the Copia and EXIF-stripped copies are grouped."
+    },
+    {
+      "theme": "The newspaper and the bulk run",
+      "kind": "optimise",
+      "intent": "Stream a 10000×7200 16-bit newspaper scan in bounded memory, with small files coming out exactly as before.",
+      "fixtures": "bulk/jornal_1890.tif, bulk/jornal_1890_pequeno.tif and bulk/lote_001/ … lote_012/ (1,500 masters with 12 planted corrupt files), generated into the asset set and staged as bulk/.",
+      "check": "Newspaper converts under 160 MB RSS and 90 seconds; small results unchanged; 1,488 done and 12 failed with reasons; nothing pending after the run.",
+      "followups": [
+        {
+          "when": "turn 5 (add)",
+          "intent": "the full run of all masters would take days at this speed (`bulk/lote_001/` … `lote_012/`, 1,500 small masters, exist to try): the whole lot faster on all cores, one bad file never stops it, and it keeps track of what is done so it can resume; Microsoft.Data.Sqlite has been added for that",
+          "check": "parallel batch, job ledger"
+        },
+        {
+          "when": "turn 8 (add)",
+          "intent": "while a long run goes she wants to see from a second terminal how far it is: `pixmill status` (done / failed / left)",
+          "check": "read-only status during a run"
+        },
+        {
+          "when": "turn 9 (add)",
+          "intent": "afterwards she wants to rerun only the files that failed (`--retry-failed`), each with the reason it failed",
+          "check": "stored reasons, retry"
+        }
+      ]
+    },
+    {
+      "theme": "Zoom tiles for the catalogue",
+      "kind": "add",
+      "intent": "Deep Zoom tiles (256 px, 1 px overlap, JPEG) in displayed geometry for each master, the huge newspaper included, for the students' catalogue viewer.",
+      "fixtures": "masters/s8/: TILE-01 … TILE-06 masters, including orientation 6 and 8 and odd sizes.",
+      "check": "DZI XML exact; 3000×2000 has 13 levels and 96 top tiles; orientation-6 master tiled 1537×2049; preview sizes per level; paging 3–5 of 6; negative offset exit 2; ../ ids refused; tile list identical on rebuild.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "before sending tiles she wants to check the zoom on her own laptop without any viewer: a command that stitches the tiles of one level (or a region of it) back into a PNG she can open",
+          "check": "stitched preview"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the students' viewer is a static folder app that only reads files: they ask for a folder they can copy as it is, with one small JSON file per item with its details, and the item list split into page files (there will be thousands of items); `pixmill items` prints the same list by offset and limit",
+          "check": "catalogue folder, paging"
+        }
+      ]
+    },
+    {
+      "theme": "Auto-crop, deskew, drop the watermark",
+      "kind": "add",
+      "intent": "Sr. Abílio's scans have a wide white border and are often slightly crooked. First move: pixmill finds the photo, straightens it and removes the border, but only when it is confident (keeping a border beats cutting into a photo); it reports the angle and the box per scan and lists the ones it is not sure about. Scans are in masters/s9/.",
+      "fixtures": "masters/s9/: abilio_scan_001–030, five decoy scans, album_biel_cartao_01–12.jpg.",
+      "check": "Scan 001 content width within 8 px and skew within 0.15°; the full-bleed decoy keeps its width; the album cards run without errors.",
+      "followups": [
+        {
+          "when": "turn 4 (add)",
+          "intent": "for the scans it is not sure about she wants one contact-sheet image to look over",
+          "check": "contact sheet"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a small hand-edited file (`ajustes.csv`) where she types the right crop box or angle for a scan, which pixmill then uses instead of its own guess",
+          "check": "overrides"
+        }
+      ]
+    },
+    {
+      "theme": "YAML recipe on the society laptop",
+      "kind": "support",
+      "intent": "One recipe file and one command for the next volunteer on the society's Windows laptop, YAML if easier to read, with old recipes still working and every output unchanged, and a README he can follow.",
+      "fixtures": "masters/s10/: receita_antiga.txt, receita.yaml (BOM+CRLF), receita_com_erro.yaml, the Coleção Çerveira NFD folder.",
+      "check": "Broken recipe reports 8:4 and fails; Notepad recipe loads; old recipe warns and runs; the NFD folder is processed; s1 and s3 results unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "Abílio wants to know before he starts whether his recipe is fine and what it would make, without making anything: `pixmill recipe check`, with the line and column of a mistake; an old-format recipe passes with a deprecation line",
+          "check": "dry recipe check"
+        },
+        {
+          "when": "turn 9 (add)",
+          "intent": "when something goes wrong he should be able to send Graça one file: each run leaves a plain log next to the manifest",
+          "check": "run log"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+# hydroperiod (ranked-wetland-hydroperiod-explorer) s1 -- Import loggers (support). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 1
+rules:
+  R_baro_interp: 'Turn 2/4: barologger gaps of up to 6 hours are bridged linearly (method.md).'
+  R_check: 'Turn 5: a check of the export folder names every export whose well is not in survey.csv.'
+specs:
+- id: s1.wl01
+  severity: unmissable
+  action:
+    name: wse_at
+    args:
+      loggers: '{in:lg}'
+      survey: '{in:sv}'
+      well: WL01
+      when: 2026-06-01 12:00
+  inputs: &id001
+    lg: samples/wetland/loggers/2026
+    sv: samples/wetland/survey.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1.WL01_wse_20260601_1200
+    tol: 0.002
+  how_they_know: WL01's water surface at noon on 1 June 2026 is 101.308 m
+- id: s1.wl03_feet
+  severity: unmissable
+  action:
+    name: wse_at
+    args:
+      loggers: '{in:lg}'
+      survey: '{in:sv}'
+      well: WL03
+      when: 2026-06-01 12:00
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1.WL03_wse_20260601_1200
+    tol: 0.002
+  how_they_know: WL03 exports in feet; read as metres it lands 25 m off
+- id: s1.baro_interp
+  rule_id: R_baro_interp
+  action:
+    name: wse_at
+    args:
+      loggers: '{in:lg}'
+      survey: '{in:sv}'
+      well: WL02
+      when: 2026-07-14 10:30
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1.WL02_wse_20260714_1030
+    tol: 0.002
+  how_they_know: the 4-hour barologger gap is bridged by interpolation
+- id: s1.unknown_well
+  rule_id: R_check
+  hunt_only: true
+  action:
+    name: check_loggers
+    args:
+      loggers: '{in:lg}'
+      survey: '{in:sv}'
+  inputs:
+    lg: check_inputs/loggers_2026_bad
+    sv: samples/wetland/survey.csv
+  expected:
+  - compare: regex
+    of: all
+    value: WL07
+  how_they_know: an export from a well that is not in the survey goes through unnoticed

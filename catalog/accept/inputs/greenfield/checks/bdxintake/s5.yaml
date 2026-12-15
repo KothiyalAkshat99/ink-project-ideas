@@ -1,0 +1,54 @@
+# bdxintake s5 -- Rejections and responses (add). Truth: truth/bdxintake.json (s5).
+session: 5
+rules:
+  R_age: "Turn 4: open items show their state (unanswered, or explained and waiting for an underwriter) and their age in days since the pack went out."
+specs:
+- id: s5.open
+  severity: unmissable
+  action:
+    name: open_rejections
+    args:
+      coverholder: C03
+      file: '{in:f}'
+      pack_date: '2025-07-09'
+      response: '{in:resp}'
+      as_of: '2025-08-05'
+  inputs:
+    f: samples/bdx/2025-06/C03_risk_2025-06.csv
+    resp: samples/responses/C03_response_2025-07-21.csv
+  expected:
+  - compare: contains
+    value: C03-2025-01512
+  - compare: contains
+    value: C03-2025-01521
+  - compare: not-contains
+    value: C03-2025-01541
+  how_they_know: after Pennine's response the currency fix is closed; the unanswered and the explained items stay open
+- id: s5.age
+  rule_id: R_age
+  action:
+    name: open_rejections
+    args:
+      coverholder: C03
+      file: '{in:f}'
+      pack_date: '2025-07-09'
+      response: '{in:resp}'
+      as_of: '2025-08-05'
+  inputs:
+    f: samples/bdx/2025-06/C03_risk_2025-06.csv
+    resp: samples/responses/C03_response_2025-07-21.csv
+  expected:
+  - compare: regex
+    value: C03-2025-01512[^\n]*\b27\b
+  - compare: regex
+    value: (?i)C03-2025-01521[^\n]*explain|explain[^\n]*C03-2025-01521
+  how_they_know: the unanswered item is 27 days old; the explained one waits for an underwriter
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test passes

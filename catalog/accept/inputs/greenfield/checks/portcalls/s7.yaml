@@ -1,0 +1,51 @@
+# portcalls s7 -- Explicit transitions with reasons (refactor). Hand-written 2026-12-12. Truth: truth/portcalls.json.
+session: 7
+rules:
+  R_reason: "Turn 2: every event of a vessel's timeline carries its reason, including visits that were ignored as too short."
+specs:
+- id: s7.reason
+  rule_id: R_reason
+  severity: unmissable
+  action:
+    name: vessel_events
+    args:
+      ais: '{in:ais}'
+      zones: '{in:zones}'
+      mmsi: '477166800'
+      from: '2023-01-06'
+      to: '2023-01-08'
+  inputs:
+    ais: samples/ais
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+  - compare: contains
+    value: P2-E
+  - compare: regex
+    value: P2-W[^\n]*(?i:30 ?min|minimum|too short|ignored|brief)|(?i:30 ?min|minimum|too short|ignored|brief)[^\n]*P2-W
+  how_they_know: the short visit to P2-W is not explained (minimum dwell) in UNI SUNSHINE's events
+- id: s7.s4_kept
+  action:
+    name: register
+    args:
+      ais: '{in:ais}'
+      zones: '{in:zones}'
+      from: '2023-01-01'
+      to: '2023-01-08'
+  inputs:
+    ais: samples/ais
+    zones: samples/zones/berths_anchorages.geojson
+  expected:
+  - compare: regex
+    value: POTINA[^\n]*2023-01-08[T ]13:04|2023-01-08[T ]13:04[^\n]*POTINA
+  - compare: numeric
+    value: 69.98
+    tol: 0.05
+  how_they_know: the register changed after the restructuring
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

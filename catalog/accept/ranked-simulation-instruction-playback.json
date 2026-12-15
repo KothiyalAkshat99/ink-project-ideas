@@ -1,0 +1,428 @@
+{
+  "version": 1,
+  "id": "ranked-simulation-instruction-playback",
+  "collection": "shortlist",
+  "title": "hintlog: learner traces from xAPI statements across instruction revisions",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I build the e-learning simulations nurses must pass before using new infusion pumps. The educators rewrote the priming instructions and want to know whether fewer nurses now need the hint at step 4, but our LRS reports cannot group by module revision. I am writing a Python tool that rebuilds every attempt from the xAPI statements and compares revisions with numbers I can defend.",
+  "persona": "Learning technologist at a hospital simulation centre who writes Python data tools",
+  "stack": {
+    "language": "Python",
+    "marker": "pyproject.toml",
+    "build": "python3 -m pip install -e . --no-deps --no-build-isolation -q",
+    "test": "python3 -m pytest -q",
+    "starter": "Start with a pyproject.toml package hintlog runnable as python -m hintlog that prints its name, and one pytest test; click and python-dateutil come from the local wheelhouse.",
+    "dependencies": {
+      "1": [
+        "click 8.1.7",
+        "python-dateutil 2.9.0.post0",
+        "pytest 8.3.3"
+      ],
+      "6": [
+        "PyYAML 6.0.2"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read the module",
+      "kind": "add",
+      "intent": "the clinical educators rewrote the pump-priming instructions and want to know whether fewer nurses now need the hint at step 4, but the hospital's learning record store cannot group its reports by module revision; so Johanna wants a Python CLI, `hintlog`, that answers it from the raw records. First step, before any records: load the step map for \"Infusion pump priming v3\" (`module/module-v3.json`) and print the steps in the order a nurse works through them, each with whether it is a checkpoint and which hints it has. The packages are in the wheelhouse, no internet.",
+      "fixtures": "module/module-v3.json",
+      "check": "Steps come out in next-chain order (the file is shuffled) with their hints and checkpoints.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "steps print in file order",
+          "check": "next chain"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what an activity IRI is (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the educators want to read along: the instruction text beside each step, for the revision they name",
+          "check": "lookup"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "and which steps did the rewrite touch at all: only the steps whose text differs between 3a and 3b, old and new under each other",
+          "check": "revision difference (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Read the statements",
+      "kind": "add",
+      "intent": "the records themselves are in: an LRS export of October's 300 attempts (`lrs/statements-2026-10.json`, xAPI). The LRS only counts verbs, so nobody can see how one nurse's attempt went. First: one line per attempt, with the nurse's pseudonym, whether she finished, how many hints she asked for, how many answers failed and how long it took.",
+      "fixtures": "lrs/statements-2026-10.json",
+      "check": "Attempts match by registration, including ISO 8601 durations, from a newest-first export.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "one number per attempt doesn't show where it went wrong: replay a single attempt in time order, step by step, with the hints opened, the failed answers and the time spent on each step",
+          "check": "attempt replay (no spec)"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "a 14-minute attempt shows as a few seconds",
+          "check": "R_duration"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "before she talks to the educators she wants the weak spots over all attempts: per step how many attempts got there, hints asked, failed answers and the median time, worst step first",
+          "check": "per-step totals (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why the newest statement comes first in the export (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Which revision",
+      "kind": "add",
+      "intent": "the question is about the rewrite, so each attempt has to be tied to the instruction revision that nurse actually saw: 3a or 3b. The statements carry a revision id in their `context.extensions`. Print the revision per attempt and how many attempts each revision has.",
+      "fixtures": "none new",
+      "check": "Revisions match, including 41 attempts a date rule gets wrong and an unseen site's export.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "she used to split them by publication day, 3b from 15 October (`module/module-v3.json` has the date): keep that guess as an option beside the real one, marked as a guess, and list the attempts where the two disagree",
+          "check": "X1 planted: date-based guess (no spec; removed in s10)"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "attempts between 15 and 22 October land in the wrong revision",
+          "check": "R_rollout"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the educators ask when the wards really changed over: per day of October the attempts on 3a and on 3b, with the first 3b and the last 3a attempt",
+          "check": "changeover table (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what happens to a statement that carries no revision id (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Side by side",
+      "kind": "add",
+      "intent": "a good many nurses did the module twice, and the educators ask whether help disappears the second time or only moves. First: for one nurse Johanna names, put her two attempts side by side, step by step, with the hints asked in each, so the step the help moved to stands out.",
+      "fixtures": "none new",
+      "check": "Attempts straddling the October clock change are ordered by instant and compared correctly.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a night-shift nurse's attempts are in the wrong order around 25 October",
+          "check": "R_order"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "she doesn't know whose attempts to open: a list of the nurses with more than one attempt, with the dates, the revision and the hints of each, the biggest change first",
+          "check": "repeaters (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "one nurse is an anecdote: over everyone who repeated, how often help at one step went away, stayed, or turned up at another step, as a from-step to-step table",
+          "check": "movement table (no spec)"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "hints alone mislead: the side by side also shows failed answers and time per step, and the difference between the attempts",
+          "check": "comparison reworked (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "how attempts are put in order when the clocks change (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Skipped vs missing",
+      "kind": "support",
+      "intent": "some nurses seem to skip steps they certainly did: a skipped step and a statement the LRS lost look the same now. A lost one leaves a hole in the attempt's sequence numbers. Give every step of every attempt its outcome (passed, failed, skipped, missing or not reached), and say which sequence numbers are missing.",
+      "fixtures": "none new",
+      "check": "Traces and gap lists match on two exports.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a nurse whose pass at step 3 was lost still shows as having skipped it",
+          "check": "R_gap"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the LRS administrator wants a ticket she can work from: every lost statement with its attempt, nurse and sequence number, the times of the statements before and after it, and what it most likely was",
+          "check": "ticket (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the educators ask whether losses bend the results: per step and revision the passed, failed, skipped, missing and not-reached attempts, and a warning on a step where losses could change the picture",
+          "check": "losses in the totals (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why a missing number can't be a skipped step (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Hint groups",
+      "kind": "add",
+      "intent": "nurses ask for the same help again under another name: several hints teach one prerequisite. The educators wrote down which belong together (`module/hint-groups.yaml`; PyYAML is in the wheelhouse now). Per group, count how many nurses asked, how many requests there were and how many of those were repeats.",
+      "fixtures": "module/hint-groups.yaml",
+      "check": "Learners, requests and repeats per group match, counting repeats across attempts.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a nurse who asks again in her next attempt is not counted as a repeat",
+          "check": "R_repeat"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the educators want to coach, not count: per nurse the groups she keeps coming back to, which hints, in which attempts and at which steps, the most repeats first",
+          "check": "per nurse (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "and did the rewrite change what they ask about: the groups per revision, in requests and repeats per hundred attempts, because 3a has more attempts than 3b",
+          "check": "per revision (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what happens to a hint that is in no group (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Module variants",
+      "kind": "support",
+      "intent": "an educator points out that the module starts in two ways: variant A with the line unprimed, variant B with a line the pharmacy already primed (`module/module-v3.json` describes both). So far they are all in one heap. First: the attempts counted per revision and variant.",
+      "fixtures": "none new",
+      "check": "Cohorts by revision and variant match; a mixed-variant comparison is refused with a reason.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "a nurse who did A and then B can't be compared with herself: the side by side refuses attempts of different variants and says why, and the movement table over all repeaters leaves such pairs out and says how many",
+          "check": "R_variant"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "variant B attempts show steps 2 and 3 as skipped",
+          "check": "variant steps"
+        },
+        {
+          "when": "turn 4 (refactor)",
+          "intent": "a pooled number can still slip out of the older reports: per-step totals, losses and hint groups all go through one cohort choice (revision and variant), always labelled, with A and B never added up",
+          "check": "one cohort model (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "could A and B ever be compared fairly (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Revision effect",
+      "kind": "add",
+      "intent": "now the question it all started with: revision 3b explains the air in the line before step 4, so do fewer nurses need a hint there? Compare 3a and 3b at step 4, variant A only: how many attempts asked for a hint, out of how many, and the share for each.",
+      "fixtures": "none new",
+      "check": "51/115 vs 19/82 and the difference -0.212 [-0.332, -0.077] match.",
+      "followups": [
+        {
+          "when": "turn 2 (M)",
+          "intent": "the educators will be asked how sure that is: a Wilson 95 % interval for each cohort, and the difference 3b minus 3a with the Newcombe (hybrid score) interval",
+          "check": "R_wilson"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "attempts that stopped before step 4 are in the denominator",
+          "check": "R_reached"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "did the trouble just move to another step: the same comparison for every step of the module in one table, marking the steps where the interval leaves out zero",
+          "check": "all steps (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "an educator wants to look at cases: behind each count the attempts themselves, with the nurse, the date and which hint she opened, so each can be replayed",
+          "check": "attempts behind a count (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "can they say the rewrite caused it (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Defensible numbers",
+      "kind": "reliability",
+      "intent": "an educator counted by hand and got another number than hintlog's, and Johanna couldn't show hers was right. Every count has to bring its proof: for the step 4 comparison first, list the statement behind each attempt that is counted as needing a hint, by statement id.",
+      "fixtures": "lrs/year-2026/",
+      "check": "Evidence statements match, verify passes, and the year's 12000 attempts are counted in 90 s and 400 MB.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "a summary file with all the cohort numbers and their statement ids, and a `verify` that recomputes each number from those ids and the export and fails, naming the number, when one doesn't hold",
+          "check": "R_verify"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the whole year is there now, `lrs/year-2026/`, 40 pages from the LRS: read the folder as one export and give attempts and completions for the year",
+          "check": "R_year, X3"
+        },
+        {
+          "when": "turn 4 (L)",
+          "intent": "the analytics PC is small and others use it: the year within a minute and a half and 400 MB of memory, with the time and memory before and after",
+          "check": "R_stream"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "next time somebody counts differently she wants the answer at once: give hintlog a list of attempts and it says which it counts too, which it doesn't and why (other variant, step not reached, lost statement)",
+          "check": "difference explained (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Educator review",
+      "kind": "remove",
+      "intent": "the education committee meets and wants something to read, not a terminal: a teaching review in a folder, one Markdown document that opens with the step 4 result and its intervals, then per step the instruction text of both revisions beside a funnel chart (SVG) of how many attempts reached and passed it.",
+      "fixtures": "none new",
+      "check": "Valid SVGs and a Markdown review are written; the date guess is refused; results unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (remove)",
+          "intent": "a colleague used the split by date by mistake and got other cohorts: that guess goes, from the code, the help and the tests, and whoever still asks for it is told why",
+          "check": "R_no_date, X1"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the review has to stand on its own: an appendix with the lost statements per step, the hint groups, and the statement ids behind every number in the text",
+          "check": "appendix (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "somebody else will have to run this one day: a how-to for the next technologist that goes from a fresh LRS export to the finished review, with every command tried on the October files, and what to change when the module gets a new revision",
+          "check": "how-to (no spec)"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "a funnel for variant B shows steps that variant does not have",
+          "check": "variant steps"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "what the review does not prove (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

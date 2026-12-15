@@ -1,0 +1,388 @@
+{
+  "version": 1,
+  "id": "bdxintake",
+  "title": "bdxintake - bordereaux intake for a delegated-authority desk",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#10",
+  "about": "I run delegated-authority operations at a Lloyd's managing agent. We went from 12 coverholders to 30 and month-end is chasing late files and re-keying corrections. What I'm after is a .NET console tool that maps every partner's CSV or xlsx bordereau to our standard through a profile, validates it, shows who is late, runs rejections and responses, links claims, keeps three years queryable, and copes with our standard's next version.",
+  "persona": "Delegated-authority operations lead at a Lloyd's managing agent in London; years of VBA and C# desk tools; owns bordereaux intake for 30 coverholders",
+  "stack": {
+    "language": "C# 12 / .NET 8 SDK, solution BdxIntake + BdxIntake.Core + BdxIntake.Tests (xUnit), console only",
+    "marker": "BdxIntake.sln",
+    "build": "dotnet build --source vendor/nuget",
+    "test": "dotnet test --no-restore",
+    "starter": "Empty project folder next to Kwame's files (partners/, standard/, bdx/, notes/, later responses/, claims/, history/). .NET 8 SDK; NuGet packages only from the local feed vendor/nuget (xunit set, ExcelDataReader, System.Text.Encoding.CodePages, Microsoft.Data.Sqlite, Spectre.Console). No network, no servers.",
+    "dependencies": {
+      "1": [
+        "xunit 2.9.2",
+        "xunit.runner.visualstudio 2.8.2",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "2": [
+        "ExcelDataReader 3.7.0",
+        "System.Text.Encoding.CodePages 8.0.0"
+      ],
+      "4": [
+        "Microsoft.Data.Sqlite 8.0.11",
+        "Spectre.Console 0.49.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "CSV + profiles",
+      "kind": "add",
+      "intent": "the desk went from 12 coverholders to 30 in eighteen months and month-end is chasing late files and re-keying corrections by hand (`notes/growth_2025.txt`), so Kwame wants `bdxintake`, a .NET 8 console tool that takes each partner's bordereau as they send it and checks it against the desk's own standard (`standard/risk_bordereau_standard_v1.md`). First step, one partner only: read Pennine's (C03) May file, `bdx/2025-05/C03_risk_2025-05.csv`, through a profile that maps their columns to his, and say how many rows are valid and which certificates are rejected and why.",
+      "fixtures": "partners/coverholders.csv; standard/risk_bordereau_standard_v1.md; bdx/2025-05/C03_risk_2025-05.csv; bdx/2025-05/C11_risk_2025-05.csv; bdx/2025-05/C17_risk_2025-05.csv; notes/growth_2025.txt",
+      "check": "C03 64 rows, 2 rejected (C03-2025-01005, -01049); C11 `;` file 1 rejected; C17 BOM file 3 rejected",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "Kittiwake (C11) next: their May file through a profile of its own, same report",
+          "check": "second profile, `;` file"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "C11's amounts read wrong with `;` files",
+          "check": "delimiter"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "Eskdale (C17) too, with its own profile",
+          "check": "third profile, BOM file"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "C17's first column is not found",
+          "check": "BOM"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "at month-end he won't type thirty commands: run every file he has a profile for in a month's folder, one line per partner with rows, valid and rejected",
+          "check": "month run (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "xlsx",
+      "kind": "support",
+      "intent": "three of the partners don't send CSV but Excel workbooks, so their months are still re-keyed by hand. Start with Thameside (C05), `bdx/2025-05/C05_Risk Bdx May 25.xlsx`: its header takes two rows, the top one merged group titles. The profile says where the table sits; the desk's rules and the report per file stay what they are for CSV partners.",
+      "fixtures": "bdx/2025-05/C05_Risk Bdx May 25.xlsx; bdx/2025-05/C21_May2025_bordereau.xlsx; bdx/2025-05/C26 bdx 05-2025 FINAL v2.xlsx",
+      "check": "C05 57 rows; C21 33 rows (total row skipped), 1 rejected; C26 45 rows from row 6, gross 313 576.88",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "Mercia (C21) next, `bdx/2025-05/C21_May2025_bordereau.xlsx`: their people leave a blank row and then totals and notes under the data",
+          "check": "second workbook layout"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the TOTAL row becomes a risk",
+          "check": "table end"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "Greystone (C26) too, `bdx/2025-05/C26 bdx 05-2025 FINAL v2.xlsx`: a title block above the table, and dates and amounts typed as text; he wants to see the accepted rows listed in the desk's own fields to trust the dates",
+          "check": "third layout, text dates and amounts"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "C05 dates come out as numbers",
+          "check": "serial dates"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "every new partner costs him an hour of poking at their workbook before he can write a profile: point the tool at an unknown file and get what it sees (sheets, where the table seems to start, the headings, a few rows) plus a draft profile to finish by hand; he tries it on the three workbooks",
+          "check": "workbook look, draft profile (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Field rules + auto-correction",
+      "kind": "add",
+      "intent": "underwriting agreed field rules for the binders (`notes/field_rules_2025.txt`) that go further than the standard. Kwame wants every file held to them from the June files on: run June for C03, C11 and C17 (`bdx/2025-06/`), and a row that breaks a rule is rejected with the rule and the figures that don't fit.",
+      "fixtures": "bdx/2025-06/C03_risk_2025-06.csv; bdx/2025-06/C11_risk_2025-06.csv; bdx/2025-06/C17_risk_2025-06.csv; notes/field_rules_2025.txt",
+      "check": "C03 June: 3 rejected, 2 corrected (C03-2025-01515, -01538)",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a 0.004 rounding difference is rejected",
+          "check": "tolerance"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "he is tired of re-keying net premiums that are off by a little: when net is wrong by no more than 1 % of gross the tool puts it right and marks the row corrected; bigger differences stay rejected",
+          "check": "auto-correction (X1 planted)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "an analyst asks who changed Pennine's figure: a log of every correction (file, row, certificate, old, new) he can print for any set of files",
+          "check": "correction log"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "underwriting wants to know which rules bite: for a month, rejections per rule and partner with the count, the certificates and the gross premium held up, over the three June files",
+          "check": "rule report (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Status board",
+      "kind": "add",
+      "intent": "with 30 partners Kwame can't see who still owes him a month without opening the mailbox. He wants a status board in the terminal: from `partners/coverholders.csv` (days due after month end) and the receipt log `bdx/2025-06/_received.csv`, each partner's June risk bordereau is on time, late or missing as of a date he gives.",
+      "fixtures": "bdx/2025-06/_received.csv",
+      "check": "June as of 15 Aug: missing C09, C10, C24; late 8 incl. C14, C26",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a file received on the due day shows late",
+          "check": "boundaries"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "nobody will keep `_received.csv` by hand for ever: receipts go into the desk's own SQLite store, June's log loaded once and each new file recorded as it comes in, and the board reads the store",
+          "check": "SQLite store (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the analysts chase on Mondays: a chase list as CSV with only the late and missing partners, their binder, due date and days overdue, worst first",
+          "check": "chase list (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "one month at a time hides the repeat offenders: a view over every month in the store, a row per partner and a column per month with its status and days late (May's three workbooks and three CSVs can be recorded by hand)",
+          "check": "months view (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Rejections and responses",
+      "kind": "add",
+      "intent": "rejected rows go back to the partner by mail and then nobody knows which ones were ever answered. Pennine's (C03) June rejections went out on 9 July and their answer is in (`responses/C03_response_2025-07-21.csv`: each certificate corrected with the new value, or explained). First: keep that round in the store, load the answer against it and list what is still open.",
+      "fixtures": "responses/C03_response_2025-07-21.csv",
+      "check": "after C03's response: 2 open (one unanswered 27 days on 5 Aug, one explained awaiting underwriter)",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a correction that still fails is closed",
+          "check": "revalidation"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "he still builds the mail attachment by hand: the rejection pack itself, one CSV per partner and month with the row as they sent it, under their own headings, and each reason in plain words",
+          "check": "pack file (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "for the chasing call he needs to know how stale things are: open items with their state (unanswered, or explained and waiting for an underwriter) and their age in days since the pack went out, oldest first, as of a date",
+          "check": "ageing"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "Pennine's backdated renewal is explained, and an underwriter has to decide: accept (with name and date, the row then counts as valid) or refuse (back to the partner in the next pack), and the decision stays on the item",
+          "check": "underwriter decision (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Date policy",
+      "kind": "reliability",
+      "intent": "Tamar (C14) moved to a new system in July: their June file (`bdx/2025-06/C14_risk_2025-06.csv`) writes dates month-first, their July file (`bdx/2025-07/C14_risk_2025-07.csv`) day-first, and a profile holds only one order. Kwame wants the date order per partner to carry the month it applies from, so both files read right, which he checks on the listing of the accepted rows.",
+      "fixtures": "bdx/2025-06/C14_risk_2025-06.csv; bdx/2025-07/C14_risk_2025-07.csv",
+      "check": "July file with the June profile: held, no rows loaded; with dmy: first inception 2025-07-01; June: 2025-06-01",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "next time a partner won't tell him: the tool checks a file's own dates against the order it expects, and a file that contradicts it is held with a message and nothing loaded",
+          "check": "hold on contradiction (no spec)"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "he phoned Tamar and knows better than the profile for one file: an explicit override for that file, and the override is recorded with it (who, when, which order)",
+          "check": "override, audit"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "a file with only ambiguous dates is held",
+          "check": "evidence"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "he wonders who else has changed quietly: a report over the June and July folders, per partner the order their dates prove, the certificate that proves it, or that the file can't prove either",
+          "check": "evidence report (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Claims",
+      "kind": "add",
+      "intent": "claims come in on their own bordereaux, and nobody checks them against the risks. Start with C03 and C17 (`claims/2025-05/`, `claims/2025-06/`): load them, link each claim to its risk certificate, and give a claims summary per partner and month that names the claims whose certificate the desk doesn't know.",
+      "fixtures": "claims/2025-05/C03_claims_2025-05.csv; claims/2025-05/C17_claims_2025-05.csv; claims/2025-06/C03_claims_2025-06.csv; claims/2025-06/C17_claims_2025-06.csv",
+      "check": "C03: CL-C03-0107 unmatched; paid in June 20 701.00; outstanding 147 992.00",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "finance settles on the month, and the partners only send figures to date: per partner the paid in the month, the outstanding now, and how much incurred moved since the month before",
+          "check": "movements"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a claim new in June counts its whole paid as the movement",
+          "check": "movements"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the renewal meeting wants claims next to premium: per binder the number of claims, incurred to date, the gross premium written on the risks loaded, and the ratio between them",
+          "check": "claims per binder report (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "an unknown certificate has to go back to the partner like a rejected row: claim queries in the same open-items list, closed by themselves when a later risk file brings the certificate",
+          "check": "claim queries (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "No more auto-correction",
+      "kind": "remove",
+      "intent": "the 2026 binding authority wording is in (`notes/binding_authority_2026_wording.txt`, clause 4.6): only the coverholder may correct bordereau data. Kwame wants the auto-correction of net premiums taken out; those rows are rejected like any other, and the corrections log stays as the record the clause asks for.",
+      "fixtures": "notes/binding_authority_2026_wording.txt",
+      "check": "C03 June: 5 rejected, 0 corrected; the corrections log stays (earlier entries kept, June adds none)",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the log goes with the feature",
+          "check": "record kept"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the June rows the tool once put right were never sent back: go through the files already loaded, turn each past correction into an open rejection with the partner's own figure, and put them in a supplementary pack",
+          "check": "old data brought in line (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "compliance will ask what the desk changed while it could: a record per partner and month of every past correction (certificate, the partner's figure, the desk's figure, the difference) with totals, as a CSV they can file",
+          "check": "record of amendments (no spec)"
+        },
+        {
+          "when": "turn 5 (O?)",
+          "intent": "s5 rejection packs no longer list corrected rows",
+          "check": "packs"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README and the profile notes no longer promise corrections",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Three years",
+      "kind": "optimise",
+      "intent": "when underwriting asks what a binder wrote in a quarter two years ago it takes Kwame a day. The old files are there (`history/`: 2023-2024, 30 partners x 24 months); load them into the store and answer the question straight from it: for a partner and a range of months, how many risks above a given gross premium, and the gross in total. First one asked: Lowther (C08), second quarter of 2024, over 10,000.",
+      "fixtures": "history/",
+      "check": "720 files, 64 229 rows; C08 Q2 2024 risks over 10 000: 98; C08 2024 gross 8 432 743.29",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "the full load has to fit in a coffee break, two minutes at most, because he will redo it whenever a profile changes; he wants the time before and after",
+          "check": "bulk insert"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "reloading a month doubles it",
+          "check": "idempotence"
+        },
+        {
+          "when": "turn 4 (L)",
+          "intent": "underwriters ask in meetings: a quarter's answer in under a second with everything loaded, shown with timings before and after",
+          "check": "indexes (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the next question is always whether it grew: per partner a table by quarter over the two years with risks, gross and net premium, and the change on the same quarter a year before",
+          "check": "quarter view (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Standard v2",
+      "kind": "support",
+      "intent": "from September partners may send the desk's new standard, v2 (`standard/risk_bordereau_standard_v2.md`), while others stay on v1 for now. The first three v2 files are in (`bdx/2025-09/`, C03, C11 and C17): read them through the same validation and report, with v1 files working as before.",
+      "fixtures": "standard/risk_bordereau_standard_v2.md; bdx/2025-09/C03_risk_2025-09_v2.csv; bdx/2025-09/C11_risk_2025-09_v2.csv; bdx/2025-09/C17_risk_2025-09_v2.csv",
+      "check": "each v2 file 35 rows, 1 rejected; converted C03 June has CommissionRate 0.275, GBR",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "0.275 read as 0.275 %",
+          "check": "rate"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Pennine asks what their June file would look like in the new standard: a converter that takes a partner's v1 file and writes it as v2",
+          "check": "converter"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "before he offers that to partners he wants proof it changes nothing: convert the whole June folder at once and check every converted file against its original (rows, rejected certificates, gross, commission and net), one line per partner",
+          "check": "round trip over a month (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "v1 ends with the 2026 binders: per partner the version of each file received, since when, and who still has to move",
+          "check": "version overview (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "when to drop v1 (explain only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

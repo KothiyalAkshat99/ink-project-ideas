@@ -1,6 +1,6 @@
 # Ready cards
 
-164 finished ideas from `cards/all`. 18 can run now; the rest need packages added first. Every card here opens with one step instead of the whole product, has valid check specs, and imports into the live pipeline without problems. These are static checks: no end-to-end run is recorded for these cards yet, so try a few before starting many.
+181 finished ideas from `cards/all`. 18 can run now; the rest need packages added first. Every card here opens with one step instead of the whole product, has valid check specs, and imports into the live pipeline (with one flag for the 14 cards named below). These are static checks: no end-to-end run is recorded for these cards yet, so try a few before starting many.
 
 Import one, from the pipeline folder:
 
@@ -9,6 +9,7 @@ python3 tools/import_card.py path/to/this/checkout <id>
 ```
 
 - Work from one fixed commit of this branch, and do not re-import a card in the middle of its run.
+- If the importer says the destination exists and differs, the pipeline holds an older version of the card (`labelforge` and `stackr` for sure). Add `--force`, unless that card is running.
 - Most cards need packages that are not in the repo. [PACKAGES.md](PACKAGES.md) lists them per card and session. They must be in place before the session that needs them, because the runs have no network.
 
 ## Can run now (18)
@@ -23,7 +24,47 @@ python3 tools/fetch_libs.py --out ~/card-libs <id>
 
 Then copy the contents of `~/card-libs/<id>/setup_trees.yaml` into the project config. If the script says no libraries are listed, the card needs none.
 
-## All cards (164)
+## Cards the importer refuses for now (14)
+
+`edigate`, `ranked-wetland-hydroperiod-explorer`, `ranked-simulation-instruction-playback`, `bdxintake`, `lexpress`, `portcalls`, `cookhouse`, `clockwatch`, `stackr`, `linkpath`, `kpiforge`, `tsfold`, `pixmill`, `viewshed`
+
+These are fine: their data is generated during the run, and the importer wrongly counts a folder of generated files as missing. Until the importer is fixed, add `--allow-invalid` for these cards only.
+
+## Cards with a lot of data (27)
+
+The pipeline drops session data beyond its limit, together with the checks that need it. For these cards, set `fixes.fixtures_untracked_mb` in the project config to at least the number shown.
+
+| Idea | Set to (MB) |
+| --- | --- |
+| `asof` | 1700 |
+| `bandwidth` | 1050 |
+| `clicktrack` | 500 |
+| `fatrescue` | 1150 |
+| `flamediff` | 2350 |
+| `kpiforge` | 350 |
+| `mboxer` | 300 |
+| `metervee` | 150 |
+| `otsift` | 2900 |
+| `pixmill` | 450 |
+| `ranked-halftone-alignment-simulator` | 250 |
+| `ranked-hermeticity-trace-report` | 150 |
+| `ranked-large-file-removal-simulator` | 200 |
+| `ranked-map-datum-change-preview` | 300 |
+| `ranked-microcontroller-wake-up-budget-tracer` | 250 |
+| `ranked-repeat-transect-deviation-guide` | 150 |
+| `ranked-reproducible-archive-lab` | 250 |
+| `ranked-simulation-instruction-playback` | 200 |
+| `ranked-smart-plug-standby-diary` | 150 |
+| `ranked-structured-document-migration-rehearsal` | 250 |
+| `ranked-ui-interaction-trace-scrubber` | 250 |
+| `ratingshift` | 250 |
+| `stackr` | 350 |
+| `trail-stitch` | 150 |
+| `unmix` | 2200 |
+| `voicebank` | 350 |
+| `wafersort` | 350 |
+
+## All cards (181)
 
 Session 1 and the later sessions have been reworked.
 
@@ -61,6 +102,8 @@ Session 1 and the later sessions have been reworked.
 | 132 | `ranked-neighborhood-event-rain-relocation` | Neighborhood event rain relocation | TypeScript 5.6 on Node 22 LTS |  |
 | 133 | `ranked-accessible-kerb-survey` | Accessible kerb survey | TypeScript / Node.js 22 |  |
 | 134 | `ranked-actuator-backlash-visualization` | Actuator backlash visualization | C11 |  |
+| 135 | `stackr` | Astronomical image stacker | Rust 1.100 (edition 2021) | not listed, see the card |
+| 136 | `labelforge` | Barcode label generator | Go 1.27 | not listed, see the card |
 | 137 | `ranked-boundary-negotiation-layer` | Boundary negotiation layer | C# |  |
 | 138 | `ranked-civic-works-project-evidence-register` | Civic works project evidence register | C# 12 / .NET 8 |  |
 | 139 | `ranked-community-monitoring-coverage` | Community monitoring coverage | Python |  |
@@ -84,11 +127,13 @@ Session 1 and the later sessions have been reworked.
 | 157 | `ranked-repeat-transect-deviation-guide` | Repeat transect deviation guide | Go |  |
 | 158 | `ranked-repository-time-capsule` | Repository time capsule | TypeScript 5.6 / Node 22 |  |
 | 159 | `ranked-shared-stage-accessibility-scenarios` | Shared stage accessibility scenarios | C# |  |
+| 160 | `ranked-simulation-instruction-playback` | Simulation instruction playback | Python 3.12 |  |
 | 161 | `shelfmark` | Small library catalog and circulation | Go 1.27 | not listed, see the card |
 | 162 | `ranked-statistical-recipe-diff` | Statistical recipe diff | Python |  |
 | 163 | `traverse` | Survey calculation workbench | Python 3.12 | not listed, see the card |
 | 164 | `trail-stitch` | Trail Stitch | Python | not listed, see the card |
 | 165 | `ranked-volunteer-pickup-dependency-planner` | Volunteer pickup dependency planner | Python 3.12 |  |
+| 166 | `ranked-wetland-hydroperiod-explorer` | Wetland hydroperiod explorer | Python 3.11+ |  |
 | 167 | `embedded-relational-database` | Embedded relational database | Rust | not listed, see the card |
 | 169 | `ranked-modular-digital-twin-reconciliation` | Modular digital twin reconciliation | C# 12 / .NET 8 |  |
 | 171 | `ranked-orbit-greenhouse-builder` | Orbit greenhouse builder | Rust 2021 |  |
@@ -112,6 +157,8 @@ Session 1 and the later sessions have been reworked.
 | 189 | `ranked-deterministic-embedded-concurrency-harness` | Deterministic embedded concurrency harness | C++ |  |
 | 190 | `ranked-deterministic-fault-scheduler` | Deterministic fault scheduler | C |  |
 | 191 | `ranked-stock-reservation-simulator` | Stock reservation simulator | TypeScript |  |
+| 192 | `ranked-technical-decision-timeline-diff` | Technical decision timeline diff | Go 1.23 | git |
+| 193 | `pixmill` | Image derivative pipeline | C# 12 / .NET 8 SDK | not listed, see the card |
 | 194 | `ranked-review-code-change-alignment` | Review-code-change alignment | Go |  |
 | 195 | `ranked-interchange-pallet-fit-viewer` | Interchange pallet fit viewer | C# 12 / .NET 8 | libfontconfig1 |
 | 196 | `ranked-large-file-removal-simulator` | Large-file removal simulator | C |  |
@@ -124,11 +171,15 @@ Session 1 and the later sessions have been reworked.
 | 203 | `nettingrun` | nettingrun - monthly intercompany netting with bank statement intake for an industrial group | C# 12 / .NET 8 |  |
 | 204 | `restatewatch` | restatewatch - restatement watch over SEC financial statement data | Python 3.12 |  |
 | 205 | `assetbook` | assetbook - fixed-asset register and month-end depreciation for a geotechnical consultancy | Python 3.12 |  |
+| 206 | `clockwatch` | clockwatch - clock-sync evidence daemon for trading hosts | Go 1.23 (modules vendored |  |
 | 207 | `collateralloc` | collateralloc - daily collateral allocation planner for a mortgage bank's treasury | Java 21 | temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine) |
 | 208 | `ratebook` | ratebook - versioned rating tables and in-force impact studies for small-business package policies | TypeScript 5.6 on Node 22 |  |
 | 209 | `accumulate` | accumulate - flood-zone exposure accumulation for a homeowners book on real FIRM zones | Rust stable (2021 edition) |  |
+| 210 | `bdxintake` | bdxintake - bordereaux intake for a delegated-authority desk | C# 12 / .NET 8 SDK |  |
 | 211 | `treatyrec` | treatyrec - reinsurance recoveries and statement reconciliation desk | F# 8 / .NET 8 SDK |  |
 | 212 | `adjusterdesk` | adjusterdesk - case diary, SLA clocks, reserves and fee notes for an independent loss-adjusting firm | Go 1.23 |  |
+| 213 | `portcalls` | portcalls - AIS port-call register for a river port and its anchorage | Rust stable (1.82) |  |
+| 214 | `edigate` | edigate - EDIFACT partner conformance gate for a freight forwarder | Java 21 | temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine) |
 | 215 | `adtrack` | adtrack - airworthiness directive compliance tracker for a small turboprop fleet | C# 12 / .NET 8 |  |
 | 216 | `yardplan` | Container depot yard stacking planner | C++20 |  |
 | 217 | `lottrace` | lottrace - lot genealogy and recall case desk for a two-plant snack maker | Go 1.23 |  |
@@ -141,8 +192,10 @@ Session 1 and the later sessions have been reworked.
 | 224 | `metervee` | metervee - interval meter data validation, estimation and editing | Go 1.23 |  |
 | 225 | `faultrep` | faultrep: fault recording register and relay operation review | C11 |  |
 | 226 | `dxf2assets` | dxf2assets: gas network CAD drawings to a connected asset register | C# 12 |  |
+| 227 | `kpiforge` | kpiforge: RAN performance counter KPI compiler | Python 3.12 |  |
 | 228 | `splicebook` | Fibre splice records with field changesets and merge | Go |  |
 | 229 | `ipdrift` | IP address management drift reconciler | Rust |  |
+| 230 | `linkpath` | Licensed microwave path checker | Rust stable (1.100) |  |
 | 231 | `pciplan` | pciplan: PCI planner for a neutral host's indoor and small-cell networks | C++20 |  |
 | 232 | `relayd` | relayd: telemetry relay that lives within a satellite link budget | Elixir 1.17.3 on Erlang/OTP 27.3.4.9 (us | erlang-otp 27.3 (user-space bob build, see toolchain), elixir 1.17.3 (user-space precompiled zip, see toolchain) |
 | 233 | `blockplan` | blockplan: operating-theatre block-time planner with release rules, plan versions and a suggested allocation | Java 21 | temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine) |
@@ -164,9 +217,12 @@ Session 1 and the later sessions have been reworked.
 | 249 | `ossreturn` | ossreturn: EU VAT one-stop-shop returns ledger (a finance-owned rule file, ECB conversion, filed-returns ledger, cross-quarter corrections, adviser export, marketplace reconciliation) | TypeScript 5.6 on Node.js 22 |  |
 | 250 | `blueroom` | blueroom: synthetic attack range for detection testing (seeded worlds of company logs, a scenario language with exact ground truth, rule scoring, rule-change regression, a minimal query and terminal view) | Rust |  |
 | 251 | `bayrelay` | bayrelay - store-and-forward relay for 900 matatu ticket machines on patchy cellular | Rust 1.100.1 (edition 2024) |  |
+| 252 | `tsfold` | tsfold - embedded store for a seismic network's miniSEED streams | Rust 1.100.1 (edition 2024) |  |
 | 253 | `ladder` | ladder - training and grading bench for a PLC course | Rust 1.100.1 |  |
 | 254 | `gcodels` | gcodels - language server for a machine shop's Macro B programs | Rust 1.100.1 (edition 2024) |  |
 | 255 | `hivecell` | hivecell - firmware and bench sim for beehive weight loggers | Rust 1.100.1 |  |
+| 256 | `lexpress` | lexpress - statute conversion engine for a legal publisher | Rust 1.100.1 (edition 2024) |  |
+| 257 | `viewshed` | viewshed - wind-farm visibility engine for EIA studies | Rust 1.100.1 (edition 2024) |  |
 | 258 | `otsift` | otsift - substation control commands in DNP3 and IEC 104 captures, reconciled against approved switching orders | Rust 1.100 stable |  |
 | 259 | `passplan` | passplan - ground-station pass planner and uplink-plan editor for a student cubesat team | Rust 1.100 stable |  |
 | 260 | `skylane` | skylane - 4D reservation index and conflict detection for a drone-delivery corridor network | Rust 1.100 stable |  |
@@ -182,7 +238,9 @@ Session 1 and the later sessions have been reworked.
 | 270 | `flamediff` | flamediff - offline profiler for a robot vacuum's main MCU | Rust 1.100 |  |
 | 271 | `voicebank` | voicebank - speech-corpus ledger for an Accra speech lab | Python 3.12 |  |
 | 272 | `unmix` | unmix - field-season late-blight survey on hyperspectral flights, built on spectral unmixing | Python 3.12 |  |
+| 273 | `geezeval` | geezeval - evaluation harness for Amharic and Tigrinya OCR models | Python 3.12 (venv |  |
 | 274 | `strait` | strait - ship-transit simulator for the Strait of Istanbul | C++20 |  |
+| 275 | `cookhouse` | cookhouse - incremental asset cooker for a Montreal studio's in-house engine | C++20 (g++ 13) |  |
 | 276 | `bandwidth` | bandwidth - NetFlow/IPFIX collector and Bikram Sambat billing for a community ISP in Solukhumbu | Go 1.22+ standard library only |  |
 | 277 | `labelspool` | labelspool - specimen label spooler for a hospital lab's Zebra printers in Lima | Go 1.22+ standard library only |  |
 | 278 | `i18nmod` | i18nmod - codemod moving a Jakarta marketplace monorepo from its in-house i18n API to the new one | TypeScript 5.6 on Node.js 24 |  |

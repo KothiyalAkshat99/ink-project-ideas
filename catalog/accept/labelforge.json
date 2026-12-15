@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "id": "labelforge",
+  "title": "Barcode label generator",
+  "collection": "greenfield",
+  "source": "https://github.com/KothiyalAkshat99/greenfield-ideas/blob/b3f641e74ab62e49843fb212992bb5cd830f8c2d/labelforge.md",
+  "about": "I am the automation and maintenance engineer at a small sheep's-cheese dairy. Retailers want GS1-128 case labels, shops want EAN-13, the coop wants QR codes and a pallet was just rejected, so I am writing one offline Go tool that makes correct barcodes and prints the same label on the Zebra and on A4 sheets.",
+  "persona": "Automation and maintenance engineer at a small dairy who builds her own barcode and label generator in Go",
+  "stack": {
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
+    "starter": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "cobra",
+        "golang.org/x/text",
+        "gopkg.in/yaml.v3"
+      ],
+      "7": [
+        "go.etcd.io/bbolt"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "EAN-13 shop labels",
+      "kind": "add",
+      "intent": "Marta's dairy just had a pallet rejected because a label didn't scan, and the free generators get bars wrong. She wants her own Go label program, `labelforge`, where every bar follows the spec, in its own code. First move: EAN-13 labels as SVG (bars, digits under them, product name and price) for the 8 cheeses in `labels/old_tool_export/ARTICULOS.CSV`, check digit computed, a wrong one refused; `labelforge encode ean13 NUMBER` prints the bars as 0s and 1s. Only what is in `vendor/`.",
+      "fixtures": "labels/old_tool_export/ARTICULOS.CSV; labels/usa_minipacks.txt",
+      "check": "EAN-13, EAN-8 and UPC-A module strings exact; a 12-digit code gets check digit 2; a wrong check digit is refused; the check report names lines 10 and 11; the UTF-8 export matches."
+    },
+    {
+      "theme": "Code 128 internal labels",
+      "kind": "add",
+      "intent": "The dairy's own lot labels come next: the boxes in the cold store carry a lot code like L24-117B, typed into a generator today. Marta wants a lot label with the code as Code 128, the date and a box around everything, for the lots in `labels/lots.txt` with her template `labels/templates/lote_interno.yaml`; SVG as before, and `encode code128 TEXT` prints the bars.",
+      "fixtures": "labels/lots.txt; labels/templates/lote_interno.yaml; labels/templates/lote_fecha.yaml; labels/lotes_produccion.csv",
+      "check": "L24-117B is a 123-module Code 128; the lot with Ñ is refused; Code 39 with its check character matches; best-before dates right at month ends and 29 Feb; the heigth_mm typo is named with its line."
+    },
+    {
+      "theme": "A4 sticker sheets",
+      "kind": "add",
+      "intent": "The office has no label printer, only the laser and A4 sheets of 3×8 stickers (measurements in `labels/devices/apli_70x37_3x8.yaml`), and Friday's order is a list: template, article or lot, quantity, in `labels/hoja_pedido.csv`. Marta wants that list as one PDF that fills the sheets in order, every label in its place, with the bars as exact lines and not a picture.",
+      "fixtures": "labels/devices/apli_70x37_3x8.yaml; labels/devices/laser_oficina.yaml; labels/hoja_pedido.csv",
+      "check": "70 labels fill 3 A4 pages (4 when starting at sticker 5); the zero row is skipped; a 2,5 or -3 quantity is refused with its line."
+    },
+    {
+      "theme": "QR codes",
+      "kind": "add",
+      "intent": "The cooperative wants a QR code on every pack with product code and lot (like GAZ-0042/L24-117B), next to the EAN, so a customer's phone can read what the till cannot. Medium error correction, template `labels/templates/pack_qr.yaml`, sample texts in `labels/qr_textos.txt`; `encode qr TEXT` prints the 0/1 grid for checking.",
+      "fixtures": "labels/qr_textos.txt; labels/templates/pack_qr.yaml",
+      "check": "The ECC M matrix equals the reference; info says version 4, mask 2, byte; ECC H needs version 6; a forced version 3 is refused naming 4."
+    },
+    {
+      "theme": "Zebra at 203 dpi",
+      "kind": "support",
+      "intent": "A Zebra GK420d thermal printer arrived for the packing room (203 dpi, 100×50 mm labels), and it takes ZPL, not PDF. Marta wants the same labels written as a ZPL file she can send to it, with the settings in `labels/devices/zebra_gk420d.yaml`, darkness included, and every bar a whole number of printer dots.",
+      "fixtures": "labels/devices/zebra_gk420d.yaml; labels/devices/zebra_zd421t_300dpi.yaml; labels/templates/caja_100x50.yaml",
+      "check": "^PW800 ^LL400 at 203 dpi; ^BY whole dots; darkness 22 from the profile; PNG 800 x 400; 1181 dots wide at 300 dpi."
+    },
+    {
+      "theme": "GS1-128 case labels",
+      "kind": "add",
+      "intent": "The big one: the retail chain wants GS1-128 on every case (GTIN, lot, best-before, net weight), and rejected a pallet last month because the label didn't scan. Their spec is `labels/retailer/especificacion_etiqueta_caja.txt` with the warehouse's note next to it; case data in `labels/retailer/cajas_cadena_semana10.csv`. Marta wants that case label, and `encode gs1-128` with the info line giving the printed width, since the label is only 100 mm.",
+      "fixtures": "labels/retailer/especificacion_etiqueta_caja.txt; labels/retailer/cajas_cadena_semana10.csv; labels/retailer/lecturas_escaner.txt",
+      "check": "Symbol 1 about 83 mm and symbol 2 about 92 mm at X 0.42 (optimal set switching); bad scanner reads fail the check; ITF-14 modules exact."
+    },
+    {
+      "theme": "Pallets and weighed packs",
+      "kind": "add",
+      "intent": "The warehouse wants SSCC pallet labels, with a running number that must never repeat, whatever happens to the PC. They sent three correct pallet numbers to compare with (`labels/retailer/palets_ejemplo.txt`); `labelforge check` on that file should accept all three. She added bbolt to the project for the pallet numbers.",
+      "fixtures": "labels/retailer/palets_ejemplo.txt; labels/bascula_cunas.csv; labels/mostrador_precios.csv",
+      "check": "The warehouse's SSCCs pass; deli price EANs match; two processes do not crash or share serials; the content symbol is 266 modules."
+    },
+    {
+      "theme": "DataMatrix",
+      "kind": "add",
+      "intent": "One retailer's audit wants a GS1 DataMatrix on the small labels, and Marta won't print a code nobody at the dairy can read. Their audit app exported some as 0/1 grids (`labels/dm_grids/`). First she wants `labelforge verify` to read a grid back to its data, GS1 ones as the bracketed string, correcting light damage and saying how much, and refusing a grid that is too far gone.",
+      "fixtures": "labels/datamatrix_auditoria.txt; labels/dm_grids/",
+      "check": "Clean and lightly damaged grids decode; one past capacity is refused; a 12x12 forced size is refused naming 18x18."
+    },
+    {
+      "theme": "Production runs",
+      "kind": "reliability",
+      "intent": "Every morning the staff print the day's labels one template at a time from a CSV of lots, weights and copies (`labels/runs/`), and by noon nobody knows what was printed. Marta wants the day's file printed as one run, whole or not at all, with a log of everything it printed: file, rows, pallet numbers, time.",
+      "fixtures": "labels/runs/run-2025-03-10.csv; labels/runs/run-2025-03-11.csv; labels/runs/run-2025-03-12.csv; labels/runs/run-2025-03-13.csv",
+      "check": "The run with a bad line 117 is refused naming it; the 5,000-row run takes under 5 s; a dry run reserves nothing; SVG gives a clear removal message."
+    },
+    {
+      "theme": "Audit week and the staff menu",
+      "kind": "support",
+      "intent": "The chain sent a verifier; the report is in `labels/retailer/informe_verificador_2025-06.csv`: case label C, QR pack B, a pallet F, the audit DataMatrix D. Find which of these are the program's fault, against the specs, and fix them; labels the verifier had no complaint about must not change.",
+      "fixtures": "labels/retailer/informe_verificador_2025-06.csv; labels/runs/run-2025-03-13.csv",
+      "check": "audit flags the 9.0X quiet zone; GS1 DataMatrix starts with FNC1 (232); the menu prints the run's 168 labels, once even on a double confirm, and shows line 117 for a bad row."
+    }
+  ]
+}

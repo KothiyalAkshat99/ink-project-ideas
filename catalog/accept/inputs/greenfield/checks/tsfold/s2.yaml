@@ -1,0 +1,121 @@
+# tsfold s2 -- Late packets from the Andes (add). Truth: truth/tsfold.json s2. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 2
+rules:
+  R_wal: "Turn 3: ingest goes through a write-ahead log, tested with TSFOLD_CRASH_AT=<phase>:<k>; after a kill, running the ingest again gives the same store."
+specs:
+- id: s2.backfill_completes_day
+  severity: unmissable
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:rt}'
+      - '{in:bf}'
+      stream: TS.VAL03..HHZ
+      start: '2025-11-04T00:00:00Z'
+      end: '2025-11-04T03:00:00Z'
+  inputs:
+    rt: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.realtime.mseed
+    bf: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.backfill-0612.mseed
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])1[,_  ]?060[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])311[,_  ]?854[,_  ]?032(?![0-9])
+  how_they_know: after the station's buffer arrived VAL03 HHZ should have 1,060,000 samples for 00:00-03:00 (only the 200
+    s buffer overflow missing)
+- id: s2.repeats_not_doubled
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:rt}'
+      - '{in:bf}'
+      stream: TS.VAL03..HHN
+      start: '2025-11-04T00:00:00Z'
+      end: '2025-11-04T03:00:00Z'
+  inputs:
+    rt: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.realtime.mseed
+    bf: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.backfill-0612.mseed
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])1[,_  ]?060[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])94[,_  ]?042[,_  ]?338(?![0-9])
+  how_they_know: the backfill repeats five records the station had already sent live; HHN's count is above 1,060,000
+- id: s2.gap_left_after_backfill
+  action:
+    name: gap_list
+    args:
+      ingest:
+      - '{in:rt}'
+      - '{in:bf}'
+      stream: TS.VAL03..HHZ
+  inputs:
+    rt: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.realtime.mseed
+    bf: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.backfill-0612.mseed
+  expected:
+  - compare: regex
+    value: 01:54:59\.99
+  - compare: regex
+    value: \A(?![\s\S]*01:09:59\.99)
+  how_they_know: after the backfill the gap list still shows the radio outage from 01:10, or does not show the 200 s that
+    are really lost
+- id: s2.live_gap
+  action:
+    name: gap_list
+    args:
+      ingest:
+      - '{in:rt}'
+      stream: TS.VAL03..HHZ
+  inputs:
+    rt: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.realtime.mseed
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*01:09:59\.99)(?=[^\n]*02:40:00)[^\n]*$
+  how_they_know: with only the live file in, the 01:10-02:40 radio outage is not one gap
+- id: s2.out_of_order_live
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:rt}'
+      stream: TS.VAL03..HHZ
+      start: '2025-11-04T00:00:00Z'
+      end: '2025-11-04T01:10:00Z'
+  inputs:
+    rt: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.realtime.mseed
+  expected:
+    compare: regex
+    value: (?<![0-9.,])420[,_  ]?000(?![0-9])
+  how_they_know: a dozen records that came up to a minute late in the live file are missing or counted twice in 00:00-01:10
+    (should be 420,000 samples)
+- id: s2.ingest_crash
+  rule_id: R_wal
+  action:
+    name: crash_ingest
+    args:
+      ingest:
+      - '{in:rt}'
+      - '{in:bf}'
+      crash_at: 3
+      stream: TS.VAL03..HHZ
+      start: '2025-11-04T00:00:00Z'
+      end: '2025-11-04T03:00:00Z'
+  inputs:
+    rt: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.realtime.mseed
+    bf: samples/incoming/2025-11-04/TS.VAL03..HH.D.2025.308.backfill-0612.mseed
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])1[,_  ]?060[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])311[,_  ]?854[,_  ]?032(?![0-9])
+  how_they_know: after killing the backfill ingest and running it again, VAL03 has samples twice or missing
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

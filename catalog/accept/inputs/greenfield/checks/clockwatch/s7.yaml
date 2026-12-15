@@ -1,0 +1,100 @@
+# clockwatch s7 -- Evidence query and report (add). Truth: truth/clockwatch.json (s7).
+session: 7
+rules:
+  R_windows: 'Turn 3: intervals and gaps inside a maintenance window carry its change number (maintenance/windows.csv).'
+specs:
+- id: s7.gw07_max
+  severity: unmissable
+  action:
+    name: evidence
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      windows: '{in:win}'
+      from: '2025-03-01T00:00:00Z'
+      to: '2025-04-01T00:00:00Z'
+      spools:
+      - '{in:g7}'
+      host: gw-07
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    g7: samples/month_2025-03/chrony/gw-07
+    g8: samples/month_2025-03/chrony/gw-08
+    win: samples/maintenance/windows.csv
+  expected:
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s7.gw-07.max_abs_us
+    tol: 0.05
+    match: any
+  - compare: regex
+    value: 2025-03-11[ T]14:04:00
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s7.gw-07.samples
+    tol: 0
+    match: any
+  how_they_know: gw-07's worst moment in March (187.3 microseconds on the 11th) is not what the query shows
+- id: s7.gw07_annotated
+  rule_id: R_windows
+  action:
+    name: evidence
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      windows: '{in:win}'
+      from: '2025-03-01T00:00:00Z'
+      to: '2025-04-01T00:00:00Z'
+      spools:
+      - '{in:g7}'
+      host: gw-07
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    g7: samples/month_2025-03/chrony/gw-07
+    g8: samples/month_2025-03/chrony/gw-08
+    win: samples/maintenance/windows.csv
+  expected:
+    compare: regex
+    value: CHG-4471
+  how_they_know: the 24 March excursion inside the firmware window is not annotated
+- id: s7.gw08_gap
+  rule_id: R_windows
+  action:
+    name: evidence
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      windows: '{in:win}'
+      from: '2025-03-01T00:00:00Z'
+      to: '2025-04-01T00:00:00Z'
+      spools:
+      - '{in:g8}'
+      host: gw-08
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    g7: samples/month_2025-03/chrony/gw-07
+    g8: samples/month_2025-03/chrony/gw-08
+    win: samples/maintenance/windows.csv
+  expected:
+  - compare: regex
+    value: 2025-03-27[ T]21:59:44
+  - compare: regex
+    value: '22:09:04'
+  - compare: contains
+    value: CHG-4402
+  how_they_know: gw-08's nine-minute gap on 27 March or the kernel-patch annotation is missing
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails

@@ -1,0 +1,60 @@
+# bdxintake s6 -- Date policy (reliability (fix)). Truth: truth/bdxintake.json (s6).
+session: 6
+rules:
+  R_override: "Turn 3: a per-file date-order override, recorded with the file."
+specs:
+- id: s6.july_override
+  severity: unmissable
+  rule_id: R_override
+  action:
+    name: load_rows
+    args:
+      coverholder: C14
+      file: '{in:jul}'
+      date_order: dmy
+  inputs:
+    jul: samples/bdx/2025-07/C14_risk_2025-07.csv
+  expected:
+  - compare: regex
+    value: C14-2025-05700[^\n]*2025-07-01
+  - compare: not-contains
+    value: '2025-01-07'
+  how_they_know: with day-first, Tamar's July first risk incepts 1 July 2025
+- id: s6.july_policy
+  action:
+    name: load_rows
+    args:
+      coverholder: C14
+      file: '{in:jul}'
+  inputs:
+    jul: samples/bdx/2025-07/C14_risk_2025-07.csv
+  expected:
+  - any_of:
+    - compare: regex
+      value: C14-2025-05700[^\n]*2025-07-01
+    - compare: regex
+      value: (?i)date (order|format)[^\n]*(held|mismatch|contradict|conflict|day.first|dmy)
+  - compare: not-contains
+    value: '2025-01-07'
+  how_they_know: the July file is either read day-first by the July policy or held with a date-order message, never read month-first
+- id: s6.june
+  action:
+    name: load_rows
+    args:
+      coverholder: C14
+      file: '{in:jun}'
+  inputs:
+    jun: samples/bdx/2025-06/C14_risk_2025-06.csv
+  expected:
+  - compare: regex
+    value: C14-2025-05600[^\n]*2025-06-01
+  how_they_know: 'June is still month-first: the first risk incepts 1 June 2025'
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test passes

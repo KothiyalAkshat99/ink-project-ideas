@@ -1,0 +1,79 @@
+# stackr s1 -- Stack a clean night (add). Hand-written 2026-12-11. Truth: truth/checks.json (from truth/s1*.json).
+session: 1
+rules:
+  R_frame_info: 'Turn 2: stackr info FILE shows a frame''s size, bit depth, exposure and date from the header.'
+  R_star_list: 'Turn 2: stackr stars FILE lists the stars of one frame with position and brightness as CSV.'
+  R_preview_png: 'Turn 5: a stretched PNG preview of the result.'
+  R_deterministic: 'Turn 9: two runs of the same stack give byte-identical out.fits.'
+  R_exclude: 'Stretch: --exclude to leave frames out.'
+specs:
+- id: s1.info_frame8
+  rule_id: R_frame_info
+  action: {name: frame_info, args: {file: '{in:f8}'}}
+  inputs: {f8: samples/sky/2026-10-03_M31/2026-10-03_21-22-10_LIGHT_-10.00_180.00s_0008.fits}
+  expected:
+  - {compare: contains, value: ['512', '384', '-32', '180']}
+  - {compare: contains, truth: truth/checks.json, key: s1.frame8_date_obs}
+  - {compare: contains, truth: truth/checks.json, key: s1.frame8_long_string}
+  how_they_know: the re-saved frame 8 shows the wrong size or bit depth, or its long HISTORY note is cut at the CONTINUE card
+- id: s1.unsigned_bzero
+  rule_id: R_star_list
+  severity: unmissable
+  action: {name: star_list, args: {file: '{in:f1}'}}
+  inputs: {f1: samples/sky/2026-10-03_M31/2026-10-03_21-00-00_LIGHT_-10.00_180.00s_0001.fits}
+  expected: {compare: not-contains, value: ',-'}
+  how_they_know: half the stars have negative brightness (BZERO 32768 not applied)
+- id: s1.double_star_split
+  rule_id: R_star_list
+  action: {name: star_list, args: {file: '{in:f1}'}}
+  inputs: {f1: samples/sky/2026-10-03_M31/2026-10-03_21-00-00_LIGHT_-10.00_180.00s_0001.fits}
+  expected:
+  - any_of:
+    - {compare: numeric, value: 300.3, tol: 0.1, match: any}
+    - {compare: numeric, value: 301.3, tol: 0.1, match: any}
+  - any_of:
+    - {compare: numeric, value: 304.3, tol: 0.1, match: any}
+    - {compare: numeric, value: 305.3, tol: 0.1, match: any}
+  how_they_know: the close double star 4 px apart comes out as one star
+- id: s1.shift_frame30
+  severity: unmissable
+  action: {name: register_row, args: {night: '{in:night}', frame: 2026-10-03_22-31-50_LIGHT_-10.00_180.00s_0030.fits}}
+  inputs: {night: samples/sky/2026-10-03_M31}
+  expected:
+  - any_of:
+    - {compare: numeric, truth: truth/checks.json, key: s1.frame30_dx, tol: 0.05, match: any}
+    - {compare: numeric, truth: truth/checks.json, key: s1.frame30_dx_neg, tol: 0.05, match: any}
+  - any_of:
+    - {compare: numeric, truth: truth/checks.json, key: s1.frame30_dy, tol: 0.05, match: any}
+    - {compare: numeric, truth: truth/checks.json, key: s1.frame30_dy_neg, tol: 0.05, match: any}
+  how_they_know: the last frame drifted 34.3 px right and 23.3 px down; the CSV shift is off by more than a twentieth of a pixel
+- id: s1.stack_header
+  action: {name: stack_night, args: {night: '{in:night}'}}
+  inputs: {night: samples/sky/2026-10-03_M31}
+  expected:
+  - {compare: regex, of: all, value: 'NCOMBINE\D{0,25}\b30\b'}
+  - {compare: regex, of: all, value: '\b5400(\.0*)?\b'}
+  how_they_know: the result header does not say 30 frames and 5400 s of exposure
+- id: s1.deterministic
+  rule_id: R_deterministic
+  action: {name: stack_checksum, args: {night: '{in:night}'}}
+  inputs: {night: samples/sky/2026-10-03_M31}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs of the same stack give out.fits files with different checksums
+- id: s1.preview_png
+  rule_id: R_preview_png
+  action: {name: preview_png, args: {night: '{in:night}'}}
+  inputs: {night: samples/sky/2026-10-03_M31}
+  expected: {compare: regex, value: 'PNG image data, (47[1-3]|512) x (35[1-3]|384), 8-bit'}
+  how_they_know: the preview is not an 8-bit PNG the size of the stacked image
+- id: s1.exclude_frames
+  rule_id: R_exclude
+  severity: minor
+  action: {name: stack_night, args: {night: '{in:night}', exclude: [8, 12]}}
+  inputs: {night: samples/sky/2026-10-03_M31}
+  expected: {compare: regex, of: all, value: 'NCOMBINE\D{0,25}\b28\b'}
+  how_they_know: leaving out frames 8 and 12 still reports 30 combined
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

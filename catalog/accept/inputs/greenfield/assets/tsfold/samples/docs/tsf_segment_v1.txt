@@ -1,0 +1,24 @@
+TSF segment format, version 1 (the 2023 Python prototype; this is what is on the archive disks)
+Written by M. Rojas, Oct 2023. All integers little-endian.
+
+A segment file holds one stream (NET.STA.LOC.CHA) and a span of time inside one UTC day. The data blocks are the
+original miniSEED 2 records, verbatim (we never re-encode what the stations sent).
+
+  off   size  field
+  0     4     magic "TSF1"
+  4     2     format version (1)
+  6     2     flags (bit 0: written by compaction)
+  8     32    stream id, ASCII "NET.STA.LOC.CHA", NUL padded (empty location stays empty: "TS.PAN01..HHZ")
+  40    8     first sample time, microseconds since 1970-01-01T00:00:00Z (i64)
+  48    8     last sample time, microseconds (i64)
+  56    4     sample rate numerator (i32)       100 Hz = 100/1, 0.1 Hz = 1/10
+  60    4     sample rate denominator (i32)
+  64    4     number of blocks N (u32)
+  68    4     CRC-32 (IEEE, as zlib) of bytes 0..67
+  72    24*N  block index, one entry per block, in time order:
+                start time us (i64) | samples (u32) | file offset (u32) | length (u32) | encoding (u8: 10 Steim1,
+                11 Steim2) | 3 bytes zero
+  ...         the blocks
+
+File layout of the prototype archive: <root>/<year>/<NET>/<STA>/<CHA>.D/<NET>.<STA>.<LOC>.<CHA>.D.<year>.<doy>.<hh>.tsf
+(one file per hour). There is no manifest: the prototype scanned the directories at start-up.

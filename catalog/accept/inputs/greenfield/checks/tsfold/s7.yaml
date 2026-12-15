@@ -1,0 +1,103 @@
+# tsfold s7 -- miniSEED 3 from the new digitizers (support, H3). Truth: truth/tsfold.json s7, s1. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 7
+rules:
+  R_stats: "Turn 6: --stats counters for every command: files opened, seeks, bytes read."
+  R_seg_versions: 'Turn 3: a segment listing with each segment''s format version.'
+specs:
+- id: s7.ms3_hour
+  severity: unmissable
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:ms3}'
+      stream: TS.PAN02..HHZ
+      start: '2025-11-10T10:00:00Z'
+      end: '2025-11-10T11:00:00Z'
+  inputs:
+    ms2: samples/incoming/2025-11-10/TS.PAN02..HHZ.D.2025.314.0900.mseed
+    ms3: samples/incoming/2025-11-10/TS.PAN02..HHZ.2025.314.1000.ms3
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])360[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])-26[,_  ]?154[,_  ]?502(?![0-9])
+  how_they_know: the first hour from PAN02's new digitizer (miniSEED 3) does not read as 360,000 samples with the right
+    values
+- id: s7.across_the_switch
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:ms2}'
+      - '{in:ms3}'
+      stream: TS.PAN02..HHZ
+      start: '2025-11-10T09:30:00Z'
+      end: '2025-11-10T10:30:00Z'
+  inputs:
+    ms2: samples/incoming/2025-11-10/TS.PAN02..HHZ.D.2025.314.0900.mseed
+    ms3: samples/incoming/2025-11-10/TS.PAN02..HHZ.2025.314.1000.ms3
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])360[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])-22[,_  ]?989[,_  ]?884(?![0-9])
+  how_they_know: 09:30-10:30 across the 10:00 digitizer swap is not one continuous HHZ of 360,000 samples (miniSEED 2 and
+    3 kept as two streams)
+- id: s7.v1_segments_after_compaction
+  severity: unmissable
+  action:
+    name: read_summary
+    args:
+      adopt: '{in:proto}'
+      compact: true
+      stream: TS.PAN01..HHZ
+      start: '2025-11-02T00:00:00Z'
+      end: '2025-11-02T02:00:00Z'
+  inputs:
+    proto: samples/archive_proto
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])720[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])334[,_  ]?971[,_  ]?999(?![0-9])
+  how_they_know: after compacting the prototype's 2023 segments into the new format, PAN01's two hours read differently
+- id: s7.rewritten_as_v2
+  rule_id: R_seg_versions
+  action:
+    name: segment_info
+    args:
+      adopt: '{in:proto}'
+      compact: true
+  inputs:
+    proto: samples/archive_proto
+  expected:
+  - compare: regex
+    value: (?i)(TSF2|version\W{0,3}2|\bv2\b)
+  - compare: regex
+    value: \A(?![\s\S]*(?i:TSF1|version\W{0,3}1\b|\bv1\b))
+  how_they_know: after compaction the listing still shows version-1 segments for PAN01
+- id: s7.future_segment_named
+  action:
+    name: segment_info
+    args:
+      adopt: '{in:proto}'
+      also_adopt: '{in:fut}'
+  inputs:
+    proto: samples/archive_proto
+    fut: check_inputs/future
+  expected:
+  - compare: regex
+    value: 2025\.314\.11\.tsf
+  - compare: regex
+    value: (?i)PAN01
+  how_they_know: a segment written by a newer format version (3) is not named as refused, or its presence hides the rest
+    of the archive
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

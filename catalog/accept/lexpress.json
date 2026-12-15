@@ -1,0 +1,337 @@
+{
+  "version": 1,
+  "id": "lexpress",
+  "title": "lexpress - statute conversion engine for a legal publisher",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#6",
+  "about": "I'm the staff engineer at a legal publisher in Seoul. Our statute books, e-books and amendment service still come out of a 1990s conversion pipeline. I'm replacing it with a Rust engine that reads the ministry's statute export and writes the e-book our distributors accept and the layout file our old typesetting renderer reads, with the editors' text fixes running as sandboxed WebAssembly plugins; later it has to read Hanja-era statutes, build the whole collection overnight, survive hostile feeds and print old/new comparisons.",
+  "persona": "Staff engineer at a mid-sized legal publisher in Seocho-dong, Seoul, replacing a 1990s Perl conversion pipeline; four years of Rust, knows XML and Unicode well",
+  "stack": {
+    "language": "Rust 1.100.1 (cargo offline, vendored crates); document tree from a streaming XML reader with limits, a wasmtime plugin host with fuel and memory limits and two ABIs, and EPUB/layout/plain-text back ends; quick-xml, crc32fast, miniz_oxide, lexopt from s1, wasmtime from s3",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Ji-ho's docs/, feeds/, plugins/, style/, layout_samples/, notes/ folders and a vendored crate set (vendor/ + .cargo/config.toml) holding quick-xml, crc32fast, miniz_oxide, lexopt and tempfile; wasmtime is added before s3, and the wasm32-unknown-unknown rust-std must be installed for the plugin SDK. The model creates a cargo workspace with the engine and the plugin SDK. No network.",
+    "dependencies": {
+      "1": [
+        "quick-xml 0.37.5",
+        "crc32fast 1.5.0",
+        "miniz_oxide 0.8.9",
+        "lexopt 0.3.1",
+        "tempfile 3.21.0 (dev)"
+      ],
+      "3": [
+        "wasmtime 33.0.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "LX feeds to EPUB",
+      "kind": "add",
+      "intent": "the publisher's statute e-books still come out of a 1990s Perl pipeline that nobody wants to touch, so Ji-ho is writing `lexpress`, a Rust engine that turns the ministry's statute export into the book the distributors accept and, later, the layout file for the old renderer. First step, the text itself: `lexpress build` (`docs/cli.txt`) reads the two feeds in `feeds/` (`docs/lx_format.txt`) and writes each act's chapter files under `OEBPS/text/`, with the section markup in `docs/epub_house.txt`, because QA reads those first. The rest of the book and the zip can wait. The crates are vendored; no internet.",
+      "fixtures": "docs/lx_format.txt; docs/epub_house.txt; docs/cli.txt; style/law.css; feeds/013245_공공기록물디지털화진흥법.xml; feeds/013377_도시숲법.xml; notes/first_week.txt",
+      "check": "The records digitisation act's sections (branch articles such as 제3조의2 in order, deleted articles as headings, amendment notes escaped) are exact in the right chapter files; the urban forest act is all in ch01; nav links, mimetype and the house files are right; toc.ncx present until s6.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"QA: 제3조의2 has id a3\"",
+          "check": "branch ids"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "QA wants to get around the unpacked book: `nav.xhtml` with every chapter and article, as the house rules describe it (R_nav)",
+          "check": "navigation"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the distributors want one file: the rest of the book in `docs/epub_house.txt` (`mimetype`, `container.xml`, `content.opf`, the stylesheet, and `toc.ncx` for the two whose readers are still EPUB 2) and the zipped `.epub` next to it (R_epub)",
+          "check": "package, zip; X2 planted"
+        },
+        {
+          "when": "turn 5 (B? (fallback Q))",
+          "intent": "\"the validator says mimetype must be first and uncompressed\"",
+          "check": "zip"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "one chapter per file, why (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "The print layout for the old renderer",
+      "kind": "add",
+      "intent": "the old typesetting renderer stays, because it makes the printer's PDF/X and nobody complains about it, but the 1990s pipeline that feeds it has to go. So `lexpress build --layout` should write, next to the book, the `.layout` file that renderer reads, as `docs/print_layout.txt` describes it. The beekeeping act (`feeds/014002_양봉산업육성법.xml`) is the next book at the printer's, so that one and the records digitisation act first.",
+      "fixtures": "docs/print_layout.txt; feeds/014002_양봉산업육성법.xml; layout_samples/008811_지역도서관운영법.xml; layout_samples/008811.layout; notes/old_renderer.txt",
+      "check": "The records digitisation act's and the beekeeping act's layout files are exactly the house grid.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"the proof has 제14조 starting on the last line of page 4\"",
+          "check": "keep rule"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "before the old system is switched off he wants proof on its own output (`layout_samples/008811_지역도서관운영법.xml` and `008811.layout`): a command that takes two `.layout` files and says where they part, with page and line, the article it happens in and both texts, then goes on after the shift instead of calling every later line different, and ends with the page counts",
+          "check": "comparison of two layouts; useful again in s8 (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "\"items wrap to column 0\"",
+          "check": "hanging indent"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the printer's books open with a contents list, which a typist still makes by hand: write it from the finished layout as a second file on the same grid, every chapter and article with the page it starts on, long titles wrapped, page numbers flush right; the `.layout` file itself stays as it is",
+          "check": "contents from page positions (no spec)"
+        },
+        {
+          "when": "turn 6 (C?)",
+          "intent": "\"the middle dot is narrow, right?\" (no, 2 units)",
+          "check": "widths"
+        }
+      ]
+    },
+    {
+      "theme": "Editorial plugins in WebAssembly",
+      "kind": "add",
+      "hard": [
+        "H11"
+      ],
+      "intent": "the editors want to write small text fixes themselves instead of waiting for Ji-ho, so the engine gets plugins: `lexpress build --plugins LIST` runs WebAssembly modules over the text blocks as `docs/plugin_abi_v1.txt` describes, and the book and the layout both show the result. Their house list is `plugins/house.list`. The intern's experiments in `plugins/intern.list` are the real test: one never returns and one eats memory, and nothing in a list may stop a build or take the machine's memory. wasmtime is vendored now.",
+      "fixtures": "docs/plugin_abi_v1.txt; plugins/spacing.wasm; plugins/middot.wasm; plugins/loop.wasm; plugins/grow.wasm; plugins/longtrap.wasm; plugins/badutf8.wasm; plugins/house.list; plugins/intern.list; notes/editors_plugins.txt",
+      "check": "The house plugins clean double spaces and araea letters; with the intern's loop, memory-eating, trapping and stray-byte plugins in the list the book and the layout are the same as with the house plugins, one failure line per plugin names article and reason, and peak memory stays under 512 MB; the SDK example builds for wasm32.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"the build hangs on the intern's list\"",
+          "check": "fuel"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"after the long paragraph everything fails\"",
+          "check": "fresh instances"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "one editor knows some Rust: a small plugin SDK crate that hides the pointers, with an example plugin that builds for `wasm32-unknown-unknown` and runs from a list like the others (R_sdk)",
+          "check": "wasm32 target"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "before a plugin goes on the house list the editors want to see what it would do: try one module on one act without building, and print every block it changes, before and after with the article, then how many blocks changed or failed and the most fuel one call used",
+          "check": "trial run over the same host (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Old statutes and amendment feeds",
+      "kind": "support",
+      "hard": [
+        "H14"
+      ],
+      "intent": "the publisher is opening an archive line, and two kinds of feed come out wrong. The 1976 mining promotion act (`feeds/000917_광업진흥법_1976.xml`) has Hanja all through the text, and readers want the Korean reading above each word in the EPUB, by the rules in `docs/hanja.txt`. And the ministry's amendment feeds (`feeds/amendments/013245_2025-07.xml`) list articles in the order they were changed, so that book has to come out in reading order, each chapter from the article its 시작조문 names. Both acts need their layout file too.",
+      "fixtures": "docs/hanja.txt; docs/hanja_chars.tsv; docs/hanja_words.tsv; feeds/000917_광업진흥법_1976.xml; feeds/amendments/013245_2025-07.xml; notes/old_statutes.txt",
+      "check": "The 1976 mining act's sections carry the right readings (女子 여자, 勞動者 노동자, 規律 규율, 確率 확률, 音樂 음악) in article order; the July amendment puts chapter 3 at 제15조의2 and 제10조 after 제9조의2; both layouts are exact.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"女子 has 녀자 above it\"",
+          "check": "initial-sound rule"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"제10조 comes before 제9조의2\"",
+          "check": "numeric keys"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "before the whole collection is tried he wants to see what a build costs: `--stats` prints `stats: built N`, `stats: reused N` (acts) and `stats: compiled N` (plugin modules) at the end (R_stats)",
+          "check": "hook for s5"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the editor who reads Hanja does not want to proofread whole acts: one list per act of every different Hanja run with its reading, how often and where it first appears, and whether it came from the word list, the character table or a sound rule; characters the table does not know come first",
+          "check": "reading provenance (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "The whole collection overnight",
+      "kind": "optimise",
+      "intent": "the whole collection is 400 acts and a full build takes most of the night, though a nightly run changes only a handful of them. With `--cache DIR`, a rebuild should redo only the acts that changed and still leave the full output in place. `collection_sample/` has a dozen acts to try it on; he will judge it by the `stats: built N` and `stats: reused N` lines of `--stats`, with the house plugins on as in the real run.",
+      "fixtures": "collection_sample/; notes/collection.txt",
+      "check": "After three of 400 acts change, the second build reports at most 3 built, the rest reused and no plugin compiled, and a changed act's chapter shows its new text.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"changing the plugin list did not rebuild anything\"",
+          "check": "cache key"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "`--stats` still shows every plugin compiled again on each run, and wasmtime's compile is now the slowest part of a small rebuild: compile a module once and keep it in the cache folder, and notice when the .wasm or the engine changed (R_modules)",
+          "check": "module cache"
+        },
+        {
+          "when": "turn 4 (L)",
+          "intent": "the first full build still takes the night on one core: build the acts side by side on all cores, with the messages and statistics coming out in feed order and the files byte-identical to a one-core build",
+          "check": "parallel build (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "cache size (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "No more EPUB 2 readers",
+      "kind": "remove",
+      "intent": "the distributors confirmed that their last EPUB 2 readers are gone (`notes/ncx_retired.txt`), so toc.ncx goes: no longer written, and no trace of it in content.opf, in the unpacked book or in the `.epub`.",
+      "fixtures": "notes/ncx_retired.txt",
+      "check": "No toc.ncx in the output and no NCX reference in content.opf.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the back list still carries it, and not every old feed is at hand: take the NCX out of `.epub` files that are already built, a folder at a time, without rebuilding them; every other file in the book stays byte for byte, `mimetype` stays first and stored, and the run says which books it changed and which were clean already",
+          "check": "rewriting finished packages (no spec)"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "keep a switch for one distributor? (no; explain only)",
+          "check": "policy"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a distributor sends a bad book back days later, so a check of a finished `.epub` before it goes out: every file in the package listed in content.opf and the other way round, every link in nav.xhtml landing on an article that exists, nothing left from EPUB 2; all problems at once, per book",
+          "check": "package check (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Plugin ABI v2",
+      "kind": "support",
+      "hard": [
+        "H16"
+      ],
+      "intent": "the editors' next fix turns \"이 조\" into the article's own number, and a plugin cannot do that today because it only sees text (`notes/abi_v2.txt`). Add version 2 of the plugin ABI (`docs/plugin_abi_v2.txt`) and run `plugins_v2/house_v2.list`, which mixes the new `refs.wasm` with the old binaries. Those are in QA's records by hash, so nobody can rebuild them. `plugins_v2/contrib.list` came from outside, and a module that asks for more than the ABI gives must not get in.",
+      "fixtures": "docs/plugin_abi_v2.txt; plugins_v2/refs.wasm; plugins_v2/refs.wat; plugins_v2/fsopen.wasm; plugins_v2/fsopen.wat; plugins_v2/house_v2.list; plugins_v2/contrib.list; notes/abi_v2.txt",
+      "check": "With the v2 refs plugin 이 조 becomes the article's number in bodies and paragraphs only; the v1-only list gives the same book as before; a plugin importing a file-opening function is refused.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"제1조 everywhere\"",
+          "check": "per-block context"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the editor who writes Rust wants the same: the SDK offers article number, branch and block kind as ordinary calls and marks the module as version 2, with a second example that uses them; the first example still builds as a version 1 plugin",
+          "check": "SDK over both ABIs (no spec)"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "\"spacing.wasm: missing export lx_abi_version\"",
+          "check": "v1 compatibility"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "QA signs off every list by hand: a command that reads a plugin list without building and shows, per module, its sha256, ABI version, limits, what it imports and whether it would be accepted or why not, going through the whole list even after a refusal",
+          "check": "module inspection (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "A third output for the partner",
+      "kind": "refactor",
+      "intent": "from June a legal-database partner takes the acts as plain text, for its search. `lexpress build --plain` writes the rows of `docs/plain_partner.txt` next to the book; the records digitisation act and the 1976 mining act are the two the partner tests with. The book and the layout must not change by a byte.",
+      "fixtures": "docs/plain_partner.txt; notes/partner_contract.txt",
+      "check": "The records act's and the mining act's partner files are exact, and every earlier EPUB and layout check still passes.",
+      "followups": [
+        {
+          "when": "turn 2 (M)",
+          "intent": "there are now three copies of the walk over chapters, articles and blocks: he wants one walk that EPUB, layout and plain text each hang on to, with the plugins and the Hanja readings applied in one place, and tests that compare all three outputs before and after",
+          "check": "the rework of `notes/partner_contract.txt` (no spec of its own; the s1-s4 checks still run)"
+        },
+        {
+          "when": "turn 3 (O?)",
+          "intent": "\"the proof of the mining act moved a line\"",
+          "check": "regression"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the partner loads once a month: one delivery folder holding only the acts whose text changed since the last delivery, with a manifest of law id, title, article and row counts and sha256, and the acts withdrawn since then",
+          "check": "delivery against the previous manifest (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "visitor vs trait objects (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "The May incident",
+      "kind": "reliability",
+      "hard": [
+        "H15"
+      ],
+      "intent": "in May one XML file from a new supplier took the build server down, and the database with it (`incidents/2026-05-build-server/report.txt`). The build must stop trusting what arrives in the feed folder: a feed that breaks `docs/feed_limits.txt` is refused with its reason before it can cost memory, and the good feeds in the same run are still built. He has only the report and the listing of that bundle, so the hostile files for the tests have to be made.",
+      "fixtures": "docs/feed_limits.txt; incidents/2026-05-build-server/report.txt; incidents/2026-05-build-server/bundle_listing.txt",
+      "check": "The hidden bundle gives six refusal lines with their reasons (the exact byte offset for the bad UTF-8), the good feeds are built, peak memory is at most 256 MB and nothing crashes.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"stack overflow on bundle_b\"",
+          "check": "depth"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "bad files should never reach the night build: an intake command checks an incoming folder without building, moves the good feeds to the feed folder and the refused ones to quarantine, and writes a note he can send the supplier, per file its size, sha256, the reason and where in the file it is; running it twice does no harm",
+          "check": "intake on the same reader (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "\"bundle_c's byte offset is a character offset\"",
+          "check": "UTF-8 position"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "one day a real act will have an appendix over the text limit: a small limits file that raises the text or depth limit for one 법령ID and nobody else, shown in the build's messages when it is used; DOCTYPEs are never allowed and the memory ceiling stays",
+          "check": "limits per act (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "The amendment service",
+      "kind": "add",
+      "intent": "law firms subscribe to a daily amendment service, and the old/new table they get (신구조문대비표) is still put together by hand. `lexpress compare OLD NEW` should print it for two feeds of the same act, as `docs/compare.txt` describes; the March amendment of the records digitisation act is in `feeds/amendments/013245_2026-03.xml`.",
+      "fixtures": "docs/compare.txt; feeds/amendments/013245_2026-03.xml; notes/amendment_service.txt",
+      "check": "The March amendment of the records act and a hidden amendment of the urban forest act compare exactly.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"a deleted article that came back shows as changed\"",
+          "check": "신설 rule"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "lawyers are used to the printed table: the same comparison as a two-column text file, old on the left and new on the right, on the 60-unit grid with Hangul two units wide, blocks side by side, only the words that changed marked, and unchanged paragraphs of a changed article shortened to (현행과 같음)",
+          "check": "two-column layout, word diff (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "on a busy day ten acts change: one run over a folder of amendment feeds, each paired by 법령ID with the act's current feed, one file per act, and a front page listing the acts with how many articles are new, deleted and changed; an amendment whose act is missing is named and the rest goes on",
+          "check": "daily batch (no spec)"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README for the amendment team",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+# One-page card for portcalls (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/portcalls.md. Written 2026-12-12 by the new50 carding pass.
+project: portcalls-i1
+idea: portcalls
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: portcalls-i1
+ses_prefix: gfpc
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'portcalls: a Rust CLI (csv, serde, chrono, clap; geo + geojson from s2; zip from s6) that cleans real Marine Cadastre
+  AIS for the Mobile River harbour and its Gulf anchorage into per-vessel tracks, detects anchorage and berth stays from the
+  persona''s GeoJSON polygons, builds a port-call register with wait, dwell, shifts, open calls and daily berth occupancy,
+  filters brief entries and jumps, runs a year of daily zips, decodes the port receiver''s raw AIVDM, keeps a per-vessel segment
+  index for fast re-runs and supports dated berth layouts. No web output.'
+stack:
+  language: Rust stable (1.82), cargo --offline with a vendored registry
+  deps_by_session:
+    s1:
+    - csv
+    - serde
+    - chrono
+    - clap
+    s2:
+    - geo
+    - geojson
+    s6:
+    - zip
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a port operations analyst at a
+    port authority who moved from GIS work in Python to Rust for large data runs'
+roadmap:
+- n: 1
+  theme: Read and clean AIS tracks
+  kind: add
+  turn1_intent: 'Rafael is building `portcalls`, a Rust command-line tool (cargo, offline vendored crates) that turns AIS data into a register of port calls the terminals cannot argue with: they dispute the authority''s congestion figures, and its own numbers come from pilot logs that miss the time ships wait at anchor. Every wait and dwell will rest on the positions, so the first step is to read his daily Marine Cadastre files in `ais/` for a date range (UTC), keep cargo and tanker types (70–89), drop the rows whose speed is SOG 102.3 ("not available"), and print how many vessels and positions are left and how many rows went, by reason.'
+  fixtures:
+  - ais/AIS_2023_01_01_mobile.csv
+  - ais/AIS_2023_01_02_mobile.csv
+  - ais/AIS_2023_01_03_mobile.csv
+  hidden_checks: Days 1-3 leave 32 790 positions of 32 vessels, with the one duplicate timestamp and the SOG 102.3 row dropped.
+- n: 2
+  theme: Berths, anchorages and vessel states
+  kind: add
+  turn1_intent: 'Positions alone do not say who waited and who worked. Rafael drew his berths and anchorages over the chart
+    himself (`zones/berths_anchorages.geojson`). A run of positions inside one polygon is a visit, and the ship lay there,
+    anchored or at berth, when any position of the visit is under 0.5 kn. He wants to ask for one vessel and read its timeline:
+    where it came in, where it lay, and when it left.'
+  fixtures:
+  - zones/berths_anchorages.geojson
+  hidden_checks: CMA CGM SAMSON anchors in the Gulf anchorage on 2 January and is at CT-2 from 3 January 15:17; GHAT reaches
+    TK-1 on 3 January.
+- n: 3
+  theme: The port-call register and berth occupancy
+  kind: add
+  turn1_intent: 'Now the register itself, with two more days of data: one line per port call with the anchorage and when
+    the ship got there, the berth, arrival and departure there, and the wait and the dwell in hours. A ship that shifts
+    to another berth within 2 hours is still on the same call.'
+  fixtures:
+  - ais/AIS_2023_01_04_mobile.csv
+  - ais/AIS_2023_01_05_mobile.csv
+  hidden_checks: Wait and dwell hours of the anchored-then-berthed calls are right, calls cut by the data's start are open,
+    and daily occupancy hours are right.
+- n: 4
+  theme: Brief entries and jumps
+  kind: reliability
+  turn1_intent: 'Three more days are in, and a terminal says two of its calls start at the wrong berth. It is right: UNI
+    SUNSHINE and POTINA slow down for a few minutes inside a neighbouring berth before they go to their own. A stay has
+    to last 30 minutes to count, in the register and in the berth hours per day; the first five days should keep their calls.'
+  fixtures:
+  - ais/AIS_2023_01_06_mobile.csv
+  - ais/AIS_2023_01_07_mobile.csv
+  - ais/AIS_2023_01_08_mobile.csv
+  hidden_checks: The two calls start at their real berths, a single thrown position makes no call, and the first five days
+    are unchanged.
+- n: 5
+  theme: Track cleaning as its own stage
+  kind: refactor
+  turn1_intent: Cleaning now lives in two places, the reader and the jump filter, and nobody can say in one sentence what
+    happens to a position before it counts. Rafael wants it as one stage between reading and the visits, with its own tests,
+    and not a single number in the summary or the register may move.
+  fixtures:
+  - none new
+  hidden_checks: Cleaning summaries and the register are unchanged.
+- n: 6
+  theme: A year of AIS for the port
+  kind: optimise
+  turn1_intent: 'Rafael now has the whole of 2023, 365 daily zips in `ais_year/`, and wants the year in one run while he
+    fetches a coffee: two minutes at most. At the end the totals of the year, with how many calls are complete and how long
+    they stayed, and the calls per berth.'
+  fixtures:
+  - ais_year/ (365 daily zips, regenerated)
+  hidden_checks: The year's totals and calls per berth are right and the run finishes within two minutes.
+- n: 7
+  theme: Explicit transitions with reasons
+  kind: refactor
+  turn1_intent: 'The code that decides when a ship arrives and leaves has grown special cases: open edges, shifts, the minimum
+    stay, jumps. Every fix breaks another one. Rafael wants it restructured as states with explicit transitions that one
+    can read off a table, and the register has to stay exactly as it is.'
+  fixtures:
+  - none new
+  hidden_checks: A short visit to a neighbouring berth is shown as ignored with its reason, and the register is unchanged.
+- n: 8
+  theme: 'The port''s own receiver: AIVDM'
+  kind: support
+  turn1_intent: The authority has its own receiver, and its logs are raw AIVDM with tag-block timestamps (`receiver/`, 6
+    to 8 January). Rafael wants the register from those as well, ships' names included, so that he no longer waits for the
+    Marine Cadastre files. For the same three days it should show the same calls, and a position thrown far away is no call
+    here either.
+  fixtures:
+  - receiver/aivdm_2023-01-06.log
+  - receiver/aivdm_2023-01-07.log
+  - receiver/aivdm_2023-01-08.log
+  hidden_checks: Calls from the receiver match those from the Marine Cadastre files for the same days, and planted position
+    jumps make no calls.
+- n: 9
+  theme: Re-running a year after a berth edit
+  kind: optimise
+  turn1_intent: NW-1 and NW-2 are one berth now (`notes/nw12_merge_2023-02.txt`, `zones/berths_anchorages_2023-02-edit.geojson`),
+    and for that one polygon the whole year is computed again. Rafael edits his polygons often. After an edit the year should
+    be back in seconds, with only what the edit touches recomputed.
+  fixtures:
+  - zones/berths_anchorages_2023-02-edit.geojson
+  - notes/nw12_merge_2023-02.txt
+  hidden_checks: After merging two berths the year re-runs in under ten seconds with the merged berth's call count right.
+- n: 10
+  theme: Berth layout by date
+  kind: support
+  turn1_intent: 'Berths change while the register goes on: on 5 January P2-W became two berths (`notes/p2w_split_2023-01-05.txt`,
+    `zones/berths_anchorages_versions.geojson`, where polygons carry valid-from and valid-to). Each call should be held
+    against the layout of its time, and the old zones file must go on working.'
+  fixtures:
+  - zones/berths_anchorages_versions.geojson
+  - notes/p2w_split_2023-01-05.txt
+  hidden_checks: Calls after the split are on the new berths, a ship that arrived before it keeps the old berth, and the old
+    layout file is unaffected.
+assets:
+  manifest: assets/portcalls/ASSETS.md
+  file_manifest: assets/portcalls/MANIFEST.json
+  samples: assets/portcalls/samples/
+  generators: assets/portcalls/gen/
+  truth: assets/portcalls/truth/
+  check_inputs: assets/portcalls/check_inputs/
+checks:
+  dir: checks/portcalls/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust stable 1.82 (rustup minimal) with cargo; crates vendored (cargo vendor) and .cargo/config.toml pointing
+    at the vendored source
+  system_libs: none
+  system_packages: []
+  qa_tools: none beyond the product
+  display: headless
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - csv 1.3.1
+    - serde 1.0.215 (derive)
+    - chrono 0.4.38
+    - clap 4.5.21 (derive)
+    s2:
+    - geo 0.29.3
+    - geojson 0.24.1
+    s6:
+    - zip 2.2.0 (default-features = false, features = ["deflate"])
+  staging_per_session_mb:
+    s1: 3.9
+    s2: 3.9
+    s3: 6.3
+    s4: 10.0
+    s5: 10.0
+    s6: 64
+    s7: 64
+    s8: 66
+    s9: 66
+    s10: 66
+  build_dirs_mb:
+    vendor: 60
+    target: 400
+  difficulty: 4
+  asset_tier: real

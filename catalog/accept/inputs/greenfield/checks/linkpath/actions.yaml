@@ -1,0 +1,162 @@
+# Abstract user actions for linkpath. Hand-written 2026-12-12 (new50 card).
+# Maren's files are in paths/ next to the project (SRTM tiles in paths/srtm/, ULS cuts in paths/uls/, plans in
+# paths/plan/). Every action passes absolute paths; the adapter maps them onto whatever CLI the product grew.
+actions:
+  elevation:
+    does: asks the product for the ground elevation at one point, reading the SRTM tiles in a folder
+    args:
+      tiles: absolute path of the folder with the .hgt tiles
+      lat: latitude in decimal degrees (north positive)
+      lon: longitude in decimal degrees (east positive, so negative here)
+    result: stdout and stderr as printed (the elevation in metres, or the error)
+  path_summary:
+    does: runs the product over a planned-links file and prints its per-link summary (length, azimuths both ways,
+      ground elevation at each end, highest ground on the path)
+    args:
+      links: absolute path of the links CSV
+      sites: list of absolute paths of site files (CSV, or the tower company's export from s7 on)
+      tiles: absolute path of the tiles folder
+    result: the summary table as printed (stdout and stderr)
+  profile:
+    does: builds the terrain profile of one planned link and returns the profile table the product writes (distance
+      along the path, position, ground elevation per sample), followed by any summary lines
+    args:
+      link: link id as in the links file (e.g. L10)
+      links: absolute path of the links CSV
+      sites: list of absolute paths of site files
+      tiles: absolute path of the tiles folder
+    result: the profile table text (CSV or as written), then stdout and stderr
+  clearance:
+    does: runs the clearance check of one link (or of every link in the file when link is "all") with a criteria
+      file, and returns the report (verdict, worst point with its distance, ground, earth bulge, F1 radius,
+      clearance in metres and in % of F1)
+    args:
+      link: link id, or "all"
+      links: absolute path of the links CSV
+      sites: list of absolute paths of site files
+      tiles: absolute path of the tiles folder
+      criteria: absolute path of the criteria TOML
+    result: the report text (stdout and stderr); the exit code is the product's
+  point_detail:
+    does: asks the clearance numbers at one distance along a link (ground, earth bulge, F1 radius, line-of-sight
+      height, clearance)
+    args:
+      link: link id
+      km: distance from the A end in km
+      links: absolute path of the links CSV
+      sites: list of absolute paths of site files
+      tiles: absolute path of the tiles folder
+      criteria: absolute path of the criteria TOML
+    result: the printed numbers (stdout and stderr)
+  profile_chart:
+    does: writes the profile picture of one link (terrain, earth curve, line of sight, Fresnel zone) as SVG and
+      reads the file back
+    args:
+      link: link id
+      links: absolute path of the links CSV
+      sites: list of absolute paths of site files
+      tiles: absolute path of the tiles folder
+      criteria: absolute path of the criteria TOML
+    result: the SVG file text
+  min_heights:
+    does: asks the lowest antenna heights that meet the criteria on one link, in one of the modes the product
+      offers (same height both ends, one end fixed, lowest total within the tower limits)
+    args:
+      link: link id
+      mode: equal, fix_a (with height), fix_b (with height) or min_total
+      height: metres for fix_a / fix_b
+      links: absolute path of the links CSV
+      sites: list of absolute paths of site files
+      tiles: absolute path of the tiles folder
+      criteria: absolute path of the criteria TOML
+      towers: optional absolute path of the tower mount limits CSV
+    result: the report text (stdout and stderr); the exit code is the product's
+  uls_near:
+    does: imports a ULS folder (HD/EN/LO/AN/FR/PA/EM .dat files) and lists the licensed paths with either end within
+      a radius of a site or point
+    args:
+      uls: absolute path of the ULS folder
+      site: site name (looked up in the site files) or "lat,lon"
+      sites: list of absolute paths of site files
+      radius_km: radius in km
+    result: the listing as printed (stdout and stderr)
+  uls_licence:
+    does: imports a ULS folder and shows one licence (its locations in decimal degrees, paths, frequencies,
+      emission designators and bandwidths)
+    args:
+      uls: absolute path of the ULS folder
+      call_sign: the call sign
+    result: stdout and stderr as printed
+  colocated:
+    does: lists, for every site in the site file, the licensed transmitters/receivers within a short distance
+      (licensed gear already on or next to our towers)
+    args:
+      uls: absolute path of the ULS folder
+      sites: list of absolute paths of site files
+      within_m: distance in metres
+    result: the listing as printed
+  screen:
+    does: runs the licence screen for one planned link (or "all") against a ULS folder, with the planned channels,
+      the equipment sheet and the screening config, and returns the hit list
+    args:
+      link: link id or "all"
+      links: absolute path of the links CSV
+      sites: list of absolute paths of site files
+      channels: absolute path of the planned channels CSV
+      equipment: absolute path of the equipment CSV
+      config: absolute path of the screening TOML
+      uls: absolute path of the ULS folder
+      options: optional list of extra options as Maren would type them
+    result: the hit list / report as printed (stdout and stderr); the exit code is the product's
+  geodesy:
+    does: asks distance and azimuths between two points, or (direct) the point reached from a start point along an
+      azimuth for a distance; coordinates may be decimal or DMS strings as written in her files
+    args:
+      from: start point ("lat,lon" decimal, or a DMS pair as in the tower company's export)
+      to: optional end point, same forms
+      azimuth_deg: optional, for the direct question
+      km: optional, for the direct question
+    result: the printed numbers
+  import_sites:
+    does: imports the tower company's site export (DMS strings in mixed styles, feet) next to Maren's own site
+      files and prints the imported sites as the product now holds them (decimal degrees, metres) plus any warnings
+    args:
+      file: absolute path of the tower company CSV
+      sites: list of absolute paths of Maren's site files
+    result: stdout and stderr as printed
+  plan_run:
+    does: runs the whole plan (profiles, clearance, licence screen) for a big links file against a ULS folder and
+      returns the summary plus the per-link hit table it wrote
+    args:
+      links: absolute path of the plan CSV (with channel columns)
+      sites: list of absolute paths of site files
+      tiles: absolute path of the tiles folder
+      criteria: absolute path of the criteria TOML
+      equipment: absolute path of the equipment CSV
+      config: absolute path of the screening TOML
+      uls: absolute path of the ULS folder
+    result: the summary and the hit table text (stdout and stderr included)
+  refresh:
+    does: applies ULS daily transaction folders (in date order) to a baseline ULS folder, prints the change report
+      (licences new / changed / cancelled / administrative only, links re-screened, links whose hits changed)
+    args:
+      baseline: absolute path of the baseline ULS folder
+      dailies: list of absolute paths of daily folders, oldest first
+      links: list of absolute paths of plan CSVs to keep screened
+      sites: list of absolute paths of site files
+      channels: absolute path of the planned channels CSV (for links files without channel columns)
+      equipment: absolute path of the equipment CSV
+      config: absolute path of the screening TOML
+    result: the change report as printed (stdout and stderr)
+  pcn_sheet:
+    does: writes the coordination data sheet for one planned link and reads it back
+    args:
+      link: link id
+      links: absolute path of the links CSV
+      sites: list of absolute paths of site files
+      tiles: absolute path of the tiles folder
+      criteria: absolute path of the criteria TOML
+      channels: absolute path of the planned channels CSV
+      equipment: absolute path of the equipment CSV
+      towers: optional absolute path of the tower limits CSV
+    result: the sheet text (Markdown, CSV or text as written)

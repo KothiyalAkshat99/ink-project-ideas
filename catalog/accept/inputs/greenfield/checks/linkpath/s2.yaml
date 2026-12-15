@@ -1,0 +1,56 @@
+# linkpath s2 -- clearance (add). Hand-written 2026-12-12.
+# Truth: k = 4/3 (criteria.toml writes it as the string "4/3"), 60 % F1, 15 m clutter on every interior sample,
+# F1 at the band frequency from the [band_ghz] table, R 6371 km for the bulge.
+session: 2
+rules:
+  R_chart: 'Turn 5 (add): a profile picture per link (terrain, earth curve, line of sight, the 60 % F1 zone) as SVG for the PCN folder.'
+  R_point: 'Turn 4 (Q/T): the numbers at any distance along a path (ground, bulge, F1, line of sight, clearance), to compare with the desktop tool.'
+specs:
+- id: s2.L04_fails_at_ridge
+  severity: unmissable
+  action: {name: clearance, args: {link: L04, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria.toml}
+  expected:
+  - {compare: regex, of: all, value: '(?i)\b(fail(s|ed|ing)?|not clear|obstruct(ed|ion)?|blocked|short by)\b'}
+  - {compare: numeric, truth: truth/checks.json, key: s2.L04.worst_km, tol: 0.4, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s2.L04.worst_clear_m, tol: 3.0, match: any}
+  how_they_know: in the desktop tool Wilton-Elroy at 40/35 m is about 12 m into the trees on the ridge 11 km out
+- id: s2.L11_passes
+  action: {name: clearance, args: {link: L11, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria.toml}
+  expected:
+  - {compare: not-contains, value: ['FAIL', 'Fail'], of: all}
+  - {compare: numeric, truth: truth/checks.json, key: s2.L11.worst_pct_f1, tol: 8.0, match: any}
+  how_they_know: Hillsboro-Richland at 50/50 m clears about 98 % of F1 at its worst point, 5.9 km out; the tool calls it a failure or shows another figure
+- id: s2.L13_trees_matter
+  severity: unmissable
+  action: {name: clearance, args: {link: L13, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria.toml}
+  expected:
+  - {compare: regex, of: all, value: '(?i)\b(fail(s|ed|ing)?|not clear|obstruct(ed|ion)?|blocked|short by)\b'}
+  how_they_know: Yuba-Elroy only clears 11 % of F1 once the 15 m of trees from criteria.toml are on the ridge; without trees it would look fine
+- id: s2.bulge_and_f1_mid
+  rule_id: R_point
+  action: {name: point_detail, args: {link: L04, km: 13.66, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria.toml}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s2.L04.bulge_mid_m, tol: 0.15, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s2.L04.f1_mid_m, tol: 0.2, match: any}
+  how_they_know: at mid-path on a 27 km hop the earth bulge at k=4/3 is about 11.0 m and F1 at 11.2 GHz about 13.5 m (her hand calculation)
+  notes: a k read as 1 gives 14.6 m bulge, k read as 4 gives 3.7 m
+- id: s2.k_string_parsed
+  action: {name: clearance, args: {link: all, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria.toml}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: contains, value: [L01, L07, L14]}
+  how_they_know: the criteria file says k = "4/3" as the planning guide writes it, and the run stops on it
+- id: s2.chart_svg
+  rule_id: R_chart
+  severity: minor
+  action: {name: profile_chart, args: {link: L10, links: '{in:links}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria.toml}
+  expected:
+  - {compare: regex, value: '<svg'}
+  - {compare: regex, value: '(?i)<(polyline|path|polygon)'}
+  how_they_know: she opens the SVG for the PCN folder and it is empty or not a picture

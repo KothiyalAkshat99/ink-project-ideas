@@ -67,6 +67,14 @@ Rust 1.100.1 (edition 2024)
 - **s4:** serde =1.0.219 (feature derive), toml =0.9.5
 - **s6:** sha2 =0.10.9
 
+## `bdxintake`
+
+C# 12 / .NET 8 SDK
+
+- **s1:** nuget: xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1
+- **s2:** nuget: ExcelDataReader 3.7.0, System.Text.Encoding.CodePages 8.0.0
+- **s4:** nuget: Microsoft.Data.Sqlite 8.0.11 (+ SQLitePCLRaw.bundle_e_sqlite3 2.1.6), Spectre.Console 0.49.1
+
 ## `blockplan`
 
 Java 21
@@ -112,6 +120,13 @@ Rust 1.100 (stable)
 
 - **s4:** rustfft 6.2.0, num-complex 0.4.6, num-traits 0.2.19, num-integer 0.1.46, primal-check 0.3.4, strength_reduce 0.2.4, transpose 0.2.3, autocfg 1.4.0
 
+## `clockwatch`
+
+Go 1.23 (modules vendored
+
+- **s2:** go: go.etcd.io/bbolt v1.3.11, golang.org/x/sys v0.26.0
+- **s5:** go: github.com/BurntSushi/toml v1.4.0
+
 ## `collateralloc`
 
 Java 21
@@ -120,6 +135,12 @@ Java 21
 - **s3:** maven: com.googlecode.lanterna:lanterna:3.1.2
 - **s6:** maven: org.ojalgo:ojalgo:53.3.0
 - **System packages:** temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine)
+
+## `cookhouse`
+
+C++20 (g++ 13)
+
+- **s1:** doctest 2.4.11 (single header, third_party/), stb_image 2.30 (single header, public domain / MIT, third_party/), picosha2 1.0.1 (single header, MIT, third_party/)
 
 ## `credledger`
 
@@ -138,6 +159,14 @@ C11 (can run now, see README)
 C# 12
 
 - **s1:** nuget: NetTopologySuite==2.5.0, NetTopologySuite.Features==2.2.0, NetTopologySuite.IO.GeoJSON4STJ==4.0.0, System.Text.Json==6.0.3, System.Memory==4.5.4, xunit==2.9.2, xunit.runner.visualstudio==2.8.2, Microsoft.NET.Test.Sdk==17.11.1, Microsoft.TestPlatform.TestHost==17.11.1, Microsoft.CodeCoverage==17.11.1
+
+## `edigate`
+
+Java 21
+
+- **s1:** info.picocli:picocli:4.7.6, org.junit.jupiter:junit-jupiter:5.11.3, org.apache.maven.plugins:maven-surefire-plugin:3.5.2, org.apache.maven.plugins:maven-compiler-plugin:3.13.0, org.apache.maven.plugins:maven-jar-plugin:3.4.2
+- **s3:** org.yaml:snakeyaml:2.3
+- **System packages:** temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine)
 
 ## `fatrescue`
 
@@ -196,6 +225,13 @@ Rust 1.100.1 (edition 2024)
 - **s1:** lsp-server =0.7.8, lsp-types =0.97.0, serde_json =1.0.140, tempfile =3.21.0 (dev-dependency)
 - **s7:** encoding_rs =0.8.35
 
+## `geezeval`
+
+Python 3.12 (venv
+
+- **s1:** pytest==8.3.4 (+ iniconfig 2.0.0, packaging 24.2, pluggy 1.5.0)
+- **s7:** Pillow==11.0.0
+
 ## `gpreflight`
 
 C++ (can run now, see README)
@@ -248,12 +284,42 @@ Rust
 - **s6:** toml 0.8.19
 - **s7:** rusqlite 0.32.1 (features bundled)
 
+## `kpiforge`
+
+Python 3.12
+
+- **s1:** lxml==5.3.0, pytest==8.3.3, iniconfig==2.0.0, pluggy==1.5.0, packaging==24.2, tzdata==2024.2
+- **s3:** numpy==2.1.3
+- **s8:** pyarrow==18.1.0
+
+## `labelforge`
+
+Go 1.27
+
+- **s1:** cobra, golang.org/x/text, gopkg.in/yaml.v3
+- **s7:** go.etcd.io/bbolt
+
 ## `ladder`
 
 Rust 1.100.1
 
 - **s1:** lexopt =0.3.1, tempfile =3.21.0 (dev-dependency)
 - **s6:** sha2 =0.10.9
+
+## `lexpress`
+
+Rust 1.100.1 (edition 2024)
+
+- **s1:** quick-xml =0.37.5, crc32fast =1.5.0, miniz_oxide =0.8.9, lexopt =0.3.1, tempfile =3.21.0 (dev-dependency)
+- **s3:** wasmtime =33.0.0 (default-features = false, features = ["cranelift", "runtime", "cache"])
+
+## `linkpath`
+
+Rust stable (1.100)
+
+- **s1:** clap 4.5.23 (features derive; vendored before s1), csv 1.3.1, serde 1.0.215 (features derive), anyhow 1.0.94
+- **s2:** toml 0.8.19 (tester adds to Cargo.toml and re-vendors)
+- **s8:** rayon 1.10.0 (tester adds and re-vendors)
 
 ## `lottrace`
 
@@ -328,6 +394,14 @@ C++20
 
 - **s1:** vendored: pugixml 1.14 from https://github.com/zeux/pugixml/releases/download/v1.14/pugixml-1.14.tar.gz (sha256 2f10e276870c64b1db6809050a75e11a897a8d7456c4be5c6b2e35a11168a015, MIT), doctest 2.4.11 doctest.h from https://raw.githubusercontent.com/doctest/doctest/v2.4.11/doctest/doctest.h (sha256 44faa038e9c3f9728efbda143748d01124ea0a27f4bf78f35a15d8fab2e039fb, MIT)
 
+## `pixmill`
+
+C# 12 / .NET 8 SDK
+
+- **s1:** Spectre.Console, Spectre.Console.Cli, xunit, Microsoft.NET.Test.Sdk
+- **s7:** Microsoft.Data.Sqlite
+- **s10:** YamlDotNet
+
 ## `pktgen`
 
 Rust 1.100
@@ -339,6 +413,14 @@ Rust 1.100
 TypeScript 5.6 / Node 22
 
 - **s1:** npm: typescript@5.6.3, @types/node@22.9.0, undici-types@6.19.8, csv-parse@5.5.6
+
+## `portcalls`
+
+Rust stable (1.82)
+
+- **s1:** csv 1.3.1, serde 1.0.215 (derive), chrono 0.4.38, clap 4.5.21 (derive)
+- **s2:** geo 0.29.3, geojson 0.24.1
+- **s6:** zip 2.2.0 (default-features = false, features = ["deflate"])
 
 ## `qpcr`
 
@@ -794,6 +876,13 @@ Python 3.12
 
 - **s1:** shapely 2.0.6, numpy 2.1.3, pyshp 2.3.1, pytest 8.3.3
 
+## `ranked-simulation-instruction-playback`
+
+Python 3.12
+
+- **s1:** click==8.1.7, python-dateutil==2.9.0.post0, pytest==8.3.3
+- **s6:** PyYAML==6.0.2
+
 ## `ranked-smart-plug-standby-diary`
 
 Go 1.27
@@ -861,6 +950,15 @@ C++20 (can run now, see README)
 - **s1:** doctest 2.4.11 (single header doctest.h, MIT), vendored as third_party/doctest/doctest.h
 - **s4:** Eigen 3.4.0 (header-only, MPL-2.0), vendored as third_party/eigen-3.4.0/
 
+## `ranked-technical-decision-timeline-diff`
+
+Go 1.23
+
+- **s1:** github.com/spf13/cobra 1.8.1, github.com/spf13/pflag 1.0.5, github.com/inconshreveable/mousetrap 1.1.0, gopkg.in/yaml.v3 3.0.1
+- **s3:** github.com/yuin/goldmark 1.7.8
+- **s9:** go.etcd.io/bbolt 1.3.11, golang.org/x/sys 0.26.0
+- **System packages:** git
+
 ## `ranked-transfer-buffer-sensitivity-lab`
 
 Go 1.21+
@@ -919,6 +1017,13 @@ C (can run now, see README)
 
 - **s1:** inih r58
 - **s7:** stb_image_write 1.16
+
+## `ranked-wetland-hydroperiod-explorer`
+
+Python 3.11+
+
+- **s1:** pandas==2.2.3, numpy==2.1.3, pytest==8.3.3
+- **s10:** matplotlib==3.9.2
 
 ## `ratebook`
 
@@ -1004,6 +1109,14 @@ Go
 - **s1:** go: github.com/spf13/cobra@v1.9.1, github.com/spf13/pflag@v1.0.6, github.com/inconshreveable/mousetrap@v1.1.0
 - **s3:** go: github.com/charmbracelet/bubbletea@v1.3.4, github.com/charmbracelet/lipgloss@v1.1.0, github.com/charmbracelet/bubbles@v0.20.0; note: transitive modules (charmbracelet/x/ansi, x/term, muesli/termenv, cancelreader, mattn/go-runewidth, go-isatty, go-localereader, rivo/uniseg, lucasb-eyer/go-colorful, aymanbagabas/go-osc52/v2, erikgeiser/coninput, atotto/clipboard, golang.org/x/sys, golang.org/x/text) at the versions go mod tidy resolves for these three; vendored together
 
+## `stackr`
+
+Rust 1.100 (edition 2021)
+
+- **s1:** clap, rayon, csv, serde, serde_json, image, approx
+- **s4:** rusqlite
+- **s6:** memmap2, indicatif
+
 ## `stationbox`
 
 Rust 1.100 stable
@@ -1069,12 +1182,27 @@ Rust
 - **s1:** clap, serde, serde_json, csv, rand, rand_chacha, rayon
 - **s9:** indicatif
 
+## `tsfold`
+
+Rust 1.100.1 (edition 2024)
+
+- **s1:** crc32fast =1.5.0, lexopt =0.3.1, tempfile =3.21.0 (dev-dependency)
+- **s6:** chrono =0.4.41 (default-features = false, features std, clock), chrono-tz =0.10.3
+- **s7:** crc32c =0.6.8
+
 ## `unmix`
 
 Python 3.12
 
 - **s1:** numpy==2.1.3, scipy==1.14.1, shapely==2.0.6, pytest==8.3.4 (+ iniconfig 2.0.0, packaging 24.2, pluggy 1.5.0)
 - **s9:** threadpoolctl==3.5.0
+
+## `viewshed`
+
+Rust 1.100.1 (edition 2024)
+
+- **s1:** csv =1.3.1, lexopt =0.3.1, tempfile =3.21.0 (dev-dependency)
+- **s5:** rayon =1.10.0
 
 ## `voicebank`
 

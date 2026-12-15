@@ -1,0 +1,83 @@
+# Abstract user actions for tsfold. Hand-written 2026-12-14 (next50 carding pass).
+# Matías's files sit in the project folder: archive_proto/ (the prototype's TSF v1 segments), incoming/<date>/,
+# partner/<date>/, archive_lh/, requests/, soh/, docs/, notes/. Every action starts from a FRESH, empty store directory
+# unless it says otherwise. Streams are named NET.STA.LOC.CHA (e.g. TS.PAN01..HHZ); times are UTC ISO 8601.
+actions:
+  read_summary:
+    does: builds a store the way Matías does (adopt an existing segment archive, ingest miniSEED files in the given
+      order, optionally compact), then asks for the summary of one stream over a time window
+    args:
+      adopt: optional absolute path of an existing segment archive to open/adopt first (the prototype's TSF tree)
+      ingest: optional list of absolute paths (files or folders of .mseed / .ms3 files), ingested one after the other
+      compact: optional true to run compaction before reading
+      stream: NET.STA.LOC.CHA
+      start: window start (inclusive), ISO 8601 UTC
+      end: window end (exclusive), ISO 8601 UTC
+    result: the summary as printed (sample count, sum, min, max, first and last sample time), followed by anything the
+      product printed on stderr
+  gap_list:
+    does: the same store building, then the gap list of one stream (or of all streams when stream is omitted)
+    args:
+      adopt: optional
+      ingest: optional list
+      compact: optional true
+      stream: optional NET.STA.LOC.CHA
+    result: the gap list as printed (one line per gap with the last sample before and the first sample after)
+  crash_ingest:
+    does: ingests the first files normally, then ingests the last file with the product's crash-point environment
+      variable set so it stops hard at ingest step k, then reopens the store and ingests that last file again normally,
+      then reads the summary
+    args:
+      ingest: list of absolute paths; the last one is the one interrupted
+      crash_at: step k (integer)
+      stream: NET.STA.LOC.CHA
+      start: window start
+      end: window end
+    result: the summary as printed after the recovery
+  crash_compact:
+    does: ingests the files, runs compaction with the product's crash-point environment variable set so it stops hard
+      at compaction step k, reads the summary (the store reopens after the crash), then runs compaction again normally
+      and reads the summary again
+    args:
+      ingest: list of absolute paths
+      crash_at: step k (integer)
+      stream: NET.STA.LOC.CHA
+      start: window start
+      end: window end
+    result: both summaries as printed, the one right after the crash first
+  read_local_day:
+    does: ingests the files, then asks for one stream's summary over a local calendar day in the given time zone (as the
+      duty analysts ask)
+    args:
+      ingest: list of absolute paths
+      stream: NET.STA.LOC.CHA
+      day: local date yyyy-mm-dd
+      zone: IANA zone name (America/Santiago, America/Punta_Arenas)
+    result: the summary as printed
+  export_tspair:
+    does: ingests the files, then exports one stream's window in the TSPAIR text format the picking program reads
+    args:
+      ingest: list of absolute paths
+      stream: NET.STA.LOC.CHA
+      start: window start
+      end: window end
+      fill_short_gaps: optional true to ask for the short-gap filling option (s6; removed in s10)
+    result: stdout and stderr of the export command, then the full text of the exported file(s)
+  segment_info:
+    does: adopts an archive (optionally also a second tree), optionally compacts, then lists the store's segments with
+      their format version
+    args:
+      adopt: absolute path of the archive
+      also_adopt: optional absolute path of a second tree to adopt
+      compact: optional true
+    result: the segment listing as printed, then stderr
+  availability:
+    does: ingests the files, then runs the data-availability report for all streams with the product's counters on
+    args:
+      ingest: list of absolute paths
+      stats: optional true to turn the counters on (files opened, seeks, bytes read)
+    result: the report and the counter lines, stdout then stderr
+  run_tests:
+    does: runs cargo test --offline
+    args: {}
+    result: the full test output

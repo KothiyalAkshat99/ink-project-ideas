@@ -1,0 +1,51 @@
+# linkpath s8 -- the three-year plan: 300 links against the whole-state cut (optimise). Hand-written 2026-12-12.
+# Truth: gen/make_truth.py screens all 300 links (ellipsoidal from s7) against the 4,796-licence Wisconsin cut.
+# Budgets are for the check host under load (release build); her laptop target is 10 s.
+session: 8
+rules:
+  R_stable_order: 'Turn 5 (C?): two runs give byte-identical reports, so she can diff this week''s run against last week''s.'
+  R_memory: 'Turn 6 (L): the office laptop has 8 GB and the run should stay well under 1 GB.'
+  R_speed: 'Turn 2: the whole plan run finishes in well under a minute on the office laptop.'
+specs:
+- id: s8.plan_in_time
+  rule_id: R_speed
+  severity: unmissable
+  timeout: 400
+  action: {name: plan_run, args: {links: '{in:plan}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/wi_2026-12-06}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: timing, max_seconds: 45}
+  how_they_know: the whole three-year plan used to take a coffee break; she asked for well under a minute
+- id: s8.plan_total_hits
+  timeout: 400
+  action: {name: plan_run, args: {links: '{in:plan}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/wi_2026-12-06}
+  expected: {compare: numeric, truth: truth/checks.json, key: s8.total_hits, rel_tol: 0.04, match: any}
+  how_they_know: the per-link screens she already trusts add up to about 2,000 hits over the 300 links; the fast run reports far fewer (an index that misses paths)
+- id: s8.P287_hits_kept
+  timeout: 400
+  action: {name: plan_run, args: {links: '{in:plan}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/wi_2026-12-06}
+  expected: {compare: contains, truth: truth/checks.json, key: s8.P287.co}
+  how_they_know: P287's co-channel neighbours (WVZN571, WWBK322, WWNV393 ...) were on the slow run's report and are gone from the fast one
+- id: s8.stable_order
+  rule_id: R_stable_order
+  timeout: 400
+  action: {name: plan_run, args: {links: '{in:plan}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/wi_2026-12-06}
+  expected: {compare: same-bytes-twice}
+  how_they_know: diffing two runs over the same files shows hundreds of reshuffled lines (hash-map order)
+- id: s8.memory
+  rule_id: R_memory
+  severity: minor
+  timeout: 400
+  action: {name: plan_run, args: {links: '{in:plan}', sites: ['{in:sites}'], tiles: '{in:tiles}', criteria: '{in:crit}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {plan: samples/paths/plan/build_2027_2029.csv, sites: samples/paths/sites_all.csv, tiles: samples/paths/srtm, crit: samples/paths/criteria_2027.toml, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/wi_2026-12-06}
+  expected: {compare: max-rss, max_mb: 1000}
+  how_they_know: the laptop starts swapping during the plan run
+- id: s8.single_link_agrees
+  action: {name: screen, args: {link: L13, links: '{in:links}', sites: ['{in:sites}'], channels: '{in:ch}', equipment: '{in:eq}', config: '{in:cfg}', uls: '{in:uls}'}}
+  inputs: {links: samples/paths/plan/grant_links.csv, sites: samples/paths/sites.csv, ch: samples/paths/plan/channels.csv, eq: samples/paths/plan/equipment.csv, cfg: samples/paths/screening.toml, uls: samples/paths/uls/wi_2026-12-06}
+  expected: {compare: contains, truth: truth/checks.json, key: s6.L13.co}
+  how_they_know: with the state cut instead of the area cut, Yuba-Elroy must still show its three co-channel receivers

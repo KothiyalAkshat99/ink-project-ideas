@@ -1,0 +1,56 @@
+# linkpath s5 -- FCC ULS import, licensed paths near our sites (support: a new format family). Hand-written 2026-12-12.
+# Data: the real weekly l_micro cut for SW Wisconsin (personal fields blanked, call signs and ids fictional), 1,255 licences, 2,746 paths.
+# A path = one PA record; its ends are the LO locations it names (DMS, NAD83).
+session: 5
+rules:
+  R_colocated: 'Turn 4 (add): licensed gear already on or beside our towers (within 500 m), per site.'
+  R_messy: 'Turn 6 (outside, a colleague''s older cut): a record broken over two lines and a location with no coordinates must not stop the import; say which licence was skipped.'
+specs:
+- id: s5.richland_10km
+  severity: unmissable
+  action: {name: uls_near, args: {uls: '{in:uls}', site: RICHLAND-RIDGE, sites: ['{in:sites}'], radius_km: 10}}
+  inputs: {uls: samples/paths/uls/swwi_2026-12-06, sites: samples/paths/sites.csv}
+  expected:
+  - {compare: contains, value: [WYRQ542, WYZS000, WYHT458, WXTQ000, WYSW396, WWQD121]}
+  - {compare: not-contains, value: [WWLH864, WXVU360, WXXQ729]}
+  how_they_know: the Richland tower is busy; the FCC licence search shows WYRQ542 / WYZS000 / WYHT458 and WXTQ000 there, and WWLH864/WXVU360 are just over 10 km away
+  notes: lists from truth s5.RICHLAND-RIDGE.10km (callsigns / just_outside); margin to the radius 535 m
+- id: s5.richland_count
+  action: {name: uls_near, args: {uls: '{in:uls}', site: RICHLAND-RIDGE, sites: ['{in:sites}'], radius_km: 10}}
+  inputs: {uls: samples/paths/uls/swwi_2026-12-06, sites: samples/paths/sites.csv}
+  expected: {compare: numeric, truth: truth/checks.json, key: s5.RICHLAND-RIDGE.10km.paths, tol: 0, match: any}
+  how_they_know: counting by hand in the ULS search, 24 licensed paths have an end within 10 km of Richland
+- id: s5.viroqua_5km
+  action: {name: uls_near, args: {uls: '{in:uls}', site: VIROQUA-WT, sites: ['{in:sites}'], radius_km: 5}}
+  inputs: {uls: samples/paths/uls/swwi_2026-12-06, sites: samples/paths/sites.csv}
+  expected:
+  - {compare: contains, value: [WYPI327, WYTJ056, WYBK514, WWDI086, WXVC469]}
+  - {compare: not-contains, value: [WXLT308, WXEF223]}
+  how_they_know: the Viroqua water tank has a cluster of licensed hops within 1-2 km; WXLT308 and WXEF223 are just outside 5 km
+- id: s5.licence_detail
+  action: {name: uls_licence, args: {uls: '{in:uls}', call_sign: WXQW168}}
+  inputs: {uls: samples/paths/uls/swwi_2026-12-06}
+  expected:
+  - {compare: numeric, value: 43.745944, tol: 0.00003, match: any}
+  - {compare: numeric, value: -90.560361, tol: 0.00003, match: any}
+  - {compare: contains, value: ['11075', '11245']}
+  - {compare: regex, value: '\b80(\.0+)?\s*MHz\b|\b80M0D7W\b'}
+  how_they_know: WXQW168's transmitter is at 43-44-45.4 N 90-33-37.3 W on 11075 and 11245 MHz with 80M0D7W (80 MHz) on the ULS page
+  notes: values read off the LO/FR/EM records of WXQW168 (truth s5.WXQW168)
+- id: s5.colocated_ontario
+  rule_id: R_colocated
+  action: {name: colocated, args: {uls: '{in:uls}', sites: ['{in:sites}'], within_m: 500}}
+  inputs: {uls: samples/paths/uls/swwi_2026-12-06, sites: samples/paths/sites.csv}
+  expected:
+  - {compare: contains, value: [WXVW840, WXQW168, WXUW897, WVML194]}
+  - {compare: regex, value: '(?i)ONTARIO-RIDGE'}
+  how_they_know: there is a licensed tower 335 m from our Ontario monopole with three licences on it; the list misses them
+- id: s5.messy_cut
+  rule_id: R_messy
+  hunt_only: true
+  action: {name: uls_licence, args: {uls: '{in:uls}', call_sign: WXQW168}}
+  inputs: {uls: check_inputs/uls_messy}
+  expected:
+  - {compare: regex, of: all, value: 'WXWL274'}
+  - {compare: contains, value: ['11075']}
+  how_they_know: the older cut has a county name broken over two lines and a location with blank coordinates; the import dies or silently drops a licence

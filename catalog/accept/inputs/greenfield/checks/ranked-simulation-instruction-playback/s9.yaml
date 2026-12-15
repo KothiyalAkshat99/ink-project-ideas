@@ -1,0 +1,38 @@
+# hintlog s9 -- numbers I can defend (reliability, X3: the export fits in memory). Truth: truth/s9_evidence_3b.csv, truth.json.
+session: 9
+rules:
+  R_year: "Turn 3: a folder of LRS pages (the year, 40 pages) is read as one export."
+  R_verify: "Turn 2: a saved summary carries its statement ids, and verify recomputes every number in it from them."
+  R_stream: "Turn 4 (L): a year is 40 pages; read page by page, within 90 seconds and 400 MB."
+specs:
+- id: s9.evidence
+  severity: unmissable
+  action: {name: evidence, args: {statements: '{in:s}', module: '{in:m}', step: 4, variant: A, revision: 3b}}
+  inputs: {s: samples/lrs/statements-2026-10.json, m: samples/module/module-v3.json}
+  expected: {compare: csv-equal, truth: truth/s9_evidence_3b.csv}
+  how_they_know: the 19 attempts behind the 3b count cannot be traced to statements
+- id: s9.verify
+  rule_id: R_verify
+  action: {name: verify_summary, args: {statements: '{in:s}', module: '{in:m}'}}
+  inputs: {s: samples/lrs/statements-2026-10.json, m: samples/module/module-v3.json}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: verify fails on the tool's own summary
+- id: s9.year
+  rule_id: R_year
+  action: {name: year_summary, args: {folder: '{in:y}', module: '{in:m}'}}
+  inputs: {y: samples/lrs/year-2026, m: samples/module/module-v3.json}
+  timeout: 300
+  expected: {compare: numeric, truth: truth/truth.json, key: s9_year_attempts, tol: 0, match: first}
+  how_they_know: the year's attempt count is short (pages after the first are ignored)
+- id: s9.year_time
+  rule_id: R_stream
+  action: {name: year_summary, args: {folder: '{in:y}', module: '{in:m}'}}
+  inputs: {y: samples/lrs/year-2026, m: samples/module/module-v3.json}
+  expected: {compare: timing, max_seconds: 90}
+  how_they_know: the year takes many minutes on the analytics PC
+- id: s9.year_memory
+  rule_id: R_stream
+  action: {name: year_summary, args: {folder: '{in:y}', module: '{in:m}'}}
+  inputs: {y: samples/lrs/year-2026, m: samples/module/module-v3.json}
+  expected: {compare: max-rss, max_mb: 400}
+  how_they_know: the analytics PC runs out of memory on a year

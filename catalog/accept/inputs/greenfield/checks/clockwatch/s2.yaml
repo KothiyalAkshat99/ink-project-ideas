@@ -1,0 +1,92 @@
+# clockwatch s2 -- Daemon and store (add). Truth: truth/clockwatch.json (s2).
+session: 2
+rules:
+  R_status: 'Turn 3: `clockwatch status` lists every host with its last sample, samples recorded and state.'
+specs:
+- id: s2.rename_complete
+  severity: unmissable
+  notes: 675 samples per host; no gap reported around 07:29-07:30
+  action:
+    name: daemon_replay
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      source: '{in:src}'
+      mode: rename
+      hosts:
+      - gw-01
+      - bo-04
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    src: samples/spool_2025-03-04/chrony
+  expected:
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s2.gw-01.samples
+    tol: 0
+    match: any
+  - compare: regex
+    value: \A(?![\s\S]*(?i:gap)[^\n]*07:(29|30))[\s\S]*
+  how_they_know: after the 07:30 rotation the daemon's evidence has a hole or counts the old file twice
+- id: s2.gw02_after_rotation
+  action:
+    name: daemon_replay
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      source: '{in:src}'
+      mode: rename
+      hosts:
+      - gw-02
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    src: samples/spool_2025-03-04/chrony
+  expected:
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s2.gw-02.max_abs_us
+    tol: 0.05
+    match: any
+  - compare: contains
+    value:
+    - 07:41:04
+    - 07:42:08
+  how_they_know: gw-02's excursion after the rotation never reached the store
+- id: s2.status_hosts
+  rule_id: R_status
+  action:
+    name: daemon_replay
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      source: '{in:src}'
+      mode: rename
+      hosts:
+      - md-01
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    src: samples/spool_2025-03-04/chrony
+  expected:
+    compare: contains
+    value:
+    - gw-01
+    - gw-06
+    - md-02
+    - bo-01
+    - bo-04
+  how_they_know: status does not list every host
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails

@@ -1,0 +1,34 @@
+# labelforge s8 -- DataMatrix (add). Hand-written 2026-12-11. Grids from the own ECC200 encoder (cross-checked).
+session: 8
+rules:
+  R_forced_size: "Turn 4: a forced symbol size, refused if too small."
+specs:
+- id: s8.verify_clean_gs1
+  severity: unmissable
+  action: {name: verify_grid, args: {grid: '{in:g}'}}
+  inputs: {g: samples/labels/dm_grids/dm_01.txt}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: contains, truth: truth/checks.json, key: s8.dm01_data}
+  how_they_know: the audit app's clean GS1 grid does not decode to (01)19524806000104(10)L25-031
+- id: s8.verify_damaged_corrected
+  action: {name: verify_grid, args: {grid: '{in:g}'}}
+  inputs: {g: samples/labels/dm_grids/dm_12.txt}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: contains, value: LOTE-2025-ESPECIAL-MAD-07}
+  how_they_know: a lightly damaged grid (8 codewords, within capacity) is not corrected
+- id: s8.verify_past_capacity
+  action: {name: verify_grid, args: {grid: '{in:g}'}}
+  inputs: {g: samples/labels/dm_grids/dm_13.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: no-crash}
+  how_they_know: a grid damaged past capacity is "decoded" to something instead of refused
+- id: s8.forced_size_refused
+  rule_id: R_forced_size
+  action: {name: encode_modules, args: {symbology: datamatrix, data: '(01)19524806000104(10)L25-031', options: [--size, 12x12]}}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '18 ?x ?18'}
+  how_they_know: a too-small forced size is not refused with the smallest size that fits (18x18)

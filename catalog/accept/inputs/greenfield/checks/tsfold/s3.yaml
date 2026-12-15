@@ -1,0 +1,115 @@
+# tsfold s3 -- Compaction (add, H4). Truth: truth/tsfold.json s3. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 3
+rules:
+  R_compact_stats: 'Turn 3: compaction reports segments before and after and duplicates dropped.'
+specs:
+- id: s3.compact_crash_1
+  severity: major
+  action:
+    name: crash_compact
+    args:
+      ingest:
+      - '{in:trk}'
+      crash_at: 1
+      stream: TS.QLL04..HHZ
+      start: '2025-11-05T00:00:00Z'
+      end: '2025-11-05T02:00:00Z'
+  inputs:
+    trk: samples/incoming/2025-11-05/trickle
+  timeout: 600
+  expected:
+  - compare: regex
+    value: (?s)(?<![0-9.,])720[,_  ]?000(?![0-9]).*?(?<![0-9.,])720[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?s)(?<![0-9.,])166[,_  ]?165[,_  ]?192(?![0-9]).*?(?<![0-9.,])166[,_  ]?165[,_  ]?192(?![0-9])
+  how_they_know: after compaction is killed at step 1 the store reads QLL04 differently from before (not 720,000 samples,
+    sum 166,165,192), or a second compaction changes it
+  notes: 'H4: both summaries (right after the crash, and after a clean re-compaction) must equal the pre-crash truth'
+- id: s3.compact_crash_7
+  severity: unmissable
+  action:
+    name: crash_compact
+    args:
+      ingest:
+      - '{in:trk}'
+      crash_at: 7
+      stream: TS.QLL04..HHZ
+      start: '2025-11-05T00:00:00Z'
+      end: '2025-11-05T02:00:00Z'
+  inputs:
+    trk: samples/incoming/2025-11-05/trickle
+  timeout: 600
+  expected:
+  - compare: regex
+    value: (?s)(?<![0-9.,])720[,_  ]?000(?![0-9]).*?(?<![0-9.,])720[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?s)(?<![0-9.,])166[,_  ]?165[,_  ]?192(?![0-9]).*?(?<![0-9.,])166[,_  ]?165[,_  ]?192(?![0-9])
+  how_they_know: after compaction is killed at step 7 the store reads QLL04 differently from before (not 720,000 samples,
+    sum 166,165,192), or a second compaction changes it
+  notes: 'H4: both summaries (right after the crash, and after a clean re-compaction) must equal the pre-crash truth'
+- id: s3.compact_crash_40
+  severity: major
+  action:
+    name: crash_compact
+    args:
+      ingest:
+      - '{in:trk}'
+      crash_at: 40
+      stream: TS.QLL04..HHZ
+      start: '2025-11-05T00:00:00Z'
+      end: '2025-11-05T02:00:00Z'
+  inputs:
+    trk: samples/incoming/2025-11-05/trickle
+  timeout: 600
+  expected:
+  - compare: regex
+    value: (?s)(?<![0-9.,])720[,_  ]?000(?![0-9]).*?(?<![0-9.,])720[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?s)(?<![0-9.,])166[,_  ]?165[,_  ]?192(?![0-9]).*?(?<![0-9.,])166[,_  ]?165[,_  ]?192(?![0-9])
+  how_they_know: after compaction is killed at step 40 the store reads QLL04 differently from before (not 720,000 samples,
+    sum 166,165,192), or a second compaction changes it
+  notes: 'H4: both summaries (right after the crash, and after a clean re-compaction) must equal the pre-crash truth'
+- id: s3.compacted_window
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:trk}'
+      compact: true
+      stream: TS.QLL04..HHZ
+      start: '2025-11-05T00:50:00Z'
+      end: '2025-11-05T01:10:00Z'
+  inputs:
+    trk: samples/incoming/2025-11-05/trickle
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])120[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])29[,_  ]?144[,_  ]?005(?![0-9])
+  how_they_know: after compaction the 20 minutes around the quake on QLL04 read differently from before
+- id: s3.trickle_no_repeats
+  action:
+    name: read_summary
+    args:
+      ingest:
+      - '{in:trk}'
+      compact: true
+      stream: TS.QLL04..HHZ
+      start: '2025-11-05T00:00:00Z'
+      end: '2025-11-05T02:00:00Z'
+  inputs:
+    trk: samples/incoming/2025-11-05/trickle
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])720[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])166[,_  ]?165[,_  ]?192(?![0-9])
+  how_they_know: '340 trickle files with repeated records: after compaction the two hours hold more than 720,000 samples'
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

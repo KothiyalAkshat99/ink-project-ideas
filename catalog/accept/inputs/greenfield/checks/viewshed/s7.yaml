@@ -1,0 +1,48 @@
+# viewshed s7 -- Move one turbine, recompute only what it reaches (optimise, H2). Truth: truth/s7_zvi_revC_moved.asc, viewshed.json s7. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 7
+specs:
+- id: s7.rerun_output
+  severity: unmissable
+  action:
+    name: zvi_rerun
+    args:
+      first: '{in:first}'
+      second: '{in:second}'
+      dem: '{in:dem}'
+      spacing: 500
+  inputs:
+    dem: samples/dem/district
+    first: check_inputs/s7/revC.csv
+    second: check_inputs/s7/revC_T12_moved.csv
+  timeout: 3600
+  expected:
+    compare: exact
+    truth: truth/s7_zvi_revC_moved.asc
+  how_they_know: after moving T12 the cached ZVI differs from a full run (stale tiles near the old position)
+- id: s7.rerun_tiles
+  severity: unmissable
+  action:
+    name: zvi_rerun_log
+    args:
+      first: '{in:first}'
+      second: '{in:second}'
+      dem: '{in:dem}'
+      spacing: 500
+  inputs:
+    dem: samples/dem/district
+    first: check_inputs/s7/revC.csv
+    second: check_inputs/s7/revC_T12_moved.csv
+  timeout: 3600
+  expected:
+  - compare: regex
+    value: (?i)tiles\s+recomputed\D{0,30}(?<![0-9])(?:[0-9]|1[0-9]{1}|2[0-6]|27)(?![0-9])
+  how_they_know: moving one turbine recomputes more than the 27 of 96 tiles it can reach
+  notes: 'H2: recomputed tiles <= the affected set; output equals the full run'
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

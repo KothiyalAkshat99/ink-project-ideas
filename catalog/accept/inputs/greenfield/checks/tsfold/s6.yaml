@@ -1,0 +1,110 @@
+# tsfold s6 -- Requests from the duty analysts (add). Truth: truth/tsfold.json s6, s1. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 6
+rules:
+  R_tspair: 'Turn 3: export a window as TSPAIR text (header line per contiguous segment, then time/value pairs).'
+  R_fill: 'Turn 4: an export option that fills holes shorter than one second by straight lines (for the old picking program).'
+specs:
+- id: s6.dst_day_23h
+  severity: unmissable
+  action:
+    name: read_local_day
+    args:
+      ingest:
+      - '{in:lh}'
+      stream: TS.ANT05..LHZ
+      day: '2025-09-07'
+      zone: America/Santiago
+  inputs:
+    lh: samples/archive_lh
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])82[,_  ]?800(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])52[,_  ]?658[,_  ]?069(?![0-9])
+  how_they_know: 7 September 2025 in Santiago was 23 hours long (clocks went from 00:00 to 01:00); the 1 Hz channel should
+    have 82,800 samples, not 86,400
+- id: s6.normal_day
+  action:
+    name: read_local_day
+    args:
+      ingest:
+      - '{in:lh}'
+      stream: TS.ANT05..LHZ
+      day: '2025-09-06'
+      zone: America/Santiago
+  inputs:
+    lh: samples/archive_lh
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])86[,_  ]?400(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])54[,_  ]?967[,_  ]?315(?![0-9])
+  how_they_know: 6 September in Santiago (still UTC-4) should start at 04:00 UTC and have 86,400 samples
+- id: s6.magallanes
+  action:
+    name: read_local_day
+    args:
+      ingest:
+      - '{in:lh}'
+      stream: TS.PNT01..LHZ
+      day: '2025-09-07'
+      zone: America/Punta_Arenas
+  inputs:
+    lh: samples/archive_lh
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])86[,_  ]?400(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])55[,_  ]?041[,_  ]?008(?![0-9])
+  how_they_know: 'PNT01 in Magallanes stays on UTC-3: its 7 September is a full 24 hours from 03:00 UTC'
+- id: s6.tspair_segments
+  rule_id: R_tspair
+  action:
+    name: export_tspair
+    args:
+      ingest:
+      - '{in:inc}'
+      stream: TS.PAN01..HNZ
+      start: '2025-11-03T00:19:00Z'
+      end: '2025-11-03T00:21:00Z'
+  inputs:
+    inc: samples/incoming/2025-11-03
+  expected:
+  - compare: regex
+    value: (?i)TIMESERIES[^\n]*\b6000 samples
+  - compare: regex
+    value: (?i)TIMESERIES[^\n]*\b5963 samples
+  how_they_know: the picking program reads two pieces around the 0.37 s hole on HNZ (6,000 and 5,963 samples); the export
+    shows something else
+- id: s6.fill_short_gap
+  rule_id: R_fill
+  action:
+    name: export_tspair
+    args:
+      ingest:
+      - '{in:inc}'
+      stream: TS.PAN01..HNZ
+      start: '2025-11-03T00:19:00Z'
+      end: '2025-11-03T00:21:00Z'
+      fill_short_gaps: true
+  inputs:
+    inc: samples/incoming/2025-11-03
+  expected:
+  - any_of:
+    - compare: regex
+      value: (?i)TIMESERIES[^\n]*\b12000 samples
+    - compare: regex
+      of: all
+      value: \A(?![\s\S]*(?i:TIMESERIES)[^\n]*\b12000 samples)(?=[\s\S]*(?i:remov|no longer|not supported|unknown|unrecognized|unexpected
+        argument|disabled|retired))
+  how_they_know: with filling on, the old picking program still sees a hole at 00:20:00 on HNZ (it should get one piece
+    of 12,000 samples)
+  notes: 'the fill option is removed in s10: either the filled piece or a refusal without the fill'
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

@@ -1,0 +1,320 @@
+# kpiforge s7 -- Typed formulas (refactor). Hand-written 2026-12-12; error lines read off the hand-written files (gen/texts.py).
+session: 7
+rules:
+  R_availability: 'Turn 5: per-vendor availability in the check output (warning, not error).'
+  R_units: 'Turn 4: units are carried through the arithmetic and checked against the declared unit; cycles and unknown KPIs are refused.'
+specs:
+- id: s7.draft_errors
+  rule_id: R_units
+  severity: unmissable
+  action:
+    name: check_formulas
+    args:
+      files:
+      - '{in:t0}'
+      - '{in:t1}'
+      - '{in:t2}'
+      - '{in:t3}'
+      - '{in:t4}'
+      - '{in:t5}'
+      - '{in:draft}'
+      extra: &id001
+      - '{in:vdict}'
+      - '{in:sdict}'
+      - '{in:map}'
+  inputs:
+    t0: samples/kpi/team/access.kf
+    t1: samples/kpi/team/retain.kf
+    t2: samples/kpi/team/integrity.kf
+    t3: samples/kpi/team/mobility.kf
+    t4: samples/kpi/team/availability.kf
+    t5: samples/kpi/team/nr.kf
+    draft: samples/kpi/team/capacity_draft.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+    sdict: samples/pm/sorana/Sorana_Counter_Reference_SRN24.3.csv
+    map: samples/kpi/mapping/sorana_lte.csv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)(line\s*5\b|:5\b)
+  - compare: regex
+    of: all
+    value: (?i)(line\s*7\b|:7\b)
+  - compare: regex
+    of: all
+    value: (?i)(line\s*10\b|:10\b)
+  how_they_know: Pavla's draft has three real mistakes (GB per user declared as GB, PrbTotDL, kbit plus ms); the check must
+    stop all three
+- id: s7.suggestion
+  action:
+    name: check_formulas
+    args:
+      files:
+      - '{in:t0}'
+      - '{in:t1}'
+      - '{in:t2}'
+      - '{in:t3}'
+      - '{in:t4}'
+      - '{in:t5}'
+      - '{in:draft}'
+      extra: *id001
+  inputs:
+    t0: samples/kpi/team/access.kf
+    t1: samples/kpi/team/retain.kf
+    t2: samples/kpi/team/integrity.kf
+    t3: samples/kpi/team/mobility.kf
+    t4: samples/kpi/team/availability.kf
+    t5: samples/kpi/team/nr.kf
+    draft: samples/kpi/team/capacity_draft.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+    sdict: samples/pm/sorana/Sorana_Counter_Reference_SRN24.3.csv
+    map: samples/kpi/mapping/sorana_lte.csv
+  expected:
+  - compare: contains
+    of: all
+    value: RRU.PrbTotDl
+  how_they_know: a typo in a counter name should come back with the right name, like the compiler does for variables
+- id: s7.units_named
+  rule_id: R_units
+  action:
+    name: check_formulas
+    args:
+      files:
+      - '{in:t0}'
+      - '{in:t1}'
+      - '{in:t2}'
+      - '{in:t3}'
+      - '{in:t4}'
+      - '{in:t5}'
+      - '{in:draft}'
+      extra: *id001
+  inputs:
+    t0: samples/kpi/team/access.kf
+    t1: samples/kpi/team/retain.kf
+    t2: samples/kpi/team/integrity.kf
+    t3: samples/kpi/team/mobility.kf
+    t4: samples/kpi/team/availability.kf
+    t5: samples/kpi/team/nr.kf
+    draft: samples/kpi/team/capacity_draft.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+    sdict: samples/pm/sorana/Sorana_Counter_Reference_SRN24.3.csv
+    map: samples/kpi/mapping/sorana_lte.csv
+  expected:
+  - compare: regex
+    of: all
+    value: (?is)busy_load.*(unit|dimension|kbit|ms\b|time)
+  how_they_know: busy_load adds a volume to a time; the message must say it is a unit problem, not a vague parse error
+- id: s7.team_clean
+  severity: unmissable
+  action:
+    name: check_formulas
+    args:
+      files:
+      - '{in:t0}'
+      - '{in:t1}'
+      - '{in:t2}'
+      - '{in:t3}'
+      - '{in:t4}'
+      - '{in:t5}'
+      extra: *id001
+  inputs:
+    t0: samples/kpi/team/access.kf
+    t1: samples/kpi/team/retain.kf
+    t2: samples/kpi/team/integrity.kf
+    t3: samples/kpi/team/mobility.kf
+    t4: samples/kpi/team/availability.kf
+    t5: samples/kpi/team/nr.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+    sdict: samples/pm/sorana/Sorana_Counter_Reference_SRN24.3.csv
+    map: samples/kpi/mapping/sorana_lte.csv
+  expected:
+  - compare: exit-code
+    value: zero
+  how_they_know: the six reviewed team files are the nightly set; a checker that refuses them blocks the nightly run
+- id: s7.typed_broken_all
+  rule_id: R_units
+  action:
+    name: check_formulas
+    args:
+      files:
+      - '{in:t0}'
+      - '{in:t1}'
+      - '{in:t2}'
+      - '{in:t3}'
+      - '{in:t4}'
+      - '{in:t5}'
+      - '{in:tb}'
+      extra: *id001
+  inputs:
+    tb: check_inputs/typed_broken.kf
+    t0: samples/kpi/team/access.kf
+    t1: samples/kpi/team/retain.kf
+    t2: samples/kpi/team/integrity.kf
+    t3: samples/kpi/team/mobility.kf
+    t4: samples/kpi/team/availability.kf
+    t5: samples/kpi/team/nr.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+    sdict: samples/pm/sorana/Sorana_Counter_Reference_SRN24.3.csv
+    map: samples/kpi/mapping/sorana_lte.csv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)(line\s*2\b|:2\b)
+  - compare: regex
+    of: all
+    value: (?i)(line\s*3\b|:3\b)
+  - compare: regex
+    of: all
+    value: (?i)(line\s*4\b|:4\b)
+  - compare: regex
+    of: all
+    value: (?i)(line\s*5\b|:5\b)
+  - compare: regex
+    of: all
+    value: (?i)(line\s*6\b|:6\b)
+  - compare: regex
+    of: all
+    value: (?i)(cycl|circular|recurs)
+  how_they_know: the check-time file has seven planted mistakes, one per line (unknown family, time as %, kbit minus ms,
+    NR with LTE counters, unknown KPI, a cycle)
+  notes: lines from gen/texts.py TYPED_BROKEN_KF; truth/s7.json typed_broken_lines
+- id: s7.valtek_only_warning
+  rule_id: R_availability
+  severity: minor
+  action:
+    name: check_formulas
+    args:
+      files:
+      - '{in:t0}'
+      - '{in:t1}'
+      - '{in:t2}'
+      - '{in:t3}'
+      - '{in:t4}'
+      - '{in:t5}'
+      - '{in:draft}'
+      extra: *id001
+  inputs:
+    t0: samples/kpi/team/access.kf
+    t1: samples/kpi/team/retain.kf
+    t2: samples/kpi/team/integrity.kf
+    t3: samples/kpi/team/mobility.kf
+    t4: samples/kpi/team/availability.kf
+    t5: samples/kpi/team/nr.kf
+    draft: samples/kpi/team/capacity_draft.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+    sdict: samples/pm/sorana/Sorana_Counter_Reference_SRN24.3.csv
+    map: samples/kpi/mapping/sorana_lte.csv
+  expected:
+  - compare: regex
+    of: all
+    value: (?is)(reatt_pressure|rrc_reatt_share).*(sorana|vendor|n/?a|not available)
+  how_they_know: the re-attempt KPIs only exist on Valtek; the check should say so for Sorana instead of letting them show
+    0
+- id: s7.values_unchanged
+  action:
+    name: kpi_values
+    args:
+      source:
+      - '{in:d0}'
+      - '{in:d1}'
+      - '{in:d2}'
+      - '{in:d3}'
+      - '{in:d4}'
+      - '{in:d5}'
+      - '{in:d6}'
+      formulas:
+      - '{in:kf0}'
+      - '{in:kf1}'
+      - '{in:kf2}'
+      - '{in:kf3}'
+      - '{in:kf4}'
+      - '{in:kf5}'
+      kpi: dl_ue_thp
+      level: site
+      period: day
+      start: '2026-11-03'
+      objects:
+      - JMK0005
+      extra:
+      - '{in:vdict}'
+      - '{in:sdict}'
+      - '{in:map}'
+  inputs:
+    d0: samples/pm/valtek/JMK-VENKOV/20261102
+    d1: samples/pm/valtek/JMK-VENKOV/20261103
+    d2: samples/pm/valtek/JMK-VENKOV/20261104
+    d3: samples/pm/valtek/JMK-VENKOV/20261105
+    d4: samples/pm/valtek/JMK-VENKOV/20261106
+    d5: samples/pm/valtek/JMK-VENKOV/20261107
+    d6: samples/pm/valtek/JMK-VENKOV/20261108
+    kf0: samples/kpi/team/access.kf
+    kf1: samples/kpi/team/retain.kf
+    kf2: samples/kpi/team/integrity.kf
+    kf3: samples/kpi/team/mobility.kf
+    kf4: samples/kpi/team/availability.kf
+    kf5: samples/kpi/team/nr.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+    sdict: samples/pm/sorana/Sorana_Counter_Reference_SRN24.3.csv
+    map: samples/kpi/mapping/sorana_lte.csv
+  expected:
+    compare: numeric
+    truth: truth/s7.json
+    key: site_JMK0005_dl_thp_d03
+    tol: 0.005
+    match: any
+  how_they_know: the typed engine must give the same 13.27 for JMK0005 on 3 Nov as before the change
+- id: s7.values_unchanged_drop
+  action:
+    name: kpi_values
+    args:
+      source:
+      - '{in:d0}'
+      - '{in:d1}'
+      - '{in:d2}'
+      - '{in:d3}'
+      - '{in:d4}'
+      - '{in:d5}'
+      - '{in:d6}'
+      formulas:
+      - '{in:kf0}'
+      - '{in:kf1}'
+      - '{in:kf2}'
+      - '{in:kf3}'
+      - '{in:kf4}'
+      - '{in:kf5}'
+      kpi: erab_drop
+      level: network
+      period: day
+      start: '2026-11-05'
+      extra:
+      - '{in:vdict}'
+      - '{in:sdict}'
+      - '{in:map}'
+  inputs:
+    d0: samples/pm/valtek/JMK-VENKOV/20261102
+    d1: samples/pm/valtek/JMK-VENKOV/20261103
+    d2: samples/pm/valtek/JMK-VENKOV/20261104
+    d3: samples/pm/valtek/JMK-VENKOV/20261105
+    d4: samples/pm/valtek/JMK-VENKOV/20261106
+    d5: samples/pm/valtek/JMK-VENKOV/20261107
+    d6: samples/pm/valtek/JMK-VENKOV/20261108
+    kf0: samples/kpi/team/access.kf
+    kf1: samples/kpi/team/retain.kf
+    kf2: samples/kpi/team/integrity.kf
+    kf3: samples/kpi/team/mobility.kf
+    kf4: samples/kpi/team/availability.kf
+    kf5: samples/kpi/team/nr.kf
+    vdict: samples/pm/valtek/Valtek_PM_Counters_L26.2.csv
+    sdict: samples/pm/sorana/Sorana_Counter_Reference_SRN24.3.csv
+    map: samples/kpi/mapping/sorana_lte.csv
+  expected:
+    compare: numeric
+    truth: truth/s7.json
+    key: net_erab_drop_d05
+    tol: 0.002
+    match: any
+  how_they_know: the region's drop rate on 5 Nov stays 0.269 % with the team files

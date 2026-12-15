@@ -1,0 +1,65 @@
+{
+  "project": "geezeval",
+  "about": "Our lab trains OCR models for Amharic and Tigrinya, and I own evaluation. So far that is a notebook around jiwer that scores Tigrinya with Amharic habits and tells us nothing about which errors a model makes. I'm building geezeval in Python: eval sets with page images, per-language normalisation, CER and WER per language and page quality, model comparisons, error classes by syllable row and order, a second eval-set format, partner outputs read as they come, every error traced back to its crop on the page, a 100,000-line archive scored cheaply, and release gates for CI. No web.",
+  "persona": "NLP researcher (they) in a university language-technology lab in Addis Ababa; native Amharic speaker who reads Tigrinya, knows the Ethiopic Unicode block cold and writes clean Python, but reaches for the textbook full alignment table every time and assumes a folding rule right for Amharic is right for Ge'ez script in general",
+  "empty": "Empty project folder with Hiwot's evalsets/ (v1 folders with manifest.tsv and page PNGs), outputs/<model>/<set>.tsv from the training code and notes/, plus vendor/wheels holding pytest; the model creates the package (pyproject.toml, geezeval/, console script geezeval). Pillow is added to vendor/wheels before s7. No network.",
+  "marker": "pyproject.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Amharic CER and WER",
+      "goals": "The lab's eval is a notebook around jiwer that says nothing about which errors a model makes, so Hiwot starts geezeval, a Python harness for the lab's Amharic and Tigrinya OCR models. First step, because every score rests on it: a norm command that shows what a line of Amharic text becomes under the \"All languages\" and \"Amharic\" rules of Hiwot's note. Scoring comes after that.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Two models side by side",
+      "goals": "the trainers have a candidate, `convtr-2602`, and want to know whether it beats `baseline-2511` before they spend more GPU time on it. First step: a `compare` command that takes the Amharic set and the two models' outputs (`outputs/<model>/am_synth_v1.tsv`) and prints CER and WER of both next to each other with the difference, overall and per page quality.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Tigrinya has its own letters",
+      "goals": "the Tigrinya set (`evalsets/ti_synth_v1/`) and both models' outputs for it have arrived, and the trainers want the Tigrinya scores. Selam and the Mekelle lab pointed out that ሀ/ሐ and አ/ዐ are different sounds in Tigrinya, so Hiwot wrote the Tigrinya rules down in `notes/normalisation_ti.md`. First step: CER and WER of both models on the Tigrinya set under those rules, overall and per page quality as before, with `norm` knowing them too.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "What kind of errors",
+      "goals": "the trainers can see that a model is worse but not what to fix, and the paper needs a table of what kind of errors the models make. First step: give every edit one of the classes defined in `notes/error_classes.md` and count them per model, for the Amharic and the Tigrinya set. Only the counts for now, not the pairs.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Eval sets v2",
+      "goals": "the annotation team moved to a new tool and from now on delivers eval sets as v2 (`notes/evalset_format_v2.md`). The first one is a bilingual primer, `evalsets/am_ti_primer_v2/`, Amharic and Tigrinya lines mixed. First step: score `outputs/convtr-2602/am_ti_primer_v2.tsv` against it, per language, with the old sets still working as before.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The partner's outputs",
+      "goals": "the Mekelle partner lab sent the crnn-v4 outputs for `ti_synth_v1` (`outputs/partner-crnn-v4/ti_synth_v1.tsv`) with a mail (`notes/partner_mail_2026-02-03.txt`): they measure about 1.2 % CER, the harness says 2.9 %. Dawit lists in the mail what their pipeline writes differently, and some lines also have `::` for the full stop. First step: make the harness read these outputs the way the partner means them.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Back to the page",
+      "goals": "when the trainers ask about an error, Hiwot opens the page image by hand and searches for the line. Every error must lead back to its place on the page. First step: an `errors` export for a set and a model output, one row per line that has errors, with the number of edits, the page image and the line's box in it (for v2 sets the box around the polygon).",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "SERA out",
+      "goals": "Annika in Leipzig writes (`notes/sera_feedback_2026-03-02.txt`) that they all read Ethiopic directly now and that SERA only doubles the reports. First step: take SERA out of geezeval, from the line view, the comparison report and the option that switches it on.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The archive, 100,000 lines",
+      "goals": "the lab transcribed its archive, and scoring convtr-2602's output on it (`evalsets/archive_100k_v2/archive_100k_v2.jsonl`, text-only v2, 100,000 lines) crawls, because every line fills the full alignment table. First step: an alignment that does not fill the table and still gives exactly the same scores, with a `--stats` option that prints lines aligned and alignment cells computed so Hiwot can see the work go down.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Release gates",
+      "goals": "before a model ships it must pass the rules the lab agreed on (`notes/release_gates.toml`); until now somebody reads two tables and decides. First step: a `gate` command for CI that checks a candidate's outputs against the baseline's on the given sets, names each rule with pass or fail, and says ship or not with its exit code. The report's date comes from `--as-of`, so that a CI run can be repeated.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

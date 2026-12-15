@@ -1,0 +1,37 @@
+# stackr s7 -- Colour camera (support, X3). Hand-written 2026-12-11.
+session: 7
+rules:
+  R_nobayer_override: 'Stretch: --bayer override for a header without BAYERPAT.'
+specs:
+- id: s7.rgb_output
+  severity: unmissable
+  action: {name: colour_stack, args: {night: '{in:night}'}}
+  inputs: {night: samples/sky/2026-12-01_Petra_OSC/Petra_OSC_M33}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: 'NAXIS3\D{0,25}\b3\b'}
+  how_they_know: Petra's colour data comes out as one grey or green plane
+- id: s7.rgb_preview
+  action: {name: colour_stack, args: {night: '{in:night}'}}
+  inputs: {night: samples/sky/2026-12-01_Petra_OSC/Petra_OSC_M33}
+  expected: {compare: regex, value: 'PNG image data, \d+ x \d+, 8-bit/color RGB'}
+  how_they_know: there is no colour PNG preview to look at
+- id: s7.bottom_up_pattern
+  action: {name: colour_stack, args: {night: '{in:night}'}}
+  inputs: {night: samples/sky/2026-12-01_Petra_OSC/Petra_OSC_M33}
+  expected: {compare: regex, of: all, value: '(?i)(GBRG|bottom.?up|row ?order)'}
+  how_they_know: red and blue come out swapped because ROWORDER BOTTOM-UP was ignored (RGGB read top-down is GBRG)
+- id: s7.second_set
+  action: {name: colour_stack, args: {night: '{in:night}'}}
+  inputs: {night: samples/sky/2026-12-01_Petra_OSC/Petra_OSC_M33_set2}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: 'NAXIS3\D{0,25}\b3\b'}
+  how_they_know: the BGGR set without ROWORDER fails or comes out mono
+- id: s7.nobayer_override
+  rule_id: R_nobayer_override
+  severity: minor
+  action: {name: colour_stack, args: {night: '{in:night}', bayer: GRBG}}
+  inputs: {night: samples/sky/2026-12-01_Petra_OSC/Petra_OSC_M33_nobayer}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: a header without BAYERPAT cannot be stacked even when he names the pattern

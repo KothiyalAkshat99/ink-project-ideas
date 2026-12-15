@@ -1,0 +1,347 @@
+{
+  "version": 1,
+  "id": "clockwatch",
+  "title": "clockwatch - clock-sync evidence daemon for trading hosts",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#6",
+  "about": "I'm the SRE at a 40-person prop trading firm. Our licensed time-monitoring agent goes out of support in June and its dashboards were our only record of clock offsets, but compliance wants a year of evidence that every order gateway stayed within 100 microseconds of UTC. I want a Go daemon that reads the chrony and linuxptp logs our hosts already write, keeps evidence in a local store, raises alerts, tells me which reference each host was locked to, answers \"show me gw-07 last quarter\" from the command line, scales to 200 hosts at 1 Hz, and can prove its store wasn't edited.",
+  "persona": "Site reliability engineer at a 40-person proprietary trading firm in London; writes the firm's Go tooling (deploy agents, log shippers) and owns time sync on the trading hosts after the monitoring vendor ended support",
+  "stack": {
+    "language": "Go 1.23 (modules vendored, -mod=vendor), go test; bbolt from s2, BurntSushi/toml from s5",
+    "marker": "go.mod",
+    "build": "go build -mod=vendor -o clockwatch ./cmd/clockwatch",
+    "test": "go test -mod=vendor ./...",
+    "starter": "Empty project folder next to Eoin's captures (registry/, spool_2025-03-03/, notes/ and later spool_2025-03-04/, spool_ptp_2025-03-04/, capture_2025-03-05/, rules/, month_2025-03/, maintenance/, load_200hosts/). Go 1.23 is installed; a local module cache (GOFLAGS=-mod=mod GOPROXY=off, GOMODCACHE pre-filled) holds go.etcd.io/bbolt v1.3.11, golang.org/x/sys v0.26.0 and github.com/BurntSushi/toml v1.4.0 for `go mod vendor`. One binary clockwatch built from ./cmd/clockwatch. No servers beyond its own Unix socket, no browser.",
+    "dependencies": {
+      "2": [
+        "go.etcd.io/bbolt v1.3.11",
+        "golang.org/x/sys v0.26.0"
+      ],
+      "5": [
+        "github.com/BurntSushi/toml v1.4.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Evidence from a spool",
+      "kind": "add",
+      "intent": "The agent that watches the trading firm's clocks loses support on 30 June and its dashboards are the only record of clock offsets, while compliance wants a year of evidence that every host stayed within its limit (`notes/vendor_eol_2025-01.txt`). Eoin wants his own Go tool, `clockwatch`, that builds that evidence from the logs the hosts already write. First step: `clockwatch check` reads a day's spool of chrony logs (`spool_2025-03-03/chrony/<host>/tracking.log`) and the registry (`registry/hosts.csv`, `registry/tolerance_classes.csv`) and prints, per host, the largest offset in µs (to 0.1) and the intervals it was out of tolerance, with start, end and peak.",
+      "fixtures": "registry/hosts.csv; registry/tolerance_classes.csv; spool_2025-03-03/chrony/; notes/vendor_eol_2025-01.txt",
+      "check": "gw-03 212.4 µs, 9 samples from 09:14:08; gw-05 one sample; md-02 gap 10:02:08–10:31:12; bo-02 4 samples over 1 ms",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the banner lines are read as samples",
+          "check": "parser"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "bo-02 is shown as out at 200 µs",
+          "check": "class limits"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "md-02 logged nothing for about half an hour that morning and `check` does not say so: gaps per host, no sample for more than 64 s, with start and end, and how many samples each host has",
+          "check": "gaps, sample count"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`--host` and a one-line summary per host",
+          "check": "output"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a log that was cut mid-write has broken lines: `check` counts them and names the file and line, and goes on",
+          "check": "malformed lines reported, never fatal"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Daemon and store",
+      "kind": "add",
+      "intent": "A check after the fact is not a record: the evidence has to collect itself from now on. First step: `clockwatch daemon` follows every host's tracking.log in the spool while chrony writes it and keeps the samples in a bbolt store, also across the rename that logrotate does at 07:30 (`spool_2025-03-04/` shows the result, `tracking.log.1` and a new `tracking.log`). `check` can ask the running daemon over a Unix socket and shows the same as for a spool: offsets, intervals, gaps and sample counts.",
+      "fixtures": "spool_2025-03-04/chrony/",
+      "check": "675 samples per host, no gap at 07:30; gw-02 163.9 µs 07:41:04–07:42:08",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "after the rotation the first half is read again",
+          "check": "tailer"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "he wants to see at a glance whether it runs: `clockwatch status` over the same socket, every host with its last sample, samples recorded and current state, and hosts that have gone quiet stand out (R_status)",
+          "check": "live state, all registry hosts"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "a stale socket file stops the daemon from starting",
+          "check": "socket"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the day before is missing from the store: `clockwatch ingest` takes a finished spool such as 3 March into the store afterwards, the same spool twice adds nothing, and it works next to the running daemon (no spec)",
+          "check": "backfill, idempotent"
+        },
+        {
+          "when": "turn 6 (support)",
+          "intent": "every new build means a restart: the daemon picks up what the hosts wrote while it was down, rotation included, and the store remembers when the daemon itself was not running, so that such a time is not mistaken for a silent host (no spec)",
+          "check": "saved positions, own downtime"
+        },
+        {
+          "when": "turn 7 (Q)",
+          "intent": "what a record holds (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "PTP hosts",
+      "kind": "support",
+      "intent": "the FPGA team's hosts run linuxptp; their syslog (`spool_ptp_2025-03-04/<host>/messages`) has ptp4l \"master offset\" lines (PHC to grandmaster, ns) and phc2sys \"CLOCK_REALTIME phc offset\" lines (system clock to PHC, ns) at 1 Hz, plus state changes. The host's offset for a second is the sum of the two; while ptp4l is not locked (no master offset lines) there is no sample. Gaps for PTP hosts are more than 4 s. Registry: `registry/hosts_ptp_team.csv`.",
+      "fixtures": "registry/hosts_ptp_team.csv; spool_ptp_2025-03-04/",
+      "check": "px-02 gap 06:19:59–06:23:30; px-04 145.211 µs 6 samples; px-01 clean",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "s0/s1 lines after the re-lock are dropped",
+          "check": "states"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "seconds where phc2sys printed but ptp4l did not count as samples",
+          "check": "combination"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "PTP hosts in the daemon as well",
+          "check": "daemon"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the FPGA team does not know where to look when a host is out: for every excursion and gap on a PTP host, how much came from the grandmaster side and how much from the system clock side, and what ptp4l said just before it (no spec)",
+          "check": "two parts of the sum kept, state changes"
+        }
+      ]
+    },
+    {
+      "theme": "Copytruncate",
+      "kind": "reliability",
+      "intent": "Platform switched the back-office hosts' logrotate to copytruncate, because their log shipper keeps the files open. Eoin captured a morning on bo-03 and bo-04 (`capture_2025-03-05/`, `HOW_CAPTURED.txt` says how): the file is copied to `tracking.log.1`, cut to zero bytes in place, and chrony goes on writing to it. First step: the daemon copes with that as well as with the rename, with no sample lost or doubled and no false gap.",
+      "fixtures": "capture_2025-03-05/",
+      "check": "bo-03 675 samples, no gap, 1 213 µs 08:05:04–08:05:36",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the lines just after the truncation are counted twice",
+          "check": "offsets"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "he wants to see that it noticed: every rotation goes into the daemon's log and the store, with host, time and kind, and a command lists them per host, with days when an expected rotation did not come (no spec)",
+          "check": "rotation as a recorded event"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "compliance will ask how he knows that nothing was lost: compare the store with the files still on disk, rotated ones included, and list per host the samples only in the file, only in the store or different, or say that they agree (no spec)",
+          "check": "independent second count"
+        }
+      ]
+    },
+    {
+      "theme": "Alert rules",
+      "kind": "add",
+      "intent": "Nobody looks at the evidence until it is too late, so clockwatch has to speak up. First step: the three rules in `rules/alert_rules.toml`, offset over the class limit for several samples, a change of reference, and a gap; each alert is one JSON line in the alert spool, from the running daemon and also when a finished spool is taken into the store. Only the file for now, no syslog yet.",
+      "fixtures": "rules/alert_rules.toml",
+      "check": "gw-03 offset at 09:14:40; bo-02 at 10:45:36; md-02 gap at 10:04:08; gw-06 source ×2; no gw-05 alert",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "one alert per sample instead of per excursion",
+          "check": "grouping"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the review wants every alert explained: `clockwatch ack <id> --reason` records who took it and why, `clockwatch alerts` lists the open ones and shows the history of each (R_ack)",
+          "check": "alert state, history"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the desk is busy: alerts go to syslog too, one that nobody acknowledged within 15 minutes goes to the on-call spool, and `clockwatch mute <host> --until <time>` keeps a host under maintenance quiet (R_mute)",
+          "check": "X1 planted"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "the gap alert's time is the next sample, not 120 s after the last",
+          "check": "timing"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "before he changes a threshold he wants to know what it does: try a rules file against days already in the store and compare it with the current one, alerts that would come, go or move, per host, without writing any alert (no spec)",
+          "check": "rules as a dry run, comparison"
+        }
+      ]
+    },
+    {
+      "theme": "Traceability and dated classes",
+      "kind": "add",
+      "intent": "Compliance asks which clock each gateway was locked to, not only how far off it was. First step: `clockwatch sources <host>` lists the references a host followed, each with from and to, taken from chrony's source column and, for the FPGA team's hosts, from ptp4l's \"selected best master clock\" lines.",
+      "fixtures": "registry/class_changes.csv",
+      "check": "gw-06 PPS0 → 10.20.0.11 at 08:40:16 → PPS0 at 09:05:52; bo-01 day 1 clean under 1 ms, day 2 out 08:12:00–08:12:48",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "two hosts changed role on 4 March (`registry/class_changes.csv`): clockwatch takes the dated changes and judges each sample by the class the host had then (R_dated_class)",
+          "check": "X3, dated classes"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "bo-01's 3 March excursion now shows as out",
+          "check": "dated classes"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the next question is whether the bad moments come from the source: per host the time spent on each reference with its largest offset, and for every excursion the reference at that moment and how long since the last change (no spec)",
+          "check": "source spans joined with intervals"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "gw-06 fell back to 10.20.0.11 and nobody else noticed: the question turned round, for one reference every host that ever used it, when and for how long, and at each moment how many hosts hung on it, so he sees what one server takes down (no spec)",
+          "check": "the same spans read by reference"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "what to call a PTP reference (explain only)",
+          "check": "naming"
+        }
+      ]
+    },
+    {
+      "theme": "Evidence query and report",
+      "kind": "add",
+      "intent": "The question in the review will be \"show me gw-07 for that month\", for any host and period. First step: `clockwatch evidence host=gw-07 from=… to=…` answers it from the store: the largest offset and when it was, every interval out of tolerance, the gaps, and how many samples it rests on. He tries it on March for gw-07 and gw-08 (`month_2025-03/`, one log per day, the old ones gzipped).",
+      "fixtures": "month_2025-03/chrony/gw-07/; month_2025-03/chrony/gw-08/; maintenance/windows.csv",
+      "check": "gw-07 March max 187.3 µs at 03-11 14:04:00; 5 intervals, 03-24 one annotated CHG-4471; gw-08 gap 560 s on 03-27",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the gzip files are skipped",
+          "check": "input"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "some of these excursions were planned work: `maintenance/windows.csv` has the change windows, and intervals and gaps inside one carry its change number and owner, with the unexplained ones counted apart (R_windows)",
+          "check": "annotation by overlap"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "an auditor does not believe a summary line: for each interval the raw samples from a minute before to a minute after, with the reference, in the output and as a CSV file per interval (no spec)",
+          "check": "raw data behind an interval"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "compliance wants it every month and every quarter for all hosts: a report built on the same query, one summary line per host against its limit, then each excursion with its explanation or \"unexplained\", as text and CSV (no spec)",
+          "check": "many hosts, one query"
+        },
+        {
+          "when": "turn 6 (B?)",
+          "intent": "an interval spanning midnight is split in two",
+          "check": "edges"
+        }
+      ]
+    },
+    {
+      "theme": "A year at 1 Hz",
+      "kind": "optimise",
+      "intent": "the FPGA team wants 1 Hz for all 200 hosts for a year; the store can't keep every sample. Keep per-minute records (min, max, mean, count) and the raw samples only around out-of-tolerance intervals, so no peak is ever lost. `load_200hosts/` (200 hosts × 2 hours at 1 Hz) is the test: ingest within 5 minutes on the monitoring box, store under 20 MB for this set, and queries answer from the minute records.",
+      "fixtures": "load_200hosts/",
+      "check": "h199 255.5 µs at 08:59:59 kept; h118 minute 09:02 min −171.3; ingest ≤ 300 s; store ≤ 20 MB",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the minute's max is the mean of the peaks",
+          "check": "extrema"
+        },
+        {
+          "when": "turn 3 (L)",
+          "intent": "memory during ingest",
+          "check": "streaming"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "his own store from the past weeks still holds every sample: bring it to the new form in place while the daemon is stopped, say what it was and is in size, and show per host that largest offset, intervals and gaps are the same as before (no spec)",
+          "check": "existing data converted, evidence unchanged"
+        }
+      ]
+    },
+    {
+      "theme": "Alerts go to the router",
+      "kind": "remove",
+      "intent": "All teams now send alerts to the infrastructure team's central router, and tools must not escalate or silence on their own any more (`notes/alert_router_handover_2025-09.txt`). First step: clockwatch's own escalation and `mute` go; someone who types `mute` is told that silences live in the router. The alert spool and `ack` stay, they are part of the evidence. Handing the alerts over comes after that.",
+      "fixtures": "notes/alert_router_handover_2025-09.txt",
+      "check": "one start line per alert with fingerprint; `mute` refused with a message; old config warned",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "now the handover itself: each alert goes into the router's inbox file in the format of the note, one line when it starts and one when it clears (R_inbox)",
+          "check": "router format, start and end"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "ends_at lines carry a new fingerprint",
+          "check": "router format"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "the configs on the monitoring hosts still set an escalation time and mutes: they load with a warning that names each dead setting, and a command writes a cleaned config and lists the mutes that somebody has to enter in the router (R_old_config)",
+          "check": "old settings, migration"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the router will not always be there: alerts that could not be handed over wait in the store and go out later in order, none twice, and `status` shows how many are waiting (no spec)",
+          "check": "delivery state, retries without repeats"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README and changelog",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Tamper-evident store",
+      "kind": "support",
+      "intent": "For the year-end review compliance wants proof that nobody edited the evidence afterwards (`notes/compliance_evidence_request_2025-11.txt`). First step: a new store in which each record carries the hash of the one before it, and `clockwatch verify`, which walks the chain and says how many records are good or which one breaks it. What the store answers stays the same. The old stores come next.",
+      "fixtures": "notes/compliance_evidence_request_2025-11.txt",
+      "check": "fresh ingest verifies; an edited export fails verify",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "one chain across hosts breaks on concurrent writes",
+          "check": "design"
+        },
+        {
+          "when": "turn 3 (support)",
+          "intent": "a year of evidence sits in the old store: `clockwatch migrate` carries every record over into the chained one, proves that nothing is missing or changed, can be run again after a stop, and leaves the old file alone (no spec)",
+          "check": "migration with its own proof"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the auditors want to check on their side: an export of one host's evidence for a period carries the hashes, and `verify` works on the exported file without the store (R_export)",
+          "check": "audit"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "verify over the whole year takes too long to run every night: check only what is new since the last good run, keep the last verified point outside the store, and still find an edit further back when the full check runs (no spec)",
+          "check": "incremental verify, trust anchor"
+        }
+      ]
+    }
+  ]
+}

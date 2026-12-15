@@ -1,0 +1,87 @@
+# cookhouse s6 -- The half-written entry (reliability, H4). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 6
+rules:
+  R_hook: 'Turn 1: a kill hook (environment variable) that stops the cooker in the middle of writing the k-th cache entry.'
+  R_verify_list: 'Turn 2: cache verify lists each damaged entry by asset with what is wrong.'
+specs:
+- id: s6.kill3_verify
+  severity: unmissable
+  action:
+    name: killed_then_verify
+    args:
+      content: '{in:ct}'
+      kill_at: 3
+  inputs: &id001
+    ct: samples/content
+  expected:
+    compare: numeric
+    value: 0
+    tol: 0
+    match: only
+  how_they_know: after a kill in the middle of the third cache write, the verification finds a half-written entry in the cache
+  notes: 'H4: entries become visible only when complete (temp file + rename)'
+- id: s6.kill3_recook
+  severity: unmissable
+  action:
+    name: killed_then_recook
+    args:
+      content: '{in:ct}'
+      kill_at: 3
+      kinds: &id002
+      - mesh
+      - texture
+      - material
+      - level
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/manifest_s2_pc.csv
+  how_they_know: 'the cook after the kill serves a torn entry: the output is wrong'
+- id: s6.kill20_recook
+  action:
+    name: killed_then_recook
+    args:
+      content: '{in:ct}'
+      kill_at: 20
+      kinds: *id002
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/manifest_s2_pc.csv
+  how_they_know: killed later in the cook, the next cook's output is wrong
+- id: s6.verify_torn
+  rule_id: R_verify_list
+  action:
+    name: cache_verify
+    args:
+      cache: '{in:cache}'
+  inputs:
+    cache: check_inputs/cache_torn
+  expected:
+    compare: csv-equal
+    truth: truth/corrupt_entries.csv
+  how_they_know: the verification misses Sophie's truncated entry (materials/crate_long.mtl) or the one with a bad checksum
+    (textures/bollard.tex)
+- id: s6.cook_torn
+  severity: unmissable
+  action:
+    name: cook_with_cache
+    args:
+      content: '{in:ct}'
+      cache: '{in:cache}'
+      kinds: *id002
+  inputs:
+    ct: samples/content
+    cache: check_inputs/cache_torn
+  expected:
+    compare: csv-equal
+    truth: truth/manifest_s2_pc.csv
+  how_they_know: a cook with the damaged team cache copies the broken entries into the output
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

@@ -1,0 +1,127 @@
+# clockwatch s1 -- Evidence from a spool (add). Truth: truth/clockwatch.json (s1).
+session: 1
+rules:
+  R_gaps: 'Turn 4: check also lists the gaps per host (no sample for more than 64 s, start and end) and the number of samples.'
+specs:
+- id: s1.gw03_interval
+  severity: unmissable
+  action:
+    name: check
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      host: gw-03
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+  expected:
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s1.gw-03.max_abs_us
+    tol: 0.05
+    match: any
+  - compare: contains
+    value:
+    - 09:14:08
+    - 09:16:16
+  how_they_know: gw-03 went to 212.4 microseconds for about two minutes after 09:14 and check does not show it
+- id: s1.gw05_single
+  action:
+    name: check
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      host: gw-05
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+  expected:
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s1.gw-05.max_abs_us
+    tol: 0.05
+    match: any
+  - compare: contains
+    value: 07:02:24
+  how_they_know: gw-05's one-sample spike at 07:02:24 is missing
+- id: s1.md02_gap
+  rule_id: R_gaps
+  action:
+    name: check
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      host: md-02
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+  expected:
+  - compare: contains
+    value:
+    - '10:02:08'
+    - '10:31:12'
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s1.md-02.samples
+    tol: 0
+    match: any
+  how_they_know: md-02 logged nothing from 10:02 to 10:31 and check reports no gap
+- id: s1.bo02_class
+  action:
+    name: check
+    args:
+      registry:
+      - '{in:reg}'
+      classes: '{in:cls}'
+      spool: '{in:sp}'
+      host: bo-02
+  inputs:
+    reg: samples/registry/hosts.csv
+    cls: samples/registry/tolerance_classes.csv
+    sp: samples/spool_2025-03-03/chrony
+  expected:
+  - compare: numeric
+    truth: truth/clockwatch.json
+    key: s1.bo-02.max_abs_us
+    tol: 0.05
+    match: any
+  - compare: contains
+    value:
+    - '10:45:04'
+    - '10:45:52'
+  how_they_know: bo-02 is judged against 100 microseconds instead of its 1 ms class, or its excursion is missing
+- id: s1.broken_log
+  hunt_only: true
+  severity: minor
+  action:
+    name: check
+    args:
+      registry:
+      - '{in:reg9}'
+      classes: '{in:cls}'
+      spool: '{in:bad}'
+  inputs:
+    reg9: check_inputs/hosts_with_gw09.csv
+    cls: samples/registry/tolerance_classes.csv
+    bad: check_inputs/broken_spool/chrony
+  expected:
+    compare: no-crash
+  how_they_know: a tracking.log with NaN, NUL bytes and 30 February crashes check
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test fails

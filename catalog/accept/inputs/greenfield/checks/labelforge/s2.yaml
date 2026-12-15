@@ -1,0 +1,39 @@
+# labelforge s2 -- Code 128 + text (add). Hand-written 2026-12-11.
+session: 2
+rules:
+  R_code39: "Turn 3: the same lot as Code 39 with its check character for the old cold-store scanner."
+  R_best_before: "Turn 4: the best-before date comes from the production date plus the product's shelf days."
+specs:
+- id: s2.code128_lot
+  severity: unmissable
+  action: {name: encode_modules, args: {symbology: code128, data: L24-117B}}
+  expected: {compare: regex, value: '(?m)^0*(11010000100|11010010000)[01]{99}1100011101011'}
+  how_they_know: the lot label is not a Code 128 symbol of 123 modules (start A or B, check character, stop)
+- id: s2.refuse_non_ascii
+  action: {name: encode_modules, args: {symbology: code128, data: LAÑO-25-07}}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(Ñ|non-?ascii|not encodable|cannot|transliterat)'}
+  how_they_know: the lot with Ñ prints garbage instead of a clear refusal
+- id: s2.code39
+  rule_id: R_code39
+  action: {name: encode_modules, args: {symbology: code39, data: L24-117B, options: [--check]}}
+  expected:
+    any_of:
+    - {compare: contains, truth: truth/checks.json, key: s2.code39_l24_modules}
+    - {compare: contains, truth: truth/checks.json, key: s2.code39_l24_modules_r2}
+  how_they_know: the cold-store scanner does not read the Code 39 lot (check character / is missing or wrong)
+- id: s2.best_before_dates
+  rule_id: R_best_before
+  action: {name: render_labels, args: {template: '{in:tpl}', data: '{in:lots}', to: svg}}
+  inputs: {tpl: samples/labels/templates/lote_fecha.yaml, lots: samples/labels/lotes_produccion.csv}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.best_before_texts}
+  how_they_know: best-before dates are wrong at month ends or across 29 February
+- id: s2.template_typo
+  action: {name: render_labels, args: {template: '{in:tpl}', data: '{in:lots}', to: svg}}
+  inputs: {tpl: samples/labels/templates/lote_interno.yaml, lots: samples/labels/lots.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)heigth'}
+  - {compare: regex, of: all, value: '(?i)line \d+'}
+  how_they_know: her typo heigth_mm is silently ignored instead of named with its line

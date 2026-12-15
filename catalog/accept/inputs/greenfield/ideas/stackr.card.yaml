@@ -1,0 +1,171 @@
+# One-page card for stackr (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/stackr.md. Written 2026-12-11 by the enrichment pass.
+project: stackr-i1
+idea: stackr
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: stackr-i1
+ses_prefix: gfst
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'stackr: a Rust CLI (vendored clap/rayon/csv/serde/image, rusqlite from s4, memmap2 + indicatif from s6) that reads
+  astro FITS, calibrates with bias/darks/flats, finds and centroids stars, registers frames (later with flips and field
+  rotation), stacks with outlier rejection, grades nights into a SQLite catalogue, streams 120 big frames within 128 MB,
+  handles colour (Bayer) cameras, repairs hot pixels and drizzles, and writes CSVs, FITS, PNG previews and a Markdown beginners''
+  report. No web output.'
+stack:
+  language: Rust 1.100 (edition 2021), cargo --offline; vendored clap, rayon, csv, serde, serde_json, image (png), approx;
+    rusqlite (bundled) from s4; memmap2 + indicatif from s6
+  deps_by_session:
+    s1:
+    - clap
+    - rayon
+    - csv
+    - serde
+    - serde_json
+    - image
+    - approx
+    s4:
+    - rusqlite
+    s6:
+    - memmap2
+    - indicatif
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a backend Python developer, new
+    to Rust, who photographs deep-sky objects with a cooled camera and stacks his own nights'
+roadmap:
+- n: 1
+  theme: Stack a clean night
+  kind: add
+  turn1_intent: 'Jonas photographs galaxies from his village and wants his own Rust stacker, `stackr`, that he can trust:
+    same output every run and a reason for every decision. First move: `stackr stack DIR` reads last night''s FITS lights
+    (`sky/2026-10-03_M31/`), finds the stars, aligns the frames and averages them into one FITS, frame count and total exposure
+    in its header; `stackr register DIR` lists each frame''s shift as CSV. Vendored crates only; star finding and the maths
+    are the project''s own code.'
+  fixtures:
+  - sky/2026-10-03_M31/
+  hidden_checks: Frame 8 header read in full (BITPIX -32, CONTINUE); no negative stars (BZERO); the double star splits;
+    frame 30's shift within 0.05 px; NCOMBINE 30 and 5400 s in the result; two runs byte-identical; 8-bit preview PNG.
+- n: 2
+  theme: Darks, flats, bias
+  kind: add
+  turn1_intent: The result shows dust donuts and dark corners because it was processed without flats. He also shot bias,
+    300 s darks, flats and dark-flats, in sub-folders of `sky/2026-10-11_M31_calibrated/`; wants them used. Lights are 180
+    s, so the darks don't match exactly. Master frames should be saved as FITS files whose header says what went into them,
+    with a small stats file (level and noise) per master.
+  fixtures:
+  - sky/2026-10-11_M31_calibrated/
+  hidden_checks: Master bias at 500 ADU and dark current about 6 ADU at 300 s; master dark header says 10 x 300 s; the 2x-binned
+    flat is named and left out; the temperature mismatch is warned about.
+- n: 3
+  theme: Satellites and planes
+  kind: add
+  turn1_intent: A plane crossed 3 frames and a satellite 1, and faint lines remain in the stack; wants pixels that don't
+    fit rejected. The sky brightened towards morning. Data in `sky/2026-10-17_M31_planes/`. He wants to choose between sigma
+    clipping and winsorized sigma clipping, and a per-frame CSV that says how many pixels were thrown out as too dark and
+    how many as too bright.
+  fixtures:
+  - sky/2026-10-17_M31_planes/
+  hidden_checks: All methods run; the per-frame CSV names the trail frames with low and high counts; the rejection map is
+    a 16-bit grey PNG the size of the stack; 5 frames warn or fall back.
+- n: 4
+  theme: Bad frames
+  kind: add
+  turn1_intent: Some frames are bad (clouds passed, wind shook the scope for a while); wants each frame graded and the bad
+    ones left out, with the reason for each. 60 frames in `sky/2026-10-24_M31_windy/`. The grades and the master frames
+    should live in one place he can look back at and read a night's grades from; SQLite (rusqlite) has been added to the
+    project for this.
+  fixtures:
+  - sky/2026-10-24_M31_windy/
+  hidden_checks: The 4 cloud, 3 wind and 1 trailed frames named with reasons; 60 rows read back, also after re-grading;
+    nights shows 60/52/8 (or 60/51/9); the stack uses 51-52 frames.
+- n: 5
+  theme: Meridian flip, alt-az night
+  kind: support
+  turn1_intent: After the meridian flip half of last night's frames are upside down and stackr fails or makes a mess. Petra
+    from the club has an alt-az mount; her frames rotate slowly through the night. Both sets are in `sky/2026-11-02_NGC7000_flip/`.
+    He wants his frames grouped by the side of the pier they were taken on (the capture software writes it in the header).
+  fixtures:
+  - sky/2026-11-02_NGC7000_flip/
+  hidden_checks: The flip frame shows 180 +- 0.02 degrees; Petra's frame 29 about 3 degrees; the mirrored frame is flagged;
+    the flip night stacks all 50 with 25 east / 25 west; the first night's shifts unchanged.
+- n: 6
+  theme: 120 big frames
+  kind: optimise
+  turn1_intent: New bigger camera (1024 × 680), 120 frames of the Heart nebula. He now stacks during the night on the small
+    4-core computer on the mount; stackr eats all its memory and the computer freezes; the capture program needs memory
+    too, so stackr must stay under 128 MB. Frames are in `sky/2026-11-20_IC1805_newcam/`. memmap2 and indicatif have been
+    added to the project in case they help. He wants to see progress with a time estimate while it runs.
+  fixtures:
+  - sky/2026-11-20_IC1805_newcam/
+  hidden_checks: Peak RSS under 128 MB and under 2 minutes; the dry run estimates memory and disk quickly; Ctrl-C leaves no
+    out.fits that looks complete.
+- n: 7
+  theme: Colour camera
+  kind: support
+  turn1_intent: Petra lent him raw-mosaic colour camera data (`sky/2026-12-01_Petra_OSC/`). stackr makes it green and blotchy
+    and the flats don't work; wants proper colour-camera support, and a colour PNG preview of the result.
+  fixtures:
+  - sky/2026-12-01_Petra_OSC/
+  hidden_checks: RGB FITS with NAXIS3 = 3 and an RGB PNG preview; the bottom-up RGGB set is read as GBRG; the BGGR set works
+    too; a header without BAYERPAT stacks with --bayer.
+- n: 8
+  theme: Hot pixels and a sharper stack
+  kind: add
+  turn1_intent: No darks from the last trip (`sky/2027-01-09_M13_no_darks/`), so there are coloured dots everywhere in the
+    result. He wants the hot and cold pixels found and repaired without darks, before stacking, and a list of the pixels
+    that were fixed, so he can check that no star was touched.
+  fixtures:
+  - sky/2027-01-09_M13_no_darks/
+  hidden_checks: About 460 hot/cold pixels listed (within 10 %); column 305 repaired; the 2x drizzle result is about 1024
+    x 768.
+- n: 9
+  theme: Beginner preset, fewer knobs
+  kind: remove
+  turn1_intent: Club members liked stackr but got lost in the options. He wants one automatic mode, `stackr auto`, that
+    picks sensible settings for the folder it is given and says what it chose.
+  fixtures:
+  - sky/2026-10-03_M31/
+  - sky/2026-10-24_M31_windy/
+  hidden_checks: Auto picks sigma clipping for 30 frames and median for 6; winsorized gives a friendly message; the report
+    lists bad frames, total exposure and a contact sheet; a night named with | keeps the table intact.
+- n: 10
+  theme: The club night's bug list
+  kind: support
+  turn1_intent: 'At the beginners'' night people ran stackr on their own data, and he noted what broke, to fix one by one.
+    First Klaus: his Mac copy of a night is in `Sternhaufen M13 – Mai` (under `sky/2027-03-06_club_night/`), full of FITS
+    files, and stackr finds nothing there. Results for his own nights must not change.'
+  fixtures:
+  - sky/2027-03-06_club_night/
+  hidden_checks: The NFD folder stacks 8 frames; int32 and float64 frames read; 8-bit is refused clearly; one frame does
+    not panic; doctor names the gain-200 darks and the 256x192 frame and passes his good night.
+assets:
+  manifest: assets/stackr/ASSETS.md
+  file_manifest: assets/stackr/MANIFEST.json
+  samples: assets/stackr/samples/
+  generators: assets/stackr/gen/
+  truth: assets/stackr/truth/
+checks:
+  dir: checks/stackr/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust 1.100 stable (cargo, rustc), crates vendored with cargo vendor (offline)
+  system_libs: none (rusqlite bundles SQLite; PNG through the pure-Rust image crate)
+  qa_tools: file, sha256sum on the check host; numpy (python3) only to generate the nights
+  display: headless
+  staging_per_session_mb: 170
+  staging_note: 'nights are 10-32 MB (512x384 frames); s6 is 168 MB (120 x 1024x680); all nine nights together
+    ~328 MB (2026-12-11 size cap)'
+  build_dirs_mb:
+    vendor: 55
+    target: 250
+  cpu_note: s6 timing assumes 4 idle cores
+  difficulty: 5
+  asset_tier: generated

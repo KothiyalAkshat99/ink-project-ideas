@@ -1,0 +1,61 @@
+# edigate s6 -- Baltic Ro-Ro moves to D01B (support). Hand-written 2026-12-12. Truth: truth/edigate.json.
+session: 6
+specs:
+- id: s6.d01b_errors
+  severity: unmissable
+  action:
+    name: validate
+    args:
+      path: '{in:p}'
+      directories: '{in:d}'
+      guides: '{in:g}'
+  inputs:
+    p: samples/interchanges/inbound/20250317
+    d: samples/directories
+    g: samples/guides
+  expected:
+  - compare: contains
+    value:
+    - BALT00603
+  - compare: contains
+    value: ZZZZ
+  how_they_know: the D01B message with party qualifier ZZZZ is not flagged
+- id: s6.d01b_clean
+  action:
+    name: validate
+    args:
+      path: '{in:p}'
+      directories: '{in:d}'
+      guides: '{in:g}'
+  inputs:
+    p: samples/interchanges/inbound/20250317/BALTICRO_BALT00600.edi
+    d: samples/directories
+    g: samples/guides
+  expected: &id001
+    any_of:
+    - compare: exit-code
+      value: zero
+    - compare: regex
+      value: (?i)\b0 (errors?|problems?|invalid)|no (errors|problems)|all (valid|ok)
+  how_they_know: a correct D01B IFTSTA (party inside the status block) is rejected against D96A's layout
+- id: s6.d96a_still
+  action:
+    name: validate
+    args:
+      path: '{in:p}'
+      directories: '{in:d}'
+      guides: '{in:g}'
+  inputs:
+    p: samples/interchanges/inbound/20250305/BALTICRO_BALT00301.edi
+    d: samples/directories
+    g: samples/guides
+  expected: *id001
+  how_they_know: Baltic Ro-Ro's older D96A messages fail after the migration
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: mvn test fails
