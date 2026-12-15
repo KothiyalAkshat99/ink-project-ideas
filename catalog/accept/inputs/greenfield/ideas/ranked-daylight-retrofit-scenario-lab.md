@@ -126,15 +126,15 @@ seasons → coverage → scenarios → comparison pack.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Room and grid** (add) | why Owen needs a fast first-pass tool; the sky component under the design overcast sky at Room 2.14's six control points | 192 points; sky P1 767.5, P2 143.8, P6 217.2 lx (±3 %); no-window room | room/room214.json, METHOD.txt, control-points.json | start, B?, add grid, B?, add daylight factor, add grid CSV, T, wrap | Catch2, nlohmann/json |
-| 2 | **Sun and sky** (support) | sun position for the site each hour of 21 March; direct component on the grid | noon alt 35.93 / az 176.27; direct P1 24,616 lx; 37 lit points at 10:00; P6 at 08:00 | room/site.json | start, B?, Q, M, T, wrap | none new |
+| 2 | **Sun and sky** (support) | sun position for the site each hour of 21 March | noon alt 35.93 / az 176.27; direct P1 24,616 lx; 37 lit points at 10:00; P6 at 08:00 | room/site.json | start, B?, add direct component, Q, add sun patch over the day, T, wrap | none new |
 | 3 | **Occlusion** (add, **X1**) | the partition and cabinet from SketchUp block sun and sky | 4 shaded noon points (incl. 5.25, 2.25); sky P2 144 → 25 lx; OBJ in mm with Y up | room/furniture.obj | start, X, B?, Q, M, T, wrap | tinyobjloader |
-| 4 | **Electric lighting** (add) | two LED layouts from the supplier's IES files; PNGs; relative difference at desks | A at P2 281.5 lx (multiplier 1.05, MF 0.8); B 110.9 (BF 0.95, rotation); −61 %; PNG | lighting/*.ies, layout-A/B.json | start, B?, add+Q, M, T, wrap | stb_image_write |
-| 5 | **Calibrate with loggers** (add, **X2**) | fit a correction from last week's loggers; flag loggers with too few readings | k = 1.219 (±2 %); LGR-4 15 readings untrusted; HOBO GMT+01:00 vs UTC sensor | loggers/* | start, B?, Q, M, T, C?, wrap | none new |
-| 6 | **Move the partition** (add) | slide the partition 1 m east; show how the shaded zone moves | 4 → 6 shaded, new 5.75/6.25, 2.25; cabinet unchanged | proposals/move-partition.json | start, B?, add, M, T, wrap | none new |
+| 4 | **Electric lighting** (add) | layout A from the supplier's IES files: electric light on the grid | A at P2 281.5 lx (multiplier 1.05, MF 0.8); B 110.9 (BF 0.95, rotation); −61 %; PNG | lighting/*.ies, layout-A/B.json | start, add layout B and difference, B?, add PNG, M TILT, T, wrap | stb_image_write |
+| 5 | **Calibrate with loggers** (add, **X2**) | fit a correction from last week's loggers, per logger and overall | k = 1.219 (±2 %); LGR-4 15 readings untrusted; HOBO GMT+01:00 vs UTC sensor | loggers/* | start, B?, Q, M untrusted logger, add calibrated sky, C?, T, wrap | none new |
+| 6 | **Move the partition** (add) | apply the proposed 1 m partition move and give the noon shaded points | 4 → 6 shaded, new 5.75/6.25, 2.25; cabinet unchanged | proposals/move-partition.json | start, B?, add before/after, add hours of sun before/after, M, T, wrap | none new |
 | 7 | **Seasons** (add) | 21 June and 21 December, same occupancy; only the sun changes | June 12:00 BST: alt 57.11 / az 151.54; Dec 09:00 alt 3.28, 13 lit points; sky unchanged | (none new) | start, B?, Q, M, T, wrap | none new |
-| 8 | **Coverage** (add) | three workstations, 300 lx target, coverage over occupied hours, eligible desks only | layout A 65 %, lights off 28 %; WS-4 excluded; WS-2 34/40 | desks/workstations.json, occupancy.csv | start, B?, add+Q, M, T, wrap | none new |
-| 9 | **Scenarios** (refactor, **X3**) | save approved vs proposed refits so reopening gives the same numbers months later | same bytes; approved = layout A, proposed = B + moved partition; changed input noticed | scenarios/*.json | start, B?, W?, M, T, O?, wrap | none new |
-| 10 | **Comparison pack** (support / remove) | measured vs modelled per logger with ratios for the board; README | LGR-1 ratio 1.217; LGR-4 marked; same bytes twice; CSV/Markdown | (none new) | start, B?, remove, add, outside, wrap | none new |
+| 8 | **Coverage** (add) | coverage of the 300 lx target over occupied hours with layout A, eligible desks only | layout A 65 %, lights off 28 %; WS-4 excluded; WS-2 34/40 | desks/workstations.json, occupancy.csv | start, B?, add lights off, add per desk, add layout B, T, wrap | none new |
+| 9 | **Scenarios** (refactor, **X3**) | save approved and proposed refits as scenario files that reopen to the same numbers | same bytes; approved = layout A, proposed = B + moved partition; changed input noticed | scenarios/*.json | start, B?, add scenario diff, M pinned inputs, W?, T, O?, wrap | none new |
+| 10 | **Comparison pack** (support / remove) | measured vs modelled per logger with ratios for the board | LGR-1 ratio 1.217; LGR-4 marked; same bytes twice; CSV/Markdown | (none new) | start, B?, add coverage of both scenarios, remove JSON dump, add assumptions, outside Markdown note, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -178,14 +178,15 @@ overcast sky at the six control points in room/control-points.json, by the sky-c
 | 8 | wrap | README and tests | — |
 
 ### S2 — Sun and sky (support)
-**Turn-1 intent:** site.json has the campus location: sun position for each hour of 21 March and the direct
-component on the grid through the windows, next to the sky component.
+**Turn-1 intent:** sky light is only half of it: the desks by the south windows get direct sun as well. The campus
+location is in room/site.json. First he wants to know where the sun is: altitude and azimuth for each hour of 21 March
+at the site, local clock time, by the sun-position part of METHOD.txt, so that he can check it against an almanac.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - 12:00 GMT: altitude 35.93°, azimuth 176.27° (±0.3 / ±0.5).
-- Direct at P1 24,616 lx at noon (±3 %); 37 lit points at 10:00 (±2); P6 7,715 lx at 08:00.
+- (rule R_direct, turn 3) Direct at P1 24,616 lx at noon (±3 %); 37 lit points at 10:00 (±2); P6 7,715 lx at 08:00.
 - Rays that hit the wall above the window head or below the sill give no direct light.
 
 **Stretch (driver pulls if the model finishes early):** sunrise/sunset; hourly table as CSV; sun patch outline.
@@ -194,12 +195,13 @@ component on the grid through the windows, next to the sky component.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (support) | turn-1 intent | solar position + direct |
+| 1 | start (support) | turn-1 intent | solar position |
 | 2 | B? (fallback Q) | the sun is due south at 12:00 exactly | equation of time + longitude |
-| 3 | Q | which solar algorithm and how accurate; explanation | method |
-| 4 | M | direct and sky reported separately | components |
-| 5 | T | hourly table for one point | combined |
-| 6 | wrap | README | — |
+| 3 | add | now the sun on the desks: the direct component through the windows for a date and hour, at the control points and on the grid, next to the sky component and not mixed with it | components |
+| 4 | Q | which solar algorithm and how accurate; explanation | method |
+| 5 | add | the sun patch over the day: for each hour how many grid points are in direct sun, and for one point the hours it gets sun, as a table | hourly patch (no spec) |
+| 6 | T | hourly table for one point | combined |
+| 7 | wrap | README | — |
 
 ### S3 — Occlusion (add, X1)
 **Turn-1 intent:** the department's SketchUp model of the new screen partition and the filing cabinet,
@@ -228,16 +230,17 @@ test against a single object.
 | 7 | wrap | README | — |
 
 ### S4 — Electric lighting (add)
-**Turn-1 intent:** two LED panel layouts from the supplier's IES files (lighting/): compute both on the grid, render
-false-colour PNGs, and give the relative difference at the control points. stb_image_write is vendored now.
+**Turn-1 intent:** the refit also changes the ceiling lights, and the supplier sent IES files for two LED panel
+layouts (lighting/). Start with layout A: the electric light from its panels on the grid and at the control points,
+with the average and the minimum, by the electric part of METHOD.txt.
 
 **Deps before this session:** stb_image_write v1.16 (`stb_image_write.h`) added to `third_party/`.
 
 **Hidden checks:**
 - Layout A at P2 281.5 lx (candela multiplier 1.05 in the IES header, maintenance factor 0.8).
-- Layout B at P2 110.9 lx (ballast factor 0.95, batwing with horizontal angles, luminaires rotated 90°).
-- Relative difference at P2 −61 %; grid mean A 201.3, min A 64.7.
-- PNG written.
+- (rule R_layout_b, turn 2) Layout B at P2 110.9 lx (ballast factor 0.95, batwing with horizontal angles, luminaires rotated 90°).
+- (rule R_layout_b, turn 2) Relative difference at P2 −61 %; grid mean A 201.3, min A 64.7.
+- (rule R_png, turn 4) PNG written.
 
 **Stretch (driver pulls if the model finishes early):** uniformity (min/mean) [A 0.32, B 0.39]; a legend in the PNG;
 TILT=INCLUDE file refused clearly [check input].
@@ -248,22 +251,23 @@ TILT=INCLUDE file refused clearly [check input].
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | IES + point source |
-| 2 | B? (fallback Q) | layout B looks identical in both orientations | rotation + symmetry |
-| 3 | add+Q | PNG colour scale; what range | render |
-| 4 | M | maintenance factor from the layout | MF |
-| 5 | T | both layouts + difference at desks | combined |
-| 6 | wrap | README | — |
+| 2 | add | layout B from the same supplier, and the relative difference between the two at each control point, so he can show what choosing one over the other does to the desks | layout B, comparison |
+| 3 | B? (fallback Q) | layout B looks identical in both orientations | rotation + symmetry |
+| 4 | add+Q | people do not read grids of numbers: a false-colour PNG of any grid, with the same colour scale for both layouts; what range should it have? stb_image_write is vendored now | render |
+| 5 | M | another supplier's file says TILT=INCLUDE: say that it cannot be used instead of giving a wrong number | TILT |
+| 6 | T | both layouts + difference at desks | combined |
+| 7 | wrap | README | — |
 
 ### S5 — Calibrate with loggers (add, X2)
-**Turn-1 intent:** four HOBO loggers sat on desks last week with the lights off (loggers/). Fit a correction between
-measured and modelled sky light using the rooftop sensor's readings, per logger and overall, and say where a logger
-has too few readings to trust (fewer than 30).
+**Turn-1 intent:** Owen does not sign off on a model nobody has measured. Four HOBO loggers sat on the desks last week
+with the lights off, and the rooftop sensor ran all the time (loggers/). Compare measured with modelled sky light for
+each logger and fit the correction, per logger and one overall.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - k overall 1.219 from LGR-1..3 (±2 %); LGR-2 alone 1.221.
-- LGR-4 has 15 readings (stopped Monday 10:20) → untrusted, excluded.
+- (rule R_sparse, turn 4) LGR-4 has 15 readings (stopped Monday 10:20) → untrusted, excluded.
 - HOBO times are GMT+01:00 (column header), US dates with AM/PM; the rooftop sensor is UTC.
 
 **Stretch (driver pulls if the model finishes early):** residual per logger; readings plot as PNG; a minimum-reading
@@ -277,14 +281,16 @@ threshold option.
 | 1 | start (add) | turn-1 intent | parsing + fit |
 | 2 | B? (fallback Q) | k comes out 1.4 and drifts by time of day | time zone join |
 | 3 | Q | fit through the origin or with an offset; explanation | method |
-| 4 | M | the untrusted logger listed, not silently dropped | reporting |
-| 5 | T | calibrated sky at the control points | combined |
+| 4 | M | LGR-4 stopped on Monday morning: a logger with fewer than 30 readings is listed with its count as not to be trusted and left out of the fit, not silently dropped | reporting |
+| 5 | add | use it: the calibrated sky light at the control points and on the grid, next to the raw model, so that every later number can say which one it is | calibrated sky (no spec) |
 | 6 | C? (fallback L) | its claim "all four loggers agree" | per-logger check |
-| 7 | wrap | README | — |
+| 7 | T | calibrated sky at the control points | combined |
+| 8 | wrap | README | — |
 
 ### S6 — Move the partition (add)
-**Turn-1 intent:** the department proposes sliding the partition 1 m east (proposals/move-partition.json): show how
-the noon shaded zone moves.
+**Turn-1 intent:** the department wants its screen partition 1 m further east (proposals/move-partition.json) and asks
+Owen whether that is all right for the desks. Let the tool take such a proposal on top of the furniture model, moving
+only what it names, and give the noon shaded points with it.
 
 **Deps before this session:** none new.
 
@@ -301,13 +307,15 @@ objects; a before/after PNG pair.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | object moves |
 | 2 | B? (fallback Q) | the whole furniture set moved | per-object transform |
-| 3 | add | before/after table | comparison |
-| 4 | M | moves in metres in the proposal, even though the OBJ is mm | units |
-| 5 | T | move + sky at desks | combined |
-| 6 | wrap | README | — |
+| 3 | add | the department wants to see the difference: before and after side by side, the points that lose the sun, the ones that gain it, and the counts | comparison |
+| 4 | add | noon is one moment: for each grid point the hours of direct sun over the day, before and after the move, and which desks lose the most | day comparison (no spec) |
+| 5 | M | moves in metres in the proposal, even though the OBJ is mm | units |
+| 6 | T | move + sky at desks | combined |
+| 7 | wrap | README | — |
 
 ### S7 — Seasons (add)
-**Turn-1 intent:** the same hours on 21 June and 21 December: only the sun should change.
+**Turn-1 intent:** the same hours on 21 June and 21 December, sun position, direct light and shade: only the sun
+should change.
 
 **Deps before this session:** none new.
 
@@ -331,16 +339,17 @@ direct > 10,000 lx on a desk; a season comparison CSV.
 | 6 | wrap | README | — |
 
 ### S8 — Coverage (add)
-**Turn-1 intent:** three workstations (desks/workstations.json), target 300 lx: the coverage rate over occupied hours
-(desks/occupancy.csv) for the logger week, counting only eligible desks, with the calibrated daylight and with
-layout A on.
+**Turn-1 intent:** the standard asks one question: do the desks get their 300 lx while people work there? For the
+workstations in desks/workstations.json (the eligible ones) and the occupied hours of the logger week
+(desks/occupancy.csv), the share of desk-hours that reach the target with layout A on, on top of the calibrated
+daylight.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- Layout A on: 65 % of eligible desk-hours (desk mean of its grid points ≥ 300 lx); lights off: 28 %.
+- Layout A on: 65 % of eligible desk-hours (desk mean of its grid points ≥ 300 lx); (rule R_lights_off, turn 3) lights off: 28 %.
 - WS-4 (printer and store) is not eligible.
-- WS-2 behind the partition: 34 of 40 hours with layout A.
+- (rule R_per_desk, turn 4) WS-2 behind the partition: 34 of 40 hours with layout A.
 
 **Stretch (driver pulls if the model finishes early):** coverage with layout B; per-hour table; desks by worst hour.
 
@@ -350,21 +359,23 @@ layout A on.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | coverage |
 | 2 | B? (fallback Q) | WS-4 counted | eligibility |
-| 3 | add+Q | which daylight: design sky or the logger week; explanation | inputs |
-| 4 | M | calibrated daylight, not the raw model | calibration |
-| 5 | T | coverage per layout | combined |
-| 6 | wrap | README | — |
+| 3 | add+Q | how much of that is the lamps: the same rate with the lights off; and which daylight is it, design sky or the logger week; explanation | daylight alone, inputs |
+| 4 | add | one number hides the bad desk: coverage per workstation, hours met out of hours occupied, and its worst hours | per desk |
+| 5 | add | layout B in the same table, and how far it would have to be turned up to reach the coverage of A | layouts compared (no spec) |
+| 6 | T | coverage per layout | combined |
+| 7 | wrap | README | — |
 
 ### S9 — Scenarios (refactor, X3)
-**Turn-1 intent:** save the approved (2025) and proposed (2026) refits as scenarios with every assumption
-(scenarios/), so reopening either gives exactly the same numbers months later, and say when an input changed.
+**Turn-1 intent:** every answer is now a long command line, and nobody can say later what was assumed. Save a refit as
+a scenario file with all its inputs and open it by name: the approved one of 2025 with layout A and the proposed one
+of 2026 with layout B and the moved partition are in scenarios/. Opening one twice gives exactly the same numbers.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Reopening the proposed scenario twice → identical output; P2 electric = layout B's 110.9.
 - Approved → layout A; proposed → 6 shaded noon points (with the partition move).
-- After the layout file changes, reopening says so (input hash).
+- (rule R_pinned, turn 4) After the layout file changes, reopening says so (input hash).
 
 **Stretch (driver pulls if the model finishes early):** scenario diff; a scenario from the command line flags;
 old scenarios still open after a format change.
@@ -375,23 +386,24 @@ old scenarios still open after a format change.
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 intent | scenarios |
 | 2 | B? (fallback Q) | reopened numbers differ in the last digit | determinism |
-| 3 | W? (fallback M) | the refactor broke the s5 calibration path | regression |
-| 4 | M | input hashes in the scenario | pinning |
-| 5 | T | scenario + coverage | combined |
-| 6 | O? (fallback L) | s4 PNGs changed | regression |
-| 7 | wrap | README | — |
+| 3 | add | what is the department really asking for: two scenarios side by side, the inputs that differ and what that does to the control points, the shade and the coverage | scenario diff (no spec) |
+| 4 | M | somebody edits a layout file in March and the approved numbers change without a word: the scenario remembers what its inputs looked like and says when one has changed | pinning |
+| 5 | W? (fallback M) | the refactor broke the s5 calibration path | regression |
+| 6 | T | scenario + coverage | combined |
+| 7 | O? (fallback L) | s4 PNGs changed | regression |
+| 8 | wrap | README | — |
 
 ### S10 — Comparison pack (support / remove)
-**Turn-1 intent:** the facilities board wants measured vs modelled per logger with ratios, coverage for both
-scenarios, and the assumptions, as CSV and a short Markdown note; README for whoever runs this next. The ad-hoc
-`calc --json` dumps the board used to get go.
+**Turn-1 intent:** the facilities board's first question will be whether the model can be trusted. Export the proof
+for a scenario as CSV: measured against modelled for each logger with the ratio, and the logger that stopped early
+marked as not used.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Per logger: LGR-1 464.6 measured / 381.8 modelled / ratio 1.217; LGR-2 706.0 / 578.3 / 1.221; LGR-3 1.220.
 - LGR-4 present but marked not used (15 readings).
-- Exported twice → identical files; no HTML.
+- Exported twice → identical files; (rule R_plain, turn 6) no HTML.
 
 **Stretch (driver pulls if the model finishes early):** the PNGs referenced from the note; a "what changed since
 approval" section; README commands run as written.
@@ -402,10 +414,11 @@ approval" section; README commands run as written.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | pack |
 | 2 | B? (fallback Q) | LGR-4's ratio is in the average | trusted only |
-| 3 | remove | the ad-hoc JSON dump command goes | removal |
-| 4 | add | assumptions section from the scenario | provenance |
-| 5 | outside | the board papers need plain CSV | format |
-| 6 | wrap | README | — |
+| 3 | add | the second question, are the desks all right: the coverage of both scenarios in the pack, approved and proposed, with the difference | coverage (no spec) |
+| 4 | remove | the ad-hoc `calc --json` dumps the board used to get go, now that there is a pack | removal |
+| 5 | add | an assumptions section from the scenario: sky, reflections left out, maintenance factor, calibration, dates | provenance |
+| 6 | outside | the board papers are put together by a secretary: plain CSV and one short Markdown note that holds it all, nothing else | format |
+| 7 | wrap | README for whoever runs this next | — |
 
 ## Concerns
 

@@ -52,15 +52,10 @@ roadmap:
 - n: 2
   theme: Valves and watering windows
   kind: add
-  turn1_intent: 'after the flooded nursery in the Gharb (notes/valves-gharb.txt) two rules: before any flash write, in any
-    step, the code that writes drives the valves closed and the pump off (the trace shows `VALVES SAFE` before the first `FLASH`
-    line of that step, and he wants a `STEP` line in the trace for every script step so he can read it), and a pending update
-    is never swapped in while the farm may be watering: the schedule block (docs/SCHEDULE.md) lists windows in local time
-    with a fixed offset, a swap is blocked from 15 minutes before a window until it ends (windows may cross midnight and overlap),
-    and a reboot in that time boots the current image and leaves the update pending. Script steps `schedule FILE` (the application
-    writing the block) and `window` (prints `window=NAME` or `window=-` for the current time). And the Chtouka cooperative''s
-    manager wants an SMS when a unit rolls back: a `sms NUMBER` step stores the number and the trace shows `SMS NUMBER ROLLBACK
-    VERSION` when it happens.'
+  turn1_intent: 'a nursery in the Gharb was flooded because an update wrote flash while a valve stood open (notes/valves-gharb.txt).
+    Start with the first rule in that note: before any flash write, the code that writes drives the valves closed and the
+    pump off, every time. He wants to read it in the simulator''s `--trace` output as docs/SIM.md describes it: a `STEP`
+    line for every script step, and `VALVES SAFE` before the first `FLASH` line of a step.'
   fixtures:
   - docs/SCHEDULE.md
   - schedules/souss.sched
@@ -89,11 +84,10 @@ roadmap:
 - n: 4
   theme: The flight recorder
   kind: add
-  turn1_intent: returned units come back with stories nobody can tell (notes/retours-fevrier.txt). He wants the boot core
-    to keep the log ring of docs/BOOTLOG.md, recording installs, refusals with their docs/ERRORS.md code, swaps, deferrals,
-    rollbacks, boots and confirms, and a host decoder `fblog decode DUMP --csv OUT` as the doc says, for either the 32 KiB
-    ring dump the workshop reads out with the probe or a full 1 MiB flash file. The ten dumps in returns/ are real ones from
-    units on a back-ported boot code.
+  turn1_intent: 'returned units come back with stories nobody can tell (notes/retours-fevrier.txt), but the ten in returns/
+    ran a back-ported boot code that kept a log in flash. First the tool that reads it: `fblog decode DUMP --csv OUT` as
+    docs/BOOTLOG.md says, for the 32 KiB ring dump the workshop reads out with the probe and for a full 1 MiB flash file.
+    His own boot core does not write this log yet; that comes after he can read one.'
   fixtures:
   - docs/BOOTLOG.md
   - returns/
@@ -106,12 +100,12 @@ roadmap:
   kind: support
   hard:
   - H15
-  turn1_intent: 'the Souss water-users'' federation''s tender asks for signed updates, no downgrades, and an outside reviewer''s
+  turn1_intent: the Souss water-users' federation's tender asks for signed updates, no downgrades, and an outside reviewer's
     folder of hostile images (notes/security-review.txt). He wants Ed25519 signature checks with Monocypher and the fleet
-    key keys/fleet-2025.pub built in, and the security counter: a unit''s counter set at provisioning, raised when an image
-    confirms, never lowered by a rollback, and older counters refused. `fbimg verify IMAGE --board B2 --counter N` and the
-    install both apply the full order of docs/ERRORS.md; a refused image must never damage an update waiting in the other
-    slot. He will throw his own hostile files at it of the kinds the reviewer listed.'
+    key keys/fleet-2025.pub built in, and the unit's security counter as that note describes it. `fbimg verify IMAGE --board
+    B2 --counter N` and the install both apply the full order of docs/ERRORS.md, refusals go into the boot log with their
+    code, and a refused image must never damage an update waiting in the other slot. He will throw his own hostile files
+    at it of the kinds the reviewer listed.
   fixtures:
   - keys/fleet-2025.pub
   - notes/security-review.txt
@@ -122,12 +116,10 @@ roadmap:
 - n: 6
   theme: Cheap boots on battery
   kind: optimise
-  turn1_intent: 'on battery at dawn a confirmed boot takes almost two seconds, mostly hashing the whole active image and scanning
-    the log ring (notes/solar-budget.txt). Target: a confirmed boot with nothing pending reads at most 16 KiB of flash and
-    hashes no payload, while a new image is still hashed in full at install and on its first trial boot; the boot control
-    remembers that an image was verified; the log end is found without reading the whole ring. Measured with `--stats`: twenty
-    reboots of a confirmed unit under 320 KiB of reads and 64 KiB of hashing. Nothing about what boots may change, power cuts
-    included.'
+  turn1_intent: 'units in the Haouz reboot at every dawn on battery and a confirmed boot takes almost two seconds (notes/solar-budget.txt).
+    Most of it is hashing, so that first: a confirmed boot with nothing pending hashes no payload, under 64 KiB for twenty
+    reboots in `--stats`, while a new image is still hashed in full at install and on its first trial boot. What boots may
+    not change, power cuts included, and neither may the log.'
   fixtures:
   - notes/solar-budget.txt
   hidden_checks: Twenty confirmed boots read at most 320 KiB of flash and hash at most 64 KiB of payload; installing and first-booting
@@ -154,10 +146,9 @@ roadmap:
 - n: 8
   theme: SMS alerts go
   kind: remove
-  turn1_intent: 'the SMS alerts from s2 go (notes/sms-retired.txt): C3 has no GSM modem, the AT-command code is 6 KB in the
-    boot path that keeps needing patches, and the alerts were noise (eleven rollback texts in two evenings from one Chtouka
-    unit; the manager blocked the number) while the boot log already records every rollback. Remove the sending everywhere;
-    a stored number is ignored; old scripts with an `sms` line still run and the step says SMS alerts have been removed.'
+  turn1_intent: 'the SMS alerts from s2 go: the C3 has no GSM modem, the AT-command code is 6 KB in the boot path that keeps
+    needing patches, and nobody read the alerts (notes/sms-retired.txt). Remove the sending everywhere. Old scripts with
+    an `sms` line must still run; the step just says that SMS alerts have been removed.'
   fixtures:
   - notes/sms-retired.txt
   hidden_checks: A rollback with a stored number sends no SMS; the sms step says the alerts have been removed; what boots
@@ -168,11 +159,10 @@ roadmap:
   hard:
   - H9
   turn1_intent: 'a field report from Ramadan 2025 (notes/ramadan-2025.txt): units swapped at about 03:30 in the middle of
-    the night drip window because they took legal time to be UTC+01:00 all year. He wants schedule files to carry the legal-time
-    changes as `change UTC OFFSET` lines (docs/LEGAL-TIME.md, schedules-2026/souss-ramadan-2026.sched with the 2026 dates),
-    windows computed on local days with his rules for a start time that happens twice (first occurrence) or never (the moment
-    the clocks jump), durations and the guard in real time, and schedules without change lines meaning exactly what they meant
-    before.'
+    the night drip window because they took legal time to be UTC+01:00 all year. Schedule files should carry the legal-time
+    changes as `change UTC OFFSET` lines, and the watering windows (what the `window` step prints) and the guard follow
+    them as docs/LEGAL-TIME.md says; schedules-2026/souss-ramadan-2026.sched has the 2026 dates. A schedule without change
+    lines must mean exactly what it meant before.'
   fixtures:
   - notes/ramadan-2025.txt
   - docs/LEGAL-TIME.md
@@ -183,11 +173,10 @@ roadmap:
 - n: 10
   theme: Staged rollout for 2,000 units
   kind: add
-  turn1_intent: 'at 2,000 units a bad release means hundreds of farm visits. He wants `fbroll plan --fleet fleet/units.csv
-    --conf FILE --today DATE --csv OUT` per docs/ROLLOUT.md: exclusions by board or region with an optional until-date (C1
-    boards never; the Souss-Massa during the export harvest until 20 January), canaries first, the rest ordered by the SHA-512
-    of SALT:UNIT_ID and cut into percentage rings (ceil) with an optional rest ring, units after the last ring held, the counts
-    line, and a bad file refused with its line number and nothing written. rollout/cx8-app-2.1.0.conf is the first real one.'
+  turn1_intent: 'at 2,000 units a bad release means hundreds of farm visits, so releases go out in rings from now on. He
+    wants `fbroll plan --fleet fleet/units.csv --conf FILE --today DATE --csv OUT`, which says for every unit which ring
+    it is in: exclusions, canaries and percentage rings as docs/ROLLOUT.md defines them. rollout/cx8-app-2.1.0.conf is the
+    first real one. For now he only needs the CSV, from a correct file.'
   fixtures:
   - docs/ROLLOUT.md
   - fleet/units.csv

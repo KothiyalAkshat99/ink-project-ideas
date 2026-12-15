@@ -1,0 +1,54 @@
+# accumulate s1 -- Policies into flood zones (add). Hand-written 2026-12-12. Truth: truth/accumulate.json.
+session: 1
+rules:
+  R_zone_counts: 'Turn 4: the number of policies in each flood zone, as a summary and a CSV.'
+specs:
+- id: s1.probes
+  severity: unmissable
+  action: &id001
+    name: assign_zones
+    args:
+      book: '{in:b}'
+      zones: '{in:z}'
+  inputs: &id002
+    b: samples/book/pine_island_book_2025-12-31.csv
+    z: samples/hazard/lee_firm_flood_zones_2025.geojson
+  expected:
+  - compare: regex
+    value: PI-001237[^\n]*X \(shaded\)(?![A-Za-z])
+  - compare: regex
+    value: PI-001608[^\n]*CAZ(?![A-Za-z])
+  - compare: regex
+    value: PI-002584[^\n]*AE(?![A-Za-z])
+  - compare: regex
+    value: PI-003566[^\n]*VE(?![A-Za-z])
+  how_they_know: policies whose zone she can see on the county's flood map come out in another zone
+- id: s1.ve_count
+  rule_id: R_zone_counts
+  action: *id001
+  inputs: *id002
+  expected:
+    any_of:
+    - compare: numeric
+      value: '905'
+      tol: 0
+    - compare: numeric
+      value: '923'
+      tol: 0
+  how_they_know: the number of policies in VE does not match a manual overlay
+  notes: s1 count is coordinates-only; from s2 the geocoded policies are added (s2 count)
+- id: s1.no_city_zone
+  action: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*(City of Sanibel|Town of Fort Myers Beach|City of Bonita Springs))
+  how_they_know: the community outline polygons without a zone (FLD_ZONE empty) are reported as flood zones
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

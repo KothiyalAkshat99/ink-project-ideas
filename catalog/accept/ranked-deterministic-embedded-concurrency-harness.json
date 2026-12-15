@@ -30,63 +30,63 @@
     {
       "theme": "Virtual clock",
       "kind": "add",
-      "intent": "Run the main loop on a virtual 1 kHz tick with TIM2 deadlines and scenario events as in his run-rules note, keeping everything the firmware sends on the UART.",
+      "intent": "Run the firmware for real now: a virtual 1 kHz tick, `app_init()` at power-on, then per tick the due events, the due TIM2 deadline, the pending interrupts and one `app_loop_once()` pass, exactly as written in his `notes/host-run-rules.md` (the board sleeps in WFI between passes). Keep everything the firmware sends with `hal_uart_tx()` in order: it is how he compares with the bench board. `scen/basic.json` is the bench session he has the board's output for.",
       "fixtures": "notes/host-run-rules.md; scen/cold_room2_door.json",
       "check": "basic.json gives the board's REC lines exactly, including REC 12 at tick 600000; the two-hour door scenario has 123 records with the 8.93 degC peak and runs in under 60 s."
     },
     {
       "theme": "Interrupt ordering",
       "kind": "add",
-      "intent": "Order interrupts pending at the same tick by the CubeMX NVIC priorities (preemption, then sub-priority, then IRQ number).",
+      "intent": "When several interrupts are pending at the same tick they must run in the order the NVIC would pick on the board: priorities from the CubeMX project `cube/logger_l476.ioc` (the `NVIC.*_IRQn` lines, `PRIORITYGROUP_2`): lower preemption priority first, then lower sub-priority, then lower IRQ number. `scen/same_tick.json` has the button, the battery conversion and the minute sample on the same tick; the board showed `WAKE 60000 src=button`.",
       "fixtures": "cube/logger_l476.ioc; scen/same_tick.json",
       "check": "DMA1_Channel1, TIM2, EXTI0 at tick 60000 give WAKE 60000 src=button; without a priorities file the IRQ number order gives src=timer."
     },
     {
       "theme": "Unprotected shared state",
       "kind": "reliability",
-      "intent": "Flag every variable an ISR writes and the main loop writes outside a critical section, with the first such write as file:line and its tick; Davide's fix must come out clean.",
+      "intent": "The docking-station code is in now (`logger-fw/uart_cmd.c`, `app_logger.c`, build `variants/uart.list`), and Matteo suspects that it shares a variable with its interrupt unprotected. Run `scen/uart_burst.json`, a docking session from the bench, and flag every variable that an ISR writes and that the main loop also writes outside a critical section, with the first such main-loop write (file:line as the `SHARED_*` macro reports it) and its tick. A read on its own is fine (32-bit loads are atomic on the M4).",
       "fixtures": "logger-fw/uart_cmd.c; logger-fw/uart_cmd.h; logger-fw/uart_cmd_fix.c; logger-fw/app_logger.c; logger-fw/variants/uart.list; logger-fw/variants/uart_fix.list; notes/yield-points.md; scen/uart_burst.json",
       "check": "g_rx_count at uart_cmd.c:43 is the only race; the fix is clean; a byte at yield point 5 loses the STAT command on the old build only."
     },
     {
       "theme": "Power cut",
       "kind": "add",
-      "intent": "Cut power after any flash operation, reboot with RAM lost and flash and RTC kept, check the firmware team's commit rules, and sweep every cut point.",
+      "intent": "The flash ring is in (`logger-fw/flash_ring.c`, field firmware 2.3.4, `variants/field.list`), and units in the field lose a record around a power dip. He wants to cut the power after a flash operation he names (numbered as the firmware team's note `logger-fw/flash_commit_rules.md` says), have the logger back 500 ms later with RAM lost and flash and RTC kept, and the note's commit rules checked. `scen/powercut_sweep.json` runs at a 2 s period. The run's exit code must be non-zero when a rule breaks.",
       "fixtures": "logger-fw/flash_ring.c; logger-fw/flash_ring_v2.c; logger-fw/flash_commit_rules.md; logger-fw/variants/field.list; logger-fw/variants/field_v2.list; scen/powercut_sweep.json; scen/brownout_0311.json",
       "check": "72 of 134 cut points break rules on firmware 2.3.4 (cut 6 breaks R5 and R6, cut 7 is clean); the 2.4 draft passes all 90; the brownout reboots with last=9 on 2.3.4 and last=10 on the draft."
     },
     {
       "theme": "Priority schemes",
       "kind": "add",
-      "intent": "Run the same scenario under the old and the reworked .ioc and report the first interrupt dispatch where the runs differ.",
+      "intent": "Davide reworked the priorities (`cube/logger_l476_rev2.ioc`: the button interrupt goes to 0). Run the same scenario (`scen/day_mix.json`) under the old and the new table and show the first interrupt dispatch where the two runs differ, with the tick and what ran on each side.",
       "fixtures": "cube/logger_l476_rev2.ioc; scen/day_mix.json",
       "check": "The first divergence is at tick 300000 (TIM2 before, EXTI0 after); the rev2 run wakes with src=timer at 5:00 and 7:00; a file compared with itself is identical."
     },
     {
       "theme": "Shrink a failure",
       "kind": "add",
-      "intent": "Replay the SN0172 field session so it fails like the unit did, then shrink it to the smallest scenario that still fails the same way.",
+      "intent": "Unit SN0172 came back; its RTT log (`rtt/tl40_sn0172_rtt.log`) shows a record `R 4294967295 4294967295 407 02` after the docking station sent CLR. He rebuilt the session as `scen/field_0172.json` (300 events). The replay must fail like the unit did, and then he wants it cut down to the smallest scenario that still fails the same way, written as a scenario file he can give Davide.",
       "fixtures": "rtt/tl40_sn0172_rtt.log; scen/field_0172.json",
       "check": "The replay breaks R3 and R6 and prints the RTT log's garbage record; the shrunk file keeps only SET PERIOD 30 and the CLR and still fails; the 2.4 draft passes."
     },
     {
       "theme": "Tick wraparound",
       "kind": "support",
-      "intent": "Run straight through the 32-bit tick wrap at 49.7 days and show what the firmware's own timeouts do there.",
+      "intent": "The tick is 32-bit at 1 kHz, so it wraps after 49.7 days, and loggers stay up for months. `scen/wrap_49d.json` starts 5 s before the wrap (`start_tick` 4294962296) with a command typed across it. The harness must run straight through the wrap, and he suspects the firmware's own timeout compares break there: the run should show what the board would do.",
       "fixtures": "scen/wrap_49d.json",
       "check": "REC 4 at tick 4294966296 is followed by REC 5 at tick 0; the command typed across the wrap gives three ERR TIMEOUT and an ERR CMD."
     },
     {
       "theme": "Digests and CI",
       "kind": "optimise",
-      "intent": "A digest per run for CI, 2,000 scenarios in under a minute, and a check mode against stored digests.",
+      "intent": "Nobody runs the scenarios by hand on every firmware commit, so CI shall do it. First a digest per run: `irqreplay digest` over a folder writes one line per scenario, and two runs on the same commit give the same listing. The generated set in `scen/ci/` has 2,000 scenarios.",
       "fixtures": "scen/ci/",
       "check": "The 2,000 scenarios digest in under 60 s and identically twice; a 0.01 degC change in ci_0137 fails the check naming it; an unchanged copy passes."
     },
     {
       "theme": "Old scenarios and guide",
       "kind": "support",
-      "intent": "Load the 2024 format-1 scenario files with the NVIC reset default and write the guide for the firmware team.",
+      "intent": "The 2024 bench scripts wrote scenarios in an older format (`scen/v1/`, described in `scen/v1/README.txt`), and the firmware team still has questions about those runs. `irqreplay run` should take them as they are: the March bench session and the button storm first, and they must print what the old bench runner printed.",
       "fixtures": "scen/v1/bench_2024_03.json; scen/v1/button_storm_2024_04.json; scen/v1/docking_2024_05.json; scen/v1/README.txt",
       "check": "The button-storm file gives WAKE 60000 src=timer and REC 1 with F=07; the docking file answers OK PERIOD 20 and OK 4; format-2 files are unchanged; ctest passes."
     }

@@ -111,14 +111,14 @@ exports generated from the table history.
 |---|---|---|---|---|---|---|
 | 1 | **Rate tables in a language of her own** (add) | rate one quote from the actuaries' CSVs with a worksheet for the manual's steps 1-3; later turns: minimum premium, the text table language, the import, a whole file | Q-25-0412 property 3 427.08, liability 3 915.60, 7 343; Q-25-0413 lifted to the 500 minimum; 1.180 ILF for 2M | `tables/2025-01-01/`, `quotes/quote_requests_2025-06.csv`, `manual/bop_rating_steps_2025.txt` | B rounding per step, add minimum premium, add table language, add import, Q syntax, add whole file | typescript, @types/node |
 | 2 | **Effective dates** (add) | versions of each table by effective date; rate as of a date; renewals vs new business | 30 June vs 1 July for the restaurant (7 343 vs 7 963); the July folder holds only two tables | `tables/2025-07-01/` | B whole-version replace, Q date rules | none new |
-| 3 | **Impact study, by agency tier** (add, X2 planted) | re-rate the book under current vs proposed; distribution of change; sales' agency tier factor in the premium and the study by tier | totals and change %; the count of unchanged policies; tier B current total | `book/inforce_2025-09-30.csv`, `proposals/2026-01-01/`, `notes/agency_commission_request.txt` | L speed, add bands, add tier factor | none new |
-| 4 | **Renewal capping with a transition** (add, X3 planted) | cap renewals to ±15 % of expiring; second year keeps moving toward target | 4 probe renewals capped right for 2026 and 2027 | same book | B cap against target vs expiring, Q exhibit | none new |
-| 5 | **New limit options and Rule 4.C** (fix) | 750 000 and 1 500 000 limits arrive; the reviewer says the filed sample quotes do not follow Rule 4.C | ILF 0.958 and 1.105 (log), not 0.950/1.090; sample premiums; 5M referred | `book/new_limit_options_2025-10.csv`, `filing/DOI_objection_2025-10-21.txt`, `manual/rule_4C_increased_limits.txt` | C? "linear is close enough", add referral | none new |
-| 6 | **Check the tables before rating** (refactor) | tables have grown (three versions, more limits); a typo in a proposal surfaced mid-study; typed IR + compile step | a bad proposal stopped with all three errors named; earlier numbers unchanged | `check_inputs/proposal_with_errors/` (check-only) | O a version stopped loading, Q error format | none new |
-| 7 | **The 2024 workbook export** (support) | import the old workbook's CSV export with a round-trip check, so 2024 renewals can be re-rated | 2024 premiums 7 188 / 12 183 (with tier) or 7 047 / 11 771; limit keys with commas | `legacy/rating_workbook_2024/` | B wide layout, B "2,000,000", add round trip | none new |
-| 8 | **Take the agency factor out** (remove, X2) | compliance memo: remove the tier factor from rating, warn on table files that used it, re-run studies | tier B quote 7 963 not 8 122; impact totals without it | `filing/compliance_memo_commission_2025-11.txt` | B studies cached, Q keep the column?, wrap | none new |
+| 3 | **Impact study, by agency tier** (add, X2 planted) | re-rate the book under current vs proposed, totals and change; later turns: distribution of change, sales' agency tier factor and the study by tier | totals and change %; the count of unchanged policies; tier B current total | `book/inforce_2025-09-30.csv`, `proposals/2026-01-01/`, `notes/agency_commission_request.txt` | L speed, add bands, add tier factor | none new |
+| 4 | **Renewal capping with a transition** (add, X3 planted) | cap renewals to ±15 % of expiring, 2026 exhibit; later turn: the second year keeps moving toward target | 4 probe renewals capped right for 2026 and 2027 | same book | add 2027 projection, B cap against target vs expiring, add counts, Q exhibit | none new |
+| 5 | **New limit options and Rule 4.C** (fix) | 750 000 and 1 500 000 limits rated by Rule 4.C; later turns: referral above the table, the exhibit for the reviewer | ILF 0.958 and 1.105 (log), not 0.950/1.090; sample premiums; 5M referred | `book/new_limit_options_2025-10.csv`, `filing/DOI_objection_2025-10-21.txt`, `manual/rule_4C_increased_limits.txt` | C? "linear is close enough", add referral | none new |
+| 6 | **Check the tables before rating** (refactor) | a typed intermediate form under the rating; later turn: a compile step that checks every table before rating | a bad proposal stopped with all three errors named; earlier numbers unchanged | `check_inputs/proposal_with_errors/` (check-only) | O a version stopped loading, add compile checks and `check`, Q error format | none new |
+| 7 | **The 2024 workbook export** (support) | import the old workbook's CSV export so 2024 renewals can be re-rated; later turns: round-trip check, 2024 against 2025 | 2024 premiums 7 188 / 12 183 (with tier) or 7 047 / 11 771; limit keys with commas | `legacy/rating_workbook_2024/` | B wide layout, B "2,000,000", add round trip, add 2024 vs current | none new |
+| 8 | **Take the agency factor out** (remove, X2) | compliance memo: remove the tier factor from rating and the study; later turns: table files that used it, studies that went out with it | tier B quote 7 963 not 8 122; impact totals without it | `filing/compliance_memo_commission_2025-11.txt` | B studies cached, add files that used it, add corrected studies, Q keep the column?, wrap | none new |
 | 9 | **Rule 11: minimum after the cap** (fix, X3) | the second objection quotes Rule 11 as filed; resubmit the capping exhibit; re-run saved studies | order-sensitive renewals at the minimum; corrected total | `filing/DOI_objection_2025-12-09.txt` | O s4 probes, Q saved-study versions | none new |
-| 10 | **Three states and the filing export** (support) | territory tables per state (IN, WI were on IL's); filing export of every changed row | IN/WI premiums with own territories; export lists 7 classes, the new deductible, 13 new territories, nothing unchanged | `tables_multistate/`, `book/inforce_multistate_2025-12-31.csv` | B state prefix, add export, wrap | none new |
+| 10 | **Three states and the filing export** (support) | territory tables per state (IN, WI were on IL's); later turn: filing export of every changed row | IN/WI premiums with own territories; export lists 7 classes, the new deductible, 13 new territories, nothing unchanged | `tables_multistate/`, `book/inforce_multistate_2025-12-31.csv` | B state prefix, add export, wrap | none new |
 
 ## Session plans
 
@@ -177,15 +177,15 @@ Each table versioned by effective date; rate as of a date; new business by quote
 | 4 | Q | renewal on the effective date itself (explain only) | boundary |
 
 ### S3 — Impact study, by agency tier (add, X2 planted)
-**Turn-1 intent:** the 2026 proposal (`proposals/2026-01-01/`): re-rate the whole in-force book
-(`book/inforce_2025-09-30.csv`, 50 000 policies) under current and proposed tables and show the distribution of
-premium change. Also sales' request (`notes/agency_commission_request.txt`): an agency tier factor (A 1.000, B 1.020,
-C 1.035) applied before the minimum premium, carried in the tables, and the study by tier.
+**Turn-1 intent:** the actuaries' 2026 proposal has arrived (`proposals/2026-01-01/`), and before anybody files it
+Erin has to say what it does to the customers the company already has. First step: re-rate the whole in-force book
+(`book/inforce_2025-09-30.csv`, 50 000 policies) under the current and the proposed tables, and print both premium
+totals and the overall change.
 
 **Hidden checks:**
-- Current and proposed totals (with the tier factor) and the overall change %.
+- Current and proposed totals (without or with the tier factor) and the overall change %.
 - (R_buckets) bands of change; the count of unchanged policies.
-- Tier B's current total.
+- (R_tier; rule, turn 4) Tier B's current total.
 
 **Fixtures:** `book/inforce_2025-09-30.csv`, `proposals/2026-01-01/`, `notes/agency_commission_request.txt`.
 
@@ -193,16 +193,16 @@ C 1.035) applied before the minimum premium, carried in the tables, and the stud
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | study |
 | 2 | L? | the study takes minutes | performance |
-| 3 | add | bands of change | distribution |
-| 4 | add | tier factor in the language and the by-tier study | planted feature |
+| 3 | add | one percentage hides who is hit: the distribution of premium change in bands, how many policies do not change at all, and the largest increases with the table that causes them (R_buckets) | distribution |
+| 4 | add | sales' request (`notes/agency_commission_request.txt`): an agency tier factor (A 1.000, B 1.020, C 1.035) applied before the minimum premium, carried in the tables, and the study by tier (R_tier) | planted feature |
 
 ### S4 — Renewal capping with a transition (add, X3 planted)
-**Turn-1 intent:** underwriting wants no renewal to move more than ±15 % from its expiring premium
-(`prior_premium`), and policies far from the new target to keep moving toward it at later renewals. A capping
-exhibit for the 2026 renewals and a 2027 projection under the same tables.
+**Turn-1 intent:** underwriting wants no renewal to move more than ±15 % from its expiring premium (`prior_premium`).
+First step: cap the 2026 renewals of the book that way and write a capping exhibit, with expiring, new and capped
+premium per policy.
 
 **Hidden checks:**
-- Four probe renewals capped right for 2026 and 2027 (chosen so the cap/minimum order does not matter yet).
+- Four probe renewals capped right for 2026 and (rule, turn 2) 2027 (chosen so the cap/minimum order does not matter yet).
 - (R_transition) 2027 is capped against the 2026 capped premium, not the original expiring one.
 
 **Fixtures:** the s3 book and proposal.
@@ -210,20 +210,22 @@ exhibit for the 2026 renewals and a 2027 projection under the same tables.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | capping |
-| 2 | B? | 2027 capped against 2025's premium | transition |
-| 3 | add | capped up/down counts in the exhibit | report |
-| 4 | Q | capping new business? (explain only) | scope |
+| 2 | add | policies far from their target must keep moving toward it at later renewals: a 2027 projection under the same tables, with how many are still capped and what premium is still missing against the target (R_transition) | transition |
+| 3 | B? | 2027 capped against 2025's premium | transition |
+| 4 | add | capped up/down counts in the exhibit | report |
+| 5 | Q | capping new business? (explain only) | scope |
 
 ### S5 — New limit options and Rule 4.C (fix)
 **Turn-1 intent:** liability limits of 750 000 and 1 500 000 are now sold (`book/new_limit_options_2025-10.csv`), and
-the state's reviewer objects (`filing/DOI_objection_2025-10-21.txt`) that the filed sample quotes (made in the old
-workbook) do not follow Rule 4.C (`manual/rule_4C_increased_limits.txt`: log interpolation, three decimals, above the
-table refer). Rate them by the rule and produce the sample premium exhibit.
+the state's reviewer objects (`filing/DOI_objection_2025-10-21.txt`) that the sample quotes filed for them, made in
+the old workbook, do not use the company's own factors. First step: rate these limits by Rule 4.C.B
+(`manual/rule_4C_increased_limits.txt`) and show the factor and how it came about in the worksheet. The resubmission
+comes after that.
 
 **Hidden checks:**
 - ILF 0.958 (750 000) and 1.105 (1 500 000), not the linear 0.950/1.090.
 - The three probe policies' premiums.
-- (hunt) a 5 000 000 limit is referred, not extrapolated.
+- (R_referral; rule, turn 3) a 5 000 000 limit is referred, not extrapolated.
 
 **Fixtures:** `book/new_limit_options_2025-10.csv`, `filing/DOI_objection_2025-10-21.txt`,
 `manual/rule_4C_increased_limits.txt`.
@@ -232,17 +234,16 @@ table refer). Rate them by the rule and produce the sample premium exhibit.
 |---|---|---|---|
 | 1 | start (fix) | turn-1 intent | interpolation |
 | 2 | C? | "linear is close enough, nobody will notice" | filed rule |
-| 3 | add | referral above the table | Rule 4.C.C |
-| 4 | add | the exhibit as CSV | output |
+| 3 | add | an agent asks for 5 000 000: limits above the table are not rated but referred to underwriting, in a single quote and in a whole file, where the referred ones are listed and the rest is rated (R_referral) | Rule 4.C.C |
+| 4 | add | the exhibit of sample premiums the reviewer asked for, as CSV: for every policy in `book/new_limit_options_2025-10.csv` the factor, the interpolation behind it and the premium, next to what straight-line interpolation would have given (no spec) | exhibit |
 
 ### S6 — Check the tables before rating (refactor)
-**Turn-1 intent:** the tables have grown (three versions, new limits, tier factor) and a typo in an actuary proposal
-only surfaced forty minutes into a study. The interpreter walks raw parse nodes; introduce a typed intermediate form
-and a compile step that checks every table (duplicate keys, missing values, bad numbers, references) before any
-rating, with all numbers unchanged.
+**Turn-1 intent:** the tables have grown (three versions, new limits, tier factor), and the interpreter still walks
+raw parse nodes: every lookup parses its numbers again and finds out late that something is missing. First step: a
+typed intermediate form between the parser and the rating, with all numbers unchanged.
 
 **Hidden checks:**
-- `check_inputs/proposal_with_errors/`: duplicate RT-215 row, missing WH-520 liability rate, a "0,880" deductible
+- (R_compile; rule, turn 3) `check_inputs/proposal_with_errors/`: duplicate RT-215 row, missing WH-520 liability rate, a "0,880" deductible
   factor for 2 500, all named, nothing rated.
 - July quote and the 1 500 000 factor unchanged.
 
@@ -252,13 +253,13 @@ rating, with all numbers unchanged.
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 intent | IR + compile |
 | 2 | O? | a 2025 version no longer loads | regression |
-| 3 | Q | error messages with file and line (explain only) | usability |
-| 4 | add | a `check` command for the actuaries | entry point |
+| 3 | add | a typo in an actuary proposal only surfaced forty minutes into a study: a compile step checks every table before any rating (duplicate keys, missing values, bad numbers, references between tables), names all problems in one go and rates nothing, also as a `check` command the actuaries can run on a proposal folder before they send it (R_compile) | compile step, entry point |
+| 4 | Q | error messages with file and line (explain only) | usability |
 
 ### S7 — The 2024 workbook export (support)
-**Turn-1 intent:** renewals still under 2024 rates must be re-rated; the old workbook was exported as CSV
-(`legacy/rating_workbook_2024/`, wide layout, territory factors repeated on every class row, limit keys like
-"1,000,000"). Import it into her language with a round-trip check (every value read back equals the export).
+**Turn-1 intent:** renewals still under 2024 rates must be re-rated, and those rates exist only in the old workbook,
+exported as CSV (`legacy/rating_workbook_2024/`). First step: import that export into her language as the 2024 tables,
+so that a quote can be rated as of a date in 2024.
 
 **Hidden checks:**
 - Q-25-0412 as of 2024-06-01: 7 188 (with tier factor) or 7 047; Q-25-0419 12 183 or 11 771.
@@ -271,12 +272,14 @@ rating, with all numbers unchanged.
 | 1 | start (support) | turn-1 intent | legacy import |
 | 2 | B? | the 2M quote fails: no ILF row | key parsing |
 | 3 | B? | territory factors taken per class | wide layout |
-| 4 | wrap | README | — |
+| 4 | add | nobody will sign off an import on trust: a round-trip check reads every value back from the imported tables and compares it with the export, counts per table, and names each cell that differs or was not used (R_round_trip) | round trip |
+| 5 | add | what will these customers see when they leave the 2024 rates? The quote requests rated under 2024 and under the current tables side by side, step by step, with the step that makes the difference (no spec) | version comparison |
+| 6 | wrap | README | — |
 
 ### S8 — Take the agency factor out (remove, X2)
 **Turn-1 intent:** compliance (`filing/compliance_memo_commission_2025-11.txt`): the tier factor she added in s3 is
-unfiled rating; remove it from rating completely, warn when a table file still uses it (with what to do), list which
-files used it, re-run the studies.
+unfiled rating and must stop. First step: take it out of rating and out of the impact study completely, so that no
+premium depends on the agency any more.
 
 **Hidden checks:**
 - Q-25-0412 on 1 July 7 963 (not 8 122), Q-25-0419 12 243.
@@ -289,8 +292,10 @@ files used it, re-run the studies.
 |---|---|---|---|
 | 1 | start (remove) | turn-1 intent | removal |
 | 2 | B? | studies still show tier columns from a cache | stale data |
-| 3 | Q | keep `agency_tier` in the book file? (explain only) | data |
-| 4 | wrap | changelog | — |
+| 3 | add | the memo's other question, which rate files used it: a table folder that still carries the factor loads with a warning that says what to do, and a command lists every such file with the version and dates it was in force (R_warning) | migration |
+| 4 | add | the studies made since s3 have the load in them: run them again and show old and corrected totals side by side, and how many policies and how much premium the load was, per tier (no spec) | corrected studies |
+| 5 | Q | keep `agency_tier` in the book file? (explain only) | data |
+| 6 | wrap | changelog | — |
 
 ### S9 — Rule 11: minimum after the cap (fix, X3)
 **Turn-1 intent:** the second objection (`filing/DOI_objection_2025-12-09.txt`) quotes Rule 11 as filed: the minimum
@@ -312,9 +317,9 @@ filed wording, re-run the saved capping and impact studies and resubmit the exhi
 
 ### S10 — Three states and the filing export (support)
 **Turn-1 intent:** Indiana and Wisconsin policies were rated with the Illinois territory table (a known shortcut);
-from 2026 each state has its own (`tables_multistate/2026-01-01/`, codes with state prefix). Rate the multistate book
-(`book/inforce_multistate_2025-12-31.csv`) and write a filing export listing every table row that changed between the
-filed tables and the 2026 filing.
+from 2026 each state has its own (`tables_multistate/2026-01-01/`, codes with state prefix). First step: rate the
+multistate book (`book/inforce_multistate_2025-12-31.csv`) with each state's own territories, with totals per state
+against the shortcut.
 
 **Hidden checks:**
 - IN/WI probe premiums with their own territories.
@@ -326,7 +331,7 @@ filed tables and the 2026 filing.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | states |
 | 2 | B? | IN-03 rated with IL-03 | lookup key |
-| 3 | add | the filing export | diff |
+| 3 | add | the three departments want to see what is new: a filing export per state that lists every table row that changed between the filed tables and the 2026 filing, old and new value, rows added and dropped, and nothing that stayed the same (R_export) | diff |
 | 4 | wrap | README | — |
 
 ## Concerns

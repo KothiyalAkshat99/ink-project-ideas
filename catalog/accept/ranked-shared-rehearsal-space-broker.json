@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "id": "ranked-shared-rehearsal-space-broker",
+  "collection": "shortlist",
+  "title": "roomswap: rehearsal-room booking checker and broker over iCalendar exports",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I run IT at a music conservatory. Our booking system exports .ics but knows nothing about shared walls, the hall's reset time or step-free access, and coordinators keep asking me to sort out clashes. I am writing a Go command-line tool that checks and repairs room bookings from the exports and never lets two coordinators get the same room.",
+  "persona": "Systems administrator at a music conservatory who writes Go admin tools",
+  "stack": {
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "go build ./...",
+    "test": "go test ./...",
+    "starter": "Start with a Go module with cmd/roomswap whose main prints its name, and one go test; BurntSushi/toml is vendored.",
+    "dependencies": {
+      "1": [
+        "github.com/BurntSushi/toml v1.4.0"
+      ],
+      "8": [
+        "go.etcd.io/bbolt v1.3.11"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Rooms file",
+      "kind": "add",
+      "intent": "Tomasz is building `roomswap`, a single Go binary for the coordinators' shared Linux box: they keep asking him to sort out clashes over rehearsal rooms, and the college's booking system exports calendars but knows nothing about shared walls, the hall's reset time or which groups need step-free access. It starts with the rooms themselves: here is `rooms/rooms.toml` with the six practice rooms, and `roomswap rooms --needs piano --quiet` should list the ones that match. The toml module is vendored; no internet.",
+      "fixtures": "rooms/rooms.toml; rooms/BOOKING_RULES.md",
+      "check": "Piano and quiet gives R2 and R4 (a digital piano is a keyboard); drum-kit rooms and two needs at once match."
+    },
+    {
+      "theme": "Allocate requests",
+      "kind": "add",
+      "intent": "Coordinators send Tomasz lists of groups that still need a room, and he goes through the calendar by eye. Here is this week's RBS export (`exports/week41.ics`) and the requests (`requests/requests_week41.csv`). For each request `roomswap` should name a room that is free at that time and has what the group needs, and leave it open when there is none.",
+      "fixtures": "exports/week41.ics; requests/requests_week41.csv",
+      "check": "Allocations match; the masterclass logged in UTC blocks Room 2 at 14:00 local; an impossible request stays open."
+    },
+    {
+      "theme": "Reset buffers and shared walls",
+      "kind": "add",
+      "intent": "The college's system happily books the choir into the hall the minute the orchestra stops, while the chairs are still out. Rooms need a reset time after every booking; it is rule 1 in `rooms/BOOKING_RULES.md`. Check the week in `exports/week42.ics` and list every pair of bookings that clash, with the reason.",
+      "fixtures": "exports/week42.ics",
+      "check": "The four planted clashes with reasons match, and an unseen week's reset clash across a UTC event is found; allocations unchanged."
+    },
+    {
+      "theme": "Holds",
+      "kind": "support",
+      "intent": "Coordinators put provisional holds into the calendar as TENTATIVE events, and nobody can see how much of a room is really booked. For `exports/week43.ics` Tomasz wants the confirmed and the held minutes of each room side by side. The clash list, with its reset times and shared walls, stays as it is.",
+      "fixtures": "exports/week43.ics",
+      "check": "Confirmed and held minutes per room match; the confirmed hold is written as CONFIRMED."
+    },
+    {
+      "theme": "Swap proposal",
+      "kind": "add",
+      "intent": "On Thursday the brass ensemble sits in Room 2 but wants the hall, and the big band has the hall. Could they swap, or could brass swap with somebody else? For a booking, `roomswap` should find the bookings it can change places with so that every rule still holds for both groups. What each group needs is in `rooms/group_needs.csv`, the day in `exports/week43_thursday.ics`.",
+      "fixtures": "exports/week43_thursday.ics; rooms/group_needs.csv",
+      "check": "Brass's feasible partners match (the big band does not fit Room 2); the quartet has none and the tool says so."
+    },
+    {
+      "theme": "Cancellations",
+      "kind": "add",
+      "intent": "Rehearsals get cancelled (`exports/week44_cancel.ics`), and the empty room is noticed the day after. Put the cancellations into the week (`exports/week44.ics`) and show which slots become free, in which room, from when to when, with the reset time taken into account. The waiting list comes after that.",
+      "fixtures": "exports/week44.ics; exports/week44_cancel.ics; requests/waitlist.csv",
+      "check": "Each freed slot goes to the first waiting request that fits inside it; the week after the clock change has no false clashes."
+    },
+    {
+      "theme": "Step-free access",
+      "kind": "add",
+      "intent": "The lift to floor 2 is out this week (`notices/access-notice.toml`), and some groups cannot use the stairs (`requests/access_needs.csv`). Which of their bookings in week 44 have to move, and to which room on the ground floor? Other groups stay where they are, and the re-offers to the waiting list come out as before.",
+      "fixtures": "notices/access-notice.toml; requests/access_needs.csv",
+      "check": "Moves match the allocation rule, impossible moves are left open; re-offers unchanged."
+    },
+    {
+      "theme": "Two coordinators",
+      "kind": "reliability",
+      "intent": "Two coordinators ran `roomswap` at the same moment on the shared box, and both got Room 4 on Thursday evening. A claim has to be safe: whoever comes second gets a clear no that names the holder. Tomasz wants the claims in a journal on disk; bbolt is vendored now.",
+      "fixtures": "none new",
+      "check": "Two concurrent claim processes give one success and one failure; a repeat claim fails with a message."
+    },
+    {
+      "theme": "Maintenance window diff",
+      "kind": "add",
+      "intent": "Facilities have put piano tuning into week 45, and nobody told the groups. Compare the export from before (`exports/week45_v1.ics`) with the new one (`exports/week45_v2.ics`) and show which groups' bookings are affected by the new windows.",
+      "fixtures": "exports/week45_v1.ics; exports/week45_v2.ics",
+      "check": "Affected bookings match, including those inside reset time; an export compared with itself reports nothing."
+    },
+    {
+      "theme": "Per-room export",
+      "kind": "add",
+      "intent": "The porters unlock the rooms and need to know who is coming, on their phones, without the holds that may never happen. Export the confirmed bookings of a week as one calendar file (.ics) per room.",
+      "fixtures": "none new",
+      "check": "Per-room calendars, read by an independent parser, hold exactly the confirmed bookings; tests pass."
+    }
+  ]
+}

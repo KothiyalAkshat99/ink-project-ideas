@@ -1,0 +1,118 @@
+# pciplan s7 -- What-if (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 7
+rules:
+  R_border_cells: 'Turn 3: the check against a new border list flags only cells marked border=yes in the inventory.'
+  R_removed: 'Turn 4: the conflicts and totals with a cell removed.'
+specs:
+- id: s7.extension
+  severity: unmissable
+  action:
+    name: assign
+    args:
+      cm: &id001
+      - '{in:cm}'
+      inventory: &id002
+      - '{in:inv}'
+      ho_stats: &id003
+      - '{in:ho}'
+      virtual: true
+      new_cells: '{in:ext}'
+      venues: '{in:ven}'
+      border: '{in:bor}'
+      report: hard
+  inputs: &id004
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+    ext: samples/inventory/STD03_extension_cells.csv
+    ven: samples/planning/venues.csv
+    bor: samples/macro/STD03_border_pcis_2027-07.csv
+  expected:
+    compare: not-contains
+    value: STD03-L-2
+  how_they_know: the 20 cells of the new hospitality wing come with a collision or confusion
+- id: s7.removed_cell
+  rule_id: R_removed
+  action:
+    name: totals
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      ho_stats:
+      - '{in:ho}'
+      virtual: true
+      remove_cell: STD03-L-001
+  inputs:
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+  expected:
+  - any_of:
+    - compare: regex
+      value: (?mi)\A(?=[\s\S]*^collision\s*[,:;]\s*6\s*$)(?=[\s\S]*^confusion\s*[,:;]\s*3\s*$)(?=[\s\S]*^mod3\s*[,:;]\s*1398\s*$)(?=[\s\S]*^mod30\s*[,:;]\s*139\s*$)
+    - compare: regex
+      value: (?mi)\A(?=[\s\S]*^collision\s*[,:;]\s*2\s*$)(?=[\s\S]*^confusion\s*[,:;]\s*1\s*$)(?=[\s\S]*^mod3\s*[,:;]\s*163\s*$)(?=[\s\S]*^mod30\s*[,:;]\s*14\s*$)
+  how_they_know: with STD03-L-001 taken out the counts do not drop the way they expect
+  notes: 'virtual neighbours are removed in s9 ("asking for them gives a warning and the same counts"): from then on the counts
+    without them (truth/checks.json post_vn_removal) pass too.'
+- id: s7.border_change
+  rule_id: R_border_cells
+  action:
+    name: border_check
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      border:
+      - '{in:bor}'
+      report: cells
+  inputs:
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+    ext: samples/inventory/STD03_extension_cells.csv
+    ven: samples/planning/venues.csv
+    bor: samples/macro/STD03_border_pcis_2027-07.csv
+  expected:
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?STD03\-L\-074"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?289(?:\.0+)?"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?STD03\-L\-079"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?489(?:\.0+)?"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?STD03\-L\-084"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?497(?:\.0+)?"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?STD03\-L\-085"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?284(?:\.0+)?"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  - compare: regex
+    value: '(?m)^(?=(?:[^\n]*?[,;\t|])?\s*"?STD03\-L\-086"?\s*(?:[,;\t|]|\r?$))(?=(?:[^\n]*?[,;\t|])?\s*"?438(?:\.0+)?"?\s*(?:[,;\t|]|\r?$))[^
+
+      ]*$'
+  how_they_know: the macro operators' July border list hits stadium entrance cells that the check does not list
+- id: s7.extension_diff
+  action:
+    name: assign
+    args:
+      cm: *id001
+      inventory: *id002
+      ho_stats: *id003
+      new_cells: '{in:ext}'
+      venues: '{in:ven}'
+      border: '{in:bor}'
+      report: diff
+  inputs: *id004
+  expected:
+    compare: regex
+    value: \A\s*(?:cell_id,old_pci,new_pci\s*\n)?(?:STD03-L-2[01]\d,\s*,\s*\d+\s*(?:\n|\Z)){20}\s*\Z
+  how_they_know: the account manager's what-if for the hospitality wing shows retunes of cells already on air, or not all
+    20 new cells
+  notes: the wing cells are STD03-L-200..219 (inventory/STD03_extension_cells.csv); no existing cell may change

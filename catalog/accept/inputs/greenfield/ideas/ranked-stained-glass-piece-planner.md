@@ -131,13 +131,13 @@ browser. Q turns ask for explanations only.
 | 1 | **Pieces from a cartoon** (add) | his own tool from the designers' cartoon to the bench; first list the closed pieces with area and place, and report leads that don't close | 18 pieces exact; px units, group transform, duplicate, 0.05 mm snap; 0.8 mm open lead reported; mm-units file same | glass/cartoons/east_lancet_cartoon_v3.svg, designer note | clap, usvg, kurbo, insta |
 | 2 | **Shared edges** (add) | stable edge ids; lead network | 40 pieces incl. foil seams; 119 edges; metres per came type; stable output | glass/cartoons/river_screen_v1.svg | serde, serde_json |
 | 3 | **Cuttability** (add) | flag tight inside curves and narrow necks | tracery areas with arcs; radius 10 flagged, 40 not; neck 6 flagged, 10 not; tiny piece; straight panel clean | glass/cartoons/north_aisle_tracery_test.svg, glass/studio/cutting_limits.txt | — |
-| 4 | **Came allowance** (add) | shrink by allowance per edge type | straight joint 90.43 cm2; per-piece cut sizes (U12 3.0 vs H6 0.8 vs foil 0.5) | glass/studio/came.yaml, glass/tests/straight_joint_200x100.svg | (serde_yaml if asked) |
+| 4 | **Came allowance** (add) | shrink by the allowance per edge, lead cames and border first | straight joint 90.43 cm2; per-piece cut sizes (U12 3.0 vs H6 0.8 vs foil 0.5) | glass/studio/came.yaml, glass/tests/straight_joint_200x100.svg | (serde_yaml if asked) |
 | 5 | **Colour layouts** (add) | map fills to glass codes; totals per code | order A and B exact; case/style fills; fill across a lead; unknown grey named | glass/colourways/…_A.svg, …_B.svg, glass/studio/glass_codes.csv | — |
 | 6 | **Waterjet + print** (support) | R12 DXF in mm; tiled A3 PDF at 1:1 with check square | AC1009, $INSUNITS 4, 40 polylines; layers by code; 9 tiles; A3 MediaBox; 283.46 pt square | glass/studio/waterjet_sample_R12.dxf, glass/studio/print_setup.txt, …_A2.svg | dxf |
 | 7 | **Scale presets** (add) | 600 and 900 openings, came does not scale | corridor cut sizes; waiting room unchanged; came order in 2 m lengths | glass/studio/presets.yaml | — |
 | 8 | **Nesting on stock** (add) | nest by code on sheets and offcuts; grain; broken corner | ruby piece unplaced (228.64 cm2); deterministic; hand-edited nest problems | glass/stock/stock.csv, offcuts.svg, nest_svg_convention.txt | — |
-| 9 | **Revisions** (add) | geometry changes separate from colour changes | new areas 114.04 / 130.95; A11 → B07 recolour | glass/cartoons/river_screen_v2.svg | — |
-| 10 | **Workshop pack** (handover) | one command for the cutting pack + README | glass order and came order for v2; stable; README mentions the check square | (no new files) | — |
+| 9 | **Revisions** (add) | which pieces changed shape between A2 and v2 | new areas 114.04 / 130.95; A11 → B07 recolour | glass/cartoons/river_screen_v2.svg | — |
+| 10 | **Workshop pack** (handover) | one command for the cutting pack of v2 | glass order and came order for v2; stable; README mentions the check square | (no new files) | — |
 
 ## Session plans
 
@@ -185,9 +185,10 @@ across runs; (rule) metres of lead per came type by stroke width (H6 6.19, H9 2.
 | 5 | wrap | README | — |
 
 ### S3 — Cuttability (add)
-**Turn-1 intent:** flag pieces a cutter cannot cut by hand: inside curves tighter than 12 mm radius and necks under
-8 mm, with the piece (centroid) and the measured value, per `glass/studio/cutting_limits.txt`; test panel
-`glass/cartoons/north_aisle_tracery_test.svg`.
+**Turn-1 intent:** some pieces on a cartoon cannot be cut by hand, and he wants to know before the glass is on the
+bench. First step: flag pieces with an inside curve tighter than 12 mm radius or a neck under 8 mm, with the piece
+(centroid) and the measured value; the test panel is `glass/cartoons/north_aisle_tracery_test.svg`. Of
+`glass/studio/cutting_limits.txt` only these two limits for now.
 **Fixtures:** glass/cartoons/north_aisle_tracery_test.svg, glass/studio/cutting_limits.txt.
 **Hidden checks:** tracery pieces with arcs (areas ±0.5 cm2); the 10 mm curve flagged (value 9.5–10.4), the 40 mm one
 not; the 6 mm neck flagged, the 10 mm one not; (rule) the 0.79 cm2 quarter disc flagged by size; the all-straight river
@@ -197,14 +198,16 @@ screen reports nothing.
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | curvature, neck |
 | 2 | B? | the 40 mm curve is flagged: arcs flattened too coarsely | flattening tolerance |
-| 3 | add | pieces under 4 cm2 too | size rule |
-| 4 | Q | how the neck is measured (explain only) | method |
-| 5 | wrap | README | — |
+| 3 | add | tiny pieces are trouble as well: those under the 4 cm2 of the limits file are flagged too, each with the neighbour it could be combined with, the one on its longest shared lead (R_min_size; the neighbour: no spec) | size rule, neighbours |
+| 4 | add | he sends the cartoon back to the designer: a copy of the SVG with every problem marked where it is, its value beside it, the designer's own layers untouched (no spec) | marked-up drawing |
+| 5 | Q | how the neck is measured (explain only) | method |
+| 6 | wrap | README | — |
 
 ### S4 — Came allowance (add)
-**Turn-1 intent:** shrink every piece by the allowance of each of its edges, by what the edge is made of
-(`glass/studio/came.yaml`: U-came border 3.0 mm, 9 mm came 1.0, 6 mm came 0.8, foil 0.5; type from stroke width); check
-it on the straight-joint test (`glass/tests/straight_joint_200x100.svg`) he worked by hand.
+**Turn-1 intent:** the lead has a heart, so glass cut to the line does not fit. First step: shrink every piece by the
+allowance of each of its edges for the lead cames and the U-came border (`glass/studio/came.yaml`; the came type from
+the stroke width), and check it on the straight-joint test (`glass/tests/straight_joint_200x100.svg`) he worked by
+hand.
 **Fixtures:** glass/studio/came.yaml, glass/tests/straight_joint_200x100.svg.
 **Hidden checks:** straight joint 90.43 cm2 per piece; (rule, foil) cut sizes per piece of the river screen ±1 cm2 (a
 flat 0.8 mm everywhere fails); stable output.
@@ -212,10 +215,11 @@ flat 0.8 mm everywhere fails); stable output.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | per-edge inset |
-| 2 | add+M | foil seams get 0.5 mm | foil |
+| 2 | add | the river screen has copper-foil seams between the leads: thin strokes are foil with their own 0.5 mm, also where a piece has lead on one side and foil on the other (R_foil) | foil, mixed edges |
 | 3 | B? | the border pieces came out 2.2 mm too wide | border U-came |
-| 4 | T | insta snapshot of the cut list | — |
-| 5 | wrap | README | — |
+| 4 | add | the cutter wants to check a piece with a ruler before the next one: the cut list gives for each piece the cut outline's width, height and area next to the drawn ones, and which came is on which side (no spec) | cut list for the bench |
+| 5 | T | insta snapshot of the cut list | — |
+| 6 | wrap | README | — |
 
 ### S5 — Colour layouts (add)
 **Turn-1 intent:** the designers send colour versions as fills on a "Colour" layer
@@ -254,7 +258,7 @@ on A3 MediaBox (841.89 x 1190.55 pt); the 100 mm square is 283.46 pt.
 
 ### S7 — Scale presets (add)
 **Turn-1 intent:** the same design for a 600 mm and a 900 mm opening (`glass/studio/presets.yaml`); the design scales,
-the came width and allowance do not.
+the came width and the allowances, lead and foil, do not.
 **Fixtures:** glass/studio/presets.yaml.
 **Hidden checks:** corridor cut sizes ±1.5 cm2 (allowance unscaled; scaled gives 11598.7 vs 11781.2 cm2 total); the
 waiting-room preset unchanged; (rule) came order at corridor size: H6 9.28 m → 6 lengths, U12 4.50 m → 3.
@@ -284,8 +288,8 @@ not P05/P06/P40.
 | 5 | wrap | README | — |
 
 ### S9 — Revisions (add)
-**Turn-1 intent:** the designer moved one seam and recoloured a piece (`glass/cartoons/river_screen_v2.svg` against the
-approved A2); show what geometry changed separately from colour changes.
+**Turn-1 intent:** the designer sent a new version after A2 was approved (`glass/cartoons/river_screen_v2.svg`), and
+some glass is already cut. First step: which pieces changed shape between the two, with the old and new area.
 **Fixtures:** glass/cartoons/river_screen_v2.svg.
 **Hidden checks:** the two pieces either side of the moved seam with new areas 114.04 and 130.95 cm2; (rule) the
 recolour GLS-A11 → GLS-B07 listed as a colour change; v2 pieces list correct.
@@ -293,13 +297,14 @@ recolour GLS-A11 → GLS-B07 listed as a colour change; v2 pieces list correct.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | piece identity across versions (X3) |
-| 2 | B? | the recolour shows as a geometry change | separation |
-| 3 | Q | how pieces are matched between versions (explain only) | matching |
-| 4 | wrap | README | — |
+| 2 | add | one piece looks different in colour too: colour changes in their own list, with the old and new glass code, and never mixed up with the shape changes (R_colour_separate) | separation |
+| 3 | add | what does it cost him? from the changes, which cut pieces can stay, which must be cut again, and how much glass and came to order on top of the first order (no spec) | consequences for bench and order |
+| 4 | Q | how pieces are matched between versions (explain only) | matching |
+| 5 | wrap | README | — |
 
 ### S10 — Workshop pack (handover)
-**Turn-1 intent:** one command builds the cutting pack for the approved v2: pattern PDF, DXF, piece list, glass order,
-came order; and a README for the apprentice.
+**Turn-1 intent:** v2 is approved and the panel goes to the bench. First step: one command builds the cutting pack for
+it from what the tool already does: pattern PDF, DXF, piece list, glass order and came order.
 **Hidden checks:** glass order per code and came order (2 m lengths, +10 %) for v2; identical twice; (rule) README tells
 the apprentice to measure the 100 mm check square.
 
@@ -307,8 +312,9 @@ the apprentice to measure the 100 mm check square.
 |---|---|---|---|
 | 1 | start (handover) | turn-1 ask | pack |
 | 2 | B? | the order still counts the old amber piece | v2 colours |
-| 3 | add | README for the apprentice | — |
-| 4 | wrap | final tidy | — |
+| 3 | add | the apprentice will work from it alone: a README in the pack, in which order to use the files and what to measure before the first cut (R_readme) | instructions |
+| 4 | add | the bench works one glass at a time: a job card per glass code to print, with its pieces, their sizes, the sheet or offcut they come from, and a box to tick (no spec) | pieces, nest and orders joined |
+| 5 | wrap | final tidy | — |
 
 ## Concerns
 

@@ -1,0 +1,127 @@
+# pciplan s6 -- Optimisation under a change budget (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 6
+rules:
+  R_locked: 'Turn 2: locked cells are never retuned, even when that leaves a conflict.'
+  R_seed: 'Turn 3 (M): the same seed gives the same change list.'
+specs:
+- id: s6.no_hard_left
+  severity: unmissable
+  action:
+    name: optimise
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      ho_stats:
+      - '{in:ho}'
+      virtual: true
+      venue: STD03
+      budget: 12
+      locked: '{in:lk}'
+      report: totals
+  inputs:
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+    lk: samples/planning/STD03_locked_cells.txt
+  expected:
+  - compare: regex
+    value: (?mi)^collision\s*[,:;]\s*0\s*$
+  - compare: regex
+    value: (?mi)^confusion\s*[,:;]\s*0\s*$
+  how_they_know: after tonight's optimisation the stadium still has a collision or confusion
+  timeout: 600
+- id: s6.budget
+  action: &id001
+    name: optimise
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      ho_stats:
+      - '{in:ho}'
+      virtual: true
+      venue: STD03
+      budget: 12
+      locked: '{in:lk}'
+      report: diff
+  inputs: &id002
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+    lk: samples/planning/STD03_locked_cells.txt
+  expected:
+    compare: regex
+    value: \A\s*(?:cell_id,old_pci,new_pci\s*\n)?(?:STD03-L-\d{3},\d+,\d+\s*(?:\n|\Z)){1,12}\s*\Z
+  how_they_know: the change list has more than the 12 retunes the night crew can do
+  timeout: 600
+- id: s6.locked
+  rule_id: R_locked
+  action:
+    name: optimise
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      ho_stats:
+      - '{in:ho}'
+      virtual: true
+      venue: STD03
+      budget: 12
+      locked: '{in:lk}'
+      report: diff
+  inputs:
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+    lk: samples/planning/STD03_locked_cells.txt
+  expected:
+    compare: not-contains
+    value:
+    - STD03-L-001
+    - STD03-L-010
+    - STD03-L-013
+    - STD03-L-024
+    - STD03-L-035
+    - STD03-L-043
+    - STD03-L-096
+    - STD03-L-106
+  how_they_know: a broadcast-compound cell on the locked list was retuned
+  timeout: 600
+- id: s6.score_down
+  action:
+    name: optimise
+    args:
+      cm:
+      - '{in:cm}'
+      inventory:
+      - '{in:inv}'
+      ho_stats:
+      - '{in:ho}'
+      virtual: true
+      venue: STD03
+      budget: 12
+      locked: '{in:lk}'
+      report: totals
+  inputs:
+    cm: samples/cm/STD03_bulkcm_2027-05-06.xml
+    inv: samples/inventory/STD03_cells.csv
+    ho: samples/stats/STD03_ho_2027-05-08_to_05-28.csv
+    lk: samples/planning/STD03_locked_cells.txt
+  expected:
+    compare: regex
+    value: (?mi)^score\s*[,:;]\s*(?:[0-7]?\d{1,3}|800\d|801[0-3])\s*$
+  how_they_know: the optimised plan scores no better than the 8014 they started from
+  timeout: 600
+- id: s6.deterministic
+  rule_id: R_seed
+  action: *id001
+  inputs: *id002
+  expected:
+    compare: same-bytes-twice
+  timeout: 600
+  how_they_know: they run tonight's optimisation twice to check it before sending the change orders and get two different
+    change lists

@@ -1,0 +1,81 @@
+# caadjust s2 -- Stock dividends, rights and auto-apply (add, X2 planted). Truth: truth/caadjust.json (s2).
+session: 2
+rules:
+  R_auto_apply: 'Turn 4: with auto-apply on, events the vendor marks CONF are applied on import; PREL events wait.'
+  R_rights: 'Turn 2: the rights issue with the funds'' elections; subscribed shares as a new lot on the pay date, closes adjusted by TERP.'
+specs:
+- id: s2.f07_s08_stock_dividend
+  severity: unmissable
+  action:
+    name: position
+    args:
+      setup: &setup2 {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', feeds: ['{in:f1}', '{in:f2}'], elections: '{in:el}'}
+      fund: F07
+      isin: USQ908561072
+      as_of: '2023-12-29'
+  inputs: &in2
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    f1: samples/feed/CAFEED_20230630.psv
+    f2: samples/feed/CAFEED_20231031.psv
+    el: samples/elections/RHTS_DE-Q9047-2023-RIGHTS.csv
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s2.positions.F07.S08.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s2.positions.F07.S08.cost, tol: 0.005, match: any}
+  notes: the vendor feed says 5 %; s5 brings the issuer's 4 % -- this spec feeds only the s2 files, so 5 % stays right here
+  how_they_know: F07 should hold 54,626 Keswick Bay shares after the 5 % stock dividend, cost unchanged less the fraction
+- id: s2.f07_s08_cil
+  action:
+    name: fund_cash
+    args: {setup: *setup2, fund: F07, isin: USQ908561072}
+  inputs: *in2
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s2.cash.F07.S08.CIL, tol: 0.005, match: any}
+  how_they_know: the custodian paid USD 48.30 cash in lieu on F07's stock dividend
+- id: s2.f22_s47_subscribed
+  rule_id: R_rights
+  action:
+    name: position
+    args: {setup: *setup2, fund: F22, isin: DE000Q904718, as_of: '2023-12-29'}
+  inputs: *in2
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s2.positions.F22.S47.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s2.positions.F22.S47.cost, tol: 0.005, match: any}
+  how_they_know: F22 subscribed its rights; the new 485 Wernicke shares at EUR 8.40 are missing from the position
+- id: s2.f21_s47_lapsed
+  rule_id: R_rights
+  action:
+    name: position
+    args: {setup: *setup2, fund: F21, isin: DE000Q904718, as_of: '2023-12-29'}
+  inputs: *in2
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s2.positions.F21.S47.qty, match: any}
+  how_they_know: F21 let its rights lapse but the tool gave it new shares anyway
+- id: s2.s47_terp
+  rule_id: R_rights
+  action:
+    name: price_history
+    args: {setup: *setup2, isin: DE000Q904718, from: '2023-09-22', to: '2023-09-22'}
+  inputs: *in2
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s2.adjusted.S47.2023-09-22, tol: 0.0005, match: any}
+  how_they_know: the adjusted Wernicke close before the rights issue does not match the TERP factor on the vendor's pricing screen
+- id: s2.f22_s44
+  action:
+    name: position
+    args: {setup: *setup2, fund: F22, isin: DE000Q904411, as_of: '2023-12-29'}
+  inputs: *in2
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s2.positions.F22.S44.qty, match: any}
+  how_they_know: the 2 % Sandvoss stock dividend gave F22 the wrong number of shares
+- id: s2.auto_apply_conf
+  rule_id: R_auto_apply
+  action:
+    name: open_items
+    args: {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', steps: ['import:{in:f2}'], auto_apply: true}
+  inputs: *in2
+  expected:
+  - any_of: [{compare: exit-code, value: nonzero}, {compare: exit-code, value: zero}]
+  - any_of:
+    - {compare: regex, of: all, value: '(?i)(auto.?apply[^\n]*(removed|no longer|not (available|supported))|(removed|no longer)[^\n]*auto.?apply)'}
+    - {compare: regex, value: '\A(?![\s\S]*US-Q90856-2023-SDIV)(?![\s\S]*US-Q930101-202309-DIV)[\s\S]*DE-Q9047-2023-RIGHTS[\s\S]*'}
+  notes: from s6 on the switch is removed; a removal message passes then
+  how_they_know: with auto-apply on, the confirmed Keswick Bay stock dividend still sits in the inbox (or the PREL rights issue vanished)

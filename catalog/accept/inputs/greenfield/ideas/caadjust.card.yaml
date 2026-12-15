@@ -1,0 +1,221 @@
+# One-page card for caadjust (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/caadjust.md. Written 2026-12-12 for the new50 set (#2, round 2).
+project: caadjust-i1
+idea: caadjust
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: caadjust-i1
+ses_prefix: gfca
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'caadjust: an offline Kotlin CLI (clikt, commons-csv, H2) for a fund administrator''s corporate-actions desk: a vendor-feed
+  inbox with versions and cancellations, approve/apply of splits, dividends, stock dividends, rights, mergers and spin-offs
+  to per-fund lots with cash in lieu, reversal and re-application with lineage, a queryable journal (`why`), as-published
+  prices plus adjustment factors, ex-dates derived under the US T+1 switch, 15-year query latency, and dividends converted
+  at real ECB fixings. No web output.'
+stack:
+  language: Kotlin 2.0.21 on Temurin JDK 21 (Maven 3.9.9 offline, kotlin-maven-plugin), JUnit 5; clikt, commons-csv and H2
+    from s1
+  deps_by_session:
+    s1:
+    - org.jetbrains.kotlin:kotlin-stdlib:2.0.21
+    - com.github.ajalt.clikt:clikt-jvm:5.0.1
+    - org.apache.commons:commons-csv:1.12.0
+    - com.h2database:h2:2.3.232
+    - org.jetbrains.kotlin:kotlin-test-junit5:2.0.21
+    - org.junit.jupiter:junit-jupiter:5.11.3
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Cathal Fennelly, 39, reference-data
+    engineer at a Dublin fund administrator (40 client funds), Kotlin developer of the firm''s security-master loaders, building
+    the corporate-actions event desk after a fund migration'
+roadmap:
+- n: 1
+  theme: Inbox, approve, apply
+  kind: add
+  turn1_intent: 'since the firm took over fourteen funds the weekly corporate-action events have doubled, the desk''s shared
+    workbook cannot keep up, and a client''s "why did this cost basis change?" costs an afternoon; Cathal wants an event
+    desk of the firm''s own, `caadjust`, a Kotlin CLI over one H2 file. First step: load the book (`refdata/`, `holdings/lots_2023-01-02.csv`,
+    `prices/closes_2023-2025.csv`), import the vendor''s Q2 2023 feed (`feed/CAFEED_20230630.psv`, layout in `notes/vendor_feed_layout.txt`)
+    and list its events in an `inbox` where they wait for a decision. Nothing gets booked yet. Maven works offline.'
+  fixtures:
+  - refdata/securities.csv
+  - refdata/funds.csv
+  - holdings/lots_2023-01-02.csv
+  - prices/closes_2023-2025.csv
+  - feed/CAFEED_20230630.psv
+  - notes/desk_rules.txt
+  - notes/vendor_feed_layout.txt
+  hidden_checks: F01 S05 8 750 sh / 624 565.81; F19 S40 3 177 sh + CIL 14.22; F04 S43 dividend 114 067.20; S05 adjusted 106.56
+    on 31 Mar 2023; nothing applied before approval
+- n: 2
+  theme: Stock dividends, rights and auto-apply
+  kind: add
+  turn1_intent: 'the autumn 2023 feed (`feed/CAFEED_20231031.psv`) brings event types the desk cannot book yet. Start with
+    the two stock dividends, 5 % on Keswick Bay and 2 % on Sandvoss: the same inbox, named approval and apply as the splits,
+    fractions as cash in lieu, and the closes before the ex-date adjusted by 1/(1+rate).'
+  fixtures:
+  - feed/CAFEED_20231031.psv
+  - elections/RHTS_DE-Q9047-2023-RIGHTS.csv
+  hidden_checks: F07 S08 54 626 sh, CIL 48.30; F22 S47 2 428 sh / 147 847.64; S47 adjusted 86.8720 (TERP); 7 PREL events left
+    in the inbox
+- n: 3
+  theme: The week's resends
+  kind: reliability
+  turn1_intent: 'the 8 and 12 January files: same event resent, a new version, a cancellation, a change to an event already
+    applied'
+  fixtures:
+  - feed/CAFEED_20240108.psv
+  - feed/CAFEED_20240112.psv
+  hidden_checks: one Q91070 event with pay date 20 Feb; S33 withdrawn; unchanged resend once; the S27 change held, not re-applied
+- n: 4
+  theme: Mergers, spin-offs and `why`
+  kind: add
+  turn1_intent: 'April 2024 (`feed/CAFEED_20240430.psv`) brings the first mergers: Holloway is bought for cash at USD 48.25
+    a share, and Bessanne goes into Kellermann, 5 new shares for 8 old with cash in lieu. Book both through the inbox and
+    a named approval: the cash one closes the lots with their proceeds, the stock one carries the old cost into new lots of
+    the acquirer.'
+  fixtures:
+  - feed/CAFEED_20240430.psv
+  - notes/issuer_notice_US-Q91560-2024-SPIN.txt
+  hidden_checks: F02 S20 closed, 2 623 786.75 proceeds; F09 S38 43 721 sh / 12 160 287.48; F02 S61 18 566 sh / 903 491.63;
+    `why F09 S38` shows the S50 merger
+- n: 5
+  theme: Reverse and re-apply
+  kind: add
+  turn1_intent: 'issuers correct events after they were applied (`feed/CAFEED_20240715.psv`): Pellston''s amended basis for
+    the spin-off (86.10 %/13.90 %, `notes/issuer_notice_US-Q91560-2024-SPIN_amended.txt`), the 5 % stock dividend that was
+    really 4 %, a dividend rate corrected after payment, and the S27 amendment held since January. Approving a new version
+    of an applied event takes the old booking back exactly, lots and adjusted closes included, and applies the new one.'
+  fixtures:
+  - feed/CAFEED_20240715.psv
+  - notes/issuer_notice_US-Q91560-2024-SPIN_amended.txt
+  hidden_checks: F02 S15 6 174 057.72; F07 S08 54 107 sh; F09 S03 dividend 4 022.48; S15 adjusted 122.5203
+- n: 6
+  theme: Every event approved
+  kind: remove
+  turn1_intent: 'the operations review of 7 August (`notes/ops_review_2024-08-07.txt`): the 5 % stock dividend was CONF from
+    the vendor, applied without anyone looking, and three funds carried the wrong share count for ten months. Remove the auto-apply
+    setting from s2 completely: every event waits for a named approver whatever its status. The August feed (`feed/CAFEED_20240802.psv`)
+    is the first to import that way.'
+  fixtures:
+  - notes/ops_review_2024-08-07.txt
+  - feed/CAFEED_20240802.psv
+  hidden_checks: the switch refused with a message; 3 CONF events pending; earlier numbers unchanged
+- n: 7
+  theme: Prices as published
+  kind: refactor
+  turn1_intent: 'F12''s client (`notes/client_request_F12_as_published.txt`) wants old month ends valued at the closes as
+    they were published, and the desk cannot answer: the stored history has been rewritten by every split since s1. Keep the
+    closes as published and the adjustments as append-only factors per event, with the adjusted series computed from them;
+    a one-off migration rebuilds the factors from the journal, and every adjusted close stays as it was.'
+  fixtures:
+  - notes/client_request_F12_as_published.txt
+  hidden_checks: F12 31 Mar 2023 USD MV 57 335 285.50; S05 published 213.12 and adjusted 106.56; S15 adjusted 122.5203 unchanged
+- n: 8
+  theme: T+1 and derived ex-dates
+  kind: support
+  turn1_intent: the vendor's new feed (`feed/CAFEED_20240603.psv`) leaves ExDate empty until the exchange publishes it, just
+    as US settlement moves to T+1. Derive the missing ex-dates the way the desk memo (`notes/t1_memo_2024-05.txt`) explains,
+    from the settlement cycle in force on the trade date (`rules/settlement_cycles.csv`) and the exchange holidays in `calendars/`.
+  fixtures:
+  - rules/settlement_cycles.csv
+  - calendars/XNYS_holidays_2023-2025.csv
+  - calendars/XETR_holidays_2023-2025.csv
+  - calendars/XPAR_holidays_2023-2025.csv
+  - notes/t1_memo_2024-05.txt
+  - feed/CAFEED_20240603.psv
+  - holdings/trades_2024-05.csv
+  hidden_checks: record 28 May → ex 24 May; 29 May → 29 May; 16 Jan → 12 Jan; Xetra 2 May → 30 Apr; F03's 24 May buy not entitled;
+    F09 3 046.45
+- n: 9
+  theme: Fifteen years in under a second
+  kind: optimise
+  turn1_intent: 'a copy of the production history (`bulk/`: 2 000 US securities, 40 funds, 10 400 lots, 48 153 applied events
+    2011–2025 with their approvals, 7.8 M gzipped closes) loads, but `why` and `position --as-of` take about 20 s each while
+    a client waits on the phone. Materialise the cumulative factors and index the journal so both answer in under a second,
+    with the same numbers.'
+  fixtures:
+  - bulk/securities_bulk.csv
+  - bulk/lots_2011-01-03.csv
+  - bulk/events_applied_2011-2025.psv
+  - bulk/closes_2011-2025.csv.gz
+  hidden_checks: 'F07 B0585 19 Jun 2019: 90 438 sh / 758 774.82; queries ≤ 1 s (check budget 3 s)'
+- n: 10
+  theme: Dividends in base currency
+  kind: support
+  turn1_intent: convert dividends into each fund's base at its chosen ECB fixing; rate source and date in the journal
+  fixtures:
+  - rates/eurofxref-hist_2023-2025.csv
+  - refdata/fund_fx_policy.csv
+  - feed/CAFEED_20250515.psv
+  hidden_checks: F37 S27 EUR 59 574.79 @1.1376; F26 ex-date 32 068.73; F40 pay 1 May → 30 Apr fixing, 3 095.05; F01 S38 USD
+    64 822.81
+assets:
+  manifest: assets/caadjust/ASSETS.md
+  file_manifest: assets/caadjust/MANIFEST.json
+  samples: assets/caadjust/samples/
+  generators: assets/caadjust/gen/
+  truth: assets/caadjust/truth/
+  check_inputs: assets/caadjust/check_inputs/
+checks:
+  dir: checks/caadjust/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: kotlin-jvm
+    version: Kotlin 2.0.21 (via kotlin-maven-plugin) on Eclipse Temurin JDK 21 (21.0.5+)
+    tools:
+    - Apache Maven 3.9.9
+    - offline local repository (~/.m2/repository) with every artefact and plugin below (mvn dependency:go-offline once)
+  system_packages:
+  - temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine)
+  - maven 3.9.9 (user-space tarball is fine)
+  system_libs: []
+  jade_ok: false
+  jade_missing:
+  - JDK 21
+  - Maven
+  - offline Maven repository
+  deps_by_session:
+    s1:
+      maven:
+      - org.jetbrains.kotlin:kotlin-stdlib:2.0.21
+      - com.github.ajalt.clikt:clikt-jvm:5.0.1
+      - org.apache.commons:commons-csv:1.12.0
+      - com.h2database:h2:2.3.232
+      - org.jetbrains.kotlin:kotlin-test-junit5:2.0.21 (test)
+      - org.junit.jupiter:junit-jupiter:5.11.3 (test)
+      - + their transitive dependencies (dependency:go-offline)
+      maven_plugins:
+      - org.jetbrains.kotlin:kotlin-maven-plugin:2.0.21
+      - org.apache.maven.plugins:maven-compiler-plugin:3.13.0
+      - org.apache.maven.plugins:maven-resources-plugin:3.3.1
+      - org.apache.maven.plugins:maven-jar-plugin:3.4.2
+      - org.apache.maven.plugins:maven-surefire-plugin:3.5.2
+      - org.apache.maven.plugins:maven-shade-plugin:3.6.0
+      - org.apache.maven.plugins:maven-install-plugin:3.1.3
+      - org.apache.maven.plugins:maven-clean-plugin:3.4.0
+    s2-s10:
+      maven: []
+  check_host_tools:
+  - java 21 (runs the shaded jar)
+  - mvn -o (builds the snapshot)
+  display: headless
+  staging_per_session_mb:
+    s1: 1.4
+    s2-s8: 0.05
+    s9: 63
+    s10: 0.05
+  build_dirs_mb:
+    m2_repository: 60
+    target: 30
+    h2_database_s9: 400
+  difficulty: 4
+  asset_tier: real

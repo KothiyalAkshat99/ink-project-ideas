@@ -1,0 +1,28 @@
+# spanwise s2 -- align on targets (add). Truth: truth/s2_corners_P1N.csv, truth/s2_residuals_P1N.csv.
+session: 2
+rules:
+  R_residual: "Turn 2: report the residual per target in pixels."
+  R_same_frame: 'Turn 3 (B?): the warped image has the old photo''s size, so the two can be flicked.'
+specs:
+- id: s2.corners
+  severity: unmissable
+  action: {name: align_corners, args: {old: '{in:o}', new: '{in:n}', points: '{in:p}'}}
+  inputs: {o: samples/photos/visit_2019-06/P6120113.JPG, n: samples/photos/visit_2025-06/P6180035.JPG, p: samples/alignment/B127-P1N_points.csv}
+  expected: {compare: csv-equal, truth: truth/s2_corners_P1N.csv, tol: 1.5}
+  how_they_know: when he flicks between the old photo and the warped new one, the pier edges jump
+- id: s2.residuals
+  rule_id: R_residual
+  action: {name: align_residuals, args: {old: '{in:o}', new: '{in:n}', points: '{in:p}'}}
+  inputs: {o: samples/photos/visit_2019-06/P6120113.JPG, n: samples/photos/visit_2025-06/P6180035.JPG, p: samples/alignment/B127-P1N_points.csv}
+  expected: {compare: csv-equal, truth: truth/s2_residuals_P1N.csv, tol: 0.25}
+  how_they_know: the residuals are far from what his own Excel fit gives for the five stickers
+- id: s2.warp_size
+  rule_id: R_same_frame
+  action: {name: warp, args: {old: '{in:o}', new: '{in:n}', points: '{in:p}'}}
+  inputs: {o: samples/photos/visit_2019-06/P6120113.JPG, n: samples/photos/visit_2025-06/P6180035.JPG, p: samples/alignment/B127-P1N_points.csv}
+  expected: {compare: regex, value: '^png 1200x900\s*$'}
+  how_they_know: the warped picture is a different size from the 2019 photo, so his viewer cannot flick between them
+- id: s2.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: dotnet test fails

@@ -1,0 +1,46 @@
+# s4 -- Plug corrections (add). Truth: truth/truth.json (s4).
+session: 4
+rules:
+  R_legacy_import: 'Turn 4 (add): import last year''s workbook export and compare it with this year''s corrected numbers.'
+specs:
+- id: s4.fit_8c
+  severity: unmissable
+  action: {name: fit_correction, args: {plug_file: '{in:p}', ref_file: '{in:r}'}}
+  inputs: {p: samples/standby/bench/paired/8cbfea9c1d54_shelly_steps.csv, r: samples/standby/bench/paired/8cbfea9c1d54_wt310e_steps.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s4.8cbfea9c1d54.gain, tol: 0.01, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s4.8cbfea9c1d54.offset_w, tol: 0.02, match: any}
+  how_they_know: her own spreadsheet fit of the step means gives gain 0.987 and offset -0.855 W
+- id: s4.fit_3c
+  action: {name: fit_correction, args: {plug_file: '{in:p}', ref_file: '{in:r}'}}
+  inputs: {p: samples/standby/bench/paired/3c8a1fd2e0b7_shelly_steps.csv, r: samples/standby/bench/paired/3c8a1fd2e0b7_wt310e_steps.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s4.3c8a1fd2e0b7.gain, tol: 0.01, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s4.3c8a1fd2e0b7.offset_w, tol: 0.02, match: any}
+  how_they_know: the second plug's fit disagrees with the step means she can read off the files
+- id: s4.house14_corrected
+  action: {name: apply_correction, args: {file: '{in:k}', paired: [['{in:p}', '{in:r}']]}}
+  inputs: {k: samples/standby/house14/stb_house14_shelly.csv, p: samples/standby/bench/paired/8cbfea9c1d54_shelly_steps.csv, r: samples/standby/bench/paired/8cbfea9c1d54_wt310e_steps.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s4.house14_standby.raw_mean_w, tol: 0.03, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s4.house14_standby.corrected_mean_w, tol: 0.03, match: any}
+  how_they_know: the corrected standby of the house-14 box should land near the 8.56 W the bench meter gave
+- id: s4.below_floor
+  action: {name: apply_correction, args: {file: '{in:t}', paired: [['{in:p}', '{in:r}']]}}
+  inputs: {t: samples/standby/house09/tv_house09_wk10_shelly.csv, p: samples/standby/bench/paired/3c8a1fd2e0b7_shelly_steps.csv, r: samples/standby/bench/paired/3c8a1fd2e0b7_wt310e_steps.csv}
+  expected:
+  - {compare: regex, value: '(?i)floor|below|cannot be corrected|not corrected'}
+  - {compare: not-contains, value: ['-0.73', '-0.731']}
+  how_they_know: the TV's night readings come out as negative watts after correction
+- id: s4.legacy_import
+  rule_id: R_legacy_import
+  action: {name: import_sheet, args: {file: '{in:l}'}}
+  inputs: {l: samples/standby/legacy/survey2025_results.csv}
+  expected:
+  - {compare: contains, value: '9.5'}
+  - {compare: regex, value: '(?i)HH22'}
+  how_they_know: last year's HH14 set-top box value (9.5 W) is missing, or the HH22 row with no numbers is silently read as 0 or dropped
+- id: s4.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

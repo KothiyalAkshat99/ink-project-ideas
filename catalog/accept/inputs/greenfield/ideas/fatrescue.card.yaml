@@ -1,0 +1,166 @@
+# One-page card for fatrescue (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/fatrescue.md. Written 2026-12-11 by the enrichment pass.
+project: fatrescue-i1
+idea: fatrescue
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: fatrescue-i1
+ses_prefix: gffr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'fatrescue: a C11 tool (CMake + Ninja, greatest tests) that reads dd images of FAT12/16/32 and exFAT media behind
+  MBR or GPT strictly read-only: lists and extracts with correct Polish names and dates, recovers deleted files with honest
+  complete/partial/overwritten status, survives a wiped FAT and ddrescue bad-sector maps, carves JPEGs and reassembles interleaved
+  MP4s, keeps jobs in SQLite (resume by image SHA-256), and writes a printable customer report (Markdown + PNG thumbnails
+  via libjpeg/libpng). No web output.'
+stack:
+  language: C11, gcc 13, CMake 3.28 + Ninja, greatest 1.5 (vendored header), ctest; system sqlite3 from s6, libjpeg + libpng
+    from s9
+  deps_by_session:
+    s1:
+    - greatest (vendored header)
+    s6:
+    - sqlite3 (system, pkg-config)
+    s9:
+    - libjpeg
+    - libpng
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a former point-of-sale firmware
+    C engineer who now runs a one-man repair shop and recovers customers'' cards and sticks from dd images'
+roadmap:
+- n: 1
+  theme: What's on this SD image
+  kind: add
+  turn1_intent: 'Oskar wants his own recovery tool in C for the cards customers bring to his shop, working only on dd images
+    and never writing to them. First move: info shows the partitions and ls lists every file and folder with size and dates
+    as CSV.'
+  fixtures:
+  - images/s1/sd-wedding.img
+  - images/s1/stick-nombr.img
+  hidden_checks: Partition at LBA 8192 (FAT32); all 2,124 files in 30 folders listed with long names; the 10 fragmented
+    files show their runs; the planted chain loop errors instead of hanging; a superfloppy stick is read; per-folder totals
+    match; the image hash never changes.
+- n: 2
+  theme: Get them out, with proper names
+  kind: add
+  turn1_intent: 'listing is not enough, the customer wants the files. `fatrescue get IMG OUT` copies everything out into a
+    folder with the same structure and the correct dates. The first job for it is `images/s2/stick-polish.img` from a customer
+    in Łódź: the names have to come out the way the customer knows them, Polish letters included.'
+  fixtures:
+  - images/s2/stick-polish.img
+  - images/s1/sd-wedding.img
+  hidden_checks: Extracted MD5s match; CP852 8.3 and emoji LFN names are correct UTF-8; the orphan LFN is not attached;
+    case-only twins both survive; md5sum -c on the manifest passes; one-folder extract has exactly that folder.
+- n: 3
+  theme: Deleted photos
+  kind: add
+  turn1_intent: 'a classic job: the customer deleted the whole DCIM folder by mistake (`images/s3/sd-deleted.img`). Before
+    he promises anything he wants to see what is still there: `fatrescue ls IMG --deleted` lists the deleted files with their
+    names and says for each one whether it is complete, partial (and how many bytes are still good) or overwritten.'
+  fixtures:
+  - images/s3/sd-deleted.img
+  hidden_checks: 40 complete photos byte-exact; 3 partial with valid bytes; 2 overwritten not delivered; first letters restored
+    from long names; recovered files keep their dates; the image is unchanged.
+- n: 4
+  theme: The big exFAT one
+  kind: support
+  turn1_intent: 'new customer: a camera card her laptop formatted (`images/s4/sdxc-exfat.img`). It is exFAT, which the tool
+    has never seen, and `ls` shows nothing. Wants to list it and copy the files out with `get`, like the cards before.'
+  fixtures:
+  - images/s4/sdxc-exfat.img
+  hidden_checks: All live files and the 5 deleted ones byte-exact; local times right with +60/+120 offsets; the fragmented
+    photo shows 3 runs; ŁĄKA.JPG finds Łąka.jpg; label, serial and bitmap free space correct; FAT results unchanged.
+- n: 5
+  theme: Damaged media
+  kind: reliability
+  turn1_intent: 'a nasty one: the stick has bad spots, ddrescue left a map file (`images/s5/stick-damaged.map`), and the first
+    FAT looks wiped. Wants out of it what can still be got out, and to be told which files are damaged.'
+  fixtures:
+  - images/s5/stick-damaged.img
+  - images/s5/stick-damaged.map
+  - images/s5/stick-fat-mismatch.img
+  - images/s5/unreadable.img
+  hidden_checks: FAT2 and the backup boot sector are used and said; the three damaged files are named with 8 KiB lost each;
+    the 12 FAT disagreements, 2 cross-linked pairs and 3 lost chains are reported.
+- n: 6
+  theme: Find photos without names, and a job list
+  kind: add
+  turn1_intent: Carve the photos from a formatted card's free space and save them named by capture time, with camera make,
+    model and capture time as columns; embedded thumbnails are not photos of their own.
+  fixtures:
+  - images/s6/sd-formatted.img
+  hidden_checks: The 117 contiguous photos byte-exact, no thumbnail copies; names from capture time; the job is found by
+    image hash under another file name; a carve killed mid-way resumes without duplicates.
+- n: 7
+  theme: The drone videos
+  kind: add
+  turn1_intent: 'a customer''s drone card (`images/s7/drone.img`): photos came back fine, but the two deleted videos that
+    `get --deleted` recovers won''t play. The drone records a big video and a small copy at the same time, which he suspects
+    matters. Wants both videos back whole.'
+  fixtures:
+  - images/s7/drone.img
+  hidden_checks: Main and proxy MP4 byte-exact; the third video is partial, not whole, and verify names where it breaks
+    (chunk 251); 40 s / 1280x720 shown; earlier results unchanged.
+- n: 8
+  theme: Old dashcams and big sticks
+  kind: support
+  turn1_intent: 'two old ones this week in `images/s8/`: a dashcam with a tiny FAT16 card (`dashcam-fat16.img`) and an old
+    floppy a customer brought (`floppy.img`, FAT12). Wants both listed and copied out like any other card.'
+  fixtures:
+  - images/s8/floppy.img
+  - images/s8/dashcam-fat16.img
+  - images/s8/stick-gpt.img
+  - images/s8/stick-gpt-primary-broken.img
+  - images/s8/mbr-extended.img
+  hidden_checks: Floppy and dashcam files byte-exact; GPT names and GUIDs listed, backup GPT used when the primary is broken;
+    the unlisted volume flagged as possible; --partition 2 lists only that volume and 3 errors.
+- n: 9
+  theme: Fast + customer report
+  kind: optimise
+  turn1_intent: Make listing and carving a full card fast with bounded memory and the same photos back, and remove the misleading
+    guess-names mode.
+  fixtures:
+  - images/s9/big-dense.img (generated, manifest)
+  hidden_checks: ls < 1 s and carve < 15 s within 128 MB; the report carries the image SHA-256 and 960 files; thumbnails
+    are PNG ≤ 160 px; guess-names is refused; verify-out names a changed and a deleted file.
+- n: 10
+  theme: Paweł's first jobs
+  kind: support
+  turn1_intent: 'Paweł in Gdynia used the tool for a week on his own customers and sent notes. The first one is a job he had
+    to send away: on a USB stick (`images/s10/stick-4kn.img`) it says "no FAT found", though Windows opens it. Oskar wants
+    that stick read; the rest of the notes come after it.'
+  fixtures:
+  - images/s10/stick-4kn.img
+  - images/s10/card-fsinfo-stale.img
+  - images/s10/pawel-notes.txt
+  hidden_checks: The 4Kn stick extracts byte-exact; free space follows the FAT with the stale FSInfo said; earlier listings
+    unchanged; orphan explained; selftest passes; a -Wall -Wextra -pedantic -std=c11 build is clean.
+assets:
+  manifest: assets/fatrescue/ASSETS.md
+  file_manifest: assets/fatrescue/MANIFEST.json
+  samples: assets/fatrescue/samples/
+  generators: assets/fatrescue/gen/
+  truth: assets/fatrescue/truth/
+checks:
+  dir: checks/fatrescue/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: gcc 13, CMake 3.28, Ninja; greatest 1.5 header vendored in third_party/
+  system_libs: libsqlite3-dev (s6+), libjpeg-dev + libpng-dev (s9+), via pkg-config
+  qa_tools: md5sum, sha256sum, file, cp --sparse=always on the check host
+  display: headless
+  staging_per_session_mb: 280
+  staging_mb_per_session: {s1: 67, s2: 151, s3: 42, s4: 101, s5: 92, s6: 42, s7: 101, s8: 236, s9: 252, s10: 109}
+  staging_note: 'apparent (dense) sizes of the session''s images; check inputs per session at most 294 MB (s9: big-dense
+    + the s3 card). Images are sparse on disk (s9 ~ 190 MB, the rest 0.1-35 MB each); copy with cp --sparse=always'
+  asset_generation: python3 + Pillow + numpy + the pinned ffmpeg n9.0.2 static build (imageio-ffmpeg binary, see ASSETS.md)
+    for s1/s4/s6/s7/s8 to run gen/make_images.py; s9 via --scale
+  difficulty: 5
+  asset_tier: generated

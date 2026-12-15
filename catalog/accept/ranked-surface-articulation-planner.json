@@ -122,7 +122,7 @@
     {
       "theme": "Flatten the domed top",
       "kind": "add",
-      "intent": "The v4 hood has a domed crown on the TOP; flatten it by least-squares conformal mapping (Eigen is now in third_party/), scale the flat pattern so its area equals the 3-D area, report the worst edge strain in percent and write a strain map SVG; the side panels still unroll exactly. File in models/s4/.",
+      "intent": "The v4 hood (`models/s4/hood_v4_dome.obj`) has a 38 mm domed crown on the TOP, and such a panel cannot be unrolled: today the tool refuses it. Flatten it by least-squares conformal mapping (Eigen 3.4 is now in `third_party/`), with the flat pattern holding as much cloth as the surface. The sides must still unroll exactly. The TOP is written as triangles.",
       "fixtures": "`models/s4/hood_v4_dome.obj`",
       "check": "TOP DXF area 1.3676 m2 (+-0.2 %); worst strain 1.06 % (+-0.15); SVG written; SIDE_P outline unchanged; the whole hood no longer refused; on request mean strain 0.449 % and the seam table shows TOP longer than SIDE_P by 9.1 mm and BACK by 6.9 mm (+-0.8).",
       "followups": [
@@ -133,47 +133,67 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "mean strain as well as the worst",
-          "check": "strain stats"
+          "intent": "a flat dome always pulls somewhere, and he has to know where the cloth must stretch: the worst and the mean edge strain in percent, to hold against the plug-in, and a strain map as SVG that shows the spot (R_strain, R_mean_strain)",
+          "check": "strain report"
         },
         {
           "when": "turn 4 (Q)",
-          "intent": "why do two pinned points not change the shape; explanation only",
+          "intent": "why two pinned points do not change the shape; explanation only",
           "check": "LSCM"
         },
         {
-          "when": "turn 5 (T)",
-          "intent": "seam table now shows the domed TOP edges against the sides",
+          "when": "turn 5 (T (X1))",
+          "intent": "the seam table now shows the domed TOP edges against the sides",
           "check": "mismatch"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a crown with more than his cloth takes needs a dart: try cuts from the edge towards the worst spot, show for one and for two darts how far the strain comes down and how much seam they cost, and write the pattern with the one he picks (no spec)",
+          "check": "relief darts"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: domed panels",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Seam allowance and notches",
       "kind": "add",
-      "intent": "Add the allowances from patterns/seam_types.csv (25 mm welded, 15 mm sewn, 40 mm hem on free edges) as the knife line on layer CUT, keep the sew line on layer PEN, and put notches as short LINEs on layer NOTCH every 300 mm along each seam from its aft/port end on both panels, so the sewers can line panels up.",
+      "intent": "The patterns so far are the sew line only, and nobody can cut cloth on that. Add the allowance from `patterns/seam_types.csv`: the knife line on layer CUT, outside the sew line by what that seam needs, welded or sewn, with clean corners, and the sew line kept on layer PEN. First the seams; the free edges and the notch spacing in that table come after.",
       "fixtures": "`patterns/seam_types.csv`",
       "check": "SIDE_P cut area 1.0410 m2 and TOP 1.4662 m2 (+-0.4 %, mitred corners); PEN line still the 0.920 m2 outline; SIDE_P has 6 notches and TOP 11 (matching their neighbours); BACK's hem edge 40 mm (1.5325 m2) on request; panel name text on PEN on request.",
       "followups": [
         {
           "when": "turn 2 (B? (fallback Q))",
-          "intent": "the welded seam got 15 mm; the table says 25",
+          "intent": "the welded seam got 15 mm",
           "check": "allowance lookup"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "free edges take the hem from the table",
+          "intent": "free edges take the hem from the table, with mitred corners where a hem meets a seam (R_hem)",
           "check": "hem"
         },
         {
           "when": "turn 4 (add)",
-          "intent": "panel name and job number written on the pattern",
+          "intent": "panel name and job number on the pattern (R_label)",
           "check": "TEXT"
         },
         {
-          "when": "turn 5 (W?)",
-          "intent": "after the label change the notches moved off the sew line",
+          "when": "turn 5 (add)",
+          "intent": "two panels have to be sewn together without creeping: notches as short LINE entities on layer NOTCH, every 300 mm along each seam from its aft/port end, stopping 50 mm short of the far end, on both panels so that they line up (R_notches)",
+          "check": "notches"
+        },
+        {
+          "when": "turn 6 (W?)",
+          "intent": "after the notches a label sits across the sew line, or the notches moved off it",
           "check": "notch positions"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: layers and the table",
+          "check": "—"
         }
       ]
     },
@@ -209,7 +229,7 @@
     {
       "theme": "Ease the mismatched seams",
       "kind": "add",
-      "intent": "On the four-bow bimini the flattened panels' shared edges differ; print the worst seam mismatch, ease seams over 3 mm by adjusting the longer side's pattern edge, list what was changed, and leave seams under the threshold alone. File in models/s7/.",
+      "intent": "On the four-bow bimini the flattened panels' shared edges differ; print a \"worst seam mismatch\" line, ease every seam over 3 mm by adjusting the longer side's pattern edge (end points fixed), print what was changed, and leave seams under the threshold alone. File in `models/s7/`. The v4 hood's domed TOP keeps its pattern and its reported worst strain.",
       "fixtures": "`models/s7/bimini_4bow.obj`",
       "check": "Worst mismatch 4.9 mm (+-0.7) on AFT|MID before; easing names AFT|MID; worst under 1 mm after; FWD|MID (1.2 mm) untouched; threshold option eases FWD|MID at 1 mm; the hood strain unchanged.",
       "followups": [
@@ -281,24 +301,34 @@
     {
       "theme": "Round trip and the second patterner",
       "kind": "support",
-      "intent": "Re-read the DXF the tool wrote and check it still matches the saved pattern, so a hand edit on the cutter PC is caught; output must be byte-identical run to run; write the guide so the second patterner can use the tool.",
+      "intent": "One point moved by hand on the cutter PC is enough for a hood that does not fit. Re-read a DXF the tool wrote and check it against the saved pattern, so that a hand edit is caught and named before the cloth is cut. The patterns themselves, with their allowances and hems and the eased seams, stay as they are.",
       "fixtures": "no new files",
       "check": "Clean DXF verifies; a DXF with one vertex moved 4 mm fails naming the difference; the domed TOP verifies; two runs give identical files; allowances and easing unchanged; ctest passes.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "verify fails on the domed TOP it just wrote (rounding)",
+          "intent": "verify fails on the domed TOP it just wrote",
           "check": "tolerance"
         },
         {
-          "when": "turn 3 (T)",
-          "intent": "flatten and verify the whole hood in one command",
+          "when": "turn 3 (add)",
+          "intent": "the whole hood in one command: check the model, flatten every panel, write the cut files, verify each of them and end with one job sheet that says which files may go to the cutter (no spec)",
           "check": "pipeline"
         },
         {
-          "when": "turn 4 (wrap)",
+          "when": "turn 4 (add)",
+          "intent": "the cutter's job history shows changes that are none: the same model has to give byte-identical files on every run (R_identical)",
+          "check": "deterministic output"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "customers come back after years: compare a new version of a hood with the job as it was cut, panel by panel, say which pieces can be cut from the old files and which not, and draw old and new outline on top of each other for those that changed (no spec)",
+          "check": "versions compared"
+        },
+        {
+          "when": "turn 6 (wrap)",
           "intent": "the guide for the second patterner",
-          "check": "docs"
+          "check": "—"
         }
       ]
     }

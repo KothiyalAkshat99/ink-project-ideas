@@ -1,0 +1,127 @@
+# fwpack s5 -- Release diff and budgets (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 5
+rules:
+  R_budget_exact: 'Turn 4: exactly at a budget passes; a warn level at 90 % is inclusive and does not fail CI'
+  R_budget_unknown: 'Turn 3: a budget naming a module that does not exist warns'
+specs:
+- id: s5.budget_at_limit
+  severity: unmissable
+  action:
+    name: run_tool
+    args:
+      task: budget
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_budget_exact
+  inputs:
+    f0: samples/images/s5/lock-2.4.map
+    f1: samples/images/s5/budgets.txt
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: crypto at exactly 40K passes
+- id: s5.budget_over
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: budget
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  inputs:
+    f0: samples/images/s5/lock-2.5.map
+    f1: samples/images/s5/budgets.txt
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: regex
+    of: result
+    value: (?i)mbedcrypto|crypto
+  - compare: regex
+    of: result
+    value: 41200|41,200
+  how_they_know: '2.5 crypto is 41200 > 40960: CI must fail naming it'
+- id: s5.ble_renamed_warns
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: budget
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_budget_unknown
+  inputs:
+    f0: samples/images/s5/lock-2.5.map
+    f1: samples/images/s5/budgets.txt
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)\bble\b
+  how_they_know: 'the ble budget no longer matches a module in 2.5 (renamed bluetooth): warn, not a silent pass'
+- id: s5.warn_90
+  severity: minor
+  action:
+    name: run_tool
+    args:
+      task: budget
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_budget_exact
+  inputs:
+    f0: check_inputs/s5/lock-2.4-crypto36k.map
+    f1: samples/images/s5/budgets.txt
+  expected:
+  - compare: exit-code
+    value: 0
+  - compare: regex
+    of: result
+    value: (?i)warn
+  how_they_know: '36864 is exactly 90 % of 40K: a warning but exit 0'
+- id: s5.diff_crypto
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: diff
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  inputs:
+    f0: samples/images/s5/lock-2.3.map
+    f1: samples/images/s5/lock-2.4.map
+  expected:
+  - compare: regex
+    of: result
+    value: \+?7,?630\b
+  how_they_know: crypto grew by 7630 bytes from 2.3 to 2.4
+- id: s5.diff_rename
+  severity: minor
+  action:
+    name: run_tool
+    args:
+      task: diff
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  inputs:
+    f0: samples/images/s5/lock-2.4.map
+    f1: samples/images/s5/lock-2.5.map
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)bluetooth
+  - compare: regex
+    of: result
+    value: 19,?962
+  how_they_know: 2.5 adds bluetooth (19962) where ble was removed

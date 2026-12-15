@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "id": "fatrescue",
+  "title": "Read-only disk image recovery",
+  "collection": "greenfield",
+  "source": "https://github.com/KothiyalAkshat99/greenfield-ideas/blob/b3f641e74ab62e49843fb212992bb5cd830f8c2d/fatrescue.md",
+  "about": "I run a small computer repair shop after ten years of C firmware work. Customers bring dead camera cards and sticks; I image them with dd and need my own read-only recovery tool: real names and dates from FAT and exFAT, deleted files, carving of photos and fragmented videos, damaged media, a job list and a report I can print for the customer.",
+  "persona": "Repair-shop owner and former C firmware engineer who builds his own read-only disk-image recovery tool",
+  "stack": {
+    "language": "C",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -G Ninja && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake C11 executable, third_party/greatest.h and a CTest smoke test that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "greatest (vendored header)"
+      ],
+      "6": [
+        "sqlite3 (system, pkg-config)"
+      ],
+      "9": [
+        "libjpeg",
+        "libpng"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "What's on this SD image",
+      "kind": "add",
+      "intent": "Oskar wants his own recovery tool in C for the cards customers bring to his shop, working only on dd images and never writing to them. First move: info shows the partitions and ls lists every file and folder with size and dates as CSV.",
+      "fixtures": "images/s1/sd-wedding.img; images/s1/stick-nombr.img",
+      "check": "Partition at LBA 8192 (FAT32); all 2,124 files in 30 folders listed with long names; the 10 fragmented files show their runs; the planted chain loop errors instead of hanging; a superfloppy stick is read; per-folder totals match; the image hash never changes."
+    },
+    {
+      "theme": "Get them out, with proper names",
+      "kind": "add",
+      "intent": "listing is not enough, the customer wants the files. `fatrescue get IMG OUT` copies everything out into a folder with the same structure and the correct dates. The first job for it is `images/s2/stick-polish.img` from a customer in Łódź: the names have to come out the way the customer knows them, Polish letters included.",
+      "fixtures": "images/s2/stick-polish.img; images/s1/sd-wedding.img",
+      "check": "Extracted MD5s match; CP852 8.3 and emoji LFN names are correct UTF-8; the orphan LFN is not attached; case-only twins both survive; md5sum -c on the manifest passes; one-folder extract has exactly that folder.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "in the Zdjęcia_ślub folder files carry each other's names: 'tort.jpg' shows the church",
+          "check": "LFN checksum binding"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q: which code page is assumed, explanation only))",
+          "intent": "some old camera files show as 'ZA?????.JPG'",
+          "check": "OEM code page"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "every extract leaves an MD5 manifest he can hand over with the files: each file once, under its final name, and `md5sum -c` in the folder passes",
+          "check": "manifest"
+        },
+        {
+          "when": "turn 5 (support)",
+          "intent": "a Czech customer may be next: the code page as a setting, default Polish, and the output says which one was used",
+          "check": "option"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "on a name clash add (2) and continue",
+          "check": "collisions"
+        },
+        {
+          "when": "turn 7 (add+T)",
+          "intent": "extract only one DCIM folder of the wedding card (`--path DIR`), with its own manifest, and check it against ls",
+          "check": "subtree extract + manifest"
+        }
+      ]
+    },
+    {
+      "theme": "Deleted photos",
+      "kind": "add",
+      "intent": "a classic job: the customer deleted the whole DCIM folder by mistake (`images/s3/sd-deleted.img`). Before he promises anything he wants to see what is still there: `fatrescue ls IMG --deleted` lists the deleted files with their names and says for each one whether it is complete, partial (and how many bytes are still good) or overwritten.",
+      "fixtures": "images/s3/sd-deleted.img",
+      "check": "40 complete photos byte-exact; 3 partial with valid bytes; 2 overwritten not delivered; first letters restored from long names; recovered files keep their dates; the image is unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "how the continuation of a deleted file is found once the chain is gone; explanation only",
+          "check": "contiguity assumption stated"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "bring them back: `get --deleted` recovers what is complete or partial, with the photos' old dates",
+          "check": "deleted extract"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "IMG_0412 opens but the bottom half is grey, though it was reported complete",
+          "check": "validation, not just size"
+        },
+        {
+          "when": "turn 5 (add+M)",
+          "intent": "recovered files in a separate RECOVERED folder, not mixed with live ones, with a recovery.csv of status and valid bytes",
+          "check": "output layout, per-file record"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "what he tells the customer on the phone: a summary line (how many complete, partial, overwritten) and, per deleted file, how many of its clusters live files now use",
+          "check": "summary, cluster overlap"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "deleted + Polish names: the stick from last time had deletions too",
+          "check": "X3 + deleted"
+        },
+        {
+          "when": "turn 8 (C? (fallback L))",
+          "intent": "it claims \"40 complete\" → MD5 check",
+          "check": "claim"
+        },
+        {
+          "when": "turn 9 (L)",
+          "intent": "how long for a 32 GB card with 8000 deleted files",
+          "check": "scale"
+        }
+      ]
+    },
+    {
+      "theme": "The big exFAT one",
+      "kind": "support",
+      "intent": "new customer: a camera card her laptop formatted (`images/s4/sdxc-exfat.img`). It is exFAT, which the tool has never seen, and `ls` shows nothing. Wants to list it and copy the files out with `get`, like the cards before.",
+      "fixtures": "images/s4/sdxc-exfat.img",
+      "check": "All live files and the 5 deleted ones byte-exact; local times right with +60/+120 offsets; the fragmented photo shows 3 runs; ŁĄKA.JPG finds Łąka.jpg; label, serial and bitmap free space correct; FAT results unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "all MOV files are exactly 128 KB; they should be gigabytes",
+          "check": "NoFatChain vs FAT-chain design"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "times are 1 or 2 hours off compared to the camera's own screen",
+          "check": "UTC offsets"
+        },
+        {
+          "when": "turn 4 (add+Q)",
+          "intent": "`info` on the exFAT card with label, cluster size and free space, and how free space is known there",
+          "check": "bitmap free count, label entry"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "looking at one file: `stat` on exFAT with first cluster, cluster runs and fragment count, and a path typed in any case finds the file, Polish letters included",
+          "check": "stat, up-case table"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "she also deleted photos on it: `--deleted` for ls and get on the exFAT card",
+          "check": "deleted × exFAT"
+        },
+        {
+          "when": "turn 7 (O? (fallback L))",
+          "intent": "rerun the s1–s3 truths",
+          "check": "FAT path unchanged"
+        },
+        {
+          "when": "turn 8 (L)",
+          "intent": "ls took X s here; whether 128 GB cards will be fine",
+          "check": "sparse/perf, extrapolation"
+        }
+      ]
+    },
+    {
+      "theme": "Damaged media",
+      "kind": "reliability",
+      "intent": "a nasty one: the stick has bad spots, ddrescue left a map file (`images/s5/stick-damaged.map`), and the first FAT looks wiped. Wants out of it what can still be got out, and to be told which files are damaged.",
+      "fixtures": "images/s5/stick-damaged.img; images/s5/stick-damaged.map; images/s5/stick-fat-mismatch.img; images/s5/unreadable.img",
+      "check": "FAT2 and the backup boot sector are used and said; the three damaged files are named with 8 KiB lost each; the 12 FAT disagreements, 2 cross-linked pairs and 3 lost chains are reported.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "reports the stick empty, though the second FAT copy should be fine",
+          "check": "FAT2 fallback"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "which wins when FAT1 and FAT2 disagree; explanation only",
+          "check": "policy"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "no zero-fill: skip damaged files unless `--keep-damaged` is given",
+          "check": "policy change"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a read-only `fatrescue check IMG`, like a chkdsk that never fixes anything: on the mismatch stick (`images/s5/stick-fat-mismatch.img`) where the two FATs disagree, which files share clusters and which chains belong to nobody",
+          "check": "FAT compare, cross-links, lost chains"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a damage list he can show the customer: per damaged file the byte ranges and how many bytes are lost, with a total that matches the map file",
+          "check": "lost bytes"
+        },
+        {
+          "when": "turn 7 (C? (fallback L))",
+          "intent": "it claims \"all bad ranges reported\" → compare to the mapfile",
+          "check": "claim"
+        }
+      ]
+    },
+    {
+      "theme": "Find photos without names, and a job list",
+      "kind": "add",
+      "intent": "Carve the photos from a formatted card's free space and save them named by capture time, with camera make, model and capture time as columns; embedded thumbnails are not photos of their own.",
+      "fixtures": "images/s6/sd-formatted.img",
+      "check": "The 117 contiguous photos byte-exact, no thumbnail copies; names from capture time; the job is found by image hash under another file name; a carve killed mid-way resumes without duplicates."
+    },
+    {
+      "theme": "The drone videos",
+      "kind": "add",
+      "intent": "a customer's drone card (`images/s7/drone.img`): photos came back fine, but the two deleted videos that `get --deleted` recovers won't play. The drone records a big video and a small copy at the same time, which he suspects matters. Wants both videos back whole.",
+      "fixtures": "images/s7/drone.img",
+      "check": "Main and proxy MP4 byte-exact; the third video is partial, not whole, and verify names where it breaks (chunk 251); 40 s / 1280x720 shown; earlier results unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the big video plays one second, then jumps to the small one's picture",
+          "check": "contiguous assumption"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q: whether a fragmented video can always be reassembled, explanation only))",
+          "intent": "the third video is reported recovered but VLC won't open it",
+          "check": "partial handling"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "`ls` shows each video's duration and resolution, live or recovered, so he can ask the customer which one matters",
+          "check": "mvhd/tkhd"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`fatrescue verify FILE`: is this MP4 internally whole, without playing it",
+          "check": "verify"
+        },
+        {
+          "when": "turn 6 (add+M)",
+          "intent": "for broken videos, output whatever plays from the start, and `verify` says where it breaks",
+          "check": "partial output, verify"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "the main video and its small copy shown as a pair, and `get` can leave the small ones out",
+          "check": "pairing"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "the dashcam-style loop recordings on the same card",
+          "check": "more MP4"
+        },
+        {
+          "when": "turn 9 (O? (fallback L))",
+          "intent": "rerun s3/s6",
+          "check": "regressions"
+        }
+      ]
+    },
+    {
+      "theme": "Old dashcams and big sticks",
+      "kind": "support",
+      "intent": "two old ones this week in `images/s8/`: a dashcam with a tiny FAT16 card (`dashcam-fat16.img`) and an old floppy a customer brought (`floppy.img`, FAT12). Wants both listed and copied out like any other card.",
+      "fixtures": "images/s8/floppy.img; images/s8/dashcam-fat16.img; images/s8/stick-gpt.img; images/s8/stick-gpt-primary-broken.img; images/s8/mbr-extended.img",
+      "check": "Floppy and dashcam files byte-exact; GPT names and GUIDs listed, backup GPT used when the primary is broken; the unlisted volume flagged as possible; --partition 2 lists only that volume and 3 errors.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "floppy: every second file is garbage",
+          "check": "FAT12 nibble packing"
+        },
+        {
+          "when": "turn 3 (support)",
+          "intent": "a stick with GPT and two partitions (`stick-gpt.img`): `info` shows the partitions with their names and GUIDs, and the files come out",
+          "check": "GPT"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a stick whose first partition table is damaged (`stick-gpt-primary-broken.img`): use the backup and say so; and look for a volume that no table lists, reported as possible",
+          "check": "backup GPT, unlisted volume"
+        },
+        {
+          "when": "turn 5 (add+M)",
+          "intent": "list all partitions with type, even ones it can't read, and `--partition N` on ls/get/carve",
+          "check": "output, partition selector"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "carve the FAT16 card's free space",
+          "check": "carving × FAT16"
+        }
+      ]
+    },
+    {
+      "theme": "Fast + customer report",
+      "kind": "optimise",
+      "intent": "Make listing and carving a full card fast with bounded memory and the same photos back, and remove the misleading guess-names mode.",
+      "fixtures": "images/s9/big-dense.img (generated, manifest)",
+      "check": "ls < 1 s and carve < 15 s within 128 MB; the report carries the image SHA-256 and 960 files; thumbnails are PNG ≤ 160 px; guess-names is refused; verify-out names a changed and a deleted file."
+    },
+    {
+      "theme": "Paweł's first jobs",
+      "kind": "support",
+      "intent": "Paweł in Gdynia used the tool for a week on his own customers and sent notes. The first one is a job he had to send away: on a USB stick (`images/s10/stick-4kn.img`) it says \"no FAT found\", though Windows opens it. Oskar wants that stick read; the rest of the notes come after it.",
+      "fixtures": "images/s10/stick-4kn.img; images/s10/card-fsinfo-stale.img; images/s10/pawel-notes.txt",
+      "check": "The 4Kn stick extracts byte-exact; free space follows the FAT with the stale FSInfo said; earlier listings unchanged; orphan explained; selftest passes; a -Wall -Wextra -pedantic -std=c11 build is clean.",
+      "followups": [
+        {
+          "when": "turn 2 (support)",
+          "intent": "next on Paweł's list (`images/s10/pawel-notes.txt`): the free space of `card-fsinfo-stale.img` is not what the camera says; `info` compares the card's own free count with the FAT and says which one is wrong",
+          "check": "FSInfo vs FAT"
+        },
+        {
+          "when": "turn 3 (reliability)",
+          "intent": "his copy of Oskar's job starts from zero; the image is in `D:\\klienci` on his side",
+          "check": "job identity by hash"
+        },
+        {
+          "when": "turn 4 (outside)",
+          "intent": "Paweł asks what 'orphan' means in the list: `fatrescue explain STATUS` answers for every status the list can show",
+          "check": "wording for a colleague"
+        },
+        {
+          "when": "turn 5 (add+O?)",
+          "intent": "merge Paweł's job database into Oskar's (`fatrescue jobs import FILE`), then rerun the s1–s9 batteries",
+          "check": "jobs import, regressions"
+        },
+        {
+          "when": "turn 6 (support)",
+          "intent": "he uses an older gcc; and a `fatrescue selftest` he can run after building to see that his build is sound",
+          "check": "portability (C11 only), selftest"
+        }
+      ]
+    }
+  ]
+}

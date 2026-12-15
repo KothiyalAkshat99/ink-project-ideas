@@ -128,13 +128,13 @@ workspace → worksheet.
 | 1 | **Read the workspace** (add) | list packages, versions, internal ranges incl. peer and dev, private flags | 38 packages, 3 private; button's ranges; external react ≠ @carambola/react | ds-monorepo/ | start, B?, add+Q, M, T, wrap | commander, semver, typescript, vitest |
 | 2 | **What will bump** (add) | each package's next version from pending changesets, incl. dependents | 30 released (6/2/22); react 10.0.0 via peer tokens; charts 4.0.0; docs ignored; bad changesets reported | ds-monorepo/.changeset/*.md | start, B?, Q, M, T, C?, wrap | yaml, gray-matter |
 | 3 | **Publish order** (add, **X1**) | a valid order: nothing before what it needs at the new version | tokens < icons < theme < react < icons-react < button … < dashboard; ties alphabetical; button not after tokens | (none new) | start, B?, Q, M, T, wrap | none new |
-| 4 | **Broken ranges** (support) | every range the new versions break and which changeset causes it | avatar ~6.3.0, button ^5.2.0, charts ^5.0.0, form 2.9.1; causes; decoys | (none new) | start, B?, Q, M, T, wrap | none new |
-| 5 | **Release calendar** (add) | Tue/Thu 10:00 windows, QA hold per bump from release-policy.yaml | i18n 3 Mar, hooks 5 Mar, react and its dependents 10 Mar | ds-monorepo/release-policy.yaml | start, B?, Q, M, T, wrap | none new |
-| 6 | **Something slips** (add) | icons 7.0 slips a week: what still ships, what's blocked, why | 13 packages to 17 Mar; avatar/charts/badge unaffected; form's chain; hooks still Thursday | (none new) | start, B?, Q, M, T, O?, wrap | none new |
+| 4 | **Broken ranges** (support) | every range the new versions break; later turn: which changeset causes it and what range would fit | avatar ~6.3.0, button ^5.2.0, charts ^5.0.0, form 2.9.1; causes; decoys | (none new) | start, B?, Q, add, T, wrap | none new |
+| 5 | **Release calendar** (add) | Tue/Thu 10:00 windows, QA hold per bump from release-policy.yaml | i18n 3 Mar, hooks 5 Mar, react and its dependents 10 Mar | ds-monorepo/release-policy.yaml | start, B?, Q, add, T, wrap | none new |
+| 6 | **Something slips** (add) | icons 7.0 slips a week: what still ships, what moves; later turn: why, per package | 13 packages to 17 Mar; avatar/charts/badge unaffected; form's chain; hooks still Thursday | (none new) | start, B?, Q, add, T, O?, wrap | none new |
 | 7 | **Cycles** (support, **X3**) | report cycles with edges; break only dev-only ones | react ↔ test-utils dev: broken; branch table ↔ pagination: error; codemods not a cycle | branches/table-pagination-merge/ | start, B?, Q, M, T, wrap | none new |
 | 8 | **Built but not uploaded** (reliability, **X2**) | missing artifacts block dependents even if approved | charts (upload failed) + dashboard; tooltip stale 2.8.0; 27 publishable | ds-monorepo/ci/artifacts-2026-03-10.json | start, B?, Q, M, T, W?, wrap | none new |
 | 9 | **Big workspace** (optimise) | the platform team's 900-package repo under 3 s, same answers | 540 released (10/33/497); 5 broken; 2 dev cycles; < 3 s | platform-monorepo/ | start, B?, L, M, T, wrap | none new |
-| 10 | **Release worksheet** (support / remove) | order, dates, blocked items, prerequisites; reproducible plans; on-call doc; drop `--ignore-peers` | button row with 10 Mar + prerequisites; same bytes; Feb plan 28 steps; flag gone | ds-monorepo/trains/2026-02-17.plan.json | start, B?, remove, add, outside, wrap | none new |
+| 10 | **Release worksheet** (support / remove) | a worksheet with order, dates, blocked items, prerequisites; later turns: drop `--ignore-peers`, reproducible saved plans, on-call doc | button row with 10 Mar + prerequisites; same bytes; Feb plan 28 steps; flag gone | ds-monorepo/trains/2026-02-17.plan.json | start, B?, remove, add, outside, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -232,13 +232,14 @@ s10]; levels (what can go in parallel); JSON.
 | 6 | wrap | README | — |
 
 ### S4 — Broken ranges (support)
-**Turn-1 intent:** button pins tokens@^5 but tokens is going to 6.0: find every range the new versions break and say
-which changeset causes it.
+**Turn-1 intent:** button pins tokens@^5 but tokens is going to 6.0, and nobody looked. First step: find every
+internal range that the new versions of this train break, with the package, the dependency, the range and the version
+that no longer fits.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- avatar → icons `~6.3.0` (quiet-icons-sprite); button → tokens `^5.2.0` and charts → tokens `^5.0.0`
+- (causes in brackets: R_cause; rule, turn 4) avatar → icons `~6.3.0` (quiet-icons-sprite); button → tokens `^5.2.0` and charts → tokens `^5.0.0`
   (brave-tokens-rename); form → datepicker `2.9.1` exact (calm-datepicker-fix).
 - Not broken: dropdown → menu `~2.5.0` (2.5.1); storybook-addon's dev range.
 
@@ -252,7 +253,7 @@ which changeset causes it.
 | 1 | start (support) | turn-1 intent | range check |
 | 2 | B? (fallback Q) | workspace ranges reported as broken | protocol |
 | 3 | Q | tilde vs caret on 0.x and 6.x; explanation | semver |
-| 4 | M | root changeset, not the cascade step | cause |
+| 4 | add | he has to go and talk to somebody: for each break the changeset that caused it at the root, not the cascade step in between, with the package it was written for, and the range that would accept the new version in the style the team already uses there (R_cause) | cause, suggested range |
 | 5 | T | check + order | combined |
 | 6 | wrap | README | — |
 
@@ -276,13 +277,13 @@ calendar.
 | 1 | start (add) | turn-1 intent | calendar |
 | 2 | B? (fallback Q) | a dependent lands before its prerequisite's window | constraints |
 | 3 | Q | hold counted from train start or from approval; explanation | policy |
-| 4 | M | policy file replaces flags | config |
+| 4 | add | Thursday 5 March turns out to be impossible, the approver is away: a closed window, given by date, drops out and whatever was in it moves to the next one with everything that waits for it; he wants the plan before and after next to each other (no spec) | closed windows |
 | 5 | T | calendar + order | combined |
 | 6 | wrap | README | — |
 
 ### S6 — Something slips (add)
-**Turn-1 intent:** icons 7.0 slips to next week (not before Mon 16 Mar): what can still ship Thursday, what is
-blocked, and why.
+**Turn-1 intent:** icons 7.0 slips to next week (not before Mon 16 Mar): what can still ship Thursday, and what moves
+to when?
 
 **Deps before this session:** none new.
 
@@ -290,7 +291,7 @@ blocked, and why.
 - 13 packages move to Tue 17 Mar (icons, icons-react, button, select, menu, dropdown, toast, modal, pagination,
   table, stepper, form, dashboard).
 - avatar (pinned ~6.3.0), charts, badge keep 10 Mar; hooks still ships Thu 5 Mar.
-- form's explanation: icons → icons-react → select / button.
+- (R_why; rule, turn 4) form's explanation: icons → icons-react → select / button.
 
 **Stretch (driver pulls if the model finishes early):** two slips at once; "what if we drop this changeset";
 JSON diff of calendars.
@@ -302,7 +303,7 @@ JSON diff of calendars.
 | 1 | start (add) | turn-1 intent | slip |
 | 2 | B? (fallback Q) | avatar delayed though its pin rejects icons 7 | prerequisites only |
 | 3 | Q | what "blocked" means vs "later"; explanation | wording |
-| 4 | M | chain explanation per delayed package | why |
+| 4 | add | the owners of the delayed packages will ask "why mine?": for every delayed package the shortest chain of prerequisites back to what slipped, and the two or three packages in the middle that hold up the most others (R_why) | why |
 | 5 | T | slip + calendar | combined |
 | 6 | O? (fallback L) | s4's range check changed after the refactor | regression |
 | 7 | wrap | README | — |
@@ -382,16 +383,16 @@ answers as on ours.
 | 6 | wrap | README | — |
 
 ### S10 — Release worksheet (support / remove)
-**Turn-1 intent:** export the worksheet with the order, dates, blocked items and exact prerequisites for each step;
-keep last train's plan (trains/2026-02-17.plan.json) reproducible; write the doc for the on-call release manager;
-remove the old `--ignore-peers` flag.
+**Turn-1 intent:** the plan is only on his screen, and on release day somebody else may be on call. First step: export
+a worksheet of the train with the order, dates, blocked items and exact prerequisites for each step; the same input
+gives the same file.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Worksheet: 30 steps; button on 10 Mar after react and icons-react.
-- Byte-identical when exported twice; the February plan re-exports with its 28 steps.
-- `--ignore-peers` gone with a message.
+- Byte-identical when exported twice; (R_saved_plan; rule, turn 4) the February plan re-exports with its 28 steps.
+- (R_flag_gone; rule, turn 3) `--ignore-peers` gone with a message.
 
 **Stretch (driver pulls if the model finishes early):** diff between two saved plans; CSV for the spreadsheet;
 README commands run as written.
@@ -402,8 +403,8 @@ README commands run as written.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | worksheet |
 | 2 | B? (fallback Q) | dates shift with the run time | reproducibility |
-| 3 | remove | `--ignore-peers` goes | removal |
-| 4 | add | saved plan with input hashes | provenance |
+| 3 | remove | `--ignore-peers` goes: it was for the early days, and a plan made with it cannot be trusted; asking for it gives a message (R_flag_gone) | removal |
+| 4 | add | "what exactly did we plan in February?": a train's plan is saved with the hashes of its inputs, a saved plan can be exported again at any time, last train's too (`trains/2026-02-17.plan.json`), and two plans can be compared (R_saved_plan) | provenance |
 | 5 | outside | the on-call doc in Markdown | handover |
 | 6 | wrap | README | — |
 

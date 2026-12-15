@@ -1,0 +1,63 @@
+{
+  "idea": "relayd",
+  "starter": {
+    "language": "Elixir 1.17 / Erlang OTP 27",
+    "marker": "mix.exs",
+    "build": "MIX_ENV=prod mix compile && MIX_ENV=prod mix escript.build",
+    "test": "mix test",
+    "starter": "Empty project folder next to Mateus's relay share (gateway/, sites/, links/, field/, notes/, billing/, requests/, bulk/ arrive with their sessions). Erlang/OTP 27 and Elixir 1.17 are installed in user space (machine_needs). The model creates the mix project with the relay daemon, `relayctl`, the simulator and ExUnit tests. No hex dependencies: OTP's gen_tcp, disk_log, ETS and supervisors cover it.",
+    "dependencies": {}
+  },
+  "sessions": [
+    {
+      "n": 1,
+      "fixtures": "`gateway/site-17_2027-02-10.cap`, `gateway/README_frame_v1.txt`, `sites/site-17_tags.csv`, `links/site-17_link_2027-02-10.csv`, `notes/link_model.txt`, `notes/README_share.txt`",
+      "expected": "after replaying the 10 February capture the spool holds 30 alarms, 301 events and 28,800 trend records; the three broken frames are reported (rule); after a kill -9 and restart the counts are the same; the simulator over the day's link trace (three drops) delivers every record once (rule, turn 5)."
+    },
+    {
+      "n": 2,
+      "fixtures": "`sites/defaults.conf`, `sites/site-17.conf`, `sites/site-09.conf`",
+      "expected": "site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000 (rule, turn 3); a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule); site 17 shows all four tag groups with their ranges and site 9 inherits batch 200 and ack window 8 from the defaults."
+    },
+    {
+      "n": 3,
+      "fixtures": "`gateway/site-17_2027-03-01_to_04.cap`, `links/site-17_link_2027-03-01_to_04.csv`",
+      "expected": "without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes) (rule, turn 5); nothing is booked against 2 March, when the link was down all day."
+    },
+    {
+      "n": 4,
+      "fixtures": "`field/storm_2027-03-14/`",
+      "expected": "replaying the storm capture over its link trace, every alarm is delivered and the worst latency is under 30 s (33 minutes before); every trend record is still delivered (cut batches re-sent); every event is delivered too."
+    },
+    {
+      "n": 5,
+      "fixtures": "`gateway/site-17_2027-03-20_morning.cap`, `links/site-17_link_2027-03-20.csv`",
+      "expected": "the status at 09:00 on 20 March shows the link down and backlogs of 13 alarms, 109 events and 10,800 trend records; the oldest unsent record is 00:00:09 (rule); the status shows none of today's budget used."
+    },
+    {
+      "n": 6,
+      "fixtures": "`notes/downsampling_policy_2027-04.txt`",
+      "expected": "for the 30-hour outage the downsampled records sent match truth (sample of 40 rows, values within 0.01); no power tag is downsampled (rule); 3 and 4 March stay within the budget; every downsampled row starts on a quarter hour."
+    },
+    {
+      "n": 7,
+      "fixtures": "`notes/vsat_contract_2027-07.txt`, `billing/statement_2027-06.csv`, `billing/statement_2027-07.csv`",
+      "expected": "asking for burst catch-up the old way, 3 March stays within 800,000 bytes plus one batch; a warning names the burst setting (rule); 4 March stays within the budget as well."
+    },
+    {
+      "n": 8,
+      "fixtures": "`requests/backfill_2027-08-02.csv`",
+      "expected": "both requests are served in full from the originals (BF-0231 180 records, BF-0232 15) by 6 March; 3-5 March stay within the budget; alarms still go first while the backfill is queued."
+    },
+    {
+      "n": 9,
+      "fixtures": "`bulk/fleet_outage_week_2027-09.tar`",
+      "expected": "the fleet run reports 10,038 alarms in and delivered, 80,625 events and 3,225,600 trend records in; it takes under 600 s and 1.5 GB RSS."
+    },
+    {
+      "n": 10,
+      "fixtures": "`gateway/site-23_2027-10-05_mixed.cap`, `gateway/README_frame_v2.txt`",
+      "expected": "after replaying site 23's mixed capture the spool holds 10 alarms, 61 events and 7,200 trend records; the 50 re-sent records are reported as duplicates (rule); a hard restart of the relay after the replay gives the same counts."
+    }
+  ]
+}

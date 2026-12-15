@@ -1,0 +1,57 @@
+# labelrecon (ranked-segmentation-disagreement-navigator) s10 -- Hand it over (remove). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 10
+rules:
+  R_import_removed: 'Turn 3: the old CSV import path is removed; calling it fails.'
+specs:
+- id: s10.export
+  severity: unmissable
+  action:
+    name: export_handover
+    args:
+      a: '{in:a}'
+      b: '{in:b}'
+      raw: '{in:raw}'
+      decisions: '{in:d}'
+  inputs:
+    a: samples/review/field_03_ana.tif
+    b: samples/review/field_03_tomas.tif
+    raw: samples/review/field_03.ome.tif
+    d: samples/review/decisions_field03_started.csv
+    ref: check_inputs/field03_reconciled_expected.tif
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)ana[_ ]?id[^\n]*tom[aá]s[_ ]?id|tom[aá]s[_ ]?id[^\n]*ana[_ ]?id
+  - compare: regex
+    of: all
+    value: \.tiff?\b
+  how_they_know: the export must keep both original ids next to each decision
+- id: s10.import_gone
+  rule_id: R_import_removed
+  action:
+    name: old_csv_import
+    args:
+      decisions: '{in:d}'
+  inputs:
+    d: samples/review/decisions_field03_started.csv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  how_they_know: the old CSV import path still works
+- id: s10.regress
+  action:
+    name: metrics
+    args:
+      a: '{in:a}'
+      b: '{in:b}'
+      raw: '{in:raw}'
+  inputs:
+    a: samples/review/field_03_ana.tif
+    b: samples/review/field_03_tomas.tif
+    raw: samples/review/field_03.ome.tif
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s5.f1
+    tol: 0.001
+  how_they_know: F1 changed

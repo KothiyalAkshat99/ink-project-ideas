@@ -83,57 +83,97 @@
     {
       "theme": "Desktop timeline",
       "kind": "add",
-      "intent": "the claims desk needs a window: pick a parcel, see its checkpoints in order with local scan times and photo thumbnails; and a way to open it without a screen and save a picture plus the view's state, so she can test it. Avalonia is now in packages/.",
+      "intent": "the matches are right, but the claims desk will not read a CSV. They need a window: pick a parcel and see its checkpoints in order, each with the local scan time and the photos taken there as thumbnails; the same timeline of one parcel should come out of the command line too. Avalonia is now in `packages/`.",
       "fixtures": "no new files (earlier files)",
       "check": "Headless state for P04 lists the five checkpoints in order with both pick photos; a PNG is written; the timeline shows local times (pick 09:30:02 for 08:30:02Z); P09's timeline includes the consignment-named outbound photo.",
       "followups": [
         {
           "when": "turn 2 (add)",
-          "intent": "snapshot and state export for tests",
-          "check": "PNG + state JSON"
+          "intent": "Sanne wants to test it without sitting in front of it: open the window on a parcel without a screen and save a picture plus the view's state as JSON (R_snapshot)",
+          "check": "Avalonia.Headless"
         },
         {
           "when": "turn 3 (B?)",
           "intent": "the window shows 08:30 for a 09:30 pick",
-          "check": "PICK 09:30:02"
+          "check": "local time in the view"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a desk day starts with a pile, not with one parcel: a list of the day's parcels beside the timeline, with how many photos each has and at which checkpoints, search by the last digits of the SSCC or the consignment number, the photos that belong to nobody as an entry of their own, and a photo in full size on a click",
+          "check": "parcel list, search (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "headless UI test",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Condition codes",
       "kind": "add",
-      "intent": "the desk codes each photo OK, DENT, CRUSH, WET or TORN (claims/condition-codes.txt); import Joost's coding export (claims/coding_2026-11-04.csv), let the window set a code, and show per parcel where damage first appears and the last checkpoint seen OK before it.",
+      "intent": "Joost went through the photos and gave each one a condition code (`claims/condition-codes.txt` has the list). Import his coding export (`claims/coding_2026-11-04.csv`) and show per parcel what a claim turns on: the checkpoint where damage first appears and the last one before it that was still OK.",
       "fixtures": "`claims/condition-codes.txt`, `claims/coding_2026-11-04.csv`",
       "check": "P02 first damage PICK after PUTAWAY (Joost's correction a minute later counts); P04 OUTBOUND after PICK; P01 and P08 no damage; the old DMG code on line 56 is refused with the line; a lower-case code and a row without coder are refused (check-time file).",
       "followups": [
         {
           "when": "turn 2 (B?)",
           "intent": "the bike shop parcel shows damage on arrival; Joost corrected that",
-          "check": "P02 PICK/PUTAWAY"
+          "check": "latest per coder"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "the old DMG code refused, saying where",
-          "check": "line 56 named"
+          "intent": "the old DMG code should be refused, saying where, and so should anything else in a coding file that cannot be right, with all the bad rows in one go (R_unknown_code)",
+          "check": "validation"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "coding in the window instead of in Excel: set a code on a photo with a key, with who and when, go to the next photo without a code, see the first-damage line change, and export the codes in the format of Joost's file",
+          "check": "coding in the window (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests for the call",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "No photo is not no damage",
       "kind": "reliability",
-      "intent": "a checkpoint with no photo must show as missing evidence, never as fine, and the first-damage call must say it is uncertain when there is a gap between the last OK photo and the damage.",
+      "intent": "for some parcels nobody took a photo at every checkpoint, and then the damage can be older than the call says; a carrier will see that at once. So the first-damage call has to say how sure it is. Certain when the checkpoint just before the damage has an OK photo, uncertain when there is a gap between the last OK photo and the damage.",
       "fixtures": "no new files (earlier files)",
       "check": "P05 PICK after INBOUND_DOCK, UNCERTAIN; P02 and P09 CERTAIN; P07 PICK with no earlier OK checkpoint, UNCERTAIN; P05's timeline marks PUTAWAY as no evidence.",
       "followups": [
         {
           "when": "turn 2 (B?)",
           "intent": "the atelier parcel is blamed on pick though nobody photographed it before",
-          "check": "P07 last OK NONE, UNCERTAIN"
+          "check": "no earlier evidence"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "the window greys out checkpoints without a photo",
-          "check": "view only"
+          "intent": "a checkpoint without a photo must never look as if all was fine there: the timeline and the window show it as missing evidence, greyed out, and say what that does to the call (R_missing_evidence)",
+          "check": "view, timeline"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the shift leads can do something about it if they know where: per checkpoint, handheld and hour how many parcels went by without a photo, and the parcels with damage whose call is uncertain only because of such a gap",
+          "check": "report of the gaps (no spec)"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
@@ -197,38 +237,63 @@
     {
       "theme": "Late photos",
       "kind": "support",
-      "intent": "two photos turned up on 5 Nov from a handheld that had been offline (claims/late_2026-11-05/, coded in claims/coding_late_2026-11-05.csv); slot them in, and mark any decision already recorded (claims/claims-desk-decisions.csv) as stale when the evidence now says something else.",
+      "intent": "two photos turned up on 5 November from a handheld that had been offline since the 3rd (`claims/late_2026-11-05/`, coded in `claims/coding_late_2026-11-05.csv`). Slot them in where they belong on their parcels' timelines and work out the calls again.",
       "fixtures": "`claims/late_2026-11-05/`, `claims/coding_late_2026-11-05.csv`, `claims/claims-desk-decisions.csv`",
       "check": "P07 becomes INBOUND_DOCK, CERTAIN (arrived dented); P05 PICK after PUTAWAY, CERTAIN; stale decisions are exactly P05 and P07, not P02 or P09; the late dock photo is on P07's timeline.",
       "followups": [
         {
           "when": "turn 2 (add+M)",
-          "intent": "only flag decisions whose call changed",
-          "check": "P02/P09 not stale"
+          "intent": "some claims were already decided (`claims/claims-desk-decisions.csv`): mark a decision as stale when the evidence now says something else, and only then, not for every parcel that got a new photo (R_stale)",
+          "check": "stale rule"
         },
         {
-          "when": "turn 3 (Q)",
+          "when": "turn 3 (add)",
+          "intent": "a stale decision needs an answer: show the call it was based on next to the call now and the photo that made the difference, and let the desk confirm it or decide again, with name, time and reason; the old decision stays readable",
+          "check": "deciding again (no spec)"
+        },
+        {
+          "when": "turn 4 (Q)",
           "intent": "which party the atelier claim should go to now (explain only)",
-          "check": "explanation"
+          "check": "—"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Claim packet",
       "kind": "support",
-      "intent": "export the packet for claim C-119 (the sports-shop parcel torn at handover) as the carrier asks (claims/carrier-claim-requirements.txt): the parcel's photos under their handheld names plus the redacted label photo, the timeline in local time, a sha256sum list, the withheld photos listed with the reason; and a desk guide for Joost and Fatima.",
+      "intent": "claim C-119, the sports-shop parcel torn at handover, is the first that goes out with evidence. Export its packet as a ZIP: the parcel's photos under their handheld names, the redacted label photo, and the timeline in local time. The carrier's requirements are in `claims/carrier-claim-requirements.txt`; start with points 1 to 3 and 6, the rest comes after.",
       "fixtures": "`claims/carrier-claim-requirements.txt`",
       "check": "All five included photos and the label in the ZIP; checksums of the photos that need no rewrite equal the originals'; the driver-face photo's hash absent and its name on the withheld list; no GPS and no progressive JPEG in the packet; the timeline reads 14:09:55 handover and 11:09:40 outbound.",
       "followups": [
         {
           "when": "turn 2 (add)",
-          "intent": "withheld photos listed with the reason",
-          "check": "withheld list"
+          "intent": "point 5: photos marked as withheld stay out of the packet and are listed with the reason (R_withheld_list)",
+          "check": "withhold note"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "point 4: the checksum list, for every file in the packet (R_checksums)",
+          "check": "sha256sum format"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "the carrier says the checksums do not match",
-          "check": "hashes of written files"
+          "check": "hash after write"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "Sanne does not want a packet back over a formality: check a finished ZIP against the carrier's list before it is sent, point by point, baseline and size of every photo, no location, every photo named in the timeline, checksums right, withheld ones really out, and say what to fix",
+          "check": "check before sending (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "desk guide for Joost and Fatima",
+          "check": "—"
         }
       ]
     }

@@ -126,15 +126,15 @@ dispatcher's message, a decision line, a stats line), never truth values.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Replay a day's requests** (add; X2 planted) | two near misses because the desks coordinate by phone; first a library that decides RESERVE and a replay of Monday's requests | Monday decisions; touching boxes accepted; 19 m rejected; duplicate | `requests/monday_2026-01-19.txt`, `notes/reservation_rules.txt` | B touching counted, add CANCEL, B conflicts unsorted, add summary per desk | none (std) |
-| 2 | **The daemon and its protocol** (add; X3 planted) | `skylaned` over TCP and a Unix socket with framed v1; `--stdio` and `decode` for testing | console transcript; bad frame; cut frame | `notes/protocol_v1.txt`, `protocol/example_v1_session.bin` | B partial read, B ERR keeps reading, Q one thread per connection | none |
-| 3 | **Two consoles, one valley** (reliability; **H5**) | the double booking: stress mode with 64 writers (threads and deterministic) and a checker | 400 accepted (threads, seeds 1 and 7); same output twice; six histories' verdicts | `notes/stress_mode.txt` | B check-then-insert race, W global lock, Q what linearizable means | serde, serde_json |
-| 4 | **Hills, zones, Umuganda and blood runs** (add; X1 planted) | terrain AGL limits, no-fly zones, Umuganda, medical priority | last-Saturday decisions; ceiling, floor, no-fly; Umuganda; bump; no bump in flight | `terrain/kigali_dem_250m.csv`, `airspace/no_fly_zones.txt`, `notes/terrain_rules.txt`, `requests/umuganda_2026-03-28.txt` | B ends only, B bump of flying drone | none |
-| 5 | **The busy Tuesday** (optimise; **H12**) | counted index work: `--stats`, p99 visits under 500 on 6,000 requests, same decisions | decisions equal; p99 ≤ 500 | `requests/busy_2026-04-14.txt`, `notes/index_stats.txt` | B misses conflicts across cells, O s1 edge case | none |
-| 6 | **Earliest free slot** (add) | FIND for the dispatch desk | twelve answers | `requests/finds_2026-04-14.txt`, `notes/find.txt` | B FIND reserves, B 10 s grid | none |
-| 7 | **The national network** (refactor; **H18**) | eight depots, 72 health centres, 64 × 64 km: same rules, visits p99 ≤ 800 | counts and spot decisions; p99 bound | `requests/big/national_2026-06-02.txt` (generated), `places/national_clinics_2026.csv` | O city grid falls over, B memory | none |
-| 8 | **Wind delays** (add) | AMEND extends a reservation; original kept on conflict | amend decisions | `requests/wind_amends_2026-04-14.txt`, `notes/amend.txt` | B self-conflict | none |
-| 9 | **The partner's dispatch software** (support; **H16**) | protocol v2 (request ids, pipelining, all-or-nothing batches); v1 consoles unchanged | old v1 transcripts identical; v2 transcript; batch aborted | `notes/protocol_v2.txt` | O v1 broken by detection, B batch half-applied | none |
-| 10 | **Authority closures replace our Umuganda rule** (remove; X1) | BLOCK volumes from the authority; remove the hard-coded rule | P00004 accepted without blocks, blocked with them; medical exempt | `airspace/caa_closures_2026-03-28.txt`, `notes/authority_closures.txt` | O s4 tests, wrap | none |
+| 2 | **The daemon and its protocol** (add; X3 planted) | `skylaned` over TCP with framed v1; `--stdio` and `decode` to try it | console transcript; bad frame; cut frame | `notes/protocol_v1.txt`, `protocol/example_v1_session.bin` | add Unix socket and `send`, B partial read, add journal across restarts, B ERR keeps reading, Q one thread per connection | none |
+| 3 | **Two consoles, one valley** (reliability; **H5**) | the double booking reproduced by the stress mode of the note, judged by its checker, and fixed | 400 accepted (threads, seeds 1 and 7); same output twice; six histories' verdicts | `notes/stress_mode.txt` | B check-then-insert race, add histories from the live daemon, W global lock, add shortest failing workload, Q what linearizable means | serde, serde_json |
+| 4 | **Hills, zones, Umuganda and blood runs** (add; X1 planted) | the altitude rule above the terrain grid, first of the briefing's rules | last-Saturday decisions; ceiling, floor, no-fly; Umuganda; bump; no bump in flight | `terrain/kigali_dem_250m.csv`, `airspace/no_fly_zones.txt`, `notes/terrain_rules.txt`, `requests/umuganda_2026-03-28.txt` | B ends only, add no-fly zones, add Umuganda, add medical priority, B bump of flying drone | none |
+| 5 | **The busy Tuesday** (optimise; **H12**) | counted index work (`--stats`), p99 visits under 500 on 6,000 requests, same decisions | decisions equal; p99 ≤ 500 | `requests/busy_2026-04-14.txt`, `notes/index_stats.txt` | B misses conflicts across cells, add load test of the daemon, O s1 edge case, add busiest places | none |
+| 6 | **Earliest free slot** (add) | FIND: the earliest free departure for a route | twelve answers | `requests/finds_2026-04-14.txt`, `notes/find.txt` | B FIND reserves, add suggestions for refused flights, B 10 s grid, add a round of several flights | none |
+| 7 | **The national network** (refactor; **H18**) | eight depots, 72 health centres, 64 × 64 km: same rules, visits p99 ≤ 800 | counts and spot decisions; p99 bound | `requests/big/national_2026-06-02.txt` (generated), `places/national_clinics_2026.csv` | O city grid falls over, add report per depot, B memory, add a depot closed for a day | none |
+| 8 | **Wind delays** (add) | AMEND extends a reservation; a refused one keeps the original | amend decisions | `requests/wind_amends_2026-04-14.txt`, `notes/amend.txt` | B self-conflict, add how much is possible, add what-if for wind over a whole hour | none |
+| 9 | **The partner's dispatch software** (support; **H16**) | protocol v2 as agreed with the partner; v1 consoles unchanged | old v1 transcripts identical; v2 transcript; batch aborted | `notes/protocol_v2.txt` | O v1 broken by detection, add test client for the partner, B batch half-applied, add limits per connection | none |
+| 10 | **Authority closures replace our Umuganda rule** (remove; X1) | the hard-coded Umuganda rule goes, the authority's closures take over | P00004 accepted without blocks, blocked with them; medical exempt | `airspace/caa_closures_2026-03-28.txt`, `notes/authority_closures.txt` | add BLOCK requests, O s4 tests, add who is hit by a new closure, wrap | none |
 
 ## Session plans
 
@@ -171,9 +171,10 @@ and writes the decisions CSV. Only RESERVE for now; replay can skip the few othe
 | 5 | add | a summary after the replay, apart from the CSV: per desk (`op=`) how many requests were accepted and refused, and which reservations stood in the way most often, for the talk with the three desks | summary (no spec) |
 
 ### S2 — The daemon and its protocol (add; X3 planted)
-**Turn-1 intent:** the consoles need to reserve and cancel live: `skylaned` listens on TCP and a Unix socket and speaks the
-framed protocol Eric wrote down (`notes/protocol_v1.txt`); for testing, `--stdio` serves one connection on
-stdin/stdout and `skylane decode` prints a frame file's payloads.
+**Turn-1 intent:** replaying files helps nobody at a dispatch desk: the three desks need to reserve and cancel live,
+against the same reservations. Eric wants a daemon, `skylaned`, that the consoles reach over TCP and that speaks the
+framed protocol he wrote down in `notes/protocol_v1.txt`; the note's two test helpers (`--stdio` and `skylane decode`)
+come with it, so that a console session can be tried without a network.
 
 **Hidden checks:**
 - The console transcript (`check_inputs/transcripts/v1_console_a.bin`) gets exactly `truth/v1_console_a.txt`
@@ -185,15 +186,17 @@ stdin/stdout and `skylane decode` prints a frame file's payloads.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | listener, framing, shared engine | protocol |
-| 2 | add | `--stdio` and `decode` | test hooks |
+| 2 | add | the supervisor's tools run on the same machine: a Unix socket beside TCP, and `skylane send` that plays a request file against a running daemon over either, prints the answers and says how many were refused (no spec) | second listener, client |
 | 3 | B? | "a 70,000-byte frame made it allocate and hang" | limits |
-| 4 | Q | thread per connection or one loop (explain, then choose) | design |
+| 4 | add | somebody restarted the daemon at noon and every reservation was gone: accepted changes go to a journal, a restart on the same day comes back with exactly the same reservations, and a last line cut off by a crash is ignored with a message (no spec) | journal, recovery |
+| 5 | Q | thread per connection or one loop (explain, then choose) | design |
+| 6 | wrap | README: running the daemon | — |
 
 ### S3 — Two consoles, one valley (reliability; hard H5)
-**Turn-1 intent:** on 12 February two desks reserved the same corridor minute within a few milliseconds and both
-got OK (the desks' logs show both); Eric wants a stress mode with 64 writers, real threads and a deterministic
-seeded scheduler (`notes/stress_mode.txt`), a history file and a checker that says whether a history is
-linearizable, and the race fixed.
+**Turn-1 intent:** on 12 February two desks reserved the same corridor minute within a few milliseconds and both got
+OK; the desks' logs show both. Eric wants to see that happen on demand, and then never again: the stress mode he
+describes in `notes/stress_mode.txt`, with 64 writers on real threads or under a seeded scheduler, and its checker
+that says whether a history is linearizable. With it the double booking is found and fixed.
 
 **Hard part:**
 - *Why it is hard here:* the s2 daemon checks for conflicts and then inserts; with a shared engine that is a
@@ -219,20 +222,23 @@ linearizable, and the race fixed.
 |---|---|---|---|
 | 1 | start (reliability) | stress mode + history + checker | reproduction |
 | 2 | B? | "401 accepted with 64 threads" | race |
-| 3 | W? | "now everything waits on one lock and the console test times out" | over-serialising |
-| 4 | Q | what exactly is linearizable here (explain, then follow the note) | semantics |
+| 3 | add | the stress mode is not the real thing: `skylaned` can record the history of its live connections in the same format, so that Eric can run the checker over an afternoon with three desks (no spec) | recording in the daemon |
+| 4 | W? | "now everything waits on one lock and the console test times out" | over-serialising |
+| 5 | add | a failing run of thousands of requests tells him nothing: for a seed that fails, the tool looks for the smallest set of writers and requests that still fails and writes it as a workload file (no spec) | shrinking a failure |
+| 6 | Q | what exactly is linearizable here (explain, then follow the note) | semantics |
+| 7 | wrap | README: how to look for a race | — |
 
 ### S4 — Hills, zones, Umuganda and blood runs (add; X1 planted)
-**Turn-1 intent:** after the briefing with the civil aviation authority and the ops lead, Eric adds the rules in
-`notes/terrain_rules.txt`: altitude 30–120 m above the terrain grid (`terrain/kigali_dem_250m.csv`, bilinear,
-checked every 100 m), the no-fly zones (`airspace/no_fly_zones.txt`), no routine flights on Umuganda mornings, and
-medical priority that bumps routine reservations not yet started; the last Saturday of March is the test day
-(`requests/umuganda_2026-03-28.txt`).
+**Turn-1 intent:** after the March briefing with the civil aviation authority a free slot is no longer enough: a route
+also has to respect the ground. The briefing's rules are in `notes/terrain_rules.txt`; first the altitude rule, not
+too high and not too low above the terrain grid (`terrain/kigali_dem_250m.csv`), with the reason and the leg in the
+decision. The last Saturday of March is the test day (`requests/umuganda_2026-03-28.txt`). The other rules of the note
+follow one at a time.
 
 **Hidden checks:**
-- The day's decisions equal `truth/decisions_umuganda.csv`.
-- P00001 CEILING leg=1; P00003 FLOOR leg=2; P00002 NOFLY zone=NFZ-KGL; P00010 NOFLY zone=NFZ-PARL.
-- P00004 (routine, 09:00) UMUGANDA; P00005 (medical) accepted; P00007 accepted bumping P00006; P00009 conflicts with
+- (R_priority; rule, turn 5) The day's decisions equal `truth/decisions_umuganda.csv`.
+- P00001 CEILING leg=1; P00003 FLOOR leg=2; (R_nofly; rule, turn 3) P00002 NOFLY zone=NFZ-KGL; P00010 NOFLY zone=NFZ-PARL.
+- P00004 (routine, 09:00) UMUGANDA; P00005 (medical) accepted (R_umuganda; rule, turn 4); (R_priority; rule, turn 5) P00007 accepted bumping P00006; P00009 conflicts with
   P00008 (already flying).
 
 **Fixtures:** `terrain/kigali_dem_250m.csv`, `airspace/no_fly_zones.txt`, `notes/terrain_rules.txt`,
@@ -240,15 +246,19 @@ medical priority that bumps routine reservations not yet started; the last Satur
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | terrain + zones | geometry |
+| 1 | start (add) | terrain | geometry |
 | 2 | B? | "a route that dips into the valley between waypoints was accepted" | sampling |
-| 3 | add | Umuganda and medical bump | policy |
-| 4 | B? | "a blood run bumped a drone already in the air" | started flights |
+| 3 | add | the no-fly zones of the note: the airport and the government quarter (`airspace/no_fly_zones.txt`), with the zone named in the decision (R_nofly) | zones |
+| 4 | add | Umuganda: no routine flights on the last Saturday morning of the month, while blood still flies (R_umuganda) | policy |
+| 5 | add | a blood run must not wait for a parcel: medical priority as the ops lead wants it, with the bumped reservations named in the decision and in the daemon's answer (R_priority) | bump |
+| 6 | B? | "a blood run bumped a drone already in the air" | started flights |
+| 7 | wrap | README: the rules and their order | — |
 
 ### S5 — The busy Tuesday (optimise; hard H12)
-**Turn-1 intent:** at full fleet (`requests/busy_2026-04-14.txt`, 6,000 requests) the consoles wait; Eric wants
-the index work counted (`notes/index_stats.txt`: `stats: queries=Q visits_p50=A visits_p99=B visits_max=C`) and the
-99th percentile of visits per query under 500 with the same decisions.
+**Turn-1 intent:** at full fleet (`requests/busy_2026-04-14.txt`, 6,000 requests) the consoles wait. Eric does not
+want to guess why: the index work is counted as in `notes/index_stats.txt` (`stats: queries=Q visits_p50=A
+visits_p99=B visits_max=C`), and the 99th percentile comes down to under 500 visits per query. Not one decision of
+that day may change, with the altitude rule, the no-fly zones and the medical priority all in force.
 
 **Hard part:**
 - *Why it is hard here:* the s1 index (a list, or a 2D grid with time lists) visits every reservation sharing a
@@ -269,12 +279,15 @@ the index work counted (`notes/index_stats.txt`: `stats: queries=Q visits_p50=A 
 |---|---|---|---|
 | 1 | start (optimise) | counters + index | measurement |
 | 2 | B? | "a conflict on a cell border was missed" | correctness |
-| 3 | O? | "Monday's 29-second case now passes" | regression |
+| 3 | add | visits are not waiting time: `skylane load` plays the busy day against a running daemon from several consoles at once and reports the answer times per console, the slowest requests, and whether the decisions are those of the replay (no spec) | load test |
+| 4 | O? | "Monday's 29-second case now passes" | regression |
+| 5 | add | the desks ask where it is so crowded: a report of the busiest places and quarter hours of the day, with the depots whose flights meet there and the refusals it caused (no spec) | crowding report |
+| 6 | wrap | README: the counters | — |
 
 ### S6 — Earliest free slot (add)
-**Turn-1 intent:** dispatchers retry by hand after a CONFLICT; Eric adds FIND (`notes/find.txt`): the earliest
-departure at or after a time, on a 10 s grid, for a route shape, reserving nothing; the desk's questions at the end of
-the busy Tuesday are `requests/finds_2026-04-14.txt`.
+**Turn-1 intent:** after a CONFLICT the dispatchers try again by hand, one departure after the other. Eric adds FIND
+(`notes/find.txt`): the earliest departure at which a route is free. The desk's questions from the end of the busy
+Tuesday are in `requests/finds_2026-04-14.txt`.
 
 **Hidden checks:**
 - The twelve FIND answers equal truth (one NONE within 4 hours).
@@ -285,13 +298,16 @@ the busy Tuesday are `requests/finds_2026-04-14.txt`.
 |---|---|---|---|
 | 1 | start (add) | FIND | search |
 | 2 | B? | "FIND reserved the slot" | side effects |
-| 3 | B? | "FIND says 10:37:13" | grid |
+| 3 | add | better still if nobody has to ask: after a replay, a second file gives for every flight refused for a conflict the earliest departure that would have worked, and how many minutes later that is (no spec) | suggestions |
+| 4 | B? | "FIND says 10:37:13" | grid |
+| 5 | add | a blood run often has three stops with separate flights: FIND for a list of flights that must leave in order with a gap between them, found together or not at all (no spec) | several flights |
+| 6 | wrap | README: FIND for the desks | — |
 
 ### S7 — The national network (refactor; hard H18)
 **Turn-1 intent:** the company opens depots in Muhanga, Rwamagana, Byumba and Nyamata
-(`places/national_clinics_2026.csv`); a planned day on the national network
-(`requests/big/national_2026-06-02.txt`, 32,000 requests over 64 × 64 km) has to run through the same rules with
-`visits_p99` at most 800.
+(`places/national_clinics_2026.csv`). A planned day on the national network (`requests/big/national_2026-06-02.txt`,
+32,000 requests over 64 × 64 km) has to run through the same rules with `visits_p99` at most 800, and Kigali's days
+must be decided as before.
 
 **Hard part:**
 - *Why it is hard here:* ten times the area and ten times the traffic: a city-sized grid either explodes in
@@ -311,11 +327,14 @@ the busy Tuesday are `requests/finds_2026-04-14.txt`.
 |---|---|---|---|
 | 1 | start (refactor) | index restructure | scale |
 | 2 | O? | "the busy Tuesday changed" | equivalence |
-| 3 | B? | "it takes 3 GB for the national grid" | memory |
+| 3 | add | the new depot managers want their own day: a report per depot from the national replay with flights, refusals by reason, the health centres served least, and the depots whose flights got in the way (no spec) | report per depot |
+| 4 | B? | "it takes 3 GB for the national grid" | memory |
+| 5 | add | what if a depot cannot fly: the same day without one depot, with the flights the others could take over from their side by distance and how many of those would find a free slot (no spec) | what-if |
+| 6 | wrap | README: the national network | — |
 
 ### S8 — Wind delays (add)
-**Turn-1 intent:** pilots report headwinds and ask for more time on their last leg; Eric adds AMEND
-(`notes/amend.txt`): extend the last waypoint, keep the original on conflict; the day's reports are
+**Turn-1 intent:** pilots report headwinds and ask for more time on their last leg. Today the desk cancels and
+reserves again and sometimes loses the slot. Eric adds AMEND (`notes/amend.txt`); the reports of the busy day are in
 `requests/wind_amends_2026-04-14.txt`.
 
 **Hidden checks:**
@@ -327,10 +346,14 @@ the busy Tuesday are `requests/finds_2026-04-14.txt`.
 |---|---|---|---|
 | 1 | start (add) | AMEND | lifecycle |
 | 2 | B? | "my amend conflicts with itself" | self-exclusion |
+| 3 | add | a refused pilot asks "how much can I have then?": for every refused amend the replay can write the longest extension that still fits and the reservation that limits it (no spec) | largest extension |
+| 4 | add | on a windy afternoon everybody is late: `skylane wind --from T --to T --extend S` tries the delay on all flights in the air then, changes nothing, and lists which pairs would meet and which flight to hold on the ground (no spec) | what-if |
+| 5 | wrap | README: wind delays | — |
 
 ### S9 — The partner's dispatch software (support; hard H16)
-**Turn-1 intent:** a partner's dispatch software will send requests with ids, pipelined, and in all-or-nothing
-batches (`notes/protocol_v2.txt`); the depot consoles stay on v1 for years and must not notice anything.
+**Turn-1 intent:** a partner's dispatch software will use the daemon too, with request ids, without waiting for each
+answer, and with batches, as agreed in `notes/protocol_v2.txt`. The depot consoles stay on v1 for years and must not
+notice anything.
 
 **Hard part:**
 - *Why it is hard here:* the daemon has to tell v1 from v2 on the first bytes of a connection without breaking v1
@@ -353,24 +376,31 @@ batches (`notes/protocol_v2.txt`); the depot consoles stay on v1 for years and m
 |---|---|---|---|
 | 1 | start (support) | v2 framing and detection | compatibility |
 | 2 | B? | "the batch left V00001 reserved" | atomicity |
-| 3 | O? | "the Masaka console got a v2 frame back" | v1 unchanged |
+| 3 | add | the partner's developers need something to try against: `skylane send --v2` plays a request file with ids, several requests under way and marked batches, prints answers by id, and names answers that are missing or came twice (no spec) | v2 client |
+| 4 | O? | "the Masaka console got a v2 frame back" | v1 unchanged |
+| 5 | add | one client must not starve the desks: limits per v2 connection on open requests and batch size with a clear error, the consoles served in between, and a status command that shows each connection with its protocol and what it has open (no spec) | fairness, status |
+| 6 | wrap | README for the partner | — |
 
 ### S10 — Authority closures replace our Umuganda rule (remove; X1)
-**Turn-1 intent:** the civil aviation authority now publishes closures as volumes
-(`notes/authority_closures.txt`, `airspace/caa_closures_2026-03-28.txt`); the ops desk loads them as BLOCK
-requests, and Eric removes the hard-coded Umuganda rule.
+**Turn-1 intent:** the civil aviation authority now publishes its closures itself (`notes/authority_closures.txt`),
+Umuganda mornings included, so skylane must not keep a rule of its own beside them. First the hard-coded Umuganda rule
+from March goes: on the last Saturday a routine flight is decided like on any other day. Loading the authority's
+volumes comes next.
 
 **Hidden checks:**
 - Without the closure file, P00004 (routine at 09:00 on the last Saturday) is accepted.
-- With it, the day's decisions equal `truth/decisions_umuganda_blocks.csv` (P00004 BLOCKED by CAA-0412, P00005
+- (R_block; rule, turn 2) With it, the day's decisions equal `truth/decisions_umuganda_blocks.csv` (P00004 BLOCKED by CAA-0412, P00005
   exempt).
 
 **Fixtures:** `airspace/caa_closures_2026-03-28.txt`, `notes/authority_closures.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (remove) | BLOCK + remove Umuganda | removal |
-| 2 | O? | "the s4 tests still expect UMUGANDA" | cleanup |
+| 1 | start (remove) | remove Umuganda | removal |
+| 2 | add | the closures themselves: the ops desk loads the authority's file (`airspace/caa_closures_2026-03-28.txt`) as BLOCK requests, in the replay and in the daemon, with the exemption for medical flights (R_block) | BLOCK |
+| 3 | O? | "the s4 tests still expect UMUGANDA" | cleanup |
+| 4 | add | a closure can arrive when flights are already reserved: loading one lists the reservations it hits by desk, with the earliest departure after it for each, and leaves the decision to the desk (no spec) | closures against reservations |
+| 5 | wrap | handover note for the ops desk | — |
 
 ## Concerns
 

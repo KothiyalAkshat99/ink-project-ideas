@@ -1,0 +1,65 @@
+{
+  "project": "bayrelay",
+  "about": "I'm a platform engineer at a Nairobi company that runs cashless fare collection for three matatu SACCOs. Our 900 handheld ticket machines push every ticket over flaky cellular to a relay box at the depot, and the vendor's relay loses or doubles tickets whenever the link flaps, so the treasurers reconcile by hand every Monday. I'm writing our own relay in Rust: the vendor's framed protocol over TCP, at-least-once with per-machine dedup, a disk queue that survives power cuts, quotas for runaway machines, a bench replayer for the vendor's device scripts, and daily batches for head office.",
+  "persona": "Platform engineer at a small Nairobi fare-collection company (three matatu SACCOs, 900 ticket machines); ex-ISP NOC and Go services on managed cloud queues, writing the company's first Rust service",
+  "empty": "Empty project folder with Wanjiru's captures/ and docs/ folders and a vendored crate set (vendor/ + .cargo/config.toml) holding tokio, tokio-util, bytes, crc32fast, lexopt and tempfile; the model creates one cargo package with a library and a `bayrelay` binary. serde and toml (s4) and sha2 (s6) are added to the vendored set before those sessions. Localhost TCP only, no network.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "One machine on the bench",
+      "goals": "Her own relay to replace the vendor's box that loses or doubles tickets when the link flaps and leaves the treasurers reconciling by hand; first step: a `decode` command for the TKT/1 framing that lists the tickets in one machine's bench capture.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The route 46 pilot",
+      "goals": "Rehearse the 40-machine route 46 pilot: a fleet replayer that plays the vendor's bench scripts as real machines over TCP with a chosen number of connections, storing each ticket once however often it is resent. Later turns: a gap report, and flat-RTC tickets corrected with the offset from that boot's first HELLO, with a fixed relay clock for repeatable runs.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The whole fleet at once",
+      "goals": "the pilot worked and all 900 machines of KBS and ULS move to the relay on Monday. On the bench (`fleet/fleet_900.devscript`, 1,322 scripted drops) with 900 connections at once the relay must keep every machine's tickets in order and once; the depot box is described in `docs/depot_box.txt`, and for the bench she raises `ulimit -n` to 4096. She suspects the current per-connection writing will not hold and is ready for the relay to be restructured around one queue writer.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Quotas and the runaway machine",
+      "goals": "A per-machine limit of 2,500 tickets per Nairobi business day (04:00 to 04:00) from config/quotas.toml, with QUOTA replies and nothing kept over it. Later turns: an SMS spool alert for the SACCO's duty phone, and the crash-point switch she puts in every service (BAYRELAY_CRASH_AT=ack-write:<k>).",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The depot power cut",
+      "goals": "A field report after a depot power cut (tickets doubled and missing, machines logged ACKED): ACK only when the ticket is on disk, recover on restart, recognise resends after the restart, tested with the crash-point switch BAYRELAY_CRASH_AT=ack-write:<k>. Later turn: load the depot laptop's raw capture of the outage.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Daily batches for the back office",
+      "goals": "head office IT agreed the batch format (`docs/backoffice_batch_spec.txt`): one CSV per SACCO per business day, the first real output of the relay. First step: a `drain` command writes those CSV files, named as in the spec, and prints a summary per batch (tickets, KES). Her test data are the pilot and the 900-machine bench. The checksum files and the back office's `.ok` come after that.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Night operations",
+      "goals": "firmware 2.0 is coming for the new RGX machines and she will not touch the protocol code without a safety net. First step: a `replay-transcript` command that plays the machine side of a bench transcript (`transcripts/v1_unit0412_bench.c2s.transcript`, `C <hex>` lines) against a relay and writes what the relay answered as `S <hex>` lines, so she can keep today's answers and diff them later.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Firmware 2.0 on the new RGX machines",
+      "goals": "A third SACCO's 300 machines on firmware 2.0.1 speak TKT/2 (negotiated by one extra HELLO byte, batches of up to 8 tickets, cumulative ACK2); the 1.4.x machines must not notice anything.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Three days in the dark",
+      "goals": "the head-office fibre was cut for three days in October (`incidents/2025-10-fibre-cut/notes.txt`). The relay kept taking tickets; when the link came back the drain ran nine hours, the depot box (2 GB, also running the CCTV recorder) went into swap and the recorder dropped frames. The receive tap of those three days is `backlog.frames` (about 2 million frames, 2.5 million tickets, both protocols, the usual repeats). First step: load it into an empty queue and make the drain read the queue once, front to back, staying under 128 MB, with the counters showing bytes read.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Keep the machine's own time",
+      "goals": "the KBS accountant (`docs/etims_original_time.txt`): the tax agent says each ticket's eTIMS invoice must carry the time printed on the passenger's paper ticket, not a corrected one. Remove the flat-RTC correction she asked for in the pilot; keep the machine's time as sent, flag tickets from a machine whose clock is before 2020, and keep them in the business day the relay received them. The accountant's question about the batteries comes after that.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

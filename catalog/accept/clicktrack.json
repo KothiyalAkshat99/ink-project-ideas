@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "id": "clicktrack",
+  "title": "clicktrack - dolphin click and whistle detector with a deployment ledger",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#16",
+  "about": "I am a marine bioacoustics postdoc in Perth monitoring the bottlenose dolphins of Cockburn Sound with moored high-frequency recorders and a cabled jetty hydrophone on a Raspberry Pi. My MATLAB pipeline loads whole files and keeps calibration and duty cycles in a spreadsheet. I want a Rust engine that detects clicks and whistles in archives and live on the Pi within a counted budget, ties every detection to its deployment's calibration and effort, and lets me compare five years of deployments fairly.",
+  "persona": "Sienna Okafor-Reid (she/her), marine bioacoustics postdoc at a Perth university lab; deep in acoustics and statistics, a year into Rust, used to MATLAB loading everything into memory",
+  "stack": {
+    "language": "Rust 1.100 (stable), Cargo, one binary with archive and realtime (stdin) modes; crates vendored with cargo vendor",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Sienna's recordings/, ledger/ and notes/ folders (more arrive per session) and an empty vendor/ directory with .cargo/config.toml pointing at it (rustfft and its dependencies are added before s4). The model creates the crate. No network.",
+    "dependencies": {
+      "4": [
+        "rustfft 6.2.0",
+        "num-complex 0.4.6",
+        "num-traits 0.2.19",
+        "num-integer 0.1.46",
+        "primal-check 0.3.4",
+        "strength_reduce 0.2.4",
+        "transpose 0.2.3",
+        "autocfg 1.4.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Two detectors over a deployment folder",
+      "kind": "add",
+      "intent": "Sienna's MATLAB pipeline loads whole recordings into memory and keeps the deployment details in a spreadsheet nobody else understands; she needs a detector light enough for the lab's jetty Raspberry Pi and dolphin numbers she can compare with the last five years, so she starts `clicktrack` in Rust (crates from vendor/ only, no internet). First step: read the three SoundTrap WAVs in `recordings/CS01/` and print how many clicks each one has, using the click detector in `notes/detector_spec.txt`. Only that detector, and only the counts, for now.",
+      "fixtures": "recordings/CS01/ (3 WAVs, generated); notes/detector_spec.txt",
+      "check": "The three files give 623, 789 and 1,030 clicks (a feeding buzz stays separate clicks); the energy detector finds 623 events in the third; a listed click sits at the right sample and peak frequency.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "list the clicks between two times of a file, with the measurements from her spec, to compare with the viewer",
+          "check": "output, per-click measurements"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"the buzz comes out as a dozen clicks\"",
+          "check": "lockout"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "her thesis chapters used the old energy detector: wants it as a second choice, as in the spec, so new numbers can be held against the old ones",
+          "check": "energy detector"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "threshold for quiet sites (explain only)",
+          "check": "judgement"
+        }
+      ]
+    },
+    {
+      "theme": "The deployment ledger",
+      "kind": "add",
+      "intent": "a click in full-scale units says nothing about how loud the dolphin was, and the times have to match the field sheets. Sienna's ledger (`ledger/deployments.csv`, columns in `notes/ledger_columns.txt`) has each recorder's calibration, so the tool should match a recording to its deployment by recorder serial and time, and the list of clicks between two times then gives each one its received level, and AWST next to UTC.",
+      "fixtures": "ledger/deployments.csv; notes/ledger_columns.txt",
+      "check": "A click's received level is within 1 dB of truth and shows its AWST time; the January files belong to CS01-2025-01 with 2,442 clicks and the right loudest level.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "her supervisor asks for one line per deployment: a summary over its recordings with the effort as recorded time (the recorders sleep most of the hour), the clicks in all and per recorded minute, and the range of received levels with the loudest click",
+          "check": "R_summary: effort"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"times are eight hours out\"",
+          "check": "AWST"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why effort is not the time between deployment and recovery, and what the summary does with a recording that fits no deployment (explain)",
+          "check": "judgement"
+        }
+      ]
+    },
+    {
+      "theme": "Realtime on the jetty Pi",
+      "kind": "optimise",
+      "hard": [
+        "H12"
+      ],
+      "intent": "the jetty node (`notes/jetty_node.txt`) pipes raw 16-bit samples into stdin. Sienna wants a realtime mode that processes blocks with fixed buffers and gives the same detections as archive mode, for the 4096 samples Tom uses and for odd sizes. It must stay inside Tom's budget (multiply-adds counted by the product: at most 40 per sample on average, 60 in any block, no heap allocation after the first block) and print his stats line at exit. Clicks as text on stdout are enough for now.",
+      "fixtures": "notes/jetty_node.txt",
+      "check": "Piped at block sizes 4096 and 997 the click count equals archive mode; the stats line shows at most 40 multiply-adds per sample on average, 60 in any block, and zero allocations after the first block.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"odd blocks give extra clicks\"",
+          "check": "boundaries"
+        },
+        {
+          "when": "turn 3 (W?)",
+          "intent": "\"the fix allocates per click\"",
+          "check": "hot path"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "\"archive mode results changed\"",
+          "check": "regression"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the node has to keep what it heard: write the detections as they happen to the binary log from the note, a new file at 00:00 UTC and nothing lost when Tom restarts the node in the middle of a day, with a command that prints such a log as text; the budget still holds",
+          "check": "CTDL log, rollover, restart (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Whistles",
+      "kind": "add",
+      "intent": "Whistle contours from a spectrogram per her methods section, with start and end in UTC and AWST and the frequency range.",
+      "fixtures": "notes/whistle_spec.txt",
+      "check": "The three whistles in the January files are found with frequency ranges within 1 kHz and the right AWST start."
+    },
+    {
+      "theme": "The jetty's March",
+      "kind": "add",
+      "hard": [
+        "H6"
+      ],
+      "intent": "the jetty node wrote a log a day all March (`jetty/`, 30 files), and the lab wants a monthly report from them (`notes/season_report.txt`). First the totals and the encounters, which do not stop at midnight just because the file does. It must run on the analysis laptop, next to the hydrophone viewer, under 256 MB.",
+      "fixtures": "jetty/ (30 daily logs, generated); notes/season_report.txt",
+      "check": "12.7 million clicks, 171 encounters, the encounter across the UTC midnight file boundary kept whole, per-day minutes and the ICI median and buzz share match truth, and peak memory stays under 256 MB.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"it ran out of memory\"",
+          "check": "bound"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"one encounter split at 08:00\"",
+          "check": "boundaries"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the port authority asks on which days the dolphins were there, not how many clicks: detection-positive minutes per day, Perth days, and the days without any",
+          "check": "R_dpm: AWST days"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "were they feeding? The intervals between clicks say so: the histogram from the note with its median and the share of buzzes, for the month and, so she can pick the feeding ones, the buzz share of each encounter",
+          "check": "R_ici: ICI from fixed bins"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "whistle-only encounters (explain, then decide)",
+          "check": "judgement"
+        }
+      ]
+    },
+    {
+      "theme": "Snapping shrimp at Mangles Bay",
+      "kind": "reliability",
+      "intent": "Field data from a shallow seagrass site where snapping shrimp swamp the detector: a bandwidth classifier marks snaps as rejected and keeps them out of every count.",
+      "fixtures": "recordings/MB01/ (2 WAVs, generated); notes/MB01_field_note.txt",
+      "check": "The seagrass files keep exactly their dolphin clicks with the snaps counted as rejected, and the deep-site buzz loses nothing."
+    },
+    {
+      "theme": "Reprocessing on every core",
+      "kind": "refactor",
+      "hard": [
+        "H5"
+      ],
+      "intent": "Reprocessing all deployments with a threads option: files in parallel and long recordings split across cores, with output byte-identical at any thread count.",
+      "fixtures": "recordings/CS03/ (generated); notes/reprocessing.txt",
+      "check": "A 60 s recording at 1, 3 and 8 threads and a five-file batch at 1 and 6 threads give byte-equal detection files with the true click count."
+    },
+    {
+      "theme": "The 576 kHz recorder",
+      "kind": "support",
+      "intent": "A new recorder writes 576 kHz, 24-bit WAVE_FORMAT_EXTENSIBLE files; filters, spectra and whistles follow each file's rate and depth.",
+      "fixtures": "recordings/RS01/ (generated); notes/new_recorder_RS01.txt",
+      "check": "The new recorder's file gives 571 clicks, a probed click's time, level and peak frequency are right, and its whistle is found."
+    },
+    {
+      "theme": "Retire the energy detector",
+      "kind": "remove",
+      "hard": [
+        "H17"
+      ],
+      "intent": "the lab meeting has decided (`notes/energy_detector_retirement.txt`): the energy detector goes. The methods paper only uses the click detector, and students keep picking the energy one by mistake. Asking for it says it was retired, and the four old ledger rows that still name it migrate by the agreed mapping, with a report of what changed.",
+      "fixtures": "notes/energy_detector_retirement.txt; archive_detections/CS-W2-2021_energy.csv",
+      "check": "All four energy deployments migrate with the mapped thresholds and none is left; the energy detector is refused; the 2021 legacy file opens labelled with its 400 events.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "a reviewer asks about the 2021 numbers, and the code that made them is gone: the old outputs in `archive_detections/` must still open, clearly labelled as coming from the retired detector, with the events per day and their levels, and every command that expects clicks should say why it will not take such a file",
+          "check": "R_legacy: old data"
+        },
+        {
+          "when": "turn 3 (O?)",
+          "intent": "\"the old ledger now fails to load\"",
+          "check": "migration"
+        },
+        {
+          "when": "turn 4 (wrap)",
+          "intent": "changelog",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Comparing deployments",
+      "kind": "add",
+      "intent": "the ARC report compares deployments with different duty cycles, recorders and sample rates, and a plain click count makes the recorder that ran longest win. `notes/comparing_deployments.txt` says what is fair: clicks per hour of recording, counting only what the note counts as a click. First that table for the four 2025 logs in `seasons/`, with each one's effort.",
+      "fixtures": "seasons/ (4 detection logs); notes/comparing_deployments.txt",
+      "check": "Clicks per recorded hour, the share of positive recordings and effort hours match truth for the four 2025 deployments, and the 2021 legacy deployment is listed as not comparable.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"RS01 looks busier than it is\" (above-band clicks counted)",
+          "check": "filters"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "one busy night can carry a whole deployment, so next to the rate she wants how often they were there at all: the share of recordings with at least five counted clicks, and the same by hour of the day in AWST",
+          "check": "R_positive: share; by hour (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a co-author wants the 2021 season in the table too; it came from the old detector, so the tool should list it apart as not comparable and say why, also when somebody passes a whole folder of old and new files",
+          "check": "R_legacy_listed: legacy"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "how to present it for the report (explain only)",
+          "check": "judgement"
+        }
+      ]
+    }
+  ]
+}

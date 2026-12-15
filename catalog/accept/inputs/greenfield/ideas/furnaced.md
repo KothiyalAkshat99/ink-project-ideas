@@ -106,15 +106,15 @@ check|add|diff|list|import-legacy`, `register import`, `survey import|list --as-
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **A recipe language** (add) | parser and checker for her draft recipe language; the versioned register with approvals and the recipe diff follow in later turns | good recipes pass; the broken one fails on version, approval, class, band, duplicate soak; v2→v3 diff; register lists v3 | `notes/recipe_language.txt`, `recipes/*.rcp` | B comment handling, add diff, Q version rules, wrap | none (libc) |
-| 2 | **Following a run** (add) | the daemon replays a recorder file against the active recipe and writes a run record; socket CLI status/start/abort/list | L25-0412 soak about 07:10-08:10; gap noted; list shows the load | `recorder/F2/RX210_F2_2025-05-06_L25-0412.csv` | B gap breaks timing, add list, Q protocol | none |
-| 3 | **Instruments and refusals** (add) | instrument register with due dates, corrections and channels; refuse runs on overdue instruments; override with a reason | F3 refused naming LT-F3-2; override runs and keeps the reason; F2 not refused | `register/instruments.csv`, `recorder/F3/RX210_F3_2025-05-06_L25-0415.csv` | B date compare, add override, Q unknown instruments | none |
+| 2 | **Following a run** (add) | the daemon follows a recorder export against the active recipe from `start` and writes a run record; list, status and abort follow in later turns | L25-0412 soak about 07:10-08:10; gap noted; list shows the load | `recorder/F2/RX210_F2_2025-05-06_L25-0412.csv` | B gap breaks timing, add list/status/abort, add restart, Q protocol | none |
+| 3 | **Instruments and refusals** (add) | instrument register with due dates; refuse runs on overdue instruments; the override with a reason and the corrections follow in later turns | F3 refused naming LT-F3-2; override runs and keeps the reason; F2 not refused | `register/instruments.csv`, `recorder/F3/RX210_F3_2025-05-06_L25-0415.csv` | B date compare, add override, Q unknown instruments | none |
 | 4 | **The coldest thermocouple** (reliability, fix) | dense F1 load; the controller timed the soak from the first TC; her rule: the coldest load TC starts the soak | soak 07:28-08:13 not 06:44; light load unchanged | `recorder/F1/RX210_F1_2025-05-07_L25-0431.csv`, `notes/F1_L25-0431_hardness.txt` | B corrected vs raw, O light load | none |
-| 5 | **Deviations during soak** (add) | band excursions during soak are logged; the soak is extended by the time out of band | soak extended to 08:18; excursion at 07:36-07:37 logged | `recorder/F2/RX210_F2_2025-05-12_L25-0477.csv` | B excursion at the boundary, add logging | none |
-| 6 | **Survey register** (add) | survey logger files → uniformity and class (generic); refuse recipes needing a class the furnace lacks or whose survey is overdue | F2 A, F4 C (9.6), F5 overdue; F4 refuses Q-4140, allows T-4140; F5 refused; F1 warned | `register/furnace_classes.txt`, `surveys/*.csv`, `recorder/F4/*`, `recorder/F5/*` | B hold section, Q no survey yet, add due dates | none |
+| 5 | **Deviations during soak** (add) | band excursions during the soak are logged in the run record; extending the soak follows in a later turn | soak extended to 08:18; excursion at 07:36-07:37 logged | `recorder/F2/RX210_F2_2025-05-12_L25-0477.csv` | B excursion at the boundary, add logging | none |
+| 6 | **Survey register** (add) | survey logger files → uniformity, class held and due date; refusals by class and due date follow in a later turn | F2 A, F4 C (9.6), F5 overdue; F4 refuses Q-4140, allows T-4140; F5 refused; F1 warned | `register/furnace_classes.txt`, `surveys/*.csv`, `recorder/F4/*`, `recorder/F5/*` | B hold section, Q no survey yet, add due dates | none |
 | 7 | **The old controller's programs** (support) | translate the old controller's listing into recipes with a report of what cannot be translated | P12 and P14 soaks translated; jump, slave ramp and cycle reported | `legacy/F5_controller_programs.txt` | B DWELL vs GSOAK, Q approval of imports | none |
 | 8 | **No more extended soaks** (remove) | Arnholt Rail's PO clause: remove soak extension; an excursion makes the load nonconforming | L25-0477 NONCONFORMING, not extended; excursion kept; clean runs conform | `notes/PO_clause_Arnholt_Rail.txt` | O s5 tests, add list of past extended runs, wrap | none |
-| 9 | **Run queries and certificate data** (add) | queries by part, recipe version, furnace, instrument, deviation; certificate data CSV per load | LT-F2-1 → two loads; nonconforming → L25-0477; part via loads register; cert values | `register/loads.csv` | B instrument by channel, add cert, Q what a cert holds | none |
-| 10 | **A second site's recorders** (refactor) | Bramford's logger: pluggable recorder adapters with channel maps; one daemon for several furnaces | B1 soak 08:12-09:12; F2 unchanged alongside | `siteB/B1/DLX8_B1_20250602.txt`, `siteB/B1_channel_map.txt` | O golden replays, Q one socket or many | none |
+| 9 | **Run queries and certificate data** (add) | queries by part, recipe version, furnace, instrument, deviation; the certificate data follows in a later turn | LT-F2-1 → two loads; nonconforming → L25-0477; part via loads register; cert values | `register/loads.csv` | B instrument by channel, add cert, Q what a cert holds | none |
+| 10 | **A second site's recorders** (refactor) | Bramford's logger: pluggable recorder adapters with channel maps; several furnaces at once follow in a later turn | B1 soak 08:12-09:12; F2 unchanged alongside | `siteB/B1/DLX8_B1_20250602.txt`, `siteB/B1_channel_map.txt` | O golden replays, Q one socket or many | none |
 
 ## Session plans
 
@@ -151,9 +151,10 @@ says everything that is wrong with it. Her own four are in `recipes/`.
 | 5 | wrap | README | — |
 
 ### S2 — Following a run (add)
-**Turn-1 intent:** the daemon: on `start` (furnace, recipe, load) it follows that furnace's recorder export (replayed at
-full speed; the recorder's timestamps are the clock) against the recipe and writes a run record with segment timings,
-soak start and end; a socket CLI for status, start, abort and listing runs.
+**Turn-1 intent:** now the daemon itself. `furnacectl start` with a furnace, a recipe and a load over its socket, and
+it follows that furnace's recorder export (replayed at full speed; the recorder's timestamps are the clock) against
+the recipe. At the end there is a run record with the times of every segment and the start and end of the soak. First
+run: F2's load L25-0412 of 6 May.
 
 **Hidden checks:**
 - F2 load L25-0412: soak starts about 07:10 and ends an hour later.
@@ -167,14 +168,15 @@ soak start and end; a socket CLI for status, start, abort and listing runs.
 |---|---|---|---|
 | 1 | start (add) | daemon + record | tracker |
 | 2 | B? | "the soak timer jumped during the gap" | gaps |
-| 3 | add | list / status / abort | protocol |
-| 4 | Q | two clients at once (explain, then test) | concurrency |
+| 3 | add | the shift lead wants to see what is going on without asking her: over the socket the list of runs with load, recipe version and state, the status of one furnace (segment, time left in the soak), and an abort that leaves a record saying who and why (R_list) | protocol |
+| 4 | add | the control cabinet loses power now and then at night: a daemon that was killed in the middle of a run takes it up again from the recorder file when it starts, and the record says so | restart (no spec) |
+| 5 | Q | two clients at once (explain, then test) | concurrency |
+| 6 | wrap | README for the daemon and its commands | — |
 
 ### S3 — Instruments and refusals (add)
-**Turn-1 intent:** the instrument register from the binder, typed up (`register/instruments.csv`: role, furnace,
-recorder channel, calibration due, correction): a run is refused when an instrument it requires is overdue on the
-run's date, unless the operator gives an override reason, which goes into the run record. Instruments not in the
-register are warned about, not refused.
+**Turn-1 intent:** the instrument register from the binder is typed up now (`register/instruments.csv`: role, furnace,
+recorder channel, calibration due, correction). A run is refused when an instrument it requires is overdue on the
+run's date. Instruments not in the register are warned about, not refused.
 
 **Hidden checks:**
 - F3 load L25-0415 is refused, naming LT-F3-2 (due 30 April).
@@ -187,8 +189,10 @@ register are warned about, not refused.
 |---|---|---|---|
 | 1 | start (add) | register + refusal | dates |
 | 2 | add | corrections per channel | offsets |
-| 3 | add | override with reason | audit trail |
-| 4 | B? | "a TC due today was refused" | boundary |
+| 3 | B? | "a TC due today was refused" | boundary |
+| 4 | add | nobody is there at night to ask: the operator may override a refusal, but only with a reason, and the reason stays in the run record (R_override) | audit trail |
+| 5 | add | the binder's second job: `register due` with everything that falls due in the next 30 days, per furnace, and which recipes that furnace could then no longer start | due list (no spec) |
+| 6 | wrap | README on the register | — |
 
 ### S4 — The coldest thermocouple (reliability, fix)
 **Turn-1 intent:** the dense F1 basket (`recorder/F1/RX210_F1_2025-05-07_L25-0431.csv`) came out soft in the centre
@@ -205,34 +209,38 @@ written down: the soak starts when the coldest load thermocouple enters the band
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 intent with the hardness note | soak rule |
 | 2 | B? | "corrections not applied before the band test" | offsets |
-| 3 | O? | light loads moved | regression |
+| 3 | add | which other loads were timed too early: judge every stored run again by the new rule and list the old and the new soak times, with the loads whose soak came out short | old runs judged again (no spec) |
+| 4 | O? | light loads moved | regression |
+| 5 | wrap | the rule in the README, word for word | — |
 
 ### S5 — Deviations during soak (add; X1 planted)
-**Turn-1 intent:** someone opened F2's door mid-soak on 12 May (`recorder/F2/RX210_F2_2025-05-12_L25-0477.csv`). Log
-each band excursion in the run record (start, length, which TC); and do what the old controllers do: extend the soak by
-the time the load was out of band and carry on.
+**Turn-1 intent:** someone opened F2's door in the middle of the soak on 12 May
+(`recorder/F2/RX210_F2_2025-05-12_L25-0477.csv`) and the run record says nothing about it. Every time a load
+thermocouple leaves the band during the soak belongs in the record: when, how long, which TC and how far out.
 
 **Hidden checks:**
-- L25-0477's soak is extended to 08:18.
-- (R_excursion_logged) the excursion from 07:36 is in the record.
+- (R_extended; rule, turn 2) L25-0477's soak is extended to 08:18.
+- The excursion from 07:36 is in the record.
 
 **Fixtures:** `recorder/F2/RX210_F2_2025-05-12_L25-0477.csv`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | excursion log | detection |
-| 2 | add | extension | timing |
+| 2 | add | and do what the old controllers do: extend the soak by the time the load was out of band and carry on (R_extended) | timing |
 | 3 | B? | "a 10-second blip counted as an excursion" | debounce (explain) |
+| 4 | add | with no engineer on site somebody has to hear about it: `furnacectl watch` prints events as they happen (segment changes, excursions, recorder gaps), and an excursion also goes into an alarm file that the shift lead's lamp script can read | live events, alarm (no spec) |
+| 5 | wrap | README on excursions | — |
 
 ### S6 — Survey register (add)
-**Turn-1 intent:** her generic classes (`register/furnace_classes.txt`: A ±5 C, B ±8 C, C ±12 C; uniformity between the
-HOLD marks) and the survey logger files (`surveys/`): uniformity, class held, due 90 days after; a furnace whose class
-is too low or whose survey is overdue cannot start a recipe needing a class; no survey on record yet is a warning.
+**Turn-1 intent:** the furnace surveys sit in the binder too. Read the survey logger files (`surveys/`) and say for
+each furnace its uniformity between the HOLD marks, the class it holds by her generic classes (A, B, C at the top of
+`register/furnace_classes.txt`) and when the next survey is due.
 
 **Hidden checks:**
 - F2 class A, F4 class C (9.6 C), F5 overdue.
-- F4 refuses Q-4140 (class A) and runs T-4140 (class C).
-- F5 refuses Q-4140 (survey overdue).
+- (R_class_gate; rule, turn 3) F4 refuses Q-4140 (class A) and runs T-4140 (class C).
+- (R_class_gate; rule, turn 3) F5 refuses Q-4140 (survey overdue).
 - (R_no_survey_warn) F1, with no survey entered, still runs.
 
 **Fixtures:** `register/furnace_classes.txt`, `surveys/F2_survey_2025-03-18.csv`, `surveys/F4_survey_2025-04-22.csv`,
@@ -242,9 +250,11 @@ is too low or whose survey is overdue cannot start a recipe needing a class; no 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | survey import | uniformity |
-| 2 | add | refusal by class and due date | gating |
-| 3 | Q | furnaces with no survey yet (explain, then warn) | policy |
-| 4 | B? | "uniformity counted the heat-up" | hold section |
+| 2 | B? | "uniformity counted the heat-up" | hold section |
+| 3 | add | now the daemon has to act on it: a furnace whose class is too low, or whose survey is overdue, does not start a recipe that needs a class (R_class_gate); a furnace with no survey entered yet is only warned about, she is still typing in the old ones (R_no_survey_warn) | gating |
+| 4 | add | planning for the night shift: `furnacectl can-run` for a date gives a table of furnaces against active recipes, yes or no and the reason (class, survey, instrument) | furnace and recipe table (no spec) |
+| 5 | Q | why F4 is only class C when most of its survey points look fine (explain only) | uniformity |
+| 6 | wrap | README on surveys and classes | — |
 
 ### S7 — The old controller's programs (support)
 **Turn-1 intent:** F5's old controller can export its programs as a listing (`legacy/F5_controller_programs.txt`);
@@ -260,7 +270,10 @@ translate them into recipes (unapproved, version 1) with a report of every segme
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | translation |
 | 2 | B? | "the DWELL became a soak" | semantics |
-| 3 | Q | who approves imported recipes (explain only) | process |
+| 3 | add | what could not be translated must not be forgotten: each such segment stays in the recipe as an open point, she settles it with a note of what to do instead, and a recipe with open points cannot be approved | open points before approval (no spec) |
+| 4 | Q | who approves imported recipes (explain only) | process |
+| 5 | add | is an imported program the same as a recipe they already have: `recipe list --similar` for one recipe shows the nearest ones in the register and where they differ (temperature, time, band, quench) | similar recipes (no spec) |
+| 6 | wrap | README on the import | — |
 
 ### S8 — No more extended soaks (remove; X1)
 **Turn-1 intent:** Arnholt Rail's new PO terms (`notes/PO_clause_Arnholt_Rail.txt`, clause 14.3): a soak interrupted by
@@ -283,9 +296,8 @@ load's status is NONCONFORMING.
 | 4 | wrap | changelog | — |
 
 ### S9 — Run queries and certificate data (add)
-**Turn-1 intent:** the quality engineer's questions over the socket: runs by part number (via `register/loads.csv`),
-recipe version, furnace, instrument and deviation status; and certificate data per load as CSV (part, customer PO,
-recipe and version, soak start and end, load TC minimum and maximum during the soak).
+**Turn-1 intent:** the quality engineer keeps asking which runs used a thing. Over the socket: runs by part number
+(through `register/loads.csv`), recipe version, furnace, instrument and deviation status.
 
 **Hidden checks:**
 - Runs that used LT-F2-1: L25-0412 and L25-0477, not L25-0431.
@@ -299,26 +311,32 @@ recipe and version, soak start and end, load TC minimum and maximum during the s
 |---|---|---|---|
 | 1 | start (add) | queries | index |
 | 2 | B? | "instrument query missed runs" (channel mapping) | joins |
-| 3 | add | certificate CSV | export |
+| 3 | add | the customers want certificates: certificate data per load as CSV (part, customer PO, recipe and version, soak start and end, load TC minimum and maximum during the soak) (R_cert) | export |
 | 4 | Q | what a cert must hold (explain only) | scope |
+| 5 | add | the PO clause gives two working days: for one nonconforming load a folder to send to the customer's quality department, with the run record, the excursions and the recorder rows of the soak | nonconformance folder (no spec) |
+| 6 | add | Monday's question: a summary for a period per furnace, with loads, soak hours, refused starts, overrides with their reasons, and nonconforming loads | period summary (no spec) |
+| 7 | wrap | README for the quality engineer | — |
 
 ### S10 — A second site's recorders (refactor)
-**Turn-1 intent:** the company bought a small plant at Bramford with two furnaces on a different logger brand (DLX-8:
-semicolons, dd.mm.yyyy, its own channel order, `siteB/B1_channel_map.txt`). Recorder input becomes pluggable adapters
-(line format, channel map) and one daemon supervises several furnaces at once; F1-F5 behave exactly as before.
+**Turn-1 intent:** the company bought a small plant at Bramford with two furnaces on a different logger brand, the
+DLX-8 (semicolons, dd.mm.yyyy, its own channel order, `siteB/B1_channel_map.txt`). The daemon only understands the
+RX-210. Recorder input becomes adapters, a line format plus a channel map, with the DLX-8 as the second one; F1 to F5
+behave exactly as before.
 
 **Hidden checks:**
 - B1 load L25-B0611: soak 08:12 to 09:12.
-- F2's L25-0412, run alongside, is unchanged.
+- (R_many; rule, turn 2) F2's L25-0412, run alongside, is unchanged.
 
 **Fixtures:** `siteB/B1/DLX8_B1_20250602.txt`, `siteB/B1_channel_map.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (refactor) | adapters | structure |
-| 2 | add | several furnaces | concurrency |
+| 2 | add | both sites in one night: one daemon supervises several furnaces at the same time, and trouble on one (a file that stops, an abort) does not touch the others (R_many) | concurrency |
 | 3 | O? | golden replays changed | regression |
-| 4 | Q | one socket per site? (explain only) | design |
+| 4 | add | Bramford's maintenance lead gets channel maps wrong: `adapter check` takes a map and a recorder file and says what does not fit (a mapped channel that is open, a channel nobody mapped, two load TCs that look swapped in the heat-up) before anything runs on it | map check (no spec) |
+| 5 | Q | one socket per site? (explain only) | design |
+| 6 | wrap | README on adding a logger | — |
 
 ## Concerns
 

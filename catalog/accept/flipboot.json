@@ -71,29 +71,39 @@
     {
       "theme": "Valves and watering windows",
       "kind": "add",
-      "intent": "after the flooded nursery in the Gharb (notes/valves-gharb.txt), two rules. Before any flash write the code drives the valves closed and the pump off; he reads that in the `--trace` output (docs/SIM.md), which should show `VALVES SAFE` before the first `FLASH` line of a step and a `STEP` line for every script step. And a pending update is never swapped in while the farm may be watering, as docs/SCHEDULE.md says; script steps `schedule FILE` (the application writing the block) and `window` (prints `window=NAME` or `window=-`).",
+      "intent": "a nursery in the Gharb was flooded because an update wrote flash while a valve stood open (notes/valves-gharb.txt). Start with the first rule in that note: before any flash write, the code that writes drives the valves closed and the pump off, every time. He wants to read it in the simulator's `--trace` output as docs/SIM.md describes it: a `STEP` line for every script step, and `VALVES SAFE` before the first `FLASH` line of a step.",
       "fixtures": "`docs/SCHEDULE.md`, `schedules/souss.sched`, `schedules/gharb.sched`, `notes/valves-gharb.txt`",
       "check": "The window step over three and a half days of a Souss schedule and a Gharb night (crossing midnight) equals the truth; a deferred swap script equals the truth; in the trace every step that writes flash shows VALVES SAFE before its first FLASH line; a rollback with a stored number shows the SMS line (after s8: the setting says SMS has gone); the number does not change what boots.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "the Wednesday canal turn stopped blocking at midnight",
-          "check": "crossing midnight"
-        },
-        {
-          "when": "turn 3 (B?)",
           "intent": "confirm wrote the boot control without the valves line",
           "check": "valves rule everywhere"
         },
         {
-          "when": "turn 4 (add)",
-          "intent": "two windows overlapping: the one that started first is named",
-          "check": "overlap"
+          "when": "turn 3 (add)",
+          "intent": "the note's second rule: a pending update is never swapped in while the farm may be watering, as docs/SCHEDULE.md says, with the script steps `schedule FILE` (the application writing the block) and `window` (prints `window=NAME` or `window=-`) (R_windows)",
+          "check": "windows, guard, deferred swap"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 4 (B?)",
+          "intent": "the Wednesday canal turn stopped blocking at midnight",
+          "check": "crossing midnight"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the Chtouka cooperative's manager wants an SMS when a unit rolls back: a `sms NUMBER` step stores the number and the trace shows `SMS NUMBER ROLLBACK VERSION` when it happens (R_sms)",
+          "check": "alerts"
+        },
+        {
+          "when": "turn 6 (T)",
           "intent": "tests for the guard time edges (exactly 15 minutes before, the minute the window ends)",
           "check": "edges"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: schedule block and the rules",
+          "check": "—"
         }
       ]
     },
@@ -113,50 +123,80 @@
           "check": "two copies"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "he wants the sweep as a command instead of a shell loop: give it a setup and a script, it cuts at every write step, powers up again and writes a table, per step what was being written (slot, boot control), what booted afterwards and whether the script could be finished, with any step that left nothing bootable at the top and a non-zero exit",
+          "check": "sweep report (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "after a cut during the third trial boot the bad image got a fourth chance",
           "check": "trial count"
         },
         {
-          "when": "turn 4 (L)",
+          "when": "turn 5 (add)",
+          "intent": "at dusk the power goes five or six times in ten minutes (notes/brownouts.txt): the same guarantee when the recovery itself is cut, so the sweep takes a second cut during the next power-up, and an update that is interrupted again and again still ends with a bootable unit",
+          "check": "repeated cuts (no spec)"
+        },
+        {
+          "when": "turn 6 (L)",
           "intent": "which write steps of an update are the dangerous ones and why (explain only)",
           "check": "design"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 7 (T)",
           "intent": "a CTest that sweeps every k of his own update script",
           "check": "sweep"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README: the power-cut guarantees",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "The flight recorder",
       "kind": "add",
-      "intent": "returned units come back with stories nobody can tell (notes/retours-fevrier.txt). He wants the boot core to keep the log ring of docs/BOOTLOG.md, recording installs, refusals with their docs/ERRORS.md code, swaps, deferrals, rollbacks, boots and confirms, and a host decoder `fblog decode DUMP --csv OUT` as the doc says, for either the 32 KiB ring dump the workshop reads out with the probe or a full 1 MiB flash file. The ten dumps in returns/ are real ones from units on a back-ported boot code.",
+      "intent": "returned units come back with stories nobody can tell (notes/retours-fevrier.txt), but the ten in returns/ ran a back-ported boot code that kept a log in flash. First the tool that reads it: `fblog decode DUMP --csv OUT` as docs/BOOTLOG.md says, for the 32 KiB ring dump the workshop reads out with the probe and for a full 1 MiB flash file. His own boot core does not write this log yet; that comes after he can read one.",
       "fixtures": "`docs/BOOTLOG.md`, `returns/`, `notes/retours-fevrier.txt`",
       "check": "The decoded boot log after two simulator days equals the truth; 1,100 boots wrap the ring to 972 records from seq 129; four returned units' dumps (a mid-erase death, a torn last record, a wrapped log with torn records) and three summaries equal the truth; a full 1 MiB flash file decodes from the ring at 0x13000.",
       "followups": [
         {
-          "when": "turn 2 (B?)",
+          "when": "turn 2 (add)",
+          "intent": "now the boot core keeps the same log itself: the ring of docs/BOOTLOG.md, recording installs, refusals with their code, swaps, deferrals, rollbacks, boots and confirms, so that a simulated flash can be decoded like a returned unit (R_ring)",
+          "check": "ring in the core"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the summary stopped at a torn record instead of counting it (R_torn_count)",
+          "check": "torn count"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "after a power cut mid-record the next boot reused the slot and the old half-record corrupted the new one",
           "check": "torn slot skipped"
         },
         {
-          "when": "turn 3 (add)",
-          "intent": "the summary should count torn records instead of stopping",
-          "check": "torn count"
+          "when": "turn 5 (add)",
+          "intent": "Hamid wants all the returns on one page before he opens a single CSV: for a folder of dumps, per unit the time the log covers, boots per day, rollbacks, refusals by code, swaps put off, torn records and the last thing it did",
+          "check": "overview of a folder of dumps (no spec)"
         },
         {
-          "when": "turn 4 (Q)",
+          "when": "turn 6 (Q)",
           "intent": "what the Sidi Slimane unit did in its last week (read the decoded log, explain)",
           "check": "use"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: reading a returned unit",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Signed updates for the tender",
       "kind": "support",
-      "intent": "the Souss water-users' federation's tender asks for signed updates, no downgrades, and an outside reviewer's folder of hostile images (notes/security-review.txt). He wants Ed25519 signature checks with Monocypher and the fleet key keys/fleet-2025.pub built in, and the security counter: a unit's counter set at provisioning, raised when an image confirms, never lowered by a rollback, and older counters refused. `fbimg verify IMAGE --board B2 --counter N` and the install both apply the full order of docs/ERRORS.md; a refused image must never damage an update waiting in the other slot. He will throw his own hostile files at it of the kinds the reviewer listed.",
+      "intent": "the Souss water-users' federation's tender asks for signed updates, no downgrades, and an outside reviewer's folder of hostile images (notes/security-review.txt). He wants Ed25519 signature checks with Monocypher and the fleet key keys/fleet-2025.pub built in, and the unit's security counter as that note describes it. `fbimg verify IMAGE --board B2 --counter N` and the install both apply the full order of docs/ERRORS.md, refusals go into the boot log with their code, and a refused image must never damage an update waiting in the other slot. He will throw his own hostile files at it of the kinds the reviewer listed.",
       "fixtures": "`keys/fleet-2025.pub`, `notes/security-review.txt`",
       "check": "HARD H15: 36 hostile v1 files (wrapping sizes, slot-size edges, trailing bytes, wrong board, flipped/zeroed/foreign/non-canonical signatures, fields edited after signing, swapped payloads, old counters, combined faults) get the truth's codes; eight hostile installs leave a pending 1.6.1 bootable and are logged with codes; the counter rules hold; all releases verify; earlier scripts unchanged.",
       "hard": [
@@ -169,26 +209,41 @@
           "check": "size arithmetic"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "the tender also asks for evidence: check a whole folder of images in one go and write a report he can hand over, per file its SHA-256, size, the header fields that could be read, the code and in one sentence why, with the key's fingerprint, the board and the counter it was checked against, and the same bytes when it is run again",
+          "check": "evidence report (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "the counter went up when an image that later rolled back was installed",
           "check": "counter on confirm"
         },
         {
-          "when": "turn 4 (L)",
-          "intent": "how he would argue to the reviewer that a refused image cannot touch the other slot",
+          "when": "turn 5 (add)",
+          "intent": "he has no hostile files until the reviewer's day: a small tool that takes one good release and writes a folder of damaged copies, one for each kind in notes/security-review.txt that can be made without the private key, with a list of the code he expects for each",
+          "check": "hostile file maker (no spec)"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "how he would argue to the reviewer that a refused image cannot touch the other slot (explain only)",
           "check": "design"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 7 (T)",
           "intent": "tests built from his own hostile files",
           "check": "corpus"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README: signing and the codes",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Cheap boots on battery",
       "kind": "optimise",
-      "intent": "on battery at dawn a confirmed boot takes almost two seconds, mostly hashing the whole active image and scanning the log ring (notes/solar-budget.txt). Target: a confirmed boot with nothing pending reads at most 16 KiB of flash and hashes no payload, while a new image is still hashed in full at install and on its first trial boot; the boot control remembers that an image was verified; the log end is found without reading the whole ring. Measured with `--stats`: twenty reboots of a confirmed unit under 320 KiB of reads and 64 KiB of hashing. Nothing about what boots may change, power cuts included.",
+      "intent": "units in the Haouz reboot at every dawn on battery and a confirmed boot takes almost two seconds (notes/solar-budget.txt). Most of it is hashing, so that first: a confirmed boot with nothing pending hashes no payload, under 64 KiB for twenty reboots in `--stats`, while a new image is still hashed in full at install and on its first trial boot. What boots may not change, power cuts included, and neither may the log.",
       "fixtures": "`notes/solar-budget.txt`",
       "check": "Twenty confirmed boots read at most 320 KiB of flash and hash at most 64 KiB of payload; installing and first-booting 1.5.0 still hashes its full payload; the ring wrap, the rollback script and the update power-cut sweep are unchanged.",
       "followups": [
@@ -198,14 +253,24 @@
           "check": "verified mark per image"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (L)",
+          "intent": "now the flash reads: a confirmed boot still reads the whole log ring to find its end; he wants the note's other figure too, at most 16 KiB per boot and under 320 KiB for twenty (R_flash_reads)",
+          "check": "log end search"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "after the ring wrapped the faster search put new records in the wrong sector",
           "check": "log end search"
         },
         {
-          "when": "turn 4 (L)",
-          "intent": "the reads of one confirmed boot, step by step",
-          "check": "stats"
+          "when": "turn 5 (add)",
+          "intent": "one total at the end of a run does not show where the battery goes: the simulator's counters per script step, and per boot what was read for what (boot control, headers, log, payload), with a budget he can set so that a run over it fails",
+          "check": "cost per step, budget (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: boot cost",
+          "check": "—"
         }
       ]
     },
@@ -244,7 +309,7 @@
     {
       "theme": "SMS alerts go",
       "kind": "remove",
-      "intent": "the SMS alerts from s2 go (notes/sms-retired.txt): C3 has no GSM modem, the AT-command code is 6 KB in the boot path that keeps needing patches, and the alerts were noise (eleven rollback texts in two evenings from one Chtouka unit; the manager blocked the number) while the boot log already records every rollback. Remove the sending everywhere; a stored number is ignored; old scripts with an `sms` line still run and the step says SMS alerts have been removed.",
+      "intent": "the SMS alerts from s2 go: the C3 has no GSM modem, the AT-command code is 6 KB in the boot path that keeps needing patches, and nobody read the alerts (notes/sms-retired.txt). Remove the sending everywhere. Old scripts with an `sms` line must still run; the step just says that SMS alerts have been removed.",
       "fixtures": "`notes/sms-retired.txt`",
       "check": "A rollback with a stored number sends no SMS; the sms step says the alerts have been removed; what boots and the boot log are unchanged.",
       "followups": [
@@ -255,15 +320,25 @@
         },
         {
           "when": "turn 3 (add)",
+          "intent": "the cooperative still wants to know which units gave up on an update, from the boot log this time: from a folder of dumps or flash files, a list of every rollback with unit, date, the version that failed, the one it went back to and how many trial boots it had, for a period he gives",
+          "check": "rollback list from the logs (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
           "intent": "the README and docs no longer mention SMS",
           "check": "docs"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "changelog entry",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Ramadan legal time",
       "kind": "reliability",
-      "intent": "a field report from Ramadan 2025 (notes/ramadan-2025.txt): units swapped at about 03:30 in the middle of the night drip window because they took legal time to be UTC+01:00 all year. He wants schedule files to carry the legal-time changes as `change UTC OFFSET` lines (docs/LEGAL-TIME.md, schedules-2026/souss-ramadan-2026.sched with the 2026 dates), windows computed on local days with his rules for a start time that happens twice (first occurrence) or never (the moment the clocks jump), durations and the guard in real time, and schedules without change lines meaning exactly what they meant before.",
+      "intent": "a field report from Ramadan 2025 (notes/ramadan-2025.txt): units swapped at about 03:30 in the middle of the night drip window because they took legal time to be UTC+01:00 all year. Schedule files should carry the legal-time changes as `change UTC OFFSET` lines, and the watering windows (what the `window` step prints) and the guard follow them as docs/LEGAL-TIME.md says; schedules-2026/souss-ramadan-2026.sched has the 2026 dates. A schedule without change lines must mean exactly what it meant before.",
       "fixtures": "`notes/ramadan-2025.txt`, `docs/LEGAL-TIME.md`, `schedules-2026/souss-ramadan-2026.sched`",
       "check": "HARD H9: the window step every 5 minutes over both 2026 legal-time change nights and every 10 minutes over a mid-Ramadan night equals the truth (a repeated and a skipped 02:30); a swap script across 1 March, 15 February and 22 March equals the truth with its log; the fixed-offset Souss week is unchanged.",
       "hard": [
@@ -276,21 +351,36 @@
           "check": "skipped start"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "the farm managers do not believe it until they see it: print a schedule as a calendar for any range of days, each window with start and end in legal time and in UTC, when swaps are blocked because of it, and a mark on the days when the clocks change and what that does to each window",
+          "check": "window calendar (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "the dawn window was an hour off on the morning after the change",
           "check": "offset at the instant"
         },
         {
-          "when": "turn 4 (T)",
+          "when": "turn 5 (add)",
+          "intent": "someone has to type next year's change lines: check a schedule file before it goes to a unit and say with line numbers what looks wrong, changes out of order or that change nothing, a Ramadan change without the one back, dates already past, windows that overlap on a change night",
+          "check": "schedule check (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
           "intent": "tests for both change nights",
           "check": "edges"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: legal time and schedules",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Staged rollout for 2,000 units",
       "kind": "add",
-      "intent": "at 2,000 units a bad release means hundreds of farm visits. He wants `fbroll plan --fleet fleet/units.csv --conf FILE --today DATE --csv OUT` as docs/ROLLOUT.md says: exclusions by board or region (C1 boards never; the Souss-Massa during the export harvest until 20 January), canaries first, the rest in hashed percentage rings, the counts line, and a bad file refused with its line number and nothing written. rollout/cx8-app-2.1.0.conf is the first real one.",
+      "intent": "at 2,000 units a bad release means hundreds of farm visits, so releases go out in rings from now on. He wants `fbroll plan --fleet fleet/units.csv --conf FILE --today DATE --csv OUT`, which says for every unit which ring it is in: exclusions, canaries and percentage rings as docs/ROLLOUT.md defines them. rollout/cx8-app-2.1.0.conf is the first real one. For now he only needs the CSV, from a correct file.",
       "fixtures": "`docs/ROLLOUT.md`, `fleet/units.csv`, `rollout/cx8-app-2.1.0.conf`",
       "check": "The 2.1.0 rollout plan on 14 December and on 1 February equals the truth (exclusions with an until-date, canaries, salted SHA-512 order, ceil percentages) with its counts line; a pilot without a rest ring leaves 835 units held; a draft adding up to 110% is refused at line 8 with a non-zero exit.",
       "followups": [
@@ -300,14 +390,29 @@
           "check": "exclusion wins"
         },
         {
-          "when": "turn 3 (B?)",
-          "intent": "the rings came out one unit short with 5% of 1,195 units",
-          "check": "ceil"
+          "when": "turn 3 (add)",
+          "intent": "before he pushes he wants to see the size of it: the counts line docs/ROLLOUT.md describes, and per ring how many farms, regions and boards are in it, with a warning when one farm has all its units in the same ring (R_counts)",
+          "check": "counts, summary"
         },
         {
-          "when": "turn 4 (Q)",
+          "when": "turn 4 (add)",
+          "intent": "he typed a file whose rings add up to more than the whole fleet and got a plan anyway: bad files are refused as docs/ROLLOUT.md says, with the line, and nothing is written (R_bad_conf); and all the mistakes in a file at once, not one per run",
+          "check": "refusal"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "after the harvest the Souss comes back in: compare two plans and say which units change ring, why (an exclusion ended, canaries changed, the fleet changed), and whether a unit that already has the release would be moved to a later ring",
+          "check": "plan comparison (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
           "intent": "which farms are in ring 1 and why the same farms will not always be first",
           "check": "salt"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: rollouts",
+          "check": "—"
         }
       ]
     }

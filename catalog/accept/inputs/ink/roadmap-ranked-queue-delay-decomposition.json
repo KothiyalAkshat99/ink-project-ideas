@@ -1,0 +1,65 @@
+{
+  "project": "ranked-queue-delay-decomposition",
+  "about": "I am an SRE at a ticketing company. Order confirmations go through a RabbitMQ worker pool, and twice this month the p99 confirmation time doubled while the post-mortems argued about queueing versus retries. Every service is traced with OpenTelemetry and the collector writes OTLP/JSON files. I am writing an offline Go tool that rebuilds each job from those exports, fixes the hosts' clock offsets, splits the time into queued, working, retry-backoff and cancelled with unknowns kept honest, compares windows, lists the p99 tail and packages a redacted case anyone can rerun.",
+  "persona": "Service operations engineer (SRE) at a ticketing company who builds her own Go tool to split confirmation-job latency from OpenTelemetry trace exports",
+  "empty": "Start with a Go module and a main package for the qsplit command that prints its usage and a local smoke check.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Read spans",
+      "goals": "Build qsplit, a Go CLI that splits each confirmation job's latency into queueing, work and retry from the collector's trace exports, after two post-mortems argued over graphs. First move: print one job's lifecycle in time order from the OTLP/JSON lines (enqueue, each attempt with host and settle result), then the queue wait and total.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Phase durations",
+      "goals": "Split every job of the 09:00 window into queued, working and retry time that add up to the total, with job counts and phase sums, and one job alone by trace id.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Retries and the cap",
+      "goals": "At most four attempts; gaps between attempts are retry; the work of jobs rejected into the dead-letter queue is cancelled.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Clock skew",
+      "goals": "Subtract each host's measured chrony offset so that no queue time goes negative, warning about hosts without an offset.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Missing spans",
+      "goals": "Jobs whose last attempt has no ack or reject stay unknown: null in JSON, counted, and left out of sums and means.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Compare windows",
+      "goals": "Compare 09:00 and 14:00 per job and phase and say which phase grew, checking her belief that it was retries.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Tail filter",
+      "goals": "List the jobs above the nearest-rank p99 of total time, grouped by the worker of their last attempt.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Incident case",
+      "goals": "Package the p99 tail jobs as a redacted case for the post-mortem that reruns to the same phase numbers on its own.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Big exports",
+      "goals": "Ingest a whole day of 44 rotated zstd-compressed exports quickly with the same totals in any file order.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Reproducible breakdown",
+      "goals": "The post-mortem reviewers must get her numbers without her. First: save what a breakdown used (the input files with their checksums, the offsets file, window and filters such as the p99 tail) as a recipe file, and a command that reruns a recipe and prints the same numbers.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

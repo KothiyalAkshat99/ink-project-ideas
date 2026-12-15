@@ -82,7 +82,7 @@ roadmap:
   kind: add, X2
   turn1_intent: 'wants a month of reality: the AVL vendor''s March export (avl/avl-2026-03.csv) for the buses and the rail
     operator''s actuals (rail/togdata-2026-03.csv, by train number and station name, clock times only). How often did each
-    connection break? A day only counts if both trips ran and both times were logged.'
+    connection break, out of the days it was observed, by the planning group''s rule in notes/CONNECTIONS.txt?'
   deps_before: none new.
   fixtures: '`avl/avl-2026-03.csv`, `rail/togdata-2026-03.csv`.'
   hidden_checks: '2,998 observed connections, 94 breaks (impossible-by-plan connections reported separately).; L4-S-0705 →
@@ -93,10 +93,10 @@ roadmap:
 - n: 4
   theme: Buffer options
   kind: add, X3
-  turn1_intent: 'two proposals for the autumn timetable: hold the 415 at Eikeland two minutes for the southbound train, or
-    hold the 412 at Vossgata two minutes. Which loses fewer passengers on March''s delays? The riders per connection are in
-    survey/overgang-telling-2026-02.csv and the agreed model in notes/MODEL.txt (delays replay; the connections stay the ones
-    promised today; everyone transferring misses).'
+  turn1_intent: 'two proposals for the autumn timetable: hold the 415 at Eikeland two minutes for the southbound train (options/a-415-hold.yaml),
+    or hold the 412 at Vossgata two minutes (options/b-412-hold.yaml). With March''s delays replayed on the shifted trips,
+    as in the first two points of notes/MODEL.txt, how many connections would have broken today, with the one and with the
+    other?'
   deps_before: gopkg.in/yaml.v3 v3.0.1 added to vendor/.
   fixtures: '`survey/overgang-telling-2026-02.csv`, `options/a-415-hold.yaml`, `options/b-412-hold.yaml`, `notes/MODEL.txt`.'
   hidden_checks: 'Passengers lost in March: today 652.9; 415 hold 315.5; 412 hold 355.2 → the 415 hold wins.; Breaks: 94 /
@@ -106,9 +106,9 @@ roadmap:
 - n: 5
   theme: Rebooking
   kind: add
-  turn1_intent: 'when a connection breaks, what happens to the passenger: the next departure of the same route and direction
-    they can still make, and how much later than planned; when there is none (the last bus of the night), say so. A summary
-    of how late people end up (median and 90th percentile, gonum is vendored now).'
+  turn1_intent: 'when a connection breaks, what happens to the passenger? For every broken one in March: the next departure
+    of the same route and direction they can still make, and how much later than planned that is; when nothing leaves any
+    more that night, say so.'
   deps_before: gonum.org/v1/gonum v0.15.1 added to vendor/.
   fixtures: none new.
   hidden_checks: '94 broken instances; 3 with no alternative: 19 March 24:40 night bus; 19 and 20 March 22:38 415.; A missed
@@ -118,10 +118,10 @@ roadmap:
 - n: 6
   theme: Realtime snapshots
   kind: support, X2
-  turn1_intent: 'the vendor''s new GTFS-Realtime TripUpdates feed: an archive of snapshots every 30 s for the morning of 14
-    April (rt/2026-04-14/). For each connection, when did the predictions first say it would break, and when was it first
-    at risk once the uncertainty is counted (worst case both ways)? notes/gtfs-rt-fields.txt has the field numbers; protobuf
-    is vendored (wire-format level, no generated code).'
+  turn1_intent: 'the vendor''s new GTFS-Realtime TripUpdates feed: an archive of snapshots every 30 s for the morning of
+    14 April (rt/2026-04-14/). When did the predictions first say that a connection would break, and did it? That is how
+    early somebody could have held the bus. notes/gtfs-rt-fields.txt has the field numbers; protobuf is vendored (wire-format
+    level, no generated code).'
   deps_before: google.golang.org/protobuf v1.35.2 added to vendor/ (encoding/protowire).
   fixtures: '`rt/2026-04-14/tripupdates-*.pb`, `notes/gtfs-rt-fields.txt`.'
   hidden_checks: 'L4-S-0705 → 415-U-0738 (Eikeland): first predicted breaking at the 07:08:00 snapshot (local); it did break.;
@@ -132,9 +132,9 @@ roadmap:
 - n: 7
   theme: Station walking
   kind: add, X1
-  turn1_intent: the new export (gtfs/rutedata-2026-04.zip) has pathways.txt for Vossgata. From now on the transfer time there
-    is the shortest walk + 60 s, separately for step-free passengers (no stairs, no escalators), and the lift to platform
-    2 is out from 20 April to 15 May (notes/vossgata-heis-ute.txt).
+  turn1_intent: 'the new export (gtfs/rutedata-2026-04.zip) has pathways.txt for Vossgata, so the guess of four minutes
+    can go: the transfer time there becomes the shortest walk between the two stops plus 60 s, and the planned connections
+    use it. The other interchanges stay as they are.'
   deps_before: none new.
   fixtures: '`gtfs/rutedata-2026-04.zip`, `notes/vossgata-heis-ute.txt`.'
   hidden_checks: 'Bus bay → platform 2: 105 s by stairs, 145 s step-free, 410 s step-free during the outage (the exit gate
@@ -145,9 +145,10 @@ roadmap:
 - n: 8
   theme: Paired scenarios
   kind: reliability, X3
-  turn1_intent: 'the planning manager does not trust one month: scenarios/hold-412.yaml draws whole recorded days with replacement
-    (2000 draws, seed 4421) for before and after, and the draws must be the same for both so only the hold differs. Reruns
-    must give identical files. scenarios/replay-415.yaml is a plain replay.'
+  turn1_intent: 'the planning manager does not trust one month: March may just have been lucky. scenarios/hold-412.yaml
+    draws whole recorded days with replacement (2000 draws, seed 4421), for the timetable as it is and with the 412 held.
+    He wants each connection''s break rate before and after, on the same draws for both so that only the hold differs, and
+    the same file again when somebody reruns it.'
   deps_before: none new.
   fixtures: '`scenarios/hold-412.yaml`, `scenarios/replay-415.yaml`.'
   hidden_checks: The 104 connections the 412 hold does not touch have identical results before and after.; Running the same
@@ -157,9 +158,9 @@ roadmap:
 - n: 9
   theme: Whole network
   kind: optimise
-  turn1_intent: 'the whole network: 60 routes (gtfs/rutedata-2025-2026-hele-nettet.zip), a year of the AVL vendor''s daily
-    files (avl/avl-YYYY-MM-DD.csv.gz, 252 of them) and the rail actuals for the year. Break counts for every connection, by
-    interchange, in under a minute on the planning PC.'
+  turn1_intent: 'the manager asks whether this is only a Vossgata problem, so now the whole network: 60 routes (gtfs/rutedata-2025-2026-hele-nettet.zip),
+    a year of the AVL vendor''s daily files (avl/avl-YYYY-MM-DD.csv.gz, 252 of them) and the rail actuals for the year (rail/togdata-2025-04_2026-03.csv).
+    How often was each connection observed and how often did it break, and the totals for the year?'
   deps_before: none new.
   fixtures: '`gtfs/rutedata-2025-2026-hele-nettet.zip`, `avl/` (252 `.csv.gz`), `rail/togdata-2025-04_2026-03.csv`.'
   hidden_checks: Observed and broken totals = reference (1,033,176 observed, 106,330 broken).; Per interchange (VSG 1,821
@@ -169,9 +170,8 @@ roadmap:
 - n: 10
   theme: Decision note
   kind: support / remove
-  turn1_intent: 'the planning manager wants the decision: the chosen option with before/after numbers, the connections it
-    changes, and every input pinned by its sha256 so he can rerun it, as a Markdown note plus CSV (and the SVG chart). The
-    old single-file `--avl` reliability path from s3 goes (the daily folder replaced it). README for the next planner.'
+  turn1_intent: 'the planning manager wants the decision on paper: a short note with the chosen option, the 415 hold, and
+    the passengers lost before and after it, with every input pinned by its sha256 so that he can rerun it.'
   deps_before: none new.
   fixtures: none new.
   hidden_checks: Note says 652.9 → 315.5 passengers lost (the 415 hold).; sha256 of the feed zip and the March AVL file in

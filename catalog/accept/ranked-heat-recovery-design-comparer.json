@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "id": "ranked-heat-recovery-design-comparer",
+  "collection": "shortlist",
+  "title": "hrcompare: heat-recovery options from BMS trend data",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am the energy engineer for a hospital's estates team. Our theatre air-handling units run all day on fresh air with no heat recovery, and consultants quote savings from design days. I am writing a Python tool that works out what each heat-recovery option would really have saved from our own BMS trend exports, before the capital panel signs off the retrofit.",
+  "persona": "Energy engineer in a hospital estates department who writes her own heat-recovery comparison tool in Python",
+  "stack": {
+    "language": "Python",
+    "marker": "pyproject.toml",
+    "build": "python3 -m pip install -e . --no-deps --no-build-isolation -q",
+    "test": "python3 -m pytest -q",
+    "starter": "Start with a pyproject.toml package hrcompare runnable as python -m hrcompare that prints its name, and one pytest test; pandas, numpy and pytest come from the local wheelhouse.",
+    "dependencies": {
+      "1": [
+        "pandas 2.2.3",
+        "numpy 2.1.3",
+        "pytest 8.3.3"
+      ],
+      "9": [
+        "matplotlib 3.9.2"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read BMS points",
+      "kind": "add",
+      "intent": "The theatre block's air-handling units heat full fresh air day and night with no heat recovery, and consultants quote savings from design days. Before the capital panel signs off a £400k retrofit, Aleksandra wants the figures out of the trust's own BMS data, with a Python tool her team can re-run: `hrcompare`. First: read January's Trend exports for AHU-T3 (`ahu/AHU-T3_2025-01/`, one file per point) and write them to one CSV on a 15-minute grid, by the conventions in `ahu/ESTATES_METHOD.md`. pandas, numpy and pytest are in the wheelhouse.",
+      "fixtures": "ahu/ESTATES_METHOD.md; ahu/AHU-T3_2025-01/",
+      "check": "The 2,976-slot grid matches; each slot holds the latest reading no older than 60 minutes; change-of-value humidity is held; extract volume converted from l/s."
+    },
+    {
+      "theme": "Baseline heating",
+      "kind": "add",
+      "intent": "Heating coil load from airflow and temperature rise, kWh per day for January; compare with the theatre block's gas meter (`gas/theatre-block_HH_2025-01.csv`), which also serves four other AHUs and hot water.",
+      "fixtures": "gas/theatre-block_HH_2025-01.csv",
+      "check": "Daily coil kWh match (1 K fan gain after the coil); gas kWh use 1.02264 and each day's calorific value; slot counts shown."
+    },
+    {
+      "theme": "Plate exchanger",
+      "kind": "add",
+      "intent": "With a plate exchanger at 70 % effectiveness, how much would January have saved, in heat and in gas?",
+      "fixtures": "none new",
+      "check": "Daily and total plate kWh match with effectiveness on the smaller (extract) volume; gas saved divided by 0.86; baseline unchanged."
+    },
+    {
+      "theme": "Wheel vs plate",
+      "kind": "add",
+      "intent": "Now a thermal wheel at 80 % sensible and 70 % latent; compare with the plate and show which part of the difference is latent (the theatres' steam humidifiers).",
+      "fixtures": "none new",
+      "check": "Wheel sensible and latent per day match; latent recovery never exceeds the humidifier load for 40 %RH at 19 C; plate unchanged."
+    },
+    {
+      "theme": "Missing sensors",
+      "kind": "reliability",
+      "intent": "February's exports are in (`ahu/AHU-T3_2025-02/`), and the extract humidity sensor died for nine days. The wheel's latent part cannot be one number on those days: give a range instead, from the lowest and highest daily mean of the seven complete days before and after. January must not change.",
+      "fixtures": "ahu/AHU-T3_2025-02/",
+      "check": "Latent low/high per day match (7 complete days either side); 24 Feb reported with 85 slots; no nan or crash; January unchanged."
+    },
+    {
+      "theme": "Calibrate a run-around coil",
+      "kind": "add",
+      "intent": "AHU-T1 had a run-around coil on trial in March (`ahu/AHU-T1_trial_2025-03/`, with the contractor's note); fit its effectiveness on 3-16 March and test on 17-23 March.",
+      "fixtures": "ahu/AHU-T1_trial_2025-03/",
+      "check": "Effectiveness 0.470 +- 0.006 with the pump-tripped weekend excluded (0.43 if not); test week measured vs predicted match."
+    },
+    {
+      "theme": "Seasons over a year",
+      "kind": "add",
+      "intent": "The BMS contractor has sent the whole of 2025 for AHU-T3 (`ahu/AHU-T3_2025/`), so nobody has to multiply January by twelve any more. Compare heating season, shoulder months and summer, by the dates in the method notes, for the plate and the wheel, each labelled with its days. January out of the year must be what January was on its own.",
+      "fixtures": "ahu/AHU-T3_2025/",
+      "check": "Season totals match; 30 March has 92 slots and 26 October 100; January from the year equals January alone; under two minutes."
+    },
+    {
+      "theme": "Units after a controller swap",
+      "kind": "support",
+      "intent": "AHU-T5's controller was swapped in February (`ahu/AHU-T5_2025-02/`, Niagara export, volumes in l/s); one point came out in Fahrenheit afterwards. Catch unit mismatches and say which point and from when.",
+      "fixtures": "ahu/AHU-T5_2025-02/",
+      "check": "T5 daily coil energy matches with {down} rows ignored; the SAT unit change is named; a Trend export with a degF header is converted."
+    },
+    {
+      "theme": "Uncertainty",
+      "kind": "add",
+      "intent": "`ahu/sensor_accuracy_AHU-T3.csv` lists standard uncertainties; SAT and EAT were calibrated together, as were the two flow grids. Carry this through to January's savings. matplotlib is now available.",
+      "fixtures": "ahu/sensor_accuracy_AHU-T3.csv",
+      "check": "The plate fraction's uncertainty is about 0.003 with SAT and EAT calibrated together (0.044 if independent); kWh uncertainty within 5 %."
+    },
+    {
+      "theme": "Study pack",
+      "kind": "refactor",
+      "intent": "The capital panel meets, and Aleksandra wants to hand over a study that anyone can rebuild. One command builds the study folder from the year's data: the season tables, the assumptions with their values and where they come from, and the list of input files with checksums.",
+      "fixtures": "none new",
+      "check": "The study summary equals the season table; assumptions and PNG charts present; byte-identical on rebuild; tests pass."
+    }
+  ]
+}

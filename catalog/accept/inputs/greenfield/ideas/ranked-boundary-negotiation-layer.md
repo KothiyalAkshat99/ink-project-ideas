@@ -128,8 +128,8 @@ topology → corrections (clash) → pack.
 | 6 | **Notes on a segment** (add) | attach the committee's reason to the LEA02/LEA05 boundary; keep it through edits | note shown on B2 with both codes | review/committee/minutes_2026-11-27.txt | start, B?, Q, M, T, wrap | none new |
 | 7 | **Conflicting edits** (support, X2) | B2 and B3 edit the same corner: keep both, don't merge | 25 parcels where B2 and B3 disagree | review/drafts/draft_B2_cllr_ward.*, draft_B3_cllr_keane.* | start, B?, support, Q, M, wrap | none new |
 | 8 | **No gaps, no overlaps** (reliability) | the set must tile the district; find where B fails and by how much | gap 360 m², overlap 540 m² LEA01/LEA02, centres within 1 m; A clean | (B, A) | start, B?, Q, M, T, wrap | none new |
-| 9 | **Parcel layer corrected** (refactor, **X3**) | corrected parcels for one townland: only rerun what they touch, say what was reused | switch list exact (PL00975 no longer split); 3 recomputed | review/layers/parcels_corrected_derryane.* | start, X, B?, Q, M, wrap | none new |
-| 10 | **Committee pack** (support) | switch list, area table, slivers, GeoJSON that reimports to the same table; how-to; drop the CSV-only export | reimported table = A's; same bytes; CSV-only export gone | review/committee/pack_request.txt | start, remove, B?, Q, M, wrap | none new |
+| 9 | **Parcel layer corrected** (refactor, **X3**) | corrected parcels for one townland: only rerun what they touch; later turn: what was reused and what changed | switch list exact (PL00975 no longer split); 3 recomputed | review/layers/parcels_corrected_derryane.* | start, X, B?, Q, add, wrap | none new |
+| 10 | **Committee pack** (support) | GeoJSON that reimports to the same table; later turns: the clerk's pack (switch list, area table, slivers), drop the CSV-only export, how-to | reimported table = A's; same bytes; CSV-only export gone | review/committee/pack_request.txt | start, add pack, remove, B?, Q, M, wrap | none new |
 
 ## Session plans
 
@@ -330,14 +330,14 @@ draft B fails and by how much area.
 
 ### S9 — Parcel layer corrected (refactor, X3)
 **Turn-1 intent:** the Land Registry sent corrected parcels for one townland
-(`review/layers/parcels_corrected_derryane.shp`). Only results touching those parcels should rerun; keep the rest
-and say what was reused.
+(`review/layers/parcels_corrected_derryane.shp`), and more townlands will follow. First step: apply them to draft A's
+results in such a way that only results touching changed parcels rerun and the rest is kept.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - The switch list after the correction exact: PL00975 now ends at the stream and is no longer split (unmissable).
-- 3 parcels recomputed.
+- (R_reused; rule, turn 5) 3 parcels recomputed.
 
 **Stretch:** a cache file keyed by layer hashes; `--stats` with timings.
 
@@ -349,19 +349,20 @@ and say what was reused.
 | 2 | X | inputs were fixed; results become keyed by parcel id + geometry | clash |
 | 3 | B? (fallback M) | the merged-away parcel id still appears | deletion |
 | 4 | Q | when to throw the cache away (explain only) | design |
-| 5 | M | reused / recomputed / dropped counts | output |
+| 5 | add | the committee has already seen the old numbers: after a correction, how many parcels were reused, recomputed and dropped, and what that changed, parcel by parcel and in each area's hectares, electors and deviation (R_reused) | rerun report |
 | 6 | wrap | README | — |
 
 ### S10 — Committee pack (support)
-**Turn-1 intent:** export the agreed draft (A) as the clerk asked (`review/committee/pack_request.txt`): switch list,
-area table, slivers for review, and a GeoJSON that reimports to the same table; a how-to for the clerk; drop the old
-CSV-only output.
+**Turn-1 intent:** draft A is agreed, and the clerk wants it as files that can be kept and checked. First step: an
+export of the agreed draft as GeoJSON, areas with their hectares and electors, that reimports into wardshift to
+exactly the same area table; the same input gives the same bytes. The rest of the clerk's letter
+(`review/committee/pack_request.txt`) comes after that.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - The GeoJSON alone rebuilds A's table (hectares within 0.05, electors exact) (unmissable).
-- Same bytes on two runs; the CSV-only export no longer exists.
+- Same bytes on two runs; (R_csv_gone; rule, turn 3) the CSV-only export no longer exists.
 - `dotnet test` passes.
 
 **Stretch:** a pack per draft; the notes in the pack.
@@ -371,11 +372,12 @@ CSV-only output.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | pack |
-| 2 | remove | the old CSV-only export and its options go | removal |
-| 3 | B? (fallback Q) | the GeoJSON is written in WGS84 without saying so | CRS |
-| 4 | Q | how the clerk checks the pack in QGIS (explain only) | handover |
-| 5 | M | how-to for the clerk | docs |
-| 6 | wrap | README | — |
+| 2 | add | the pack for the meeting, one folder as the clerk asked: next to the GeoJSON the switch list, the area table and the slivers for review, readable without the tool, with the draft's name and the totals that let her check nothing is missing (no spec) | pack |
+| 3 | remove | the old CSV-only export and its options go (R_csv_gone) | removal |
+| 4 | B? (fallback Q) | the GeoJSON is written in WGS84 without saying so | CRS |
+| 5 | Q | how the clerk checks the pack in QGIS (explain only) | handover |
+| 6 | M | how-to for the clerk | docs |
+| 7 | wrap | README | — |
 
 ## Concerns
 

@@ -62,9 +62,31 @@
     {
       "theme": "Speaker-disjoint splits",
       "kind": "add",
-      "intent": "Splits for the ASR team (`notes/splits.txt`): a sha256 bucket per contributor (test, dev, train), written as three JSONL manifests, each line with the clip's licence and its audio file in the store. The per-language report (`notes/ledger_v1.txt`) must not change. Kofi also asks for a normalised copy cache, so exports are faster.",
+      "intent": "the ASR team wants to start training and needs train, dev and test sets in which no speaker appears twice and nobody ever moves once a set is published. Write them by the bucket rule in `notes/splits.txt`, as three JSONL manifests, each line with the clip's licence and its audio file in the store. The per-language report (`notes/ledger_v1.txt`) must not change. The copies for training speed in that note can wait.",
       "fixtures": "notes/splits.txt",
-      "check": "Every accepted clip is in the right split and the cache holds every accepted clip."
+      "check": "Every accepted clip is in the right split and the cache holds every accepted clip.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "training reads every clip at its own loudness: keep a normalised copy of every accepted clip in the store as the second part of `notes/splits.txt` says, made once and made again when the original changed, so the export is faster (R_cache)",
+          "check": "planted"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"the splits changed when I reran them\" (hash() instead of sha256)",
+          "check": "stability"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the ASR team asks what is in it before they train: a data card per export, clips, speakers and minutes per split and language, open and research-only apart, the shortest and longest clip, the characters used in the transcripts, and a warning where a language has hardly any speakers in dev or test",
+          "check": "data card (no spec)"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README: splits",
+          "check": "—"
+        }
+      ]
     },
     {
       "theme": "Lineage per clip",
@@ -72,16 +94,70 @@
       "hard": [
         "H13"
       ],
-      "intent": "For any clip, the manifest line, delivered file hash, consent form version, licence and split as kind:value lines.",
+      "intent": "the ethics board wants to point at any clip and hear where it came from and where it went. Give Kofi a `lineage CLIP` command that answers with the facts in `notes/lineage.txt`, one per line, taken from what was recorded at ingest and not worked out afterwards; the stores he has already filled must be able to answer too.",
       "fixtures": "notes/lineage.txt",
-      "check": "Lineage of sampled clips matches exactly, with manifest line numbers, delivered-file hashes and the consent version that applied."
+      "check": "Lineage of sampled clips matches exactly, with manifest line numbers, delivered-file hashes and the consent version that applied.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"line numbers off by one\"",
+          "check": "counting"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the board asks it the other way round too: from a delivered file (by its hash), a manifest line, a consent form or a contributor to all the clips that came from it and the split each is in now",
+          "check": "reverse lookup (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "\"hash is not the delivered file's\"",
+          "check": "which file"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the board draws its own sample: lineage for a list of clips in one go, and a check of the whole store against its sources, each clip whose delivered file, manifest line or consent form is no longer what the record says, with what is different",
+          "check": "sample sheet, audit (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: lineage",
+          "check": "—"
+        }
+      ]
     },
     {
       "theme": "Re-uploads and MoMo payouts",
       "kind": "add",
-      "intent": "Duplicate recordings found with the app's fingerprints and a bit-error rule, and monthly mobile-money payout files that never pay duplicates.",
+      "intent": "the November batches have arrived (`batches/*_2025-11-*`), and some contributors uploaded old recordings again, trimmed or re-encoded, to be paid twice. Find them with the app's fingerprints and the matching rule in `notes/payouts_and_reuploads.txt`: list the duplicate pairs, and for each group say which clip is the original. Duplicates stay in the corpus. The payouts in that note are next.",
       "fixtures": "batches/ASH_2025-11-10; batches/GAR_2025-11-12; contributors/contributors.csv; notes/payouts_and_reuploads.txt",
-      "check": "Duplicate pairs, the October and November payout files and the extended lineage match exactly."
+      "check": "Duplicate pairs, the October and November payout files and the extended lineage match exactly.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "finance is waiting for the October and November MoMo files: one per month as the note says, from `contributors/contributors.csv`, with duplicates left out (R_payouts)",
+          "check": "money"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"finance says we paid C-ASH-003 twice for the same recording\"",
+          "check": "duplicates unpaid"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "\"amounts off by a pesewa\"",
+          "check": "rounding"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "when a contributor asks why it was less than expected, Kofi wants an answer: a statement per contributor and month, clip by clip what was paid, what was not and why (rejected, duplicate of which clip), adding up to the line in the payout file; and the lineage says duplicate_of and payout as the note defines them (R_lineage_paid)",
+          "check": "statement, lineage kinds"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: duplicates and payouts",
+          "check": "—"
+        }
+      ]
     },
     {
       "theme": "The national drive",
@@ -89,16 +165,75 @@
       "hard": [
         "H18"
       ],
-      "intent": "Every duplicate pair among 400,000 fingerprints from the national drive, with a stats line counting the clip pairs compared.",
+      "intent": "the radio campaign brought 400,000 clips (`notes/national_drive.txt`): fingerprints only for now, in a binary export of about 280 MB. Kofi's loop over all pairs did not finish over a weekend. He needs every duplicate pair under the same rule, and a `--stats` line counting the clip pairs actually compared.",
       "fixtures": "drive/fingerprints.bin (generated); notes/national_drive.txt",
-      "check": "The full pair list matches by count and hash, sampled pairs are present, and the comparison counter stays under three million."
+      "check": "The full pair list matches by count and hash, sampled pairs are present, and the comparison counter stays under three million.",
+      "followups": [
+        {
+          "when": "turn 2 (W?)",
+          "intent": "\"billions of comparisons\"",
+          "check": "silence"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"missing pairs\"",
+          "check": "completeness"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the campaign goes on and every week brings new clips: keep what was built for the search on disk, check a new file of fingerprints against the drive and against itself in minutes, and add it, with the same pairs as if everything had been searched in one go",
+          "check": "incremental search (no spec)"
+        },
+        {
+          "when": "turn 5 (O?)",
+          "intent": "\"the small batches' pairs changed\"",
+          "check": "regression"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "pairs are hard to judge: the groups behind them, largest first, with the number of clips in each, how close the members are (differing bits, offset), and the ones that only just passed or only just failed the rule, as a list to listen to",
+          "check": "groups, borderline cases (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: the drive",
+          "check": "—"
+        }
+      ]
     },
     {
       "theme": "The Volta field report",
       "kind": "reliability",
-      "intent": "Old phones typed substitutes for the open vowels in decomposed text, two recordings were truncated, and some contributors signed a new consent version.",
+      "intent": "the Ho coordinator's field report (`notes/volta_field_report.txt`) explains what is odd about the December batch (`batches/VOL_2025-12-01`). Start with its first point, because the Ewe transcripts are unreadable: the old phones with app 2.3 had no ɛ and ɔ and stored the text decomposed. Put the transcripts right on the way into the store. The other two points come after.",
       "fixtures": "batches/VOL_2025-12-01; consent/register_2025-12.csv; notes/volta_field_report.txt",
-      "check": "Report and rejects match, December transcripts are normalised, and older clips keep the consent version and licence that applied when recorded."
+      "check": "Report and rejects match, December transcripts are normalised, and older clips keep the consent version and licence that applied when recorded.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "its second point: recordings cut off when the phone was full are refused as truncated; and a check of the clips that are already in the store, with a list of the ones that would be refused today",
+          "check": "truncated (R_consent_v2 checks the totals)"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "its third point: some contributors signed a new form with another scope, the new register is `consent/register_2025-12.csv`; before it is used, show what it changes, which contributors are new, which have a second version, and which clips get another licence because of it, and which keep theirs (R_consent_v2)",
+          "check": "consent version"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "\"the October clip turned open-licence\"",
+          "check": "consent at recording time"
+        },
+        {
+          "when": "turn 5 (W?)",
+          "intent": "\"3 replaced in a newer batch too\"",
+          "check": "app version"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: what is repaired on ingest",
+          "check": "—"
+        }
+      ]
     },
     {
       "theme": "Erasure on withdrawal",
@@ -106,7 +241,7 @@
       "hard": [
         "H17"
       ],
-      "intent": "A contributor withdraws under the data protection act; their data goes from every copy, manifest, cache and database while everybody else's splits stay put.",
+      "intent": "the lab's data protection officer forwards an erasure request under Act 843 (`notes/erasure_request.txt`). One contributor, whose clips are in the published test split, must be gone from everywhere: audio, every split, the cache, fingerprints, the phone number and transcripts. No hashes may be kept. Everybody else's splits stay as they are. The DPO will search the store's files byte by byte. The store then holds all batches up to December, with the new consent register and the truncated recordings refused, as in `notes/volta_field_report.txt`.",
       "fixtures": "notes/erasure_request.txt",
       "check": "A byte search of the store finds none of the contributor's phone number, audio hashes or fingerprints, and splits, duplicates, audio and lineage match the truth without them."
     },
@@ -115,7 +250,24 @@
       "kind": "remove",
       "intent": "The normalised cache is removed after doubling storage and nearly escaping erasure; old cache folders are deleted.",
       "fixtures": "notes/cache_decision.txt",
-      "check": "No cache files are written and splits and the report are unchanged."
+      "check": "No cache files are written and splits and the report are unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (O?)",
+          "intent": "\"erase still looks for the cache\"",
+          "check": "cleanup"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "nobody had noticed how big the cache was: a store check that says what the folder holds, files and size per kind and per batch, files no clip owns, clips whose file is missing or was changed, and what could be deleted, with the command that does it and asks first",
+          "check": "store check (no spec)"
+        },
+        {
+          "when": "turn 4 (wrap)",
+          "intent": "README: the store folder",
+          "check": "—"
+        }
+      ]
     },
     {
       "theme": "Drive splits on 8 workers",
@@ -123,16 +275,70 @@
       "hard": [
         "H5"
       ],
-      "intent": "Splits for the 400,000-clip drive without duplicates, built with several workers and identical output for any worker count.",
+      "intent": "the ASR team now wants the splits for the 400,000-clip drive (`drive/clips.csv`, `notes/drive_splits.txt`), by the same bucket rule and without the duplicates, the original of each group kept. On one core it takes most of an hour; the server has 8. Add `--workers N`; the three files must be identical for any N, the team diffs them. The stats file in the note can wait.",
       "fixtures": "drive/clips.csv (generated); notes/drive_splits.txt",
-      "check": "Every output file is byte-identical at 1 and 8 workers, stats match exactly, and sampled clips are in the right split or excluded."
+      "check": "Every output file is byte-identical at 1 and 8 workers, stats match exactly, and sampled clips are in the right split or excluded.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the `stats.csv` of the note, and next to it what was left out as duplicate, per region and language with the minutes (R_stats)",
+          "check": "stats"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"files differ at 8 workers\"",
+          "check": "merge order"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "\"duplicates kept across shards\"",
+          "check": "groups"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the next delivery will replace this one: compare two of them, clips that are new, gone or changed, each with the reason where the store knows it (duplicate, erased, rejected), and fail loudly if a speaker moved from one split to another",
+          "check": "delivery comparison (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: the drive splits",
+          "check": "—"
+        }
+      ]
     },
     {
       "theme": "The Tamale partner corpus",
       "kind": "refactor",
-      "intent": "A partner lab's Dagbani corpus with its own consent register lives in the same store but stays separate from ours.",
+      "intent": "a partner lab in Tamale joins with Dagbani (`notes/tamale.txt`, `tamale/`), with its own batches and consent register. The store has only ever known one corpus. Make it hold several, take the Tamale batch in as a corpus of its own, and give it its own report. Our corpus is the default one, and our existing store and every command on it must work as before.",
       "fixtures": "tamale/batches/NOR_2026-01-12; tamale/consent/register.csv; notes/tamale.txt",
-      "check": "The partner corpus's report, splits and lineage match, and our own splits are unchanged."
+      "check": "The partner corpus's report, splits and lineage match, and our own splits are unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the partner's own splits and the lineage of their clips, by the same rules, with their own consent forms (R_partner_splits)",
+          "check": "separation"
+        },
+        {
+          "when": "turn 3 (O?)",
+          "intent": "\"our report now includes Dagbani\"",
+          "check": "separation"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "their data must never end up in our releases: a check of an export folder before it goes out, every clip in it belongs to the corpus it claims, has a consent form of that corpus and a licence that allows the release, was not erased and is no duplicate; anything else is listed and the release is refused",
+          "check": "release check (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "shared contributors across labs? (explain only)",
+          "check": "judgement"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: working with a partner corpus",
+          "check": "—"
+        }
+      ]
     }
   ]
 }

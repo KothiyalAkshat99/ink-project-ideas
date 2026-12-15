@@ -1,0 +1,65 @@
+{
+  "project": "fwpack",
+  "about": "fwpack: one small Rust binary for CI and the production line PC that merges Intel HEX, S-records, TI-TXT, ELF and raw binaries, writes and verifies CRC headers, reports flash use per module from GNU and lld/LTO map files, enforces size budgets with a release history, converts formats, makes OTA delta patches for a 4 KB device buffer, and builds every product variant from config files.",
+  "persona": "Firmware developer at a small lock maker, expert in C and linker scripts, who wants hard errors instead of silent wrong output and checks every image with her own summary script",
+  "empty": "Start with a Cargo binary with src/main.rs that prints the project name and a local smoke check; [profile.dev] debug = 0.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Keypad HEX merge",
+      "goals": "Mira wants one small Rust tool for the flashing station that never writes a wrong image silently. First move: merge the keypad bootloader and app HEX files into one image, report any overlap, and print address ranges as CSV.\nPossible follow-ups, only when their conditions are met:\n- turn 4 (add) — `fwpack cmp`: whether the hex on the line PC is the same as the one CI built, and where they first differ; exit 0 same, 1 different, 2 input error\n- turn 5 (add) — the old ISP programmer only takes raw binaries: `fwpack bin` writes a .bin from the lowest used address, with the fill byte in the gaps",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "CRC and header",
+      "goals": "Write the bootloader header at 0x3E00 during the merge (magic, version, length, CRC-32 of the page-padded app, CRC-16 of the header); an app too big for the slot is an error.\nPossible follow-ups, only when their conditions are met:\n- turn 3 (add+Q) — `fwpack crc` prints the CRC of any range so she can compare with the bootloader's UART log, and `crc --list` the named models with their check values; and which CRC32 is 'the' CRC32, there seem to be several\n- turn 5 (add) — the line wants to check old images: `fwpack verify image.hex` reads the header back and says which field is wrong (magic, length, app CRC, header CRC), exit 0 when good and 1 when not\n- turn 6 (add) — the bootloader team uses odd checks: `fwpack crc` also takes a model by its parameters (width, poly, init, reflect in/out, xorout)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "STM32 lock: ELF + QSPI",
+      "goals": "Merge the lock's ELF by load address with QSPI prompt banks placed by a regions file into one hex, with the header and info as CSV as for the keypad.\nPossible follow-ups, only when their conditions are met:\n- turn 5 (add) — a section she expected is not in the image: `fwpack info lock.elf` also lists the ELF sections (name, address, size, loaded or not)\n- turn 6 (add) — the QSPI programmer wants the audio region alone: `fwpack export --region qspi -o qspi.bin` writes one named region as a raw .bin, up to its last used byte",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Who ate the flash",
+      "goals": "Flash and RAM per module from the GNU map, biggest first, with text/rodata/data/bss columns, as CSV.\nPossible follow-ups, only when their conditions are met:\n- turn 5 (add) — the argument is usually about one file: `--top N` lists the biggest object files with their module and size",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Release diff and budgets",
+      "goals": "Compare releases per module, and enforce a budget file in CI that fails the build with the module and the numbers named.\nPossible follow-ups, only when their conditions are met:\n- turn 4 (add+M) — budgets get a warning level (warn at 90 %, fail over 100 %; a warning does not fail CI), and the QSPI budget is a percent of the region\n- turn 6 (add) — for the merge-request comment: the 2.3 → 2.4 diff as a short markdown table she can paste, with bytes and percent still free per region under it\n- turn 7 (add) — management asks how crypto grew since 2022: `record` keeps every release's sizes, `trend` prints them per module; she added sqlite to the project for it\n- turn 9 (add) — CI should show a failed budget on the pipeline page: a JUnit report, one test case per budget line; she added quick-xml to the project",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "More formats",
+      "goals": "The QSPI programmer only takes Motorola S-records, and fwpack knows none. Read and write S-records beside Intel HEX (samples in images/s6/, .s19, .s28 and .s37), with a fwpack convert that turns one file from either format into the other.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "OTA delta patches",
+      "goals": "Delta patches between releases that the device applies with a 4 KB buffer (format in device-apply.txt), and an apply command for testing.\nPossible follow-ups, only when their conditions are met:\n- turn 5 (add) — the OTA backend needs to know what it is sending: `fwpack patch-info patch` prints base and target CRC, sizes, copied vs new bytes; `fwpack apply --check old patch` says whether a patch fits an image without writing anything (exit 0 fits, 1 wrong base, 2 corrupt)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Clang/lld + LTO",
+      "goals": "The lock build moved to clang with LTO; the size report now puts 92 % in ld-temp.o, which is useless, and the lld map looks different. She wants the size per module back, from the lld maps with and without LTO (images/s8/); with LTO the symbol is the only unit left, so she wrote a symbol-prefix-per-module file (images/s8/modules.txt).",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Variant configs and simplify",
+      "goals": "Rasmus on the production line uses fwpack now and can't remember the flags. First move: one small config file per product variant (keypad, lock rev B, lock rev C, lock with Finnish audio) that says everything, and fwpack build variant.toml gives the same image as his old build_all.bat. His PC is Windows, paths like C:\\line\\images\\lock rev C\\. She added the toml crate.\nPossible follow-ups, only when their conditions are met:\n- turn 3 (add) — which file does a value come from when rev C inherits rev B: `fwpack config show variant.toml` prints the settings after inheritance with the file each value came from\n- turn 8 (add+T) — `fwpack build --all configs/` builds all 4 variants with a summary (variant, outputs, CRC, size), and the size budget in the same go for CI",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Field issues + 8 MB audio",
+      "goals": "Work through the field issue list, the worst first: fast delta on 8 MB QSPI audio with every earlier output unchanged.\nPossible follow-ups, only when their conditions are met:\n- turn 7 (add) — Rasmus wants to know before a build whether it can work: `fwpack check variant.toml` validates a variant (inputs exist, blobs fit their regions, header slot free) and writes nothing\n- turn 8 (add) — the OTA backend should not parse console text: `build` writes a JSON report (outputs, CRCs, sizes)",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

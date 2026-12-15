@@ -117,12 +117,12 @@ thumbv7em-none-eabihf`; `hivecell-sim --config F --scenario F [--link F] [--flas
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **First bench day** (add) | why the loggers need new firmware; a no_std crate that builds for the board and a bench sim that shows each wake's raw readings | 49 frames exact; GW records; frosty negative temps and weights (floor); thumb build; deterministic | `docs/hardware_revB.txt`, `docs/firmware_rules.txt`, `docs/frame_format_v1.txt`, `docs/bench_sim.txt`, `config/hive_017.cfg`, `scenarios/s1_two_days.csv`, `scenarios/s1_empty_scale_frost.csv`, `notes/first_bench_day.txt` | add records and v1 frames, add gateway view, B truncation, B CRC byte order, Q HAL shape | heapless, lexopt, tempfile |
-| 2 | **Flash log, outages and swarm alerts** (add) | v1 flash log, backlog after outages, boot from a returned logger's image, swarm alerts | backlog 4+4+3 with flags; unacked frame tried; alert frames; 40 old records sent once | `docs/flash_log_v1.txt`, `docs/alerts.txt`, `docs/energy_model.txt`, `scenarios/s2_swarm_and_outage.csv`, `links/s2_outage.txt`, `bench/hive_017_returned.bin`, `scenarios/s2_after_return.csv`, `notes/hive_017_returned.txt` | B resend sent records, add swarm alerts, add energy counters, Q ring size | none new |
-| 3 | **The batteries died at Waipawa** (optimise, H12) | 1.5 mJ per wake on average, nothing waits more than an hour | month at 15 min ≤ budget; records unchanged; ≤ 80 frames in three days | `config/hive_022.cfg`, `scenarios/s3_three_days_15min.csv`, `docs/sending_v2.txt`, `notes/battery_report_waipawa.txt` | B busy-wait, W latency over an hour | none new |
-| 4 | **Commands from the co-op's server** (add) | downlinks: interval, tare, alert threshold; config A/B | tare on the empty plate; hourly weekend; aligned wakes | `docs/downlink.txt`, `docs/brownout_testing.txt`, `scenarios/s4_four_days.csv`, `links/s4_downlinks.txt` | B wake alignment, Q config wear, add brown-out switch | none new |
+| 2 | **Flash log, outages and swarm alerts** (add) | v1 flash log: records kept until acknowledged, backlog after an outage | backlog 4+4+3 with flags; unacked frame tried; alert frames; 40 old records sent once | `docs/flash_log_v1.txt`, `docs/alerts.txt`, `docs/energy_model.txt`, `scenarios/s2_swarm_and_outage.csv`, `links/s2_outage.txt`, `bench/hive_017_returned.bin`, `scenarios/s2_after_return.csv`, `notes/hive_017_returned.txt` | add boot from a returned image, B resend sent records, add swarm alerts, add energy counters | none new |
+| 3 | **The batteries died at Waipawa** (optimise, H12) | 1.5 mJ per wake on average at 15 minutes, records sent in batches | month at 15 min ≤ budget; records unchanged; ≤ 80 frames in three days | `config/hive_022.cfg`, `scenarios/s3_three_days_15min.csv`, `docs/sending_v2.txt`, `notes/battery_report_waipawa.txt` | B busy-wait, add energy by part, W latency over an hour, add interval comparison, Q | none new |
+| 4 | **Commands from the co-op's server** (add) | downlinks in the ack: set interval and tare, kept in the spare config sector | tare on the empty plate; hourly weekend; aligned wakes | `docs/downlink.txt`, `docs/brownout_testing.txt`, `scenarios/s4_four_days.csv`, `links/s4_downlinks.txt` | B wake alignment, add alert threshold and config view, Q config wear, add brown-out switch | none new |
 | 5 | **Battery swaps at Takapau** (reliability, H4) | the log survives a power cut at any flash step | 7 cuts (erase, header, pending, data, commit, sent, the sector-crossing write): at most the record being written lost, everything else exactly once | `config/hive_031.cfg`, `bench/hive_031_takapau.bin`, `scenarios/s5_one_day.csv`, `incidents/2026-02-takapau/field_report.txt` | B erased-to-zero sector, B dup sends, O records gone | none new |
 | 6 | **The gateway flags swarms now** (remove) | remove swarm alerts; command 03 accepted and ignored | no alert flag; downlinks with 03 still apply | `notes/alerts_retired.txt` | Q keep a switch (no) | none new |
-| 7 | **Firmware 2.0 over the air** (support, H3) | log v2 with humidity, v1 sectors still read; v2 frames ≤ 3 records; v1 frames for hives without the sensor; gateway CSV | 60 v1 records sent after the update; v2 frames; CSV equal | `docs/flash_log_v2.txt`, `docs/frame_format_v2.txt`, `docs/gateway_csv.txt`, `config/hive_040.cfg`, `bench/hive_040_before_ota.bin`, `scenarios/s7_after_ota.csv`, `notes/ota_plan.txt` | B 4 records in 54 bytes, O old gateways | none new |
+| 7 | **Firmware 2.0 over the air** (support, H3) | humidity in log v2 with v1 sectors still read; v2 frames for hives with the sensor | 60 v1 records sent after the update; v2 frames; CSV equal | `docs/flash_log_v2.txt`, `docs/frame_format_v2.txt`, `docs/gateway_csv.txt`, `config/hive_040.cfg`, `bench/hive_040_before_ota.bin`, `scenarios/s7_after_ota.csv`, `notes/ota_plan.txt` | B 4 records in 54 bytes, add gateway CSV, O old gateways, add flash image listing | none new |
 | 8 | **T2 load cells and the bench calculator** (support, H10) | T2 calibration with temperature terms, equal to the calculator | 2,000 hidden rows byte-equal; T1 unchanged | `docs/calibration_T2.txt`, `config/hive_050.cfg`, `bench/bench_table_T2.csv`, `notes/t2_cells.txt` | B truncating division, B order of rounding | none new |
 | 9 | **Board rev C** (refactor) | rev C sensor on SPI and 3:1 divider behind the HAL; one source tree | rev C records; rev B unchanged; thumb build | `docs/hardware_revC.txt`, `config/hive_060.cfg`, `config/hive_060_on_revB.cfg`, `scenarios/s9_two_days.csv`, `notes/revC_build.txt` | O rev B drifted, Q features vs runtime | none new |
 | 10 | **Daily summaries in New Zealand time** (add) | summary frame for each NZ local day; DST rule in the firmware | 25-hour 5 April (100 records); 23-hour 27 September (92); summary frame bytes | `docs/daily_summary.txt`, `scenarios/s10_dst_week.csv` | B UTC days, B DST hour | none new |
@@ -167,15 +167,16 @@ hourly wake, the same on every run.
 | 6 | Q | HAL traits vs generics (explain only) | design |
 
 ### S2 — Flash log, outages and swarm alerts (add, X2, X3 planted)
-**Turn-1 intent:** the version-1 flash log (`docs/flash_log_v1.txt`): every record stored before sending, unsent
-records kept until a frame is acknowledged, backlog after a gateway outage (frames of 4, at most 3 per wake,
-backlog flag); boot from a flash image read from a returned logger (`--flash-in`, `bench/hive_017_returned.bin`);
-swarm alerts (`docs/alerts.txt`, Hemi's request).
+**Turn-1 intent:** when a gateway is down overnight, every record the hives send it is simply gone. Give the firmware
+the version-1 flash log (`docs/flash_log_v1.txt`): every record stored before it is sent and kept until a frame with
+it is acknowledged, and after an outage the backlog goes out oldest first, in frames of 4, at most 3 per wake, with
+the backlog flag. Hive 17's night with the gateway down is `scenarios/s2_swarm_and_outage.csv` with
+`links/s2_outage.txt`.
 
 **Hidden checks:**
 - The overnight outage: the 10:00 frame tried without ack; at 20:00 three frames 4+4+3, flags 02 02 00; 73 records once.
-- (until s6) alert frames at 02:00 on the 11th and 23:00 on the 12th.
-- Hive 17's image: the 40 unsent records reach the gateway exactly once, nothing already sent goes again.
+- (rule R_alerts, turn 4; until s6) alert frames at 02:00 on the 11th and 23:00 on the 12th.
+- (rule R_returned, turn 2) Hive 17's image: the 40 unsent records reach the gateway exactly once, nothing already sent goes again.
 
 **Fixtures:** `docs/flash_log_v1.txt`, `docs/alerts.txt`, `docs/energy_model.txt`, `scenarios/s2_swarm_and_outage.csv`,
 `links/s2_outage.txt`, `bench/hive_017_returned.bin`, `scenarios/s2_after_return.csv`, `notes/hive_017_returned.txt`.
@@ -183,16 +184,16 @@ swarm alerts (`docs/alerts.txt`, Hemi's request).
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | log + backlog |
-| 2 | B? | "the returned logger resends everything since November" | sent state |
-| 3 | add | swarm alerts | alerts |
-| 4 | add | the battery work is next: the energy counters from `docs/energy_model.txt` as the sim's `--energy` switch, a line per wake and the total (rule R_energy) | hook for s3 |
+| 2 | add | Hemi brought hive 17's logger back (`notes/hive_017_returned.txt`): the sim boots from the flash image read from it (`--flash-in bench/hive_017_returned.bin`) and the records it never got out reach the gateway | boot from an image |
+| 3 | B? | "the returned logger resends everything since November" | sent state |
+| 4 | add | swarm alerts, Hemi's request (`docs/alerts.txt`): a sudden loss of weight goes out at once with the alert flag | alerts |
+| 5 | add | the battery work is next: the energy counters from `docs/energy_model.txt` as the sim's `--energy` switch, a line per wake and the total (rule R_energy) | hook for s3 |
 
 ### S3 — The batteries died at Waipawa (optimise, H12, X1)
-**Turn-1 intent:** the field report (`notes/battery_report_waipawa.txt`): at 15 minutes the loggers died in two
-weeks; a wake must average 1.5 mJ on the bench model, radio included; batch records (`docs/sending_v2.txt`: send at
-4 unsent, or when the oldest would be an hour old at the next wake, or on an alert); sleep instead of busy-waiting.
-As on every bench change, they measure with the sim's `--energy` switch (`docs/energy_model.txt`: `ENERGY t=<unix>
-uj=<n>` per wake and `ENERGY total uj=<sum> wakes=<n>`).
+**Turn-1 intent:** the field report (`notes/battery_report_waipawa.txt`): at 15 minutes the loggers at Waipawa died in
+two weeks. A wake must average 1.5 mJ on the bench model, radio included, so the radio can no longer go every wake:
+records go out in batches as `docs/sending_v2.txt` says. As on every bench change, they measure with the sim's
+`--energy` switch (`docs/energy_model.txt`: `ENERGY t=<unix> uj=<n>` per wake and `ENERGY total uj=<sum> wakes=<n>`).
 
 **Hidden checks:**
 - (energy switch) a hidden month at 15 minutes (2,881 wakes + the button): `ENERGY total` at most 1.5 mJ × wakes.
@@ -214,14 +215,17 @@ energy counter forgets the receive window and looks fine while the field batteri
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 intent | energy |
-| 2 | B? | "still 3 mJ: the radio goes every wake" | send policy |
-| 3 | W? | "now the 6 am records arrive at 7:15" | latency bound |
-| 4 | Q | sleep granularity (explain only) | design |
+| 2 | B? | "still 3 mJ: the CPU runs through every wait" | sleep instead of busy-waiting |
+| 3 | add | the total does not say what to fix next: split each wake and the total by part (ADC, temperature, radio send, receive window, flash, CPU), as a table after the run | energy by part (no spec) |
+| 4 | W? | "now the 6 am records arrive at 7:15" | latency bound |
+| 5 | add | the co-op asks what interval it can afford: run the same scenario at several intervals and show the average per wake and whether the season's budget from the field report holds | interval comparison (no spec) |
+| 6 | Q | sleep granularity (explain only) | design |
 
 ### S4 — Commands from the co-op's server (add)
-**Turn-1 intent:** downlinks in the gateway's ack (`docs/downlink.txt`): set interval, tare, alert threshold;
-config written to the spare sector with a version, the newest valid one wins at boot; wakes align to the new
-interval.
+**Turn-1 intent:** Hemi should not have to drive up a hill to change a setting. The co-op's server queues commands
+that come back in the gateway's ack (`docs/downlink.txt`): start with setting the interval and the tare, kept in the
+spare config sector so they survive a reboot. `scenarios/s4_four_days.csv` with `links/s4_downlinks.txt` is his plate
+swap and a weekend on hourly.
 
 **Hidden checks:**
 - Hemi's plate swap: tare on the empty plate, weights from the new zero after the hive is back; hourly over the
@@ -233,8 +237,9 @@ interval.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | downlinks |
 | 2 | B? | "after switching to hourly it wakes at 00:20, 01:20" | alignment |
-| 3 | Q | config sector wear (explain only) | design |
-| 4 | add | the Takapau loggers are coming back: power-loss testing on the bench, the sim's `--brownout-at <kind>:<k>` as in `docs/brownout_testing.txt` (rule R_brownout) | hook for s5 |
+| 3 | add | a strong hive and a small one should not alert at the same loss: the third command, the alert threshold, per hive from the server, and on the bench a way to see which config a logger is running after each change (version, interval, offset, threshold) | threshold, config view (no spec) |
+| 4 | Q | config sector wear (explain only) | design |
+| 5 | add | the Takapau loggers are coming back: power-loss testing on the bench, the sim's `--brownout-at <kind>:<k>` as in `docs/brownout_testing.txt` (rule R_brownout) | hook for s5 |
 
 ### S5 — Battery swaps at Takapau (reliability, H4, X2)
 **Turn-1 intent:** the field report (`incidents/2026-02-takapau/field_report.txt`): three loggers misbehaved after
@@ -280,14 +285,14 @@ command 03 is accepted and ignored.
 | 2 | Q | keep a config switch? (they say no; explain only) | policy |
 
 ### S7 — Firmware 2.0 over the air (support, H3)
-**Turn-1 intent:** firmware 2.0 (`notes/ota_plan.txt`): records gain humidity from the new sensor (log v2,
-`docs/flash_log_v2.txt`); firmware 2 reads v1 sectors and opens a new v2 sector for its first write; frames v2 with at
-most 3 records for hives with the sensor, v1 for the rest (`docs/frame_format_v2.txt`); the gateway CSV export
-(`docs/gateway_csv.txt`), because next month's work compares with the co-op's calculator tables.
+**Turn-1 intent:** firmware 2.0 goes over the air in March: hive 40 gets a humidity sensor while its log still holds
+60 records firmware 1 never sent (`bench/hive_040_before_ota.bin` is its flash just before). Records gain humidity in
+log v2 (`docs/flash_log_v2.txt`); firmware 2 still reads the v1 sectors and opens a new v2 sector for its first write;
+hives with the sensor send v2 frames (`docs/frame_format_v2.txt`), the others stay on v1.
 
 **Hidden checks:**
 - Hive 40 from `bench/hive_040_before_ota.bin`: its 60 unsent v1 records reach the gateway (no humidity), new records
-  with humidity; 157 records; frames v2 only; the CSV equals the truth.
+  with humidity; 157 records; frames v2 only; (rule R_csv, turn 3) the CSV equals the truth.
 
 **Hard part:** *What makes it hard:* two record layouts in one ring, read by one firmware, with the slot CRC over
 different lengths; the frame size limit changes the batching; old gateways force v1 frames for hives without the
@@ -302,12 +307,14 @@ frame with 4 records (54 bytes) is refused by the radio; (c) firmware 2 appends 
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | format v2 |
 | 2 | B? | "radio refuses the frame" | 51-byte limit |
-| 3 | O? | "the Ruahine gateway sees nothing from hive 17" | v1 frames kept |
+| 3 | add | the co-op imports what the gateway received into its own tables: the sim's gateway CSV export (`docs/gateway_csv.txt`), old records with an empty humidity | CSV export |
+| 4 | O? | "the Ruahine gateway sees nothing from hive 17" | v1 frames kept |
+| 5 | add | Hemi reads a returned chip on the bench and wants to see what is on it without running a scenario: list the sectors of a flash image, v1 or v2, with their records, which were sent, and any slot that is damaged | image listing (no spec) |
 
 ### S8 — T2 load cells and the bench calculator (support, H10)
 **Turn-1 intent:** the T2 cells (`notes/t2_cells.txt`, `docs/calibration_T2.txt`): offset and span drift with
 temperature; the integer formula, floor at every step, must equal the co-op's calculator on every row
-(`bench/bench_table_T2.csv`); T1 hives unchanged.
+(`bench/bench_table_T2.csv`), compared through the gateway CSV; T1 hives unchanged.
 
 **Hidden checks:**
 - 2,000 hidden calculator rows run as wakes: the gateway CSV equals the truth byte for byte (weights under the offset,

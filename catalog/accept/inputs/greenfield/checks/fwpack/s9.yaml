@@ -1,0 +1,119 @@
+# fwpack s9 -- Variant configs and simplify (remove / outside)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 9
+rules:
+  R_removed_flags: 'Turn 5: the flags nobody needs any more (--legacy-crc, --fill-gaps-all) are gone; using one gives a
+    message that points to the config key.'
+  R_precedence: 'Turn 7: --set key=value for one-off builds; command line > variant > base'
+specs:
+- id: s9.rev_b_digest
+  severity: unmissable
+  action:
+    name: build_image
+    args:
+      task: variant
+      inputs:
+      - '{in:bat}'
+      options:
+        variant: lock rev B
+        config_dir: project:configs
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: digest
+  inputs:
+    bat: samples/images/s9/build_all.bat
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    truth: truth/s9/truth.json
+    key: lock rev B.digest_padded_2k
+  how_they_know: rev B built from its config equals what build_all.bat produced
+- id: s9.rev_c_fi_digest
+  severity: major
+  action:
+    name: build_image
+    args:
+      task: variant
+      inputs:
+      - '{in:bat}'
+      options:
+        variant: lock rev C fi
+        config_dir: project:configs
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: digest
+  inputs:
+    bat: samples/images/s9/build_all.bat
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    truth: truth/s9/truth.json
+    key: lock rev C fi.digest_padded_2k
+  how_they_know: rev C fi with Finnish prompts, folder name with spaces
+- id: s9.keypad_digest
+  severity: major
+  action:
+    name: build_image
+    args:
+      task: variant
+      inputs:
+      - '{in:bat}'
+      options:
+        variant: keypad
+        config_dir: project:configs
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: digest
+  inputs:
+    bat: samples/images/s9/build_all.bat
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    truth: truth/s9/truth.json
+    key: keypad.digest
+  how_they_know: the keypad variant too
+- id: s9.set_version
+  severity: major
+  action:
+    name: build_image
+    args:
+      task: variant
+      inputs:
+      - '{in:bat}'
+      options:
+        variant: lock rev C
+        config_dir: project:configs
+        set: header.version=2.6.1
+      imgsum: '{in:imgsum}'
+      flags:
+      - --bytes
+      - '0x08008008'
+      - '4'
+      only: bytes
+  rule_id: R_precedence
+  inputs:
+    bat: samples/images/s9/build_all.bat
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    value: 01 06 02 00
+  how_they_know: --set header.version=2.6.1 overrides the config
+- id: s9.removed_flag_hint
+  rule_id: R_removed_flags
+  severity: minor
+  action:
+    name: run_tool
+    args:
+      task: legacy_flag
+      inputs:
+      - '{in:f0}'
+      options: {}
+  inputs:
+    f0: samples/images/s9/build_all.bat
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: result
+    value: (?i)legacy-crc|removed|config
+  how_they_know: her old --legacy-crc flag is gone; the message says what to use instead

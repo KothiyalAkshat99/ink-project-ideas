@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "id": "bayrelay",
+  "title": "bayrelay - store-and-forward relay for 900 matatu ticket machines on patchy cellular",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#1",
+  "about": "I'm a platform engineer at a Nairobi company that runs cashless fare collection for three matatu SACCOs. Our 900 handheld ticket machines push every ticket over flaky cellular to a relay box at the depot, and the vendor's relay loses or doubles tickets whenever the link flaps, so the treasurers reconcile by hand every Monday. I'm writing our own relay in Rust: the vendor's framed protocol over TCP, at-least-once with per-machine dedup, a disk queue that survives power cuts, quotas for runaway machines, a bench replayer for the vendor's device scripts, and daily batches for head office.",
+  "persona": "Platform engineer at a small Nairobi fare-collection company (three matatu SACCOs, 900 ticket machines); ex-ISP NOC and Go services on managed cloud queues, writing the company's first Rust service",
+  "stack": {
+    "language": "Rust 1.100.1 (cargo offline, vendored crates); tokio daemon with a hand-written framed protocol and segment-log disk queue; tokio, tokio-util, bytes, crc32fast, lexopt from s1, serde + toml from s4, sha2 from s6",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Wanjiru's captures/ and docs/ folders and a vendored crate set (vendor/ + .cargo/config.toml) holding tokio, tokio-util, bytes, crc32fast, lexopt and tempfile; the model creates one cargo package with a library and a `bayrelay` binary. serde and toml (s4) and sha2 (s6) are added to the vendored set before those sessions. Localhost TCP only, no network.",
+    "dependencies": {
+      "1": [
+        "tokio 1.47.1",
+        "tokio-util 0.7.16",
+        "bytes 1.10.1",
+        "crc32fast 1.5.0",
+        "lexopt 0.3.1",
+        "tempfile 3.21.0 (dev)"
+      ],
+      "4": [
+        "serde 1.0.219",
+        "toml 0.9.5"
+      ],
+      "6": [
+        "sha2 0.10.9"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "One machine on the bench",
+      "kind": "add",
+      "intent": "Her own relay to replace the vendor's box that loses or doubles tickets when the link flaps and leaves the treasurers reconciling by hand; first step: a `decode` command for the TKT/1 framing that lists the tickets in one machine's bench capture.",
+      "fixtures": "captures/unit-0412-20250804T0611.c2s.bin; docs/ticket_protocol_v1.txt",
+      "check": "Machine 0412's 36 tickets decoded despite modem noise, a bad-CRC frame (byte 908) and a frame cut at byte 1935; once the relay, the sender and the queue listing are asked for (turns 4 and 5), they are stored in sale order, each once, and the cut frame is not stored."
+    },
+    {
+      "theme": "The route 46 pilot",
+      "kind": "add",
+      "intent": "Rehearse the 40-machine route 46 pilot: a fleet replayer that plays the vendor's bench scripts as real machines over TCP with a chosen number of connections, storing each ticket once however often it is resent. Later turns: a gap report, and flat-RTC tickets corrected with the offset from that boot's first HELLO, with a fixed relay clock for repeatable runs.",
+      "fixtures": "fleet/pilot_route46.devscript; docs/devscript_format.txt",
+      "check": "Exactly 4,970 tickets from 40 machines; 0421 in order after its drops; gaps of 0406, 0421 and 0438 reported; 0417's first ticket corrected to 06:17:11."
+    },
+    {
+      "theme": "The whole fleet at once",
+      "kind": "refactor",
+      "hard": [
+        "H5"
+      ],
+      "intent": "the pilot worked and all 900 machines of KBS and ULS move to the relay on Monday. On the bench (`fleet/fleet_900.devscript`, 1,322 scripted drops) with 900 connections at once the relay must keep every machine's tickets in order and once; the depot box is described in `docs/depot_box.txt`, and for the bench she raises `ulimit -n` to 4096. She suspects the current per-connection writing will not hold and is ready for the relay to be restructured around one queue writer.",
+      "fixtures": "fleet/fleet_900.devscript; docs/depot_box.txt",
+      "check": "H5: with 900 concurrent connections exactly 36,460 tickets (21,060 KBS, 15,400 ULS); machines 1337 and 1777 in sale order, each once; one connection gives the same total."
+    },
+    {
+      "theme": "Quotas and the runaway machine",
+      "kind": "add",
+      "intent": "A per-machine limit of 2,500 tickets per Nairobi business day (04:00 to 04:00) from config/quotas.toml, with QUOTA replies and nothing kept over it. Later turns: an SMS spool alert for the SACCO's duty phone, and the crash-point switch she puts in every service (BAYRELAY_CRASH_AT=ack-write:<k>).",
+      "fixtures": "config/quotas.toml; fleet/runaway_0733.devscript",
+      "check": "0733 capped at 2,500 tickets on 5 August and accepted again on 6 August; 2,990 ULS tickets for 5 August; one alert naming 0733; 400 rejected in the counters."
+    },
+    {
+      "theme": "The depot power cut",
+      "kind": "reliability",
+      "hard": [
+        "H4"
+      ],
+      "intent": "A field report after a depot power cut (tickets doubled and missing, machines logged ACKED): ACK only when the ticket is on disk, recover on restart, recognise resends after the restart, tested with the crash-point switch BAYRELAY_CRASH_AT=ack-write:<k>. Later turn: load the depot laptop's raw capture of the outage.",
+      "fixtures": "fleet/depot_morning.devscript; incidents/2025-09-02-depot/field_report.txt; incidents/2025-09-02-depot/backoffice_duplicates.csv; incidents/2025-09-02-depot/laptop_capture.frames",
+      "check": "H4: hard stop after acknowledged write 1, 137 and 2048, restart, replay: exactly 3,000 tickets each time, 0418 in order; the laptop capture adds exactly 600 (3,600)."
+    },
+    {
+      "theme": "Daily batches for the back office",
+      "kind": "add",
+      "intent": "head office IT agreed the batch format (`docs/backoffice_batch_spec.txt`): one CSV per SACCO per business day, the first real output of the relay. First step: a `drain` command writes those CSV files, named as in the spec, and prints a summary per batch (tickets, KES). Her test data are the pilot and the 900-machine bench. The checksum files and the back office's `.ok` come after that.",
+      "fixtures": "docs/backoffice_batch_spec.txt; fleet/fleet_900.devscript; fleet/pilot_route46.devscript",
+      "check": "Four batches for 11-12 August with exact counts and KES totals; night sales at 03:40 and 00:25 belong to 11 August, a 04:11 sale to 12 August; a second drain writes nothing new."
+    },
+    {
+      "theme": "Night operations",
+      "kind": "add",
+      "intent": "firmware 2.0 is coming for the new RGX machines and she will not touch the protocol code without a safety net. First step: a `replay-transcript` command that plays the machine side of a bench transcript (`transcripts/v1_unit0412_bench.c2s.transcript`, `C <hex>` lines) against a relay and writes what the relay answered as `S <hex>` lines, so she can keep today's answers and diff them later.",
+      "fixtures": "transcripts/v1_unit0412_bench.c2s.transcript",
+      "check": "The v1 bench transcript gets exactly the TKT/1 replies (HELLO_OK, ACKs, PONG, NACK 01, ACK for a repeat, NACK 02); status shows 4,970 undrained and names the flat-RTC and gap machines; recording writes transcripts."
+    },
+    {
+      "theme": "Firmware 2.0 on the new RGX machines",
+      "kind": "support",
+      "hard": [
+        "H16"
+      ],
+      "intent": "A third SACCO's 300 machines on firmware 2.0.1 speak TKT/2 (negotiated by one extra HELLO byte, batches of up to 8 tickets, cumulative ACK2); the 1.4.x machines must not notice anything.",
+      "fixtures": "docs/ticket_protocol_v2.txt; transcripts/v2_unit2001_bench.c2s.transcript; fleet/fleet_mixed_v1v2.devscript",
+      "check": "H16: the v1 bench transcript replays byte-identical; the v2 transcript gets protocol 2 and cumulative ACK2s over a NACKed and an overlapping batch; the mixed fleet stores 9,000 tickets (3,000 RGX)."
+    },
+    {
+      "theme": "Three days in the dark",
+      "kind": "optimise",
+      "hard": [
+        "H18"
+      ],
+      "intent": "the head-office fibre was cut for three days in October (`incidents/2025-10-fibre-cut/notes.txt`). The relay kept taking tickets; when the link came back the drain ran nine hours, the depot box (2 GB, also running the CCTV recorder) went into swap and the recorder dropped frames. The receive tap of those three days is `backlog.frames` (about 2 million frames, 2.5 million tickets, both protocols, the usual repeats). First step: load it into an empty queue and make the drain read the queue once, front to back, staying under 128 MB, with the counters showing bytes read.",
+      "fixtures": "incidents/2025-10-fibre-cut/notes.txt; incidents/2025-10-fibre-cut/backlog.frames",
+      "check": "H18: twelve daily batches for 6-9 October with exact counts; 2,468,909 distinct tickets; at most 600 MB read and 128 MB peak RSS."
+    },
+    {
+      "theme": "Keep the machine's own time",
+      "kind": "remove",
+      "intent": "the KBS accountant (`docs/etims_original_time.txt`): the tax agent says each ticket's eTIMS invoice must carry the time printed on the passenger's paper ticket, not a corrected one. Remove the flat-RTC correction she asked for in the pilot; keep the machine's time as sent, flag tickets from a machine whose clock is before 2020, and keep them in the business day the relay received them. The accountant's question about the batteries comes after that.",
+      "fixtures": "docs/etims_original_time.txt",
+      "check": "0417's first ticket shows 2000-01-01 03:28:14 again, flagged, in the 4 August batch of still 4,970 tickets; no corrected time left; 0417 and 0433 listed."
+    }
+  ]
+}

@@ -134,15 +134,15 @@ sha256; `npx vitest run` passes offline.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Pin a revision** (add) | one file per release for support; first `create` a capsule of v2.3.0: the files of the tag, and manifest.json with commit, tree, tag notes and date | commit 714488f (not tag object a2c9c47); tree 0c49f12; notes; lightweight v1.4.0 → 4f65329; README sha256 | repos/corvane-sdk.bundle | start, B?, add+Q, M, T, wrap | commander, tar, vitest, typescript |
-| 2 | **Tarballs from the lockfile** (add) | collect every package of v2.3.0 from the rescued Verdaccio storage and the salvaged tarballs, verified | 9 packages; log 2.2.0 corrupt in mirror → salvage; argv-lite only in salvage; salvaged http-core rebuild rejected; 0 missing | mirror/storage/, salvage/ | start, B?, Q, M, T, wrap | none new |
+| 2 | **Tarballs from the lockfile** (add) | collect the packages of a tag from the rescued Verdaccio storage, checked against the lockfile; the salvaged tarballs later | 9 packages; log 2.2.0 corrupt in mirror → salvage; argv-lite only in salvage; salvaged http-core rebuild rejected; 0 missing | mirror/storage/, salvage/ | start, B?, Q, M, T, wrap | none new |
 | 3 | **Toolchain facts** (add) | Node and npm per tag, declared vs implied | v2.3.0 18.19.0 / >=18.17 <21; lts/hydrogen = 18; v1.0.0 undeclared, npm 5/6; v3 cli >=22.12 vs v22.11.0 | (none new) | start, B?, add+Q, M, T, wrap | semver |
 | 4 | **Old lockfiles** (support, **X2**) | v1.x tags with lockfileVersion 1 | v1.4.0: 7 packages, nested http-core 1.2.0 under auth; tint 0.2.1 missing; v1.0.0 sha1 integrity | (none new) | start, B?, Q, M, T, wrap | none new |
 | 5 | **Fixtures and renames** (add, **X1**) | include the LFS objects the tag's tests need; the fixture moved since | object 004a9fa4… (tag) not 2f48fe09… (main); legacy-export.csv object missing; renamed in 2ca084b, missed by --follow | fixture-store/lfs/ | start, X, B?, Q, M, T, wrap | none new |
-| 6 | **What changed since** (add) | dependencies and README of v2.3.0 vs today's main | kv-cache added; auth, jsonpath-mini removed; schema major, log minor, retry patch; README Support section | (none new) | start, B?, add+Q, M, T, wrap | none new |
-| 7 | **Optional content** (remove, **X3**) | leave docs and example apps out unless `--with-docs`; list required vs optional | docs/ and examples/webapp/ gone (1.36 MB); examples/basic/config.json kept (the test reads it) | (none new) | start, B?, remove, M, T, wrap | none new |
+| 6 | **What changed since** (add) | dependencies of v2.3.0 vs today's main; the README later | kv-cache added; auth, jsonpath-mini removed; schema major, log minor, retry patch; README Support section | (none new) | start, B?, add+Q, M, T, wrap | none new |
+| 7 | **Optional content** (remove, **X3**) | leave docs and example apps out, keep what the tests need; `--with-docs` and the list of what was left out later | docs/ and examples/webapp/ gone (1.36 MB); examples/basic/config.json kept (the test reads it) | (none new) | start, B?, remove, M, T, wrap | none new |
 | 8 | **Transfer check** (reliability) | `verify` after copying: find the one altered file | changed byte in src/index.js named; damaged package tarball named; truncated capsule reported, no stack trace | (none new) | start, B?, W?, M, T, wrap | none new |
 | 9 | **Offline open** (add, **X1**) | `open` a capsule so `npm ci --offline && npm test` works on the support laptop | `# 5 tests passed` with network off and empty HOME; LFS pointer smudged; v1.4.0 says tint is missing up front | support/RUNBOOK-reproduce.md | start, L, B?, M, T, O?, wrap | none new |
-| 10 | **Index and handover** (support) | one line per release with gaps and whether they block install; how support uses it | 5 tags; tint blocks v1.x; LFS gap harmless; same bytes twice; Markdown/CSV | support/checklist-from-support.txt | start, B?, add, outside, wrap | none new |
+| 10 | **Index and handover** (support) | one line per release with capsule, date and gaps; what blocks install and the page for support later | 5 tags; tint blocks v1.x; LFS gap harmless; same bytes twice; Markdown/CSV | support/checklist-from-support.txt | start, B?, add, outside, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -189,16 +189,15 @@ with tag and short commit; refusing a dirty working tree.
 | 7 | wrap | README and tests | — |
 
 ### S2 — Tarballs from the lockfile (add)
-**Turn-1 intent:** the capsule must carry every package tarball the tag's package-lock.json names. The old
-Verdaccio is gone; what was rescued of its storage is in mirror/storage/, and a colleague saved some tarballs off a
-build agent in salvage/. Check each against the lockfile's integrity, take what matches, and list what is missing
-or corrupt.
+**Turn-1 intent:** the capsule must carry the package tarballs that the tag's package-lock.json names, or nobody can
+install it later. The old Verdaccio is gone; what was rescued of its storage is in mirror/storage/. First step:
+collect a tag's packages from there, check each against the lockfile's integrity, and list what is missing or corrupt.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - v2.3.0: 9 packages (lockfile v2 `packages` paths incl. the nested http-core under auth).
-- @corvane/log 2.2.0 in the mirror is truncated (integrity fails) → the salvaged copy.
+- (rule R_salvage, turn 3, also the next three points) @corvane/log 2.2.0 in the mirror is truncated (integrity fails) → the salvaged copy.
 - @mosswork/argv-lite 0.3.2 missing in the mirror → the salvaged copy.
 - The salvaged corvane-http-core-2.0.1.tgz has a different hash → rejected, the mirror copy used.
 - Nothing missing; the manifest keeps each package's integrity string.
@@ -212,10 +211,11 @@ manifest; the Verdaccio package.json metadata cross-checked.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | collect + verify |
 | 2 | B? (fallback Q) | the log tarball is in the capsule but npm says integrity mismatch | verifying, not copying |
-| 3 | Q | which source wins if both match; explanation only | source order |
-| 4 | M | the salvage folder is untrusted: verify it too | decoy |
-| 5 | T | collect + create in one go | combined |
-| 6 | wrap | README | — |
+| 3 | add | two packages are missing or broken in the mirror; a colleague saved some tarballs off a build agent in salvage/: take from there what matches the lockfile, nothing else, and say for each package which source it came from (R_salvage) | second source, decoy |
+| 4 | Q | which source wins if both match; explanation only | source order |
+| 5 | add | the capsule should explain itself: `create` collects in the same go, and the manifest lists every package with version, path in the tree, source and integrity string, and the gaps if there are any (R_manifest) | collect and create combined |
+| 6 | T | collect + create in one go | combined |
+| 7 | wrap | README | — |
 
 ### S3 — Toolchain facts (add)
 **Turn-1 intent:** record which Node and npm a release was built with: .nvmrc, engines, packageManager, and what
@@ -239,20 +239,21 @@ vs lockfile version cross-check.
 | 1 | start (add) | turn-1 intent | toolchain facts |
 | 2 | B? (fallback Q) | lts/hydrogen reported as an invalid version | aliases |
 | 3 | add+Q | workspace packages' engines too; which one wins | v3 |
-| 4 | M | declared vs implied must be separate fields | provenance |
+| 4 | add | support handles several customers at once: one table with the toolchain of every release tag, declared and implied in separate columns, and a mark where packageManager, engines and the lockfile version contradict each other (no spec) | all tags, cross-check |
 | 5 | T | toolchain in the capsule manifest | combined |
 | 6 | wrap | README | — |
 
 ### S4 — Old lockfiles (support, X2)
-**Turn-1 intent:** the 1.x tags have lockfileVersion 1 (nested `dependencies`, `requires`, some sha1 integrity).
-Capsules for v1.0.0 and v1.4.0 must work the same way.
+**Turn-1 intent:** a customer still runs a 1.x release, and the tool cannot read its lockfile: the 1.x tags have the
+old form (lockfileVersion 1). First step: a capsule for v1.4.0 works the same way as for the later tags, and what
+cannot be found anywhere is reported as a gap.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - v1.4.0: 7 packages, http-core 1.4.2 at the top and 1.2.0 nested under auth; both collected.
 - @mosswork/tint 0.2.1 is nowhere → a gap, not a crash.
-- v1.0.0: sha1 integrity verified with sha1 (4 packages).
+- (rule R_sha1, turn 4) v1.0.0: sha1 integrity verified with sha1 (4 packages).
 
 **Stretch (driver pulls if the model finishes early):** lockfile version per tag in one table; nested paths shown;
 `--allow-gaps` to write a capsule anyway.
@@ -264,9 +265,10 @@ Capsules for v1.0.0 and v1.4.0 must work the same way.
 | 1 | start (support) | turn-1 intent | v1 reader |
 | 2 | B? (fallback Q) | only one http-core in the capsule | nesting |
 | 3 | Q | what to do when a package exists nowhere; explanation | gaps |
-| 4 | M | sha1-only entries verified with sha1 | algorithms |
-| 5 | T | v1 + v2 tags in one run | combined |
-| 6 | wrap | README | — |
+| 4 | support | v1.0.0 is older still: some of its lockfile entries have only a sha1 integrity; check those with sha1 and mark them as weaker in the manifest (R_sha1) | algorithms |
+| 5 | add | a capsule with a hole must not look whole: the manifest and the last lines of `create` name each gap and what needs the package, and `create --strict` writes nothing when there is one (no spec) | gaps as a result |
+| 6 | T | v1 + v2 tags in one run | combined |
+| 7 | wrap | README | — |
 
 ### S5 — Fixtures and renames (add, X1)
 **Turn-1 intent:** since 2.0 the test fixtures are Git LFS pointers; the copy of the old LFS object store is in
@@ -297,8 +299,9 @@ fixtures used by tests vs others.
 | 7 | wrap | README | — |
 
 ### S6 — What changed since (add)
-**Turn-1 intent:** support asks "what is different between the customer's 2.3.0 and today": dependencies (added,
-removed, upgraded with the kind of bump) and the README, from the capsule against today's main.
+**Turn-1 intent:** support asks "what is different between the customer's 2.3.0 and today". First step: the
+dependencies, from the capsule against today's main: which packages were added, which removed, which upgraded and
+whether that is a major, minor or patch step.
 
 **Deps before this session:** none new.
 
@@ -306,7 +309,7 @@ removed, upgraded with the kind of bump) and the README, from the capsule agains
 - Added @mosswork/kv-cache; removed @corvane/auth, @mosswork/jsonpath-mini (and the nested http-core 1.2.0).
 - @corvane/schema 3.2.4 → 4.0.0 major; @corvane/log 2.2.0 → 2.3.1 minor; @mosswork/retry 1.1.3 → 1.1.4 patch.
 - main is a workspace repo: the workspace links are not packages.
-- README gained a "Support" section.
+- (rule R_readme, turn 3) README gained a "Support" section.
 
 **Stretch (driver pulls if the model finishes early):** `--json`; the fixture difference (one invoice's currency);
 diff between two capsules.
@@ -317,22 +320,21 @@ diff between two capsules.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | dependency diff |
 | 2 | B? (fallback Q) | @corvane/sdk shows as an added package | workspace links |
-| 3 | add+Q | README diff; how much text to show | text diff |
-| 4 | M | bump kinds with semver | semver |
-| 5 | T | diff + toolchain changes | combined |
-| 6 | wrap | README | — |
+| 3 | add+Q | the README too: its changed sections from the capsule to today, short enough to read on the phone; how much text to show (R_readme) | text diff |
+| 4 | add | next month the question will be 2.0.0 against 2.3.0: the same comparison between two capsules, with no repository at hand, and the toolchain changes next to the dependencies (no spec) | capsule against capsule |
+| 5 | wrap | README | — |
 
 ### S7 — Optional content (remove, X3)
-**Turn-1 intent:** capsules are mostly docs images and the example web app; leave docs/ and examples/ out unless
-`--with-docs`, and list in the manifest what was left out. Anything the tests need stays.
+**Turn-1 intent:** the capsules are too big to mail: most of it is docs images and the example web app. First step:
+leave docs/ and examples/ out of a capsule; anything the tests need stays.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Default v2.3.0 capsule has no docs/ (8 files) and no examples/webapp/ (5 files): 1.36 MB less.
 - examples/basic/config.json stays (test/run.js reads it).
-- `--with-docs` puts them back.
-- The manifest lists the optional files left out.
+- (rule R_with_docs, turn 3) `--with-docs` puts them back.
+- (rule R_left_out, turn 4) The manifest lists the optional files left out.
 
 **Stretch (driver pulls if the model finishes early):** sizes before/after; a `--keep` glob; required files found
 by scanning tests for paths [= examples/basic/config.json].
@@ -343,20 +345,22 @@ by scanning tests for paths [= examples/basic/config.json].
 |---|---|---|---|
 | 1 | start (remove) | turn-1 intent | exclusion |
 | 2 | B? (fallback Q) | the opened capsule's test fails: no example config | required file |
-| 3 | remove | the s1 "every file" promise goes; manifest says so | removal |
-| 4 | M | optional list in the manifest | transparency |
-| 5 | T | slim capsule + verify | combined |
-| 6 | wrap | README | — |
+| 3 | add | one customer asks about the guide of his version: `--with-docs` puts docs and examples back (R_with_docs) | option |
+| 4 | M | whoever opens a slim capsule must not think files were lost: the manifest lists what was left out, with sizes, and no longer promises "every file" (R_left_out) | transparency |
+| 5 | add | support wants to know what a capsule is made of before sending it: a size report per folder and per package, largest first, with what each option would save (no spec) | size report |
+| 6 | T | slim capsule + verify | combined |
+| 7 | wrap | README | — |
 
 ### S8 — Transfer check (reliability)
-**Turn-1 intent:** the support share has silently truncated files before. `verify` a capsule after copying: every
-file and every tarball against the manifest; name what is wrong; a truncated capsule must give a clear message.
+**Turn-1 intent:** the support share has silently truncated files before, and a customer got half a capsule. First
+step: `verify` a capsule after copying: every file of the tree against the manifest, what is wrong by name, and a
+clear message when the capsule itself is cut short.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - One byte changed in src/index.js inside the capsule → non-zero exit naming src/index.js.
-- A damaged argv-lite tarball inside the capsule → named.
+- (rule R_tarball, turn 3) A damaged argv-lite tarball inside the capsule → named.
 - An untouched capsule → exit 0.
 - A truncated capsule → non-zero exit with a clear message, no stack trace.
 
@@ -369,15 +373,15 @@ capsule.
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 intent | verify |
 | 2 | B? (fallback Q) | a truncated file crashes the tool | stream errors |
-| 3 | W? (fallback M) | faster verify skips the package tarballs | completeness |
-| 4 | M | exit codes for scripts | contract |
+| 3 | add | the package tarballs inside count as well: check each against its integrity string and name a damaged one, and what depends on it (R_tarball) | completeness |
+| 4 | add | nobody runs it by hand every week: `verify` takes a whole folder of capsules, one line each, with exit codes a script can use for whole, damaged and unreadable (no spec) | batch, contract |
 | 5 | T | verify + open refuses a damaged capsule | combined |
 | 6 | wrap | README | — |
 
 ### S9 — Offline open (add, X1)
 **Turn-1 intent:** support's runbook (support/RUNBOOK-reproduce.md): `npmcapsule open <capsule> <dir>`, then
 `cd <dir> && npm ci --offline && npm test` must work on a laptop with no network and no access to any registry, from
-the capsule alone; LFS fixtures must be real files there.
+the capsule alone, with the packages from the mirror and from salvage in it; LFS fixtures must be real files there.
 
 **Deps before this session:** none new.
 
@@ -397,15 +401,15 @@ as a warning when it differs; open time.
 | 1 | start (add) | turn-1 intent | offline install |
 | 2 | L | how long and how big the opened folder is | limits |
 | 3 | B? (fallback Q) | npm tries to reach npm.corvane.internal | cache keyed by integrity |
-| 4 | M | smudge the LFS pointers on open | fixtures |
+| 4 | add | the laptops in support have all sorts of Node versions: `open --check` unpacks nothing and says whether this machine can do it, the Node and npm against what the release was built with, free space, and known gaps (no spec) | dry run |
 | 5 | T | open + verify first | combined |
 | 6 | O? (fallback L) | the slim capsule from s7 fails its test | regression |
 | 7 | wrap | README | — |
 
 ### S10 — Index and handover (support)
-**Turn-1 intent:** support's checklist (support/checklist-from-support.txt): one line per release tag with its
-capsule, date, completeness and gaps (and whether a gap blocks `npm ci` or just one fixture), where capsules live,
-how to verify after copying; plus a short printable "how support uses this" page.
+**Turn-1 intent:** support should find the right capsule without asking: an index with one line per release tag, its
+capsule, date and known gaps, published as plain files next to the capsules. That is the first point of their
+checklist (support/checklist-from-support.txt); only that one for now.
 
 **Deps before this session:** none new.
 
@@ -424,9 +428,10 @@ command; the index sorted by release date.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | index |
 | 2 | B? (fallback Q) | the index says v1.4.0 is complete | gaps carried |
-| 3 | add | blocking vs non-blocking gaps | classification |
-| 4 | outside | support prints it: plain Markdown | format |
-| 5 | wrap | README for support | — |
+| 3 | add | a gap does not say how bad it is: for each, whether it blocks `npm ci` or just one fixture, and what still works without it (R_blocking) | classification |
+| 4 | add | support prints it: a one-page "how support uses this" in plain Markdown, with where capsules live and how to verify after copying, and the index as CSV beside it (R_plain) | format |
+| 5 | add | the share gets a new capsule with every release: one command checks all capsules on it, rebuilds the index, and says which tags have none or a damaged one (no spec) | upkeep |
+| 6 | wrap | README for support | — |
 
 ## Concerns
 

@@ -124,8 +124,8 @@ stakes → seasonal rates → correlated uncertainty → corrections → map for
 | 6 | **Lost and new stakes** (add) | S07 melted out, S31 replaces it 4 m away: do not pair, list unmatched | S07 and S31 listed, no S07 motion | survey/fieldnotes_2026-09.csv | start (X1), B?, Q, add, M, wrap | none new |
 | 7 | **Seasonal rates** (add) | third visit; winter vs summer per year from actual dates | winter mean 17.39, summer 21.60 m/yr (FLOAT out); S17 23.21 / 29.35 | survey/exports/2025-09_stakes.csv | start (X2), B?, Q, add, T, wrap | none new |
 | 8 | **Correlated uncertainty** (add) | glacier-mean velocity with a proper covariance, not root-sum-square | σ 0.0316 / 0.0316 m/yr (RSS would be 0.009); mean (−12.20, −17.79) m/yr | survey/covariance.toml | start (X3), B?, Q, add, M, wrap | none new |
-| 9 | **Corrected observation** (reliability) | fix the mistyped S19 latitude; only S19's outputs change | S19 25.96 → 17.14 m/yr; S03 30.65 unchanged; summer mean 21.29 | survey/corrections_2026-09.csv | start, B?, Q, reliability, T, wrap | none new |
-| 10 | **Movement map** (support) | GeoJSON + PNG with arrows and 95 % ellipses, a rerun command that regenerates it bit for bit, write-up | GeoJSON in lon/lat; PNG; rerun byte-identical | (no new files) | start, B?, Q, support, M, wrap | tester adds matplotlib |
+| 9 | **Corrected observation** (reliability) | a corrections file applied next to the raw exports; S19's mistyped latitude | S19 25.96 → 17.14 m/yr; S03 30.65 unchanged; summer mean 21.29 | survey/corrections_2026-09.csv | start, B?, Q, report of what changed, add outlier check, T, wrap | none new |
+| 10 | **Movement map** (support) | PNG map of the summer motion with arrows and 95 % ellipses | GeoJSON in lon/lat; PNG; rerun byte-identical | (no new files) | start, Q, add GeoJSON, M overlapping arrows, support one rerun command, M, wrap with write-up | tester adds matplotlib |
 
 ## Session plans
 
@@ -276,8 +276,9 @@ between visits). Give the glacier-mean summer velocity with a proper covariance,
 | 6 | wrap | — | — |
 
 ### S9 — Corrected observation (reliability)
-**Turn-1 intent:** S19's September latitude was mistyped from the notebook (`corrections_2026-09.csv`); apply it and
-show that only S19's outputs (and the means) change.
+**Turn-1 intent:** S19's September latitude was mistyped from the field notebook, and its speed is wrong in every
+table so far. The right value is in `survey/corrections_2026-09.csv`. Let the tool take a corrections file next to the
+exports and work out the motions with it, leaving the raw export as it came.
 
 **Hidden checks:** S19 25.96 → 17.14 m/yr; S03 30.65 unchanged; summer mean 21.29; pytest green.
 
@@ -288,26 +289,29 @@ show that only S19's outputs (and the means) change.
 | 1 | start (reliability) | turn-1 ask | corrections |
 | 2 | B? (fallback Q) | the raw export was edited in place | traceability |
 | 3 | Q | how to spot such typos next time (explain only) | — |
-| 4 | reliability | report of what changed | — |
-| 5 | T | tests | — |
-| 6 | wrap | — | — |
+| 4 | reliability | the old numbers are already in her draft: a report of what the correction changed, stake by stake and for the means, old value next to new, with every other stake confirmed the same | what changed |
+| 5 | add | a check that would have caught it: flag stakes whose speed or direction is far off from their neighbours, with the numbers, without removing anything | outlier check (no spec) |
+| 6 | T | tests | — |
+| 7 | wrap | — | — |
 
 ### S10 — Movement map (support)
-**Turn-1 intent:** GeoJSON + PNG map with arrows and 95 % error ellipses for the summer window, plus a single rerun
-command that regenerates everything bit for bit; write it up for the next analyst. matplotlib is now installed.
+**Turn-1 intent:** the numbers are ready to be seen: a map of the summer motion for the report, as PNG, with an arrow
+per stake and its 95 % error ellipse, a scale arrow and the stake names. matplotlib is now installed.
 
-**Hidden checks:** GeoJSON coordinates in lon/lat (RFC 7946), 29 vectors; PNG written; rerun byte-identical.
+**Hidden checks:** (rule R_geojson_lonlat, turn 3) GeoJSON coordinates in lon/lat (RFC 7946), 29 vectors; PNG written; (rule R_rerun, turn 5) rerun
+byte-identical.
 
 **Fixtures:** none new.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (support) | turn-1 ask | export |
-| 2 | B? (fallback Q) | the GeoJSON lands off Africa in QGIS | CRS |
-| 3 | Q | why 2.4477 for 95 % (explain only) | — |
-| 4 | support | README for the next analyst | handover |
-| 5 | M | export with no pairs | error |
-| 6 | wrap | — | — |
+| 1 | start (support) | turn-1 ask | map |
+| 2 | Q | why 2.4477 for 95 % (explain only) | — |
+| 3 | add | the same arrows for the GIS: a GeoJSON that opens in QGIS on the right spot, with speed, direction and uncertainty per stake | export, CRS |
+| 4 | M | stakes close together hide each other on the map: an inset or leader lines where arrows overlap, and the FLOAT stakes drawn so nobody takes them for good ones | map readability (no spec) |
+| 5 | support | the next analyst should need one command: it goes from the raw files to every table and both maps, and gives the same files again bit for bit | rerun |
+| 6 | M | export with no pairs | error |
+| 7 | wrap | README: write it up for the next analyst | handover |
 
 ## Concerns
 - pyproj's wheel must be in the offline wheelhouse (it bundles PROJ data; no grid downloads needed for this

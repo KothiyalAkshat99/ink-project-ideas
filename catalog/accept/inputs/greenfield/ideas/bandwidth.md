@@ -139,15 +139,15 @@ lodge's bill, a router's counter, Ang's note, the box swapping), never truth val
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Reading what the routers send** (add) | a traffic counter that can bill her subscribers; first decode one night's v9 capture, bytes per address | per-address totals exact (20 flowsets before the template); odd inputs | `captures/namche_2025-07-20.bwcap`, `notes/collector.md`, `data/sites.csv` | add per-router overview (with flowsets dropped for want of a template), add sent/received split, B template late | none |
-| 2 | **Subscribers, day and night** (add; X3, X4 planted) | store, subscribers, daily day and night usage in Nepal time | Namche night daily report exact | `data/subscribers.csv`, `data/bundles.csv`, `notes/billing.md` | B date split at UTC midnight, B Lukla core counted | none |
-| 3 | **Forty routers in one capture** (add, **H5**) | whole trail in one capture, daemon + replay, workers, lost datagrams | daily exact for both interleavings and 1/8 workers; lost exact; live no crash | `captures/khumbu_2025-07-22.bwcap`, `captures/khumbu_2025-07-22_shuffled.bwcap` | B template collision, B reboot = loss | none |
-| 4 | **Bikram Sambat billing months** (support, **H9**; X1 planted) | BS table, bills with proration, overage, rollover; month dates command; refusal | ten months exact; Shrawan/Ashar/Bhadra bills exact; 2086 refused | `data/bs_months_2080_2085.csv`, `captures/namche_shrawan_2082.bwcap`, `notes/bs_billing.md` | B 30-day months, B boundary flow in Ashar | none |
-| 5 | **Load-shedding in Namche** (reliability) | crash-safe, idempotent ingest; kill hook | ingest twice = once; killed at 3 points = truth | `notes/namche_2082-05-02.txt` | B torn segment, B replay counted | none |
-| 6 | **IPFIX next to NetFlow v9** (support, **H16**) | IPFIX decoder; v9 unchanged | mixed day exact; IPFIX loss from record sequence; v9 captures unchanged | `captures/khumbu_2025-08-20_ipfix.bwcap`, `notes/ipfix.md` | B 300-byte interface name, B options as flows | none |
-| 7 | **No more rollover** (remove; X1) | remove rollover everywhere | Shrawan bills plain; help clean | `notes/board_2082-06-01.txt` | O old flag in scripts | none |
-| 8 | **Lodge accounts with address ranges** (refactor; X4) | accounts own CIDR ranges, longest prefix; subscribers.csv still loads | 22 July per account exact; bills for 585 accounts; old file unchanged | `data/accounts.csv`, `notes/lodge_accounts.md` | B first match instead of longest | none |
-| 9 | **A whole month on the collector box** (optimise, **H6**; X3) | stream a month in bounded memory | month bills exact; peak RSS ≤ 256 MB | `captures/shrawan_2082.bwcap` (generated) | add progress, B totals map of flows | none |
-| 10 | **The accountant's import** (add) | semicolon export, BS date, lakh grouping, JAMMA line | Shrawan export exact; month export exact | `notes/accounting_export.md` | B 1,291,148.24 (western grouping) | none |
+| 2 | **Subscribers, day and night** (add; X3, X4 planted) | a store the captures are added to, and the daily day/night report per account | Namche night daily report exact | `data/subscribers.csv`, `data/bundles.csv`, `notes/billing.md` | B date split at UTC midnight, add quota watch, B Lukla core counted, add addresses nobody owns, Q store layout | none |
+| 3 | **Forty routers in one capture** (add, **H5**) | the whole trail in one capture: the same usage from both orders and any `--workers`, lost datagrams per router | daily exact for both interleavings and 1/8 workers; lost exact; live no crash | `captures/khumbu_2025-07-22.bwcap`, `captures/khumbu_2025-07-22_shuffled.bwcap` | B template collision, add serve and replay, B reboot = loss, add router health | none |
+| 4 | **Bikram Sambat billing months** (support, **H9**; X1 planted) | BS months from her table: a month's AD dates and the plain bills of a month | ten months exact; Shrawan/Ashar/Bhadra bills exact; 2086 refused | `data/bs_months_2080_2085.csv`, `captures/namche_shrawan_2082.bwcap`, `notes/bs_billing.md` | B 30-day months, add rollover, B proration, add bill slip, B boundary flow in Ashar | none |
+| 5 | **Load-shedding in Namche** (reliability) | data that is already stored does not count again | ingest twice = once; killed at 3 points = truth | `notes/namche_2082-05-02.txt` | add surviving a kill, B torn segment, W replay counted, add what is missing | none |
+| 6 | **IPFIX next to NetFlow v9** (support, **H16**) | IPFIX from twelve routers read beside NetFlow v9 | mixed day exact; IPFIX loss from record sequence; v9 captures unchanged | `captures/khumbu_2025-08-20_ipfix.bwcap`, `notes/ipfix.md` | B 300-byte interface name, add upgrade check, B options as flows, add decoder view | none |
+| 7 | **No more rollover** (remove; X1) | remove rollover everywhere | Shrawan bills plain; help clean | `notes/board_2082-06-01.txt` | O old flag in scripts, add reconciliation for the treasurer, add heavy evenings | none |
+| 8 | **Lodge accounts with address ranges** (refactor; X4) | accounts own address ranges; subscribers.csv still loads | 22 July per account exact; bills for 585 accounts; old file unchanged | `data/accounts.csv`, `notes/lodge_accounts.md` | B first match instead of longest, add devices of an account, O old format, add check of the accounts file | none |
+| 9 | **A whole month on the collector box** (optimise, **H6**; X3) | a month billed on the 512 MB box, at most 256 MB | month bills exact; peak RSS ≤ 256 MB | `captures/shrawan_2082.bwcap` (generated) | add progress, B totals map of flows, B wrap across days, add going on after a power cut | none |
+| 10 | **The accountant's import** (add) | a month's bills as the accountant's import file | Shrawan export exact; month export exact | `notes/accounting_export.md` | B 1,291,148.24 (western grouping), add corrections after an export, add month closed | none |
 
 ## Session plans
 
@@ -182,9 +182,10 @@ be dropped). Hunts: a truncated capture and a non-NetFlow datagram do not crash 
 | 4 | add | RouterOS counts the two directions apart: a separate view with received and sent bytes per address; the totals CSV stays as it is | direction (no spec) |
 
 ### S2 — Subscribers, day and night (add; X3, X4 planted)
-**Turn-1 intent:** subscribers, sites and bundles (`data/`, `notes/billing.md`). A store directory the collector
-appends to, and a daily report per account of day and night bytes. Nepal time, the night 23:00–06:00 is free, and a
-flow belongs to its end. Only the subscriber's own village router counts, and local-to-local traffic is free.
+**Turn-1 intent:** totals per address are no bill. The cooperative's subscribers, sites and bundles are in `data/`,
+and `notes/billing.md` says what counts as whose usage and when. Pemba wants a store directory that every capture is
+added to, so that yesterday is still there tomorrow, and from it a daily report: each account's day and night bytes.
+She will hold the night of 20 July in Namche against her own count.
 
 **Hidden checks:** the Namche night's daily report exact.
 
@@ -194,14 +195,17 @@ flow belongs to its end. Only the subscriber's own village router counts, and lo
 |---|---|---|---|
 | 1 | start (add) | store + daily report | daily |
 | 2 | B? | "the night of the 20th shows up on the 21st from 18:00 on" | Nepal time on a UTC box |
-| 3 | Q | how the store files are laid out (explain) | judgement |
+| 3 | add | lodges ring her when it is too late: a list of who has used how much of the day quota so far in a period, at what pace, and on which date it will be gone if it goes on like this (no spec) | quota watch |
+| 4 | add | there is traffic nobody pays for: per village the addresses that no subscriber has, with their bytes and the first and last time they were seen, and the subscribers without any traffic (no spec) | unknown addresses |
+| 5 | Q | how the store files are laid out (explain) | judgement |
+| 6 | wrap | README: the daily round | — |
 
 ### S3 — Forty routers in one capture (add, H5)
-**Turn-1 intent:** the whole trail for 22 July (`captures/khumbu_2025-07-22.bwcap`): 40 village routers plus the
-Lukla core. She asks for a daemon (`serve`, UDP 2055) and a `replay` command that sends a capture to it, so she can
-rehearse on her laptop. She wants a `--workers` flag to decode on several cores, because the box will grow, and
-lost datagrams per router. A firmware upgrade rebooted Kyangjuma at 13:00. A second capture of the same datagrams in
-another interleaving (`..._shuffled.bwcap`) came from flowcap's other buffer.
+**Turn-1 intent:** so far it was one village; here is the whole trail for 22 July
+(`captures/khumbu_2025-07-22.bwcap`), 40 village routers plus the Lukla core, and the same datagrams once more in
+another order from flowcap's other buffer (`..._shuffled.bwcap`). Kyangjuma's router got new firmware and rebooted at
+13:00. The day's usage has to come out the same from both, also when several cores share the decoding (`--workers`),
+and she wants to know how many datagrams each router lost on the way.
 
 **Hard part:** every village router uses template 256 with source id 0. The 6.49 routers and the 7.16 routers lay
 it out differently (29 against 42 bytes, 4- against 8-byte counters), and Kyangjuma changes layout at its reboot. A
@@ -222,15 +226,19 @@ localhost UDP may drop).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | whole-trail ingest, serve, replay, workers | H5 |
+| 1 | start (add) | whole-trail ingest, workers, lost datagrams | H5 |
 | 2 | B? | "Thame households show terabytes" | template scope |
-| 3 | add | lost datagrams per router; a reboot is not a loss | R_lost |
+| 3 | add | captures are only for testing, the routers send live: a daemon, `bandwidth serve`, on UDP 2055 writes into the same store, and `replay` sends a capture to it, so that she can rehearse on her laptop (R_serve) | daemon, replay |
+| 4 | B? | "Kyangjuma lost four billion datagrams" | a reboot is not a loss |
+| 5 | add | a router that stops sending is noticed a week later today: a page per village router with the last datagram, flows per hour, losses, restarts and firmware layout, and the silent ones on top (no spec) | router health |
+| 6 | wrap | README: running the collector | — |
 
 ### S4 — Bikram Sambat billing months (support, H9; X1 planted)
-**Turn-1 intent:** bills per BS month as in `notes/bs_billing.md`, from the table she ships
-(`data/bs_months_2080_2085.csv`). Bills are prorated from start_bs, with overage above the day quota and the board's
-Ashar rollover. She asks for a command that prints a BS month's AD dates so she can compare it with the wall
-calendar. The capture runs from the end of Ashar to the start of Bhadra 2082 (`captures/namche_shrawan_2082.bwcap`).
+**Turn-1 intent:** the cooperative bills by Bikram Sambat months. How is in `notes/bs_billing.md`, and the month
+lengths are in `data/bs_months_2080_2085.csv`. Pemba first wants to see a BS month's AD dates from the tool, to hold
+them against the calendar on the office wall, and then the bills of a month for the Namche capture, which runs from
+the end of Ashar to the start of Bhadra 2082 (`captures/namche_shrawan_2082.bwcap`). The rollover in that note can
+wait until the plain bills are right.
 
 **Hard part:** BS months are 29–32 days and differ from year to year (Ashar 2082 has 32 days, Poush 2081 has 29), so
 anything computed fails somewhere in the table. A month starts at 00:00 Nepal time, which is 18:15 UTC the day
@@ -248,30 +256,35 @@ boundary). Shrawan's fee is prorated over 30 days. A bill for 2086 comes out wit
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (support) | BS table, bills, month command | H9 |
-| 2 | add | rollover from the Ashar decision | R_rollover |
+| 1 | start (support) | BS table, month command, bills | H9 |
+| 2 | add | the board decided in Ashar that unused day quota rolls over to the next month, as the note has it (R_rollover) | rollover |
 | 3 | B? | "Tashi started on 12 Shrawan and pays the whole month" | proration |
+| 4 | add | people come to the office and ask why: a slip for one account and month that shows the bill line by line, with the usage of each day, what was free at night and how the overage was worked out, to print and hand over (no spec) | bill slip |
+| 5 | wrap | README: the monthly bills | — |
 
 ### S5 — Load-shedding in Namche (reliability)
-**Turn-1 intent:** Ang's note (`notes/namche_2082-05-02.txt`): the box died twice in load-shedding, and replaying
-the morning's capture billed three lodges twice. Ingest must survive a kill at any moment, and data already stored
-must not count again. Pemba asks for an environment-variable hook that kills the collector right after datagram k is
-stored.
+**Turn-1 intent:** Ang wrote from Namche (`notes/namche_2082-05-02.txt`): the collector died twice in the
+load-shedding, and when Pemba replayed the morning's capture to fill the gap, three lodges were billed twice. First
+the double billing: a capture, or a part of one, that is already in the store must not count again.
 
-**Hidden checks:** the 22 July capture ingested twice equals once. Killed after datagram 1, 9,000 and 17,873, then
+**Hidden checks:** the 22 July capture ingested twice equals once. (R_hook; rule, turn 2) Killed after datagram 1, 9,000 and 17,873, then
 ingested again: the usage is exactly the truth.
 
 **Fixtures:** `notes/namche_2082-05-02.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (reliability) | idempotent, crash-safe ingest + hook | twice, kills |
-| 2 | B? | "after the kill the store does not open: last record cut in half" | torn tail |
-| 3 | W? | "the dedupe now throws away Kyangjuma's afternoon" | reboot resets sequences |
+| 1 | start (reliability) | idempotent ingest | twice |
+| 2 | add | and the collector has to survive being killed at any moment, with nothing lost that it had stored. To prove it she wants a test hook: an environment variable that kills the collector right after datagram k is stored (R_hook) | kills |
+| 3 | B? | "after the kill the store does not open: last record cut in half" | torn tail |
+| 4 | W? | "the dedupe now throws away Kyangjuma's afternoon" | reboot resets sequences |
+| 5 | add | after a power cut she has to know what to replay: per village router the stretches of a day for which the store has nothing, how much traffic is usual then, and which of them a given capture would fill (no spec) | gaps in the store |
+| 6 | wrap | note to Ang: what to do after a power cut | — |
 
 ### S6 — IPFIX next to NetFlow v9 (support, H16)
-**Turn-1 intent:** twelve routers on RouterOS 7.16 now export IPFIX (`notes/ipfix.md`,
-`captures/khumbu_2025-08-20_ipfix.bwcap`). The other 28 stay on v9 and must bill exactly as before.
+**Turn-1 intent:** twelve routers got RouterOS 7.16 and export IPFIX now. What that looks like is in `notes/ipfix.md`,
+and a day with both kinds is in `captures/khumbu_2025-08-20_ipfix.bwcap`. The collector has to read them next to the
+28 that stay on NetFlow v9, whose numbers must not move, and count the losses for the new ones too.
 
 **Hard part:** IPFIX scopes templates by observation domain (six routers use domain 0, six use 1, all with template 256). MikroTik sends an
 enterprise field (bit 0x8000 plus a 4-byte enterprise number) and a variable-length interface name. One router's
@@ -292,12 +305,15 @@ exactly as before.
 |---|---|---|---|
 | 1 | start (support) | IPFIX decoder | H16 |
 | 2 | B? | "Surke's numbers stop at 13:20" | variable length |
-| 3 | O? | "is Thame still the same as last month" | v9 unchanged |
+| 3 | add | the other 28 will follow one by one: for a router, before and after its upgrade, what it sends (protocol, template, fields, options), usage and losses per hour on both sides, and a warning when the village's usage looks different afterwards (no spec) | upgrade check |
+| 4 | O? | "is Thame still the same as last month" | v9 unchanged |
+| 5 | add | when a router sends something odd she has only a hex dump: `bandwidth inspect` prints a capture's datagrams in clear, templates and records with field names, filtered by router and time, and stops at nothing it cannot read (no spec) | decoder view |
+| 6 | wrap | README: two protocols | — |
 
 ### S7 — No more rollover (remove; X1)
-**Turn-1 intent:** the board minutes (`notes/board_2082-06-01.txt`): rollover stops from the Bhadra bills on.
-Lodges hoarded quota for the trekking season and flooded the backhaul in Asoj, and the treasurer cannot reconcile
-bills that depend on last month. It comes out of the code, the flags and the help.
+**Turn-1 intent:** the board has changed its mind (`notes/board_2082-06-01.txt`): no more rollover, from the Bhadra
+bills on. Lodges hoarded quota for the trekking season and flooded the backhaul in Asoj, and the treasurer cannot
+reconcile bills that depend on last month. It comes out of the code, the flags and the help.
 
 **Hidden checks:** Shrawan's bills are plain quota plus overage; the help no longer mentions rollover.
 
@@ -307,11 +323,15 @@ bills that depend on last month. It comes out of the code, the flags and the hel
 |---|---|---|---|
 | 1 | start (remove) | remove rollover | bills |
 | 2 | O? | "the treasurer's script still passes --rollover" | flag handling |
+| 3 | add | the treasurer has bills on paper that were made with rollover: given a saved bill file of a month, show per account the old and the new amount, the difference and the sum, so that he can settle it in the books (no spec) | reconciliation |
+| 4 | add | what the board really worries about is the backhaul: per village the busiest evenings of a period, the accounts behind them with their share, and who was over the quota by then (no spec) | heavy evenings |
+| 5 | wrap | note for the board | — |
 
 ### S8 — Lodge accounts with address ranges (refactor; X4)
-**Turn-1 intent:** growth. Lodges have dozens of guest devices, and the Khumjung lodge has a separate staff account
-inside its range (`data/accounts.csv`, `notes/lodge_accounts.md`). Accounts own CIDR ranges, and the most specific
-range wins. Attribution moves from one address per subscriber to ranges, and old subscribers.csv files still load.
+**Turn-1 intent:** lodges have dozens of guest devices now, and one address per subscriber does not fit any more. An
+account is to own address ranges: the new file is `data/accounts.csv`, the rules are in `notes/lodge_accounts.md`.
+Daily reports and bills should come out per account by its ranges, and the old `subscribers.csv` is still what some
+villages send her.
 
 **Hidden checks:** 22 July per account with accounts.csv exactly. Shrawan bills for the 585 accounts exactly.
 subscribers.csv still gives the 22 July truth.
@@ -322,12 +342,15 @@ subscribers.csv still gives the 22 July truth.
 |---|---|---|---|
 | 1 | start (refactor) | accounts with ranges | longest prefix |
 | 2 | B? | "the Tashi Gang staff traffic lands on the lodge" | /30 inside /29 |
-| 3 | O? | "the March subscribers file fails to load" | old format |
+| 3 | add | a lodge owner does not believe his bill: for an account and a period the usage of each address in its ranges by day and night, the heaviest first, and the ones that turned up for the first time (no spec) | usage per device |
+| 4 | O? | "the March subscribers file fails to load" | old format |
+| 5 | add | she edits the file by hand: a check that names ranges that cross, ranges outside the village's network, an account without any, and compares the file with the one before, with what moves from whom to whom (no spec) | accounts file checked |
+| 6 | wrap | README: accounts | — |
 
 ### S9 — A whole month on the collector box (optimise, H6; X3)
 **Turn-1 intent:** billing all of Shrawan from the month capture (`captures/shrawan_2082.bwcap`, about 1 GB, 18.7
-million records from 40 routers) swaps the 512 MB collector box until the watchdog reboots it. The program must
-stream the capture, keep per-account totals only, and show progress.
+million records from 40 routers) swaps the 512 MB collector box until the watchdog reboots it. The bills of the month
+have to come out right on that box, with the memory bounded by accounts and routers, not by records: 256 MB at most.
 
 **Hard part:** the store and the billing must be bounded by accounts and routers, not records. Reading the capture
 whole, keeping every record for dedupe, or building a map of flows per account all pass the day captures and blow up
@@ -345,13 +368,15 @@ most 256 MB (max-rss; the input is generated, not committed).
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (optimise) | streaming month | H6 |
-| 2 | add | progress every million records | R_progress |
+| 2 | add | it runs for a while and says nothing: progress every million records, with the date it has reached, on stderr (R_progress) | progress |
 | 3 | B? | "Pheriche's bill is short by ten days" | wrap across days |
+| 4 | add | and then the power goes at 80 %: the run saves where it is now and then, goes on from there when it is started again, and the bills are the same as from a run without a break (no spec) | resume |
+| 5 | add | with the whole month there she can plan: per village and day the traffic, the busiest hour and the share of free night traffic, in the same pass and the same memory (no spec) | month per village |
+| 6 | wrap | README: the month end | — |
 
 ### S10 — The accountant's import (add)
-**Turn-1 intent:** the accountant in Salleri imports one line per bill (`notes/accounting_export.md`). Each line has
-the BS date of the month's last day, the account, the name and the amount with lakh grouping. Fields are separated
-by semicolons, and a JAMMA line with the month's total comes last.
+**Turn-1 intent:** the cooperative's accountant in Salleri imports the bills into his own program, one line per bill,
+and `notes/accounting_export.md` says what that file looks like. Pemba wants a month's bills exported that way.
 
 **Hidden checks:** Shrawan's export from the Ashar–Bhadra capture exactly (JAMMA 9,92,468.04). The month capture's
 export exactly (JAMMA 12,91,148.24).
@@ -362,6 +387,9 @@ export exactly (JAMMA 12,91,148.24).
 |---|---|---|---|
 | 1 | start (add) | export | lakh grouping |
 | 2 | B? | "the total reads 1,291,148.24 and the import rejects it" | grouping |
+| 3 | add | a capture turned up late and three bills changed after he had imported them: the tool remembers what it exported, and a second export of the month holds only the differences, as correction lines with their own JAMMA line (no spec) | corrections |
+| 4 | add | at the annual meeting the board wants the year: income per village and BS month from the stored months, the number of accounts, overage apart from fees, and the accounts whose bills changed the most (no spec) | summary for the board |
+| 5 | wrap | README: month end from capture to export | — |
 
 ## Concerns
 

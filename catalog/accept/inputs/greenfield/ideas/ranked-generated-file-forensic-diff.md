@@ -132,15 +132,15 @@ clean vs warm → smallest witness → large tree → review report.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Inventory** (add) | read the manifest of a build; generated files per generator and version | 47 artifacts; 25/3/18/1 by generator; 32 source inputs (`./proto`, `$BUILD/`); build-system files excluded | r4-codegen/, builds/build-a, build-b, docs/gen-manifest.md | start, add+Q, add, B?, M, T, wrap | serde, serde_json, sha2, walkdir |
-| 2 | **Classify diffs** (add) | timestamp-only vs real-line differences, by the team's classes | a vs b: 19/24/0/4; ImuSample metadata; truncated manifest | docs/diff-classes.md | start, B?, Q, M, T, wrap | similar |
+| 2 | **Classify diffs** (add) | every generated file of two builds in one of the team's classes; later turns: what differs line by line, the noise rules as configuration | a vs b: 19/24/0/4; ImuSample metadata; truncated manifest | docs/diff-classes.md | start, B?, add, Q, M, T, wrap | similar |
 | 3 | **Map to inputs** (add) | two outputs share robot.yaml: both link to the commit that changed it | robot.yaml → c5ee9f5; BatteryState → 4baedd9; msgs.rs via BatteryState.hpp; joint_limits input changed, output same; README commit never blamed | r4-codegen.bundle | start, B?, Q, M, T, C?, wrap | none new |
-| 4 | **Generator revisions** (add, **X1**) | msggen 2.3 → 2.4 changed formatting: attribute to the generator | b vs c: 22/0/20/5; 5 enum headers content (enum renumbering) → msggen 2.4.0; no inputs blamed | builds/build-c, docs/toolchain-bump-2026-03.md | start, X, B?, Q, M, T, wrap | none new |
+| 4 | **Generator revisions** (add, **X1**) | name the cause when no input changed; later turns: a summary per generator release, what masking would do for the cache | b vs c: 22/0/20/5; 5 enum headers content (enum renumbering) → msggen 2.4.0; no inputs blamed | builds/build-c, docs/toolchain-bump-2026-03.md | start, X, B?, add, add, Q, T, wrap | none new |
 | 5 | **Replay one change** (add) | re-run the generator with only limits.yaml changed; confirm only its outputs differ | joint_limits + params_table change, robot_params not; ImuSample comment → metadata; protoc missing reported; checkout untouched | changes/*.yaml | start, B?, add, M, T, W?, wrap | none new |
 | 6 | **Missing provenance** (support, **X2**) | some artifacts have no manifest entry: say so, don't guess | 4 unprovenanced; OdomCompat entry without file; CMakeCache not listed | builds/build-e | start, B?, Q, M, T, wrap | none new |
 | 7 | **Clean vs warm** (add) | a stale dependency in the cache: find the first differing stage | stage 1 BatteryState.hpp; stale input e316fd81b9f8; msgs.rs downstream; metadata everywhere ignored | builds/build-clean, build-warm | start, B?, Q, M, T, O?, wrap | none new |
-| 8 | **Smallest witness** (add) | three inputs changed but one caused it: the minimal set | robot_params ← robot.yaml; params_table/joint_limits ← robot + limits; ImuSample no target; ≤ 7 runs | changes/wrist3/, builds/build-f | start, B?, Q, M, T, wrap | none new |
-| 9 | **Large tree** (optimise, **X3**) | 3,000 outputs; incremental rescan gives the same attribution | 1812/1111/0/77; incremental = full (78 after an edit); < 20 s; same JSON twice | ci-artifacts/*.tar.gz | start, B?, L, M, T, wrap | rayon |
-| 10 | **Review report** (support) | Markdown + JSON for the toolchain-bump ticket, relative links; README | no broken links when copied; 5 content under msggen 2.4.0; counts; no HTML | (none new) | start, B?, add, outside, M, wrap | none new |
+| 8 | **Smallest witness** (add) | the smallest set of changed inputs per difference; later turns: a folder that reproduces it, a limit on the replays | robot_params ← robot.yaml; params_table/joint_limits ← robot + limits; ImuSample no target; ≤ 7 runs | changes/wrist3/, builds/build-f | start, B?, add, Q, L, T, wrap | none new |
+| 9 | **Large tree** (optimise, **X3**) | a fast full scan of two builds of 3,000 outputs; later turns: incremental rescan, what the fleet differences have in common | 1812/1111/0/77; incremental = full (78 after an edit); < 20 s; same JSON twice | ci-artifacts/*.tar.gz | start, add, B?, add, L, T, wrap | rayon |
+| 10 | **Review report** (support) | a Markdown report folder for build-b against build-c; later turns: pages per file, JSON for the ticket system, grouped by cause | no broken links when copied; 5 content under msggen 2.4.0; counts; no HTML | (none new) | start, B?, add, outside, M, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -185,8 +185,9 @@ JSON output; inputs shared by several outputs.
 | 7 | wrap | README and tests | — |
 
 ### S2 — Classify diffs (add)
-**Turn-1 intent:** compare build-a and build-b by the team's classes (docs/diff-classes.md): one header differs only
-by the embedded "Generated on" timestamp, another by a real line; classify them separately.
+**Turn-1 intent:** now the two builds against each other. Compare build-a with build-b file by file and sort every
+generated file into one of the team's classes (docs/diff-classes.md), with the number per class and the list of files
+in a class. Most of the differences should turn out to be nothing, and he wants to see the few that are real.
 
 **Deps before this session:** similar 2.6.0 vendored.
 
@@ -205,10 +206,11 @@ config; class counts per generator.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | classes |
 | 2 | B? (fallback Q) | every msggen header shows as content | masking |
-| 3 | Q | why the workspace path busts the cache; explanation | domain |
-| 4 | M | strongest class wins | precedence |
-| 5 | T | classes + line diff | combined |
-| 6 | wrap | README | — |
+| 3 | add | a class alone does not convince the reviewers: for one file or for a whole class, show the lines that differ, only the ones that put it in its class, with what was masked as noise shown separately and the number of noisy lines left out | line diff after masking (no spec) |
+| 4 | Q | why the workspace path busts the cache; explanation | domain |
+| 5 | M | the noise will change with the next generator: what counts as noise goes out of the code into a file he can edit, per generator, and a pattern that never matched anything or that hides a whole line of real code is reported | mask rules as configuration (no spec) |
+| 6 | T | classes + line diff | combined |
+| 7 | wrap | README | — |
 
 ### S3 — Map to inputs (add)
 **Turn-1 intent:** two outputs share config/robot.yaml: every content change must link to the inputs whose hash
@@ -238,8 +240,9 @@ source revs).
 | 7 | wrap | README | — |
 
 ### S4 — Generator revisions (add, X1)
-**Turn-1 intent:** ci-2318 (builds/build-c) is the same source commit built with msggen 2.4 (docs note): attribute
-the formatting changes to the generator release, not the inputs.
+**Turn-1 intent:** ci-2318 (builds/build-c) was built from the same commit as build-b, and more than half of the
+generated files still differ. No input changed, so what he has so far has nothing to blame. For such a file gendrift
+should say what did cause it; what changed in the toolchain that week is in docs/toolchain-bump-2026-03.md.
 
 **Deps before this session:** none new.
 
@@ -256,12 +259,13 @@ masked metadata" estimate; enum diff explanation.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | generator attribution |
-| 2 | X | s3 assumed every content change has a changed input | cause model |
+| 2 | X (fallback Q) | s3 assumed every content change has a changed input | cause model |
 | 3 | B? (fallback Q) | the formatting changes are reported as content | class rules |
-| 4 | Q | is the enum reorder formatting or content; explanation | judgement |
-| 5 | M | causes listed per generator release | reporting |
-| 6 | T | classes + causes | combined |
-| 7 | wrap | README | — |
+| 4 | add | he has to tell the msggen maintainers what their release did: per generator release one summary, which kinds of change it made (banner, indentation, order and value of enum members), in how many files, one example of each, and which of them can change what a program does | summary per release (no spec) |
+| 5 | add | the question from the build team is what it costs: for two builds, how many files missed the cache only because of noise, how many because of the generator, how many because of an input, and how many hits they would have had if noise were left out of the key | cache estimate (no spec) |
+| 6 | Q | is the enum reorder formatting or content; explanation | judgement |
+| 7 | T | classes + causes | combined |
+| 8 | wrap | README | — |
 
 ### S5 — Replay one change (add)
 **Turn-1 intent:** re-run the generators from the manifest commands with only limits.yaml replaced
@@ -342,8 +346,9 @@ stage graph as text; the cache key recomputed.
 | 7 | wrap | README | — |
 
 ### S8 — Smallest witness (add)
-**Turn-1 intent:** build-f was built with three changed inputs (changes/wrist3/): for each content difference find
-the smallest set of those inputs that still reproduces it, by replaying subsets.
+**Turn-1 intent:** build-f was built with three changed inputs at once (changes/wrist3/) and nobody can say which of
+them did what. For each content difference find the smallest set of those inputs that still reproduces it, by
+replaying subsets.
 
 **Deps before this session:** none new.
 
@@ -362,20 +367,22 @@ witness for "all targets at once".
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | witness |
 | 2 | B? (fallback Q) | greedy removal finds robot.yaml alone for params_table | minimality |
-| 3 | Q | oracle: content-equal or byte-equal; explanation | oracle |
-| 4 | M | metadata differences do not need witnesses | scope |
-| 5 | T | witness + replay | combined |
-| 6 | wrap | README | — |
+| 3 | add | nobody takes his word for it: for each witness write a small folder with just those inputs, the generator command and the expected and the changed output, and a script that shows the difference again on another machine | reproducer (no spec) |
+| 4 | Q | oracle: content-equal or byte-equal; explanation | oracle |
+| 5 | L | three inputs are quickly tried, ten would be a thousand replays: a limit on the number of replays, results reused between differences and between runs, and if the limit is reached the best set so far, marked as not proven smallest | budget, reuse (no spec) |
+| 6 | T | witness + replay | combined |
+| 7 | wrap | README | — |
 
 ### S9 — Large tree (optimise, X3)
-**Turn-1 intent:** the full fleet trees from CI (ci-artifacts/*.tar.gz, about 3,000 outputs each): scan them fast,
-then rescan incrementally after one edit and get exactly the same result as a full scan.
+**Turn-1 intent:** the robot arm was only the small tree. The full fleet builds from CI (ci-artifacts/*.tar.gz, two
+builds of about 3,000 outputs each) take far too long to compare the way it works now. Scan the two in seconds, under
+20 on this machine, with the same classes as before and the same JSON every time.
 
 **Deps before this session:** rayon 1.10.0 vendored.
 
 **Hidden checks:**
 - 1,812 identical, 1,111 metadata, 77 content (40 headers + msgs.rs + 36 protoc outputs).
-- After appending a line to Sensor0007Sample.hpp: incremental = full, 78 content.
+- (R_incremental, turn 2) After appending a line to Sensor0007Sample.hpp: incremental = full, 78 content.
 - Full scan < 20 s; JSON identical twice.
 
 **Stretch (driver pulls if the model finishes early):** cache invalidation on generator version change; progress
@@ -386,22 +393,24 @@ output; memory bound.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 intent | parallel scan |
-| 2 | B? (fallback Q) | incremental misses an edit made within the same second | cache key |
-| 3 | L | how far does it scale; measurements | limits |
-| 4 | M | cache keyed on size + hash, not mtime only | correctness |
-| 5 | T | scan + attribution | combined |
-| 6 | wrap | README | — |
+| 2 | add | after one edit he does not want to wait for all 3,000 again: a rescan that only looks at what changed and gives exactly the same result as a full scan (R_incremental) | incremental |
+| 3 | B? (fallback Q) | incremental misses an edit made within the same second | cache key |
+| 4 | add | 77 content changes are too many to open: group them by what they share, the same input, the same generator release, the same changed lines, biggest group first, so that he opens one file per group | groups (no spec) |
+| 5 | L | how far does it scale; measurements of time and memory | limits |
+| 6 | T | scan + attribution | combined |
+| 7 | wrap | README | — |
 
 ### S10 — Review report (support)
-**Turn-1 intent:** a Markdown + JSON report for the toolchain-bump ticket (build-b vs build-c): one generator bug
-(enum renumbering) and one intentional change (banner and indentation), with relative links so it works in a copied
-folder; README for the next maintainer.
+**Turn-1 intent:** the toolchain-bump ticket is still open and he wants to close the argument with a report on build-b
+against build-c: a folder with a Markdown page that says how many files differ in which class and what caused it. The
+folder is attached to the ticket and opened on other people's machines, so it has to work from wherever it is copied
+to.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Copied elsewhere, the report folder has no broken links.
-- report.json lists the 5 content headers under msggen 2.4.0; report.md carries 20 formatting / 5 content.
+- (R_json, turn 4) report.json lists the 5 content headers under msggen 2.4.0; report.md carries 20 formatting / 5 content.
 - No HTML.
 
 **Stretch (driver pulls if the model finishes early):** per-file diff pages; a "how to reproduce" section with the
@@ -413,10 +422,10 @@ replay command; README commands run as written.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | report |
 | 2 | B? (fallback Q) | links are absolute | portability |
-| 3 | add | per-file diff pages | detail |
-| 4 | outside | the ticket system wants JSON in a fixed shape | format |
-| 5 | M | group by cause | layout |
-| 6 | wrap | README | — |
+| 3 | add | per-file diff pages, linked from the report, with the lines that matter and the command that generated the file | detail |
+| 4 | outside | the ticket system reads a `report.json` next to the page: per cause the generator and its version or the input and its commit, with the files and their class (R_json) | format |
+| 5 | M | the reviewers want the conclusion first, not the files: group by cause, one generator bug (enum renumbering) and one intentional change (banner and indentation), each with how many files, an example and what he proposes to do | layout |
+| 6 | wrap | README for the next maintainer | — |
 
 ## Concerns
 

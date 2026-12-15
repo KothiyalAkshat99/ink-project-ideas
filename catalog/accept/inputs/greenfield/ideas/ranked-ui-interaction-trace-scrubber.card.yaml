@@ -1,0 +1,88 @@
+# One-page card for framescrub (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-ui-interaction-trace-scrubber.md.
+# Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-ui-interaction-trace-scrubber-i1
+idea: ranked-ui-interaction-trace-scrubber
+model: tinker/inkling-1106-1040
+machine: null              # needs a VM with qt6-base-dev (jade has no Qt 6 dev)
+sessions: 10
+folder: framescrub-i1
+ses_prefix: gffs
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'framescrub: a C++17/CMake CLI (vendored nlohmann/json + GoogleTest) with a Qt 6 Widgets frame viewer from s3
+  that reads TandVy''s Chrome Trace Event Format recordings and QAccessible logs, lists events in time order, ties
+  a11y events to inputs, shows frame states, finds slow interactions and critical spans, diffs builds by stage,
+  marks lost announcements, redacts patient data, cuts minimal reproducers, handles 200 MB three-window captures and
+  exports a Perfetto-openable tracker case. No web output.'
+stack:
+  language: C++17, g++ 13+, CMake >= 3.22, GoogleTest via ctest
+  deps_by_session:
+    s1: [nlohmann/json 3.11.3 (third_party), googletest 1.15.2 (third_party)]
+    s3: [Qt 6 Widgets (system qt6-base-dev)]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a UI performance engineer
+    at a dental imaging software company, Qt 6 Widgets app, writes C++ daily'
+roadmap:
+- {n: 1, theme: Read a trace, kind: support, fixtures: [captures/search_keypress.trace.json, captures/tracescope.h],
+   turn1_intent: List one keypress trace's events in time order with thread names; B/E pairs as one slice.,
+   hidden_checks: file grouped by thread not ts; filter slice 13.023 ms; 82 listed; unfinished warm-up listed.}
+- {n: 2, theme: Tie in accessibility events, kind: add, fixtures: [captures/focus_and_type.trace.json, captures/focus_and_type.a11y.jsonl],
+   turn1_intent: Attach every a11y event to its input with the delay using trace_t0_ms.,
+   hidden_checks: 111.3/114.4/110.5 ms after l/i/n; focus announcements 38.6/61.2 ms after Tab; autosave belongs to no input.}
+- {n: 3, theme: Frame scrubber window, kind: add, fixtures: [captures/search_b_60hz.trace.json],
+   turn1_intent: Qt window with a frame slider and frame states; frames CLI; offscreen screenshot.,
+   hidden_checks: frames presented/dropped/presented/idle/presented/idle; frame 3 13 slices; PNG offscreen; JSON panel dump.}
+- {n: 4, theme: Find the slow interaction, kind: add, fixtures: [captures/lindqvist_typing.trace.json],
+   turn1_intent: Every interaction with latency and critical span by self time; mark the slow one.,
+   hidden_checks: v 104.6 ms; updateGeometries self 88.31 ms; others under 24 ms; 4 dropped frames; nothing slow after the fix.}
+- {n: 5, theme: Compare builds, kind: add, fixtures: [captures/builds/keypress_4.12.0.trace.json, captures/builds/keypress_4.13.0.trace.json],
+   turn1_intent: Stage medians per build and which stage moved.,
+   hidden_checks: paint 3.255 to 9.448 ms moved; model +0.84 not; keys paired by typed character; rerun moves nothing.}
+- {n: 6, theme: Missing events, kind: support, fixtures: [captures/orca/fast_typing_orca.trace.json, captures/orca/fast_typing_orca.a11y.jsonl, captures/orca/crash_while_typing.trace.json],
+   turn1_intent: Attribute announcements via results + 100 ms; mark lost ones missing.,
+   hidden_checks: missing g and s only; q at 114.4 ms; crashed file read to 258 events and flagged truncated.}
+- {n: 7, theme: Redaction, kind: add, fixtures: [captures/support/SUP-2291_patient_open.trace.json],
+   turn1_intent: Export with text/query/patient_name/dob at any depth and window_title redacted, timings untouched.,
+   hidden_checks: no fake patient names or dobs; 92114.375 us load kept; P-004812 kept; name inside an event name removed.}
+- {n: 8, theme: Minimal reproducer, kind: add, fixtures: [captures/long/session_40s.trace.json],
+   turn1_intent: Cut the 40 s trace to the interaction holding the longest PatientListModel slice.,
+   hidden_checks: refreshSortKeys 148.204 ms at original ts; other activity gone; DicomImportJob B/E kept whole.}
+- {n: 9, theme: Multi-window captures, kind: optimise, fixtures: [captures/multiwindow/three_windows_60s.trace.json, captures/multiwindow/three_windows_full.trace.json],
+   turn1_intent: "the image viewer and the report editor are separate processes, and the collector merges all three windows into one capture (`captures/multiwindow/three_windows_60s.trace.json`). Today their numbers run into each other. Show per window its interactions, how many were slow, its queries (the QSqlQuery async events) and the longest one.",
+   hidden_checks: 85/96/145 interactions; longest query 353.8 not 584 ms; 203 MB under 30 s; same bytes twice.}
+- {n: 10, theme: Replay case for the tracker, kind: refactor, fixtures: [captures/builds/keypress_4.12.0.trace.json, captures/builds/keypress_4.13.0.trace.json, captures/support/SUP-2291_patient_open.trace.json],
+   turn1_intent: One case trace with both builds' v keystroke aligned at 0, summary, README; one redacting writer.,
+   hidden_checks: paint 2938.537 vs 9096.134 us at +24.3/+24.9 ms; no typed query; reduce output redacted too.}
+assets:
+  manifest: assets/ranked-ui-interaction-trace-scrubber/ASSETS.md
+  file_manifest: assets/ranked-ui-interaction-trace-scrubber/MANIFEST.json
+  samples: assets/ranked-ui-interaction-trace-scrubber/samples/
+  check_inputs: assets/ranked-ui-interaction-trace-scrubber/check_inputs/
+  generators: assets/ranked-ui-interaction-trace-scrubber/gen/
+  truth: assets/ranked-ui-interaction-trace-scrubber/truth/
+checks:
+  dir: checks/ranked-ui-interaction-trace-scrubber/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: g++ 13+ (C++17), CMake >= 3.22 (Ninja or Make), ctest; third_party/ vendored by the tester before s1
+  system_libs: [Qt 6 Core/Gui/Widgets (s3+), OpenGL headers for Qt6Gui's CMake config]
+  system_packages: [qt6-base-dev, qt6-base-dev-tools, qt6-qpa-plugins, libgl-dev, libvulkan-dev, libxkbcommon-dev, fonts-dejavu-core]
+  qa_tools: none beyond coreutils
+  display: offscreen          # QT_QPA_PLATFORM=offscreen for the viewer and its --screenshot; no X server needed
+  jade_ok: false              # jade has no Qt 6 dev packages
+  staging_per_session_mb: {s1-s8: 4, s9-s10: 207}
+  build_dirs_mb: {third_party: 5, build: 120}
+  difficulty: 4
+  asset_tier: generated
+  deps_by_session:
+    s1:
+    - nlohmann/json v3.11.3 (single header include/nlohmann/json.hpp, release asset json.hpp, MIT) -> third_party/nlohmann/json.hpp
+    - googletest v1.15.2 (source tree, BSD-3-Clause) -> third_party/googletest (built with add_subdirectory; gtest, gtest_main, gmock)
+    s3:
+    - Qt 6 Widgets, system package qt6-base-dev (Ubuntu 24.04 ships 6.4.2; any 6.4+ works) - not vendored
+    - qt6-qpa-plugins (offscreen platform plugin libqoffscreen.so)

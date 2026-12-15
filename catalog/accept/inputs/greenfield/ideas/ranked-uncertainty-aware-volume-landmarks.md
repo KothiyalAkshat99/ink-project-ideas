@@ -129,11 +129,11 @@ batch → paper export.
 | 3 | **Weights** (add, **X2**) | per-point sd as weights; a sloppy point pulls less | 6.51°, t −0.683 / 0.438 / −1.443; bregma 0.014, condylion_L 0.111; weighted RMS 0.043 | (sd in descriptions) | start, X, B?, Q, M, T, wrap | none new |
 | 4 | **Unpaired points** (support) | pair by label, list what has no partner, don't guess | lambda only fixed; incisor_tip_lower only moving; condylion_L twice → ambiguous; fit on 8 | landmarks/M12_w4_saki.fcsv | start, B?, Q, M, T, wrap | none new |
 | 5 | **Rigid vs similarity vs affine** (add) | three fits side by side, residuals and AIC-ish numbers | RMS 0.099 / 0.095 / 0.079; LOO affine 0.140 worst; AICc picks rigid; scale 1.0044 | (none new) | start, B?, Q, M, T, C?, wrap | none new |
-| 6 | **How sure is the transform** (add) | propagate uncertainty; TRE at the molar tip; bootstrap check | MC 0.056 (Fitzpatrick 0.100); bootstrap ≈ 0.042; seeded repeatability | landmarks/M12_targets_w4.mrk.json | start, B?, Q, M, T, wrap | none new |
+| 6 | **How sure is the transform** (add) | propagate the landmark uncertainty to the transform; predicted TRE at the targets, the molar tip above all | MC 0.056 (Fitzpatrick 0.100); bootstrap ≈ 0.042; seeded repeatability | landmarks/M12_targets_w4.mrk.json | start, B?, Q, M, T, wrap | none new |
 | 7 | **Flipped axes** (reliability, **X1**) | LPS vs RAS, a left-handed header; derive frames, refuse if missing | IJK → LPS bregma 10.5422 / 11.8486 / 9.081; RMS 0.039 (3.9 if flip ignored); no-frame file refused | landmarks/M07_*, volumes/M07_w4_oldscanner.nhdr | start, B?, Q, M, T, O?, wrap | none new |
 | 8 | **Where are we weak** (add) | all landmarks on one side: label poorly constrained regions | incisor tip, occiput, right condyle weak (TRE > 2× best); left molar not | landmarks/M31_* | start, B?, Q, M, T, wrap | none new |
-| 9 | **Overnight batch** (optimise, **X3**) | 200 pairs, planted bad points; robust fit, outliers per pair, minutes not hours; slice preview | 13 bad points exact; 3 decoys not flagged; < 2 min; PNG 64×64 | batch/*, volumes/M12_w4_preview.* | start, B?, L, M, T, W?, wrap | stb_image_write |
-| 10 | **For the paper** (support / remove) | export transform, pairs with residuals, rerunnable CSV; drop single-file mode; README | residuals in export; rerun gives the same t; `--combined` removed; byte-identical | (none new) | start, B?, remove, add, outside, wrap | none new |
+| 9 | **Overnight batch** (optimise, **X3**) | 200 pairs, planted bad points: a robust batch fit that names them, in minutes | 13 bad points exact; 3 decoys not flagged; < 2 min; PNG 64×64 | batch/*, volumes/M12_w4_preview.* | start, B?, L, M, T, W?, wrap | stb_image_write |
+| 10 | **For the paper** (support / remove) | export the transform, the pairs with residuals and a CSV that can be rerun | residuals in export; rerun gives the same t; `--combined` removed; byte-identical | (none new) | start, B?, remove, add, outside, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -278,15 +278,16 @@ the affine fit.
 | 7 | wrap | README | — |
 
 ### S6 — How sure is the transform (add)
-**Turn-1 intent:** propagate the landmark uncertainty to the transform and give the predicted TRE at the molar tip
-(landmarks/M12_targets_w4.mrk.json), plus a bootstrap check; a --seed so runs repeat.
+**Turn-1 intent:** the transform has no error bar, and the reviewers will ask for one where it matters: at the teeth,
+far from the landmarks. First step: propagate the landmark uncertainty (the sd of each point) to the transform and
+give the predicted TRE for the targets in landmarks/M12_targets_w4.mrk.json, the molar tip above all.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Molar tip: about 0.056 mm by perturbing both time points with their sd and refitting (weighted), or 0.100 with
   Fitzpatrick's closed form.
-- Bootstrap over landmarks ≈ 0.04 mm; same seed → same numbers.
+- (rule R_bootstrap, turn 2) Bootstrap over landmarks ≈ 0.04 mm; same seed → same numbers.
 
 **Stretch (driver pulls if the model finishes early):** TRE for all targets as a table; anisotropic per-axis
 uncertainty; TRE map along a line.
@@ -296,23 +297,23 @@ uncertainty; TRE map along a line.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | propagation |
-| 2 | B? (fallback Q) | the bootstrap differs every run | seeding |
+| 2 | add | he does not trust a formula alone: a bootstrap over the landmarks as a second estimate next to the first, with a `--seed` so that runs repeat (R_bootstrap) | independent check, seeding |
 | 3 | Q | Monte Carlo vs Fitzpatrick; explanation | method |
-| 4 | M | report the 95 % radius too | reporting |
+| 4 | M | a mean error hides the bad cases: the 95 % radius for each target too, and a warning for a target that lies outside the cloud of landmarks (no spec) | reporting |
 | 5 | T | TRE + model comparison | combined |
 | 6 | wrap | README | — |
 
 ### S7 — Flipped axes (reliability, X1)
 **Turn-1 intent:** mouse M07's week-4 landmarks come from the old scanner's software as voxel indices
-(landmarks/M07_w4_ijk.csv) with a RAS header whose z direction is negative; fix conventions from the files and refuse
-files that don't say.
+(landmarks/M07_w4_ijk.csv) with a RAS header whose z direction is negative. Bring them into the same frame as the
+other files, with the conventions taken from the file and the header, so that M07 can be fitted.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Voxel indices → RAS through the header (z direction −0.02) → LPS: bregma 10.5422, 11.8486, 9.081.
 - Rigid fit to M07_w0: RMS 0.039 mm, 4.17°; ignoring the flip gives 3.9 mm.
-- The left-handed header is reported; a markups file with no coordinate system is refused.
+- The left-handed header is reported; (rule R_refuse_unknown_frame, turn 4) a markups file with no coordinate system is refused.
 
 **Stretch (driver pulls if the model finishes early):** `--assume-frame` override with a warning; header sanity
 checks (non-orthogonal directions); frames in every output.
@@ -324,7 +325,7 @@ checks (non-orthogonal directions); frames in every output.
 | 1 | start (reliability) | turn-1 intent | frames |
 | 2 | B? (fallback Q) | the M07 fit is off by millimetres | flip |
 | 3 | Q | what a left-handed header means for a .tfm; explanation | handedness |
-| 4 | M | refuse rather than default | policy |
+| 4 | M | a student sent a markups file with no coordinate system and got a plausible wrong answer: refuse such a file, with what is missing and how to fix it, and print the frame of every input and output in each result (R_refuse_unknown_frame) | policy |
 | 5 | T | IJK input + weighted fit | combined |
 | 6 | O? (fallback L) | s1's RAS `= 0` handling broke | regression |
 | 7 | wrap | README | — |
@@ -354,16 +355,16 @@ printed; a warning in every fit with a weak configuration.
 | 6 | wrap | README | — |
 
 ### S9 — Overnight batch (optimise, X3)
-**Turn-1 intent:** 200 pairs (batch/pairs.csv) with a few planted bad points: robust fit per pair, outlier list per
-pair (a point is bad if it is off by more than 0.5 mm after a robust refit), finishing in minutes; plus a resampled
-slice preview PNG from the small test volume. stb_image_write is vendored now.
+**Turn-1 intent:** 200 pairs have to run over night (batch/pairs.csv), and a few of them have a landmark that a tired
+student put in the wrong place. First step: a batch run with a robust fit per pair that names the bad points: a point
+is bad if it is off by more than 0.5 mm after a robust refit. The whole batch should take minutes.
 
 **Deps before this session:** stb_image_write 1.16 in `third_party/stb`.
 
 **Hidden checks:**
 - Exactly 13 bad points in 11 pairs (e.g. P010:bregma, P010:nasion, P197:lambda).
 - P044, P079, P117 condylion_L (0.14 mm off) are not flagged.
-- Under 2 minutes; preview is a 64 × 64 PNG.
+- Under 2 minutes; (rule R_png, turn 4) preview is a 64 × 64 PNG.
 
 **Stretch (driver pulls if the model finishes early):** parallel pairs; resume after a crash; a summary CSV.
 
@@ -375,21 +376,22 @@ slice preview PNG from the small test volume. stb_image_write is vendored now.
 | 1 | start (optimise) | turn-1 intent | batch + robust |
 | 2 | B? (fallback Q) | a pair with two bad points loses a good one | robust refit |
 | 3 | L | how long per pair; where time goes | limits |
-| 4 | M | outliers listed per pair in a CSV | output |
-| 5 | T | batch + preview | combined |
-| 6 | W? (fallback M) | speeding it up changed results | regression |
-| 7 | wrap | README | — |
+| 4 | add | he wants to look before he believes it: a resampled slice of the small test volume as a PNG preview, through a point he names (stb_image_write is vendored now) (R_png) | resampling, PNG |
+| 5 | add | Monday morning he needs one file, not 200 outputs: a summary CSV with a line per pair, angle, translation, RMS before and after, bad points and status, and a run that was cut off goes on where it stopped (no spec) | summary, resume |
+| 6 | T | batch + preview | combined |
+| 7 | W? (fallback M) | speeding it up changed results | regression |
+| 8 | wrap | README | — |
 
 ### S10 — For the paper (support / remove)
-**Turn-1 intent:** export the chosen transform, the point pairs with residuals and a CSV a second reader can rerun;
-drop the old single combined-file mode; README for the student who takes this over.
+**Turn-1 intent:** the paper is being written, and a second reader must be able to check the registration. First step:
+one export with the chosen transform, the point pairs with their residuals, and a CSV from which the fit can be rerun.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Export shows bregma 0.014 and condylion_L 0.111 residuals and a `.tfm`.
 - Rerunning from the exported CSV gives translation −0.683 / 0.438 / −1.443.
-- `fit --combined` is gone with a message; export byte-identical twice.
+- (rule R_no_combined, turn 3) `fit --combined` is gone with a message; export byte-identical twice.
 
 **Stretch (driver pulls if the model finishes early):** a methods paragraph generated from the run; version stamp;
 README commands run as written.
@@ -400,10 +402,10 @@ README commands run as written.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | export |
 | 2 | B? (fallback Q) | the rerun CSV loses sd | completeness |
-| 3 | remove | combined-file mode goes | removal |
+| 3 | remove | the old single combined-file mode from the first weeks only confuses the next student: it goes, with a message that says what to use instead (R_no_combined) | removal |
 | 4 | add | provenance (input file hashes) in the export | reproducibility |
 | 5 | outside | the journal wants mm with 3 decimals | format |
-| 6 | wrap | README | — |
+| 6 | wrap | README for the student who takes this over | — |
 
 ## Concerns
 

@@ -5,6 +5,7 @@ carrying a rule id is skipped until the planner releases that rule.
 
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
-| R_pack | s10 | Turn 1: the committee pack (switch list, area table, slivers, GeoJSON that reimports to the same table); the CSV-only export removed. | s10.reimport, s10.pack_same, s10.csv_only_removed |
+| R_reused | s9 | Turn 5: after a correction the tool says how many parcels were reused, recomputed and dropped. | s9.recomputed |
+| R_csv_gone | s10 | Turn 3: the old CSV-only export and its options are removed. | s10.csv_only_removed |
 
 Specs per session: s1 2, s2 2, s3 2, s4 3, s5 1, s6 1, s7 1, s8 2, s9 2, s10 4

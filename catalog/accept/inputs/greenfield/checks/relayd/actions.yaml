@@ -1,0 +1,49 @@
+# Abstract user actions for relayd. Hand-written 2026-12-12 (new50 card #32).
+# Mateus's share sits next to the project: gateway/, sites/, links/, field/, notes/, billing/, requests/, bulk/.
+# Each action runs a FRESH relay (spool and state in its out dir). Times are UTC.
+actions:
+  replay_counts:
+    does: starts the relay daemon with the site's config, replays a gateway capture into its TCP port the way a gateway
+      would (the product's replay tool), then asks the daemon for its spool counts
+    args:
+      capture: absolute path of the capture (.cap, frames as sent)
+      defaults: absolute path of defaults.conf
+      site_conf: absolute path of the site's .conf
+      tags: absolute path of the site's tag list
+      restart: optional true = kill the daemon hard (SIGKILL) after the replay and start it again before asking
+    result: 'CSV class,records (alarm, event, trend: records held in the spool), then whatever the replay and the daemon
+      printed about rejected frames (stdout+stderr of the whole run in out/err)'
+  simulate:
+    does: runs the relay against a capture and a modem link trace in the product's simulator (virtual time, notes/link_model.txt)
+      and prints one report
+    args:
+      captures: list of absolute paths of captures
+      link: absolute path of the link trace CSV
+      defaults: absolute path of defaults.conf
+      site_conf: absolute path of the site's .conf
+      tags: absolute path of the tag list
+      until: 'optional end of the simulation, ISO UTC (default: one hour after the last record)'
+      burst: optional true = turn on burst catch-up the way session 3's README says (once removed, the product's answer
+        to that request is the result)
+      policy: optional absolute path of the downsampling policy note, for products that read it (else the product's own
+        config of it)
+      backfill: optional absolute path of a backfill request CSV
+      report: classes = CSV class,in,delivered,max_latency_s; accounting = CSV date,alarm_bytes,event_bytes,trend_bytes,total_bytes
+        per UTC day (other classes may follow total); status = the operator status of the site at `until` (the product's
+        status command); downsampled = CSV tag,interval_start,stat,value of the downsampled records sent; backfill = CSV
+        request_id,records_delivered
+    result: as chosen by report; warnings in out/err
+  config_show:
+    does: loads defaults and a site file and prints the effective configuration of the site
+    args:
+      defaults: absolute path of defaults.conf
+      site_conf: absolute path of the site file
+      reload_with: 'optional absolute path of a replacement site file: start the daemon with site_conf, swap the file in,
+        trigger the product''s reload, then show'
+    result: the effective configuration as the product prints it (key and value per line), plus reload messages in out/err
+  fleet:
+    does: unpacks the fleet tar into the out dir and simulates all 40 sites' week-long outage and recovery in one run
+    args:
+      tar: absolute path of fleet_outage_week_2027-09.tar
+      defaults: absolute path of defaults.conf
+    result: CSV class,in,delivered over all sites (the product's fleet totals)

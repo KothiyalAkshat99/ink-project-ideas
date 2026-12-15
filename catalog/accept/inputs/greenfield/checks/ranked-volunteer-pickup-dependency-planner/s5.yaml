@@ -1,0 +1,23 @@
+# rescueroute s5 -- a driver cancels (add). Truth: truth/s5_replan.csv, truth/s5_unplaced.csv.
+session: 5
+rules:
+  R_insert: 'Turn 1: keep other routes in order; insert the cancelled driver''s offers one at a time (offer id order) at the cheapest place that keeps every rule (ties: driver name, then earliest positions).'
+  R_diff: 'Turn 4 (add): show what changed per driver.'
+specs:
+- id: s5.replan
+  severity: unmissable
+  rule_id: R_insert
+  action: {name: replan_after_cancel, args: {workbook: '{in:wb}', travel: '{in:t}', approved: '{in:a}', cancel: '{in:c}'}}
+  inputs: {wb: samples/planning/plan_2026-03-14.xlsx, t: samples/travel/travel_minutes.csv, a: samples/planning/approved_2026-03-14.csv, c: samples/planning/cancel_2026-03-14_0805.txt}
+  expected: {compare: csv-equal, truth: truth/s5_replan.csv}
+  how_they_know: Priya's existing stops are reshuffled although she only needed to take Joan's offers
+- id: s5.unplaced
+  action: {name: replan_unplaced, args: {workbook: '{in:wb}', travel: '{in:t}', approved: '{in:a}', cancel: '{in:c}'}}
+  inputs: {wb: samples/planning/plan_2026-03-14.xlsx, t: samples/travel/travel_minutes.csv, a: samples/planning/approved_2026-03-14.csv, c: samples/planning/cancel_2026-03-14_0805.txt}
+  expected: {compare: csv-equal, truth: truth/s5_unplaced.csv}
+  how_they_know: an offer is reported as dropped though there is room for it
+- id: s5.status_unchanged
+  action: {name: timeline_with_status, args: {workbook: '{in:wb}', travel: '{in:t}', approved: '{in:a}', status: '{in:s}'}}
+  inputs: {wb: samples/planning/plan_2026-03-14.xlsx, t: samples/travel/travel_minutes.csv, a: samples/planning/approved_2026-03-14.csv, s: samples/planning/status_2026-03-14_1034.txt}
+  expected: {compare: csv-equal, truth: truth/s4_timeline_after_status.csv}
+  how_they_know: status handling changed

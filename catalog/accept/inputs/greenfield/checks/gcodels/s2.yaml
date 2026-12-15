@@ -1,0 +1,97 @@
+# gcodels s2 -- Macros, calls and system variables (add). Truth: truth/gcodels.json s2. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 2
+rules:
+  R_hover: 'Turn 3: hover on a system variable shows its description from docs/system_vars.csv.'
+  R_common: 'Turn 4: W301 of docs/diagnostics.txt when a block writes a common variable #500-#999.'
+specs:
+- id: s2.common_write_warning
+  rule_id: R_common
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s2_macros.jsonl
+  expected:
+    any_of:
+    - compare: regex
+      value: \A(?=[\s\S]*?(?m:^(?=[^\n]*DIAG)(?=[^\n]*O1005\.nc)(?=[^\n]*(?<![0-9])4:0-4:4(?![0-9]))(?=[^\n]*\bW301\b)[^\n]*$))(?=[\s\S]*?(?m:^(?=[^\n]*DIAG)(?=[^\n]*O1005\.nc)(?=[^\n]*(?<![0-9])9:0-9:22(?![0-9]))(?=[^\n]*\bE006\b)[^\n]*$))
+    - compare: regex
+      value: \A(?=[\s\S]*?\A(?![\s\S]*(?m:^)DIAG[^\n]*O1005\.nc[^\n]*\bW301\b))(?=[\s\S]*?(?m:^(?=[^\n]*DIAG)(?=[^\n]*O1005\.nc)(?=[^\n]*(?<![0-9])9:0-9:22(?![0-9]))(?=[^\n]*\bE006\b)[^\n]*$))
+  how_they_know: 'the tool-life program writes #510 (survives power-off) without a W301, or the open comment at the end
+    is not E006'
+  notes: 'W301 is removed in s8: either the s2 warning plus E006, or no W301 and E006'
+- id: s2.macro_call_missing
+  severity: unmissable
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s2_macros.jsonl
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O1006\.nc)(?=[^\n]*(?<![0-9])9:4-9:9(?![0-9]))(?=[^\n]*\bE005\b)[^\n]*$
+  - compare: regex
+    value: \A(?>(?:(?!DIAG[^\n]*O1006\.nc)[^\n]*\n)*DIAG[^\n]*O1006\.nc[^\n]*(?:\n|\Z)){1}(?:(?!DIAG[^\n]*O1006\.nc)[^\n]*(?:\n|\Z))*\Z
+  - compare: regex
+    value: \A(?![\s\S]*(?m:^)DIAG[(?m:^)\n]*O9010\.nc)
+  how_they_know: G65 P9030 (no such macro) is not flagged, or the macro library itself (WHILE/DO1/END1 with expressions)
+    gets errors
+- id: s2.definition_macro
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s2_macros.jsonl
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*3(?![0-9]))(?=[^\n]*O9020\.nc)(?=[^\n]*"line"\s*:\s*1(?![0-9]))(?=[^\n]*"character"\s*:\s*0(?![0-9]))(?=[^\n]*"character"\s*:\s*5(?![0-9]))[^\n]*$
+  how_they_know: go-to-definition on G65 P9020 does not open O9020
+- id: s2.definition_common
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s2_macros.jsonl
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*4(?![0-9]))(?=[^\n]*O1005\.nc)(?=[^\n]*"line"\s*:\s*4(?![0-9]))(?=[^\n]*"character"\s*:\s*0(?![0-9]))(?=[^\n]*"character"\s*:\s*4(?![0-9]))[^\n]*$
+  how_they_know: 'go-to-definition on #510 does not land on the first block that writes it'
+- id: s2.hover
+  rule_id: R_hover
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+  inputs:
+    root: samples/shop
+    tr: samples/transcripts/s2_macros.jsonl
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*"id"\s*:\s*2(?![0-9]))(?=[^\n]*Posici(?:ó|\\u00f3)n de m(?:á|\\u00e1)quina X)[^\n]*$
+  how_they_know: 'hovering #5021 does not say ''Posición de máquina X'''
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

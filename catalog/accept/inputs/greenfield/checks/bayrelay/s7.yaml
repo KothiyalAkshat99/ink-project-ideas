@@ -1,0 +1,77 @@
+# bayrelay s7 -- Night operations (add). Truth: truth/bayrelay.json s7, truth/transcripts/. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 7
+rules:
+  R_status_flags: 'Turn 4: status lists machines with a flat RTC and machines with sequence gaps.'
+  R_status: 'Turn 3: a status for the night, per SACCO the undrained tickets and the oldest one, machines seen per hour, quota state.'
+specs:
+- id: s7.transcript_v1
+  severity: unmissable
+  action:
+    name: transcript_replay
+    args:
+      transcript: '{in:tr}'
+  inputs:
+    tr: samples/transcripts/v1_unit0412_bench.c2s.transcript
+  expected:
+    compare: exact
+    truth: truth/transcripts/v1_unit0412_bench.server.txt
+    ignore_case: true
+  how_they_know: replaying the bench session of 0412 the relay's replies differ from the TKT/1 spec (HELLO_OK, ACK per ticket,
+    PONG, NACK 01 for the bad CRC, ACK for the repeat, NACK 02 for the unknown type)
+- id: s7.status_totals
+  rule_id: R_status
+  action:
+    name: machine_status
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:pilot}'
+      connections: 40
+  inputs:
+    pilot: samples/fleet/pilot_route46.devscript
+  expected:
+    compare: regex
+    value: (?<![0-9.,])4[,_  ]?970(?![0-9])
+  how_they_know: the night status does not show the 4,970 undrained tickets for KBS
+- id: s7.status_flags
+  rule_id: R_status_flags
+  action:
+    name: machine_status
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:pilot}'
+      connections: 40
+  inputs:
+    pilot: samples/fleet/pilot_route46.devscript
+  expected:
+  - compare: regex
+    value: \b0?417\b
+  - compare: regex
+    value: \b0?433\b
+  - compare: regex
+    value: \b0?406\b
+  - compare: regex
+    value: \b0?438\b
+  how_they_know: the status does not name the flat-battery machines (0417, 0433) or those with gaps (0406, 0421, 0438)
+- id: s7.record
+  rule_id: R_record
+  action:
+    name: record_session
+    args:
+      capture: '{in:cap}'
+  inputs:
+    cap: samples/captures/unit-0412-20250804T0611.c2s.bin
+  expected:
+    compare: file-exists
+    value: '*transcript*'
+    nonempty: true
+  how_they_know: with recording on, no transcript of 0412's session appears
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

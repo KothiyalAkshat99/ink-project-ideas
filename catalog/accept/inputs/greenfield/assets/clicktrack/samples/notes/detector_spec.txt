@@ -1,0 +1,25 @@
+Detector spec (Sienna's notes, carried over from the MATLAB pipeline of her PhD)
+=========================================================================
+
+Input: SoundTrap HF WAV files (mono, 16-bit, 384 kHz here; other rates must work). File names are
+<serial>.<yyMMddHHmmss>.wav with the start time in UTC.
+
+Both detectors work on the band-passed signal: 4th-order Butterworth band-pass 20-160 kHz (two high-pass and two
+low-pass biquad sections are fine), run causally from the start of each file.
+
+energy detector (the old one, what chapters 3-4 of the thesis used)
+  - non-overlapping 1 ms windows from the start of the file
+  - window RMS in dB re full scale; a window above energy_threshold_db (default -50) is "on"
+  - consecutive "on" windows are one event; report start time, end time, max RMS dB
+
+click detector (what I want to use from now on)
+  - a click starts where |band-passed signal| first exceeds click_threshold_fs (default 0.02 full scale)
+  - samples above the threshold closer than 0.5 ms to the previous one belong to the same click (lockout)
+  - the click time is the sample of the largest |band-passed signal| in the click
+  - peak-to-peak amplitude: max - min of the band-passed signal within +-0.25 ms of the click time
+  - peak frequency: magnitude spectrum of 128 band-passed samples centred on the click time (Hann window), bin with
+    the largest magnitude
+  - duration: span around the click time where the Teager-Kaiser energy stays above 10 % of its maximum
+
+Output per click: file, sample index, UTC time, peak-to-peak (full scale), peak frequency (kHz), duration (us).
+Times are to the sample; printed to the millisecond is fine for humans.

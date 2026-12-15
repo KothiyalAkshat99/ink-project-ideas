@@ -115,15 +115,15 @@ O [--sheet CSV] [--trace S]`, `ringfarm flow L --crops C --layout Y [--closed J]
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Ring model** (add) | load level 3 and list each socket with angle, kind and the two sockets beside it | 0: 5/1; 4: 3/5; hatch; ring order; JSON | `levels/l03.ron` | B file order, order, level check, JSON | serde, ron, serde_json |
-| 2 | **Place crops** (add) | placement with totals | 11.5 L/h, 19 h; hatch refused; cost 130; unknown crop | `balance/crops.ron` | B hatch, cost, Q restrictions | none new |
+| 2 | **Place crops** (add) | crops into sockets with the total light, water and yield; later turns: the build cost, what would fit into an empty socket | 11.5 L/h, 19 h; hatch refused; cost 130; unknown crop | `balance/crops.ron` | start, B?, add, add, Q, wrap | none new |
 | 3 | **Light cycle** (add) | light hours per socket | 6.00 / 10.17 / 12.00 / 3.13 / 2.09; trace; sheet diff | `orbits/orbit_leo.ron`, `sheets/light_check.csv` | B shadow, trace, diff | none new |
 | 4 | **Water routing** (add, X1) | priority routing | basil 0.5, potato 5.5, tomatoes 7.5; 34/25/2.0; p3, p4 | `layouts/l03_kasia.ron` | B no priority, totals, bottleneck | petgraph |
-| 5 | **Editor window** (add, X3) | egui editor, headless | soy on 2 → demand 31.0, potato 0; PNG; colours; hatch | no new files | B stale numbers, colours, hatch | eframe, egui_kittest, tiny-skia |
-| 6 | **Closed junction** (support, X1) | J2 closed | tomato 0, potato 3.0, 0/1 untouched; loss by crop | no new files | B cuts too much, by crop, Q UI | none new |
+| 5 | **Editor window** (add, X3) | an egui window with drag and drop, scriptable without a screen; later turns: the ring as a PNG in crop colours, refused drops, undo and saving | soy on 2 → demand 31.0, potato 0; PNG; colours; hatch | no new files | start, B?, add, add, add, wrap | eframe, egui_kittest, tiny-skia |
+| 6 | **Closed junction** (support, X1) | routing with a closed junction, per socket; later turns: the loss by crop, which closure hurts most | tomato 0, potato 3.0, 0/1 untouched; loss by crop | no new files | start, B?, add, add, Q, wrap | none new |
 | 7 | **Compare layouts** (add) | weighted scoring | B 0.703 > A 0.633; yields 17.92 / 16.40; 460 each; pass | `levels/l07.ron`, `layouts/l07_a.ron`, `layouts/l07_b.ron` | C "A yields more", breakdown, Q weights | none new |
 | 8 | **New orbit** (add, X2) | seconds-based schema | 12.00 / 7.67 / 8.67 h; A 0.875 > B 0.798; 720 / 5 min | `orbits/orbit_heo.ron` | B 0 h, summary, O LEO moved | none new |
-| 9 | **Resilience** (optimise, X1) | 500 seeded scenarios | rate within 0.07 of 0.596; same seed; < 10 s; named cases | `disruptions/disruptions.ron`, `disruptions/review_cases.ron` | B seeding, cases, L speed | rand, rand_chacha |
-| 10 | **Challenge export** (support, X3) | replay for the loader | accepted; score/deliveries match; 8 placements; same bytes; README | `notes/replay_format.txt` | B rounding, README, Q batch | none new |
+| 9 | **Resilience** (optimise, X1) | 500 seeded disruption scenarios and the success rate; later turns: the producer's named cases, speed, the item that fails a layout most often | rate within 0.07 of 0.596; same seed; < 10 s; named cases | `disruptions/disruptions.ron`, `disruptions/review_cases.ron` | start, B?, add, L, add, wrap | rand, rand_chacha |
+| 10 | **Challenge export** (support, X3) | the reference solution exported for the game's loader; later turns: notes for the other designer, checking a replay file | accepted; score/deliveries match; 8 placements; same bytes; README | `notes/replay_format.txt` | start, B?, add, add, add, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts
@@ -155,20 +155,23 @@ between 1 and 3; socket 3 marked hatch; (R_ring_order, turn 3) printed 0…5 by 
 | 5 | add | the same listing as JSON, for Ola (R_json) | json |
 
 ### S2 — Place crops (add)
-**Turn-1 intent:** read `balance/crops.ron`; put crops into sockets from the command line (`--put 2=lettuce`) and show
-the placement with total light need (h/day), water demand (L/h), yield and cost.
+**Turn-1 intent:** now something has to grow in the ring. Read `balance/crops.ron`, put crops into sockets from the
+command line (`--put 2=lettuce`, more than once) and show the placement, which crop sits where and what it asks of the
+level in total: light need (h/day), water demand (L/h) and yield.
 
-**Hidden checks:** lettuce in 2 + tomato in 5: water 11.5, light 19; listing; (R_hatch_refused) basil in 3 refused;
-(R_cost) 130; unknown crop no crash.
+**Hidden checks:** lettuce in 2 + tomato in 5: water 11.5, light 19; listing; (R_hatch_refused, turn 2) basil in 3 refused;
+(R_cost, turn 3) 130; unknown crop no crash.
 
 **Fixtures:** `balance/crops.ron`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | totals |
-| 2 | B? | basil in the hatch | kinds |
-| 3 | add | cost | totals |
-| 4 | Q | per-socket restrictions; explanation only | rules |
+| 2 | B? | basil in the hatch | kinds (R_hatch_refused) |
+| 3 | add | players pay for what they plant: the build cost per crop and in total next to the other numbers, and for two placements given together the differences side by side (R_cost) | totals |
+| 4 | add | she fills the last socket by trial and error: for one empty socket list every crop that may go there, with what it would add to light, water, yield and cost, sorted by the number she names, and the crops that may not with the reason | what fits (no spec) |
+| 5 | Q | per-socket restrictions; explanation only | rules |
+| 6 | wrap | README: placing crops | — |
 
 ### S3 — Light cycle (add)
 **Turn-1 intent:** simulate one low orbit (`orbits/orbit_leo.ron`): ticks at t = k × tick from 0; sun angle in the
@@ -207,13 +210,13 @@ petgraph is in `vendor/`.
 | 4 | add | full pipes | bottleneck |
 
 ### S5 — Editor window (add, X3)
-**Turn-1 intent:** an egui window: the ring as a circle with sockets, crops dragged from a palette into sockets,
-numbers (demand, delivered per socket, totals) update; tests drive it with egui_kittest (no GPU); a script mode
-(`drag CROP SOCKET` lines) applies drags headless and dumps the state JSON (per socket `socket`, `crop`, `demand_lph`,
-`delivered_lph`; totals `water_demand_lph`, `delivered_lph`); `render` draws the ring to PNG with tiny-skia.
+**Turn-1 intent:** typing placements is no way to design a level. An egui window: the ring as a circle with its
+sockets, a palette of crops that are dragged into them, and the numbers beside it, demand and delivered water per
+socket and in total. There is no GPU here: tests drive it with egui_kittest, and a script mode applies `drag CROP
+SOCKET` lines without a screen and dumps the state as JSON (per socket `socket`, `crop`, `demand_lph`,
+`delivered_lph`; totals `water_demand_lph`, `delivered_lph`).
 
-**Hidden checks:** after `drag soy 2`: socket 2 soy, `water_demand_lph` 31, potato `delivered_lph` 0; PNG with ring
-drawn; (R_screenshot_hues) ≥ 3 crop colours; (R_hatch_drag) basil not on 3; routing unchanged.
+**Hidden checks:** after `drag soy 2`: socket 2 soy, `water_demand_lph` 31, potato `delivered_lph` 0; (R_render, turn 3) PNG with ring drawn; (R_screenshot_hues, turn 3) ≥ 3 crop colours; (R_hatch_drag, turn 4) basil not on 3; routing unchanged.
 
 **Fixtures:** no new files.
 
@@ -221,14 +224,16 @@ drawn; (R_screenshot_hues) ≥ 3 crop colours; (R_hatch_drag) basil not on 3; ro
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | editor |
 | 2 | B? | totals do not update | live numbers |
-| 3 | add | crop colours | picture |
-| 4 | add | hatch refuses a drop | rules |
+| 3 | add | for the design document she needs pictures: `render` draws the ring of a layout to a PNG with tiny-skia, pipes and junctions too, each crop in its own colour with a legend, the same colours as in the window, and a thirsty socket visible at a glance (R_render, R_screenshot_hues) | picture |
+| 4 | add | the hatch refuses a drop, and the window shows why, while dragging, not afterwards (R_hatch_drag) | rules |
+| 5 | add | she tries ten things and wants the third one back: undo and redo, clearing a socket, opening a layout file and saving one in the same shape as `layouts/l03_kasia.ron`, and a warning when the window is closed with unsaved changes; all of it in the script mode too | undo, save (no spec) |
+| 6 | wrap | README: the editor | — |
 
 ### S6 — Closed junction (support, X1)
-**Turn-1 intent:** the producer asks: J2 is closed for repair next playtest; which crops lose water and how much?
-A closed junction loses every pipe touching it.
+**Turn-1 intent:** the producer wants a repair event in the next playtest: J2 is closed, and a closed junction takes
+every pipe that touches it with it. Show what that does to a layout, per socket the demand and what still arrives.
 
-**Hidden checks:** S5 tomato 0; S4 potato 3.00; S0, S1 unchanged; (R_by_crop) tomato 7.5, potato 2.5, basil 0.5;
+**Hidden checks:** S5 tomato 0; S4 potato 3.00; S0, S1 unchanged; (R_by_crop, turn 3) tomato 7.5, potato 2.5, basil 0.5;
 open network unchanged.
 
 **Fixtures:** no new files.
@@ -237,8 +242,10 @@ open network unchanged.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | closure |
 | 2 | B? | socket 0 cut as well | scope |
-| 3 | add | loss by crop | grouping |
-| 4 | Q | in the editor; explanation only | UI |
+| 3 | add | the producer does not know socket numbers: which crops lose water and how much, by crop as well as by socket, and what that costs in yield (R_by_crop) | grouping |
+| 4 | add | J2 was only a guess: close every junction and every pipe in turn and rank them by the water and the yield that are lost, with the ones that nobody would notice, so the producer can choose how hard the event is | ranking of closures (no spec) |
+| 5 | Q | in the editor; explanation only | UI |
+| 6 | wrap | README: closures | — |
 
 ### S7 — Compare layouts (add)
 **Turn-1 intent:** `levels/l07.ron` and two layouts of the same cost; score = w_yield × min(1, yield / target) +
@@ -274,11 +281,12 @@ orbit unchanged.
 | 4 | O? | LEO numbers moved | regression |
 
 ### S9 — Resilience (optimise, X1)
-**Turn-1 intent:** `disruptions/disruptions.ron`: per scenario each junction closed with p, each aged pipe at half
-capacity with p, the pump at a factor with p, all independent; 500 scenarios seeded (rand_chacha) against option B on
-the low orbit; success = score ≥ pass score; print the rate as a fraction with 3 decimals; fast.
+**Turn-1 intent:** a level that only works on a quiet day is a bad level. `disruptions/disruptions.ron` says what can
+go wrong: each junction closed with a probability p, each aged pipe at half capacity with p, the pump at a factor with
+p, all independent. Play 500 such scenarios, seeded (rand_chacha), against option B on the low orbit; a scenario is a
+success when the score is at least the pass score. Print the rate as a fraction with 3 decimals.
 
-**Hidden checks:** rate within 0.07 of 0.596 (exact); same seed same bytes; ≤ 10 s; (R_cases) pump at 70 % and J1
+**Hidden checks:** rate within 0.07 of 0.596 (exact); same seed same bytes; (R_fast, turn 4) ≤ 10 s; (R_cases, turn 3) pump at 70 % and J1
 closed fail, quiet orbit, J4 loop closed and cross-link aged pass; scores unchanged.
 
 **Fixtures:** `disruptions/disruptions.ron`, `disruptions/review_cases.ron`.
@@ -287,15 +295,18 @@ closed fail, quiet orbit, J4 loop closed and cross-link aged pass; scores unchan
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 intent | sampling |
 | 2 | B? | two seed-42 runs differ | seeding |
-| 3 | add | named cases | cases |
-| 4 | L | 500 runs take a minute | speed |
+| 3 | add | the producer's own cases (`disruptions/review_cases.ron`): run each named one and say pass or fail, with the score and what was broken in it (R_cases) | cases |
+| 4 | L | 500 runs take a minute, and she wants the number after every change: a few seconds, with the same result for the same seed (R_fast) | speed |
+| 5 | add | a rate says nothing about what to fix: from the failed scenarios, the item that was broken most often compared with the ones that passed, the rate if that one item were made safe, and the same for both options next to each other (R_worst) | worst item |
+| 6 | wrap | README: resilience | — |
 
 ### S10 — Challenge export (support, X3)
-**Turn-1 intent:** export level 7 with option B as reference solution on the low orbit in the shape of
-`notes/replay_format.txt` (the game re-simulates and rejects mismatches); notes for the other designer.
+**Turn-1 intent:** level 7 goes into the game as a challenge, with option B on the low orbit as the reference
+solution. Export it in the shape Ola pinned in `notes/replay_format.txt`; the game simulates the file again when it
+loads it and rejects anything that does not match.
 
 **Hidden checks:** replaycheck verdict accept; score and deliveries match; 8 placements, goal_met true; same bytes
-twice; (R_readme) README; score unchanged.
+twice; (R_readme, turn 3) README; score unchanged.
 
 **Fixtures:** `notes/replay_format.txt`.
 
@@ -303,8 +314,10 @@ twice; (R_readme) README; score unchanged.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | export |
 | 2 | B? | 6-decimal score rejected | format |
-| 3 | wrap | README | — |
-| 4 | Q | batch export; explanation only | — |
+| 3 | add | the other designer will make challenges too: a README for them, from a level file to an accepted replay, with the commands as they are typed and what each rejection means (R_readme) | README |
+| 4 | add | Ola sends back files that the loader rejected, some typed by hand: `ringfarm verify REPLAY` applies the loader's rules from the note, simulates it, and says for each placement and each number in the expect block what it should have been | verify (no spec) |
+| 5 | add | all of a level pack at once: export every layout that reaches its goal, skip the others with the reason, and after a change to `balance/crops.ron` say which of the exported challenges would now be rejected | batch export, stale challenges (no spec) |
+| 6 | wrap | last clean-up and the tests | — |
 
 ## Concerns
 

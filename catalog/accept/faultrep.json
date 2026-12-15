@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "id": "faultrep",
+  "title": "faultrep: fault recording register and relay operation review",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#25",
+  "about": "I look after protection on a distribution network with about 400 feeder relays, and since our senior engineer retired nobody reads the disturbance recordings any more. faultrep is the C tool I am putting together for that: it ingests every COMTRADE recording the relays push to the share into one register, works out fault type and current, checks each operation against the relay settings that were in force that day, queues events for review and sign-off, and shows me repeat faults and breakers that are getting slower.",
+  "persona": "Protection engineer at a distribution network operator (four zone substations in this card, about 400 feeder relays network-wide) who writes C for the team's relay tools and has inherited the review of disturbance recordings",
+  "stack": {
+    "language": "C11",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder next to Arjun's working copy of the recordings share (relays.csv, README_share.txt, drop/, settings/, vendor_notes/, field/, archive/, notes/, bulk/ arrive with their sessions). The model creates CMakeLists.txt, the faultrep sources and CTest tests. C11 and libm only: no third-party libraries, no servers, no browser, no plotting library.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "COMTRADE in, register out",
+      "kind": "add",
+      "intent": "the SEL-751 roll-out now pushes every disturbance recording to the share, and nobody has read them since the senior engineer retired in February, so Arjun starts `faultrep`, a C11 command-line tool that will become the team's register of recordings. First move: open one recording and trust the numbers in it. Give it a COMTRADE 1999 pair (CFG with an ASCII or BINARY DAT) and a channel such as IA, and it prints the peak in primary amps or volts, with the relay's ratios taken from relays.csv; the March files under drop/2026-03/ are there to try. CMake + CTest, libm only, no internet.",
+      "fixtures": "`relays.csv`, `README_share.txt`, `drop/2026-03/`",
+      "check": "register list equals truth (8 recordings, station, relay, trigger time); IA peak of the ASCII EWD-F02 recording in primary amps (PS flag S, CT 600/1) within 0.5 %; IA peak of the BINARY HRD-F05 recording and VA peak of HRD-F01 within 0.5 %; the resent copies are held once; the 30 March EWD-F07 CFG without DAT is named in the ingest report; a truncated CFG/DAT pair is refused by name (hunt).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the peak current is 600 times too small for EWD-F02",
+          "check": "PS flag S / CT ratio"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the register itself: take the whole March folder into a register folder and list what is in it by station, relay and trigger time",
+          "check": "ingest, register list"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the March folder has a 'resent' subfolder with the same files; they show up twice",
+          "check": "duplicates held once"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the 30 March F07 recording has no DAT: say so and carry on",
+          "check": "orphan CFG"
+        },
+        {
+          "when": "turn 6 (H)",
+          "intent": "a half-transferred file from a failed push (he makes one by truncating a DAT)",
+          "check": "malformed pair"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "one recording on one screen before he opens the viewer: station, relay, trigger time, sample rate, and every channel with its unit and peak",
+          "check": "recording overview (no spec)"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "CTest tests with the March files: ASCII and BINARY give the same scaled values",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Phasors, fault type, plots",
+      "kind": "add",
+      "intent": "for each recording taken into the register he wants what the retired engineer used to write on the printout: one-cycle DFT phasors, the fault inception (cycle-to-cycle current change above 10 % of the CT rating), the fault type from which phases (and earth) are involved, and fault and prefault current, as a summary per recording. The April drop (drop/2026-04/) has the hard ones: heavy DC offset, a saturated CT on a 7.4 kA fault, a late inception.",
+      "fixtures": "`drop/2026-04/`",
+      "check": "April summary: fault types equal truth (AG, BC, BCG, ABC, CG, AB, none, AC), fault currents within 100 A, inception within 2 ms of truth; March types equal truth; the 21 April EWD-F02 test trigger is 'none'; the CT-saturated HRD-F06 fault is still AB; one SVG per April recording in the register.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the CT-saturated Harlow Road F06 fault comes out as three-phase",
+          "check": "type rule under saturation"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the monthly test trigger is reported as a fault: no current step means no fault",
+          "check": "no-fault rule"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why the window starts one cycle after inception (explain only)",
+          "check": "DC offset"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the month's summary as one CSV for the team's spreadsheet",
+          "check": "CSV"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the review team never opens the relay software: an SVG plot per summary of the three currents and voltages, inception and trip marked, kept in the register",
+          "check": "plots (removed in s8)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests: DFT of a pure 50 Hz sine, a fully offset fault",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Settings register and curves",
+      "kind": "add",
+      "intent": "a trip time means nothing without the settings the relay had that day. The settings team issues change orders ahead of their effective date (settings/change_orders/, one text file per order), and the inverse-time curves are on his sheet (settings/curves.txt). First step: load the orders into a dated settings register, and answer how long a relay's phase elements (51P, 50P) should take to operate for a given fault current at a given date.",
+      "fixtures": "`settings/change_orders/`, `settings/curves.txt`",
+      "check": "expected times equal truth within 5 ms (30 ms for the incomer's 4.45 s): EWD-F03 at 2400 A on 10 April (old settings, 0.384 s) and 20 April (CO-2026-014, 0.514 s); HRD-F04 at 4 kA is instantaneous (0 s); EWD-INC1 at 2400 A 4.447 s; QHL-F01 on the IEEE MI curve 0.419 s; QHL-F02 after the 20 May curve change 0.897 s; HRD-F04 with 900 A residual trips on 51G in 0.423 s.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "on 20 April EWD-F03 still answers with last year's settings",
+          "check": "effective dates"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "earth faults: 51G has its own curve and pickup and works on the residual current; given both currents, the fastest element decides, and the answer names it (R_ground)",
+          "check": "earth element"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the settings team wants to compare: `settings show EWD-F03 --at` prints what was in force at a date with the order it came from, and the relay's history shows every change order with what it changed, old value to new, also those not yet effective (no spec)",
+          "check": "show, history"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why IEEE time dials and IEC TMS are not the same scale (explain only)",
+          "check": "curves"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests against his hand-computed curve points",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "The REF615 substations",
+      "kind": "support",
+      "intent": "Quarry Hill and Saltmarsh have ABB REF615 relays, and their recordings start arriving in May (drop/2026-05/). First step, the .CFG/.DAT pairs: COMTRADE 2013 with BINARY32 and FLOAT32 DAT files, upper-case names. The commissioning notes (vendor_notes/REF615_channels.txt) map the channels to our names. Same register, same summaries, both vendors side by side. The single-file .cff recordings come next.",
+      "fixtures": "`drop/2026-05/`, `vendor_notes/REF615_channels.txt`",
+      "check": "May summary types equal truth and currents within 100 A (primary already: no second CT ratio); IL2 peak of the FLOAT32 QHL-F03 file within 0.3 %; IL2 of the binary QHL-F02 .cff and IL1 of the ASCII SMH-F01 .cff within 0.5 %; after ingesting April and May the register lists both EWD-F03 and QHL-F01 recordings.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the REF615 currents are 600 times too big (already primary)",
+          "check": "PS flag P"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "two of May's recordings came as one .cff file each, CFG, INF, HDR and DAT sections in one, the DAT section binary or ASCII: they go through the same ingest, so that May is complete, and what the HDR and INF sections say is kept with the recording (R_cff)",
+          "check": "CFF sections"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "one .cff has an ASCII DAT section",
+          "check": "CFF ASCII"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests with one recording per DAT type",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Fault events and operation review",
+      "kind": "add",
+      "intent": "now the point of it all: did the protection do its job? June's drop (drop/2026-06/, both vendors) has the full mix. First step: group the recordings of one station that see the same fault (within a second) into an event, and for each relay compare the measured operate time (inception to trip bit) with the expected time under the settings in force that day: correct within max(40 ms, 7.5 %), slow, fast, tripped without a fault (unwanted), did not trip although it should have (failed), or no settings in force.",
+      "fixtures": "`drop/2026-06/`",
+      "check": "June review verdicts equal truth (EWD-F05 slow, QHL-F01 failed with QHL-INC1 correct as backup, EWD-F01 unwanted, QHL-F02 fast, HRD-F07 no-settings, incomers no-op-ok); measured and expected times within 30 ms; the HRD-F06 event's margin (0.19 s after the T1 regrade) is flagged and no other; after signing off the 2 June EWD-F03 event it is gone from the open queue while EWD-F05 and QHL-F01 remain.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the Quarry Hill incomer cleared F01's fault as backup and is called unwanted",
+          "check": "backup operation"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the grading margin against the upstream incomer, flagged under 0.30 s",
+          "check": "margin"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "he and the technologists go through the events on Mondays: a review queue of the open ones, worst verdicts first; they sign an event off with who, when and a remark, and signed events leave the open queue but stay in the history (R_signoff)",
+          "check": "queue, sign-off"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why the incomer's expected time uses its own measured current (explain only)",
+          "check": "margin rule"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests with one event of each verdict",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Energisations are not faults",
+      "kind": "reliability",
+      "intent": "field report FR-2026-031 (field/energisation_report_2026-07.txt): after the 4 July storm the crews re-energised feeders that had been off for two days, and every re-energisation produced a recording that the register filed as a three-phase fault. The recordings are in drop/2026-07/. First step: tell inrush from fault by the second-harmonic content in the first cycle, as the report says, and file these recordings as energisations: kept in the register, out of the review queue and the fault statistics.",
+      "fixtures": "`field/energisation_report_2026-07.txt`, `drop/2026-07/`",
+      "check": "July review equals truth: EWD-F02, EWD-F06, HRD-F03, QHL-F03 are energisations, HRD-F01 (switch onto fault) and EWD-F04 correct; the open queue lists HRD-F01 and EWD-F04 and none of the four; the summary marks EWD-F06 as an energisation/inrush; HRD-F01 stays an ABC fault.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the tree contact on HRD-F01 disappeared with the energisations",
+          "check": "switch-onto-fault"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the crews want something back for their report: the summary calls them energisations, with the second-harmonic ratio, and a list for a period shows per feeder when it was re-energised, the peak inrush per phase, how close that came to the pickup in force that day, and the recordings where a fault came with it (R_summary)",
+          "check": "summary, energisation report"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why fault current, even fully offset, stays below 15 % (explain only)",
+          "check": "harmonics"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests with an inrush and a switch-onto-fault recording",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Repeat faults and slow breakers",
+      "kind": "add",
+      "intent": "the asset manager wants the maintenance list from the recordings instead of from memory. First step: ingest the year's archive (archive/, July 2025 to June 2026) and report the repeat-fault feeders, those with three or more fault events within 30 days, as a CSV the crews can open, with the dates and fault types of those events.",
+      "fixtures": "`archive/`",
+      "check": "repeat-fault report equals truth (EWD-F02 3, HRD-F05 4) and does not list EWD-F06 (2 faults + 3 energisations); slow breakers = HRD-CB-04 only, baseline and recent within 1.5 ms (50.0 → 66.9 ms); EWD-CB-07 (51.9 → 54.4) is not slow; relays without settings = HRD-F07 only.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "EWD-F06 is on the repeat list because of the re-energisations",
+          "check": "s6 rule reused"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "slow breakers: clearing times (trip bit to the breaker-closed contact dropping) per breaker over the year, each against a baseline from its own first operations, not a fleet number, with the slow ones listed, baseline next to recent (R_breaker_baseline)",
+          "check": "baseline rule"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "EWD-CB-07 is flagged for 2 ms of drift",
+          "check": "threshold"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "one maintenance page a month for the asset manager: repeat feeders, slow breakers and the relays in relays.csv that have no settings record at all, each with what is new since the month before (R_no_settings)",
+          "check": "monthly list, missing settings"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests with a synthetic breaker history",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Plots go, extracts come",
+      "kind": "remove",
+      "intent": "the register folder is close to a gigabyte and the SVG plots are 60 % of it (notes/register_disk_usage_2026-09.txt); nobody opens them, everyone looks at recordings in SynchroWAVe or the REF615 tool. Remove the per-recording plots from session 2: no more SVGs. What the team does need is a quick CSV of two or three channels over a time window around the trigger, in primary units, for reports and settings studies: add `extract`.",
+      "fixtures": "`notes/register_disk_usage_2026-09.txt`",
+      "check": "ingest + summary writes no .svg anywhere; extract of IA and VA for the April EWD-F03 recording from -0.02 to 0.06 s equals truth (128 rows, primary units, within 0.6); extract of IL1 and Io from the QHL-F02 .cff equals truth; a request for plots the old way gets a message that plots are gone (pointing to extract) and writes no SVG.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "delete the old SVGs and report the space freed; asking for plots gets a clear message",
+          "check": "migration"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the extract starts at the first sample, not at the window",
+          "check": "window"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "extract works on the REF615 .cff files and their channel names",
+          "check": "CFF extract"
+        },
+        {
+          "when": "turn 5 (B? (fallback L))",
+          "intent": "an old script still passes --plots",
+          "check": "removal message"
+        }
+      ]
+    },
+    {
+      "theme": "Ten years of recordings",
+      "kind": "optimise",
+      "intent": "the archive team sent a sample of the decade (bulk/archive_sample_2016-2026.tar: 6,000 recordings plus the archive server's file listing manifest_2026-10.csv) and will send a new listing every month. Ingest through the listing and make the first ingest of the decade fast with flat memory; a statistics command (recordings, fault recordings, energisations) shows where it stands.",
+      "fixtures": "`bulk/archive_sample_2016-2026.tar`",
+      "check": "ingesting the 6,000-recording sample through manifest_2026-10.csv takes under 240 s and 1 GB RSS and the stats say 6000 recordings and 4808 fault recordings; ingesting manifest_2026-11.csv afterwards reports 40 new and 6040 in total; with every .dat deleted after the ingest the stats still say 4808.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "how long the decade takes and where the time goes",
+          "check": "timing"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the November listing (manifest_2026-11.csv): a monthly run reads only the 40 new or changed files",
+          "check": "incremental"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "after the DATs moved to tape the trends fail: summaries, trends and review must answer from the register index",
+          "check": "index-only"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests: re-ingest of an unchanged listing reads nothing",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Settings database as the source",
+      "kind": "support",
+      "intent": "the settings team moved to a settings database and sends an export (settings/settings_db_export_2026-11-09.csv, README beside it): every change order as rows, plus CORRECTED rows where an order was entered wrongly and fixed later, and change orders that never reached the share. Import it as the source from now on, and when a correction changes settings for a past period, re-review the events in that period and list what changed (expected time, verdict).",
+      "fixtures": "`settings/settings_db_export_2026-11-09.csv`, `settings/settings_db_export_README.txt`",
+      "check": "after importing the export over the June drop the re-review list equals truth (EWD-F05 slow → correct, EWD-F03 0.313 → 0.317 s, verdict unchanged) with times within 30 ms; a sign-off on the EWD-F05 event made before the import is still shown (AR); the diff for EWD-F05 shows TMS 0.10 → 0.18 under CO-2026-015; HRD-F07's first record (effective 1 August) does not apply to its June event (still no-settings).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the June sign-off on EWD-F05 was overwritten by the re-review",
+          "check": "frozen sign-off"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "`settings diff EWD-F05`: what changed between versions of a relay's settings",
+          "check": "diff"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "HRD-F07's August record is applied to June",
+          "check": "effective dates"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests with a correction that changes one verdict",
+          "check": "tests"
+        }
+      ]
+    }
+  ]
+}

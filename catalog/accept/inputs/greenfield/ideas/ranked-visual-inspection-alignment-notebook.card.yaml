@@ -1,0 +1,185 @@
+# One-page card for ranked-visual-inspection-alignment-notebook (spanwise) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml +
+# machine_needs). Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-visual-inspection-alignment-notebook.md. Written 2026-12-11
+# by the phase 2 enrichment pass.
+project: spanwise-i1
+idea: ranked-visual-inspection-alignment-notebook
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: spanwise-i1
+ses_prefix: gfsw
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'spanwise: a C# / .NET 8 desktop app (Avalonia 11, checked through Avalonia.Headless) and CLI on one core (SkiaSharp,
+  MetadataExtractor, xUnit) that registers inspection photos of a bridge by element from EXIF, photo logs and the BMS export,
+  aligns two visits on printed quadrant targets with a homography, finds and names the targets, refuses bad fits, measures
+  change regions in cm2 on the element face, merges two field journals with authors and conflicts, flags exposure differences,
+  keeps regions valid on later photos and exports the report package. No web output.'
+stack:
+  language: C# 12 / .NET 8; SkiaSharp 2.88.8, MetadataExtractor 2.8.1, xUnit 2.9.2 from s1; Avalonia 11.2.1 + Avalonia.Headless.XUnit
+    from s3; local NuGet feed
+  deps_by_session:
+    s1:
+    - SkiaSharp 2.88.8
+    - MetadataExtractor 2.8.1
+    - xunit 2.9.2
+    s3:
+    - Avalonia 11.2.1
+    - Avalonia.Headless.XUnit 11.2.1
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a senior bridge inspector and chartered
+    civil engineer in a county council structures team (rugged cameras, printed targets, BMS exports), writes C# Excel add-ins'
+roadmap:
+- n: 1
+  theme: Visit register
+  kind: add
+  turn1_intent: 'at each principal inspection Gareth compares this visit''s photos with the last one by flicking between two
+    windows, so he wants his own C# tool, `spanwise` (CLI first, a window later), for comparing the inspection photos of bridge
+    B127. First: list the photos of the 2019 and 2025 visits by element with the camera''s capture time, linked to the element
+    ids in the BMS export (`bms/B127_elements.csv`); each visit folder has his photo log. Packages are in the local NuGet
+    feed.'
+  fixtures:
+  - photos/visit_2019-06/
+  - photos/visit_2025-06/
+  - bms/B127_elements.csv
+  hidden_checks: The 15-photo register matches; the 2019 log's legacy names and semicolons map to BMS ids; general views listed
+    unlinked; times from DateTimeOriginal.
+- n: 2
+  theme: Align on targets
+  kind: add
+  turn1_intent: the register shows which photos belong together; now he wants to lay a pair on top of each other. For pier
+    1 north he clicked the five target stickers in both photos (`alignment/B127-P1N_points.csv`). Use them to warp the 2025
+    photo onto the 2019 one and save the result as a picture.
+  fixtures:
+  - alignment/B127-P1N_points.csv
+  - targets/
+  hidden_checks: Mapped corners within 1.5 px of the true homography; residuals within 0.25 px; the warped image has the old
+    photo's size.
+- n: 3
+  theme: The comparison window
+  kind: add
+  turn1_intent: 'the warped pictures are right, but he is back to flicking between two files. Now a window (Avalonia): pick
+    an element and see its old and new photo side by side, zoomed and moved together so that the same spot is in view in
+    both. There is no screen on this machine, so its tests run on Avalonia.Headless. The CLI keeps working as it is.'
+  fixtures: []
+  hidden_checks: Headless snapshots at blend 0.5 and 1.0 are written; CLI geometry unchanged; UI tests pass.
+- n: 4
+  theme: Find printed targets
+  kind: add
+  turn1_intent: 'clicking five stickers in every photo is the slow part, and they are printed to be found: black/white quadrant
+    targets. Give spanwise a command that finds them in one photo, also when it was taken at an angle, and names them as
+    on the element''s layout sheet (`targets/<element>_targets.csv`).'
+  fixtures:
+  - targets/B127-P1N_targets.csv
+  - targets/B127-P1S_targets.csv
+  hidden_checks: Centres within 1.5 px and correctly named on the 2025 photos and an unseen 35-degree photo; a close-up with
+    two stickers does not crash.
+- n: 5
+  theme: Bad alignment
+  kind: reliability
+  turn1_intent: One target on abutment 2 is half under moss; flag fits with a bad target and never silently accept them.
+  fixtures:
+  - alignment/B127-A2_points.csv
+  hidden_checks: The A2 fit is refused with T4 named; re-clicked points are accepted; the pier alignment is unchanged.
+- n: 6
+  theme: Change regions
+  kind: add
+  turn1_intent: 'Regions round the new spall and the crack extension: area in cm2 on the face using the targets, with note
+    and rating.'
+  fixtures:
+  - regions/B127-P1N_regions.json
+  - regions/condition_scale.txt
+  hidden_checks: Areas on the element face within 3 % (not photo pixels); detection unchanged.
+- n: 7
+  theme: Field journals
+  kind: support
+  turn1_intent: he and Siân wrote notes and ratings offline on their two Toughbooks during the visit (`journals/`, described
+    in its README). Merge the two journals into one record per element and region that keeps who wrote what. Where the two
+    of them disagree, do not pick a winner, only mark it; he will look at those next.
+  fixtures:
+  - journals/
+  hidden_checks: The merged record matches, agreed values carry both authors, the soffit rating 3 vs 4 is a conflict, and
+    file order does not matter.
+- n: 8
+  theme: Lighting or damage
+  kind: add
+  turn1_intent: 'the stain on the soffit looks darker in 2025, but the sun was low under the deck that day. Before he rates
+    it he wants to know how much is only light: for the region in `regions/B127-SOF1_regions.json`, compare the brightness
+    inside it in the old photo and the aligned new one (`alignment/B127-SOF1_points.csv`).'
+  fixtures:
+  - regions/B127-SOF1_regions.json
+  - alignment/B127-SOF1_points.csv
+  hidden_checks: EV from EXIF for both photos and the difference match; the luminance ratio inside the region is within 4
+    %.
+- n: 9
+  theme: Revisions
+  kind: refactor
+  turn1_intent: the pier was cleaned and he took a follow-up photo in September (`photos/visit_2025-09_followup/`, no photo
+    log this time). Take it in as a third visit and show June's regions on it, so he can see whether the spall has grown.
+  fixtures:
+  - photos/visit_2025-09_followup/
+  hidden_checks: June's regions land within 3 px on the September photo; the unlogged folder registers; areas unchanged.
+- n: 10
+  theme: Report package
+  kind: add
+  turn1_intent: the inspection report is due and he still copies pictures and numbers into Word by hand. Give spanwise an
+    export for one element that writes a folder with the overlay picture of the pair, regions drawn on it, and the regions
+    as a CSV. Pier 1 north first.
+  fixtures:
+  - report/report_fields.csv
+  - report/README.txt
+  hidden_checks: The region CSV uses the template's field names with the right areas and ratings; overlay PNG and CSV are
+    in the package; tests pass.
+assets:
+  manifest: assets/ranked-visual-inspection-alignment-notebook/ASSETS.md
+  file_manifest: assets/ranked-visual-inspection-alignment-notebook/MANIFEST.json
+  samples: assets/ranked-visual-inspection-alignment-notebook/samples/
+  check_inputs: assets/ranked-visual-inspection-alignment-notebook/check_inputs/
+  generators: assets/ranked-visual-inspection-alignment-notebook/gen/
+  truth: assets/ranked-visual-inspection-alignment-notebook/truth/
+checks:
+  dir: checks/ranked-visual-inspection-alignment-notebook/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: .NET 8 SDK (8.0.x) with a local NuGet feed or pre-filled ~/.nuget/packages
+  system_libs: libfontconfig1 for the SkiaSharp native asset (normally present); no X server (Avalonia.Headless)
+  system_packages:
+  - libfontconfig1
+  jade_ok: true
+  qa_tools: python3 + numpy + Pillow only to regenerate assets/truth (gen/make_assets.py); not needed at check time
+  display: headless (Avalonia.Headless snapshot mode; no Xvfb needed)
+  deps_by_session:
+    s1:
+    - SkiaSharp==2.88.8
+    - SkiaSharp.NativeAssets.Linux==2.88.8
+    - MetadataExtractor==2.8.1
+    - xunit==2.9.2
+    - xunit.runner.visualstudio==2.8.2
+    - Microsoft.NET.Test.Sdk==17.11.1
+    s3:
+    - Avalonia==11.2.1
+    - Avalonia.Desktop==11.2.1
+    - Avalonia.Themes.Fluent==11.2.1
+    - Avalonia.Headless.XUnit==11.2.1
+  staging_per_session_mb:
+    s1: 2.7
+    s2: 2.8
+    s3: 2.8
+    s4: 2.8
+    s5: 2.8
+    s6: 2.8
+    s7: 2.8
+    s8: 2.8
+    s9: 3.0
+    s10: 3.0
+  build_dirs_mb:
+    nuget_cache: 180
+    bin_obj: 120
+  difficulty: 4
+  asset_tier: generated

@@ -63,27 +63,37 @@
     {
       "theme": "Who uses it, and in what order",
       "kind": "add",
-      "intent": "the platform team exported which services use which credential and which rotations must come first (exports/consumers-2026-04.csv, exports/rotation-order.csv; notes/rotation-week.txt); she wants `credl consumers`, `credl order` and `credl plan --inv INV --csv OUT` as docs/PLAN.md says: blast radius from service tiers, dependency order with ties broken by blast radius, then longest exposure, then id, waves for what can run in parallel, and a refusal naming every credential left unplaced when the constraints loop. Each monthly export replaces the last.",
+      "intent": "the platform team exported which services use which credential and which rotations must come first (exports/consumers-2026-04.csv, exports/rotation-order.csv), because the teams are to start rotating and she has to tell them in what order (notes/rotation-week.txt). First the two exports have to go into the inventory: `credl consumers` and `credl order`, each with the one line of counts docs/PLAN.md gives, so she can see how many of the platform team's credentials credl knows.",
       "fixtures": "`docs/PLAN.md`, `notes/rotation-week.txt`, `exports/consumers-2026-04.csv`, `exports/rotation-order.csv`",
       "check": "Consumers and order exports loaded (services, known and unknown credentials, constraints); the plan (steps, waves, services, blast radius) equals truth; equal blast radius ordered by exposure; a constraint loop refused naming the four stuck credentials; (rule) a newer export replaces the old.",
       "followups": [
         {
-          "when": "turn 2 (B?)",
+          "when": "turn 2 (add)",
+          "intent": "the plan itself, `credl plan` as docs/PLAN.md has it: what to rotate first and what can run in parallel, and a refusal when the constraints loop (R_plan)",
+          "check": "order, blast radius, waves, loop"
+        },
+        {
+          "when": "turn 3 (B?)",
           "intent": "ledger-sync counted twice for the terraform password (listed at tier 1 and tier 2)",
           "check": "distinct services, lowest tier"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 4 (B?)",
           "intent": "the notifications hook secret is in wave 2 although it waits on the gateway key, which is in wave 2",
           "check": "waves"
         },
         {
-          "when": "turn 4 (Q)",
+          "when": "turn 5 (add)",
+          "intent": "she will not send the whole plan to everyone: one work list per owning team from the plan, with the team's own rotations, their wave, and which other team's rotation each one waits for; and since platform re-exports every month, the newest export counts (R_latest_export)",
+          "check": "per-team work lists (no spec), newest export"
+        },
+        {
+          "when": "turn 6 (Q)",
           "intent": "which rotations can the payments team start on Monday (read the plan, explain)",
           "check": "use"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 7 (T)",
           "intent": "tests for ties and a loop",
           "check": "order"
         }
@@ -92,7 +102,7 @@
     {
       "theme": "credl scans the mirrors itself",
       "kind": "add",
-      "intent": "gitleaks only covers 180 of the 300 repositories (notes/coverage.txt), so credl must scan the mirrors itself as docs/SCAN.md says: `credl scan` over one mirror or a folder of them, HEAD's tree read only through `git cat-file --batch`, findings into the inventory with its summary line, and every skipped path with its reason in a `--log` CSV. Nothing in a mirror or a report may crash it, hang it or make it write outside INV: she will throw the forensics team's quarantine/ copies and broken CI reports at it, and `credl list` must hold only what the good ones found.",
+      "intent": "gitleaks only covers 180 of the 300 repositories (notes/coverage.txt), so credl must scan mirrors itself: `credl scan` over one mirror or a folder of them, HEAD's tree read only through `git cat-file --batch`, with the rules and limits of docs/SCAN.md, findings into the inventory and the summary line with how many paths it skipped. She will start it on the forensics team's quarantine/ copies: nothing in a mirror may crash it, hang it or make it write outside INV.",
       "fixtures": "`docs/SCAN.md`, `notes/coverage.txt`, `quarantine/`",
       "check": "HARD H15: 21 committed hostile mirrors (escaping and non-UTF-8 names, 30-deep and 20,000-wide trees, a 3 MB blob, binary, symlinks, a submodule, missing objects, a dangling branch, long lines, CRLF, BOM, invalid UTF-8, credl:allow): findings, skip logs (path, reason) and scan lines equal truth, nothing written outside the inventory; HEAD scan of the 12 mirrors; 13 broken CI reports refused whole, the good ones in.",
       "hard": [
@@ -105,9 +115,9 @@
           "check": "bad_name, carry on"
         },
         {
-          "when": "turn 3 (B?)",
-          "intent": "credl used 2 GB on the huge dump",
-          "check": "size check before reading"
+          "when": "turn 3 (add)",
+          "intent": "the forensics team asks what exactly was left out: every skipped path with its reason in a `--log` CSV (R_log)",
+          "check": "skip log"
         },
         {
           "when": "turn 4 (B?)",
@@ -115,7 +125,22 @@
           "check": "path rendering, CSV quoting"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 5 (add)",
+          "intent": "an agent died in the middle of an upload and left a garbage CI report: whatever comes in as a report is refused whole, in one line, and never takes `credl ingest` down; `credl list` holds only what the good ones found (R_bad_reports)",
+          "check": "broken reports"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "which of the repositories does nobody look at: a coverage CSV with, per mirror, whether a CI report went in, when credl last scanned it and how many paths it skipped",
+          "check": "coverage (no spec)"
+        },
+        {
+          "when": "turn 7 (B?)",
+          "intent": "credl used 2 GB on the huge dump",
+          "check": "size check before reading"
+        },
+        {
+          "when": "turn 8 (T)",
           "intent": "tests from the quarantine mirrors and two broken reports",
           "check": "corpus"
         }
@@ -124,7 +149,7 @@
     {
       "theme": "All history, every mirror, overnight",
       "kind": "optimise",
-      "intent": "the nightly history scan ran 9 h 40 min and was killed (notes/nightly.txt); `credl scan --inv INV --mirrors DIR --history` must cover every commit reachable from any ref of every mirror (loose or packed refs, tags peeled, unreachable objects not history) as docs/HISTORY.md says, with each blob and tree read at most once per run across all 300 mirrors and the findings unchanged, printing `scanned R repositories, C commits: F findings`. For her test habit, `--stats` prints `stats commits=C trees=T blobs=B` on stderr with the trees and blobs credl actually read through `git cat-file --batch`; she will compare blobs= with the number of distinct blobs in the snapshot (fleet-2026-05-04.tar.xz).",
+      "intent": "the nightly history scan ran 9 h 40 min and was killed (notes/nightly.txt). `credl scan --inv INV --mirrors DIR --history`, as docs/HISTORY.md says, must get through all 300 mirrors of the snapshot (fleet-2026-05-04.tar.xz) with each blob and tree read at most once per run and the findings unchanged. She checks that by counting, not by the clock: `--stats` prints on stderr how many commits, trees and blobs credl really read.",
       "fixtures": "`docs/HISTORY.md`, `notes/nightly.txt`, `fleet-2026-05-04.tar.xz`",
       "check": "HARD H18: history over the 300-mirror snapshot (4,657 reachable commits, 230 forks): --stats blobs at most the 1,786 distinct blobs and trees at most the 3,249 distinct trees; findings, the scan line and the inventory equal truth; history of the 12 mirrors (unmerged branch, tags, revert; not the force-pushed key) equals truth.",
       "hard": [
@@ -137,12 +162,22 @@
           "check": "refs"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "most nights almost nothing changed: a `--since-last` run that looks only at commits that came in after the last finished history scan of that inventory, and ends with the same findings as a full run",
+          "check": "incremental nightly (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "the template's token is found in svc-template only, not in the forks that carry the same blob",
           "check": "per-repo attribution of shared blobs"
         },
         {
-          "when": "turn 4 (L)",
+          "when": "turn 5 (add)",
+          "intent": "the forks' owners say \"that came with the template\": a CSV that tells, per credential, whether a fork only inherited it from svc-template's commits or added it itself",
+          "check": "inherited or own (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
           "intent": "why reading each object once is enough to know every path it sat at (explain only)",
           "check": "design"
         }
@@ -151,7 +186,7 @@
     {
       "theme": "Breach records for the privacy officer",
       "kind": "support",
-      "intent": "Jun, the privacy officer, needs the PIPEDA breach records kept with the inventory (notes/privacy-officer.txt, docs/BREACH.md): `credl rotated` and `credl status` for rotation state (rotated credentials leave the plan), and `credl breach record|report|list|purge` with ids B-YYYY-NNNN per year, 24 months of retention from the day the breach was determined (the last day of the month when that day does not exist), OPC reports, statuses kept/report_due/expired as of a date, and a purge that deletes only expired records. All dates are Toronto dates.",
+      "intent": "Jun, the privacy officer, has to keep a record of every breach under PIPEDA and wants it with the inventory, not in a spreadsheet (notes/privacy-officer.txt). The records part of docs/BREACH.md first: `credl breach record`, `report` (to the OPC) and `list` as of a date. Purging and rotations come after that.",
       "fixtures": "`docs/BREACH.md`, `notes/privacy-officer.txt`",
       "check": "Breach records and rotations: lines (ids per year, keep-until dates, refusals), breach lists as of three dates around the leap-day and 24-month expiries, status and the plan without rotated credentials equal truth; purge deletes exactly the expired records; (rule) the 29 February record kept until 28 February.",
       "followups": [
@@ -161,17 +196,27 @@
           "check": "month arithmetic"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "Jun wants the expired records gone, and only those: `credl breach purge` (R_purge)",
+          "check": "purge"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "purge on 2026-03-21 deleted the record due for reporting that is only four months old",
           "check": "purge only expired"
         },
         {
-          "when": "turn 4 (Q)",
-          "intent": "what Jun hands the OPC if they ask today (read, explain)",
-          "check": "use"
+          "when": "turn 5 (add)",
+          "intent": "the first teams have rotated: `credl rotated` with its date, `credl status`, and what is done leaves the plan (R_rotated)",
+          "check": "rotation state, plan"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 6 (add)",
+          "intent": "the OPC can ask on any day: one folder per breach for Jun to hand over, with the record, the places and owners of the credential and whether and when it was rotated, never the value",
+          "check": "hand-over file (no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
           "intent": "tests for retention edges",
           "check": "edges"
         }
@@ -193,12 +238,22 @@
           "check": "parent rule"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "the review also asked how long each one was exposed: per place, from when to when it was in git, and whether a branch head still holds it today",
+          "check": "exposure windows (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "the gateway key's first row says 2024-03-10T10:30:00-05:00; that morning was already EDT",
           "check": "Toronto offsets"
         },
         {
-          "when": "turn 4 (T)",
+          "when": "turn 5 (add)",
+          "intent": "the next review is about a whole service: one time line CSV for a repository, every credential that ever came in or went out, in order, without asking for each id",
+          "check": "repository time line (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
           "intent": "tests with a small repository built in the test (branch, merge, revert, rename)",
           "check": "semantics"
         }
@@ -207,7 +262,7 @@
     {
       "theme": "credl:allow goes",
       "kind": "remove",
-      "intent": "the red team found a live gateway key on a line marked `# credl:allow sandbox key` that credl had skipped for four months (notes/redteam-2026-08.txt); the marker goes: every match is reported wherever it is, in the HEAD scan, the history scan and the trace, the marker handling leaves the code and docs/SCAN.md, and nothing replaces it.",
+      "intent": "the red team found a live gateway key on a line marked `# credl:allow sandbox key` that credl had skipped for four months (notes/redteam-2026-08.txt). The marker goes: credl reports every match, marked or not, and nothing replaces it.",
       "fixtures": "`notes/redteam-2026-08.txt`",
       "check": "With credl:allow removed, the hostile content corpus, the 12 mirrors' HEAD and the 300 mirrors' history report the marked lines too (after-s7 truth).",
       "followups": [
@@ -218,15 +273,20 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "SCAN.md and the README no longer mention the marker",
-          "check": "docs"
+          "intent": "Jun has to look at what the marker hid all this time: a CSV of the credentials that only ever sat on marked lines, with places, owners, since when, and whether they are in the plan yet",
+          "check": "what was hidden (no spec)"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "docs/SCAN.md, docs/HISTORY.md and the README no longer mention the marker, and no trace of it is left in the code",
+          "check": "docs, dead code"
         }
       ]
     },
     {
       "theme": "ledger-core under the nightly's heap",
       "kind": "reliability",
-      "intent": "the nightly crashed on ledger-core with OutOfMemoryException (notes/oom-ledger-core.txt): the history scan of a repository of millions of objects must run within the nightly's managed heap, `DOTNET_GCHeapHardLimit=0xC000000`, and give exactly the findings it gives without the limit; she will test it the way the nightly runs it, with that variable set, on ledger-core and on the small copy in ledger-core-sample/, and on the fleet.",
+      "intent": "the nightly crashed on ledger-core with OutOfMemoryException (notes/oom-ledger-core.txt): the history scan of a repository of millions of objects must run within the nightly's managed heap, `DOTNET_GCHeapHardLimit=0xC000000`, and give exactly the findings it gives without the limit. She will test it the way the nightly runs it, with that variable set, on ledger-core, on the small copy in ledger-core-sample/ and on the fleet.",
       "fixtures": "`notes/oom-ledger-core.txt`, `ledger-core-sample/`",
       "check": "HARD H6: the history scan of the generated 4,001-commit, 2.3-million-object monorepo under DOTNET_GCHeapHardLimit=0xC000000 gives the 13 findings of truth (the copied module directory at both paths); the 41-commit sample gives the same findings with and without the limit; the fleet under the limit is unchanged.",
       "hard": [
@@ -239,16 +299,26 @@
           "check": "path attribution kept"
         },
         {
-          "when": "turn 3 (L)",
+          "when": "turn 3 (add)",
+          "intent": "a crash after 40 minutes must not cost the whole night again: the history scan keeps what each finished mirror gave, and the next start goes on with the mirrors that are missing",
+          "check": "resume after a crash (no spec)"
+        },
+        {
+          "when": "turn 4 (Q)",
           "intent": "what credl now holds in memory per object and why (explain only)",
           "check": "design"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the nightly's log is silent for hours: a progress line per mirror on stderr, and within a big one every few hundred commits, with the managed heap in use",
+          "check": "progress (no spec)"
         }
       ]
     },
     {
       "theme": "The Windows agents' reports",
       "kind": "support",
-      "intent": "70 repositories now build on Windows agents whose gitleaks step writes SARIF 2.1.0, and the two still on JSON send a BOM and CRLF (notes/windows-agents.txt, reports-windows/); ingest must take SARIF (results, locations, snippet, partialFingerprints) as well as JSON, treat `\\` in paths as `/`, ignore whitespace at the end of a secret, and read dates with their offsets; a Windows report of commits already ingested must change nothing.",
+      "intent": "70 repositories now build on Windows agents, and on Monday their gitleaks reports went wrong in credl (notes/windows-agents.txt, reports-windows/): SARIF 2.1.0 was refused, and the two reports still in JSON did harm too. `credl ingest` has to take both kinds, and a Windows report of commits already ingested must change nothing.",
       "fixtures": "`notes/windows-agents.txt`, `reports-windows/`",
       "check": "Windows reports (SARIF 2.1.0, BOM and CRLF JSON, backslash paths, secrets with a trailing CR) of commits already ingested change nothing; alone they give the right lines and inventory; (rule) a date with a -08:00 offset becomes the Toronto date of that instant.",
       "followups": [
@@ -258,12 +328,27 @@
           "check": "trailing CR"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "her inventory still has Monday's 41 \"new\" credentials that were not new: a repair command that folds such doubles and the backslash places into the right ones, with rotations and breach records following, and lists what it changed before it does it",
+          "check": "inventory repair (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "config\\prod.env is UNOWNED",
           "check": "path separators"
         },
         {
-          "when": "turn 4 (T)",
+          "when": "turn 5 (support)",
+          "intent": "the mobile team's agent stands in Vancouver and its 21:00 is already the next day in Toronto (R_offset_dates)",
+          "check": "offsets"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a whole folder of reports in one go: `credl ingest` finds the mirror for each report by its name, takes JSON and SARIF mixed, refuses the bad ones and ends with a total",
+          "check": "folder ingest (no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
           "intent": "tests from one SARIF and one BOM report",
           "check": "formats"
         }
@@ -272,23 +357,38 @@
     {
       "theme": "Bassin Labs joins",
       "kind": "refactor",
-      "intent": "Bassin Labs in Montréal joins (notes/bassin-equipe.txt, docs/OWNERS-GITLAB.md; mirrors-mtl/, reports-mtl/): `--org mtl` on ingest, owners and scans, their repositories named `mtl/NAME` everywhere, GitLab CODEOWNERS (file locations, sections with default owners, optional sections, nested groups, a repeated section name), and breach records touching their repositories kept five years under Québec's Law 25; one inventory, one plan. The code assumes one organisation in many places; that has to go before the next acquisition.",
+      "intent": "Bassin Labs in Montréal joins (notes/bassin-equipe.txt; mirrors-mtl/, reports-mtl/), and there must stay one inventory. First their reports: `credl ingest --org mtl` takes them in beside Quillfern's, their repositories named `mtl/NAME` everywhere, and the hook secret both use stays one credential.",
       "fixtures": "`docs/OWNERS-GITLAB.md`, `notes/bassin-equipe.txt`, `mirrors-mtl/`, `reports-mtl/`",
       "check": "Two organisations: lines and the list (mtl/ names, GitLab section owners, the shared secret once) equal truth; owners of nine paths under sectioned GitLab CODEOWNERS and of a default-owners file; breach lists in 2027 and 2030 keep Montreal-touching records 60 months and Toronto-only ones 24.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "mtl/onboarding is UNOWNED: its CODEOWNERS is in .gitlab/",
-          "check": "GitLab locations"
-        },
-        {
-          "when": "turn 3 (B?)",
           "intent": "the Montréal notifications and ours merged into one repository",
           "check": "names"
         },
         {
-          "when": "turn 4 (refactor)",
-          "intent": "one organisation model instead of special cases for mtl",
+          "when": "turn 3 (add)",
+          "intent": "who owns their places: their GitLab CODEOWNERS with its sections, as docs/OWNERS-GITLAB.md says, in the list and with `credl owners --org mtl` (R_gitlab)",
+          "check": "GitLab owners"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "mtl/onboarding is UNOWNED: its CODEOWNERS is in .gitlab/",
+          "check": "GitLab locations"
+        },
+        {
+          "when": "turn 5 (support)",
+          "intent": "Loi 25: breach records touching their repositories are kept five years (R_law25)",
+          "check": "retention per organisation"
+        },
+        {
+          "when": "turn 6 (refactor)",
+          "intent": "before the next acquisition: no special cases for mtl in the code but one settings file that describes an organisation (prefix, owner rules, retention), so that a third one is a few lines there; every answer stays the same",
+          "check": "organisation model (no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests with a made-up third organisation",
           "check": "structure"
         }
       ]

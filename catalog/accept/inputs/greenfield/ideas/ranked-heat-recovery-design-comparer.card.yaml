@@ -1,0 +1,168 @@
+# One-page card for ranked-heat-recovery-design-comparer (hrcompare) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml +
+# machine_needs). Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-heat-recovery-design-comparer.md. Written 2026-12-11
+# by the phase 2 enrichment pass.
+project: hrcompare-i1
+idea: ranked-heat-recovery-design-comparer
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: hrcompare-i1
+ses_prefix: gfhr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'hrcompare: a Python 3.11 CLI and library (pandas, numpy; matplotlib from s9; pytest) that reads Trend 963 and Niagara
+  BMS exports for hospital theatre air-handling units, puts them on a 15-minute grid in proper units and UTC, computes heating
+  coil and humidifier loads, compares plate exchanger, thermal wheel and run-around coil options per day and season, gives
+  ranges for dead sensors, calibrates against a trial, propagates correlated sensor uncertainty and writes a reproducible
+  study folder. No web output.'
+stack:
+  language: Python 3.11, pandas 2.2.3 + numpy 2.1.3; matplotlib 3.9.2 from s9; pytest 8.3.3; local wheelhouse, offline
+  deps_by_session:
+    s1:
+    - pandas 2.2.3
+    - numpy 2.1.3
+    - pytest 8.3.3
+    s9:
+    - matplotlib 3.9.2
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: an energy engineer in a hospital
+    trust''s estates department (BMS trend exports, gas AMR data), building-services MSc, uses Python with pandas daily'
+roadmap:
+- n: 1
+  theme: Read BMS points
+  kind: add
+  turn1_intent: 'The theatre block''s air-handling units heat full fresh air day and night with no heat recovery, and consultants
+    quote savings from design days. Before the capital panel signs off a £400k retrofit, Aleksandra wants the figures out
+    of the trust''s own BMS data, with a Python tool her team can re-run: `hrcompare`. First: read January''s Trend exports
+    for AHU-T3 (`ahu/AHU-T3_2025-01/`, one file per point) and write them to one CSV on a 15-minute grid, by the conventions
+    in `ahu/ESTATES_METHOD.md`. pandas, numpy and pytest are in the wheelhouse.'
+  fixtures:
+  - ahu/ESTATES_METHOD.md
+  - ahu/AHU-T3_2025-01/
+  hidden_checks: The 2,976-slot grid matches; each slot holds the latest reading no older than 60 minutes; change-of-value
+    humidity is held; extract volume converted from l/s.
+- n: 2
+  theme: Baseline heating
+  kind: add
+  turn1_intent: Heating coil load from airflow and temperature rise, kWh per day for January; compare with the theatre block's
+    gas meter (`gas/theatre-block_HH_2025-01.csv`), which also serves four other AHUs and hot water.
+  fixtures:
+  - gas/theatre-block_HH_2025-01.csv
+  hidden_checks: Daily coil kWh match (1 K fan gain after the coil); gas kWh use 1.02264 and each day's calorific value; slot
+    counts shown.
+- n: 3
+  theme: Plate exchanger
+  kind: add
+  turn1_intent: With a plate exchanger at 70 % effectiveness, how much would January have saved, in heat and in gas?
+  fixtures: []
+  hidden_checks: Daily and total plate kWh match with effectiveness on the smaller (extract) volume; gas saved divided by
+    0.86; baseline unchanged.
+- n: 4
+  theme: Wheel vs plate
+  kind: add
+  turn1_intent: Now a thermal wheel at 80 % sensible and 70 % latent; compare with the plate and show which part of the
+    difference is latent (the theatres' steam humidifiers).
+  fixtures: []
+  hidden_checks: Wheel sensible and latent per day match; latent recovery never exceeds the humidifier load for 40 %RH at
+    19 C; plate unchanged.
+- n: 5
+  theme: Missing sensors
+  kind: reliability
+  turn1_intent: 'February''s exports are in (`ahu/AHU-T3_2025-02/`), and the extract humidity sensor died for nine days.
+    The wheel''s latent part cannot be one number on those days: give a range instead, from the lowest and highest daily
+    mean of the seven complete days before and after. January must not change.'
+  fixtures:
+  - ahu/AHU-T3_2025-02/
+  hidden_checks: Latent low/high per day match (7 complete days either side); 24 Feb reported with 85 slots; no nan or crash;
+    January unchanged.
+- n: 6
+  theme: Calibrate a run-around coil
+  kind: add
+  turn1_intent: AHU-T1 had a run-around coil on trial in March (`ahu/AHU-T1_trial_2025-03/`, with the contractor's note);
+    fit its effectiveness on 3-16 March and test on 17-23 March.
+  fixtures:
+  - ahu/AHU-T1_trial_2025-03/
+  hidden_checks: Effectiveness 0.470 +- 0.006 with the pump-tripped weekend excluded (0.43 if not); test week measured vs
+    predicted match.
+- n: 7
+  theme: Seasons over a year
+  kind: add
+  turn1_intent: The BMS contractor has sent the whole of 2025 for AHU-T3 (`ahu/AHU-T3_2025/`), so nobody has to multiply
+    January by twelve any more. Compare heating season, shoulder months and summer, by the dates in the method notes, for
+    the plate and the wheel, each labelled with its days. January out of the year must be what January was on its own.
+  fixtures:
+  - ahu/AHU-T3_2025/
+  hidden_checks: Season totals match; 30 March has 92 slots and 26 October 100; January from the year equals January alone;
+    under two minutes.
+- n: 8
+  theme: Units after a controller swap
+  kind: support
+  turn1_intent: AHU-T5's controller was swapped in February (`ahu/AHU-T5_2025-02/`, Niagara export, volumes in l/s); one
+    point came out in Fahrenheit afterwards. Catch unit mismatches and say which point and from when.
+  fixtures:
+  - ahu/AHU-T5_2025-02/
+  hidden_checks: T5 daily coil energy matches with {down} rows ignored; the SAT unit change is named; a Trend export with
+    a degF header is converted.
+- n: 9
+  theme: Uncertainty
+  kind: add
+  turn1_intent: '`ahu/sensor_accuracy_AHU-T3.csv` lists standard uncertainties; SAT and EAT were calibrated together, as
+    were the two flow grids. Carry this through to January''s savings. matplotlib is now available.'
+  fixtures:
+  - ahu/sensor_accuracy_AHU-T3.csv
+  hidden_checks: The plate fraction's uncertainty is about 0.003 with SAT and EAT calibrated together (0.044 if independent);
+    kWh uncertainty within 5 %.
+- n: 10
+  theme: Study pack
+  kind: refactor
+  turn1_intent: 'The capital panel meets, and Aleksandra wants to hand over a study that anyone can rebuild. One command
+    builds the study folder from the year''s data: the season tables, the assumptions with their values and where they come
+    from, and the list of input files with checksums.'
+  fixtures: []
+  hidden_checks: The study summary equals the season table; assumptions and PNG charts present; byte-identical on rebuild;
+    tests pass.
+assets:
+  manifest: assets/ranked-heat-recovery-design-comparer/ASSETS.md
+  file_manifest: assets/ranked-heat-recovery-design-comparer/MANIFEST.json
+  samples: assets/ranked-heat-recovery-design-comparer/samples/
+  check_inputs: assets/ranked-heat-recovery-design-comparer/check_inputs/
+  generators: assets/ranked-heat-recovery-design-comparer/gen/
+  truth: assets/ranked-heat-recovery-design-comparer/truth/
+checks:
+  dir: checks/ranked-heat-recovery-design-comparer/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.11+ with venv and pip (offline wheelhouse)
+  system_libs: none (manylinux wheels; matplotlib uses the Agg backend)
+  system_packages: []
+  jade_ok: true
+  qa_tools: python3 + numpy only to regenerate assets/truth (gen/make_assets.py); not needed at check time
+  display: headless
+  deps_by_session:
+    s1:
+    - pandas==2.2.3
+    - numpy==2.1.3
+    - pytest==8.3.3
+    s9:
+    - matplotlib==3.9.2
+  staging_per_session_mb:
+    s1: 0.8
+    s2: 0.8
+    s3: 0.8
+    s4: 0.8
+    s5: 1.5
+    s6: 1.9
+    s7: 10.5
+    s8: 11.1
+    s9: 11.1
+    s10: 11.1
+  build_dirs_mb:
+    venv: 160
+  difficulty: 3
+  asset_tier: generated

@@ -1,0 +1,139 @@
+# fwpack s3 -- STM32 lock: ELF + QSPI (support, X1)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 3
+rules:
+  R_regions: blobs go where regions.cfg says, gaps outside regions are never filled, overlaps are errors
+  R_export: 'Turn 6: one named region written as a raw .bin from the region base to the last used byte, gaps 0xFF'
+specs:
+- id: s3.elf_by_lma
+  severity: unmissable
+  action:
+    name: build_image
+    args:
+      task: merge
+      inputs:
+      - '{in:f0}'
+      options: {}
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: segment
+  inputs:
+    f0: samples/images/s3/lock.elf
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: exact
+    value: 0x08008200,0x0802731F,127264
+  how_they_know: '.data sits at its load address after .text; .bss is not in the image: one range of 127264 bytes'
+- id: s3.qspi_blobs
+  severity: major
+  action:
+    name: build_image
+    args:
+      task: merge
+      inputs:
+      - '{in:elf}'
+      options:
+        regions: '{in:cfg}'
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: segment
+  rule_id: R_regions
+  inputs:
+    elf: samples/images/s3/lock.elf
+    cfg: samples/images/s3/regions.cfg
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: regex
+    of: result
+    value: 0x90000000,0x900259FF,154112
+  - compare: regex
+    of: result
+    value: 0x900C0000,0x900CC1FF,49664
+  - compare: not-contains
+    value: 0x0802731F,0x8FFF
+  how_they_know: the prompt banks land at 0x90000000 and 0x900C0000, and the gap between flash and QSPI is never filled
+- id: s3.regions_fi_overlap
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: merge
+      inputs:
+      - '{in:elf}'
+      options:
+        regions: '{in:cfg}'
+  rule_id: R_regions
+  inputs:
+    elf: samples/images/s3/lock.elf
+    cfg: samples/images/s3/regions-fi.cfg
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: result
+    value: (?i)prompts_fi|prompts_chimes|overlap
+  how_they_know: 'the Finnish bank overlaps the chimes: error, not a silently overwritten prompt'
+- id: s3.aarch64_refused
+  severity: minor
+  action:
+    name: run_tool
+    args:
+      task: info
+      inputs:
+      - '{in:f0}'
+      options: {}
+  inputs:
+    f0: samples/images/s3/odd/lock_sim_aarch64.elf
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: result
+    value: (?i)64|aarch64|class
+  how_they_know: a 64-bit ELF is refused with a clear reason
+- id: s3.export_qspi
+  rule_id: R_export
+  severity: major
+  action:
+    name: export_binary
+    args:
+      inputs:
+      - '{in:elf}'
+      options:
+        regions: '{in:cfg}'
+        region: qspi
+        up_to_last_used: true
+  inputs:
+    elf: samples/images/s3/lock.elf
+    cfg: samples/images/s3/regions.cfg
+  expected:
+  - compare: exact
+    truth: truth/s3/truth_enrich.json
+    key: export_region_qspi.up_to_last_used.sha256
+  - compare: numeric
+    of: result
+    value: 836096
+    tol: 0
+  how_they_know: the QSPI programmer gets the region from 0x90000000 to the last used byte, gaps 0xFF
+- id: s3.merge_memory
+  severity: major
+  action:
+    name: build_image
+    args:
+      task: merge
+      inputs:
+      - '{in:elf}'
+      options:
+        regions: '{in:cfg}'
+      imgsum: '{in:imgsum}'
+      flags: []
+      only: segments
+  rule_id: R_regions
+  inputs:
+    elf: samples/images/s3/lock.elf
+    cfg: samples/images/s3/regions.cfg
+    imgsum: samples/tools/imgsum.py
+  expected:
+  - compare: max-rss
+    max_mb: 50
+  how_they_know: a sparse 32-bit image must not allocate the 2 GB between flash and QSPI

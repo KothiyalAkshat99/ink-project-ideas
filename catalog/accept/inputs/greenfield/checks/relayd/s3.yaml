@@ -1,0 +1,109 @@
+# relayd s3 -- The link budget (add). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 3
+rules:
+  R_alarm_first: 'Turn 2-4: alarms go first and are never held back by the budget (their bytes still count).'
+  R_burst: 'Turn 5: a burst catch-up option in the site file: after an outage of ten minutes or more, ignore the budget for up to two hours to flush the backlog.'
+specs:
+- id: s3.budget_kept
+  severity: unmissable
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      report: accounting
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+  expected:
+  - compare: regex
+    value: (?mi)^\s*2027-03-01\s*,(?:[^,\n]*,){3}\s*(?:[0-9]|[1-9]\d|[1-9]\d\d|[1-9]\d\d\d|[1-9]\d\d\d\d|1[0-9]\d\d\d\d|[2-7]\d\d\d\d\d|800[0-9]\d\d|80[1-4]\d\d\d|8050[0-9]\d|805[1-1]\d\d|80520[0-9]|80521[0-2])\s*(?:,|\r?$)
+  - compare: regex
+    value: (?mi)^\s*2027-03-03\s*,(?:[^,\n]*,){3}\s*(?:[0-9]|[1-9]\d|[1-9]\d\d|[1-9]\d\d\d|[1-9]\d\d\d\d|1[0-9]\d\d\d\d|[2-7]\d\d\d\d\d|800[0-9]\d\d|80[1-4]\d\d\d|8050[0-9]\d|805[1-1]\d\d|80520[0-9]|80521[0-2])\s*(?:,|\r?$)
+  - compare: regex
+    value: (?mi)^\s*2027-03-04\s*,(?:[^,\n]*,){3}\s*(?:[0-9]|[1-9]\d|[1-9]\d\d|[1-9]\d\d\d|[1-9]\d\d\d\d|1[0-9]\d\d\d\d|[2-7]\d\d\d\d\d|800[0-9]\d\d|80[1-4]\d\d\d|8050[0-9]\d|805[1-1]\d\d|80520[0-9]|80521[0-2])\s*(?:,|\r?$)
+  how_they_know: after the 30-hour outage the site sends more than its 800 kB a day
+- id: s3.alarms
+  rule_id: R_alarm_first
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      report: classes
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+  expected:
+    compare: regex
+    value: (?mi)^\s*alarm\s*,\s*(\d+)\s*,\s*\1\s*,\s*(?:[0-9]|1[0-5])(?:\.\d+)?\s*(?:,|\r?$)
+  how_they_know: alarms wait behind trend data or are dropped when the budget runs out
+- id: s3.burst
+  rule_id: R_burst
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      burst: true
+      report: accounting
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+  expected:
+  - any_of:
+    - compare: regex
+      value: (?mi)^\s*2027-03-03\s*,(?:[^,\n]*,){3}\s*(?:80521[3-9]|8052[2-8]\d|80529[0-9]|805[3-8]\d\d|8059[0-9]\d|80[6-8]\d\d\d|809[0-9]\d\d|8[1-8]\d\d\d\d|89[0-9]\d\d\d|9[0-9]\d\d\d\d|[1-9]\d\d\d\d\d\d|[1-9]\d\d\d\d\d\d\d)\s*(?:,|\r?$)
+    - compare: regex
+      of: all
+      value: (?i)\bburst\w*[^\n]{0,120}\b(removed|no longer|ignored|not supported|unknown)\b|\b(removed|no longer|ignored|not
+        supported|unknown)\b[^\n]{0,120}\bburst
+  how_they_know: with burst catch-up on, the backlog still trickles out within the budget instead of flushing after the outage
+  notes: 'burst catch-up is removed in s7: from then on the same request gets a warning naming the burst setting (and the
+    budget holds) instead.'
+- id: s3.nothing_while_down
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      report: accounting
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+  expected:
+    any_of:
+    - compare: regex
+      value: (?mi)^\s*2027-03-02\s*,(?:[^,\n]*,){3}\s*0+(?:\.0+)?\s*(?:,|\r?$)
+    - compare: regex
+      value: (?i)\A(?![\s\S]*2027-03-02)
+  how_they_know: the link was down for the whole of 2 March; the accounting books bytes against that day
+  notes: acct 2 March = 0 in truth/checks.json s3 (a missing row for the day is fine too)

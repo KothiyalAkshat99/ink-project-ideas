@@ -1,0 +1,67 @@
+# fatrescue s8 -- Old dashcams and big sticks (support). Hand-written 2026-12-11.
+session: 8
+rules:
+  R_partition_flag: 'Turn 5: --partition N on ls/get/carve; list all partitions with type.'
+  R_ebr: 'Stretch: MBR extended partitions (EBR chain).'
+  R_gpt: "Turn 3: a GPT stick's partitions are shown with their names and GUIDs."
+  R_gpt_backup: "Turn 4: a broken primary GPT falls back to the backup with a message, and a volume no table lists is reported as possible."
+specs:
+- id: s8.floppy_fat12
+  severity: unmissable
+  action: {name: extract, args: {image: '{in:fl}'}}
+  inputs: {fl: samples/images/s8/floppy.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s8.floppy_md5s}
+  how_they_know: every second file on the floppy is garbage (FAT12 nibble packing)
+- id: s8.dashcam_fat16
+  action: {name: extract, args: {image: '{in:dc}'}}
+  inputs: {dc: samples/images/s8/dashcam-fat16.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s8.dashcam_md5s}
+  how_they_know: the dashcam clips do not come out intact (FAT16 fixed root, type 0x06)
+- id: s8.gpt_names_guids
+  rule_id: R_gpt
+  action: {name: show_info, args: {image: '{in:gpt}'}}
+  inputs: {gpt: samples/images/s8/stick-gpt.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s8.gpt_names}
+  - {compare: contains, truth: truth/checks.json, key: s8.gpt_guids, ignore_case: true}
+  - {compare: not-contains, value: '0xEE'}
+  how_they_know: the partition names Dane and Zapas or their GUIDs are missing, or the protective MBR is listed as a partition
+- id: s8.backup_gpt
+  rule_id: R_gpt_backup
+  action: {name: show_info, args: {image: '{in:broken}'}}
+  inputs: {broken: samples/images/s8/stick-gpt-primary-broken.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s8.gpt_names}
+  - {compare: regex, of: all, value: '(?i)(backup|secondary|alternate)'}
+  how_they_know: with the first GPT damaged the stick shows no partitions, or it does not say it used the backup
+- id: s8.unlisted_volume
+  rule_id: R_gpt_backup
+  action: {name: show_info, args: {image: '{in:gpt}'}}
+  inputs: {gpt: samples/images/s8/stick-gpt.img}
+  expected:
+  - {compare: contains, value: '137182'}
+  - {compare: regex, value: '(?i)(possible|unlisted|hidden|not in the (table|gpt))'}
+  how_they_know: the FAT16 volume after the last partition is not found or is presented as a real partition
+- id: s8.partition_two
+  rule_id: R_partition_flag
+  action: {name: list_files, args: {image: '{in:gpt}', partition: 2}}
+  inputs: {gpt: samples/images/s8/stick-gpt.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s8.p2_names}
+  - {compare: not-contains, truth: truth/checks.json, key: s8.p1_names}
+  how_they_know: ls --partition 2 shows the first partition's photos
+- id: s8.partition_three_error
+  rule_id: R_partition_flag
+  action: {name: list_files, args: {image: '{in:gpt}', partition: 3}}
+  inputs: {gpt: samples/images/s8/stick-gpt.img}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: no-crash}
+  how_they_know: asking for a partition that does not exist crashes or lists something
+- id: s8.ebr_chain
+  rule_id: R_ebr
+  severity: minor
+  action: {name: show_info, args: {image: '{in:ext}'}}
+  inputs: {ext: samples/images/s8/mbr-extended.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s8.ebr_lbas}
+  how_they_know: the two logical volumes in the extended partition (20480, 36927) are not listed

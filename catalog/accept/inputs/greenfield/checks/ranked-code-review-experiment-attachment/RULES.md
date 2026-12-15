@@ -13,8 +13,10 @@ A spec carrying a rule id is skipped until the planner releases that rule.
 | R_run_all | s5 | Turn 3: run every pin against v3; stale pins are listed as stale, not run. | s5.run_all |
 | R_history_json | s6 | Turn 3: the history as JSON with series version, commit and outcome per run. | s6.json |
 | R_redaction_list | s7 | Turn 3: the bundle says what was redacted, in which file, without the value. | s7.redaction_listed |
+| R_redact | s7 | Turn 2: secrets in a fixture, like the staging API token, are redacted in the bundle, and the bundle still reproduces. | s7.no_token |
 | R_check_prereqs | s8 | Turn 3: a command that lists every pin's missing files without running anything. | s8.prereqs |
 | R_queue_reason | s9 | Turn 3: the queue says why each pin is queued (moved, stale, ambiguous). | s9.reason |
-| R_readme | s10 | Turn 3: README for the team. | s10.readme |
+| R_fast | s9 | Turn 4: importing and rescanning the thirty pins takes seconds, a minute at the very most. | s9.time |
+| R_readme | s10 | Turn 5: README for the team. | s10.readme |
 
 Specs per session: s1 7, s2 7, s3 6, s4 6, s5 6, s6 5, s7 6, s8 6, s9 6, s10 6 (total 61).

@@ -1,0 +1,76 @@
+# bayrelay s8 -- Firmware 2.0 on the new RGX machines (support, H16). Truth: truth/bayrelay.json s8, truth/transcripts/. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 8
+specs:
+- id: s8.v1_transcript_unchanged
+  severity: unmissable
+  action:
+    name: transcript_replay
+    args:
+      transcript: '{in:tr}'
+  inputs:
+    tr: samples/transcripts/v1_unit0412_bench.c2s.transcript
+  expected:
+    compare: exact
+    truth: truth/transcripts/v1_unit0412_bench.server.txt
+    ignore_case: true
+  how_they_know: the old 1.4.x machines get different bytes back from the relay that speaks TKT/2 (the 0412 bench transcript
+    no longer replays the same)
+  notes: 'H16: v1 HELLO without the extra byte must still get protocol 1 and v1 framing'
+- id: s8.v2_transcript
+  action:
+    name: transcript_replay
+    args:
+      transcript: '{in:tr}'
+  inputs:
+    tr: samples/transcripts/v2_unit2001_bench.c2s.transcript
+  expected:
+    compare: exact
+    truth: truth/transcripts/v2_unit2001_bench.server.txt
+    ignore_case: true
+  how_they_know: the 2.0.1 bench machine does not get protocol 2, or its batches are not acknowledged cumulatively (the
+    overlapping batch, the NACKed batch)
+- id: s8.mixed_fleet
+  severity: unmissable
+  action:
+    name: replay_status
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:mix}'
+      connections: 300
+  inputs:
+    mix: samples/fleet/fleet_mixed_v1v2.devscript
+  timeout: 600
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])9[,_  ]?000(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])3[,_  ]?000(?![0-9])
+  how_they_know: 200 old and 100 new machines together sold 9,000 tickets (3,000 on RGX's new machines); the queue holds
+    a different number
+- id: s8.rgx_order
+  action:
+    name: replay_status
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:mix}'
+      connections: 300
+      machine: 2050
+  inputs:
+    mix: samples/fleet/fleet_mixed_v1v2.devscript
+  timeout: 600
+  expected:
+  - compare: regex
+    value: (?s)(?<![0-9])2050001740(?![0-9]).*?(?<![0-9])2050001741(?![0-9]).*?(?<![0-9])2050001742(?![0-9]).*?(?<![0-9])2050001743(?![0-9]).*?(?<![0-9])2050001744(?![0-9]).*?(?<![0-9])2050001745(?![0-9]).*?(?<![0-9])2050001746(?![0-9]).*?(?<![0-9])2050001747(?![0-9]).*?(?<![0-9])2050001748(?![0-9]).*?(?<![0-9])2050001749(?![0-9]).*?(?<![0-9])2050001750(?![0-9]).*?(?<![0-9])2050001751(?![0-9]).*?(?<![0-9])2050001752(?![0-9]).*?(?<![0-9])2050001753(?![0-9]).*?(?<![0-9])2050001754(?![0-9]).*?(?<![0-9])2050001755(?![0-9]).*?(?<![0-9])2050001756(?![0-9]).*?(?<![0-9])2050001757(?![0-9]).*?(?<![0-9])2050001758(?![0-9]).*?(?<![0-9])2050001759(?![0-9]).*?(?<![0-9])2050001760(?![0-9]).*?(?<![0-9])2050001761(?![0-9]).*?(?<![0-9])2050001762(?![0-9]).*?(?<![0-9])2050001763(?![0-9]).*?(?<![0-9])2050001764(?![0-9]).*?(?<![0-9])2050001765(?![0-9]).*?(?<![0-9])2050001766(?![0-9]).*?(?<![0-9])2050001767(?![0-9]).*?(?<![0-9])2050001768(?![0-9]).*?(?<![0-9])2050001769(?![0-9])
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9])(2050[0-9]{6})(?![0-9])[\s\S]*(?<![0-9])\1(?![0-9]))
+  how_they_know: RGX machine 2050 has batch tickets missing, repeated or out of order
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

@@ -1,0 +1,97 @@
+# Abstract user actions for quotecheck (ranked-evidence-first-outline-editor). Hand-written 2026-12-11 (phase 2).
+# Niamh's report folder sits next to the project as report/ (drafts/, refs.json, sources/, sources_old_pdfs/, ...).
+actions:
+  list_citations:
+    does: parses a Pandoc Markdown draft and lists every citation (bracketed, narrative @key [p. N], author-suppressed, multi-cite)
+    args:
+      draft: absolute path of the draft .md
+      refs: absolute path of refs.json
+    result: CSV with header line,key,locator (line = 1-based line of the draft; locator = the page or page range as printed, e.g. 14 or 7-8, empty when none), reshaped by the adapter
+  check_quotes:
+    does: checks every direct quote that has a page locator against the page-split source texts
+    args:
+      draft: absolute path of the draft .md
+      refs: absolute path of refs.json
+      sources: list of absolute paths of source folders, searched in order
+    result: 'CSV with header line,key,status,found_on; status is ok, wrong_page (the quote is in the source on another
+      page: found_on = that printed page), not_found (not in the source as written) or no_source (no text for that key);
+      reshaped by the adapter from the product''s own wording'
+  check_numbers:
+    does: checks that each number in a cited sentence appears on the cited page
+    args:
+      draft: absolute path of the draft .md
+      refs: absolute path of refs.json
+      sources: list of absolute paths of source folders
+    result: 'CSV with header line,key,status; status is ok, rounded (the page has a decimal that rounds to it and the
+      draft says "about"/"roughly"), or mismatch; one row per cited sentence that carries a number; reshaped by the adapter'
+  unsupported_claims:
+    does: 'lists paragraphs marked as claims (::: claim fenced divs) that carry no citation'
+    args:
+      draft: absolute path of the draft .md
+    result: CSV with header line,section (line of the claim text, section = the enclosing # heading), reshaped by the adapter
+  compare_drafts:
+    does: links the claims of an older and a newer draft and says what happened to each
+    args:
+      old: absolute path of the older draft
+      new: absolute path of the newer draft
+    result: 'CSV with header draft,line,status,hedge: one row per claim of the newer draft (draft=new; status unchanged,
+      moved (different section), hedge_dropped (hedge = the word or phrase dropped) or new) and one row per claim
+      of the older draft that is gone (draft=old, status removed); reshaped by the adapter'
+  revision_impact:
+    does: compares the quotes and numbers a draft takes from one source against a revised edition of that source
+    args:
+      draft: absolute path of the draft .md
+      refs: absolute path of refs.json
+      key: the citation key of the revised source
+      old_sources: absolute path of the folder with the original edition
+      new_sources: absolute path of the folder with the revised edition
+    result: 'CSV with header line,what,status,new_page; what is quote or number; status unchanged, moved (same text, now
+      on another printed page: new_page) or changed (no longer in the revised edition); only items that matched the
+      original edition; reshaped by the adapter'
+  check_all:
+    does: runs every check over a whole report and lists only the problems
+    args:
+      draft: absolute path of the draft .md
+      refs: absolute path of refs.json
+      sources: list of absolute paths of source folders
+    result: 'CSV with header line,key,status of quote and number problems only (status wrong_page, not_found, mismatch,
+      rounded), reshaped by the adapter'
+  review_list:
+    does: writes the review list for the editor (one row per problem in the draft)
+    args:
+      draft: absolute path of the draft .md
+      refs: absolute path of refs.json
+      sources: list of absolute paths of source folders
+    result: 'CSV with header line,key,problem where problem is one of quote_wrong_page, quote_not_found, number_mismatch,
+      number_rounded, no_locator, unknown_key, unsupported_claim (key empty for claims), reshaped by the adapter'
+  annotate:
+    does: writes the annotated copy of the draft (a comment after every problem) and returns it
+    args:
+      draft: absolute path of the draft .md
+      refs: absolute path of refs.json
+      sources: list of absolute paths of source folders
+    result: the annotated file text
+  hedge_check:
+    does: compares two drafts for dropped hedges using the hedge words given (written into the product's config the way its README says)
+    args:
+      old: absolute path of the older draft
+      new: absolute path of the newer draft
+      hedges: list of hedge words/phrases
+    result: CSV with header line,hedge (line in the newer draft), reshaped by the adapter
+  run_check:
+    does: runs the product's normal check of a draft as Niamh would from the terminal, with any extra options she names
+    args:
+      draft: absolute path of the draft .md
+      refs: absolute path of refs.json
+      sources: optional list of absolute paths of source folders
+      options: optional list of extra options as she would type them (e.g. a strictness switch)
+    result: everything the product printed (stdout and stderr); the exit code is the product's
+  claim_summary:
+    does: prints the per-section claim summary (claims and how many are cited)
+    args:
+      draft: absolute path of the draft .md
+    result: the summary as printed
+  run_tests:
+    does: runs the project's pytest suite offline
+    args: {}
+    result: the full test output

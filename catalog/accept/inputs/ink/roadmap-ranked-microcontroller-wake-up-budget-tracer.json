@@ -1,0 +1,65 @@
+{
+  "project": "ranked-microcontroller-wake-up-budget-tracer",
+  "about": "I write firmware for battery-powered LoRaWAN soil probes. Sales promised five years and field units die in two. I have a Power Profiler Kit and Zephyr logs but nothing ties a current spike to the wake reason. I am writing a C command-line tool that attributes every microcoulomb to a wake-up and projects battery life, to run in CI and on the test rig.",
+  "persona": "Firmware engineer at an agritech startup who writes C tools",
+  "empty": "Start with a CMake C11 project building a wakebudget executable that prints its name and one Unity test, using the vendored Unity in third_party/unity.",
+  "marker": "CMakeLists.txt",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Read the log",
+      "goals": "Henrik is building `wakebudget`, a C command-line tool for CI and the Raspberry Pi next to the test rig, to find out where the soil probe's battery goes: sales promised five years, field units die in two, and the Power Profiler app cannot tie a current spike to what woke the chip. First the wakes themselves: here is a night of UART log from probe 07 (`logs/probe07-uart.log`); parse every wake with its reason (RTC, LoRa TX/RX1/RX2, GPIO rain gauge) and count them per reason. One wake line has no reason; list it separately. Unity is in `third_party/`.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Integrate the current",
+      "goals": "The wakes are only half of it; now the current. This is the PPK2 export of 10 minutes of that night (`ppk/probe07-ppk2-1000.csv`, 6 million rows at 10 kS/s). Henrik wants to know how much charge went in those ten minutes, in µAh, and the average current, so he can hold it against what the Power Profiler app shows.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Line up the clocks",
+      "goals": "Log and capture do not agree: log time and PPK time are a few hundred ms apart and drift. On the rig D0 is wired and high during every wake, so the capture itself shows when the wakes were. Henrik wants the two lined up with it, and to see the offset and the drift.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Charge per wake",
+      "goals": "Now both halves fit together, so the question he started with: what does each kind of wake cost? Henrik wants the charge per wake reason for the ten minutes, in µC. He suspects the LoRa RX windows.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Firmware comparison",
+      "goals": "Firmware 1.5 shortens the RX2 timeout, and Henrik needs to show that it helps. The rig replayed the same workload with 1.4 and 1.5 (`replay/`, a log and a capture each). He wants the two compared per wake reason, so it is plain where the difference comes from.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Unattributed activity",
+      "goals": "Some current spikes have no line in the log at all. Whatever they are, they must not be folded into the nearest wake and must not hide in the sleep current: keep them apart as unattributed, each with its start and charge.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "RTC wraps and resets",
+      "goals": "A log from the field: probe 11 (`logs/probe11-uart.log`) still runs firmware 1.2, whose stamps come from the 24-bit RTC and start again from zero every few minutes. The tool reads that as time running backwards. Henrik wants one timeline that only goes forward. There is a brown-out reset in the middle of that log as well; that comes after the wraps.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Battery projection",
+      "goals": "\"so how long will it live?\" sales asks, and five years was the promise. Henrik has a week of window summaries from probe 07 (`week/probe07-week-windows.csv`) and the cell's numbers in his own words (`week/cell-notes.txt`). He wants the battery life projected from them in years, with the number of windows the estimate rests on.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Streaming speed",
+      "goals": "A week at the rig's rate is far bigger than ten minutes, and even those take minutes and eat RAM. The tool should read a capture as a stream: the 10-minute capture in under 10 seconds and with little memory, on the Pi too, and with the same numbers as before, the sleep floor and the charge per reason included.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Rig handover",
+      "goals": "The tool moves to the test rig for good. The rig's Python wants the energy of every single wake as a CSV that adds up to the totals per reason, so it can replay a night without the raw capture.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

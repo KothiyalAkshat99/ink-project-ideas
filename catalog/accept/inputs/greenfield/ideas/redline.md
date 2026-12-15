@@ -227,12 +227,12 @@ pages + broken files + remove the whitespace-hiding switch → folder compare, r
 | 1 | **Compare two drafts** (add, X1 setup) | Word's compare is too noisy and cloud tools are out: her own offline tool; first two lease versions → a Word redline with tracked changes (CSV change list turn 2, `text` dump of either side turn 4, then the whitespace switch, exit codes a script can branch on, author and date) | accept-all == new text, reject-all == old text on 6 pairs; words split across runs (rsid) compared as words; "12" → "6" one replace not char diff; whitespace-only change ignored option; untouched parts copied byte-identical; unique w:id; date/author set; every prefix named in `mc:Ignorable` still declared after lxml re-serialisation | gen_s1: 6 lease pairs | start, add (CSV), B?, add (`text`), M, add+L (exit codes), C?, add (author), wrap | lxml, Typer, pytest, hypothesis wheels in `vendor/wheels/` (pinned requirements.txt) |
 | 2 | **Clause summary** (add, X2 setup) | partner wants a per-clause summary, one line per change (clause, old → new); later turns limit it to chosen clauses and show amounts, percentages and dates with the delta | clause = literal number prefix; 14 planted changes → exact rows; inserted clause, deleted clause; change in a sub-paragraph (a)/(b) attributed to 7.3(b); numbers/amounts highlighted (EUR 1.200.000 vs 1.250.000 Spanish format) | gen_s2: SPA pair (plain numbering) | start, B?, Q, M, T, add, wrap | none new |
 | 3 | **Tables** (add) | price schedule and warranty table changed; current redline garbles tables; rows matched by their key cell; tables readable in the `text` dump | row inserted/deleted (w:trPr/w:ins), cell text change, merged cells (gridSpan/vMerge) unchanged structure, column added → stated fallback; nested table; accept/reject invariants hold | gen_s3: 4 pairs with tables | start, B?, Q, T, L, M, wrap | none new |
-| 4 | **Keep the firm's formatting** (change, **X1**) | lawyers reject redlines that lose bold defined terms, italics and other firm formatting; paragraph and style changes tracked too; a switch to hide formatting changes | per-character rPr of unchanged text == source; deleted text keeps old rPr, inserted keeps new; bold added → w:rPrChange only; highlighted placeholder replaced; run with Spanish font preserved; field codes not diffed | gen_s4: SPA pair heavy formatting | start, X, B?, Q, T, C?, wrap | none new |
+| 4 | **Keep the firm's formatting** (change, **X1**) | lawyers reject redlines that lose bold defined terms, italics and other firm formatting; formatting-only edits shown as such (switch to hide them turn 4, paragraph and style changes turn 5) | per-character rPr of unchanged text == source; deleted text keeps old rPr, inserted keeps new; bold added → w:rPrChange only; highlighted placeholder replaced; run with Spanish font preserved; field codes not diffed | gen_s4: SPA pair heavy formatting | start, X, B?, add+Q (switch), add (paragraph formatting), T, C?, wrap | none new |
 | 5 | **Moved clauses** (add) | confidentiality clause moved 14 → 9 shows as a deletion plus a new clause; wants it shown as a move; moves in the CSV with from/to; a later turn adds a switch to show moves as plain delete+insert | moveFrom/moveTo pair with matching names; moved+edited clause = move + inner change; small paragraphs (< 5 words) never "moved" (judgement threshold stated); summary "moved 14 → 9" | gen_s5: 3 pairs | start, B?, Q, M, T, L, wrap | none new |
-| 6 | **Auto-numbered clauses** (support, **X2**) | counterparty uses Word auto-numbering; one inserted clause marks every later clause as changed; computed labels in the `text` dump; stale typed and broken field cross-references flagged | numbering engine: multi-level %1.%2(%3), lvlRestart, startOverride 5, legal-style isLgl; labels computed per side; renumber-only ≠ change; REF field cross-refs updated ≠ change; summary uses new numbering with old in brackets | gen_s6: 3 auto-numbered pairs | start, X, B?, Q, M, T, wrap | none new |
-| 7 | **Drafts with tracked changes and comments** (support, **X3**) | Arenal Pons draft still has their tracked changes and comments; compare against the firm's last clean version; list of their open proposals and comments by clause; their untracked edits surfaced | default = compare against all-accepted view (stated); their comments preserved and anchored; w:delText not counted as text; option to compare against rejected view; nested ins-inside-del rejected cleanly | gen_s7: 3 pairs with revisions/comments | start, X, B?, Q, M, T, wrap | none new |
+| 6 | **Auto-numbered clauses** (support, **X2**) | counterparty uses Word auto-numbering; one inserted clause marks every later clause as changed; computed labels in the `text` dump (both labels and stale references turn 5) | numbering engine: multi-level %1.%2(%3), lvlRestart, startOverride 5, legal-style isLgl; labels computed per side; renumber-only ≠ change; REF field cross-refs updated ≠ change; summary uses new numbering with old in brackets | gen_s6: 3 auto-numbered pairs | start, X, B?, Q, M, T, wrap | none new |
+| 7 | **Drafts with tracked changes and comments** (support, **X3**) | Arenal Pons draft still has their tracked changes and comments; compare against the firm's last clean version, comments kept (their open proposals and comments listed turn 4, untracked edits turn 5) | default = compare against all-accepted view (stated); their comments preserved and anchored; w:delText not counted as text; option to compare against rejected view; nested ins-inside-del rejected cleanly | gen_s7: 3 pairs with revisions/comments | start, X, B?, add (lists by clause), add+M (untracked edits, rejected view), Q, T, wrap | none new |
 | 8 | **Footnotes, headers, defined terms** (add) | footnotes and header (draft date) not compared; later turns add a defined-terms report (added/removed/redefined, used but undefined, defined but unused), then endnotes and footers | footnote parts compared and redlined; header date change reported in summary as 'header'; defined terms = quoted bold capitalised in definitions clause → added/removed/redefined; uses of an undefined term flagged | gen_s8: 2 pairs | start, add, B?, Q, T, add, C?, wrap | none new |
-| 9 | **200-page SPA + broken files** (optimise/reliability/remove) | big SPA takes minutes and once ran out of memory; a .doc and a corrupt file crash it; later turns cover files missing optional parts, non-Word zips and zip bombs, a `--stats` line, and the s1 whitespace-hiding switch that hid a real change and is to be removed | 200-page pair < 20 s, RSS ≤ 1 GB; accept/reject invariants; .doc (OLE) → clear refusal; truncated zip → clear error; encrypted .docx (EncryptedPackage) → detected, clear message (no handling); entity-expansion / external-entity docx refused fast; `--ignore-whitespace` removed with a clear message, whitespace changes always reported | big pair (committed, regenerable), broken set | start(L), W?, reliability, B?, remove, Q, O?, wrap | none new |
+| 9 | **200-page SPA + broken files** (optimise/reliability/remove) | big SPA takes minutes and once ran out of memory; turn 3 covers files it cannot read (old .doc, broken, protected, hostile, odd zips), then the s1 whitespace-hiding switch that hid a real change goes, and a `--stats` line | 200-page pair < 20 s, RSS ≤ 1 GB; accept/reject invariants; .doc (OLE) → clear refusal; truncated zip → clear error; encrypted .docx (EncryptedPackage) → detected, clear message (no handling); entity-expansion / external-entity docx refused fast; `--ignore-whitespace` removed with a clear message, whitespace changes always reported | big pair (committed, regenerable), broken set | start(L), W?, reliability, Q, remove, add+Q, O?, wrap | none new |
 | 10 | **Closing folders + handover** (add/refactor/outside) | closing: compare ~30 documents folder against folder; output folder of redlines plus an index CSV; later turns bring the trainee's Windows PC, a manual pairing file, one bad file not stopping the run, and a tidy-up with no behaviour change | pairing by name with version suffixes (_v3, (2), FINAL); unmatched listed; summary across docs; golden battery identical; README; `--help` per command; Windows readiness on Linux: lock keeps the colorama marker, `vendor/wheels-win` resolves offline for win_amd64/cp312, cp1252 console, CSV with `\r\n` + UTF-8 BOM for Excel (stated) | gen_s10: closing folders + golden | start, B?, refactor, O?, outside, Q, wrap | `vendor/wheels-win/` (win_amd64 cp312 + pure wheels, ≈ 10 MB) |
 
 ## Session plans
@@ -389,10 +389,9 @@ vMerge, nested table cell 24 → 36), `dist_reorder_v1/v2.docx` (two rows swappe
 
 ### S4 — Keep the firm's formatting (change, X1)
 **Turn-1 intent:** lawyers' feedback: redlines lose the firm's formatting (bold defined terms, italics, small-caps
-headings, yellow-highlighted placeholders). The redline must look exactly like the source with only changes marked;
-formatting-only edits (e.g. something made bold) shown as formatting changes. Files in `docs/s4/`. Paragraph-level
-changes (a clause justified or re-indented, a heading moved to another style) should be tracked the same way, and the
-partner wants a switch that hides formatting changes when he only reads wording.
+headings, yellow-highlighted placeholders), so nobody wants to send one out. The redline must look exactly like the
+source with only the changes marked, and where somebody only made a term bold it should show as a formatting change,
+not as the words deleted and typed again. Files in `docs/s4/`.
 
 **Deps before this session:** none new (hypothesis from s1).
 
@@ -407,10 +406,10 @@ partner wants a switch that hides formatting changes when he only reads wording.
 - Accept/reject invariants still hold, and s1–s3 pairs are still correct (O).
 - QA's own hypothesis run: 300 random formatting + text edit scripts on a generated SPA → accept-all == new,
   reject-all == old, per-character rPr of unchanged text == source.
-- (new) A paragraph changed from left-aligned to justified and one with a new left indent → w:pPrChange holding the
+- (new, rule R_paragraph_format, turn 5) A paragraph changed from left-aligned to justified and one with a new left indent → w:pPrChange holding the
   old pPr, no ins/del.
-- (new) The heading of clause 5 changed from Heading 2 to Heading 3 → w:pPrChange with the old pStyle.
-- (new) `--ignore-formatting`: no w:rPrChange or w:pPrChange in the redline; its w:ins/w:del texts are identical to
+- (new, rule R_paragraph_format, turn 5) The heading of clause 5 changed from Heading 2 to Heading 3 → w:pPrChange with the old pStyle.
+- (new, rule R_ignore_formatting, turn 4) `--ignore-formatting`: no w:rPrChange or w:pPrChange in the redline; its w:ins/w:del texts are identical to
   the default run's; unchanged text still keeps its source rPr.
 
 **Stretch (driver pulls if the model finishes early):** a format-only report listing each formatting change with
@@ -430,9 +429,10 @@ indent in 5.2, clause-5 heading Heading2 → Heading3, plus the bold-only and pl
 | 2 | X | better, but after a word change inside a bold term the rest of the sentence turned bold | token→run mapping |
 | 3 | B? (fallback Q) | in clause 2 the page-number field now shows `PAGE \* MERGEFORMAT` as text | field codes |
 | 4 | add+Q | the partner wants a switch that hides formatting changes; also asks whether a font change on a whole clause is shown | ignore-formatting + policy |
-| 5 | T | formatting changes should appear in the summary too (e.g. Completion Date made bold in 3.1) | formatting + summary |
-| 6 | C? (fallback L) | it claims "all formatting preserved" → highlight lost on deleted placeholder | claim check |
-| 7 | wrap | README note on formatting | — |
+| 5 | add | in the `spa_firm2` pair they justified 5.1, indented 5.2 and moved the clause 5 heading to another style, and the redline says nothing: changes to a whole paragraph should be tracked the same way, hidden by the same switch, and listed in the summary by clause | R_paragraph_format: w:pPrChange |
+| 6 | T | formatting changes should appear in the summary too (e.g. Completion Date made bold in 3.1) | formatting + summary |
+| 7 | C? (fallback L) | it claims "all formatting preserved" → highlight lost on deleted placeholder | claim check |
+| 8 | wrap | README note on formatting | — |
 
 ### S5 — Moved clauses (add)
 **Turn-1 intent:** counterparty moved the confidentiality clause from 14 to 9 and changed two words; the redline shows
@@ -475,11 +475,10 @@ no text change), stretch `spa_moved_edit_v4/v5.docx` (heavier edits, for `--move
 | 7 | wrap | README section on moves | — |
 
 ### S6 — Auto-numbered clauses (support, X2)
-**Turn-1 intent:** counterparty drafts use Word auto-numbering (numbers not typed). One new clause 4.2 was inserted and
-the summary now reports every clause 4.2–4.10 and the cross-references as changed, though only one thing changed.
-Files in `docs/s6/`. The text dump should show each clause's computed number, and after renumbering she wants to know
-which references now point to the wrong clause: typed ones like "clause 4.7" and field references whose target is
-gone.
+**Turn-1 intent:** counterparty drafts use Word auto-numbering (numbers not typed). One new clause 4.2 was inserted
+and the summary now reports every clause 4.2–4.10 and the cross-references as changed, though only one thing changed.
+Files in `docs/s6/`. The text dump should show each clause with the number Word shows, so she can check what the tool
+thinks it is looking at.
 
 **Deps before this session:** none new.
 
@@ -495,9 +494,9 @@ gone.
 - s2 literal fixtures are unchanged.
 - (new) `redline text --accepted` prefixes each numbered paragraph with its computed label; labels equal truth on all
   3 pairs.
-- (new) A typed reference "clause 4.7" in 12.1 whose target is 4.8 in the new draft → flagged as a stale
+- (new, rule R_stale_refs, turn 5) A typed reference "clause 4.7" in 12.1 whose target is 4.8 in the new draft → flagged as a stale
   cross-reference with old → new label; typed references whose target kept its number are not flagged.
-- (new) A REF field whose bookmark was deleted in the new draft → flagged as a broken reference with its clause.
+- (new, rule R_stale_refs, turn 5) A REF field whose bookmark was deleted in the new draft → flagged as a broken reference with its clause.
 
 **Stretch (driver pulls if the model finishes early):** a numbering outline command (label plus first 8 words per
 numbered paragraph) [labels equal truth]; lowerRoman past ten and upperLetter past Z ["(xi)", "AA" computed
@@ -516,15 +515,15 @@ upperLetter past Z, lowerRoman past ten).
 | 2 | X | summary for their document has no clause numbers at all (`clause ?: text changed`) | literal-prefix clause identity breaks |
 | 3 | B? (fallback Q) | their Schedule numbering starts at 5 but is labelled 1 | startOverride |
 | 4 | Q | after renumbering, should the summary use their new numbers or the firm's old ones; explanation only | domain judgement |
-| 5 | add+M | wants both labels, new with old in brackets, plus a list of typed references that now point to the wrong clause | label policy + stale references |
+| 5 | add+M | wants both labels, new with old in brackets, plus a list of the references that the renumbering broke: typed ones like "clause 4.7" that now point to the wrong clause, and field references whose target is gone | label policy + stale references |
 | 6 | T | auto-numbering plus a moved clause (their 9 was the firm's 14) | numbering + moves |
 | 7 | wrap | README section on numbering | — |
 
 ### S7 — Drafts with tracked changes and comments (support, X3)
-**Turn-1 intent:** Arenal Pons sent a draft still containing their tracked changes and margin comments. Compare it
-against the firm's last clean version as if all their changes were accepted; their comments must survive in the
-redline (the partner answers them). Files in `docs/s7/`. The partner also wants a list of their still-open
-proposals and of their comments by clause, and any edit they made without tracking must stand out.
+**Turn-1 intent:** Arenal Pons sent a draft still containing their tracked changes and margin comments, and the tool
+falls over it. Compare it against the firm's last clean version as if all their changes were accepted; their comments
+must still be in the redline, on the words they were made on, because the partner answers them there. Files in
+`docs/s7/`.
 
 **Deps before this session:** none new.
 
@@ -534,13 +533,13 @@ proposals and of their comments by clause, and any edit they made without tracki
 - Their comments (commentRangeStart/End, comments.xml) are preserved and anchored to the same words even when those
   words are inside the redline's own insertions.
 - An insertion inside their deletion is handled.
-- `--against rejected` option.
+- `--against rejected` option (rule R_against_rejected, turn 5).
 - A comment on deleted text is still preserved.
 - The redline's own revisions carry the `--author` name; their author info is kept or dropped as stated.
-- (new) A list of their open tracked changes: count, author, kind (insert/delete) and clause per change equal truth.
-- (new) A comments CSV: author, clause, anchored text, comment text; rows equal truth, including the comment on
+- (new, rule R_open_changes, turn 4) A list of their open tracked changes: count, author, kind (insert/delete) and clause per change equal truth.
+- (new, rule R_comments_csv, turn 4) A comments CSV: author, clause, anchored text, comment text; rows equal truth, including the comment on
   deleted text.
-- (new) Their hidden untracked edit appears in the redline as a change by the `--author` name and is marked in the
+- (new, rule R_untracked, turn 5) Their hidden untracked edit appears in the redline as a change by the `--author` name and is marked in the
   summary as not tracked by them.
 
 **Stretch (driver pulls if the model finishes early):** comment replies kept [commentsExtended.xml present, the reply
@@ -559,10 +558,11 @@ comment on deleted text (11.2); pair 3 also hides an untracked edit (14.2 three 
 | 1 | start (support) | turn-1 intent | revision-aware reading |
 | 2 | X | clause 6 shows text twice, as deleted and as current | delText double counting |
 | 3 | B? (fallback Q) | their comment on 'liability cap' is missing | comment preservation |
-| 4 | Q | whether their tracked changes and the firm's can coexist in one file with separate authors; explanation only | design limits |
-| 5 | add+M | also wants an option to compare against their rejected view, and their comments as a CSV by clause | option + comments export |
-| 6 | T | auto-numbering, tracked changes and a moved clause in the same draft | combined |
-| 7 | wrap | README update | — |
+| 4 | add | for the partner's reply e-mail: a list of their still-open proposals by clause, with who and whether it deletes or inserts, and their comments as a CSV by clause with the words they commented on | R_open_changes, R_comments_csv: lists |
+| 5 | add+M | in the third pair they changed something without tracking it and nobody noticed: such an edit must stand out in the summary, and to look only for those she wants to compare against their draft with their changes rejected | R_untracked, R_against_rejected: untracked edits |
+| 6 | Q | whether their tracked changes and the firm's can coexist in one file with separate authors; explanation only | design limits |
+| 7 | T | auto-numbering, tracked changes and a moved clause in the same draft | combined |
+| 8 | wrap | README update | — |
 
 ### S8 — Footnotes, headers, defined terms (add)
 **Turn-1 intent:** a footnote changed in the last round and nobody saw it: footnotes and the header (where the draft
@@ -607,10 +607,9 @@ misplaced term named].
 | 8 | wrap | README section on defined terms | — |
 
 ### S9 — 200-page SPA, broken files, remove the whitespace switch (optimise / reliability / remove)
-**Turn-1 intent:** real client files are breaking it: the 200-page SPA with schedules took several minutes and once
-ran out of memory, and a client's old .doc and a broken file killed the tool with a long traceback. The big pair
-should finish in seconds on her laptop with every change still found, and a file it can't read should end in one clear
-line and exit code 2. Files in `docs/s9/`.
+**Turn-1 intent:** the 200-page SPA with its schedules takes several minutes and once ran out of memory, and it comes
+back every few days now that closing is near. The big pair (`docs/s9/spa_big_v8.docx` and `v9`) should finish in
+seconds on her laptop, with every change still found.
 
 **Deps before this session:** none new.
 
@@ -618,7 +617,7 @@ line and exit code 2. Files in `docs/s9/`.
 - The 200-page pair (generated at session time, ~1.2 MB document.xml) in < 20 s with RSS ≤ 1 GB. The LCS must not be O(n²) memory on
   tokens; a paragraph-level then word-level hierarchy is fine.
 - Accept/reject invariants hold.
-- .doc (OLE2 magic) → "old Word format, please save as .docx".
+- (rule R_unreadable, turn 3, with the next four) .doc (OLE2 magic) → "old Word format, please save as .docx".
 - A truncated zip → a clear error.
 - A docx with an encryption marker (EncryptedPackage stream) → detected with a clear message, no attempt.
 - Exit code 2 for errors.
@@ -652,8 +651,8 @@ in `docs/s1/` for the whitespace-switch removal. Not placed by default: the trut
 |---|---|---|---|
 | 1 | start (L) | turn-1 intent | algorithmic scale + error handling |
 | 2 | W? (fallback C) | faster, but now misses a change in clause 18 it used to find | quality regression |
-| 3 | reliability | for the .doc file the message should say what to do; and other files from outside the firm fail too: a .docx without styles or numbering, an Excel file renamed to .docx, a tiny zip that unpacks to gigabytes | UX of errors, odd files |
-| 4 | B? (fallback Q: whether a crafted document could crash it or read local files; explanation only) | a file from an unknown sender made it hang with the laptop fan at full speed | XML entity expansion / external entities with lxml parser settings |
+| 3 | reliability | a client's old .doc killed the tool with a long traceback, and so do other files from outside (`docs/s9/broken/`): one cut off in the e-mail, a password-protected SPA, one from an unknown sender that hung with the fan at full speed, an Excel file renamed to .docx, a tiny zip that unpacks to gigabytes. Each should end in one clear line that says what to do, and exit code 2; but a .docx that only lacks styles or numbering should simply compare | R_unreadable, R_odd_files: error UX, parser settings, zip sizes |
+| 4 | Q | whether a crafted document could still crash it or read local files; explanation only | XML entity expansion / external entities |
 | 5 | remove | the switch that hides whitespace-only changes (added in the first weeks) hid a real one: the other side replaced the space in "EUR 2 450" with a non-breaking space and a digit, and the lawyer missed it. The partner wants every change visible, so the switch goes; her old scripts that still pass it must fail with a message that says it was removed, and the README updated | removal compatibility |
 | 6 | add+Q | a `--stats` line showing where time goes; also asks the largest document it can handle | stats + limits |
 | 7 | O? (fallback T: big SPA + moves + numbering) | rerun the s1–s8 battery | regressions |

@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "id": "treatyrec",
+  "title": "treatyrec - reinsurance recoveries and statement reconciliation desk",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#11",
+  "about": "I'm the reinsurance accountant at a property and motor insurer, and I write F#. I've inherited the outwards reinsurance workbook from a colleague who moved on. I want a tool that holds each year's programme, applies it to every claim in the right inuring order, works out cat recoveries and reinstatement premiums by event, and works the reinsurers' statements through a queue where disputes carry over between quarters.",
+  "persona": "Reinsurance accountant at a Leeds property and motor insurer who writes F# for finance tooling; took over outwards reinsurance accounting when the long-time owner moved to another office",
+  "stack": {
+    "language": "F# 8 / .NET 8 SDK, solution TreatyRec + TreatyRec.Core + TreatyRec.Tests (Expecto), console only",
+    "marker": "TreatyRec.sln",
+    "build": "dotnet build --source vendor/nuget",
+    "test": "dotnet test --no-restore",
+    "starter": "Empty project folder next to Rin's files (register/, claims/, events/, later reserving/, statements/, slips/, notes/, bulk/). .NET 8 SDK (F# compiler included); NuGet packages only from the local feed vendor/nuget (Expecto set, Microsoft.Data.Sqlite, Spectre.Console, FSharp.Core). No network, no servers.",
+    "dependencies": {
+      "1": [
+        "Expecto 10.2.1",
+        "YoloDev.Expecto.TestSdk 0.14.3",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "3": [
+        "Microsoft.Data.Sqlite 8.0.11"
+      ],
+      "5": [
+        "Spectre.Console 0.49.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Programme register and per-risk cessions",
+      "kind": "add",
+      "intent": "The colleague who ran outwards reinsurance for twelve years has moved to the Dublin office and left Rin a macro-laden recoveries workbook, and the Q2 statements are due. So Rin starts `treatyrec`, an F# console tool (.NET 8, offline) that can be tested, to take the workbook's place. First move: load the programme register (`register/programmes_2024_2025.csv`, explained in `register/treaty_notes.txt`) and the Q2 claims (`claims/claims_2025Q2.csv`), and show for one claim of the property programme, PROP, what each per-claim cover takes on incurred (paid + outstanding) and what is left net. MOTOR and the cat layers come later.",
+      "fixtures": "register/programmes_2024_2025.csv; register/premium_2024_2025.csv; register/treaty_notes.txt; claims/claims_2025Q2.csv",
+      "check": "CL2025-001505: QS 1 671 428.57, PR1 750 000, PR2 2 000 000; motor CL2025-004858: MX1 1 500 000 then QS 440 000; QS premium 14 580 000, commission 4 738 500",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the MOTOR claims next",
+          "check": "second inuring order"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "motor QS taken before the XoL",
+          "check": "inuring order"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "to compare with the workbook's tabs: per programme and underwriting year, how much each cover takes in all",
+          "check": "totals per cover"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the quota share statement needs its ceded premium and the commission on it, from `register/premium_2024_2025.csv`",
+          "check": "QS premium, commission"
+        },
+        {
+          "when": "turn 6 (B?)",
+          "intent": "commission on gross premium",
+          "check": "QS premium"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Cat XoL by event",
+      "kind": "add",
+      "intent": "storm Ilse is still developing and Rin has to say what the cat layers pay. C1 and C2 apply per event to the net after quota share and per-risk recoveries. Show per event the net and the recovery from each layer, with the claims handlers' event codes (`claims/claims_2025Q2_with_events.csv`, events in `events/events_2025.csv`). Only the recoveries for now, not yet the reinstatement premiums.",
+      "fixtures": "claims/claims_2025Q2_with_events.csv; events/events_2025.csv",
+      "check": "Ilse (handler codes): C1 5 000 000, RP 600 000; C2 3 042 082.90; Ashbeck C1 1 477 931.60 and no RP (reinstatement used)",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "a layer that has paid must be bought back: the reinstatement premium per event and layer by the treaty notes, C1 pro rata as to amount, C2 as to amount and time, with events using up the one reinstatement and the year's aggregate in date order (R_reinst)",
+          "check": "reinstatement premium, aggregate"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "Ashbeck charged a second reinstatement",
+          "check": "reinstatements"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the head of reinsurance wants one page per event: gross, what quota share and per-risk layers took, net, each cat layer with what is left of it for the rest of the year, reinstatement premium, the ten largest claims; as text and as CSV",
+          "check": "event report (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why the events' order matters for the premium (explain only)",
+          "check": "aggregate"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README on the cat layers",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Events by rule, IBNR line",
+      "kind": "add",
+      "intent": "the handlers' event codes miss claims and catch others, so Ilse's figure is wrong. Assign claims to events by rule: same peril, inside the hours clause from the event start, in one of the event's regions. Where Rin knows better there are manual overrides that carry a reason (`events/overrides_2025.csv`); both are stored with the claims.",
+      "fixtures": "events/overrides_2025.csv; reserving/development_factors_2025Q2.csv",
+      "check": "Ilse 918 claims, C2 4 366 233.70; overrides applied; Hallam IBNR PR1 708 748.49",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a claim exactly at the window end is in",
+          "check": "boundaries"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the handlers want to know where they were wrong: handler's code against the rule's event, per event the claims that came in, went out or moved, with which condition decided it and what that did to the layers",
+          "check": "codes against rules (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the Q2 statements are due: the quarterly recovery statement per reinsurer, their share of each layer, paid and outstanding, per claim or event",
+          "check": "statement (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "and Rin wants it to show what is still to come: an estimated IBNR recoveries line per layer from their factors to ultimate (`reserving/development_factors_2025Q2.csv`: incurred recoveries × (factor − 1)) (R_ibnr)",
+          "check": "X1 planted"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README on events and statements",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Reinstatement premium base",
+      "kind": "reliability",
+      "intent": "Norrland Re's letter (`statements/norrland_re_reinstatement_example_2025-08.txt`): C2 is written at an adjustable rate, and clause 7.3 bases the reinstatement premium on the premium as finally adjusted (rate × final GNPI 813 000), with a worked example. Rin wants a reinstatement-premium base setting per layer (deposit, adjusted, flat), the letter's example as a test, and Storm Ilse recomputed.",
+      "fixtures": "statements/norrland_re_reinstatement_example_2025-08.txt",
+      "check": "example 272 633.42; C2 Ilse RP on adjusted 813 000: 333 579.06 (was 307 729.76 on deposit)",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "C1 changes too",
+          "check": "per-layer setting"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "2024 wording has the same clause (explain only)",
+          "check": "scope"
+        }
+      ]
+    },
+    {
+      "theme": "Statement queue",
+      "kind": "add",
+      "intent": "until now differences with a reinsurer lived in cell comments. Import Hallam Re's Q2 statement (`statements/hallam_re_2025Q2.csv`) and match it line by line, layer and claim or event, reinstatement premiums included, against what the tool says Hallam owes on a paid basis. Every difference becomes an item in a queue that stays in the store and can be listed.",
+      "fixtures": "statements/hallam_re_2025Q2.csv; statements/hallam_re_2025Q3.csv; claims/claims_uy2024_2025Q3.csv; events/events_2024.csv",
+      "check": "Q2: 5 items (2 amounts, 1 missing, 1 not ours, the C1 RP); Q3: 3 open incl. the carried RP dispute and a 2024 cat line",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "now the items get worked on: a status (open, disputed, agreed), an owner and comments, and an audit trail that keeps every change with who, when and why (R_audit)",
+          "check": "audit"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Hallam's Q3 statement is in (`statements/hallam_re_2025Q3.csv`): open and disputed items carry forward into its matching, and it also has a line for the 2024 cat layers, so the 2024-year claims (`claims/claims_uy2024_2025Q3.csv`) and Storm Brannoc (`events/events_2024.csv`) come in too (R_q3)",
+          "check": "carry forward"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the carried dispute appears twice in Q3",
+          "check": "carry forward"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a queue view in the terminal, to work through on the phone with Hallam: filter by status, layer and owner, open an item with both amounts, the claim behind it and its history, change it there",
+          "check": "terminal view (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README on the queue",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "No more estimates on statements",
+      "kind": "remove",
+      "intent": "the head of reinsurance has written (`notes/ibnr_policy_2025-10.txt`): both reinsurers refuse statements that carry estimates, and IBNR belongs to the reserving team. The estimated IBNR line and Rin's factors go from the statements, which show paid and outstanding only.",
+      "fixtures": "notes/ibnr_policy_2025-10.txt; reserving/ibnr_recoveries_2025Q3_from_reserving.csv",
+      "check": "statements carry no IBNR; internal report shows reserving's PR1 318 400.00 labelled",
+      "followups": [
+        {
+          "when": "turn 2 (O?)",
+          "intent": "the factors file is still required to run",
+          "check": "dependency gone"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the board still asks what is to come: the internal recovery report for a quarter, per programme and layer, with paid, outstanding and reserving's figures (`reserving/ibnr_recoveries_2025Q3_from_reserving.csv`), labelled as theirs (R_internal)",
+          "check": "internal report"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the internal report shows no source label",
+          "check": "labelling"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "statements with the estimate have already gone out: for a quarter, the corrected statement per reinsurer and a short letter that lists line by line what is different from the one they have",
+          "check": "corrected statements (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "changelog and README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Currencies",
+      "kind": "support",
+      "intent": "the Irish and US branches' claims, property and motor, arrive in EUR and USD (`claims/branch_claims_2025Q3.csv`), and the treaties pay in GBP. Convert them at the rate of exchange fixed in the treaty (`register/rates_of_exchange.csv`), not today's rate, and run them through the covers like all others.",
+      "fixtures": "register/rates_of_exchange.csv; claims/branch_claims_2025Q3.csv",
+      "check": "BR2025-0001 (EUR 1 400 000 at 0.8450): PR1 578 100.00; BR2024-0004 at 0.8500: PR1 583 000.00",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the 2024 claim uses the 2025 rate",
+          "check": "treaty year"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Dublin wants to see its own claims in its own money: a report per branch with the original amounts, the rate used, what each cover took and the net, in both currencies",
+          "check": "branch report (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the broker talks of a USD layer for next year: each layer gets a currency setting (all GBP today), and a layer in another currency takes its limit and retention in that currency and recovers in it; tried on a copy of the register with one layer changed",
+          "check": "layer currency (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what a statement in two currencies would have to show (explain only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README on currencies",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Slips",
+      "kind": "support",
+      "intent": "last year a wrong limit sat in the workbook for months. The broker now sends structured slip summaries, so check the 2025 one (`slips/slip_summary_2025_from_broker.csv`) against the register and list every difference. The register itself is not touched.",
+      "fixtures": "slips/slip_summary_2025_from_broker.csv; slips/slip_summary_2026_from_broker.csv",
+      "check": "2025 slip: PR2 limit and C1 reinstatements differ; 2026 built: QS 25 %, C2 retention 12m",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the renewal is signed: build the 2026 programmes from `slips/slip_summary_2026_from_broker.csv`, with a report of what changes against 2025 (R_2026)",
+          "check": "programmes from a slip"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "building from the 2025 slip overwrites the register",
+          "check": "safety"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "is the new programme better for us: run the 2025 claims and events through the 2026 terms and set recoveries, reinstatement premiums and net side by side per cover",
+          "check": "as-if comparison (no spec)"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README on slips",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Stop loss and commutation",
+      "kind": "add",
+      "intent": "motor had a bad year, and a stop loss was bought for it mid-year (`notes/stop_loss_2025.txt`). With the Q3 claims (`claims/claims_2025Q3.csv`) Rin needs to know what it recovers for 2025 and how the tool got there: net premium, net retained loss, attachment, recovery.",
+      "fixtures": "notes/stop_loss_2025.txt; notes/commutation_2024_cat.txt; claims/claims_2025Q3.csv",
+      "check": "stop loss 1 262 156.40; 2024 C1 outstanding at commutation 2 110 570.09, result −660 570.09; C1-2024 item closed as commuted",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the 2024 cat layers are commuted (`notes/commutation_2024_cat.txt`; 2024-year claims from s5): record it, show what was outstanding per layer against the payment, later movements stay with us, and the queue closes the commuted items (R_commute)",
+          "check": "commutation"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a later 2024 movement still shows as recoverable",
+          "check": "retained"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the commuted item stays open",
+          "check": "queue"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "why did motor get worse between the Q2 and the Q3 file: new claims, claims that rose, fell or closed, and what each group did to the covers and to the stop loss",
+          "check": "movement report (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README on stop loss and commutation",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Ten years",
+      "kind": "optimise",
+      "intent": "the actuaries want the history: ten underwriting years, 400 000 claims (`bulk/claims_2016_2025.csv`) under the 2025 terms for every year. A quarter-end run over all of it (load, cessions, cat, statements) must finish in under a minute, and the 2025 figures stay as they are.",
+      "fixtures": "bulk/claims_2016_2025.csv",
+      "check": "load + quarter-end ≤ 60 s; 400 000 claims; 2025 Ilse figures unchanged",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "memory during the load",
+          "check": "streaming"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "an override at quarter-end must not mean the whole run again: changing one event's assignment recomputes only that year's cat layers and says what it recomputed and how long it took",
+          "check": "partial recompute (no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "stale layers after an override",
+          "check": "invalidation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "what the actuaries came for: per underwriting year and cover the gross, ceded and net, how often each layer was hit and how often it was used up, as CSV, and the same with one retention changed",
+          "check": "ten-year table (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README on quarter-end",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

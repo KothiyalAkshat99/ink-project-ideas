@@ -1,0 +1,29 @@
+# quotecheck s4 -- numbers (add). Truth: truth/s4_numbers_draft3.csv.
+session: 4
+rules:
+  R_rounded: "Turn 3: \"about 7 per cent\" against 7.3 on the page is rounded, not wrong; list it separately."
+  R_strict: 'Turn 5: a --strict switch that treats rounded numbers as mismatches (for the final review).'
+specs:
+- id: s4.numbers
+  severity: unmissable
+  action: {name: check_numbers, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}', '{in:old}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft3.md, r: samples/report/refs.json, src: project:report/sources, old: project:report/sources_old_pdfs}
+  expected: {compare: csv-equal, truth: truth/s4_numbers_draft3.csv, columns: [line, key]}
+  how_they_know: a sentence with a figure and a page is missing from the number check
+- id: s4.number_status
+  rule_id: R_rounded
+  action: {name: check_numbers, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}', '{in:old}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft3.md, r: samples/report/refs.json, src: project:report/sources, old: project:report/sources_old_pdfs}
+  expected: {compare: csv-equal, truth: truth/s4_numbers_draft3.csv}
+  how_they_know: '"4.0%" against "4.0 per cent" on the page is called a mismatch, or "€1,303" against "1303"; or a wrong figure passes'
+- id: s4.mismatch_named
+  action: {name: check_numbers, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}', '{in:old}']}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft3.md, r: samples/report/refs.json, src: project:report/sources, old: project:report/sources_old_pdfs}
+  expected: {compare: regex, value: '(?m)^\s*59\s*,\s*dhld2024plan\s*,\s*mismatch\s*$'}
+  how_they_know: the Department figure on line 59 is not what its page says and nothing flags it
+- id: s4.strict
+  rule_id: R_strict
+  action: {name: run_check, args: {draft: '{in:d}', refs: '{in:r}', sources: ['{in:src}'], options: [--strict]}}
+  inputs: {d: samples/report/drafts/rent-pressure-draft3.md, r: samples/report/refs.json, src: project:report/sources}
+  expected: {compare: exit-code, value: nonzero}
+  how_they_know: with --strict the rounded figures still pass the final review

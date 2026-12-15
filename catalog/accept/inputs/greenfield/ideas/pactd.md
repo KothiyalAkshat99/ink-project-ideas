@@ -122,15 +122,15 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
 | 1 | **Records and deadlines** (add) | next notice deadline per contract, for notice periods in days and months; later turns: business days, validation | 40 tricky deadlines exact; C-1017 rolled to 2029; broken records reported by file | contracts/, notes/notice_rules.txt, notes/README_share.txt | — |
-| 2 | **Query language** (add) | query language: tokenizer, parser with positions, filters, order, limit; ~ free-text search on notes | 60-day maintenance renewals exact and in date order; SE high-value filter; ~ 'price review'; parse errors readable | contracts/ | — |
-| 3 | **The daemon** (add) | folder-watching daemon; reminder files + mail via a configurable command; socket status and queries | reminders for the next 30 days in outbox and maildir; a new file picked up without restart | notes/reminder_setup.txt | — |
-| 4 | **Holiday calendars** (support) | jurisdiction holiday calendars + closure days in business-day counting | 81 business-day deadlines move; calendar-day deadlines untouched | calendars/DK_2024-2032.csv, calendars/DE-SH_2024-2032.csv, calendars/SE_2024-2032.csv, calendars/company_closures.csv | — |
-| 5 | **Amendments** (add) | amendment overlays from effective dates; per-clause history | 18 amended deadlines exact; future amendments not applied yet; C-1449's notice history | amendments/ | — |
+| 2 | **Query language** (add) | a query language with a real parser over records and deadlines; later turns: free-text search with ~, errors that point at the position, output the buyers can use | 60-day maintenance renewals exact and in date order; SE high-value filter; ~ 'price review'; parse errors readable | contracts/ | — |
+| 3 | **The daemon** (add) | a daemon that watches the folder and writes reminder files; later turns: mail through a configurable command, status and queries over a socket | reminders for the next 30 days in outbox and maildir; a new file picked up without restart | notes/reminder_setup.txt | — |
+| 4 | **Holiday calendars** (support) | business days by the supplier's country and the closure days; later turns: a record that names its own calendar, how a deadline was counted | 81 business-day deadlines move; calendar-day deadlines untouched | calendars/DK_2024-2032.csv, calendars/DE-SH_2024-2032.csv, calendars/SE_2024-2032.csv, calendars/company_closures.csv | — |
+| 5 | **Amendments** (add) | amendments applied to the deadlines; later turns: the history per clause, what is coming | 18 amended deadlines exact; future amendments not applied yet; C-1449's notice history | amendments/ | — |
 | 6 | **Service-day rule** (reliability (fix)) | (fix) per-contract service-day rule; non-business-day deadlines move back for those contracts | C-1031 31 Jul → 30 Jul and C-1038 5 Sep → 3 Sep; others unchanged | legal/legal_review_2027-06.txt, legal/C-1031_clause_14_notices.txt, legal/C-1038_clause_14_notices.txt, legal/service_day_rules_2027-06.csv | — |
-| 7 | **Free-text search goes** (remove) | remove the ~ operator (unused, slow); parse error pointing to grep; notes kept | ~ query refused with a pointer to grep; other queries unchanged | logs/query_log_2027-03_to_06.csv | — |
+| 7 | **Free-text search goes** (remove) | remove the ~ operator; later turns: the message that points to grep, a report over the query log | ~ query refused with a pointer to grep; other queries unchanged | logs/query_log_2027-03_to_06.csv | — |
 | 8 | **Planner and indexes** (refactor) | query planner over date and field indexes, maintained incrementally; same results | with 5,000 amendments: 50 socket queries < 60 s including start-up; same rows | bulk/amendments_archive_2020-2026.tar.gz, notes/fleet_scripts_queries.txt | — |
-| 9 | **Schema v2** (support) | schema v2 obligations with owners; migration with dry run; owner queries | dry run reports all 900; deadlines unchanged after migration | owners/contract_owners.csv, notes/schema_v2.txt | — |
-| 10 | **Owner calendars** (add) | ICS per owner (next 12 months); weekly digest per owner | Lars Brandt's ICS: 118 events, first 10 Sep 2027 (C-1515); his weekly digest has C-1515, not C-1141 | owners/contract_owners.csv (from s9) | — |
+| 9 | **Schema v2** (support) | schema v2 records and the migration with a dry run; later turns: price reviews as deadlines of their own, queries by owner | dry run reports all 900; deadlines unchanged after migration | owners/contract_owners.csv, notes/schema_v2.txt | — |
+| 10 | **Owner calendars** (add) | an ICS file per owner; later turns: the weekly digest, deadlines that move | Lars Brandt's ICS: 118 events, first 10 Sep 2027 (C-1515); his weekly digest has C-1515, not C-1141 | owners/contract_owners.csv (from s9) | — |
 
 **Arc notes (audit v3: MINOR, edit applied).**
 - *Mail (audit edit).* A configurable mail command; tests and checks use a stub `sendmail` on PATH writing a maildir.
@@ -163,21 +163,22 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 | 7 | wrap | README: records and deadlines | — |
 
 ### S2 — Query language (add)
-**Turn-1 intent:** the buyers ask questions like 'what maintenance renewals are due in the next 60 days': a small query language with a real parser and readable errors, e.g. `due within 60d where supplier.kind = maintenance and auto_renew order by notice_date`, with and/or/not, comparisons, `in (...)`, order by and limit. It runs over the deadlines of all 900 contracts, the ones with business-day notice included. Clause notes hold things like price-review terms, so a `~` operator for free-text search over notes too (`notes ~ "price review"`).
+**Turn-1 intent:** the buyers ask questions like 'what maintenance renewals are due in the next 60 days', and at the moment they ask Mikkel. Give pactd a small query language with a real parser, so that they can type `due within 60d where supplier.kind = maintenance and auto_renew order by notice_date limit 10`: comparisons on any field of a record, `in (...)`, and/or/not. It runs over the deadlines of all 900 contracts, the ones with business-day notice included.
 **Fixtures:** contracts/.
-**Hidden checks:** the 60-day maintenance query returns its 8 contracts in deadline order; the Swedish high-value non-renewing filter is right; `notes ~ "price review"` finds the contracts whose notes say so; a malformed query gets a message with a position (rule).
+**Hidden checks:** the 60-day maintenance query returns its 8 contracts in deadline order; the Swedish high-value non-renewing filter is right; (rule, turn 3) `notes ~ "price review"` finds the contracts whose notes say so; a malformed query gets a message with a position (rule, turn 4).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | parser + evaluator |
 | 2 | B? | 'not auto_renew and x' binds as not (auto_renew and x) | precedence |
-| 3 | add | error messages with a caret under the position | errors |
-| 4 | Q | how the grammar could grow without breaking queries (explain only) | design |
-| 5 | T | tests: one per operator | tests |
-| 6 | wrap | README: the query language | — |
+| 3 | add | clause notes hold things like price-review terms that are in no field: a `~` operator for free-text search over the notes and any other text field (`notes ~ "price review"`), upper and lower case alike, with the piece of text that matched shown in the result (R_fulltext) | full-text search, removed in s7 |
+| 4 | add | the buyers mistype: a wrong query is refused with a message that points at the position with a caret, says what could stand there, and for an unknown field suggests the nearest ones that exist in the records (R_parse_error) | errors |
+| 5 | Q | how the grammar could grow without breaking queries (explain only) | design |
+| 6 | T | tests: one per operator | tests |
+| 7 | wrap | README: the query language | — |
 
 ### S3 — The daemon (add)
-**Turn-1 intent:** people will not run a command every morning. A daemon that watches the contract folder, recomputes when files change, writes a reminder file to an outbox 30 days before each deadline and mails procurement through the server's local mail command, which must be configurable because the new VM has none yet (notes/reminder_setup.txt); status and queries over a Unix socket.
+**Turn-1 intent:** people will not run a command every morning, so pactd becomes a daemon: it watches the contract folder, works the deadlines out again when a file changes, and 30 days before each deadline writes a reminder file to an outbox folder. The mail that `notes/reminder_setup.txt` describes comes next; the new VM has no mail command yet.
 **Fixtures:** notes/reminder_setup.txt.
 **Hidden checks:** with today = 1 March 2027 the outbox and the mail hold reminders for the contracts due within 30 days; a contract file added while the daemon runs gets its reminder (rule).
 
@@ -185,13 +186,14 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | watcher + reminders |
 | 2 | B? | a reminder is sent again on every pass | idempotence |
-| 3 | add | status over the socket | status |
-| 4 | H | the mail command is missing | failure |
-| 5 | T | tests with a stub sendmail and a maildir | tests |
-| 6 | wrap | README: running the daemon | — |
+| 3 | add | now the mail to procurement, through the server's local mail command as the note says, configurable; when the command is missing or fails the reminder waits and is tried again, nothing is lost and nothing is sent twice, and it can be seen which reminders are still waiting | mail, retries (no spec of its own) |
+| 4 | add | nobody can see what it is doing: a Unix socket that answers `status` (contracts loaded, records with errors, next deadlines, reminders sent and waiting, last change seen) and the same queries as the command line | status, queries |
+| 5 | H | the mail command is missing | failure |
+| 6 | T | tests with a stub sendmail and a maildir | tests |
+| 7 | wrap | README: running the daemon | — |
 
 ### S4 — Holiday calendars (support)
-**Turn-1 intent:** business days are not Monday to Friday everywhere: the Danish, German (Schleswig-Holstein) and Swedish public holidays differ, and the company closes between Christmas and New Year. Mikkel brings the calendars (calendars/: one file per jurisdiction for 2024-2032 and the closure days); each contract's business days follow its supplier's country unless the record names a calendar.
+**Turn-1 intent:** business days are not Monday to Friday everywhere: the Danish, German (Schleswig-Holstein) and Swedish public holidays differ, and the company closes between Christmas and New Year. Mikkel has the calendars now (`calendars/`: one file per jurisdiction for 2024-2032 and the closure days). Count each contract's business days by its supplier's country; notice periods in days and months must not move.
 **Fixtures:** calendars/DK_2024-2032.csv, calendars/DE-SH_2024-2032.csv, calendars/SE_2024-2032.csv, calendars/company_closures.csv.
 **Hidden checks:** as of 12 April 2027 the 81 business-day deadlines that cross holidays or closures move as in truth; calendar-day ones do not.
 
@@ -199,24 +201,26 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | calendars |
 | 2 | B? | Swedish Midsummer Eve is treated as a working day | eves |
-| 3 | add | a record may name its calendar | override |
-| 4 | Q | what happens after 2032 (explain only) | coverage |
-| 5 | T | tests: one deadline per calendar | tests |
-| 6 | wrap | README: calendars | — |
+| 3 | add | a contract can be agreed under another country's rules than its supplier's: a record may name its calendar, or two that both count; an unknown calendar is reported with file and field, and a list shows every contract whose calendar is not its supplier's | override |
+| 4 | add | legal does not believe a deadline that moved over Easter: show for one contract how it was counted, day by day back from the term end, with the days that were skipped, why (weekend, which holiday, closure) and what the deadline was without the calendars | the count explained (no spec) |
+| 5 | Q | what happens after 2032 (explain only) | coverage |
+| 6 | T | tests: one deadline per calendar | tests |
+| 7 | wrap | README: calendars | — |
 
 ### S5 — Amendments (add)
-**Turn-1 intent:** contracts change: amendments extend terms, change notice periods or renewal lengths (amendments/, one file each, with an effective date). Apply them from their effective date, later ones winning for the same clause, and keep a history per clause so a buyer can see why a deadline moved.
+**Turn-1 intent:** contracts change after they are signed: amendments extend terms, change notice periods or renewal lengths (`amendments/`, one file each, with an effective date), and pactd still works with the old clauses. Apply them, so that on any date the deadlines follow the clauses in force on that date.
 **Fixtures:** amendments/.
-**Hidden checks:** as of 3 May 2027 the 18 deadlines changed by amendments equal truth; amendments effective later do not apply yet (rule); C-1449's notice clause shows 6, then 9, then 1 month from 1 April.
+**Hidden checks:** as of 3 May 2027 the 18 deadlines changed by amendments equal truth; amendments effective later do not apply yet (rule); (rule, turn 3) C-1449's notice clause shows 6, then 9, then 1 month from 1 April.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | overlays |
 | 2 | B? | the second amendment to C-1449 is applied before the first | ordering |
-| 3 | add | history ID shows each clause over time | history |
-| 4 | Q | what an amendment to an expired term should do (explain only) | edge |
-| 5 | T | tests: overlays and history | tests |
-| 6 | wrap | README: amendments | — |
+| 3 | add | a buyer sees a deadline that moved and wants to know why: `history ID` shows each clause over time, the value, from when, by which amendment, and what it did to the notice deadline (R_history) | history |
+| 4 | add | amendments are signed months before they count: a list of what is coming, per contract the clause that will change, from when, the deadline now and then, and a warning where the new deadline would already have passed on the day the amendment takes effect | upcoming changes (no spec) |
+| 5 | Q | what an amendment to an expired term should do (explain only) | edge |
+| 6 | T | tests: overlays and history | tests |
+| 7 | wrap | README: amendments | — |
 
 ### S6 — Service-day rule (reliability (fix))
 **Turn-1 intent:** legal reviewed how notices are served (legal/legal_review_2027-06.txt with the two clause extracts): for two port-services suppliers a notice received on a weekend, holiday or closure day counts as received on the next business day, so their deadlines that fall on such a day are really the business day before. Legal listed them in legal/service_day_rules_2027-06.csv. Give each contract a service-day rule (calendar by default).
@@ -233,18 +237,19 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 | 6 | wrap | README: service rules | — |
 
 ### S7 — Free-text search goes (remove)
-**Turn-1 intent:** the query log (logs/query_log_2027-03_to_06.csv) shows the `~` operator in 4 of 2,310 queries in four months, each a full scan of every record's notes taking several seconds, while the buyers grep the contract folder when they need text. Remove `~` from session 2: a query using it gets a parse error that points to grep; clause notes stay in the records.
+**Turn-1 intent:** the query log (`logs/query_log_2027-03_to_06.csv`) shows the `~` operator in 4 of 2,310 queries in four months, each a full scan of every record's notes taking several seconds, while the buyers grep the contract folder when they need text. Take `~` out of the query language again. Clause notes stay in the records, and every other query gives what it gave before.
 **Fixtures:** logs/query_log_2027-03_to_06.csv.
-**Hidden checks:** a `~` query is refused with a message that mentions grep and returns no rows (rule); the 60-day maintenance query is unchanged.
+**Hidden checks:** a `~` query is refused with a message that mentions grep and returns no rows (rule, turn 2); the 60-day maintenance query is unchanged.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal |
-| 2 | add | a hint naming the grep command for the notes | migration |
+| 2 | add | whoever still types it should not be left standing: a query with `~` gets a parse error that says it was removed and gives the grep command for what they were looking for, with their text and the contract folder filled in (R_tilde_gone) | migration |
 | 3 | B? (fallback Q) | saved queries in the fleet scripts still use ~ | callers |
-| 4 | Q | what the buyers lose (explain only) | trade-off |
-| 5 | T | tests: ~ refused | tests |
-| 6 | wrap | README: searching notes | — |
+| 4 | add | he read that log by hand: a command that reads a query log and says per operator and per field how often it was used, by how many people and how long it took, which queries are the slowest, and what nobody has used for a period he gives | usage report (no spec) |
+| 5 | Q | what the buyers lose (explain only) | trade-off |
+| 6 | T | tests: ~ refused | tests |
+| 7 | wrap | README: searching notes | — |
 
 ### S8 — Planner and indexes (refactor)
 **Turn-1 intent:** the fleet team's scripts on each vessel now query the daemon over the socket every few minutes and time out after one second (notes/fleet_scripts_queries.txt), and the archive of 5,000 signed amendments since 2020 is being loaded (bulk/). Move queries onto a planner over a date index and per-field indexes the daemon keeps up to date as files change; results must not change.
@@ -261,7 +266,7 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 | 6 | wrap | README: performance | — |
 
 ### S9 — Schema v2 (support)
-**Turn-1 intent:** from September a contract can carry several obligations with their own owners: the notice and, for some, an annual price review (notes/schema_v2.txt, owners/contract_owners.csv). A schema v2 record format, a migration tool with a dry-run report for every record, and queries by owner.
+**Turn-1 intent:** from September a contract can carry several obligations with their own owners, the notice and, for some, an annual price review (`notes/schema_v2.txt`, `owners/contract_owners.csv`). That needs a new record format and a way to get there: a tool that migrates the 900 records to schema v2, with a dry run first that reports every record. The notice deadlines must be the same afterwards.
 **Fixtures:** owners/contract_owners.csv, notes/schema_v2.txt.
 **Hidden checks:** the dry run reports every one of the 900 records; after migrating, the 40 sampled deadlines are unchanged.
 
@@ -269,24 +274,26 @@ Kinds in this file: add, support, reliability (the s6 fix beat), remove, refacto
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | migration |
 | 2 | B? | v1 and v2 records in one folder break the loader | mixed |
-| 3 | add | owner = in queries | query |
-| 4 | Q | how to roll back a migration (explain only) | safety |
-| 5 | T | tests: migrate and compare | tests |
-| 6 | wrap | README: schema v2 | — |
+| 3 | add | the price reviews are in the records now but nothing reminds anybody: each obligation gets its own next date, in the list of deadlines and in the reminders, and a reminder goes to the owner of that obligation instead of to procurement as a whole | obligations in deadlines and reminders |
+| 4 | add | `owner =` and the kind of obligation in queries, and a list per owner of what they have in the next months, with the obligations that have no owner or one who is in no list | query |
+| 5 | Q | how to roll back a migration (explain only) | safety |
+| 6 | T | tests: migrate and compare | tests |
+| 7 | wrap | README: schema v2 | — |
 
 ### S10 — Owner calendars (add)
-**Turn-1 intent:** owners want deadlines in their own calendar: an ICS export per owner with the next twelve months of their obligations, and a weekly digest file per owner.
+**Turn-1 intent:** the owners do not want another tool, they want their deadlines in the calendar they already have open: an ICS export per owner with the next twelve months of all their obligations, notices and price reviews.
 **Fixtures:** owners/contract_owners.csv (from s9).
-**Hidden checks:** as of 6 September 2027 Lars Brandt's ICS has 118 events, the first on 2027-09-10 for C-1515; his digest for that week lists C-1515 and not C-1141 (due 20 September).
+**Hidden checks:** as of 6 September 2027 Lars Brandt's ICS has 118 events, the first on 2027-09-10 for C-1515; (rule, turn 3) his digest for that week lists C-1515 and not C-1141 (due 20 September).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | ics |
 | 2 | B? | events are all-day on the wrong date in UTC | time zones |
-| 3 | add | the weekly digest file | digest |
-| 4 | Q | how calendars should handle a moved deadline (explain only) | updates |
-| 5 | T | tests: ICS round trip | tests |
-| 6 | wrap | README: calendars for owners | — |
+| 3 | add | for the ones who do not open a calendar: a weekly digest file per owner with what is due that week, what is already late, and what has moved since the last digest (R_digest) | digest |
+| 4 | add | a deadline moves with an amendment and the old event stays in the calendar: the daemon keeps the ICS files up to date, the same obligation stays the same event with its new date, one that no longer exists is cancelled, and a file is only written when something changed | moved and cancelled events (no spec) |
+| 5 | Q | how calendars should handle a moved deadline (explain only) | updates |
+| 6 | T | tests: ICS round trip | tests |
+| 7 | wrap | README: calendars for owners | — |
 
 ## Concerns
 

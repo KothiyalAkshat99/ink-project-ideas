@@ -162,11 +162,11 @@ SCEN [--at MIN --once]` (s2-s8), `harvestsim calibrate ops/exports/2023 --crews 
 | 3 | **Last season's real numbers** (support) | calibrate from Operations Center + AFS Connect exports; then elevator tickets | machine acres/h; turnaround mean/p90; midnight ticket kept, typo and overnight excluded; reprint once; 0 h and `--` rows reported | exports/2023/* | CsvHelper |
 | 4 | **Tomorrow's crew plan** (add) | day plan from progress, re-plan at 14:00, planner-only season | plan rows = truth; moves and clock times; replan with crews on the road; season finish dates | farms.csv, fields.csv, roads.csv, crews.json, progress/*, scenarios/season-ample.json | — |
 | 5 | **Ostrander 2: where the cart really is** (reliability, fix) | field geometry from the field report; then validate the monitor log and check invariants | logged idle 206/198; impossible C4 rows at 15:40-15:42; geometry predicts ≈ 200 each; geometry only when given; invariants | scenarios/ostrander-long-field.json, telematics/2024-06-24_OST-2.csv, notes/2024-06-24_field_report.txt | — |
-| 6 | **Hired trucks, fair comparisons** (refactor) | component entities, per-entity random streams; then hired straight trucks with shift windows | hired truck case (idle 35, finish 584); a parked hired truck leaves T2 and C1 traces identical; unknown type refused | scenarios/unruh-hired-truck.json, fleet-parked-hired.json | — |
-| 7 | **A season, 200 times** (optimise) | season with day sims inside: 200 replications < 1 min, same answer on 1 or 8 threads | timing; threads-identical; memory; P50/P90 summary | scenarios/season-2024.json | — |
+| 6 | **Hired trucks, fair comparisons** (refactor) | machines rebuilt from components, old scenarios unchanged; later turns: a random stream per machine for fair comparisons, hired trucks with shift windows | hired truck case (idle 35, finish 584); a parked hired truck leaves T2 and C1 traces identical; unknown type refused | scenarios/unruh-hired-truck.json, fleet-parked-hired.json | — |
+| 7 | **A season, 200 times** (optimise) | 200 season replications in under a minute; later turns: the same numbers on any thread count, P50/P90 finish days, the purchase options side by side | timing; threads-identical; memory; P50/P90 summary | scenarios/season-2024.json | — |
 | 8 | **Rain and dew** (support) | real NOAA daily weather drives cutting hours in plans and seasons | cutting-hours table; start times; season finish with weather; QC flag + gap warned | weather/USW00013985.csv | — |
 | 9 | **Retire the watch view** (remove) | remove the s2 map view, old `map` blocks still load; then a Markdown day summary instead | the s2 watch check accepts a clear removal message; map block warns, KPIs unchanged; summary numbers = KPIs; no ANSI when piped | (s2 scenarios) | — |
-| 10 | **Dispatcher practice** (add) | turn-by-turn truck dispatch on a recorded day, scored against the heuristic | heuristic replay = 100; all-Kingsdown < 100; Ford after closing refused; 14 decisions; repeatable | practice/2024-06-24_crew-b.json | Spectre.Console.Testing |
+| 10 | **Dispatcher practice** (add) | the practice game on a recorded day, with a score; later turns: the rule's own moves and where the player lost, new practice days | heuristic replay = 100; all-Kingsdown < 100; Ford after closing refused; 14 decisions; repeatable | practice/2024-06-24_crew-b.json | Spectre.Console.Testing |
 
 Shape: add, add, support, add, reliability (fix), refactor, optimise, support, remove, add. Non-add beats sit at s3 and
 s5-s9; the card ends on an add (practice mode builds on everything before it).
@@ -294,33 +294,32 @@ offset and log validation are new model capability brought by new data.
 | 6 | wrap | README | — |
 
 ### S6 — Hired trucks, fair comparisons (refactor)
-**Turn-1 intent:** two things grew at once. For the peak week they hire straight trucks from a neighbour, and next
-winter she wants to try other machine types, but every new type is another branch in the simulation's switch. And
-comparisons are not fair: adding a truck reshuffles every random draw, so the "same day" is not the same. Restructure:
-machines as components (cuts / carries / hauls), each entity with its own random stream seeded from (scenario seed,
-entity id). Old scenario files must run unchanged; she will compare the event trace of single machines (`run --trace
---entity ID`) before and after.
+**Turn-1 intent:** for the peak week they hire straight trucks from a neighbour, and next winter she wants to try
+other machine types too, but every new type is another branch in the simulation's switch. Before anything new goes in,
+restructure it: machines made of components (cuts, carries, hauls). Old scenario files must run unchanged; she will
+compare the event trace of single machines (`run --trace --entity ID`) and the KPIs before and after.
 **Fixtures:** ops/scenarios/unruh-hired-truck.json, ops/scenarios/fleet-parked-hired.json.
-**Hidden checks:** (rule, turn 3) hired-truck case: C1 idle 35.0, H1 2 loads, T1 4 loads, finish 584.0; (rule) crew A with a hired truck
-that never arrives: T2's and C1's traces at seed 11 identical to the base fleet's; (rule) an unknown truck type
+**Hidden checks:** (rule, turn 3) hired-truck case: C1 idle 35.0, H1 2 loads, T1 4 loads, finish 584.0; (rule, turn 2) crew A with a hired truck
+that never arrives: T2's and C1's traces at seed 11 identical to the base fleet's; (rule, turn 3) an unknown truck type
 (`belly-dump`) is refused naming it; the same seed twice gives identical traces; s1-s5 checks keep passing.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 ask | components + streams |
-| 2 | B? | adding the parked truck changed crew A's idle | common random numbers |
-| 3 | add | the hired straight trucks: 400 bu, only 12:00-16:00 (`start_min`/`end_min`, `type: straight`), no new grain after the window | shift rule |
+| 2 | refactor | comparisons are not fair: adding a truck that never turns up still changes crew A's idle time, because it reshuffles every random draw, so the "same day" is not the same. Every machine should have its own random stream, from the scenario seed and its id, so that adding one leaves everybody else's day as it was (R_crn) | common random numbers |
+| 3 | add | the hired straight trucks: 400 bu, only 12:00-16:00 (`start_min`/`end_min`, `type: straight`), no new grain after the window (R_hired); a type nobody defined is refused by name (R_types) | shift rule, unknown type |
 | 4 | T | old scenarios: golden KPI tests still pass | regression |
-| 5 | wrap | README / ARCHITECTURE notes | — |
+| 5 | add | now that two days can be compared machine by machine: `compare-day` two scenarios with the same seed and list where the first difference starts, who waits more, who waits less, and which loads moved to another truck | paired comparison (no spec) |
+| 6 | wrap | README / ARCHITECTURE notes | — |
 
 ### S7 — A season, 200 times (optimise)
-**Turn-1 intent:** the purchase study needs whole seasons: `season season-2024.json --reps 200` (each day: plan, then
-simulate each crew's day with its machines, cut acres become tomorrow's progress, random breakdowns) took 40 minutes on
-her laptop. Make 200 replications run in under a minute using all cores, with results identical whatever the thread
-count, and print finish-day P50/P90 per farm and for the season.
+**Turn-1 intent:** the purchase study needs whole seasons, not single days: `season season-2024.json --reps 200`,
+where each day is planned, each crew's day simulated with its machines and random breakdowns, and the acres cut become
+tomorrow's progress. Forty minutes on her laptop is too long to try anything. Get 200 replications under a minute; the
+machine has several cores and the run may use them all, or as many as she allows.
 **Fixtures:** ops/scenarios/season-2024.json.
 **Hidden checks:** 200 replications within 120 s on the check host (budget allows for a busy host); (rule) `--threads 1`
-and `--threads 8` give identical output; peak memory under 1.5 GB; (rule) the summary names P50 and P90; s4's
+and `--threads 8` give identical output; peak memory under 1.5 GB; (rule, turn 4) the summary names P50 and P90; s4's
 season-ample finish dates unchanged.
 
 | T | Type | Intent | What it tests |
@@ -328,8 +327,9 @@ season-ample finish dates unchanged.
 | 1 | start (optimise) | turn-1 ask | profile + parallel reps |
 | 2 | L | how long now, where the time goes | timing |
 | 3 | B? | 8 threads give different numbers than 1 | determinism |
-| 4 | add | P50/P90 finish per farm | summary |
-| 5 | wrap | README | — |
+| 4 | add | what she needs from 200 seasons is how sure a date is: finish-day P50 and P90 per farm and for the whole season, how often each farm finishes after a date she gives, and which machine's breakdowns cost the most days (R_percentiles) | summary |
+| 5 | add | the study itself: run the season for several fleets from one file, the one they have, one more semi, one more cart, on the same 200 seasons, and print per option the P50 and P90 finish, the idle hours saved, and whether the difference is larger than chance | purchase options (no spec) |
+| 6 | wrap | README | — |
 
 ### S8 — Rain and dew (support)
 **Turn-1 intent:** use the real weather: `ops/weather/USW00013985.csv` is NOAA's GHCN-Daily file for Dodge City (no
@@ -368,23 +368,24 @@ has no ANSI escapes.
 ### S10 — Dispatcher practice (add)
 **Turn-1 intent:** the cousins who dispatch on the radio want to practise. `practice
 ops/practice/2024-06-24_crew-b.json` replays the recorded day; at every semi departure it shows the state and asks
-which elevator (SPV, FRD, KDN), and at the end scores the player against the built-in heuristic (the elevator with the
-earliest expected dump finish): cost = combine idle minutes + 0.5 × truck minutes; score = 100 × heuristic cost /
-player cost, one decimal. For her tests it also takes `--moves FILE` (one elevator code per line, `#` comments) and
-`--export-heuristic FILE`.
+which elevator (SPV, FRD, KDN). At the end it scores the player against a simple rule, always the elevator with the
+earliest expected dump finish: cost = combine idle minutes + 0.5 × truck minutes; score = 100 × the rule's cost /
+player's cost, one decimal. So that she can test it, the answers can also come from a file, one elevator code per line
+(`--moves FILE`, `#` comments).
 **Deps:** Spectre.Console.Testing 0.49.1.
 **Fixtures:** ops/practice/2024-06-24_crew-b.json.
-**Hidden checks:** the exported heuristic moves replayed score 100.0; (rule) 14 decisions (13,200 bu in 1,000-bu semis);
+**Hidden checks:** (rule, turn 2) the exported heuristic moves replayed score 100.0; (rule, turn 2) 14 decisions (13,200 bu in 1,000-bu semis);
 all-Kingsdown scores below 100; (rule) a Ford move arriving after 19:00 is refused naming Ford/closed; the same moves twice
 give identical output.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | decision loop |
-| 2 | add | `--moves` and `--export-heuristic` | scripting |
+| 2 | add | "you got 83" teaches nobody: after the game, per decision what the player chose, what the rule would have chosen at that moment and the minutes it cost, worst first; and `--export-heuristic FILE` writes the rule's own moves in the format of the moves file (R_heuristic) | scripting, review of a game |
 | 3 | B? | Ford accepted a load at 19:30 | closing time |
-| 4 | T | prompt tests with Spectre.Console.Testing (vendored) | — |
-| 5 | wrap | README for the cousins | — |
+| 4 | add | one day is learned by heart after a week: make a new practice day from a scenario and a seed, with the elevators' lines and breakdowns drawn anew, and keep a table of who played which day with which score | new practice days, scores (no spec) |
+| 5 | T | prompt tests with Spectre.Console.Testing (vendored) | — |
+| 6 | wrap | README for the cousins | — |
 
 ## Concerns
 

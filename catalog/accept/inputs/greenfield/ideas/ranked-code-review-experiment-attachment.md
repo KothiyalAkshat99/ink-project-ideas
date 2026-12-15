@@ -112,15 +112,15 @@ TEXT) --check C.check.json`, `pincheck list`, `pincheck run NAME`, `pincheck run
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Pin a check** (add, X1) | he cannot tell whether v3 fixed what he complained about; first pin one check to a patch line and list pins with their hunk (by text turn 3, refuse unseen lines turn 4) | route.mjs 36 in `@@ -3,12 +3,39 @@`; eta.mjs 20; by text; outside-hunk refused | `review/routeplanner-base.bundle`, `review/series-v1/`, `review-checks/` (3 checks) | B patch-file lines, by text, refuse | typescript, @types/node |
-| 2 | **Offline replay** (add, X3) | run, compare, manifest | empty-stops FAIL (TypeError), service-time PASS 1513; replay | no new files | B crash = pass, replay, Q sandbox | none new |
-| 3 | **Re-anchor after insertion** (add, X1) | follow the text | 36 → 39, not stale; eta stays 20; report; still fails | `review/series-v2/` | B stayed on 36, report, Q whitespace | diff |
+| 2 | **Offline replay** (add, X3) | run and compare (manifest and replay turn 3) | empty-stops FAIL (TypeError), service-time PASS 1513; replay | no new files | B crash = pass, replay, Q sandbox | none new |
+| 3 | **Re-anchor after insertion** (add, X1) | pins follow their text into v2 (report of stayed, moved, not found turn 3) | 36 → 39, not stale; eta stays 20; report; still fails | `review/series-v2/` | B stayed on 36, report, Q whitespace | diff |
 | 4 | **Duplicate matches** (support, X2) | ambiguous, both places | capacity-split ambiguous 21 / 41; empty-stops → 59; not run | `review/series-v2.1/` | B silent jump, no run, Q choose | none new |
 | 5 | **Amended series** (add, X1) | only changed text goes stale | service-time stale; capacity → 50, empty-stops → 19; run all | `review/series-v3/` | B all stale, run all, Q re-pin | none new |
 | 6 | **History** (add) | outcomes per commit | fail v1, fail v2, pass v3 with commits; JSON | no new files | B wiped, JSON, Q prune | none new |
-| 7 | **Share bundle with redaction** (add, X3) | redacted tar bundle | no token bytes; replays PASS; redaction listed | `review-checks/staging-call.*` | B token in tar, list, W empty token | tar-stream |
+| 7 | **Share bundle with redaction** (add, X3) | a pin as a tar bundle that replays elsewhere (token redaction turn 2, list of redactions turn 3) | no token bytes; replays PASS; redaction listed | `review-checks/staging-call.*` | add redaction, add list, W empty token | tar-stream |
 | 8 | **Missing fixtures** (reliability) | missing prerequisite reported | fixtures/zones.json named; not pass; no crash; doctor | `archive/2026-08-zones/` | B silent pass, doctor, O regression | none new |
-| 9 | **Stale queue** (optimise) | 30 pins, queue changed only | 17 queued (pin12 stale), 13 not; < 60 s; reasons | `review-checks/pins30.csv` | C all queued, reason, L speed | none new |
-| 10 | **Review evidence** (support) | evidence export, README | empty-stops verified, service-time unverified; v3; same bytes; README | no new files | B stale shown verified, README, Q cover letter | none new |
+| 9 | **Stale queue** (optimise) | import 30 pins, rescan, queue of the changed ones (reasons turn 3, speed turn 4) | 17 queued (pin12 stale), 13 not; < 60 s; reasons | `review-checks/pins30.csv` | C all queued, reason, L speed | none new |
+| 10 | **Review evidence** (support) | evidence export, byte-identical (cover-letter text turn 3, README at the end) | empty-stops verified, service-time unverified; v3; same bytes; README | no new files | B stale shown verified, add cover-letter text, Q cover letter, README | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts
@@ -155,12 +155,13 @@ capacity-split.
 | 4 | add | refuse a line no hunk shows | validation |
 
 ### S2 — Offline replay (add, X3)
-**Turn-1 intent:** run a pin's check in the checked-out reviewed repo (node script with its fixture; working directory
-= repo root) and compare stdout with the expected file; a non-zero exit is a failure; save a manifest (command, file
-hashes, expected) so `replay` works without the series.
+**Turn-1 intent:** a pinned check that nobody runs is only a note. Run a pin's check in the checked-out reviewed repo
+(the node script with its fixture; working directory = repo root), compare what it prints with the expected file, and
+say pass or fail; a failure shows what came out against what was expected, and a script that exits non-zero has
+failed.
 
 **Hidden checks:** empty-stops FAIL on v1 (TypeError: reading 'lat' of undefined) with expected vs actual or the
-error; never PASS; service-time PASS (1513); (R_replay) replay gives the same failure.
+error; never PASS; service-time PASS (1513); (R_replay, turn 3) replay gives the same failure.
 
 **Fixtures:** no new files.
 
@@ -168,16 +169,16 @@ error; never PASS; service-time PASS (1513); (R_replay) replay gives the same fa
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | runner |
 | 2 | B? | crash printed nothing and passed | crash |
-| 3 | add | replay from manifest | manifest |
+| 3 | add | the author says it works on his machine, and by then the reviewed repo has moved on: every run saves a manifest (command, hashes of the files it used, what was expected), and `replay` runs the pin again from that alone, without naming the series, and says if one of the files is no longer the same | R_replay: manifest |
 | 4 | Q | containers; explanation only | sandbox |
 
 ### S3 — Re-anchor after insertion (add, X1)
-**Turn-1 intent:** v2 is in `review/series-v2/`: a strict-mode guard is inserted above the pinned line. `reanchor`
-moves every pin to the same text in the new version. Rule: the trimmed pinned line with two trimmed lines above and
-below (blank beyond the file ends) must match exactly; one match = follow, none = stale, several = ambiguous. jsdiff
+**Turn-1 intent:** v2 is in `review/series-v2/`, and a guard inserted at the top of a function has pushed his pinned
+line down, so the pin now points at something else. `reanchor` moves every pin to the same text in the new version:
+the trimmed pinned line with two trimmed lines above and below (blank beyond the file ends) must match exactly. jsdiff
 is in the cache.
 
-**Hidden checks:** empty-stops on 39 and not stale; service-time still 20; (R_reanchor_report) "empty-stops 36 → 39";
+**Hidden checks:** empty-stops on 39 and not stale; service-time still 20; (R_reanchor_report, turn 3) "empty-stops 36 → 39";
 the check still fails on v2.
 
 **Fixtures:** `review/series-v2/`.
@@ -186,7 +187,7 @@ the check still fails on v2.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | anchoring |
 | 2 | B? | pin stayed on 36 | follow |
-| 3 | add | per-pin report | report |
+| 3 | add | he has to tell the author what became of each remark: per pin whether it stayed, moved, with the old and the new line, or is stale because its text is no longer there, and for a stale one what the patch now has in that place, as a diff against what he had pinned | R_reanchor_report: report; diff for stale pins (no spec) |
 | 4 | Q | whitespace-only changes; explanation only | rule |
 
 ### S4 — Duplicate matches (support, X2)
@@ -237,12 +238,12 @@ an outcome field.
 | 4 | Q | pruning; explanation only | retention |
 
 ### S7 — Share bundle with redaction (add, X3)
-**Turn-1 intent:** `bundle NAME --out file.tar` packages a pin (check, fixtures, expected, anchor) for the author; his
-staging-call check (`review-checks/staging-call.*`) has the staging API token in its fixture; redact it so the bundle
-still reproduces (the check only needs a non-empty token), and `replay-bundle` runs it. tar-stream is in the cache.
+**Turn-1 intent:** the author cannot reproduce a failure from a mail. `bundle NAME --out file.tar` packages a pin
+(check, fixtures, expected, anchor) into one file he can send, and `replay-bundle` runs it on the other side. He tries
+it with his staging-call check (`review-checks/staging-call.*`). tar-stream is in the cache.
 
-**Hidden checks:** the token string appears in no file of the tar; replay-bundle on v1 PASS; script and fixture inside;
-(R_redaction_list) a redaction record naming apiToken in staging-call.json; the plain local run still passes.
+**Hidden checks:** (R_redact, turn 2) the token string appears in no file of the tar; replay-bundle on v1 PASS; script and fixture inside;
+(R_redaction_list, turn 3) a redaction record naming apiToken in staging-call.json; the plain local run still passes.
 
 **Fixtures:** `review-checks/staging-call.check.json`, `staging-call.mjs`, `fixtures/staging-call.json`,
 `expected/staging-call.txt`.
@@ -250,7 +251,7 @@ still reproduces (the check only needs a non-empty token), and `replay-bundle` r
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | bundle |
-| 2 | B? | token still in the tar | redaction |
+| 2 | add | just before sending it he sees that the fixture holds the staging API token: secrets must never leave in a bundle, whichever field of a fixture they sit in, and the bundle still has to reproduce (the check only needs a non-empty token); his own files stay as they are | R_redact: redaction |
 | 3 | add | list what was redacted | record |
 | 4 | W? | empty token, bundle no longer passes | reproducible |
 
@@ -271,11 +272,12 @@ without running; ordinary checks unchanged.
 | 4 | O? | ordinary checks refuse to run | regression |
 
 ### S9 — Stale queue (optimise)
-**Turn-1 intent:** `review-checks/pins30.csv` holds thirty pins on v1 (name, patch, file, line, check); import them,
-rescan against v3 and queue only the pins whose anchor changed; it should take seconds.
+**Turn-1 intent:** three pins were easy to keep an eye on, thirty are not: `review-checks/pins30.csv` holds thirty on
+v1 (name, patch, file, line, check). Import them, rescan them against v3 and put the ones whose anchor changed in a
+queue, so he only looks at those.
 
 **Hidden checks:** queue = the 17 changed pins (16 moved, pin12 stale), none of the 13 unchanged; import + rescan
-≤ 60 s; (R_queue_reason) pin12 marked stale in the queue.
+≤ 60 s (R_fast, turn 4); (R_queue_reason, turn 3) pin12 marked stale in the queue.
 
 **Fixtures:** `review-checks/pins30.csv`.
 
@@ -283,15 +285,16 @@ rescan against v3 and queue only the pins whose anchor changed; it should take s
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 intent | queue |
 | 2 | C? | all thirty queued | precision |
-| 3 | add | reason per pin | reason |
-| 4 | L | series re-applied per pin | speed |
+| 3 | add | he works through the queue over two evenings: each entry says why it is there (moved, stale, ambiguous) with old and new line, stale ones first, and one he has looked at can be ticked off with a remark and stays off until its anchor changes again | R_queue_reason: reason; tick off (no spec) |
+| 4 | L | the rescan applies the whole series again for every pin; it should take seconds | R_fast: speed |
 
 ### S10 — Review evidence (support)
-**Turn-1 intent:** `export` writes the evidence for the current series: version, each pin with status (verified =
-passed on this version; unverified = stale, ambiguous, failed or not run) and why; the same review exported twice is
-byte-identical (no wall-clock times; `SOURCE_DATE_EPOCH` if a date is wanted); README for the team.
+**Turn-1 intent:** saying that v3 is fine should rest on more than his memory. `export` writes the evidence for the
+current series: the version, and each pin with its status (verified = passed on this version; unverified = stale,
+ambiguous, failed or not run) and why. The same review exported twice is byte-identical (no wall-clock times;
+`SOURCE_DATE_EPOCH` if a date is wanted).
 
-**Hidden checks:** empty-stops verified, service-time unverified (stale); mentions v3; same bytes twice; (R_readme)
+**Hidden checks:** empty-stops verified, service-time unverified (stale); mentions v3; same bytes twice; (R_readme, turn 5)
 README; history unchanged.
 
 **Fixtures:** no new files.
@@ -300,8 +303,9 @@ README; history unchanged.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | export |
 | 2 | B? | stale pin shown verified from v1 | status |
-| 3 | wrap | README | — |
+| 3 | add | nobody on the list opens an attachment: the same evidence as a short text to paste under the cover letter, per patch of the series what he had complained about, in which version it was fixed or that it is still open, and the line in the current patch to look at | text for the reply (no spec) |
 | 4 | Q | attach to the cover letter; explanation only | workflow |
+| 5 | wrap | README for the team | R_readme |
 
 ## Concerns
 

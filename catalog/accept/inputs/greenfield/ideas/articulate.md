@@ -112,13 +112,13 @@ unmatched.csv), `explain STUDENT`, `legacy EXPORT --out DIR` (report.csv), `sugg
 |---|---|---|---|---|---|
 | 1 | **Rules and evaluation** (add) | the agreements as rules, so decisions can be explained; first the parser and the evaluation CSV for the spring transcripts (summary turn 2, unmatched turn 4, explanations turn 5) | grade minimums incl. P/W/F; our credits for specific targets; quarter electives at 2/3; source order in output | catalog/, agreements/, transcripts/transcripts-2026-spring.csv, docs/rule-language.md | csv 1.3.1, serde 1.0.215, serde_json 1.0.133, proptest 1.5.0 (dev) |
 | 2 | **The legacy table** (support (import the old system's export)) | translate the 40k-row equivalency export into rules; report rows that do not translate with a reason | Banner-style term codes; combo groups; notes; unknown targets; duplicates; rule ids L<ROW_ID> | legacy/equivalency-export.csv, docs/legacy-export.md | — |
-| 3 | **Agreements with dates** (add) | from/to terms on rules; the course's term decides | quarter WI term ordering; combinations need every course in range; undated rules unchanged | agreements-2026/, docs/agreements-2026.md | — |
-| 4 | **Suggestions** (add) | top-3 Westmark suggestions for unmatched courses from the statewide course-description feed | only courses no rule mentions; stop words; Jaccard ≥ 0.25; ties by code | feed/course-descriptions-2026.jsonl, docs/suggestion-stopwords.txt, notes/suggestions-request.txt | — |
-| 5 | **The first appeal** (reliability (fix from an appeal decision)) | each transcript course consumed by at most one rule, in agreement order | A+B then A+C: second blocked; B's elective rule blocked; explanations say why | notes/appeal-2026-03.txt | — |
+| 3 | **Agreements with dates** (add) | from/to terms on rules; the course's term decides (explanations turn 3, what the consolidation changes turn 4) | quarter WI term ordering; combinations need every course in range; undated rules unchanged | agreements-2026/, docs/agreements-2026.md | — |
+| 4 | **Suggestions** (add) | top-3 Westmark suggestions for unmatched courses from the statewide course-description feed (accepting one turn 2) | only courses no rule mentions; stop words; Jaccard ≥ 0.25; ties by code | feed/course-descriptions-2026.jsonl, docs/suggestion-stopwords.txt, notes/suggestions-request.txt | — |
+| 5 | **The first appeal** (reliability (fix from an appeal decision)) | each transcript course consumed by at most one rule, in agreement order (explanation turn 2, who is affected turn 3) | A+B then A+C: second blocked; B's elective rule blocked; explanations say why | notes/appeal-2026-03.txt | — |
 | 6 | **Best allocation** (add (a behaviour change)) | choose the rule set with the most credit, then degree-applicable credit, then rule ids | search space small but exponential; deterministic tie-break; others unchanged | notes/best-allocation.txt | — |
 | 7 | **The feed licence ends** (remove (the course-description feed is no longer licensed)) | remove suggestions, the feed import and every stored description | no suggestions in outputs; stored feed data deleted; accepted rules stay | notes/feed-licence-2026.txt | — |
-| 8 | **Faculty review** (add) | queue of unmatched courses by department; decisions become dated rules | only courses with no rule; routing by partner subject; decision ids as rule ids; NO CREDIT leaves the queue | docs/faculty-review.md, docs/subject-routing.csv, decisions/faculty-decisions-2026-07.csv | — |
-| 9 | **The conversion appeal** (reliability (fix from the published catalogue policy)) | quarter hours converted on the total and rounded to a tenth; changed students listed | per college total; rows keep per-course values; semester students unchanged | notes/appeal-2026-08.txt | — |
+| 8 | **Faculty review** (add) | queue of unmatched courses by department (decisions as dated rules turn 3) | only courses with no rule; routing by partner subject; decision ids as rule ids; NO CREDIT leaves the queue | docs/faculty-review.md, docs/subject-routing.csv, decisions/faculty-decisions-2026-07.csv | — |
+| 9 | **The conversion appeal** (reliability (fix from the published catalogue policy)) | quarter hours converted on the total and rounded to a tenth (changed students turn 2) | per college total; rows keep per-course values; semester students unchanged | notes/appeal-2026-08.txt | — |
 | 10 | **Degree requirements** (support (advising asks for requirement mapping)) | map transfer credit onto programme requirements; one course per requirement | requirement order; first listed option; a course satisfies one requirement | programs/requirements.csv, transcripts/students-programs.csv, docs/degree-requirements.md | — |
 
 Shape: s1 builds the language and evaluation; the legacy import at s2 (support); dates at s3; feed-based suggestions
@@ -164,42 +164,52 @@ s7, s9, s10.
 | 6 | wrap | README: the legacy import | — |
 
 ### S3 — Agreements with dates (add)
-**Turn-1 intent:** agreements change: the 2026 consolidation (agreements-2026/, docs/agreements-2026.md) adds `from` and `to` terms to rules, and the term in which the student took the course decides which rule applies. Extend the language and the evaluation; explanations say which dated rule was used.
+**Turn-1 intent:** agreements change, and a student should not lose credit because a rule was tightened after the
+course. The 2026 consolidation (agreements-2026/, docs/agreements-2026.md) adds `from` and `to` terms to rules, and
+the term in which the student took the course decides which rule applies. Extend the language and the evaluation;
+agreements without dates go on working as they are.
 **Fixtures:** agreements-2026/, docs/agreements-2026.md.
-**Hidden checks:** check_inputs/transcripts/s3-dated.csv (119 students) with agreements-2026/ equals truth/s3; 21 rules split at 2023FA with a raised minimum; s3-dated-quarter.csv (60 Lakeshore students, 73 winter-quarter rows) equals truth/s3/evaluation_dated_quarter.csv; (rule) `explain` for student 7000123 names CVCC-0016B; s1 specs run as regressions.
+**Hidden checks:** check_inputs/transcripts/s3-dated.csv (119 students) with agreements-2026/ equals truth/s3; 21 rules split at 2023FA with a raised minimum; s3-dated-quarter.csv (60 Lakeshore students, 73 winter-quarter rows) equals truth/s3/evaluation_dated_quarter.csv; (rule, turn 3) `explain` for student 7000123 names CVCC-0016B; s1 specs run as regressions.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | dates |
 | 2 | B? | a winter quarter course sorts after fall | terms |
-| 3 | add | the explanation names the dated rule | explain |
-| 4 | T | tests at term boundaries | tests |
-| 5 | wrap | README: dated agreements | — |
+| 3 | add | a student was told "grade too low" although a year earlier it would have counted: the explanation says which dated rule was used and for which terms, and which version of it did not apply | explain |
+| 4 | add | before the registrar signs the consolidation she wants to see what it changes: the rules that are new, gone or different between agreements/ and agreements-2026/, per college, and for the spring students whose credit would come out differently, with both totals | comparison of two sets of agreements (no spec) |
+| 5 | T | tests at term boundaries | tests |
+| 6 | wrap | README: dated agreements | — |
 
 ### S4 — Suggestions (add)
-**Turn-1 intent:** the evaluation team asks for suggestions (notes/suggestions-request.txt): for unmatched courses that no rule mentions, up to three Westmark courses scored by title and description similarity from the statewide course-description feed the office licenses (feed/course-descriptions-2026.jsonl), for the evaluator to accept; an accepted suggestion becomes a rule.
+**Turn-1 intent:** most appeals start with an unmatched course that has an obvious Westmark equivalent nobody wrote a
+rule for. The evaluation team asks for suggestions (notes/suggestions-request.txt): for unmatched courses that no rule
+mentions, up to three Westmark courses scored by title and description similarity, from the statewide
+course-description feed the office licenses (feed/course-descriptions-2026.jsonl).
 **Fixtures:** feed/course-descriptions-2026.jsonl, docs/suggestion-stopwords.txt, notes/suggestions-request.txt.
 **Hidden checks:** check_inputs/transcripts/s4-unarticulated.csv (7 students): suggestions equal truth/s4; (rule) CSC 211 → CS 2010 ranked first. Both go through `suggest` and accept the old answer or a clear removal message (removed in s7).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | suggestions |
-| 2 | add | accepting a suggestion writes a rule into the agreement | accept |
+| 2 | add | an evaluator agrees with a suggestion and wants to be done with it: accepting it writes a rule into that college's agreement, with an id of its own and who accepted it, and the next evaluation uses it | accept |
 | 3 | B? | a course with a failed grade gets suggestions | scope |
 | 4 | T | tests for the scorer | tests |
 | 5 | wrap | README: suggestions | — |
 
 ### S5 — The first appeal (reliability (fix from an appeal decision))
-**Turn-1 intent:** an appeal (notes/appeal-2026-03.txt): a student was credited for the same chemistry course inside two combinations. The associate registrar decided each course is used once, rules tried in file order. Apply it to every evaluation and say in the explanation why a rule did not apply.
+**Turn-1 intent:** an appeal (notes/appeal-2026-03.txt): a student was credited for the same chemistry course inside
+two combinations. The associate registrar decided that a course can be used for credit once, with the rules tried in
+the order of the agreement file. Apply it to every evaluation.
 **Fixtures:** notes/appeal-2026-03.txt.
-**Hidden checks:** check_inputs/transcripts/s5-overlap.csv (4 students for whom file order and the s6 allocation agree, the appeal's student among them) equals truth/s5, and its unmatched list equals truth/s5/unmatched_once.csv; (rule) `explain` for 7000432 names NPCC-0282 as blocked by NPCC-0280.
+**Hidden checks:** check_inputs/transcripts/s5-overlap.csv (4 students for whom file order and the s6 allocation agree, the appeal's student among them) equals truth/s5, and its unmatched list equals truth/s5/unmatched_once.csv; (rule, turn 2) `explain` for 7000432 names NPCC-0282 as blocked by NPCC-0280.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask (the appeal) | consume once |
-| 2 | add | the explanation names the rule that used the course first | explain |
-| 3 | T | a property test: no course in two awards | tests |
-| 4 | wrap | README: one use per course | — |
+| 2 | add | the student gets an answer in writing: the explanation says why a rule did not apply any more and names the rule that used the course first | explain |
+| 3 | add | the registrar asks how many others there are: over the spring transcripts, the students who were credited twice for a course, with the course, the rules involved, the total before and after, and how much credit they lose | students affected by the decision (no spec) |
+| 4 | T | a property test: no course in two awards | tests |
+| 5 | wrap | README: one use per course | — |
 
 ### S6 — Best allocation (add (a behaviour change))
 **Turn-1 intent:** file order costs students credit when an earlier combination blocks two later rules. The registrar's rule (notes/best-allocation.txt): the set of rules, each course used once, with the most transfer credit, then the most degree-applicable credit, then the sorted rule ids that come first.
@@ -227,27 +237,32 @@ s7, s9, s10.
 | 4 | wrap | README: unmatched courses | — |
 
 ### S8 — Faculty review (add)
-**Turn-1 intent:** unmatched courses now go to the departments (docs/faculty-review.md): a review queue per department from docs/subject-routing.csv, and the departments' decisions (decisions/faculty-decisions-2026-07.csv) become rules of the college's agreement with the decision id as rule id, applying from the effective term.
+**Turn-1 intent:** unmatched courses now go to the departments, who know what a course is worth
+(docs/faculty-review.md): a review queue in which every unmatched course without a rule of its own stands once, under
+the department that owns the subject (docs/subject-routing.csv), with the number of students waiting for it.
 **Fixtures:** docs/faculty-review.md, docs/subject-routing.csv, decisions/faculty-decisions-2026-07.csv.
-**Hidden checks:** queue equals truth/s8/queue.csv; check_inputs/transcripts/s8-decided.csv after the decisions equals truth/s8/evaluation_after_decisions.csv; the queue after the decisions is empty (truth/s8/queue_after_decisions.csv: every item decided, NO CREDIT included).
+**Hidden checks:** queue equals truth/s8/queue.csv; (rule R_decisions, turn 3) check_inputs/transcripts/s8-decided.csv after the decisions equals truth/s8/evaluation_after_decisions.csv; (rule R_decisions, turn 3) the queue after the decisions is empty (truth/s8/queue_after_decisions.csv: every item decided, NO CREDIT included).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | queue, decisions |
 | 2 | B? | a course that failed on grade is sent to the department | scope |
-| 3 | add | the queue as one CSV per department | export |
-| 4 | T | tests | tests |
-| 5 | wrap | README: faculty review | — |
+| 3 | add | the first answers are back (decisions/faculty-decisions-2026-07.csv): they become rules of the college's agreement as the doc says, under the decision's id and from its effective term, and what is decided leaves the queue | R_decisions: decisions |
+| 4 | add | each department gets only its own part: the queue as one CSV per department, and for the office a list of what was sent to whom and has not come back, most students first | export, open items (no spec) |
+| 5 | T | tests | tests |
+| 6 | wrap | README: faculty review | — |
 
 ### S9 — The conversion appeal (reliability (fix from the published catalogue policy))
-**Turn-1 intent:** a second appeal quotes the published catalogue (notes/appeal-2026-08.txt): quarter hours convert on the total, rounded to the nearest tenth, not per course. Follow it for totals, keep per-course values on the rows for information, re-evaluate stored evaluations and list the students whose total changed.
+**Turn-1 intent:** a second appeal quotes the published catalogue (notes/appeal-2026-08.txt): quarter hours convert on
+the total, rounded to the nearest tenth, not per course, and the student is right. Follow the catalogue for the
+totals; the rows keep each course's own value for information.
 **Fixtures:** notes/appeal-2026-08.txt.
 **Hidden checks:** check_inputs/transcripts/s9-quarter-electives.csv summary equals truth/s9/summary_total_rounding.csv; s1-semester.csv summary equals truth/s1; the s9 rows keep per-course values (truth/s9/evaluation_quarter_electives.csv). The changed-students list (truth/s9/changed_students.txt) needs stored evaluations from earlier sessions and is reviewed by reading, not by a spec.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask (the appeal) | rounding |
-| 2 | add | the list of students whose total changed | re-evaluation |
+| 2 | add | the decision goes for everybody: re-evaluate the stored evaluations and list the students whose total changed, with the old and the new total, the college it comes from, and the date of the evaluation they were sent | re-evaluation |
 | 3 | T | property test on totals | tests |
 | 4 | wrap | README: conversion | — |
 

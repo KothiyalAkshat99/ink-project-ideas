@@ -182,15 +182,15 @@ passes.
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
 | 1 | **Scale tickets, bushels and grades** (add) | replace the IBM i program step by step; first a ticket register with net pounds and bushels from the four scale houses' exports | 453-ticket register; Wexford dialect; Pine Ridge trailer; receipts; duplicate 42632 reported; tare>gross 21969 refused; SG and US4 | coop/scale/2025-10-06/E1.csv, E2.csv, E3.csv, E4.csv, coop/grades/usda_grade_limits.txt, coop/office-notes.txt | kotlin-stdlib, clikt, commons-csv, JUnit 5 |
-| 2 | **Shrink, drying and discounts** (add) | the board's schedule file and a per-ticket worksheet | week worksheet; at-base load no charges; one step each; SG 88 ¢; wheat dockage halves; below-floor 23 ¢; typo key named | coop/schedules/cy2025.txt, coop/scale/2025-07-wheat/E1.csv, E3.csv | — |
-| 3 | **Re-grades and corrected tickets** (fix) | the scale office's correction records and the auditor's letter | corrected worksheet; 21865 = 811.42; 21852 twice; re-tare/void/re-issue; listing; 20999 reported | coop/scale/2025-10-06/corrections_E2.csv, coop/audit/regrade_letter_2025-10-28.txt | — |
+| 2 | **Shrink, drying and discounts** (add) | the board's schedule file and a per-ticket worksheet for the October week | week worksheet; at-base load no charges; one step each; SG 88 ¢; wheat dockage halves; below-floor 23 ¢; typo key named | coop/schedules/cy2025.txt, coop/scale/2025-07-wheat/E1.csv, E3.csv | — |
+| 3 | **Re-grades and corrected tickets** (fix) | the scale office's re-grades settled by the auditor's rule; the other record types and her listing later | corrected worksheet; 21865 = 811.42; 21852 twice; re-tare/void/re-issue; listing; 20999 reported | coop/scale/2025-10-06/corrections_E2.csv, coop/audit/regrade_letter_2025-10-28.txt | — |
 | 4 | **Contracts, splits and settlement statements** (add) | settle the week against contracts and spot bids, crop-share splits, statements | FIFO settlement; split 492.33/246.13; unpriced basis; 1008 net 22,466.31; best-price for 1008; unknown member refused | coop/farms.csv, coop/contracts.csv, coop/basis_pricing.csv, coop/bids/cash_bids_2025.csv | — |
-| 5 | **Storage and delayed price** (add) | storage and DP lots, pricing requests, accruals; storage charge | DP priced; storage priced; accruals S and D at 31 Jan; overdraw refused (1004, 1229.34) | coop/pricing/requests_2026q1.csv, coop/bids/cash_bids_2026h1.csv | — |
-| 6 | **Crop-year schedules and a ledger** (refactor) | second crop year + GL: schedules by crop year, a pure engine, stored statements | 2026 wheat; 31 Aug / 1 Sep boundary; 2025 week unchanged; GL; missing crop year refused; reprint identical | coop/schedules/cy2026.txt, coop/scale/2026-07-wheat/E1.csv, E3.csv, coop/scale/2026-08-31/E2.csv, coop/accounting/gl_map.txt | sqlite-jdbc |
-| 7 | **Application order made explicit** (remove) | remove best-price (board), apply members' signed instructions | best-price refused with reason; instructions settlement; 1008's order; FIFO default; unknown contract reported | coop/board/minutes_2026-08-11.txt, coop/apply-instructions.csv | — |
-| 8 | **Checkoffs, liens and the ACH file** (add) | payment run: checkoffs, lien checks, NACHA file | payment listing; check register; 94-char records; control totals + hash; entries; blocked to 10; bad routing 1015 | coop/payments/deductions.txt, liens.csv, banks.csv, ach_setup.txt | — |
-| 9 | **Paid storage ends** (remove) | remove storage accrual/charges; convert lots to DP with the office's amounts | storage accrual gone; converted lots priced; storage lines warned; rev2 schedule clean | coop/board/minutes_2026-08-25.txt, coop/schedules/cy2026_rev2.txt, coop/storage/conversion_2026-09-01.csv, coop/pricing/requests_2026-09.csv, coop/bids/cash_bids_2026h2.csv | — |
-| 10 | **The old system's season, reconciled** (support) | read the IBM i export and reconcile crop year 2025 ticket by ticket | 8 exceptions; 9,728 match / 4 differ; AJ records listed; < 60 s; season register 9,736 | coop/legacy/SETL2025.DAT, coop/legacy/SETL_LAYOUT.txt, coop/season/tickets_cy2025.csv, coop/season/corrections_cy2025.csv | — |
+| 5 | **Storage and delayed price** (add) | delayed-price lots per member share, their service charge, pricing requests; open storage later | DP priced; storage priced; accruals S and D at 31 Jan; overdraw refused (1004, 1229.34) | coop/pricing/requests_2026q1.csv, coop/bids/cash_bids_2026h1.csv | — |
+| 6 | **Crop-year schedules and a ledger** (refactor) | second crop year: schedules by crop year and a pure engine; the 2025 week unchanged | 2026 wheat; 31 Aug / 1 Sep boundary; 2025 week unchanged; GL; missing crop year refused; reprint identical | coop/schedules/cy2026.txt, coop/scale/2026-07-wheat/E1.csv, E3.csv, coop/scale/2026-08-31/E2.csv, coop/accounting/gl_map.txt | sqlite-jdbc |
+| 7 | **Application order made explicit** (remove) | remove best-price (board); oldest-first is the default | best-price refused with reason; instructions settlement; 1008's order; FIFO default; unknown contract reported | coop/board/minutes_2026-08-11.txt, coop/apply-instructions.csv | — |
+| 8 | **Checkoffs, liens and the ACH file** (add) | checkoffs and the bank's NACHA file for members paid by ACH; checks and liens later | payment listing; check register; 94-char records; control totals + hash; entries; blocked to 10; bad routing 1015 | coop/payments/deductions.txt, liens.csv, banks.csv, ach_setup.txt | — |
+| 9 | **Paid storage ends** (remove) | remove the storage charge and accrual; delayed price stays | storage accrual gone; converted lots priced; storage lines warned; rev2 schedule clean | coop/board/minutes_2026-08-25.txt, coop/schedules/cy2026_rev2.txt, coop/storage/conversion_2026-09-01.csv, coop/pricing/requests_2026-09.csv, coop/bids/cash_bids_2026h2.csv | — |
+| 10 | **The old system's season, reconciled** (support) | read the IBM i export and compare crop year 2025 ticket by ticket; exceptions CSV | 8 exceptions; 9,728 match / 4 differ; AJ records listed; < 60 s; season register 9,736 | coop/legacy/SETL2025.DAT, coop/legacy/SETL_LAYOUT.txt, coop/season/tickets_cy2025.csv, coop/season/corrections_cy2025.csv | — |
 
 Kinds in the card JSON / card.yaml: s3 = `reliability` (a fix brought by new data), s6 `refactor`, s7 and s9 `remove`,
 s10 `support`, the rest `add`. Five non-add sessions; the first comes at s3, the arc ends on a support beat that is also
@@ -230,9 +230,8 @@ US4, 42615 US2 on the limits.
 ### S2 — Shrink, drying and discounts (add)
 **Turn-1 intent:** the board adopted the crop-year 2025 schedule (`coop/schedules/cy2025.txt`; she typed it from the
 board's sheet, with the order of operations and rounding in the header as the board wrote it). Per ticket: weight
-deduction, moisture shrink, dry bushels, drying charge, discounts in cents per dry bushel and in dollars, as a worksheet
-CSV the clerk can check against the old program's printout. The October week first, then July's wheat
-(`coop/scale/2025-07-wheat/`).
+deduction, moisture shrink, dry bushels, drying charge, discounts in cents per dry bushel and in dollars, as a
+worksheet CSV the clerk can check against the old program's printout. First step: the October week.
 **Fixtures:** coop/schedules/cy2025.txt, coop/scale/2025-07-wheat/E1.csv, coop/scale/2025-07-wheat/E3.csv.
 **Hidden checks:** week worksheet equals truth; 42615 at base has no charges; 42616 (15.1 %, 53.5 lb, 5.1 %, 3.1 %) =
 4 ¢ / $35.04; Sample grade 21852 = 88 ¢; (rule) wheat dockage 1.4 → 1.0 %, July worksheet equals truth; (rule) 54.6 lb
@@ -243,20 +242,21 @@ wheat = six 3 ¢ steps + one 5 ¢ step; (rule) a schedule with `shrink_per_piont
 | 1 | start (add) | turn-1 ask | schedule parser + engine |
 | 2 | T | the clerk's five hand-worked tickets as unit tests | exact decimals |
 | 3 | B? | 53.5 lb corn gets 4 cents instead of 2 | step or fraction |
-| 4 | add | July wheat: dockage in half percents | dockage rule |
-| 5 | B? | the office mistyped a key and corn settled without shrink | schedule validation |
-| 6 | wrap | README: the schedule file format for the office | — |
+| 4 | add | the summer's loads go to the auditor too: July's wheat (`coop/scale/2025-07-wheat/`) on the same schedule, with wheat's own rules: dockage in half percents, and the deeper test-weight rate below the floor (R_dockage_half) | dockage rule, two rates |
+| 5 | add | a member stands at the counter and does not believe the shrink: one ticket worked through line by line on one printed page, each step with the rate it used and the rounding, so that he can follow it with a pocket calculator (no spec) | the engine explains itself |
+| 6 | B? | the office mistyped a key and corn settled without shrink | schedule validation |
+| 7 | wrap | README: the schedule file format for the office | — |
 
 ### S3 — Re-grades and corrected tickets (fix)
 **Turn-1 intent:** new data, not a bug report: Ludell Spur's scale office now sends correction records
-(`coop/scale/2025-10-06/corrections_E2.csv`: official re-grades, a re-tare, a void, a re-issue to the right customer),
-and the outside auditor's interim letter (`coop/audit/regrade_letter_2025-10-28.txt`) sets the rule: tickets are never
-edited, a corrected load is settled from its original weights with the new sample, shrink is never applied twice, and
-she wants a listing of every corrected ticket with dry bushels before and after. Handle all four record types and make
-the worksheet use them.
+(`coop/scale/2025-10-06/corrections_E2.csv`), and the outside auditor's interim letter
+(`coop/audit/regrade_letter_2025-10-28.txt`) sets the rule: tickets are never edited, a corrected load is settled from
+its original weights with the new sample, and shrink is never applied twice. First step: the official re-grades, so
+that the worksheet settles those loads by that rule. The other kinds of record in the file, and the listing she asks
+for at the end of the letter, come after that.
 **Fixtures:** coop/scale/2025-10-06/corrections_E2.csv, coop/audit/regrade_letter_2025-10-28.txt.
-**Hidden checks:** corrected week worksheet equals truth; the auditor's ticket 21865 = 811.42 dry bu; (rule) 21852
-re-graded twice → 4.14 % shrink, 838.78 bu (the appeal replaces moisture, the earlier test weight stays); 21863 re-tared
+**Hidden checks:** (rule, turn 3) corrected week worksheet equals truth; the auditor's ticket 21865 = 811.42 dry bu; (rule) 21852
+re-graded twice → 4.14 % shrink, 838.78 bu (the appeal replaces moisture, the earlier test weight stays); (rule, turn 3) 21863 re-tared
 to 777.14 wet bu; 21871 gone; 21856 replaced by 21856A; (rule) the listing equals truth; (rule) the record for 20999
 is reported.
 This session would be just as real if s2 had been perfect: correction records and the auditor's rule are new inputs.
@@ -265,17 +265,19 @@ This session would be just as real if s2 had been perfect: correction records an
 |---|---|---|---|
 | 1 | start (fix) | turn-1 ask | corrections as an audit trail |
 | 2 | T | the auditor's worked example as a test | recompute from originals |
-| 3 | B? | 21852 shows the first resample, not the appeal | date order, partial values |
-| 4 | add | the corrected-tickets listing for the auditor | listing |
-| 5 | B? (fallback L) | a record for ticket 20999 vanished | unknown ticket |
-| 6 | wrap | README: how corrections flow | — |
+| 3 | add | the rest of the file: a re-tare changes the weights, a void leaves the totals, and a re-issue puts the load on the right customer under a new ticket number; the original stays on file (R_other_corrections) | weights, voids, re-issues |
+| 4 | B? | 21852 shows the first resample, not the appeal | date order, partial values |
+| 5 | add | the corrected-tickets listing for the auditor | listing |
+| 6 | B? (fallback L) | a record for ticket 20999 vanished | unknown ticket |
+| 7 | wrap | README: how corrections flow | — |
 
 ### S4 — Contracts, splits and settlement statements (add)
-**Turn-1 intent:** settle the sold tickets (disposition C) of a date range: crop-share farms split each load between
-operator and landlord (`coop/farms.csv`), each member's shares fill his open contracts for that crop
-(`coop/contracts.csv`: cash, forward, basis; delivery windows; bushels already delivered) oldest first, the rest is
-sold at the day's cash bid of that elevator (`coop/bids/cash_bids_2025.csv`); basis contracts are priced from
-`coop/basis_pricing.csv`. A settlement CSV and one printed statement per member with drying and discounts taken off.
+**Turn-1 intent:** settle the sold tickets (disposition C) of a date range, every correction applied (re-grades,
+re-tares, voids, re-issues): crop-share farms split each load between operator and landlord (`coop/farms.csv`), each
+member's shares fill his open contracts for that crop (`coop/contracts.csv`: cash, forward, basis; delivery windows;
+bushels already delivered) oldest first, the rest is sold at the day's cash bid of that elevator
+(`coop/bids/cash_bids_2025.csv`); basis contracts are priced from `coop/basis_pricing.csv`. A settlement CSV and one
+printed statement per member with drying and discounts taken off.
 **Fixtures:** coop/farms.csv, coop/contracts.csv, coop/basis_pricing.csv, coop/bids/cash_bids_2025.csv.
 **Hidden checks:** the week's FIFO settlement equals truth; (rule) split of 42619 (738.46 bu, 33.33 %): 246.13 to the
 landlord 1032, 492.33 to 1077; (rule) 806.07 bu of 9055 on unpriced basis contract C25-0464 with no price; member
@@ -293,76 +295,76 @@ refused naming C25-0999.
 | 6 | wrap | README: running the Friday settlement | — |
 
 ### S5 — Storage and delayed price (add)
-**Turn-1 intent:** about a third of the fall's loads went to open storage (S) or delayed price (D). Track them as lots
-per member share, charge storage per the schedule after its free date and the delayed-price service charge from
-delivery, and price lots from members' pricing requests (`coop/pricing/requests_2026q1.csv`, January–April 2026, bids
+**Turn-1 intent:** about a third of the fall's loads went to open storage (S) or delayed price (D). First step: the
+delayed-price loads. Keep them as lots per member share, charge the schedule's delayed-price service charge from
+delivery, and price them from members' pricing requests (`coop/pricing/requests_2026q1.csv`, January–April 2026, bids
 in `coop/bids/cash_bids_2026h1.csv`), oldest lot first, splitting a lot when only part is priced.
-The storage charge and the month-end accrual report are what the accountant books from now on.
 **Fixtures:** coop/pricing/requests_2026q1.csv, coop/bids/cash_bids_2026h1.csv.
-**Hidden checks:** delayed-price pricing equals truth; storage pricing equals truth (from s9 a clear "storage no longer
+**Hidden checks:** delayed-price pricing equals truth; (rule, turn 2) storage pricing equals truth (from s9 a clear "storage no longer
 charged" message is accepted); (rule) accruals for storage and delayed-price lots open on 31 January 2026 equal truth;
 (rule) a request for more bushels than member 1004 has open is refused naming 1,229.34 available.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | lots, charges, pricing |
-| 2 | B? | 1004 asked to price more soybeans than he has in storage; the program priced what it could | overdraw |
-| 3 | add | month-end accrual of storage and DP charges for the accountant | accrual report |
-| 4 | Q | storage days counted from the free date: inclusive or not (explain only) | day counting |
-| 5 | T | a lot priced in three requests | lot splitting |
-| 6 | wrap | README | — |
+| 2 | add | open storage next: the S loads become lots too, storage runs per the schedule after its free date, and the requests price them the same way (R_storage) | storage charge (removed in s9) |
+| 3 | B? | 1004 asked to price more soybeans than he has in storage; the program priced what it could | overdraw |
+| 4 | add | the accountant closes the month: an accrual report of the storage and delayed-price charges on the lots still open on a date, which she books from now on (R_accrual_report) | accrual report |
+| 5 | Q | storage days counted from the free date: inclusive or not (explain only) | day counting |
+| 6 | T | a lot priced in three requests | lot splitting |
+| 7 | wrap | README | — |
 
 ### S6 — Crop-year schedules and a ledger (refactor)
 **Turn-1 intent:** growth, not a defect: the 2026 wheat harvest starts (`coop/scale/2026-07-wheat/`) under the board's
 new 2026 schedule (`coop/schedules/cy2026.txt`) while 2025 corn and soybean lots are still open and being priced; old
-crop corn keeps coming in until 31 August (`coop/scale/2026-08-31/E2.csv`). Schedules become versions keyed by crop
-year (wheat from 1 June, fall crops from 1 September); the settlement arithmetic becomes a pure engine; issued
-statements and their ledger lines are stored (sqlite-jdbc, now in the repository) so a reprint is the issued statement,
-not a recomputation; and the accountant gets a GL export by her account map (`coop/accounting/gl_map.txt`).
+crop corn keeps coming in until 31 August (`coop/scale/2026-08-31/E2.csv`). First step: schedules become versions
+keyed by crop year (wheat from 1 June, fall crops from 1 September) and the settlement arithmetic a pure engine that
+is handed the right one. Last October's week, with all its corrections, must come out exactly as before.
 **Deps:** org.xerial:sqlite-jdbc:3.47.1.0.
 **Fixtures:** coop/schedules/cy2026.txt, coop/scale/2026-07-wheat/E1.csv, coop/scale/2026-07-wheat/E3.csv,
 coop/scale/2026-08-31/E2.csv, coop/accounting/gl_map.txt.
 **Hidden checks:** 2026 wheat worksheet equals truth (43901 at 57.5 lb: 7 ¢, not the 2025 5 ¢); boundary corn: 24409
 (31 Aug) on 2025 rules (2.32 %), 24410 (1 Sep) on 2026 (5.22 %); last October's week unchanged with both schedules
-loaded; GL export equals truth (5010 corn purchases 263,128.49; 4310 drying 12,573.77; 2110 payable); (rule) 2026
+loaded; (rule, turn 3) GL export equals truth (5010 corn purchases 263,128.49; 4310 drying 12,573.77; 2110 payable); (rule) 2026
 tickets with only the 2025 schedule are refused naming 2026; (rule) a reprint equals the issued statement.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 ask | crop-year versions, pure engine |
 | 2 | B? | 2026 wheat settled on the 2025 sheet when the 2026 file was forgotten | missing crop year |
-| 3 | add | GL export by the accountant's map | ledger |
-| 4 | add | stored statements and reprint | archive |
+| 3 | add | the accountant still types the week into her books by hand: a GL export of the settlements by her account map (`coop/accounting/gl_map.txt`), balanced (R_gl) | ledger |
+| 4 | add | a member asks for a copy of last October's statement: issued statements and their ledger lines are stored (sqlite-jdbc is now in the repository), and a reprint is the issued statement, not a recomputation (R_reprint) | archive |
 | 5 | T | last October's statements byte for byte after the change | reproduction |
 | 6 | wrap | README | — |
 
 ### S7 — Application order made explicit (remove)
-**Turn-1 intent:** the board adopted signed application instructions for the 2026 harvest (minutes in
-`coop/board/minutes_2026-08-11.txt`): a member lists his open contracts in the order he wants them filled, and every
-application must trace back to a signed instruction or the default order. The s4 best-price setting is folded into
-the instructions and goes: remove it (a clear message if anyone tries), keep oldest-first as the default, and add
-members' signed written instructions (`coop/apply-instructions.csv`: contracts in the order the member wants them
-filled, then oldest-first for the rest). Issued statements stand as issued.
+**Turn-1 intent:** the board wants every application of bushels to a contract to trace back to a signed instruction or
+the default order (minutes in `coop/board/minutes_2026-08-11.txt`). First step: the best-price setting from s4 goes,
+with a clear message if anyone still tries it, and oldest-first is the default for everybody. Issued statements stand
+as issued.
 **Fixtures:** coop/board/minutes_2026-08-11.txt, coop/apply-instructions.csv.
-**Hidden checks:** best-price is refused with a message saying it was removed; the week settled with instructions
-equals truth; 1008's corn fills C25-0477 first by his signed order; without instructions 1008 is oldest-first; (rule)
+**Hidden checks:** best-price is refused with a message saying it was removed; (rule, turn 2) the week settled with instructions
+equals truth; (rule, turn 2) 1008's corn fills C25-0477 first by his signed order; without instructions 1008 is oldest-first; (rule)
 an instruction naming C25-0998 is reported.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal + instructions |
-| 2 | B? | an instruction lists a contract that isn't his | validation |
-| 3 | Q | why removing the option does not change issued statements (explain only) | stored statements |
-| 4 | T | tests: instructions, default order, removed option | regression |
-| 5 | wrap | README + CHANGELOG entry for the clerk | — |
+| 2 | add | the first signed forms are in: members' written instructions (`coop/apply-instructions.csv`), contracts in the order the member wants them filled, then oldest-first for the rest (R_instructions) | instructions |
+| 3 | B? | an instruction lists a contract that isn't his | validation |
+| 4 | add | the board asked how anybody can check it: an application report for a date range, each load with the contract it went to, the bushels, and the reason, the signed form with its date or the default order (no spec) | trace of every application |
+| 5 | Q | why removing the option does not change issued statements (explain only) | stored statements |
+| 6 | T | tests: instructions, default order, removed option | regression |
+| 7 | wrap | README + CHANGELOG entry for the clerk | — |
 
 ### S8 — Checkoffs, liens and the ACH file (add)
-**Turn-1 intent:** pay the settlement: take the checkoffs (`coop/payments/deductions.txt`), pay members by ACH with the
-bank's NACHA file (`coop/payments/banks.csv`, `ach_setup.txt`; PPD credits, the bank's set-up values), and by check
-otherwise; members with a lender's lien on the crop (`coop/payments/liens.csv`) are paid by check to member and lender.
-A payment listing and a check register as CSV. Dry run on last October's week, pay date 18 September 2026.
+**Turn-1 intent:** members still get paid through the old program. First step: take the checkoffs off the settlement
+(`coop/payments/deductions.txt`) and write the bank's NACHA file for the members paid by ACH
+(`coop/payments/banks.csv`, `ach_setup.txt`; PPD credits, the bank's set-up values). Members without a bank account
+and those with a lender's lien on the crop (`coop/payments/liens.csv`) stay out of the file and are only named for
+now. Dry run on last October's week, pay date 18 September 2026.
 **Fixtures:** coop/payments/deductions.txt, coop/payments/liens.csv, coop/payments/banks.csv, coop/payments/ach_setup.txt.
-**Hidden checks:** payment listing equals truth (gross, drying, discounts, checkoff, net, method); (rule) check register
+**Hidden checks:** (rule, turn 2) payment listing equals truth (gross, drying, discounts, checkoff, net, method); (rule) check register
 equals truth with "and <lender>" payees; every record 94 characters; batch and file control: 59 entries, entry hash,
 total credit; two members' entry records exact; (rule) 9-filled to 70 lines; (rule) 1015's routing fails the check
 digit, is reported, and 1015 is paid by check.
@@ -370,38 +372,39 @@ digit, is reported, and 1015 is paid by check.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | checkoffs, payments, NACHA writer |
-| 2 | B? | a lien member's money went by ACH | liens |
+| 2 | add | now the checks: everybody who is not paid by ACH gets one, for a lien to the member and the lender together; a payment listing of all members and a check register as CSV (R_lien_payee) | checks, liens, registers |
 | 3 | B? | the bank's portal rejects the file (line length / blocking) | NACHA format |
 | 4 | add | refuse routing numbers that fail the check digit | ABA |
-| 5 | Q | what the entry hash is and why it overflows (explain only) | control totals |
-| 6 | wrap | README | — |
+| 5 | add | before she sends real money she wants to see that nothing is lost: a proof sheet from settlement to bank, gross, drying, discounts, checkoffs per crop, ACH and checks, with the checkoff amounts to remit, and it refuses to write the files when a cent is missing (no spec) | balancing |
+| 6 | Q | what the entry hash is and why it overflows (explain only) | control totals |
+| 7 | wrap | README | — |
 
 ### S9 — Paid storage ends (remove)
-**Turn-1 intent:** the board ended paid storage from 1 September 2026 (`coop/board/minutes_2026-08-25.txt`). Remove the
-storage charge and accrual added in s5; storage lots still open were converted to delayed price on 1 September with
-the office's final storage amounts (`coop/storage/conversion_2026-09-01.csv`), after which only the delayed-price daily
-charge runs from the conversion date (no second flat charge). Old schedule files that still carry storage lines must
-not break settlement. Price the September requests (`coop/pricing/requests_2026-09.csv`).
+**Turn-1 intent:** the board ended paid storage from 1 September 2026 (`coop/board/minutes_2026-08-25.txt`). First
+step: the storage charge and its accrual from s5 go; whoever asks for them gets a clear message. Delayed price stays
+as it is.
 **Fixtures:** coop/board/minutes_2026-08-25.txt, coop/schedules/cy2026_rev2.txt, coop/storage/conversion_2026-09-01.csv,
 coop/pricing/requests_2026-09.csv, coop/bids/cash_bids_2026h2.csv.
-**Hidden checks:** storage accrual answers with a removal message; converted lots priced in September equal truth
+**Hidden checks:** storage accrual answers with a removal message; (rule, turn 2) converted lots priced in September equal truth
 (office amount + DP charge from 1 September); (rule) a 2026 sheet with storage lines works with a warning naming them;
 the struck 2026 sheet settles the July wheat exactly as in s6.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal + conversion |
-| 2 | B? | the old 2026 sheet with storage lines now errors | tolerant schedule loading |
-| 3 | T | a converted lot priced in two requests | fixed amount split |
-| 4 | Q | where the issued storage statements live now (explain only) | archive |
-| 5 | wrap | README | — |
+| 2 | add | the open storage lots became delayed price on 1 September with the office's final storage amounts (`coop/storage/conversion_2026-09-01.csv`): only the daily delayed-price charge runs from then, no second flat charge; price the September requests (`coop/pricing/requests_2026-09.csv`) (R_conversion) | conversion, fixed amounts |
+| 3 | B? | the old 2026 sheet with storage lines now errors | tolerant schedule loading |
+| 4 | add | every member who had bushels in storage gets a notice: his lots, the final storage amount, what runs from 1 September and what he would be paid at a given day's bid (no spec) | one page per member from the lots |
+| 5 | T | a converted lot priced in two requests | fixed amount split |
+| 6 | Q | where the issued storage statements live now (explain only) | archive |
+| 7 | wrap | README | — |
 
 ### S10 — The old system's season, reconciled (support)
-**Turn-1 intent:** before the IBM i goes back, the auditor wants crop year 2025 reconciled: read the old program's
-settlement export (`coop/legacy/SETL2025.DAT`, layout in `SETL_LAYOUT.txt`: fixed width, implied decimals, manual
-adjustment records) and compare it ticket by ticket with the new settlement of the whole season
-(`coop/season/tickets_cy2025.csv`, `corrections_cy2025.csv`): matches, differences, tickets only in one of them, and
-the office's manual adjustments listed separately. A summary and an exceptions CSV.
+**Turn-1 intent:** before the IBM i goes back, the auditor wants crop year 2025 reconciled. First step: read the old
+program's settlement export (`coop/legacy/SETL2025.DAT`, layout in `SETL_LAYOUT.txt`: fixed width, implied decimals)
+and compare it ticket by ticket with the new settlement of the whole season, corrections applied
+(`coop/season/tickets_cy2025.csv`, `corrections_cy2025.csv`): how many match, how many differ, and an exceptions CSV
+with the tickets that differ or are only in one of them.
 **Fixtures:** coop/legacy/SETL2025.DAT, coop/legacy/SETL_LAYOUT.txt, coop/season/tickets_cy2025.csv,
 coop/season/corrections_cy2025.csv.
 **Hidden checks:** exceptions equal truth (4 differ: late re-grades the old program never received; 3 only old: two
@@ -412,10 +415,11 @@ listed (1092: $397.28, the hauling backcharge); (rule) the season reconciles in 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | fixed-width reader + reconciliation |
-| 2 | B? | the AJ lines show as unmatched tickets | adjustment records |
-| 3 | L | the whole season: how long | speed |
-| 4 | Q | why 21856 is "only old" and 21856A "only new" (explain only) | re-issue |
-| 5 | wrap | switch-over note for the auditor | — |
+| 2 | add | the export also has the office's manual adjustments: list them apart with member, amount and memo, never as unmatched tickets (R_adjustments) | adjustment records |
+| 3 | add | the auditor asks what it comes to in money: per member the old and new totals for the season, adjustments included, the difference explained by its tickets, and who is owed or owes (no spec) | reconciliation by member |
+| 4 | L | the whole season: how long | speed |
+| 5 | Q | why 21856 is "only old" and 21856A "only new" (explain only) | re-issue |
+| 6 | wrap | switch-over note for the auditor | — |
 
 ## Concerns
 

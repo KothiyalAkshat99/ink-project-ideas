@@ -1,0 +1,87 @@
+# One-page card for qsplit (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-queue-delay-decomposition.md.
+# Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-queue-delay-decomposition-i1
+idea: ranked-queue-delay-decomposition
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: qsplit-i1
+ses_prefix: gfqs
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'qsplit: a Go CLI (standard library; klauspost/compress zstd from s9) that reads OpenTelemetry Collector
+  file-exporter OTLP/JSON lines from a RabbitMQ-backed confirmation worker pool, rebuilds each job''s lifecycle,
+  aligns host clocks from chrony offsets, splits time into queued / working / retry-backoff / cancelled with unknown
+  jobs kept as null, compares two incident windows, lists the nearest-rank p99 tail per worker, packages a redacted
+  case that reruns to the same numbers, ingests a whole day of rotated .jsonl.zst files in any order, and saves
+  rerunnable recipes. No web output.'
+stack:
+  language: Go 1.27 (go 1.22 directive), CGO_ENABLED=0, go test; vendored from s9
+  deps_by_session:
+    s9: [github.com/klauspost/compress]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a service operations
+    engineer (SRE) at a ticketing company whose checkout confirmations run through a RabbitMQ worker pool, writes Go
+    for on-call tooling'
+roadmap:
+- {n: 1, theme: Read spans, kind: support, fixtures: [confirm-p99/one_job.jsonl],
+   turn1_intent: A tool that splits job latency for the post-mortems; first, one job's lifecycle in time order from the collector's OTLP/JSON lines.,
+   hidden_checks: lines in export order; enqueue 08:21:07.405 UTC; wrk-02 nack then wrk-06 ack; queue 0.178 s; total 6.227 s without the e-mail spans.}
+- {n: 2, theme: Phase durations, kind: add, fixtures: [confirm-p99/window_0900.jsonl],
+   turn1_intent: Queued / working / retry per job for the 09:00 window, adding up to the total.,
+   hidden_checks: 552 jobs; 54 retried; working 218.63 s; sample job to 2 ms; sums equal the total.}
+- {n: 3, theme: Retries and the cap, kind: add, fixtures: [confirm-p99/window_0900.jsonl, confirm-p99/rabbitmq/definitions-checkout.json],
+   turn1_intent: At most 4 attempts; work of dead-lettered jobs is cancelled.,
+   hidden_checks: 2 dead-lettered; 21 confirmed on the 4th attempt not capped; cancelled 6.76 s; attempts histogram.}
+- {n: 4, theme: Clock skew, kind: add, fixtures: [confirm-p99/clock_offsets.toml, confirm-p99/window_0900.jsonl],
+   turn1_intent: Subtract chrony offsets per host; no negative queue time.,
+   hidden_checks: queued sum -62.85 to 1.53 s; 59 negatives to 0; total 2020.9 s; wrk-08 missing named.}
+- {n: 5, theme: Missing spans, kind: support, fixtures: [confirm-p99/crash_wrk05_1404.jsonl],
+   turn1_intent: Jobs without a final settle stay unknown and out of sums and means.,
+   hidden_checks: 14 of 580 unknown; mean 12.22 s not 11.92; null in JSON; lost stretches 195.8 s.}
+- {n: 6, theme: Compare windows, kind: add, fixtures: [confirm-p99/window_0900.jsonl, confirm-p99/window_1400.jsonl],
+   turn1_intent: 09:00 vs 14:00 mean seconds per job per phase; which grew.,
+   hidden_checks: mean total 3.66 to 10.97 s; with the TTL split queued grew most (+2.94 s) not retry.}
+- {n: 7, theme: Tail filter, kind: add, fixtures: [confirm-p99/window_1400.jsonl],
+   turn1_intent: Jobs above the nearest-rank p99 per worker.,
+   hidden_checks: N 1505, p99 93.809 s, 15 above (16 if interpolated); wrk-02 5; own p99 per worker.}
+- {n: 8, theme: Incident case, kind: add, fixtures: [confirm-p99/window_1400.jsonl],
+   turn1_intent: Redacted case of the tail jobs that reruns to the same numbers alone.,
+   hidden_checks: case alone 15 jobs 1495.73 s; no e-mails; trace ids kept; customer numbers in error text redacted.}
+- {n: 9, theme: Big exports, kind: optimise, fixtures: [confirm-p99/day-2026-11-18/],
+   turn1_intent: A whole day of rotated .jsonl.zst files, same totals in any order, fast and lean.,
+   hidden_checks: 64313 jobs, 14 unknown, 59504 s in any order; under 90 s and 1.5 GB; duplicates counted once.}
+- {n: 10, theme: Reproducible breakdown, kind: refactor, fixtures: [confirm-p99/window_1400.jsonl, confirm-p99/clock_offsets.toml],
+   turn1_intent: "The post-mortem reviewers must get her numbers without her. First: save what a breakdown used (the input files with their checksums, the offsets file, window and filters such as the p99 tail) as a recipe file, and a command that reruns a recipe and prints the same numbers.",
+   hidden_checks: rerun p99 93.809 s and 15 jobs; identical twice; changed input refused; runbook.}
+assets:
+  manifest: assets/ranked-queue-delay-decomposition/ASSETS.md
+  file_manifest: assets/ranked-queue-delay-decomposition/MANIFEST.json
+  samples: assets/ranked-queue-delay-decomposition/samples/
+  check_inputs: assets/ranked-queue-delay-decomposition/check_inputs/
+  generators: assets/ranked-queue-delay-decomposition/gen/
+  truth: assets/ranked-queue-delay-decomposition/truth/
+checks:
+  dir: checks/ranked-queue-delay-decomposition/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.27 (GOTOOLCHAIN=local, GOPROXY=off), no modules s1-s8, vendored klauspost/compress from s9, CGO_ENABLED=0
+  system_libs: none
+  system_packages: []
+  qa_tools: none beyond coreutils
+  asset_build: Python 3.14 (compression.zstd, libzstd 1.5.7) only to regenerate the s9 day files; samples need Python 3 stdlib
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 20, s9-s10: 47}
+  build_dirs_mb: {vendor: 2, gocache: 120}
+  peak_ram_mb_s9: 1536
+  difficulty: 3
+  asset_tier: generated
+  deps_by_session:
+    s9:
+    - github.com/klauspost/compress v1.18.0

@@ -123,14 +123,14 @@ field report line, a compiler message), never truth values.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **One reach, the method from the manual** (add) | why the Fortran kernel has to be rewritten; Muskingum-Cunge per the notes on one reach; CLI CSV | one-reach hydrograph; peak | `networks/gbm_main.cfg`, `events/2024/boundary.csv`, `notes/routing_method.txt`, `notes/cli_output.txt` | B X not clamped, B Qref two-point, add units in the header, add peak and lag summary | none |
-| 2 | **The network and the old C interface** (add; X1, X2 planted) | network order, confluences, lateral; `libfloodkern.so` with v1 `floodkern.h`; ffdrive and the ctypes script run | network CSV; ffdrive; Python peaks; v1 C caller | `legacy/include/floodkern.h`, `legacy/driver/ffdrive.c`, `legacy/python/run_forecast.py` | B boundary order, B string lifetime, Q cdylib name | none |
+| 2 | **The network and the old C interface** (add; X1, X2 planted) | route the whole network: order, confluences, lateral inflow | network CSV; ffdrive; Python peaks; v1 C caller | `legacy/include/floodkern.h`, `legacy/driver/ffdrive.c`, `legacy/python/run_forecast.py` | add old C interface for ffdrive, B boundary order, add ctypes script, add cusec mode, Q cdylib name | none |
 | 3 | **Matching the old kernel** (support; Tolerance) | compare with legacy outputs 2022/2023; 2024 kept back | 2024 within 0.5 m3/s; stages within 1 cm | `legacy/outputs/2022_outflow.csv`, `legacy/outputs/2023_outflow.csv`, `events/2022/boundary.csv`, `events/2023/boundary.csv` | B lateral applied after, B steady start | none |
 | 4 | **Stages, ratings and danger levels** (add) | rating curves, danger report for the morning bulletin | danger report; Goalundo below; first crossing BST | `networks/ratings_2024.csv`, `notes/danger_report.txt` | B >= vs >, B UTC time | none |
-| 5 | **Interface v2 without breaking v1** (add; **H11**) | `floodkern2.h` draft: version, ensemble entry, last error; v1 untouched | v1 caller unchanged; ffdrive; v2 caller; Python | `notes/floodkern2_draft.h` | O symbol renamed, B error state global, W v1 struct changed | none |
+| 5 | **Interface v2 without breaking v1** (add; **H11**) | `floodkern2.h` beside an untouched v1: version string and per-thread last error | v1 caller unchanged; ffdrive; v2 caller; Python | `notes/floodkern2_draft.h` | O symbol renamed, add ensemble entry, B error state global, add v2 ctypes script, T ABI tests | none |
 | 6 | **The Sunamganj flash flood** (reliability) | field report: split reaches when c dt > L | flash event; Markuli peak; big rivers unchanged | `notes/field_report_sunamganj_2026-04-04.txt`, `networks/haor_northeast.cfg`, `networks/ratings_haor_2026.csv`, `events/2026_flash/boundary.csv` | B always split, O monsoon changed | none |
 | 7 | **Fifty-one members in parallel** (optimise; **H5**) | ensemble with threads, stats CSV, identical bytes at any thread count | 1 thread equals truth; 8 threads same bytes; repeat | `events/2024_ensemble/members.csv`, `notes/ensemble.txt` | B mean summed in finish order, W lock everything | none |
 | 8 | **A Bangla bulletin** (add) | bulletin lines with Bengali digits and Bangla names | bulletin text; digits; below | `config/station_names_bn.csv`, `notes/bulletin_bn.txt` | B Latin digits, B cm rounding | none |
-| 9 | **The cusec mode goes** (remove; **H17**; X1) | refuse cusec configs, migrate with a report, keep the ABI symbol | refused with hint; report lines; migrated routes; v1 still links | `notes/retiring_cusec_mode.txt`, `networks/legacy/gbm_main_1998_cusec.cfg`, `networks/legacy/meghna_2004_cusec.cfg`, `events/1998/boundary_cusec.csv` | O v1 link error, B report rounding used | none |
+| 9 | **The cusec mode goes** (remove; **H17**; X1) | retire the cusec mode: refuse cusec configs with a migrate hint, keep the ABI symbol | refused with hint; report lines; migrated routes; v1 still links | `notes/retiring_cusec_mode.txt`, `networks/legacy/gbm_main_1998_cusec.cfg`, `networks/legacy/meghna_2004_cusec.cfg`, `events/1998/boundary_cusec.csv` | add migrate with a report, O v1 link error, B report rounding used, add folder migration, wrap | none |
 | 10 | **Hot start for the daily forecast** (add) | save state, resume, identical to the uninterrupted run | second half equals truth | `events/2024/boundary_part1.csv`, `events/2024/boundary_part2.csv`, `notes/hot_start.txt` | B inflow not saved, B step numbering | none |
 
 ## Session plans
@@ -164,23 +164,25 @@ network file format (`networks/gbm_main.cfg`), route one reach, and print the CS
 | 4 | add | the numbers she reads first, on one line after a run: inflow peak, outflow peak, when each comes, and the lag in hours | peak summary (no spec) |
 
 ### S2 — The network and the old C interface (add; X1, X2 planted)
-**Turn-1 intent:** the whole network (confluences, lateral inflow) and the library the old programs call: a cdylib
-named `floodkern` exporting exactly `floodkern.h` (`legacy/include/floodkern.h`), so `ffdrive`
-(`legacy/driver/ffdrive.c`) builds and runs against it unchanged and the students' ctypes script
-(`legacy/python/run_forecast.py`) works; `fk_set_units` as documented.
+**Turn-1 intent:** one reach is right; a forecast needs all of them. Route the whole network of
+`networks/gbm_main.cfg` in one run: every river down to the last reach in the right order, the flows added up where
+they meet, and the lateral inflow on the way, with the outflow of each reach in the same CSV.
 
 **Hidden checks:**
-- The 2024 network run equals truth; ffdrive's output equals it (2 decimals); the Python peaks equal truth.
-- A committed v1 caller (`check_inputs/abi/v1_caller.c`) prints the truth outflows and FK_ERR_FILE for a bad path.
+- The 2024 network run equals truth; (rule R_abi, turn 2) ffdrive's output equals it (2 decimals); (rule R_python, turn 4) the Python peaks equal
+  truth.
+- (rule R_abi, turn 2) A committed v1 caller (`check_inputs/abi/v1_caller.c`) prints the truth outflows and FK_ERR_FILE for a bad path.
 
 **Fixtures:** `legacy/include/floodkern.h`, `legacy/driver/ffdrive.c`, `legacy/python/run_forecast.py`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | network + exports | ABI |
-| 2 | B? | "ffdrive puts the Ganges flow into the Teesta" | boundary order |
-| 3 | B? | "the Python script prints garbage reach names" | string lifetime |
-| 4 | Q | cdylib name and soname (explain, then follow the driver's -lfloodkern) | linking |
+| 1 | start (add) | network + exports | network |
+| 2 | add | the forecast driver has to run on the new kernel without being touched: a cdylib named `floodkern` that exports exactly `legacy/include/floodkern.h`, so that `ffdrive` (`legacy/driver/ffdrive.c`) builds and runs against it | ABI |
+| 3 | B? | "ffdrive puts the Ganges flow into the Teesta" | boundary order |
+| 4 | add | the students drive the library from Python: their ctypes script (`legacy/python/run_forecast.py`) runs as it is, with the right reach names and peaks | string lifetime |
+| 5 | add | some old configs and programs still work in cusecs and feet: `fk_set_units` as the header documents it, and the same mode for the command line | X1 planted (no spec) |
+| 6 | Q | cdylib name and soname (explain, then follow the driver's -lfloodkern) | linking |
 
 ### S3 — Matching the old kernel (support; Tolerance)
 **Turn-1 intent:** before anyone trusts the rewrite, Dr. Rahman wants the legacy outputs reproduced: compare with
@@ -225,8 +227,10 @@ named `floodkern` exporting exactly `floodkern.h` (`legacy/include/floodkern.h`)
 | 2 | B? | "Bahadurabad crossed six hours earlier on the report than on the chart" | time zone |
 
 ### S5 — Interface v2 without breaking v1 (add; hard H11)
-**Turn-1 intent:** the drivers' maintainers agreed Nusrat's draft (`notes/floodkern2_draft.h`): a version string,
-an ensemble entry point, a per-thread last-error text; every v1 program must keep working without being rebuilt.
+**Turn-1 intent:** the drivers' maintainers agreed Nusrat's draft of a second interface (`notes/floodkern2_draft.h`),
+and the first rule is that every v1 program, `ffdrive` and the students' script included, must keep working without
+being rebuilt. Start with the small part of it next to the untouched v1: the version string and the last-error text,
+one per thread.
 
 **Hard part:**
 - *Why it is hard here:* v1 programs were compiled against `floodkern.h` years ago; any change to an exported
@@ -241,15 +245,18 @@ an ensemble entry point, a per-thread last-error text; every v1 program must kee
   `truth/v2_caller_2024.txt` (three members, `threads=0 -> 5`). The v1 specs keep running in every later session.
 
 **Hidden checks:**
-- v1 caller, ffdrive and Python unchanged; v2 caller equals truth.
+- v1 caller, ffdrive and Python unchanged; (rule R_ensemble, turn 3) v2 caller equals truth.
 
 **Fixtures:** `notes/floodkern2_draft.h`; check-only `check_inputs/abi/v2_caller.c`, `check_inputs/abi/members3_2024.f64`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | v2 exports | ABI growth |
+| 1 | start (add) | v2 exports | v2 exports next to v1 |
 | 2 | O? | "ffdrive: undefined symbol" | v1 kept |
-| 3 | B? | "the last error from one thread shows up in another" | per-thread state |
+| 3 | add | now the reason for v2, the ensemble entry point of the draft: many members routed in one call, in the layout and with the error codes the draft gives | ensemble layout, thread argument |
+| 4 | B? | "the last error from one thread shows up in another" | per-thread state |
+| 5 | add | the students should not have to write C for it: a second ctypes script next to the old one that runs a few members through v2 and prints each member's peaks, or the last-error text when something is wrong | v2 from Python (no spec) |
+| 6 | T | the old programs and the new interface in one test run, so that nobody can break v1 by accident | ABI tests |
 
 ### S6 — The Sunamganj flash flood (reliability)
 **Turn-1 intent:** the field report from Sunamganj (`notes/field_report_sunamganj_2026-04-04.txt`): on the haor
@@ -308,9 +315,10 @@ byte-for-byte the same for any thread count.
 | 2 | B? | "the numbers came out in English digits" | digits |
 
 ### S9 — The cusec mode goes (remove; hard H17; X1)
-**Turn-1 intent:** after two students lost a week to a config that said cusec while the data were m3/s, the
-methods meeting retired the mode (`notes/retiring_cusec_mode.txt`): refuse cusec configs with a pointer to
-`floodcore migrate`, migrate old configs and boundaries with a report, and keep `fk_set_units` linking.
+**Turn-1 intent:** after two students lost a week to a config that said cusec while the data were m3/s, the methods
+meeting retired the mode (`notes/retiring_cusec_mode.txt`). Take it out of the kernel and the command line: a cusec
+config is refused with a pointer to `floodcore migrate`, which comes next, and old programs that call `fk_set_units`
+still link.
 
 **Hard part:**
 - *Why it is hard here:* the unit mode runs through the parser (LENGTH_FT, WIDTH_FT), boundary reading, output
@@ -324,7 +332,7 @@ methods meeting retired the mode (`notes/retiring_cusec_mode.txt`): refuse cusec
   route to `truth/route_1998_migrated.csv`; the v1 caller still links and prints the same.
 
 **Hidden checks:**
-- Refusal with migrate hint; report lines; migrated routing equals truth; v1 caller unchanged.
+- Refusal with migrate hint; (rule R_migrate, turn 2) report lines and migrated routing equals truth; v1 caller unchanged.
 
 **Fixtures:** `notes/retiring_cusec_mode.txt`, `networks/legacy/gbm_main_1998_cusec.cfg`,
 `networks/legacy/meghna_2004_cusec.cfg`, `events/1998/boundary_cusec.csv`.
@@ -332,8 +340,11 @@ methods meeting retired the mode (`notes/retiring_cusec_mode.txt`): refuse cusec
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | refuse + migrate | removal |
-| 2 | O? | "ffdrive will not link any more" | ABI stub |
-| 3 | B? | "the migrated 1998 run differs in the 4th digit" | unrounded conversion |
+| 2 | add | `floodcore migrate`: an old config and its boundary file become SI ones, with a report of every converted value, old and new | faithful SI twin, report |
+| 3 | O? | "ffdrive will not link any more" | ABI stub |
+| 4 | B? | "the migrated 1998 run differs in the 4th digit" | unrounded conversion |
+| 5 | add | the archive has more of them: go through a folder, say which configs are still in cusecs, migrate those and leave the originals, with one summary at the end | batch migration (no spec) |
+| 6 | wrap | a page for the students: what changed and what to do with an old config | — |
 
 ### S10 — Hot start for the daily forecast (add)
 **Turn-1 intent:** the daily run should continue from yesterday's state (`notes/hot_start.txt`): save it after the

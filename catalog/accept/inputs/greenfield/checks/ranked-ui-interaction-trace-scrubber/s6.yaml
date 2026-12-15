@@ -1,0 +1,36 @@
+# s6 -- Missing events (support). Truth: truth/truth.json (s6, s6_crash).
+session: 6
+rules:
+  R_truncated: 'Turn 4 (add): a recording cut off by a crash is read up to the last complete event and said to be truncated.'
+specs:
+- id: s6.missing_marked
+  severity: unmissable
+  action: {name: attach_a11y, args: {trace: '{in:t}', a11y: '{in:a}'}}
+  inputs: {t: samples/captures/orca/fast_typing_orca.trace.json, a: samples/captures/orca/fast_typing_orca.a11y.jsonl}
+  expected:
+  - {compare: regex, value: '(?i)(\bseq\s*#?\s*4\b|#4\b|^\s*4\b|\bkey\s*4\b|''g''|"g"|\bg\b)[^\n]*missing|missing[^\n]*(\bseq\s*#?\s*4\b|#4\b|''g''|"g")'}
+  - {compare: regex, value: '(?i)(\bseq\s*#?\s*8\b|#8\b|^\s*8\b|\bkey\s*8\b|''s''|"s"|\bs\b)[^\n]*missing|missing[^\n]*(\bseq\s*#?\s*8\b|#8\b|''s''|"s")'}
+  how_they_know: Eva heard no count after g and after s (the listener log has nothing for them); the tool marks other
+    keys as missing or marks none
+- id: s6.late_announcements_kept
+  action: {name: attach_a11y, args: {trace: '{in:t}', a11y: '{in:a}'}}
+  inputs: {t: samples/captures/orca/fast_typing_orca.trace.json, a: samples/captures/orca/fast_typing_orca.a11y.jsonl}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s6.per_key.k5.delay_ms, tol: 0.5, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s6.per_key.k2.delay_ms, tol: 0.5, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s6.per_key.k9.delay_ms, tol: 0.5, match: any}
+  how_they_know: '"2 patients found" was spoken for q about 114 ms after the key (the app waits 100 ms) even though v
+    was already typed; the tool gives it to v with a delay of a few ms and calls q missing'
+- id: s6.crash_file
+  rule_id: R_truncated
+  action: {name: list_events, args: {trace: '{in:c}'}}
+  inputs: {c: samples/captures/orca/crash_while_typing.trace.json}
+  expected:
+  - {compare: regex, of: all, value: '(?i)truncat|cut off|incomplete|unexpected end|ended early|not closed|unterminated|partial'}
+  - {compare: numeric, truth: truth/truth.json, key: s6_crash.complete_events, tol: 1, match: any}
+  how_they_know: TandVy crashed while recording and the file just stops mid-line; the tool refuses the whole file
+    (parse error) instead of listing the 258 events that are there
+- id: s6.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

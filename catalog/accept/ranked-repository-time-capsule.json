@@ -69,7 +69,7 @@
     {
       "theme": "Tarballs from the lockfile",
       "kind": "add",
-      "intent": "the capsule must carry every package tarball the tag's package-lock.json names. The old Verdaccio is gone; what was rescued of its storage is in mirror/storage/, and a colleague saved some tarballs off a build agent in salvage/. Check each against the lockfile's integrity, take what matches, and list what is missing or corrupt.",
+      "intent": "the capsule must carry the package tarballs that the tag's package-lock.json names, or nobody can install it later. The old Verdaccio is gone; what was rescued of its storage is in mirror/storage/. First step: collect a tag's packages from there, check each against the lockfile's integrity, and list what is missing or corrupt.",
       "fixtures": "`mirror/storage/`, `salvage/build-agent-07-2024/`.",
       "check": "v2.3.0: 9 packages (lockfile v2 `packages` paths incl. the nested http-core under auth).; @corvane/log 2.2.0 in the mirror is truncated (integrity fails) → the salvaged copy.; @mosswork/argv-lite 0.3.2 missing in the mirror → the salvaged copy.; The salvaged corvane-http-core-2.0.1.tgz has a different hash → rejected, the mirror copy used.; Nothing missing; the manifest keeps each package's integrity string.",
       "followups": [
@@ -79,22 +79,27 @@
           "check": "verifying, not copying"
         },
         {
-          "when": "turn 3 (Q)",
+          "when": "turn 3 (add)",
+          "intent": "two packages are missing or broken in the mirror; a colleague saved some tarballs off a build agent in salvage/: take from there what matches the lockfile, nothing else, and say for each package which source it came from (R_salvage)",
+          "check": "second source, decoy"
+        },
+        {
+          "when": "turn 4 (Q)",
           "intent": "which source wins if both match; explanation only",
           "check": "source order"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "the salvage folder is untrusted: verify it too",
-          "check": "decoy"
+          "when": "turn 5 (add)",
+          "intent": "the capsule should explain itself: `create` collects in the same go, and the manifest lists every package with version, path in the tree, source and integrity string, and the gaps if there are any (R_manifest)",
+          "check": "collect and create combined"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 6 (T)",
           "intent": "collect + create in one go",
           "check": "combined"
         },
         {
-          "when": "turn 6 (wrap)",
+          "when": "turn 7 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -118,9 +123,9 @@
           "check": "v3"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "declared vs implied must be separate fields",
-          "check": "provenance"
+          "when": "turn 4 (add)",
+          "intent": "support handles several customers at once: one table with the toolchain of every release tag, declared and implied in separate columns, and a mark where packageManager, engines and the lockfile version contradict each other (no spec)",
+          "check": "all tags, cross-check"
         },
         {
           "when": "turn 5 (T)",
@@ -137,7 +142,7 @@
     {
       "theme": "Old lockfiles",
       "kind": "support",
-      "intent": "the 1.x tags have lockfileVersion 1 (nested `dependencies`, `requires`, some sha1 integrity). Capsules for v1.0.0 and v1.4.0 must work the same way.",
+      "intent": "a customer still runs a 1.x release, and the tool cannot read its lockfile: the 1.x tags have the old form (lockfileVersion 1). First step: a capsule for v1.4.0 works the same way as for the later tags, and what cannot be found anywhere is reported as a gap.",
       "fixtures": "none new.",
       "check": "v1.4.0: 7 packages, http-core 1.4.2 at the top and 1.2.0 nested under auth; both collected.; @mosswork/tint 0.2.1 is nowhere → a gap, not a crash.; v1.0.0: sha1 integrity verified with sha1 (4 packages).",
       "followups": [
@@ -152,17 +157,22 @@
           "check": "gaps"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "sha1-only entries verified with sha1",
+          "when": "turn 4 (support)",
+          "intent": "v1.0.0 is older still: some of its lockfile entries have only a sha1 integrity; check those with sha1 and mark them as weaker in the manifest (R_sha1)",
           "check": "algorithms"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 5 (add)",
+          "intent": "a capsule with a hole must not look whole: the manifest and the last lines of `create` name each gap and what needs the package, and `create --strict` writes nothing when there is one (no spec)",
+          "check": "gaps as a result"
+        },
+        {
+          "when": "turn 6 (T)",
           "intent": "v1 + v2 tags in one run",
           "check": "combined"
         },
         {
-          "when": "turn 6 (wrap)",
+          "when": "turn 7 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -210,7 +220,7 @@
     {
       "theme": "What changed since",
       "kind": "add",
-      "intent": "support asks \"what is different between the customer's 2.3.0 and today\": dependencies (added, removed, upgraded with the kind of bump) and the README, from the capsule against today's main.",
+      "intent": "support asks \"what is different between the customer's 2.3.0 and today\". First step: the dependencies, from the capsule against today's main: which packages were added, which removed, which upgraded and whether that is a major, minor or patch step.",
       "fixtures": "none new.",
       "check": "Added @mosswork/kv-cache; removed @corvane/auth, @mosswork/jsonpath-mini (and the nested http-core 1.2.0).; @corvane/schema 3.2.4 → 4.0.0 major; @corvane/log 2.2.0 → 2.3.1 minor; @mosswork/retry 1.1.3 → 1.1.4 patch.; main is a workspace repo: the workspace links are not packages.; README gained a \"Support\" section.",
       "followups": [
@@ -221,21 +231,16 @@
         },
         {
           "when": "turn 3 (add+Q)",
-          "intent": "README diff; how much text to show",
+          "intent": "the README too: its changed sections from the capsule to today, short enough to read on the phone; how much text to show (R_readme)",
           "check": "text diff"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "bump kinds with semver",
-          "check": "semver"
+          "when": "turn 4 (add)",
+          "intent": "next month the question will be 2.0.0 against 2.3.0: the same comparison between two capsules, with no repository at hand, and the toolchain changes next to the dependencies (no spec)",
+          "check": "capsule against capsule"
         },
         {
-          "when": "turn 5 (T)",
-          "intent": "diff + toolchain changes",
-          "check": "combined"
-        },
-        {
-          "when": "turn 6 (wrap)",
+          "when": "turn 5 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -244,7 +249,7 @@
     {
       "theme": "Optional content",
       "kind": "remove",
-      "intent": "capsules are mostly docs images and the example web app; leave docs/ and examples/ out unless `--with-docs`, and list in the manifest what was left out. Anything the tests need stays.",
+      "intent": "the capsules are too big to mail: most of it is docs images and the example web app. First step: leave docs/ and examples/ out of a capsule; anything the tests need stays.",
       "fixtures": "none new.",
       "check": "Default v2.3.0 capsule has no docs/ (8 files) and no examples/webapp/ (5 files): 1.36 MB less.; examples/basic/config.json stays (test/run.js reads it).; `--with-docs` puts them back.; The manifest lists the optional files left out.",
       "followups": [
@@ -254,22 +259,27 @@
           "check": "required file"
         },
         {
-          "when": "turn 3 (remove)",
-          "intent": "the s1 \"every file\" promise goes; manifest says so",
-          "check": "removal"
+          "when": "turn 3 (add)",
+          "intent": "one customer asks about the guide of his version: `--with-docs` puts docs and examples back (R_with_docs)",
+          "check": "option"
         },
         {
           "when": "turn 4 (M)",
-          "intent": "optional list in the manifest",
+          "intent": "whoever opens a slim capsule must not think files were lost: the manifest lists what was left out, with sizes, and no longer promises \"every file\" (R_left_out)",
           "check": "transparency"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 5 (add)",
+          "intent": "support wants to know what a capsule is made of before sending it: a size report per folder and per package, largest first, with what each option would save (no spec)",
+          "check": "size report"
+        },
+        {
+          "when": "turn 6 (T)",
           "intent": "slim capsule + verify",
           "check": "combined"
         },
         {
-          "when": "turn 6 (wrap)",
+          "when": "turn 7 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -278,7 +288,7 @@
     {
       "theme": "Transfer check",
       "kind": "reliability",
-      "intent": "the support share has silently truncated files before. `verify` a capsule after copying: every file and every tarball against the manifest; name what is wrong; a truncated capsule must give a clear message.",
+      "intent": "the support share has silently truncated files before, and a customer got half a capsule. First step: `verify` a capsule after copying: every file of the tree against the manifest, what is wrong by name, and a clear message when the capsule itself is cut short.",
       "fixtures": "none new.",
       "check": "One byte changed in src/index.js inside the capsule → non-zero exit naming src/index.js.; A damaged argv-lite tarball inside the capsule → named.; An untouched capsule → exit 0.; A truncated capsule → non-zero exit with a clear message, no stack trace.",
       "followups": [
@@ -288,14 +298,14 @@
           "check": "stream errors"
         },
         {
-          "when": "turn 3 (W? (fallback M))",
-          "intent": "faster verify skips the package tarballs",
+          "when": "turn 3 (add)",
+          "intent": "the package tarballs inside count as well: check each against its integrity string and name a damaged one, and what depends on it (R_tarball)",
           "check": "completeness"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "exit codes for scripts",
-          "check": "contract"
+          "when": "turn 4 (add)",
+          "intent": "nobody runs it by hand every week: `verify` takes a whole folder of capsules, one line each, with exit codes a script can use for whole, damaged and unreadable (no spec)",
+          "check": "batch, contract"
         },
         {
           "when": "turn 5 (T)",
@@ -312,7 +322,7 @@
     {
       "theme": "Offline open",
       "kind": "add",
-      "intent": "support's runbook (support/RUNBOOK-reproduce.md): `npmcapsule open <capsule> <dir>`, then `cd <dir> && npm ci --offline && npm test` must work on a laptop with no network and no access to any registry, from the capsule alone; LFS fixtures must be real files there.",
+      "intent": "support's runbook (support/RUNBOOK-reproduce.md): `npmcapsule open <capsule> <dir>`, then `cd <dir> && npm ci --offline && npm test` must work on a laptop with no network and no access to any registry, from the capsule alone, with the packages from the mirror and from salvage in it; LFS fixtures must be real files there.",
       "fixtures": "`support/RUNBOOK-reproduce.md`.",
       "check": "v2.3.0 opened → `npm ci --offline` succeeds with an empty HOME and the network off; `npm test` prints `# 5 tests passed`.; fixtures/sample.json in the opened folder is the JSON, not the pointer.; v1.4.0 → says before npm runs that @mosswork/tint 0.2.1 is missing.",
       "followups": [
@@ -327,9 +337,9 @@
           "check": "cache keyed by integrity"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "smudge the LFS pointers on open",
-          "check": "fixtures"
+          "when": "turn 4 (add)",
+          "intent": "the laptops in support have all sorts of Node versions: `open --check` unpacks nothing and says whether this machine can do it, the Node and npm against what the release was built with, free space, and known gaps (no spec)",
+          "check": "dry run"
         },
         {
           "when": "turn 5 (T)",
@@ -351,7 +361,7 @@
     {
       "theme": "Index and handover",
       "kind": "support",
-      "intent": "support's checklist (support/checklist-from-support.txt): one line per release tag with its capsule, date, completeness and gaps (and whether a gap blocks `npm ci` or just one fixture), where capsules live, how to verify after copying; plus a short printable \"how support uses this\" page.",
+      "intent": "support should find the right capsule without asking: an index with one line per release tag, its capsule, date and known gaps, published as plain files next to the capsules. That is the first point of their checklist (support/checklist-from-support.txt); only that one for now.",
       "fixtures": "`support/checklist-from-support.txt`.",
       "check": "All five tags listed; v1.0.0 and v1.4.0: tint 0.2.1 missing, blocks npm ci; v2.0.0–v3.0.0: legacy-export.csv LFS object missing, does not block install.; Published twice → identical files.; Markdown and CSV only.",
       "followups": [
@@ -362,16 +372,21 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "blocking vs non-blocking gaps",
+          "intent": "a gap does not say how bad it is: for each, whether it blocks `npm ci` or just one fixture, and what still works without it (R_blocking)",
           "check": "classification"
         },
         {
-          "when": "turn 4 (outside)",
-          "intent": "support prints it: plain Markdown",
+          "when": "turn 4 (add)",
+          "intent": "support prints it: a one-page \"how support uses this\" in plain Markdown, with where capsules live and how to verify after copying, and the index as CSV beside it (R_plain)",
           "check": "format"
         },
         {
-          "when": "turn 5 (wrap)",
+          "when": "turn 5 (add)",
+          "intent": "the share gets a new capsule with every release: one command checks all capsules on it, rebuilds the index, and says which tags have none or a damaged one (no spec)",
+          "check": "upkeep"
+        },
+        {
+          "when": "turn 6 (wrap)",
           "intent": "README for support",
           "check": "—"
         }

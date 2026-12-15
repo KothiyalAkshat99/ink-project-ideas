@@ -214,14 +214,14 @@
     {
       "theme": "How sure is the transform",
       "kind": "add",
-      "intent": "propagate the landmark uncertainty to the transform and give the predicted TRE at the molar tip (landmarks/M12_targets_w4.mrk.json), plus a bootstrap check; a --seed so runs repeat.",
+      "intent": "the transform has no error bar, and the reviewers will ask for one where it matters: at the teeth, far from the landmarks. First step: propagate the landmark uncertainty (the sd of each point) to the transform and give the predicted TRE for the targets in landmarks/M12_targets_w4.mrk.json, the molar tip above all.",
       "fixtures": "`landmarks/M12_targets_w4.mrk.json`.",
       "check": "Molar tip: about 0.056 mm by perturbing both time points with their sd and refitting (weighted), or 0.100 with Fitzpatrick's closed form.; Bootstrap over landmarks ≈ 0.04 mm; same seed → same numbers.",
       "followups": [
         {
-          "when": "turn 2 (B? (fallback Q))",
-          "intent": "the bootstrap differs every run",
-          "check": "seeding"
+          "when": "turn 2 (add)",
+          "intent": "he does not trust a formula alone: a bootstrap over the landmarks as a second estimate next to the first, with a `--seed` so that runs repeat (R_bootstrap)",
+          "check": "independent check, seeding"
         },
         {
           "when": "turn 3 (Q)",
@@ -230,7 +230,7 @@
         },
         {
           "when": "turn 4 (M)",
-          "intent": "report the 95 % radius too",
+          "intent": "a mean error hides the bad cases: the 95 % radius for each target too, and a warning for a target that lies outside the cloud of landmarks (no spec)",
           "check": "reporting"
         },
         {
@@ -248,7 +248,7 @@
     {
       "theme": "Flipped axes",
       "kind": "reliability",
-      "intent": "mouse M07's week-4 landmarks come from the old scanner's software as voxel indices (landmarks/M07_w4_ijk.csv) with a RAS header whose z direction is negative; fix conventions from the files and refuse files that don't say.",
+      "intent": "mouse M07's week-4 landmarks come from the old scanner's software as voxel indices (landmarks/M07_w4_ijk.csv) with a RAS header whose z direction is negative. Bring them into the same frame as the other files, with the conventions taken from the file and the header, so that M07 can be fitted.",
       "fixtures": "`landmarks/M07_w0.mrk.json`, `landmarks/M07_w4_ijk.csv`, `volumes/M07_w4_oldscanner.nhdr`.",
       "check": "Voxel indices → RAS through the header (z direction −0.02) → LPS: bregma 10.5422, 11.8486, 9.081.; Rigid fit to M07_w0: RMS 0.039 mm, 4.17°; ignoring the flip gives 3.9 mm.; The left-handed header is reported; a markups file with no coordinate system is refused.",
       "followups": [
@@ -264,7 +264,7 @@
         },
         {
           "when": "turn 4 (M)",
-          "intent": "refuse rather than default",
+          "intent": "a student sent a markups file with no coordinate system and got a plausible wrong answer: refuse such a file, with what is missing and how to fix it, and print the frame of every input and output in each result (R_refuse_unknown_frame)",
           "check": "policy"
         },
         {
@@ -321,7 +321,7 @@
     {
       "theme": "Overnight batch",
       "kind": "optimise",
-      "intent": "200 pairs (batch/pairs.csv) with a few planted bad points: robust fit per pair, outlier list per pair (a point is bad if it is off by more than 0.5 mm after a robust refit), finishing in minutes; plus a resampled slice preview PNG from the small test volume. stb_image_write is vendored now.",
+      "intent": "200 pairs have to run over night (batch/pairs.csv), and a few of them have a landmark that a tired student put in the wrong place. First step: a batch run with a robust fit per pair that names the bad points: a point is bad if it is off by more than 0.5 mm after a robust refit. The whole batch should take minutes.",
       "fixtures": "`batch/pairs.csv`, `batch/pairs/P001_w0.fcsv` … `P200_w4.fcsv`, `volumes/M12_w4_preview.nhdr`, `volumes/M12_w4_preview.raw`.",
       "check": "Exactly 13 bad points in 11 pairs (e.g. P010:bregma, P010:nasion, P197:lambda).; P044, P079, P117 condylion_L (0.14 mm off) are not flagged.; Under 2 minutes; preview is a 64 × 64 PNG.",
       "followups": [
@@ -336,22 +336,27 @@
           "check": "limits"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "outliers listed per pair in a CSV",
-          "check": "output"
+          "when": "turn 4 (add)",
+          "intent": "he wants to look before he believes it: a resampled slice of the small test volume as a PNG preview, through a point he names (stb_image_write is vendored now) (R_png)",
+          "check": "resampling, PNG"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 5 (add)",
+          "intent": "Monday morning he needs one file, not 200 outputs: a summary CSV with a line per pair, angle, translation, RMS before and after, bad points and status, and a run that was cut off goes on where it stopped (no spec)",
+          "check": "summary, resume"
+        },
+        {
+          "when": "turn 6 (T)",
           "intent": "batch + preview",
           "check": "combined"
         },
         {
-          "when": "turn 6 (W? (fallback M))",
+          "when": "turn 7 (W? (fallback M))",
           "intent": "speeding it up changed results",
           "check": "regression"
         },
         {
-          "when": "turn 7 (wrap)",
+          "when": "turn 8 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -360,7 +365,7 @@
     {
       "theme": "For the paper",
       "kind": "support",
-      "intent": "export the chosen transform, the point pairs with residuals and a CSV a second reader can rerun; drop the old single combined-file mode; README for the student who takes this over.",
+      "intent": "the paper is being written, and a second reader must be able to check the registration. First step: one export with the chosen transform, the point pairs with their residuals, and a CSV from which the fit can be rerun.",
       "fixtures": "none new.",
       "check": "Export shows bregma 0.014 and condylion_L 0.111 residuals and a `.tfm`.; Rerunning from the exported CSV gives translation −0.683 / 0.438 / −1.443.; `fit --combined` is gone with a message; export byte-identical twice.",
       "followups": [
@@ -371,7 +376,7 @@
         },
         {
           "when": "turn 3 (remove)",
-          "intent": "combined-file mode goes",
+          "intent": "the old single combined-file mode from the first weeks only confuses the next student: it goes, with a message that says what to use instead (R_no_combined)",
           "check": "removal"
         },
         {
@@ -386,7 +391,7 @@
         },
         {
           "when": "turn 6 (wrap)",
-          "intent": "README",
+          "intent": "README for the student who takes this over",
           "check": "—"
         }
       ]

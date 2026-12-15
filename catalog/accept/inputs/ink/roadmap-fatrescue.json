@@ -1,0 +1,65 @@
+{
+  "project": "fatrescue",
+  "about": "I run a small computer repair shop after ten years of C firmware work. Customers bring dead camera cards and sticks; I image them with dd and need my own read-only recovery tool: real names and dates from FAT and exFAT, deleted files, carving of photos and fragmented videos, damaged media, a job list and a report I can print for the customer.",
+  "persona": "Repair-shop owner and former C firmware engineer who builds his own read-only disk-image recovery tool",
+  "empty": "Start with a CMake C11 executable, third_party/greatest.h and a CTest smoke test that prints the project name and a local smoke check.",
+  "marker": "CMakeLists.txt",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "What's on this SD image",
+      "goals": "Oskar wants his own recovery tool in C for the cards customers bring to his shop, working only on dd images and never writing to them. First move: info shows the partitions and ls lists every file and folder with size and dates as CSV.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Get them out, with proper names",
+      "goals": "listing is not enough, the customer wants the files. `fatrescue get IMG OUT` copies everything out into a folder with the same structure and the correct dates. The first job for it is `images/s2/stick-polish.img` from a customer in Łódź: the names have to come out the way the customer knows them, Polish letters included.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — in the Zdjęcia_ślub folder files carry each other's names: 'tort.jpg' shows the church\n- turn 3 (B? (fallback Q: which code page is assumed, explanation only)) — some old camera files show as 'ZA?????.JPG'\n- turn 4 (add) — every extract leaves an MD5 manifest he can hand over with the files: each file once, under its final name, and `md5sum -c` in the folder passes\n- turn 5 (support) — a Czech customer may be next: the code page as a setting, default Polish, and the output says which one was used\n- turn 6 (M) — on a name clash add (2) and continue\n- turn 7 (add+T) — extract only one DCIM folder of the wedding card (`--path DIR`), with its own manifest, and check it against ls",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Deleted photos",
+      "goals": "a classic job: the customer deleted the whole DCIM folder by mistake (`images/s3/sd-deleted.img`). Before he promises anything he wants to see what is still there: `fatrescue ls IMG --deleted` lists the deleted files with their names and says for each one whether it is complete, partial (and how many bytes are still good) or overwritten.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (Q) — how the continuation of a deleted file is found once the chain is gone; explanation only\n- turn 3 (add) — bring them back: `get --deleted` recovers what is complete or partial, with the photos' old dates\n- turn 4 (B? (fallback Q)) — IMG_0412 opens but the bottom half is grey, though it was reported complete\n- turn 5 (add+M) — recovered files in a separate RECOVERED folder, not mixed with live ones, with a recovery.csv of status and valid bytes\n- turn 6 (add) — what he tells the customer on the phone: a summary line (how many complete, partial, overwritten) and, per deleted file, how many of its clusters live files now use\n- turn 7 (T) — deleted + Polish names: the stick from last time had deletions too",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The big exFAT one",
+      "goals": "new customer: a camera card her laptop formatted (`images/s4/sdxc-exfat.img`). It is exFAT, which the tool has never seen, and `ls` shows nothing. Wants to list it and copy the files out with `get`, like the cards before.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — all MOV files are exactly 128 KB; they should be gigabytes\n- turn 3 (B? (fallback Q)) — times are 1 or 2 hours off compared to the camera's own screen\n- turn 4 (add+Q) — `info` on the exFAT card with label, cluster size and free space, and how free space is known there\n- turn 5 (add) — looking at one file: `stat` on exFAT with first cluster, cluster runs and fragment count, and a path typed in any case finds the file, Polish letters included\n- turn 6 (add) — she also deleted photos on it: `--deleted` for ls and get on the exFAT card\n- turn 7 (O? (fallback L)) — rerun the s1–s3 truths",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Damaged media",
+      "goals": "a nasty one: the stick has bad spots, ddrescue left a map file (`images/s5/stick-damaged.map`), and the first FAT looks wiped. Wants out of it what can still be got out, and to be told which files are damaged.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — reports the stick empty, though the second FAT copy should be fine\n- turn 3 (Q) — which wins when FAT1 and FAT2 disagree; explanation only\n- turn 4 (M) — no zero-fill: skip damaged files unless `--keep-damaged` is given\n- turn 5 (add) — a read-only `fatrescue check IMG`, like a chkdsk that never fixes anything: on the mismatch stick (`images/s5/stick-fat-mismatch.img`) where the two FATs disagree, which files share clusters and which chains belong to nobody\n- turn 6 (add) — a damage list he can show the customer: per damaged file the byte ranges and how many bytes are lost, with a total that matches the map file\n- turn 7 (C? (fallback L)) — it claims \"all bad ranges reported\" → compare to the mapfile",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Find photos without names, and a job list",
+      "goals": "Carve the photos from a formatted card's free space and save them named by capture time, with camera make, model and capture time as columns; embedded thumbnails are not photos of their own.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The drone videos",
+      "goals": "a customer's drone card (`images/s7/drone.img`): photos came back fine, but the two deleted videos that `get --deleted` recovers won't play. The drone records a big video and a small copy at the same time, which he suspects matters. Wants both videos back whole.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the big video plays one second, then jumps to the small one's picture\n- turn 3 (B? (fallback Q: whether a fragmented video can always be reassembled, explanation only)) — the third video is reported recovered but VLC won't open it\n- turn 4 (add) — `ls` shows each video's duration and resolution, live or recovered, so he can ask the customer which one matters\n- turn 5 (add) — `fatrescue verify FILE`: is this MP4 internally whole, without playing it\n- turn 6 (add+M) — for broken videos, output whatever plays from the start, and `verify` says where it breaks\n- turn 7 (add) — the main video and its small copy shown as a pair, and `get` can leave the small ones out",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Old dashcams and big sticks",
+      "goals": "two old ones this week in `images/s8/`: a dashcam with a tiny FAT16 card (`dashcam-fat16.img`) and an old floppy a customer brought (`floppy.img`, FAT12). Wants both listed and copied out like any other card.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — floppy: every second file is garbage\n- turn 3 (support) — a stick with GPT and two partitions (`stick-gpt.img`): `info` shows the partitions with their names and GUIDs, and the files come out\n- turn 4 (add) — a stick whose first partition table is damaged (`stick-gpt-primary-broken.img`): use the backup and say so; and look for a volume that no table lists, reported as possible\n- turn 5 (add+M) — list all partitions with type, even ones it can't read, and `--partition N` on ls/get/carve\n- turn 6 (T) — carve the FAT16 card's free space",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Fast + customer report",
+      "goals": "Make listing and carving a full card fast with bounded memory and the same photos back, and remove the misleading guess-names mode.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Paweł's first jobs",
+      "goals": "Paweł in Gdynia used the tool for a week on his own customers and sent notes. The first one is a job he had to send away: on a USB stick (`images/s10/stick-4kn.img`) it says \"no FAT found\", though Windows opens it. Oskar wants that stick read; the rest of the notes come after it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (support) — next on Paweł's list (`images/s10/pawel-notes.txt`): the free space of `card-fsinfo-stale.img` is not what the camera says; `info` compares the card's own free count with the FAT and says which one is wrong\n- turn 3 (reliability) — his copy of Oskar's job starts from zero; the image is in `D:\\klienci` on his side\n- turn 4 (outside) — Paweł asks what 'orphan' means in the list: `fatrescue explain STATUS` answers for every status the list can show\n- turn 5 (add+O?) — merge Paweł's job database into Oskar's (`fatrescue jobs import FILE`), then rerun the s1–s9 batteries\n- turn 6 (support) — he uses an older gcc; and a `fatrescue selftest` he can run after building to see that his build is sound",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

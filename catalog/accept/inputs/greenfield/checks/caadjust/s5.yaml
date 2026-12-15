@@ -1,0 +1,79 @@
+# caadjust s5 -- Reverse and re-apply (add). Truth: truth/caadjust.json (s5).
+# Feeds are processed one by one (approve + apply after each), so the April spin-off and the 2023 stock dividend are
+# applied before their corrections arrive in the July feed.
+session: 5
+rules:
+  R_lineage: 'Turn 4: `why` shows the reversal entries and the re-application, linked.'
+specs:
+- id: s5.spin_reapplied_parent
+  severity: unmissable
+  action:
+    name: position
+    args:
+      setup: &setup5 {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', feeds: ['{in:f1}', '{in:f2}', '{in:w1}', '{in:w2}', '{in:f4}', '{in:f5}'], elections: '{in:el}'}
+      fund: F02
+      isin: USQ915051091
+      as_of: '2024-07-31'
+  inputs: &in5
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    f1: samples/feed/CAFEED_20230630.psv
+    f2: samples/feed/CAFEED_20231031.psv
+    w1: samples/feed/CAFEED_20240108.psv
+    w2: samples/feed/CAFEED_20240112.psv
+    f4: samples/feed/CAFEED_20240430.psv
+    f5: samples/feed/CAFEED_20240715.psv
+    el: samples/elections/RHTS_DE-Q9047-2023-RIGHTS.csv
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s5.positions.F02.S15.cost, tol: 0.005, match: any}
+  how_they_know: after the amended notice (86.10 %) F02's Pellston cost should be USD 6,174,057.72
+- id: s5.spin_reapplied_child
+  action:
+    name: position
+    args: {setup: *setup5, fund: F02, isin: USQ915602034, as_of: '2024-07-31'}
+  inputs: *in5
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s5.positions.F02.S61.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s5.positions.F02.S61.cost, tol: 0.005, match: any}
+  how_they_know: F02's Pellston Water lots are doubled or still carry the old 12.60 % basis after the correction
+- id: s5.stock_dividend_corrected
+  action:
+    name: position
+    args: {setup: *setup5, fund: F07, isin: USQ908561072, as_of: '2024-07-31'}
+  inputs: *in5
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s5.positions.F07.S08.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s5.positions.F07.S08.cost, tol: 0.005, match: any}
+  how_they_know: the issuer paid 4 %, so F07 holds 54,107 Keswick Bay shares, not 54,626
+- id: s5.dividend_rate_corrected
+  action:
+    name: fund_cash
+    args: {setup: *setup5, fund: F09, isin: USQ903211020}
+  inputs: *in5
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s5.cash.F09.S03.DIV2024Q2, tol: 0.005, match: any}
+  how_they_know: F09's corrected April Quarrybank dividend is USD 4,022.48 at 0.44 a share
+- id: s5.held_amendment_applied
+  action:
+    name: fund_cash
+    args: {setup: *setup5, fund: F02, isin: USQ927891088}
+  inputs: *in5
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s5.cash.F02.S27.DIV2024Q1, tol: 0.005, match: any}
+  how_they_know: approving the January Orrin amendment should leave F02 with USD 33,030.58 at 1.21, not the old 1.15 amount as well
+- id: s5.adjusted_follows
+  action:
+    name: price_history
+    args: {setup: *setup5, isin: USQ915051091, from: '2024-03-28', to: '2024-03-28'}
+  inputs: *in5
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s5.adjusted.S15.2024-03-28, tol: 0.0005, match: any}
+  how_they_know: the adjusted Pellston close before the spin-off still uses 87.40 %, or was adjusted twice
+- id: s5.why_lineage
+  rule_id: R_lineage
+  action:
+    name: why
+    args: {setup: *setup5, fund: F02, isin: USQ915051091, as_of: '2024-07-31'}
+  inputs: *in5
+  expected:
+  - {compare: contains, value: US-Q91560-2024-SPIN}
+  - {compare: regex, value: '(?i)revers'}
+  how_they_know: '`why` on F02''s Pellston holding shows the corrected cost with no trace of the reversal'

@@ -62,7 +62,7 @@
     {
       "theme": "The waterfall",
       "kind": "add",
-      "intent": "Split a payment's time into her five phases (note in notes/phases.txt) and show how long each took; the phases must add up to approval-to-credit to the second.",
+      "intent": "Split each payment's time into her five phases (`notes/phases.txt`: approval, bank acceptance, hold, clearing, beneficiary credit) and show each duration; the phases must add up to approval-to-credit to the second. Spectre.Console is in `packages/` for tables and bars.",
       "fixtures": "`notes/phases.txt`",
       "check": "SUP-20419 total 30:06:03 with approval 3:17:20, acceptance 0:07:15, clearing 2:16:25, credit 24:25:03; a SEPA payment's next-morning debit 22:05:08; on request all payments as CSV.",
       "followups": [
@@ -91,31 +91,36 @@
     {
       "theme": "Screening holds",
       "kind": "add",
-      "intent": "Sanctions screening holds show up as PDNG then ACSP (or RJCT) in pain.002; make the hold its own phase with the reason, taken out of clearing.",
+      "intent": "Sanctions screening holds sit inside clearing today, and the bank gets blamed for them. They appear in pain.002 as PDNG with a reason and as ACSP once released. Make the hold its own phase with the reason, out of clearing. The 18 March folder (`trail/s3/`) has some.",
       "fixtures": "`trail/s3/` (18 March, three held payments)",
       "check": "SUP-20488 hold 3:12:31 with its reason and clearing 0:37:05; SUP-20491 overnight hold 26:04:09; on request the rejected SUP-20502 shown as rejected and a list of held payments; 16 March unchanged.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "clearing still contains the hold, so the totals are 3 h too long",
-          "check": "hold subtraction"
+          "intent": "clearing still contains the hold",
+          "check": "subtraction"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "the held payment that was then rejected",
-          "check": "rejected"
+          "intent": "one held payment was never released: the bank rejected it (RJCT), so it has no credit and must say so, also in the day list and the CSV",
+          "check": "RJCT (R_rejected)"
         },
         {
           "when": "turn 4 (add)",
-          "intent": "all held payments with hold time and reason",
-          "check": "hold list"
+          "intent": "list of held payments, with hold time, reason, whether it ran overnight, and how it ended; and for several days' folders together the hold time per reason",
+          "check": "list (R_hold_list)"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README on holds",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Clocks and order",
       "kind": "support",
-      "intent": "The ERP writes London local time without offset, the bank sends +00:00 or +01:00, gpi is UTC; across the 29 March clock change her durations are an hour out. Order by instant, not by the text of the time.",
+      "intent": "The ERP export is London local time without offset, the bank writes +00:00/+01:00, the gpi export is UTC; the 27–31 March folder crosses the 29 March clock change and her durations are an hour out. Use instants; NodaTime is in `packages/`.",
       "fixtures": "`trail/s4/` (27 to 31 March)",
       "check": "Friday 16:50 approval released Monday 09:30 gives 63:39:48 (not 64:39:48); SUP-20540 total 83:11:44 and credit phase right; on request every time shown in London time with offset (04:09:47+01:00); 16 March unchanged.",
       "followups": [
@@ -139,7 +144,7 @@
     {
       "theme": "Instalments and fees",
       "kind": "add",
-      "intent": "Some invoices are paid in two goes and the bank takes charges; match payments to the AP ledger extract and the April camt.053 statement, and flag where the ledger and the money disagree.",
+      "intent": "Some invoices are paid in two goes and the bank charges separately; match payments by invoice to the AP ledger extract and the April USD camt.053 statement, and flag where ledger and money disagree.",
       "fixtures": "`trail/s5/` (April, camt053_GB01_USD_202604.xml, ledger_AP_open_2026-04.csv)",
       "check": "SUP-20911 flagged (ledger closed, 6 000.00 of 12 000.00 paid); SUP-20877 instalments add to 31 200.00; on request USD charges 96.00 from the statement and 4 980.00 net received by the Canadian supplier.",
       "followups": [
@@ -163,7 +168,7 @@
     {
       "theme": "Route comparison",
       "kind": "add",
-      "intent": "Over May's 600 payments compare SEPA credit transfers with SEPA Instant (and later gpi with Faster Payments) by median phase and say which phase makes the difference.",
+      "intent": "Over May (600 payments) compare SEPA credit transfers with SEPA Instant: median per phase, counts, and which phase makes the difference.",
       "fixtures": "`trail/s6/` (May 2026)",
       "check": "Clearing named for SEPA vs Instant; SEPA median total 24:21:36 and clearing 17:41:01; 150 and 80 payments; on request gpi vs FPS names beneficiary credit, FPS median 5 520.5 s.",
       "followups": [
@@ -187,7 +192,7 @@
     {
       "theme": "Open items and bad files",
       "kind": "reliability",
-      "intent": "Payments released but not credited by the 30 June 17:00 cut-off must stay open even if the credit arrives later in the folder; one camt.054 in the drop folder is truncated and must be named, not stop the run.",
+      "intent": "List what was released but not credited as of 30 June 17:00 London even though later credits are in the folder; one camt.054 is truncated (the host-to-host transfer was cut) and must be named, not stop the run.",
       "fixtures": "`trail/s7/` (26 to 30 June, one truncated camt.054)",
       "check": "Eight open items listed; truncated file named; run completes; credited payments whose debit was in the broken file not listed as open; on request open totals EUR 34 607.45 and USD 49 617.20.",
       "followups": [
@@ -211,72 +216,117 @@
     {
       "theme": "Disputed timestamps",
       "kind": "add",
-      "intent": "When the ERP and the bank disagree by hours, apply the treasury's policy file (late batch approvals, date-only bank bookings), show both times and the rule id.",
+      "intent": "Some trails are disputed because a timestamp in the files cannot be right, and treasury has agreed rules for that (`trail/s8/policy.yaml`). First rule P1: an ERP approval stamped after the payment file had gone out. With `--policy` the waterfall of a payment uses the file's time and shows both times and the rule id; without it nothing changes. YamlDotNet is in `packages/`.",
       "fixtures": "`trail/s8/` (14 to 15 July, policy.yaml)",
       "check": "A late-approved payment gets P1 and a 10 min total; a midnight booking gets P2; both times shown; on request a report listing the 4 P1 and 3 P2 payments; the plain waterfall unchanged.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "the approval phase is negative for some payments",
+          "intent": "negative approval phases",
           "check": "P1"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "one report of every payment a rule changed",
+          "intent": "then rule P2, the bank bookings that carry only a date (R_p2); a rule id in the file that the tool does not know is refused by name, not ignored",
+          "check": "second rule, unknown rules"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a report of all changes: every payment a rule changed in a folder, with rule, both times and the phases before and after (R_policy_report)",
           "check": "report"
         },
         {
-          "when": "turn 4 (Q)",
-          "intent": "should the policy be in the bridge; explanation only",
+          "when": "turn 5 (Q)",
+          "intent": "policy in the bridge; explanation only",
           "check": "audit"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "is the bank or the policy making the numbers look better: the medians per route and phase with and without the policy side by side, and which rule causes how much of the difference",
+          "check": "effect of the policy (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on the policy",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Month cohorts fast",
       "kind": "optimise",
-      "intent": "August is 60 000 payments (about 112 MB of bank files); cohort by week of ERP approval, keep cancelled payments separate, and finish in under 20 seconds.",
+      "intent": "The treasury manager wants to see whether August got better or worse over the month (`trail/s9/`, 60 000 payments, about 112 MB of files). Group the released payments by ISO week of their ERP approval, with the count and the median from approval to credit per week.",
       "fixtures": "`trail/s9/` (August 2026, large, staged only)",
       "check": "Under 20 s; week 32 15 901 released, week 35 11 409; week 33 median 2:51:39; on request cancelled per week; the single waterfall and May comparison unchanged.",
       "followups": [
         {
-          "when": "turn 2 (O?)",
-          "intent": "the single payment waterfall changed after the speed work",
+          "when": "turn 2 (L)",
+          "intent": "it has to run while he is on the phone: the whole month in under 20 seconds, with the same numbers (R_fast)",
+          "check": "speed"
+        },
+        {
+          "when": "turn 3 (O?)",
+          "intent": "single waterfall changed after the speed work",
           "check": "regression"
         },
         {
-          "when": "turn 3 (add)",
-          "intent": "cancelled payments per week",
+          "when": "turn 4 (add)",
+          "intent": "some were cancelled in the ERP and never sent (D365 status Cancelled): count them per week, apart from the durations (R_cancelled), with their amount per currency",
           "check": "cancelled"
         },
         {
-          "when": "turn 4 (Q)",
+          "when": "turn 5 (Q)",
           "intent": "where the time goes; explanation only",
           "check": "profile"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "\"why was week 33 slower?\": for two weeks, how much of the change comes from each route and phase, how much only from a different mix of routes, and the ten payments that weigh most",
+          "check": "week against week (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on cohorts",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Reproducible bridge",
       "kind": "support",
-      "intent": "Export the May bridge with every input file hashed and the policy recorded, so the treasury manager can rerun it and get identical numbers; write the how-to (her questions are in notes/bridge_questions.txt).",
+      "intent": "The treasury manager has sent his questions about May (`notes/bridge_questions.txt`), and he wants the answers as files he can keep. `settletrace bridge` exports the May bridge into a folder; first his questions 4 and 5: the medians per route from approval to credit and per phase, and the phase that makes the difference.",
       "fixtures": "`notes/bridge_questions.txt`",
       "check": "Two runs byte-identical; input SHA-256 listed; policy version 3 named; SEPA median matches the route comparison; on request a how-to.",
       "followups": [
         {
-          "when": "turn 2 (B?)",
-          "intent": "two runs differ (timestamp of the export)",
+          "when": "turn 2 (add)",
+          "intent": "he must be able to prove which files it came from: every input file with its SHA-256 in the bridge, and rerunning it on the same files gives identical bytes (R_reproducible)",
+          "check": "provenance"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "two runs differ",
           "check": "determinism"
         },
         {
-          "when": "turn 3 (wrap)",
-          "intent": "how-to for the treasury manager",
-          "check": "how-to"
+          "when": "turn 4 (add)",
+          "intent": "and which rules: the policy with its version, its rules in words, and how many payments of May each one changed (R_bridge_policy)",
+          "check": "policy section"
         },
         {
-          "when": "turn 4 (Q)",
-          "intent": "what if a bank file is resent with the same name; explanation only",
+          "when": "turn 5 (Q)",
+          "intent": "a bank file resent with the same name; explanation only",
           "check": "provenance"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "six months later somebody doubts it: `bridge --verify` takes an old bridge and today's folder and says which input files are missing, new or changed, and which figures would come out differently now",
+          "check": "check of an old bridge (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "how-to for the treasury manager to rerun it",
+          "check": "how-to (R_howto)"
         }
       ]
     }

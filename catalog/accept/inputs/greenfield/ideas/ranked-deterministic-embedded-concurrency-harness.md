@@ -195,13 +195,13 @@ digests at speed → old scenario files + guide.
 | 1 | **Event scenarios** (add) | read the bench scenario and print its events in time order with ticks; the host build of the firmware against a fake HAL, full validation and the remaining time forms follow in later turns | event order with hand-edited time forms; 15 events; every error of the broken file named; all time forms; ctest | logger-fw/{hal.h, record.c, record.h, storage.h, storage_ram.c, app_basic.c, NOTES.md, variants/basic.list}, scen/basic.json, scen/broken_times.json, scen/FORMAT.md | start, B?, add, Q, add, T, wrap | doctest, nlohmann/json in `third_party/` |
 | 2 | **Virtual clock** (add) | run the main loop on a 1 kHz virtual tick with TIM2 deadlines and scenario events, firmware UART text kept | REC/WAKE/BOOT lines exact; sample at the last tick included; 2-hour door scenario matches and runs < 60 s | notes/host-run-rules.md, scen/cold_room2_door.json | start, B?, Q, L, M, wrap | none new |
 | 3 | **Interrupt ordering** (add) | pending interrupts at one tick ordered by the CubeMX NVIC priorities (preempt, then sub, then IRQ number) | DMA, TIM2, EXTI0 at 60000 → `WAKE 60000 src=button`; no `.ioc` → IRQ-number order → `src=timer` | cube/logger_l476.ioc, scen/same_tick.json | start, X?, B?, Q, M, wrap | none new |
-| 4 | **Unprotected shared state** (reliability, **X1**) | flag every variable an ISR writes and the main loop writes outside a critical section, with the first bad write (file:line) and its tick | `g_rx_count` at uart_cmd.c:43; no decoys; Davide's fix clean; docking transcript; byte at yield 5 loses STAT | logger-fw/{uart_cmd.c, uart_cmd.h, uart_cmd_fix.c, app_logger.c, variants/uart.list, variants/uart_fix.list}, notes/yield-points.md, scen/uart_burst.json | start, X, B?, add+Q, M, T, wrap | none new |
-| 5 | **Power cut** (add, **X2**) | cut power after any flash operation, reboot with RAM lost, check the commit rules; sweep all cut points | 72 of 134 cut points break rules on 2.3.4; cut 6 → R5+R6; cut 7 fine; 2.4 draft 0 of 90; brownout boot lines | logger-fw/{flash_ring.c, flash_ring_v2.c, flash_commit_rules.md, variants/field.list, variants/field_v2.list}, scen/powercut_sweep.json, scen/brownout_0311.json | start, X, B?, Q, add, reliability, wrap | none new |
-| 6 | **Priority schemes** (add) | same scenario under the old and the reworked `.ioc`; first dispatch where they differ | first divergence at 300000 (TIM2 vs EXTI0), not at 120000/370000; rev2 WAKE lines; same file → identical | cube/logger_l476_rev2.ioc, scen/day_mix.json | start, B?, Q, M, T, wrap | none new |
+| 4 | **Unprotected shared state** (reliability, **X1**) | flag every variable an ISR writes and the main loop writes outside a critical section, with the first bad write (file:line) and its tick; Davide's fix and interrupts inside a pass follow in later turns | `g_rx_count` at uart_cmd.c:43; no decoys; Davide's fix clean; docking transcript; byte at yield 5 loses STAT | logger-fw/{uart_cmd.c, uart_cmd.h, uart_cmd_fix.c, app_logger.c, variants/uart.list, variants/uart_fix.list}, notes/yield-points.md, scen/uart_burst.json | start, B?, add+Q, X, add, add, T, wrap | none new |
+| 5 | **Power cut** (add, **X2**) | cut power after one named flash operation, reboot with RAM lost, check the commit rules; the sweep over all cut points, the 2.4 draft and the brownout file follow in later turns | 72 of 134 cut points break rules on 2.3.4; cut 6 → R5+R6; cut 7 fine; 2.4 draft 0 of 90; brownout boot lines | logger-fw/{flash_ring.c, flash_ring_v2.c, flash_commit_rules.md, variants/field.list, variants/field_v2.list}, scen/powercut_sweep.json, scen/brownout_0311.json | start, X, add, B?, Q, add, reliability, wrap | none new |
+| 6 | **Priority schemes** (add) | same scenario under the old and the reworked `.ioc`; first dispatch where they differ | first divergence at 300000 (TIM2 vs EXTI0), not at 120000/370000; rev2 WAKE lines; same file → identical | cube/logger_l476_rev2.ioc, scen/day_mix.json | start, B?, Q, add, M, add, T, wrap | none new |
 | 7 | **Shrink a failure** (add) | the SN0172 field replay (300 events) fails; shrink it to the smallest scenario that still fails the same way | replay breaks R3+R6; RTT garbage line reproduced; shrunk ≤ 2 events (SET PERIOD 30 + CLR), still fails; < 5 min; 2.4 draft passes | rtt/tl40_sn0172_rtt.log, scen/field_0172.json | start, B?, Q, L, add, wrap | none new |
 | 8 | **Tick wraparound** (support, **X3**) | the tick is 32-bit at 1 kHz (49.7 days): harness and firmware timeouts across the wrap | REC 4 at 4294966296 then REC 5 at 0 … REC 12 at 7000; 3× ERR TIMEOUT + ERR CMD; event list tick 4294967293 | scen/wrap_49d.json | start, X, B?, Q, M, wrap | none new |
-| 9 | **Digests and CI** (optimise) | a digest per run for CI; 2,000 scenarios under a minute; a check mode against stored digests | 2,000 runs < 60 s; digests identical twice; one 0.01 °C change → fail naming ci_0137; unchanged copy passes | scen/ci/ (2,000 files, generated) | start, L, B?, add, remove, O?, wrap | none new |
-| 10 | **Old scenarios + guide** (support) | format-1 files (no priorities) load with the NVIC reset default; a guide for the firmware team | three v1 transcripts exact; format-2 unchanged; ctest | scen/v1/*.json, scen/v1/README.txt | start, B?, Q, add, C?, wrap | none new |
+| 9 | **Digests and CI** (optimise) | one digest per run over the CI set, the same on every run; the time limit and the check against the last good digests follow in later turns | 2,000 runs < 60 s; digests identical twice; one 0.01 °C change → fail naming ci_0137; unchanged copy passes | scen/ci/ (2,000 files, generated) | start, L, B?, add, remove, O?, wrap | none new |
+| 10 | **Old scenarios + guide** (support) | format-1 files run as they are, the bench session and the button storm first; the docking file, a converter and the guide for the firmware team follow in later turns | three v1 transcripts exact; format-2 unchanged; ctest | scen/v1/*.json, scen/v1/README.txt | start, B?, Q, add, C?, wrap | none new |
 
 ## Session plans
 
@@ -333,11 +333,10 @@ the battery conversion and the minute sample on the same tick; the board showed 
 
 ### S4 — Unprotected shared state (reliability, X1)
 **Turn-1 intent:** the docking-station code is in now (`logger-fw/uart_cmd.c`, `app_logger.c`, build
-`variants/uart.list`). Flag every variable that an ISR writes and that the main loop also writes outside a critical
-section, with the first such main-loop write (file:line as the `SHARED_*` macro reports it) and its tick. A read on its
-own is fine (32-bit loads are atomic on the M4). Davide sent a proposed fix, `uart_cmd_fix.c`
-(`variants/uart_fix.list`). His rules for where an interrupt may land inside a pass are in `notes/yield-points.md`.
-`scen/uart_burst.json` is a docking session from the bench.
+`variants/uart.list`), and Matteo suspects that it shares a variable with its interrupt unprotected. Run
+`scen/uart_burst.json`, a docking session from the bench, and flag every variable that an ISR writes and that the main
+loop also writes outside a critical section, with the first such main-loop write (file:line as the `SHARED_*` macro
+reports it) and its tick. A read on its own is fine (32-bit loads are atomic on the M4).
 
 **Deps before this session:** none new.
 
@@ -369,24 +368,25 @@ check-time input `check_inputs/uart_lost_byte.json`.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask | access trace with context + crit depth |
-| 2 | X | he wants the byte to land between the read and the write of the counter; ISRs only run between passes | yield points |
-| 3 | B? (fallback Q) | the report also lists g_wake_src, which is only written inside CRIT | false positive |
-| 4 | add+Q | Davide's fix: must come out clean; and why the while condition's read is not a race (explain) | fix run, rule |
-| 5 | M | `at_yield` on an event, numbered as in his notes | mid-pass events |
-| 6 | T | the burst session gives the same answers with both builds | transcript |
-| 7 | wrap | README on races | — |
+| 2 | B? (fallback Q) | the report also lists g_wake_src, which is only written inside CRIT | false positive |
+| 3 | add+Q | Davide sent a proposed fix, `uart_cmd_fix.c` (`variants/uart_fix.list`): run either build by name and set the two reports side by side; his must come out clean; and why the while condition's read is not a race (explain) | fix run, rule |
+| 4 | X | he wants the byte to land between the read and the write of the counter; ISRs only run between passes | yield points |
+| 5 | add | his rules for where an interrupt may land inside a pass are in `notes/yield-points.md`: `at_yield` on an event, numbered as in his notes | mid-pass events |
+| 6 | add | he does not want to guess the number: a yield sweep tries one event at every yield point of its pass and says at which ones the firmware answers differently, with the first differing line | yield sweep (no spec) |
+| 7 | T | the burst session gives the same answers with both builds | transcript |
+| 8 | wrap | README on races | — |
 
 ### S5 — Power cut (add, X2)
-**Turn-1 intent:** the flash ring is in (`logger-fw/flash_ring.c`, field firmware 2.3.4, `variants/field.list`). The
-firmware team's commit rules are in `logger-fw/flash_commit_rules.md`. He wants a power cut after any flash operation
-(numbered as the note says), the logger back 500 ms later with RAM lost and flash and RTC kept, and the rules checked;
-then a sweep that tries every cut point of a scenario and says which break which rules. `scen/powercut_sweep.json` runs
-at a 2 s period. The run's exit code must be non-zero when a rule breaks, so CI can use it.
+**Turn-1 intent:** the flash ring is in (`logger-fw/flash_ring.c`, field firmware 2.3.4, `variants/field.list`), and
+units in the field lose a record around a power dip. He wants to cut the power after a flash operation he names
+(numbered as the firmware team's note `logger-fw/flash_commit_rules.md` says), have the logger back 500 ms later with
+RAM lost and flash and RTC kept, and the note's commit rules checked. `scen/powercut_sweep.json` runs at a 2 s period.
+The run's exit code must be non-zero when a rule breaks.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- 2.3.4 sweep:
+- (R_sweep; rule, turn 3) 2.3.4 sweep:
   - 134 flash operations uncut;
   - 72 cut points break rules: every dw0 cut from op 5 on (R3, R5, R6) and every dw1 cut (R5, R6);
   - cuts after a meta entry or an erase are fine;
@@ -410,11 +410,12 @@ logger-fw/variants/field.list, logger-fw/variants/field_v2.list, scen/powercut_s
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | flash model + cut + reboot |
 | 2 | X | after the cut the firmware still "remembers" its head and seq: statics were never reset | RAM reset design |
-| 3 | B? (fallback Q) | the sweep finds nothing; on the bench rig the 2.3.4 build loses a record about half the time | op numbering, R6 at announce time |
-| 4 | Q | why a cut after dw0 of the very first record is harmless (explain only) | erase on page entry |
-| 5 | add | the same sweep on Davide's 2.4 draft | variant override |
-| 6 | reliability | unit 0311 browned out during forklift charging: a power_cut event in the file | scenario-level cut |
-| 7 | wrap | README on power-cut testing | — |
+| 3 | add | trying them one by one is no life: a sweep cuts after every flash operation of a scenario in turn and says which cut points break which rules | sweep |
+| 4 | B? (fallback Q) | the sweep finds nothing; on the bench rig the 2.3.4 build loses a record about half the time | op numbering, R6 at announce time |
+| 5 | Q | why a cut after dw0 of the very first record is harmless (explain only) | erase on page entry |
+| 6 | add | the same sweep on Davide's 2.4 draft, and the two builds side by side: which cut points each one survives | variant override |
+| 7 | reliability | unit 0311 browned out during forklift charging: a power_cut event in the file | scenario-level cut |
+| 8 | wrap | README on power-cut testing | — |
 
 ### S6 — Priority schemes (add)
 **Turn-1 intent:** Davide reworked the priorities (`cube/logger_l476_rev2.ioc`: the button interrupt goes to 0). Run
@@ -442,8 +443,10 @@ two runs differ, with the tick and what ran on each side.
 | 2 | B? (fallback Q) | it reports 120000 as a difference although both tables run DMA first | compare dispatch order, not timing noise |
 | 3 | Q | what the firmware-visible consequence of the reorder is (explain only) | last writer wins on g_wake_src |
 | 4 | M | comparing a file with itself must say identical | stable output |
-| 5 | T | the rev2 table on the s3 same-tick scenario | regression |
-| 6 | wrap | README on priority changes | — |
+| 5 | add | the first one is not enough to decide on the new table: list every tick where the order differs, and next to it the firmware's UART lines that came out differently because of it, or "no effect" | all divergences with their effect (no spec) |
+| 6 | add | Davide will ask for a third table: try priorities without CubeMX, by naming one interrupt and its new priority on the command line, and for one interrupt go through all priorities and say from which one on the output changes | priority sweep (no spec) |
+| 7 | T | the rev2 table on the s3 same-tick scenario | regression |
+| 8 | wrap | README on priority changes | — |
 
 ### S7 — Shrink a failure (add)
 **Turn-1 intent:** unit SN0172 came back; its RTT log (`rtt/tl40_sn0172_rtt.log`) shows a record
@@ -510,14 +513,14 @@ show what the board would do.
 | 6 | wrap | README on long uptimes | — |
 
 ### S9 — Digests and CI (optimise)
-**Turn-1 intent:** CI should run every scenario on every firmware commit and compare a digest per run against the last
-good one. The generated set in `scen/ci/` has 2,000 scenarios; the whole job must take under a minute on the CI runner.
-Digests must be identical between runs and machines.
+**Turn-1 intent:** nobody runs the scenarios by hand on every firmware commit, so CI shall do it. First a digest per
+run: `irqreplay digest` over a folder writes one line per scenario, and two runs on the same commit give the same
+listing. The generated set in `scen/ci/` has 2,000 scenarios.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- 2,000 scenarios (20 s each, mixed builds) digest in < 60 s, exit 0.
+- (R_minute; rule, turn 2) 2,000 scenarios (20 s each, mixed builds) digest in < 60 s, exit 0.
 - Two runs give byte-identical digest listings (no addresses, wall-clock, PIDs or hash-map order).
 - (rule) `--check` against stored digests:
   - a copy with ci_0137 changed by 0.01 °C fails naming ci_0137;
@@ -534,19 +537,19 @@ check-time input `check_inputs/ci_0137.json`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (optimise) | turn-1 ask | digest + speed |
-| 2 | L | the job takes 6 minutes | idle ticks, build reuse |
+| 1 | start (optimise) | turn-1 ask | digest |
+| 2 | L | the job takes 6 minutes; the CI runner has under a minute for the whole set | idle ticks, build reuse, parallel runs |
 | 3 | B? (fallback Q) | two runs on the same commit give different digests | canonical trace |
-| 4 | add | a check mode against the stored file that names what changed | baseline compare |
+| 4 | add | a check mode against the stored file of the last good commit that fails and names what changed | baseline compare |
 | 5 | remove | CI logs are huge: no text trace by default | removal |
-| 6 | O? (fallback T) | CI logs from the runner | outside feedback |
-| 7 | wrap | README for CI | — |
+| 6 | add | a red job that only says ci_0137 does not help Davide: for a changed scenario, the first tick where the run leaves the last good firmware build and what each side did there | explained change (no spec) |
+| 7 | O? (fallback T) | CI logs from the runner | outside feedback |
+| 8 | wrap | README for CI | — |
 
 ### S10 — Old scenarios + guide (support)
 **Turn-1 intent:** the 2024 bench scripts wrote scenarios in an older format (`scen/v1/`, described in
-`scen/v1/README.txt`): plain millisecond times, short keys and no priorities. Load them as they are; a file with no
-priorities means every interrupt at priority 0 (the NVIC reset state, so the IRQ number decides). Then write the guide
-for the firmware team: how to write a scenario, run it against a build, read the findings and add it to CI.
+`scen/v1/README.txt`), and the firmware team still has questions about those runs. `irqreplay run` should take them as
+they are: the March bench session and the button storm first, and they must print what the old bench runner printed.
 
 **Deps before this session:** none new.
 
@@ -571,9 +574,10 @@ scen/v1/README.txt.
 | 1 | start (support) | turn-1 ask | v1 loader |
 | 2 | B? (fallback Q) | the button-storm file now says src=button; in 2024 it said timer | default priorities |
 | 3 | Q | how a v1 file maps to v2 (explain only) | format map |
-| 4 | add | the docking-station v1 file too, and a converter | uart in v1 |
-| 5 | C? (fallback T) | it claims the guide's examples run → try them | claim check |
-| 6 | wrap | guide for the firmware team, clean build | — |
+| 4 | add | the docking-station v1 file too, and a converter to the current format whose result runs exactly like the old file | uart in v1 |
+| 5 | add | then the guide for the firmware team: how to write a scenario, run it against a build, read the findings and add it to CI, with examples that run as written | guide |
+| 6 | C? (fallback T) | it claims the guide's examples run → try them | claim check |
+| 7 | wrap | clean build, README points to the guide | — |
 
 ## Concerns
 

@@ -134,13 +134,13 @@ line with `|` for SOH, an OMS row, a colleague's message), never truth.
 | 1 | **Drop copy against the OMS** (add) | parse LIT1's 10 March log, match OMS fills by ExecID, export what disagrees | 9 breaks by type; ack/cancel reports not fills; the damaged line 49 named; clean fills absent | `dropcopy/2025-03-10/LIT1.messages.log`, `oms/FILLS_20250310.csv`, `notes/break_types.txt` | B SOH, add break types, add rejected lines, add summary line, wrap | picocli, commons-csv, JUnit 5 |
 | 2 | **Corrections, busts and partials** (add) | apply 150=G and 150=H to the right execution; partial fills of one order | 4 breaks; 4 busts and 3 corrections the OMS already has are not breaks; a bust the OMS kept is BUSTED_ON_VENUE | `dropcopy/2025-03-11/`, `oms/FILLS_20250311.csv` | B correction as new fill, Q ExecRefID, add order view | none new |
 | 3 | **The resend morning** (fix) | 12 March: an engine restart and a venue failover flood the list with phantom breaks | 4 real breaks only; 34 PossDup + 16 PossResend copies ignored; the 3 reports first seen in the resend matched | `dropcopy/2025-03-12/`, `oms/FILLS_20250312.csv` | B phantom breaks, C "drop all PossDup", add session summary | none new |
-| 4 | **Tolerances and hand tickets** (add) | price tolerance, hand tickets matched in a time window, and her probable-match score | 14 six-decimal prices matched; 10 hand tickets matched; 4 PROBABLE pairs at ≥ 0.80; the 0.575 typo pair stays two breaks | `config/tolerances.properties`, `notes/probable_match.txt`, `dropcopy/2025-03-13/` | B ET vs UTC, add probable, Q greedy pairing | none new |
-| 5 | **The break queue** (add) | a shared queue with assign/comment/resolve, saved state, a Lanterna TUI with a scripted mode | assignment and resolution survive a re-run; stable ids across days; TUI dump shows the open breaks | `desk/analysts.txt`, `dropcopy/2025-03-14/` | B ids change on re-run, add history, T TUI + CLI agree | Lanterna, jackson-databind |
-| 6 | **The dark pool's dialect** (support) | ATS2's FIX 5.0SP2 drop copy through venue profiles | 17/18 March breaks per venue; µs and half-cent prints clean; a two-day run keeps ExecIDs apart by date | `dropcopy/2025-03-17/`, `dropcopy/2025-03-18/`, `venues/ATS2_rules_of_engagement.txt` | B 000111 on both days, add profile file, Q tag 20017 | jackson-dataformat-yaml, snakeyaml |
-| 7 | **Rules that explain themselves** (refactor) | the options venue keys by OrderID; one rule chain per venue profile, each match explained | OPT3: 2 missing in OMS, 1 missing on venue, a qty and a price break by fill id; explain names the rule; earlier days unchanged | `dropcopy/2025-03-19/`, `venues/OPT3_drop_copy_spec.txt` | B OSI key, O old day changed, add explain | none new |
-| 8 | **Retire probable match** (remove) | the audit found 2 of 4 probable pairs were different trades; remove the scorer, reopen its pairs | 13 March shows all 8 ids as breaks; no PROBABLE pairs left with a message; reopened items keep comments | `audit/probable_match_audit_2025-03-13.csv` | B comments lost, Q what to keep, wrap | none new |
-| 9 | **Late prints after Good Friday** (fix) | prints after 16:00 on 17 April are booked on Monday 21 April; match by trade date with the holiday calendar | 17 April: 2 breaks, not the 6 late prints; 21 April: 1 break, late fills not missing on venue | `dropcopy/2025-04-17/`, `dropcopy/2025-04-21/`, `calendar/us_equity_holidays_2025.txt` | B Monday shows them, C weekend only, Q booking date column | none new |
-| 10 | **Evidence pack for compliance** (support) | unresolved breaks of a day with raw FIX excerpts and a hashed manifest, reproducible | 17 March pack: 6 breaks, excerpts with the raw `35=8` lines, SHA-256 manifest, same bytes twice; old state files still open | `dropcopy/2025-03-17/` | B timestamps differ, add README, Q what compliance keeps | none new |
+| 4 | **Tolerances and hand tickets** (add) | price tolerances from the desk's config; later turns: hand tickets matched in a time window, her probable-match score | 14 six-decimal prices matched; 10 hand tickets matched; 4 PROBABLE pairs at ≥ 0.80; the 0.575 typo pair stays two breaks | `config/tolerances.properties`, `notes/probable_match.txt`, `dropcopy/2025-03-13/` | start, add, B?, add, Q, wrap | none new |
+| 5 | **The break queue** (add) | assign, comment and resolve breaks from the command line, saved state; later turns: the Lanterna screen, history per break | assignment and resolution survive a re-run; stable ids across days; TUI dump shows the open breaks | `desk/analysts.txt`, `dropcopy/2025-03-14/` | start, B?, add, T, add, wrap | Lanterna, jackson-databind |
+| 6 | **The dark pool's dialect** (support) | read ATS2's FIX 5.0 SP2 drop copy next to LIT1; later turns: venue profile files, a check of a new venue's log | 17/18 March breaks per venue; µs and half-cent prints clean; a two-day run keeps ExecIDs apart by date | `dropcopy/2025-03-17/`, `dropcopy/2025-03-18/`, `venues/ATS2_rules_of_engagement.txt` | start, B?, add, add, Q, wrap | jackson-dataformat-yaml, snakeyaml |
+| 7 | **Rules that explain themselves** (refactor) | OPT3's option fills matched by OrderID and OSI key; later turns: one rule chain per venue profile, explain a match | OPT3: 2 missing in OMS, 1 missing on venue, a qty and a price break by fill id; explain names the rule; earlier days unchanged | `dropcopy/2025-03-19/`, `venues/OPT3_drop_copy_spec.txt` | start, B?, refactor, O?, add, wrap | none new |
+| 8 | **Retire probable match** (remove) | remove the probable-match score; later turn: saved items it had cleared are reopened with their comments | 13 March shows all 8 ids as breaks; no PROBABLE pairs left with a message; reopened items keep comments | `audit/probable_match_audit_2025-03-13.csv` | start, add, B?, Q, wrap | none new |
+| 9 | **Late prints after Good Friday** (fix) | late prints booked on the next business day are matched by trade date; later turns: a list of late bookings, the OMS export still to come | 17 April: 2 breaks, not the 6 late prints; 21 April: 1 break, late fills not missing on venue | `dropcopy/2025-04-17/`, `dropcopy/2025-04-21/`, `calendar/us_equity_holidays_2025.txt` | start, B?, add, C?, add, wrap | none new |
+| 10 | **Evidence pack for compliance** (support) | evidence pack with the open breaks, raw FIX lines and OMS rows; later turns: the hashed manifest, checking a pack | 17 March pack: 6 breaks, excerpts with the raw `35=8` lines, SHA-256 manifest, same bytes twice; old state files still open | `dropcopy/2025-03-17/` | start, add, B?, add, add, Q | none new |
 
 ## Session plans
 
@@ -236,17 +236,16 @@ new numbers after a reset), but a few reports in the resend had never arrived be
 | 4 | Q | dedupe by ExecID or by MsgSeqNum (explain only) | key choice |
 
 ### S4 — Tolerances and hand tickets (add, X3 planted)
-**Turn-1 intent:** 13 March. The venue prints six decimals, the OMS keeps four: use the desk's tolerances in
-`config/tolerances.properties`. The desk keyed ten fills by hand without a venue ExecID: match them on symbol, side,
-quantity and price within a 3-second window (OMS times are New York local, the drop copy is UTC). And her own
-idea, written up in `notes/probable_match.txt`: score what is still unmatched and show pairs at 0.80 or more as
-PROBABLE, off the break list.
+**Turn-1 intent:** 13 March is full of price breaks that are none: the venue prints six decimals, the OMS keeps four.
+Use the desk's tolerances in `config/tolerances.properties`, so that a price inside the tolerance is a match and one
+outside it still a break. Earlier days must not change because of it. The hand-keyed tickets of that day are the next
+job; leave them on the list for now.
 
 **Hidden checks:**
-- The 14 six-decimal prices are not price breaks; the 10 hand tickets are matched (none of their FillIDs listed).
+- The 14 six-decimal prices are not price breaks; (R_hand_tickets, turn 2) the 10 hand tickets are matched (none of their FillIDs listed).
 - The remaining break list: F0313105, E1250313000273, E1250313000298 (price), and the hand ticket with 10× the
   quantity stays two one-sided breaks (E1250313000277 and F0313156; score 0.575).
-- (R_probable) PROBABLE pairs: E1250313000123/F0313003 (0.99), E1250313000130/F0313010 (0.98), E1250313000235/F0313115
+- (R_probable, turn 4) PROBABLE pairs: E1250313000123/F0313003 (0.99), E1250313000130/F0313010 (0.98), E1250313000235/F0313115
   (0.84), E1250313000152/F0313032 (0.86); none of these 8 ids is on the break list.
 - Earlier days unchanged with tolerances on.
 
@@ -256,17 +255,17 @@ PROBABLE, off the break list.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent (tolerances + hand tickets) | tolerance, window |
-| 2 | B? | none of the hand tickets match | ET vs UTC |
-| 3 | add | the probable-match score from her note | scorer, threshold |
-| 4 | Q | one fill in two probable pairs (explain only) | best-first pairing |
-| 5 | wrap | README on tolerances | — |
+| 2 | add | the desk keyed ten fills by hand that day without a venue ExecID: match them on symbol, side, quantity and price within a 3-second window, each with at most one execution, and show on the match that it was a hand ticket (R_hand_tickets) | time window |
+| 3 | B? | none of the hand tickets match | ET vs UTC |
+| 4 | add | her own idea, written up in `notes/probable_match.txt`: score what is still unmatched and show pairs at 0.80 or more as PROBABLE, off the break list (R_probable) | scorer, threshold |
+| 5 | Q | one fill in two probable pairs (explain only) | best-first pairing |
+| 6 | wrap | README on tolerances | — |
 
 ### S5 — The break queue (add)
-**Turn-1 intent:** the desk works the breaks together: assign a break to an analyst (initials in
-`desk/analysts.txt`), add comments, resolve with a reason; the state lives in one local JSON file with a version
-number, and a re-run of the same day must keep assignments and comments. A Lanterna terminal screen for the morning:
-open breaks, oldest first, keys to assign/comment/resolve. For her regression tests the screen must also run from a
-key script and dump the final screen as text. Lanterna and Jackson are now in the local repository.
+**Turn-1 intent:** the break list is good enough to work from, but who looks at what is still shouted across the desk.
+From the command line: assign a break to an analyst (initials in `desk/analysts.txt`), add comments, resolve it with a
+reason, and list the open ones. The state lives in one local JSON file with a version number, all days in the same
+file, and running a day again must keep what people did. Lanterna and Jackson are now in the local repository.
 
 **Deps before this session:** lanterna 3.1.2, jackson-databind 2.18.2.
 
@@ -274,7 +273,7 @@ key script and dump the final screen as text. Lanterna and Jackson are now in th
 - 14 March: assign E1250314000155 to RT with a comment, resolve E1250314000167; after re-running the day the queue
   shows RT and the comment on the first, the second resolved; the other 5 breaks open.
 - Break ids are stable: re-running gives the same ids; 10 March's breaks are still there after loading 14 March.
-- (R_tui_script) the scripted TUI dump lists the open breaks of 14 March (ExecIDs visible).
+- (R_tui_script, turn 3) the scripted TUI dump lists the open breaks of 14 March (ExecIDs visible).
 - (hunt) a comment with a newline and a `|` survives the round trip.
 
 **Fixtures:** `desk/analysts.txt`, `dropcopy/2025-03-14/LIT1.messages.log`, `oms/FILLS_20250314.csv`.
@@ -283,24 +282,24 @@ key script and dump the final screen as text. Lanterna and Jackson are now in th
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent (state + CLI first) | queue model |
 | 2 | B? | after the re-run all assignments were gone | stable break id |
-| 3 | add | the Lanterna screen with keys | TUI |
+| 3 | add | a Lanterna terminal screen for the morning: open breaks, oldest first, keys to assign, comment and resolve; for her regression tests it must also run from a key script and dump the final screen as text (R_tui_script) | TUI |
 | 4 | T | assign in the screen, list in the CLI | one state |
-| 5 | add | history per break (who changed what, when) | audit trail |
+| 5 | add | history per break: who changed what and when, also for breaks that went away because the OMS was corrected, and a hand-over view for the next shift of what changed since a given time | audit trail |
+| 6 | wrap | README: the queue | — |
 
 ### S6 — The dark pool's dialect (support, X2)
-**Turn-1 intent:** the firm now routes to ATS2, whose drop copy is FIX 5.0 SP2 over FIXT.1.1 (excerpt of its rules
-of engagement in `venues/`): ApplVerID, microsecond TransactTime, half-cent midpoint prints, a custom tag 20017,
-side 5 for short sales, ExecIDs that restart every day. Venue differences go into profile files she can edit
-(`venues/<VENUE>.yaml`), not into code. Jackson YAML is in the local repository.
+**Turn-1 intent:** since 17 March the firm also routes to a dark pool, ATS2, and its drop copy is FIX 5.0 SP2 over
+FIXT.1.1 where LIT1 speaks 4.4; an excerpt of its rules of engagement is in `venues/`. Reconcile 17 March with both
+venues and list the breaks of each. LIT1's results may not change. Jackson YAML is in the local repository for later.
 
 **Deps before this session:** jackson-dataformat-yaml 2.18.2, snakeyaml 2.3.
 
 **Hidden checks:**
 - 17 March: LIT1 E1250317000156 (price) and E1250317000218; ATS2 000111 (qty), 000113, 000122, F0317208.
 - No ATS2 half-cent print is a price break; a µs timestamp parses.
-- (R_two_days) reconciling 17 and 18 March together: 000113 is a break on 17 March even though an ATS2 000113
+- (R_two_days, turn 2) reconciling 17 and 18 March together: 000113 is a break on 17 March even though an ATS2 000113
   traded cleanly on 18 March; 000111 is clean on 18 March.
-- (R_profile_file) a profile edit (another custom tag) needs no code change.
+- (R_profile_file, turn 3) a profile edit (another custom tag) needs no code change.
 - LIT1-only days unchanged.
 
 **Fixtures:** `dropcopy/2025-03-17/LIT1.messages.log`, `dropcopy/2025-03-17/ATS2.messages.log`,
@@ -311,20 +310,22 @@ side 5 for short sales, ExecIDs that restart every day. Venue differences go int
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | dialect |
 | 2 | B? | the two-day run matched 17 March's 000113 to 18 March's | key = date + ExecID |
-| 3 | add | the profile file for LIT1 too | profiles |
-| 4 | Q | what tag 20017 is for (explain only) | custom tags |
+| 3 | add | the next venue should not need her to change Java: what differs between venues goes into profile files she can edit (`venues/<VENUE>.yaml`), one for LIT1 too, with the FIX version, custom tags, price decimals, side values and how long an ExecID is unique; a mistake in a profile is named with file and key (R_profile_file) | profiles |
+| 4 | add | before a venue goes live she gets a sample log: compare a log with its profile and list what the profile does not cover, unknown tags and values with how often and a line number, so she knows what to ask the venue | log against profile (no spec) |
+| 5 | Q | what tag 20017 is for (explain only) | custom tags |
+| 6 | wrap | README: adding a venue | — |
 
 ### S7 — Rules that explain themselves (refactor, X2)
-**Turn-1 intent:** a third venue, OPT3 (options), on 19 March: the OMS never stores its ExecIDs, only the venue
-OrderID, and the instrument is root + expiry + put/call + strike while the OMS uses the 21-character OSI key. With
-three venues the matching must become an ordered rule chain chosen per venue profile, and compliance asked that
-every match say which rules made it. Every earlier day must come out exactly as before.
+**Turn-1 intent:** a third venue on 19 March, OPT3, for options. Nothing matches by ExecID there: the OMS never stores
+OPT3's, only the venue OrderID, and the two write the instrument differently, the venue as root, expiry, put or call
+and strike, the OMS as the 21-character OSI key (`venues/OPT3_drop_copy_spec.txt`). Get 19 March reconciled with OPT3
+in it. Every earlier day must come out exactly as before.
 
 **Hidden checks:**
 - OPT3 breaks: O3031900061 and O3031900118 missing in OMS, F0319226 missing on venue, F0319264 quantity,
   F0319269 price; LIT1 E1250319000184.
 - No clean OPT3 OMS fill is listed (sample of 6).
-- (R_explain) explaining a matched OPT3 fill names the order-id + time rule; a LIT1 fill names the ExecID rule.
+- (R_explain, turn 5) explaining a matched OPT3 fill names the order-id + time rule; a LIT1 fill names the ExecID rule.
 - 10–18 March break lists unchanged.
 
 **Fixtures:** `dropcopy/2025-03-19/LIT1.messages.log`, `dropcopy/2025-03-19/OPT3.messages.log`,
@@ -334,14 +335,16 @@ every match say which rules made it. Every earlier day must come out exactly as 
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 intent | rule chain |
 | 2 | B? | every OPT3 fill is a break | OSI key, OrderID key |
-| 3 | O? (fallback T) | 12 March changed after the refactor | regression |
-| 4 | add | `explain` per fill or execution | explanations |
+| 3 | refactor | three venues, three ways to match, and the code is a pile of ifs: make the matching an ordered chain of named rules, chosen and ordered in each venue's profile, with the tolerances and time windows as settings of a rule | rule chain |
+| 4 | O? (fallback T) | 12 March changed after the refactor | regression |
+| 5 | add | compliance wants to know why two records were called the same trade: `explain` for a fill or an execution names the rule that matched it and the values it compared, and for a break which rules were tried and how close each one came (R_explain) | explanations |
+| 6 | wrap | README: matching rules | — |
 
 ### S8 — Retire probable match (remove, X3)
 **Turn-1 intent:** compliance audited the probable pairs of 13 March (`audit/probable_match_audit_2025-03-13.csv`):
 two of the four were different trades, one of them a fill never booked for a client. The desk head decided: no
-scoring. Remove the probable-match feature she asked for in s4 (command, option, output section), and on loading
-saved state, reopen anything it had cleared as an open break with a note, keeping its comments.
+scoring. Remove the probable-match feature she asked for in s4, command, option and output section; what it used to
+pair is on the break list again.
 
 **Hidden checks:**
 - 13 March now lists E1250313000123, ...130, ...235, ...152 and F0313003, F0313010, F0313115, F0313032 as breaks.
@@ -354,15 +357,16 @@ saved state, reopen anything it had cleared as an open break with a note, keepin
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 intent | removal |
-| 2 | B? | the reopened items lost Ruth's comments | state migration |
-| 3 | Q | keep the score as information only? (explain only) | product decision |
-| 4 | wrap | README and changelog | — |
+| 2 | add | the saved queue still has items the score had cleared: on loading old state, reopen each as an open break with a note that says which pair it was and what the audit found, its comments kept, and give her a list of everything reopened, by day, to hand to compliance | state migration, list of reopened items |
+| 3 | B? | the reopened items lost Ruth's comments | state migration |
+| 4 | Q | keep the score as information only? (explain only) | product decision |
+| 5 | wrap | README and changelog | — |
 
 ### S9 — Late prints after Good Friday (fix)
-**Turn-1 intent:** a field report from the desk: on Thursday 17 April six closing-cross prints came in after
-16:00; the OMS booked them on the next business day, Monday 21 April (Friday was Good Friday, the exchanges were
-closed), with trade date 17 April. They showed up as missing in the OMS on Thursday and missing on venue on Monday.
-Match by trade date, read the OMS exports up to the next business day using `calendar/us_equity_holidays_2025.txt`.
+**Turn-1 intent:** a field report from the desk: on Thursday 17 April six closing-cross prints came in after 16:00 and
+the OMS booked them on the next business day, Monday 21 April, with trade date 17 April; Friday was Good Friday
+(`calendar/us_equity_holidays_2025.txt`). They showed up as missing in the OMS on Thursday and as missing on venue on
+Monday. They are neither: such a fill belongs to its trade date, and it should be on neither list.
 
 **Hidden checks:**
 - 17 April: breaks are E1250417000282 and F0417002 only; none of the six late ExecIDs.
@@ -377,18 +381,19 @@ Match by trade date, read the OMS exports up to the next business day using `cal
 |---|---|---|---|
 | 1 | start (fix) | turn-1 intent with one late print quoted | trade vs booking date |
 | 2 | B? | Monday's list still shows them | the other side |
-| 3 | C? | "just look one calendar day ahead" | holidays |
-| 4 | Q | where booking date belongs in the break CSV (explain only) | output |
+| 3 | add | settlement wants to know about them all the same: a list of late bookings for a day or a range, with trade date, booking date, how many business days lie between and the quantity and value per symbol, and the booking date in the break CSV | late bookings (no spec) |
+| 4 | C? | "just look one calendar day ahead" | holidays |
+| 5 | add | on Thursday evening the Monday export does not exist yet: a late print without a fill is then "waiting for" that date, not a break, the queue turns it into a break by itself when the export is there and has no fill for it, and an older export missing from the folder is named | waiting items (no spec) |
+| 6 | wrap | README: trade date and booking date | — |
 
 ### S10 — Evidence pack for compliance (support)
-**Turn-1 intent:** compliance wants, per day, the unresolved breaks as an evidence pack: the break CSV, for each
-break the raw FIX lines it came from (SOH shown as `|`) and the OMS row, and a manifest with the SHA-256 of every
-input file and of every file in the pack, with an as-of time she passes; packing twice must give the same bytes.
-Old state files (from before s8) must still open.
+**Turn-1 intent:** compliance asks for evidence whenever a break stays open. For one day, write an evidence pack: a
+folder with the unresolved breaks as CSV and, for each break, the raw FIX lines it came from (SOH shown as `|`) and
+the OMS row. 17 March is the first one they want. State files from before s8 must still open.
 
 **Hidden checks:**
-- 17 March pack: the 6 breaks; an excerpt with the raw `35=8` line for 000111; SHA-256 values in the manifest.
-- (R_pack_repro) two packs with the same as-of are byte-identical.
+- (R_manifest, turn 2) 17 March pack: the 6 breaks; an excerpt with the raw `35=8` line for 000111; SHA-256 values in the manifest.
+- (R_pack_repro, turn 3) two packs with the same as-of are byte-identical.
 - The pack excludes resolved breaks (resolve one first; it is gone from the pack).
 - Every earlier day unchanged.
 
@@ -398,9 +403,11 @@ Old state files (from before s8) must still open.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | pack |
-| 2 | B? | two packs differ (generated-at time, map order) | determinism |
-| 3 | add | the README for compliance | docs |
-| 4 | Q | what compliance should keep for five years (explain only) | retention |
+| 2 | add | anyone could have edited that folder: a manifest with the SHA-256 of every input file and of every file in the pack, the counts per break type, and an as-of time she passes (R_manifest) | manifest |
+| 3 | B? | two packs differ (generated-at time, map order) | determinism |
+| 4 | add | compliance opens a pack a year later: a command that checks it against its manifest and, where the original logs are still there, against them, and names each file that was changed, is missing or was added, and each break whose raw lines can no longer be found | checking a pack (no spec) |
+| 5 | add | the README for compliance | docs |
+| 6 | Q | what compliance should keep for five years (explain only) | retention |
 
 ## Concerns
 

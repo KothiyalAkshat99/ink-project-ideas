@@ -1,0 +1,68 @@
+# fatrescue s5 -- Damaged media (reliability). Hand-written 2026-12-11, sizes updated in the clean-up (40 MiB sticks,
+# 512-byte clusters).
+session: 5
+rules:
+  R_check_crosslinks: "Turn 5: check on the mismatch stick says where the two FATs disagree and names files that share clusters and chains that belong to nobody."
+  R_claim_ranges: "Turn 6: per damaged file the byte ranges and lost bytes, with a total that matches the mapfile."
+  R_lost_dir_names: 'Stretch: the lost chain that starts with directory entries is shown with the names inside it.'
+  R_check_exit: 'Stretch: check exit codes 0/1/2 for clean/problems/unreadable.'
+specs:
+- id: s5.fat2_fallback_lists
+  severity: unmissable
+  action: {name: list_files, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s5/stick-damaged.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s5.all_names}
+  - {compare: regex, of: all, value: '(?i)(fat ?2|second fat|fat copy|mirror|backup fat)'}
+  how_they_know: the stick shows empty although the second FAT copy is fine
+- id: s5.backup_boot
+  action: {name: show_info, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s5/stick-damaged.img}
+  expected: {compare: regex, of: all, value: '(?i)(backup boot|sector 6|boot sector copy)'}
+  how_they_know: sector 0 is garbage and the tool does not say it used the backup boot sector
+- id: s5.undamaged_md5s
+  action: {name: extract, args: {image: '{in:stick}', map: '{in:map}'}}
+  inputs: {stick: samples/images/s5/stick-damaged.img, map: samples/images/s5/stick-damaged.map}
+  expected: {compare: contains, truth: truth/checks.json, key: s5.undamaged_md5s}
+  how_they_know: files away from the bad spots do not match
+- id: s5.damaged_files_named
+  rule_id: R_claim_ranges
+  action: {name: damage_report, args: {image: '{in:stick}', map: '{in:map}'}}
+  inputs: {stick: samples/images/s5/stick-damaged.img, map: samples/images/s5/stick-damaged.map}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s5.damaged_names}
+  - {compare: regex, value: '(?im)^[^\n]*skan_07\.jpg[^\n]*\b(8192|8 ?Ki?B)\b'}
+  - {compare: regex, value: '(?im)^[^\n]*dane_12\.bin[^\n]*\b48[ ,.]?128\b'}
+  how_they_know: the three files on bad sectors, how much each lost (8 KiB) and where (dane_12 at 48,128) are not all reported
+- id: s5.fat_mismatch_reported
+  rule_id: R_check_crosslinks
+  action: {name: check_fs, args: {image: '{in:mm}'}}
+  inputs: {mm: samples/images/s5/stick-fat-mismatch.img}
+  expected: {compare: regex, of: all, value: '(?i)\b12\b[^\n]{0,60}(differ|disagree|mismatch)|(differ|disagree|mismatch)[^\n]{0,60}\b12\b'}
+  how_they_know: the two FAT copies disagree in 12 entries and check does not say how many or which it trusted
+- id: s5.cross_links
+  rule_id: R_check_crosslinks
+  severity: unmissable
+  action: {name: check_fs, args: {image: '{in:mm}'}}
+  inputs: {mm: samples/images/s5/stick-fat-mismatch.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s5.cross_link_files}
+  - {compare: contains, truth: truth/checks.json, key: s5.cross_link_clusters}
+  - {compare: contains, truth: truth/checks.json, key: s5.lost_chain_starts}
+  how_they_know: chkdsk-style check misses the shared clusters (963, 1096) or the lost chains at 703, 835 and 4722
+- id: s5.lost_dir_names
+  rule_id: R_lost_dir_names
+  severity: minor
+  action: {name: check_fs, args: {image: '{in:mm}'}}
+  inputs: {mm: samples/images/s5/stick-fat-mismatch.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s5.lost_dir_names}
+  how_they_know: the lost old folder is shown without the names inside it
+- id: s5.check_unreadable_exit
+  rule_id: R_check_exit
+  severity: minor
+  action: {name: check_fs, args: {image: '{in:bad}'}}
+  inputs: {bad: samples/images/s5/unreadable.img}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: no-crash}
+  how_they_know: an image with both boot sectors destroyed crashes check or passes as clean

@@ -55,7 +55,7 @@
     {
       "theme": "Learning dialects",
       "kind": "add",
-      "intent": "every analyser bends the standard its own way, and writing each mapping by hand from the vendor manual is how the old middleware went wrong. Record the raw traffic per analyser to session files, and a `learn` command that proposes a dialect from captures (delimiters, which records appear, the test-code list, comment records, components used) for her to edit and approve; the daemon only talks to an analyser with an approved dialect. A day from three analysers is in captures/ (CHEM-02, HEM-03, IMM-04) and the Hemora's interface excerpt in analysers/.",
+      "intent": "every analyser bends the standard its own way, and writing each mapping by hand from the vendor manual is how the old middleware went wrong. First step: record the raw traffic per analyser to session files, and a `learn` command that proposes a dialect from captures (delimiters, which records appear, the test-code list, comment records, components used) as a file she can read and correct, and that the daemon then uses for that analyser. A day from three analysers is in captures/ (CHEM-02, HEM-03, IMM-04) and the Hemora's interface excerpt in analysers/.",
       "fixtures": "`captures/CHEM-02_2027-02-02.astm`, `captures/HEM-03_2027-02-02.astm`, `captures/IMM-04_2027-02-02.astm`, `analysers/HEM-03_vendor_interface_excerpt.txt`",
       "check": "the Hemora's proposed dialect lists WBC, RBC, HGB, HCT, PLT, MCV and its comment records; the Immunix's has its own delimiters (rule); once approved, IMM-04's results come out with clean test codes.",
       "followups": [
@@ -66,8 +66,8 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "approve and a diff between a draft and the approved dialect",
-          "check": "approval"
+          "intent": "nobody should change a mapping unnoticed: a dialect is a draft until she approves it, with her name and the date; the daemon refuses an analyser without an approved dialect; and a new draft is shown as a diff against the approved one before she signs (no spec)",
+          "check": "approval, diff"
         },
         {
           "when": "turn 4 (Q)",
@@ -113,7 +113,7 @@
     {
       "theme": "Rule sets",
       "kind": "add",
-      "intent": "the lab quality manager approved result rules (rules/rule_policy.txt) and reference ranges per species in two versions (rules/rulesets.csv: RS-2027.1 from 1 March, RS-2027.2 from 15 March with a new feline ALT limit and canine glucose limit). Holds for review outside the range, rerun flags outside critical limits, dilution reruns for over-range results, haemolysed samples held, and in-range results released straight to the LIS file so the bench is not swamped. Each result is judged by the rule set in force at its time and stamped with the version. Nine days of CX-400 results across the change are in captures/.",
+      "intent": "the lab quality manager approved result rules and reference ranges per species in two versions (rules/rulesets.csv: RS-2027.1 from 1 March, RS-2027.2 from 15 March with a new feline ALT limit and canine glucose limit). First step, the plainest rule of rules/rule_policy.txt: a result outside its species' reference range is held for review, anything in range is released straight to the LIS file so the bench is not swamped, and the hand-off says which. The ranges are those in force at the result's time. Nine days of CX-400 results across the change are in captures/. The other rules of the policy come next.",
       "fixtures": "`rules/rulesets.csv`, `rules/ranges_RS-2027.1.csv`, `rules/ranges_RS-2027.2.csv`, `rules/rule_policy.txt`, `captures/CHEM-02_2027-03-10_to_18.astm`",
       "check": "the 96 decisions equal truth (79 release, 15 hold, 1 rerun, 1 dilution); each result carries the rule set in force at its time (rule).",
       "followups": [
@@ -124,16 +124,21 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "the hand-off carries rule_set and decision",
-          "check": "stamping"
+          "intent": "the rest of rules/rule_policy.txt: dilution reruns for results above the measuring range, rerun flags outside the critical limits, haemolysed chemistry samples held, with one clear decision when several rules apply (R_reruns)",
+          "check": "rules, precedence"
         },
         {
-          "when": "turn 4 (Q)",
+          "when": "turn 4 (add)",
+          "intent": "the quality manager wants to see what RS-2027.2 changed: every hand-off line is stamped with the rule set that judged it, and a comparison lists the results of those nine days that the other version would have decided differently (R_version_stamp)",
+          "check": "stamping, what-if"
+        },
+        {
+          "when": "turn 5 (Q)",
           "intent": "why a critical result is rerun before it is held (explain only)",
           "check": "rules"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 6 (T)",
           "intent": "tests: one result per rule, both versions",
           "check": "tests"
         }
@@ -142,7 +147,7 @@
     {
       "theme": "The Hemora retransmit",
       "kind": "reliability",
-      "intent": "field report from 7 April (field/HEM-03_field_report_2027-04-07.txt): two samples from the afternoon are missing in the LIS. The line trace shows noise, a NAK, and the Hemora (firmware 2.3) re-sending the frame with the next frame number instead of the same one; the vendor will not change it. The raw capture is in field/. Accept that behaviour for this analyser only, as a quirk in its dialect, and count retransmits in per-analyser traffic statistics.",
+      "intent": "field report from 7 April (field/HEM-03_field_report_2027-04-07.txt): two samples from the afternoon are missing in the LIS. The line trace shows noise, a NAK, and the Hemora (firmware 2.3) re-sending the frame with the next frame number instead of the same one; the vendor will not change it. The raw capture is in field/. First step: accept that behaviour for this analyser only, as a quirk in its dialect, so that the afternoon's results come through.",
       "fixtures": "`field/HEM-03_2027-04-06_capture.astm`, `field/HEM-03_field_report_2027-04-07.txt`",
       "check": "the afternoon's 36 results equal truth, none doubled; the statistics show 2 retransmits for HEM-03 (rule).",
       "followups": [
@@ -153,7 +158,7 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "traffic statistics per analyser",
+          "intent": "nobody noticed for a day, so she wants to see a bad cable before results go missing: traffic statistics per analyser from the journal, transfers, frames, NAKs, retransmits and how often the quirk was used (R_retransmit_count)",
           "check": "stats"
         },
         {
@@ -258,7 +263,7 @@
     {
       "theme": "Crash and replay",
       "kind": "support",
-      "intent": "on 2 June the LIS interface engine was down for hours and lost everything after 11:00 (notes/lis_outage_2027-06-02.txt), and the same week the middleware server was power-cycled in the middle of a run. Unacknowledged hand-offs and half-finished sessions must come back from the journal after a crash, and `replay --from` re-sends hand-offs from a time for the LIS team.",
+      "intent": "in the first week of June the middleware server was power-cycled in the middle of a run, and afterwards nobody could say which results had reached the LIS. First step: crash recovery. After a restart, unacknowledged hand-offs and half-finished sessions come back from the journal. captures/CHEM-01_2027-06-02.astm is a full day to try it with.",
       "fixtures": "`notes/lis_outage_2027-06-02.txt`, `captures/CHEM-01_2027-06-02.astm`",
       "check": "with the daemon killed hard after six transfers and restarted, the day's 128 results equal truth, none doubled; replay from 11:00 sends the 64 results from 11:00 and nothing earlier.",
       "followups": [
@@ -269,7 +274,7 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "replay --from with a dry run",
+          "intent": "the LIS had its own bad day on 2 June, the interface engine was down for hours and lost everything after 11:00 (notes/lis_outage_2027-06-02.txt): `replay --from` sends the hand-offs from a time on again for the LIS team, after a dry run that lists them, and the journal keeps that they went out a second time (R_replay)",
           "check": "LIS replay"
         },
         {

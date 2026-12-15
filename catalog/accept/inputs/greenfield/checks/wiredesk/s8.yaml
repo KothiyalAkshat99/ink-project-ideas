@@ -1,0 +1,79 @@
+# wiredesk s8 -- Ostra Presse and the same story twice (support). Guide: docs/ostra-feed-guide.md, mapping
+# docs/ostra-codes.csv. Truth: truth/s8_outbox.txt, truth/facts.json (s8: word-set similarities, duplicate pairs).
+# The duplicate rule given by Joel: lower-case words of 3+ letters/digits from headline + first paragraph; Jaccard
+# of the two word sets >= 0.5 within 12 hours => the later-arriving story is marked as a duplicate of the earlier.
+session: 8
+rules:
+  R_duplicates: 'Turn 2: the later-arriving copy of a story from another agency is marked duplicateOf the earlier AGENCY_item (Jaccard of headline + first paragraph words >= 0.5, within 12 hours).'
+  R_unmapped: 'Turn 2-4: an Ostra code missing from ostra-codes.csv is reported in the log with the story, never guessed.'
+  R_dup_direction: 'Turn 3-5: the story that arrives LATER is the one marked duplicateOf (agency_item of the earlier), whichever agency it is.'
+specs:
+- id: s8.outbox_names
+  severity: unmissable
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: outbox}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected: {compare: set-equal, truth: truth/s8_outbox.txt}
+  how_they_know: the French version of the summit story is on the English desk, or Ostra's stories are missing because of the nar prefixes
+- id: s8.nitf_body_and_fields
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: 'item:OPX_OPX-EN-118922.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected:
+  - {compare: regex, value: '"headline"\s*:\s*"EU leaders agree 40 billion euro package for coal border regions"'}
+  - {compare: regex, value: '"Payments will run over six years starting in 2027\."'}
+  - {compare: regex, value: '"versionCreated"\s*:\s*"2026-04-14T09:40(:00(\.000)?)?Z"'}
+  - {compare: regex, value: '"agency"\s*:\s*"OPX"'}
+  how_they_know: the Ostra summit story has an empty body (NITF paragraphs) or its time still carries +02:00
+- id: s8.codes_mapped
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: 'item:OPX_OPX-EN-118922.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected:
+  - {compare: regex, value: '"subjects"\s*:\s*\[[^\]]*"medtop:11000000"'}
+  - {compare: regex, value: '"subjects"\s*:\s*\[[^\]]*"medtop:04000000"'}
+  - {compare: not-contains, value: '"opx:'}
+  how_they_know: Ostra stories carry their own opx codes the newsroom system does not know, so desk routing ignores them
+- id: s8.unmapped_reported
+  rule_id: R_unmapped
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: log}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected:
+  - {compare: regex, value: '(?m)^[^\n]*OPX-EN-118925[^\n]*JUS'}
+  - {compare: regex, value: '(?m)^[^\n]*OPX-EN-118934[^\n]*XYZ'}
+  how_they_know: two Ostra codes are not in the table and nothing says so; Joel only finds out when a desk complains
+- id: s8.french_skipped_logged
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: log}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected: {compare: regex, value: '(?m)^[^\n]*,OPX,OPX-FR-118923,1,skipped\b'}
+  how_they_know: the French summit story is neither on the desk nor in the log
+- id: s8.duplicate_marked
+  rule_id: R_duplicates
+  severity: unmissable
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: 'item:OPX_OPX-EN-118922.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected: {compare: regex, value: '"duplicateOf"\s*:\s*"KWS_KW1104"'}
+  how_they_know: the desk runs the EU summit story twice, once from Kestrel and once from Ostra
+- id: s8.second_duplicate
+  rule_id: R_duplicates
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: 'item:OPX_OPX-EN-118930.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected: {compare: regex, value: '"duplicateOf"\s*:\s*"KWS_KW1107"'}
+  how_they_know: the Channel tunnel freight story appears twice on the business desk
+- id: s8.decoy_not_marked
+  rule_id: R_duplicates
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: 'item:OPX_OPX-EN-118925.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected:
+  - {compare: regex, value: '"headline"\s*:\s*"EU farm ministers clash'}
+  - {compare: regex, value: '\A(?![\s\S]*"duplicateOf"\s*:\s*")'}
+  how_they_know: the farm ministers story is a different EU story; marking it a duplicate hides it from the desk
+- id: s8.later_arrival_is_marked
+  rule_id: R_dup_direction
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', show: 'item:KWS_KW1104.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_ostra_first.tl, codes: samples/docs/ostra-codes.csv}
+  expected: {compare: regex, value: '"duplicateOf"\s*:\s*"OPX_OPX-EN-118922"'}
+  how_they_know: when Ostra was first with the summit story, Kestrel's later copy is not marked and the desk runs both
+- id: s8.desk_from_mapped_codes
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', ostra_codes: '{in:codes}', desks: '{in:desks}', topics: '{in:topics}', show: 'item:OPX_OPX-EN-118922.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s8_kestrel_first.tl, codes: samples/docs/ostra-codes.csv, desks: samples/newsroom/desks.yaml, topics: samples/docs/iptc-mediatopics.csv}
+  expected: {compare: regex, value: '"desk"\s*:\s*"business"'}
+  notes: EUR -> politics and ECO -> business; desks.yaml lists business before politics, so the first match is business
+  how_they_know: Ostra's summit story ignores the desk routing the morning conference agreed

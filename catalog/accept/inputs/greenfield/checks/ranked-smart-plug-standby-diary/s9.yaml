@@ -1,0 +1,39 @@
+# s9 -- The whole survey (optimise). Truth: truth/survey_totals.json (generated with --survey).
+session: 9
+rules:
+  R_same_output: "Turn 3: the same output on every run."
+  R_fast: "Turn 2: the full survey runs in seconds."
+  R_index_problems: 'Turn 4 (M): files missing from disk and files not in the index are listed at the end, not an error.'
+specs:
+- id: s9.class_totals
+  severity: unmissable
+  action: {name: survey, args: {index: '{in:i}'}}
+  inputs: {i: samples/standby/survey/index.csv}
+  expected:
+  - {compare: numeric, truth: truth/survey_totals.json, key: 'classes.Set-top box (cable).energy_wh', rel_tol: 0.005, match: any}
+  - {compare: numeric, truth: truth/survey_totals.json, key: 'classes.Router (ISP).energy_wh', rel_tol: 0.005, match: any}
+  - {compare: numeric, truth: truth/survey_totals.json, key: energy_wh, rel_tol: 0.005, match: any}
+  how_they_know: the class totals no longer add up to the grand total she gets from the per-unit lines
+  timeout: 120
+- id: s9.fast
+  rule_id: R_fast
+  action: {name: survey, args: {index: '{in:i}'}}
+  inputs: {i: samples/standby/survey/index.csv}
+  expected: {compare: timing, max_seconds: 20}
+  how_they_know: the survey still takes minutes on her laptop
+  timeout: 120
+- id: s9.deterministic
+  rule_id: R_same_output
+  action: {name: survey, args: {index: '{in:i}'}}
+  inputs: {i: samples/standby/survey/index.csv}
+  expected: {compare: same-bytes-twice}
+  how_they_know: running it twice gives slightly different totals
+  timeout: 120
+- id: s9.index_problems
+  rule_id: R_index_problems
+  action: {name: survey, args: {index: '{in:i}'}}
+  inputs: {i: samples/standby/survey/index.csv}
+  expected:
+  - {compare: contains, of: all, value: [HH099_tv_5f1c0e2a9b33, HH100_stb_copy]}
+  how_they_know: the missing HH099 file and the stray copy are not mentioned; she knows one kit never came back
+  timeout: 120

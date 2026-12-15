@@ -1,0 +1,61 @@
+# gcodels s5 -- The 200,000-line surfacing program (optimise, H18). Truth: truth/s5_big.json (gen/bigpost.py). Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 5
+specs:
+- id: s5.reparse_bound
+  severity: unmissable
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+      stats: true
+  inputs:
+    root: samples/shop
+    tr: check_inputs/big/s5_big_edits.jsonl
+  timeout: 1800
+  expected:
+  - compare: regex
+    value: \A(?>(?:(?![^\n]*(?i:change)[^\n]*(?i:reparsed?))[^\n]*\n)*[^\n]*(?i:change)[^\n]*(?i:reparsed?)[^\n]*(?:\n|\Z)){30,}
+  - compare: regex
+    value: \A(?![\s\S]*(?i:change)[^\n]*(?i:reparsed?)\D{0,30}(?<![0-9])(?!(?:(?:[1-9][0-9]{0,1}|0|100)(?![0-9]))(?![0-9]))[0-9]+)
+  how_they_know: every keystroke in the 200,000-line post re-parses the whole file (the counters show 200,000 lines per
+    change)
+  notes: 'H18: counted re-parsed lines per change <= 100 (a full re-parse is 200,000)'
+- id: s5.final_diagnostics
+  severity: unmissable
+  action:
+    name: replay
+    args:
+      transcript: '{in:tr}'
+      root: '{in:root}'
+      dump_diagnostics: true
+      stats: true
+  inputs:
+    root: samples/shop
+    tr: check_inputs/big/s5_big_edits.jsonl
+  timeout: 1800
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O7000\.nc)(?=[^\n]*(?<![0-9])9822:4-9822:11(?![0-9]))(?=[^\n]*\bW101\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O7000\.nc)(?=[^\n]*(?<![0-9])61146:4-61146:13(?![0-9]))(?=[^\n]*\bW101\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O7000\.nc)(?=[^\n]*(?<![0-9])104572:4-104572:9(?![0-9]))(?=[^\n]*\bE005\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O7000\.nc)(?=[^\n]*(?<![0-9])135001:4-135001:9(?![0-9]))(?=[^\n]*\bE005\b)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*DIAG)(?=[^\n]*O7000\.nc)(?=[^\n]*(?<![0-9])155899:0-155899:3(?![0-9]))(?=[^\n]*\bW104\b)[^\n]*$
+  - compare: regex
+    value: \A(?>(?:(?!DIAG[^\n]*O7000\.nc)[^\n]*\n)*DIAG[^\n]*O7000\.nc[^\n]*(?:\n|\Z)){14}(?:(?!DIAG[^\n]*O7000\.nc)[^\n]*(?:\n|\Z))*\Z
+  how_they_know: after 30 edits the big program's diagnostics differ from a fresh parse (14 diagnostics; the WHILE/END1
+    and GOTO500/N500 edits pair up and leave no E003/E004)
+  notes: 'H18: incremental result equals a full parse'
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

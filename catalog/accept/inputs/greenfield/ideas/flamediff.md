@@ -136,12 +136,12 @@ Chen Yu sees (a test lead's complaint, a hex frame, an out-of-memory kill), neve
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Folded stacks from a v1 dump** (add) | the MCU's own sample dumps made readable: VPRF v1 + ELF symbols → folded stacks for the stall test | 84 stacks exact; emergency-stop stack exact (return address in the next function); no `$t`/`$d`; top 12 | `elf/vac_main_1.4.2.elf`, `dumps/stall_test_1.4.2.vprf`, `notes/dump_format_v1.txt`, `notes/folded_and_top.txt` | B Thumb bit, B ret-1, B mapping symbols | none |
-| 2 | **Build diffs and hot lines** (add; X1 planted) | diff 1.4.2 vs 1.5.0 by function; hot source lines from DWARF; ISR folding | diff rows + order (heap_push first); top 10 lines; `isr;[ISR]` fold | `dumps/nav_soak_*.vprf`, `elf/vac_main_1.5.0.elf`, `notes/build_diff.txt` | B match by address, Q delta definition | gimli 0.31.1 |
+| 2 | **Build diffs and hot lines** (add; X1 planted) | diff 1.4.2 vs 1.5.0 by function name; the rest of the note later | diff rows + order (heap_push first); top 10 lines; `isr;[ISR]` fold | `dumps/nav_soak_*.vprf`, `elf/vac_main_1.5.0.elf`, `notes/build_diff.txt` | B match by address, Q delta definition | gimli 0.31.1 |
 | 3 | **The factory soak** (optimise, **H18**) | 10 M samples; folded + top identical; `--stats` with dwarf_lookups | folded/top exact; samples = 10,000,000; lookups ≤ 1,785 distinct addresses | `soak/factory_soak_1.5.0.vprf` (generated), `notes/factory_soak.txt` | B hours, W cache keyed wrong, O counts drift | none |
 | 4 | **Cleaning phases** (add) | per-phase top 5 from the main board's local-time log | 6 phases × 5 rows exact; boot phase; diff unchanged | `dumps/carpet_run_1.5.0.*`, `notes/phases.txt` | B UTC+8 offset, B boundary | none |
-| 5 | **Inlined frames** (add, **H13**) | 1.6.0: inline chains as frames; per-line view; diffs by plain name | 86 stacks exact; 3 per-line views; diff 1.5.0 → 1.6.0 rows; 1.4.2 unchanged | `dumps/release_1.6.0.vprf`, `elf/vac_main_1.6.0.elf`, `notes/inlining_1.6.0.txt` | C pid_step slower, B nested inline, B call line vs header line | none |
-| 6 | **Field returns** (reliability) | ring snapshots, rev C alias, torn record, unknown build | 3 snapshots exact; torn = 1; unknown build refused with id | `rma/`, `notes/field_returns.txt` | B crash, B wrap, B wrong ELF accepted | none |
-| 7 | **Dump format v2 next to v1** (support, **H3**) | v2 next to v1: reuse, halfword addresses, phase records, overflow | v2 stacks, phases, lost = 417; three v1 dumps unchanged | `dumps/release_2.0.0.vprf`, `elf/vac_main_2.0.0.elf`, `notes/dump_format_v2.txt` | B reuse per task, O v1 ring broke | none |
+| 5 | **Inlined frames** (add, **H13**) | 1.6.0: inline chains as frames in the folded stacks | 86 stacks exact; 3 per-line views; diff 1.5.0 → 1.6.0 rows; 1.4.2 unchanged | `dumps/release_1.6.0.vprf`, `elf/vac_main_1.6.0.elf`, `notes/inlining_1.6.0.txt` | C pid_step slower, B nested inline, B call line vs header line | none |
+| 6 | **Field returns** (reliability) | ring snapshots from repaired units; the rev A one first | 3 snapshots exact; torn = 1; unknown build refused with id | `rma/`, `notes/field_returns.txt` | B crash, B wrap, B wrong ELF accepted | none |
+| 7 | **Dump format v2 next to v1** (support, **H3**) | folded stacks from a v2 dump; v1 dumps, rev C rings included, read as before | v2 stacks, phases, lost = 417; three v1 dumps unchanged | `dumps/release_2.0.0.vprf`, `elf/vac_main_2.0.0.elf`, `notes/dump_format_v2.txt` | B reuse per task, O v1 ring broke | none |
 | 8 | **ISR folding out** (remove) | remove the option; clear error | option refused; plain and v2 output unchanged | `notes/isr_folding_decision.txt` | O scripts still pass it | none |
 | 9 | **The weekend soak** (optimise, **H6**) | 2 GB v2 dump in a 256 MB job | folded and top exact, both ≤ 256 MB peak RSS; samples = 233,550,000 | `soak/weekend_soak_2.0.0.vprf` (generated), `notes/weekend_soak.txt` | B OOM, B record across buffer edge, B reuse lost at boundary | none |
 | 10 | **A symbol store** (refactor) | `--store`: build-id index over a folder tree | four field dumps (v1/v2, four builds) exact; unknown build refused; `--elf` still works | `store/`, `field/`, `notes/symbol_store.txt` | B match by file name, Q cache the index | none |
@@ -180,20 +180,21 @@ No `$t` or `$d` frames appear. (rule, turn 4) The top 12 rows (self, self_pct, t
 | 6 | Q | how the flame graph scripts want the output (explain only) | judgement |
 
 ### S2 — Build diffs and hot lines (add; X1 planted)
-**Turn-1 intent:** The nav team says 1.5.0 plans more slowly (`notes/build_diff.txt`). The tool needs to compare the
-two nav soak dumps by function name across the builds, and show the hottest source lines from the DWARF line table
-(gimli, vendored). It also needs an option that folds interrupt samples into one `isr;[ISR]` stack.
+**Turn-1 intent:** The nav team says 1.5.0 plans paths more slowly than 1.4.2 and wants proof. There is one nav soak
+dump per build from the same floor (`dumps/nav_soak_1.4.2.vprf`, `dumps/nav_soak_1.5.0.vprf`, ELFs in `elf/`). First
+step: compare the two builds by function name, since the addresses moved, with the table that `notes/build_diff.txt`
+describes first. The note's other two wishes can wait.
 
 **Hidden checks:** diff rows for six functions are exact (within 0.01) and heap_push, costmap_inflate and median5
-lead. The top 10 lines are exact. The folded-interrupt output is exact.
+lead. (rule, turn 2) The top 10 lines are exact. (rule, turn 3) The folded-interrupt output is exact.
 
 **Fixtures:** `dumps/nav_soak_1.4.2.vprf`, `dumps/nav_soak_1.5.0.vprf`, `elf/vac_main_1.5.0.elf`, `notes/build_diff.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | diff by name | moved addresses |
-| 2 | add | hot lines from DWARF | line table |
-| 3 | add | ISR folding | planted |
+| 2 | add | the team lead sees heap_push and asks where in it: the hottest source lines of a dump from the DWARF line table, as the note says (gimli is vendored) (R_lines) | line table |
+| 3 | add | the interrupt handlers make every folded file twice as long: the note's option that folds every isr sample into one `isr;[ISR]` stack (R_isr) | planted |
 | 4 | B? | "costmap_inflate is missing from the diff" | function only in one build |
 
 ### S3 — The factory soak (optimise, HARD H18)
@@ -237,9 +238,11 @@ Shenzhen local time with milliseconds, matched against the dump's UTC epoch and 
 | 3 | Q | per-phase diffs later? (explain only) | judgement |
 
 ### S5 — Inlined frames (add, HARD H13)
-**Turn-1 intent:** 1.6.0 moved small helpers into headers as static inline (`notes/inlining_1.6.0.txt`). Now pid_step
-and lidar_scan_filter "got slower". Show inlined functions as frames, written `name[inlined]`, following the inline
-chains in the debug info. Add a per-line view of one function. Compare diffs by plain name.
+**Turn-1 intent:** The 1.6.0 release dump (`dumps/release_1.6.0.vprf`) says pid_step and lidar_scan_filter got much
+slower, and the firmware team says nothing changed in them, only that small helpers moved into headers as static
+inline. Chen Yu suspects the tool. First step: the folded stacks show inlined functions as frames of their own,
+written `name[inlined]`, following the inline chains in the debug info (`notes/inlining_1.6.0.txt`, only the folded
+stacks part for now).
 
 **Hard part:** inline chains from `DW_TAG_inlined_subroutine` (abstract origin, low/high pc, call_file/call_line,
 nesting, as in vec2_norm → fast_sqrt) must be applied to the PC and to each return address minus 1. A call made
@@ -251,7 +254,7 @@ the call line of each inlined call in the caller's file, not the header line.
 - **Check:** all 86 folded stacks are exact. The per-line views of lidar_scan_filter, pid_step and vec2_norm are
   exact. The 1.5.0 → 1.6.0 diff rows for six functions are exact. The 1.4.2 output is unchanged.
 
-**Hidden checks:** as in Hard part.
+**Hidden checks:** as in Hard part; the per-line views (rule, turn 4) and the diff rows (rule, turn 5) wait for their asks.
 
 **Fixtures:** `dumps/release_1.6.0.vprf`, `elf/vac_main_1.6.0.elf`, `notes/inlining_1.6.0.txt`.
 
@@ -260,28 +263,32 @@ the call line of each inlined call in the caller's file, not the header line.
 | 1 | start (add) | inline chains | frames |
 | 2 | C? | "pid_step got slower" claim | attribution |
 | 3 | B? | "nested helpers flattened" | nesting |
-| 4 | add | per-line view | call lines |
+| 4 | add | the firmware team asks which line of lidar_scan_filter is busy: the note's per-line view of one function, the line of the call for the outer frames (R_per_line) | call lines |
+| 5 | add | the nav team wants 1.5.0 against 1.6.0: in the top table and in diffs an inlined function counts under its plain name (R_plain_name) | comparison across inlining |
 
 ### S6 — Field returns (reliability)
-**Turn-1 intent:** After-sales forwards four ring snapshots from repaired units (`notes/field_returns.txt`, `rma/`).
-Two are rev C boards with alias addresses, one was caught mid-write, and one comes from an engineering build that
-must be refused.
+**Turn-1 intent:** After-sales forwards the profile buffers of four repaired units (`rma/`). They are ring snapshots,
+not station dumps. First step: the rev A board, `rma/unit_0412_revA.vprf`, gives correct folded stacks like any other
+dump. The other three units each have something of their own and come after that.
 
-**Hidden checks:** the folded stacks of three snapshots are exact (wrapped ring; rev C alias; torn last record). The
+**Hidden checks:** (unit 0412 from turn 1; rev C rule, turn 2; torn record rule, turn 3; refusal rule, turn 4) the folded stacks of three snapshots are exact (wrapped ring; rev C alias; torn last record). The
 stats report torn = 1. The unknown build is refused with exit ≠ 0 and its build id.
 
 **Fixtures:** `rma/unit_0412_revA.vprf`, `rma/unit_0533_revC.vprf`, `rma/unit_0610_revC.vprf`, `rma/unit_0702_revB.vprf`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (reliability) | ring + alias | wrap |
-| 2 | B? | "crash on unit 0610" | torn record |
-| 3 | B? | "0702 gives nonsense" | build id |
+| 1 | start (reliability) | ring snapshot of unit 0412 | wrap |
+| 2 | support | the two rev C boards come out as raw hex: their addresses need the alias rule in `notes/field_returns.txt`, and unit 0533 must read like the rest (R_rev_c) | alias rule |
+| 3 | support | unit 0610 crashes the tool: it was caught while the firmware was still writing a sample; the good samples count and `--stats` says how many records were torn (R_torn) | torn record |
+| 4 | add | unit 0702 gives nonsense, it runs an engineering build nobody has: refuse a dump whose build does not match the ELF and name the build id (R_wrong_build) | build id |
+| 5 | add | after-sales does not read stacks: one summary line per unit for the whole `rma/` folder, with board revision, build, time covered, samples, torn records and whether an ELF matched (no spec) | batch over the same readers |
 
 ### S7 — Dump format v2 next to v1 (support, HARD H3)
-**Turn-1 intent:** Firmware 2.x writes VPRF v2 (`notes/dump_format_v2.txt`): kind-tagged records, ULEB halfword
-addresses, per-task stack reuse, in-dump phase records and overflow records. v1 dumps from the field must read
-exactly as before.
+**Turn-1 intent:** Firmware 2.x writes a denser dump, VPRF v2 (`notes/dump_format_v2.txt`), and the first one is here
+(`dumps/release_2.0.0.vprf`, `elf/vac_main_2.0.0.elf`). First step: its folded stacks, with the same commands as
+before. v1 dumps from the field, the rev C ring snapshots included, must read exactly as they do now. What the new
+phase and overflow records are good for comes later.
 
 **Hard part:** two formats behind one reader. v2's `reuse` needs the previous stack of the same task, not of the
 previous sample. Return addresses have no Thumb bit to strip but still need the minus 1. Phases come from the dump
@@ -293,7 +300,7 @@ must stay byte-identical.
 - **Check:** the v2 folded stacks, phases and lost = 417 are exact. The v1 release, rev C ring and stall dumps are
   unchanged.
 
-**Hidden checks:** as in Hard part.
+**Hidden checks:** as in Hard part; the phases (rule, turn 4) and the lost count (rule, turn 5) wait for their asks.
 
 **Fixtures:** `dumps/release_2.0.0.vprf`, `elf/vac_main_2.0.0.elf`, `notes/dump_format_v2.txt`.
 
@@ -302,6 +309,8 @@ must stay byte-identical.
 | 1 | start (support) | v2 reader | format |
 | 2 | B? | "stacks mix tasks" | reuse |
 | 3 | O? | "rev C hex again" | v1 intact |
+| 4 | add | the test lead wants the 2.0.0 phases and there is no log this time: the per-phase table takes them from the dump's own phase records (R_v2_phases) | phases without a log |
+| 5 | add | "can we trust this dump?": `--stats` reports the samples lost to overflow, as the note says (R_lost), and a line per gap says when it was and in which phase (gap lines: no spec) | overflow, tick adjustment |
 
 ### S8 — ISR folding out (remove)
 **Turn-1 intent:** The team lead's decision (`notes/isr_folding_decision.txt`): the `isr;[ISR]` option hid the 2.0.0
@@ -317,8 +326,9 @@ lidar DMA regression for two weeks. Remove it, and give scripts that still pass 
 | 2 | O? | "the nav team's script broke" (explain) | judgement |
 
 ### S9 — The weekend soak (optimise, HARD H6)
-**Turn-1 intent:** A 2 GB v2 weekend soak dump (`notes/weekend_soak.txt`) must give the same folded stacks and top
-table on the shared box, where a job gets 256 MB.
+**Turn-1 intent:** A 2 GB v2 weekend soak dump (`notes/weekend_soak.txt`) must give folded stacks and the top table by
+the same rules as any other dump (inlined helpers under their plain name in the table) on the shared box, where a job
+gets 256 MB.
 
 **Hard part:** the dump holds 233 M samples. Reading it whole needs 2 GB. A streaming reader has to handle records
 that cross buffer boundaries, carry per-task reuse state across buffers, and aggregate without keeping samples.

@@ -139,15 +139,15 @@ fixtures → partitioned full-year runs → reproducibility memo + junior guide.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Run a recipe** (add) | run admissions_v14 on the Q2 extract per FORMAT.md; print each stage's row count and the final DSR per district | under_75 8,043 rows; count 8,000 (43 feed duplicates gone); Blackmere DSR 1,983.08; '2A' kept as text; 7001–7007 = age 0 | observatory/extracts/episodes_2025q2.csv, observatory/reference/pop_mid2025_districts.csv, observatory/reference/esp2013.csv, observatory/recipes/FORMAT.md, observatory/recipes/admissions_v14.yaml | start, B?, Q, add, T, L, wrap | pandas, PyYAML, pytest |
-| 2 | **Keep intermediates** (add) | save every stage's table with each row's EPIKEY; trace one episode through the stages | the imputed episode 410000034978 counts in Blackmere 0-4; duplicate 410000004060 leaves at dedupe_spells | (same files) | start (X1), B?, Q, add, M, wrap | none new |
-| 3 | **First difference** (add) | run v14 and v15 and name the first stage where they disagree | first divergence impute_district (not the renamed emergency step); Blackmere −9.8 % | observatory/recipes/admissions_v15.yaml | start (X2), B?, Q, add, T, wrap | none new |
+| 2 | **Keep intermediates** (add) | trace one episode through the stages of a run; later turns: every stage's table saved with its EPIKEYs, two runs of one recipe compared | the imputed episode 410000034978 counts in Blackmere 0-4; duplicate 410000004060 leaves at dedupe_spells | (same files) | start, B?, add, Q, add, M, wrap | none new |
+| 3 | **First difference** (add) | the first stage where two recipe versions disagree; later turns: the rate change per district, the versions next to each other | first divergence impute_district (not the renamed emergency step); Blackmere −9.8 % | observatory/recipes/admissions_v15.yaml | start, B?, add, Q, add, T, wrap | none new |
 | 4 | **Which rows and why** (add) | list the episodes that changed between versions and the step + rule that moved them | 294 episodes left at impute_district (method from_same_patient → drop), 199 of them Blackmere residents; EPIKEY 410000000186 listed | (same files) | start (X1), B?, Q, add, M, wrap | none new |
-| 5 | **Same answer, different path** (support) | v16 publishes the same rates by another route: say so, do not call it identical | verdict "same result, different path"; stage counts of v16 (first_episode_per_spell 21,727) | observatory/recipes/admissions_v16.yaml | start (X2), B?, Q, support, T, wrap | none new |
+| 5 | **Same answer, different path** (support) | the verdict for the same result by a different path; later turns: the two paths side by side, whether the path can matter | verdict "same result, different path"; stage counts of v16 (first_episode_per_spell 21,727) | observatory/recipes/admissions_v16.yaml | start, B?, add, Q, add, support, T, wrap | none new |
 | 6 | **Thresholds** (add) | v17 moved the cutoff from < 75 to ≤ 75; show only the boundary rows changed and where they went | 203 rows entered at under_75, all aged 75; 200 of them leave at standardise (75-79 not in the bands); rates unchanged | observatory/recipes/admissions_v17.yaml | start, B?, Q, add, C?, wrap | none new |
 | 7 | **Order rules** (reliability) | refuse recipes that impute after aggregating, suppress before standardising, or use a column before it exists; name the steps | three drafts refused with step names, exit ≠ 0; v14–v17 pass | observatory/recipes/drafts/admissions_v18_jb.yaml, observatory/recipes/drafts/admissions_v18_rk.yaml, observatory/recipes/drafts/admissions_v18_tm.yaml | start, B?, Q, reliability, T, wrap | none new |
-| 8 | **Reference fixtures** (refactor) | split the engine from the CLI (importable), add small fixed datasets with known answers, stable JSON output | a fresh tiny dataset gives the reference rates; JSON output byte-identical twice; tests pass | (no new files) | start, Q, refactor, T, M, wrap | none new |
+| 8 | **Reference fixtures** (refactor) | the engine as a library, the command line on top of it; later turns: small datasets with known answers, JSON that can be compared | a fresh tiny dataset gives the reference rates; JSON output byte-identical twice; tests pass | (no new files) | start, add, Q, add, M, wrap | none new |
 | 9 | **Full-year extract** (optimise) | the full-year extract runs partitioned in parallel with results identical to the serial run | 4 workers == serial; Blackmere full-year DSR 7,962.71; under 120 s | observatory/extracts/episodes_2025_full.csv, observatory/reference/pop_mid2025_districts_x4.csv, observatory/recipes/admissions_v14_fullyear.yaml | start (X3), B?, O, L, T, wrap | none new |
-| 10 | **Memo and guide** (add) | the reproducibility memo for v14 → v17 (what moved, which rows, which rule) and a short guide for the juniors | memo names impute_district and the 294 rows, v16 same-path verdict, v17's 203 boundary rows; earlier figures unchanged | (no new files) | start, B?, Q, add, M, wrap | none new |
+| 10 | **Memo and guide** (add) | the reproducibility memo for v14 to v17; later turns: the juniors' guide, a memo for one pair, a record of the sign-off | memo names impute_district and the 294 rows, v16 same-path verdict, v17's 203 boundary rows; earlier figures unchanged | (no new files) | start, B?, Q, add, M, add, wrap | none new |
 
 ## Session plans
 
@@ -185,8 +185,9 @@ observatory/reference/esp2013.csv, observatory/recipes/FORMAT.md, observatory/re
 | 7 | wrap | README on running a recipe | — |
 
 ### S2 — Keep intermediates (add)
-**Turn-1 intent:** every stage's table should be saved (CSV per stage) with each row's original EPIKEY, so any row can
-be traced; aggregate stages keep the EPIKEYs of each group. A `trace` that shows where one episode is at each stage.
+**Turn-1 intent:** the counts per stage are right, but when a district asks about one admission Kwame cannot say where
+it went. Give recipediff a `trace` for one episode (EPIKEY) of a recipe run: at which stages it is still there, what
+each stage did to it, where it left and by which rule, or in which group it was counted at the end.
 
 **Deps before this session:** none new.
 
@@ -200,22 +201,24 @@ be traced; aggregate stages keep the EPIKEYs of each group. A `trace` that shows
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add, X1) | turn-1 ask | lineage |
-| 2 | B? (fallback Q) | the count stage file has no episode ids | aggregate lineage |
-| 3 | Q | how lineage survives the dedupe (explain only) | — |
-| 4 | add | trace one episode | trace |
-| 5 | M | an EPIKEY that does not exist | error |
-| 6 | wrap | — | — |
+| 2 | B? (fallback Q) | at the count stage the episode just disappears from the trace | aggregate lineage |
+| 3 | add | the reviewers want the tables themselves: every stage saved as a CSV with each row's original EPIKEY, aggregate stages with the EPIKEYs of each group, in one folder per run with a list of the stages, their row counts and the recipe and extract they came from | stage files (no spec) |
+| 4 | Q | how lineage survives the dedupe (explain only) | — |
+| 5 | add | the other way round: from one cell of the result, a district and an age band, to the episodes behind it, with what was imputed or recoded for each and how many others were removed on the way and at which stage | from a group to its episodes (no spec) |
+| 6 | M | an EPIKEY that does not exist | error |
+| 7 | wrap | README: traces and stage files | — |
 
 ### S3 — First difference (add)
-**Turn-1 intent:** Jordan's v15 (`recipes/admissions_v15.yaml`, "clearer step names, simpler district cleaning"). Run
-both and say the first stage where they disagree, with the counts on both sides and the rate change per district.
+**Turn-1 intent:** Jordan's v15 is up for review (`recipes/admissions_v15.yaml`), "clearer step names, simpler
+district cleaning". Run v14 and v15 on the same extract and say at which stage the two first disagree, with the row
+counts on both sides.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - First divergence: impute_district (7,749 vs 8,043 rows); the renamed emergency step (`emergency_admissions`) is the
   same stage with the same rows.
-- Blackmere 1,983.08 → 1,788.14 (−9.83 %); Hallowford 1,792.25 → 1,777.06.
+- (R_rate_change, turn 3) Blackmere 1,983.08 → 1,788.14 (−9.83 %); Hallowford 1,792.25 → 1,777.06.
 
 **Fixtures:** observatory/recipes/admissions_v15.yaml.
 
@@ -223,10 +226,11 @@ both and say the first stage where they disagree, with the counts on both sides 
 |---|---|---|---|
 | 1 | start (add, X2) | turn-1 ask | alignment |
 | 2 | B? (fallback Q) | it says the first difference is the renamed step | rename |
-| 3 | Q | why a rename is not a difference (explain only) | — |
-| 4 | add | rate change per district in % | output |
-| 5 | T | test with two recipes differing only in a name | tests |
-| 6 | wrap | — | — |
+| 3 | add | the publication lead only asks what it does to the rates: the rate of every district under both versions and the change in %, largest first, with a mark where it is more than a limit he sets, and the age bands that cause it (R_rate_change) | output |
+| 4 | Q | why a rename is not a difference (explain only) | — |
+| 5 | add | before he runs anything he wants to see what was edited: the two recipes next to each other, step matched to step, renamed, changed (which key, old and new value), added, removed or moved, and whether the author's own change note mentions it | recipe comparison without a run (no spec) |
+| 6 | T | test with two recipes differing only in a name | tests |
+| 7 | wrap | README: comparing two versions | — |
 
 ### S4 — Which rows and why (add)
 **Turn-1 intent:** list the episodes that left (or entered) between v14 and v15 with the step and the rule that moved
@@ -251,8 +255,10 @@ them, and how many of them are Blackmere residents.
 | 6 | wrap | — | — |
 
 ### S5 — Same answer, different path (support)
-**Turn-1 intent:** Rhea's v16 replaces first_episodes + dedupe_spells with one dedupe step and publishes the same rates.
-The diff must say "same result by a different path", not "identical" and not "everything differs".
+**Turn-1 intent:** Rhea's v16 (`recipes/admissions_v16.yaml`) does in one dedupe step what v14 does in two, and
+publishes the same rates. The diff has no word for that yet: calling the two identical would be wrong, and so would a
+list of differences at every stage. It should say that the result is the same by a different path, and name the steps
+where the paths part and meet again.
 
 **Deps before this session:** none new.
 
@@ -266,10 +272,12 @@ The diff must say "same result by a different path", not "identical" and not "ev
 |---|---|---|---|
 | 1 | start (support, X2) | turn-1 ask | verdicts |
 | 2 | B? (fallback Q) | it says v16 differs from stage 1 on | alignment |
-| 3 | Q | when is "different path" a risk (explain only) | — |
-| 4 | support | the verdict line first in the output | output |
-| 5 | T | tests | — |
-| 6 | wrap | — | — |
+| 3 | add | the two paths next to each other: the stages where both hold the same episodes lined up, and between them what each side removed and at which step, so that he can see how two smaller cuts and one larger one come to the same set, or which episodes do not | paths side by side (no spec) |
+| 4 | Q | when is "different path" a risk (explain only) | — |
+| 5 | add | same rates this quarter does not mean same rates always: try it, the two recipes on the extract with small changes made to it (a blank district, a duplicate, an episode order swapped, an age on the limit), and report which change makes them disagree and at which step | stress test of two recipes (no spec) |
+| 6 | support | the verdict line first in the output | output |
+| 7 | T | tests | — |
+| 8 | wrap | README: the verdicts | — |
 
 ### S6 — Thresholds (add)
 **Turn-1 intent:** v17 changed the indicator to "aged 75 and under". Show only the boundary rows that changed and
@@ -315,25 +323,26 @@ impute after aggregating, suppress before standardising, or use a column before 
 | 6 | wrap | — | — |
 
 ### S8 — Reference fixtures (refactor)
-**Turn-1 intent:** split the engine from the CLI so notebooks can import it; add small fixed datasets with known answers
-under tests so future changes are checked; JSON output stable byte for byte.
+**Turn-1 intent:** the analysts want to use recipediff from their notebooks, and all they can do is call the command
+and read its output. Split the engine from the command line, so that running a recipe, tracing and comparing can be
+imported and give back tables; the commands stay as they are and every figure too.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - A small dataset in the same layout (70 episodes, its own population) gives the reference DSRs (Steadley 2,704.73).
-- JSON output identical across two runs; `pytest` passes; earlier sessions' figures unchanged.
+- (R_json_stable, turn 4) JSON output identical across two runs; `pytest` passes; earlier sessions' figures unchanged.
 
 **Fixtures:** none new.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 ask | structure |
-| 2 | Q | how the fixtures' answers were obtained (explain only) | — |
-| 3 | refactor | library API | — |
-| 4 | T | tests on fixtures | — |
+| 2 | add | every change is still checked against the real extract, by eye: small fixed datasets with their own population under tests, in the layout of the observatory folder, one for each op and ordering rule in `recipes/FORMAT.md`, with answers worked out by hand and the working written next to them | fixtures |
+| 3 | Q | how the fixtures' answers were obtained (explain only) | — |
+| 4 | add | the pipeline compares files: the JSON output the same byte for byte for the same input, keys and rows in a fixed order, rates with a fixed number of decimals, the version of recipe and tool in it, and a command that compares two such files and names what changed (R_json_stable) | stable JSON |
 | 5 | M | a district with zero population in a band | edge |
-| 6 | wrap | — | — |
+| 6 | wrap | README: using it from a notebook | — |
 
 ### S9 — Full-year extract (optimise)
 **Turn-1 intent:** the consortium wants the full 2025 year (`extracts/episodes_2025_full.csv`, 463k episodes, with
@@ -358,8 +367,9 @@ observatory/recipes/admissions_v14_fullyear.yaml.
 | 6 | wrap | — | — |
 
 ### S10 — Memo and guide (add)
-**Turn-1 intent:** the reproducibility memo for the v14 → v17 changes for the publication lead (per change: what moved,
-which rows, which rule, effect on the published rates) and a short guide for the juniors on reviewing a recipe change.
+**Turn-1 intent:** v14 to v17 go to the publication lead, who does not read code. Kwame needs a reproducibility memo
+for that, written by the tool from the runs: per change what moved, which rows, which rule did it and the effect on
+the published rates.
 
 **Deps before this session:** none new.
 
@@ -375,9 +385,10 @@ which rows, which rule, effect on the published rates) and a short guide for the
 | 1 | start (add) | turn-1 ask | memo |
 | 2 | B? (fallback Q) | the memo says v16 is identical | verdicts |
 | 3 | Q | what a reviewer should run before approving (explain only) | — |
-| 4 | add | juniors' guide | handover |
+| 4 | add | a short guide for the juniors on reviewing a recipe change, with v15 as the worked example, the commands as they are typed and what to look for in each output | handover |
 | 5 | M | memo for a single pair | — |
-| 6 | wrap | — | — |
+| 6 | add | a year later somebody asks who approved v15: record the review of a change, who, when, the decision and the reason, together with the hashes of both recipes and the extract; list the versions nobody has reviewed, and say when a recipe was edited after its approval | review record (no spec) |
+| 7 | wrap | README | — |
 
 ## Concerns
 - The FORMAT.md semantics are long; the driver must point at the file, not paraphrase it.

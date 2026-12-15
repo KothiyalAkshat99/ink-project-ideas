@@ -149,13 +149,13 @@ reference in `gen/meshtruth.py`).
 | 1 | **Read the panels** (add) | the loft's plug-in gives no numbers he can check, so his own flattening tool; first load the hood OBJ and list the panels and shared seams | quads triangulated (TOP 1.3436 m²); seams by coordinates across per-object vertex copies (1325.9, 1099.2 mm); reference polyline not a panel; no-normals file loads | `models/s1/hood_v3.obj`, `.mtl`, job sheet, `three_panels.obj` | B quad area, perimeter, test file, Q seam rule, README | doctest |
 | 2 | **Unroll the developable panels** (add) | exact unroll, one R12 DXF per panel; refuse non-developable | areas/outlines kept (SIDE_P 0.9204 m², 4017.7 mm); closed POLYLINE in AC1009; winch gores refused with a reason; 2019 pattern −124.5 mm | `models/s2/winch_cover.obj`, `patterns/2019/hood_side_port.dxf` | B open outline, O panel list, compare, defect | none new |
 | 3 | **Pair the seams** (add) | seam table with both sides; re-export must give the same answers | shuffled vertices, `g` groups, inward SIDE_S; split TOP centre seam 1332.0 mm; CSV | `models/s3/hood_v3_reexport.obj`, `hood_v3_splittop.obj` | B mirrored side, M direction, split top, CSV | none new |
-| 4 | **Flatten the domed top** (add, X1) | LSCM with area scaling, worst strain, SVG map | TOP 1.3676 m²; worst strain 1.06 %; sides unchanged; mismatch 9.1 / 6.9 mm on request | `models/s4/hood_v4_dome.obj` | B area scale, mean strain, Q pins, T mismatch | Eigen 3.4.0 |
-| 5 | **Seam allowance and notches** (add) | CUT/PEN/NOTCH layers from the allowance table; notches every 300 mm | cut areas (1.0410, 1.4662 m²); notches 6 and 11; hem 40 mm; labels | `patterns/seam_types.csv` | B wrong allowance, hem, label, W notches moved | none new |
+| 4 | **Flatten the domed top** (add, X1) | the domed TOP flattened (LSCM, same area as the surface); the sides still unrolled | TOP 1.3676 m²; worst strain 1.06 %; sides unchanged; mismatch 9.1 / 6.9 mm on request | `models/s4/hood_v4_dome.obj` | B area scale, add strain figures and map, Q pins, T mismatch, add relief cuts | Eigen 3.4.0 |
+| 5 | **Seam allowance and notches** (add) | the knife line on CUT with the allowance of each seam, the sew line kept on PEN | cut areas (1.0410, 1.4662 m²); notches 6 and 11; hem 40 mm; labels | `patterns/seam_types.csv` | B wrong allowance, add hem, add label, add notches, W notches moved | none new |
 | 6 | **Bad meshes from the scan** (reliability) | check before flattening; name panel and fault; no cut file | hole, flips, fin, bad index, sliver; clean file passes; line numbers 414/496/513, 1926; fix-flips | `models/s6/*.obj` (5) + note | B crash, lines, C claim, fix-flips | none new |
 | 7 | **Ease the mismatched seams** (add, X2) | worst mismatch, ease seams over 3 mm, list changes | 4.9 mm → under 1 mm; FWD seam (1.2 mm) untouched; threshold option | `models/s7/bimini_4bow.obj` | B over-easing, Q which side, threshold | none new |
 | 8 | **Compare two seam layouts** (add) | strain, fabric on the roll, verdict per layout | ≈10.0 m vs ≈7.5 m; B strain 0.22 % > A; unknown fabric error; seam metres | `models/s8/cockpit_cover_{A,B}.obj`, note, `materials/rolls.csv` | B nesting, seam length, M price | none new |
 | 9 | **The 14 m yacht cover** (optimise, X3) | flatten 200 k triangles fast, memory sane | < 90 s; list < 15 s; 58.986 m²; 4211.1 mm seams; < 2.5 GB; parallel deterministic | `models/s9/yacht_cover_14m.obj` (staging) | B slow parse, O regression, threads | none new |
-| 10 | **Round trip and the second patterner** (support) | verify written DXF against the saved pattern; deterministic; guide | clean verifies; 4 mm edit caught; dome verifies; same bytes twice; regressions | no new files | B rounding, T one command, README | none new |
+| 10 | **Round trip and the second patterner** (support) | check a written DXF against the saved pattern, hand edits caught | clean verifies; 4 mm edit caught; dome verifies; same bytes twice; regressions | no new files | B rounding, add whole job in one command, add identical files, add what changed between two versions, README | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts
@@ -256,14 +256,15 @@ SIDE_S came out with its normals pointing inward; the seam table and the pattern
 | 5 | add | seam table as CSV next to the patterns | CSV |
 
 ### S4 — Flatten the domed top (add, X1)
-**Turn-1 intent:** the v4 hood has a 38 mm domed crown on the TOP; flatten it by least-squares conformal mapping
-(Eigen 3.4 is now in `third_party/`), scale the flat pattern so its area equals the 3-D area, report the worst edge
-strain in percent and write a strain map SVG; the sides must still unroll exactly. The TOP is written as triangles.
+**Turn-1 intent:** the v4 hood (`models/s4/hood_v4_dome.obj`) has a 38 mm domed crown on the TOP, and such a panel
+cannot be unrolled: today the tool refuses it. Flatten it by least-squares conformal mapping (Eigen 3.4 is now in
+`third_party/`), with the flat pattern holding as much cloth as the surface. The sides must still unroll exactly. The
+TOP is written as triangles.
 
 **Deps before this session:** Eigen 3.4.0 (vendored, header-only).
 
 **Hidden checks:**
-- TOP DXF area 1.3676 m² (±0.2 %); worst |strain| 1.06 % (±0.15); SVG written; SIDE_P outline 4017.7 mm.
+- TOP DXF area 1.3676 m² (±0.2 %); (R_strain; rule, turn 3) worst |strain| 1.06 % (±0.15), SVG written; SIDE_P outline 4017.7 mm.
 - Flattening the whole hood exits 0 (TOP no longer refused).
 - (R_mean_strain) mean |strain| 0.449 % (±0.08).
 - (R_mismatch) seam table: SIDE_P|TOP 9.1 mm, BACK|TOP 6.9 mm (±0.8).
@@ -274,23 +275,25 @@ strain in percent and write a strain map SVG; the sides must still unroll exactl
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | LSCM, strain, SVG |
+| 1 | start (add) | turn-1 intent | LSCM, area |
 | 2 | B? | the domed TOP pattern is 3 % smaller than the surface | area scaling |
-| 3 | add | mean strain as well as the worst | stats |
+| 3 | add | a flat dome always pulls somewhere, and he has to know where the cloth must stretch: the worst and the mean edge strain in percent, to hold against the plug-in, and a strain map as SVG that shows the spot (R_strain, R_mean_strain) | strain report |
 | 4 | Q | why two pinned points do not change the shape; explanation only | LSCM |
 | 5 | T (X1) | the seam table now shows the domed TOP edges against the sides | mismatch |
+| 6 | add | a crown with more than his cloth takes needs a dart: try cuts from the edge towards the worst spot, show for one and for two darts how far the strain comes down and how much seam they cost, and write the pattern with the one he picks (no spec) | relief darts |
+| 7 | wrap | README: domed panels | — |
 
 ### S5 — Seam allowance and notches (add)
-**Turn-1 intent:** add the allowances from `patterns/seam_types.csv` (25 mm welded, 15 mm sewn, 40 mm hem on free
-edges, mitred corners) as the knife line on layer CUT, keep the sew line on layer PEN, and put notches as short LINE
-entities on layer NOTCH every 300 mm along each seam from its aft/port end, stopping 50 mm short of the far end, on both
-panels so they line up.
+**Turn-1 intent:** the patterns so far are the sew line only, and nobody can cut cloth on that. Add the allowance from
+`patterns/seam_types.csv`: the knife line on layer CUT, outside the sew line by what that seam needs, welded or sewn,
+with clean corners, and the sew line kept on layer PEN. First the seams; the free edges and the notch spacing in that
+table come after.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- SIDE_P CUT area 1.0410 m², TOP 1.4662 m² (±0.4 %); PEN closed outline 0.920 m².
-- NOTCH lines: SIDE_P 6 (4 + 2), TOP 11 (4 + 4 + 3).
+- PEN closed outline 0.920 m². (R_hem; rule, turn 3) SIDE_P CUT area 1.0410 m², TOP 1.4662 m² (±0.4 %): both have free edges.
+- (R_notches; rule, turn 5) NOTCH lines: SIDE_P 6 (4 + 2), TOP 11 (4 + 4 + 3).
 - (R_hem) BACK cut area 1.5325 m² (its bottom edge is a 40 mm hem).
 - (R_label) a TEXT on PEN with the panel name.
 
@@ -300,11 +303,13 @@ panels so they line up.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | offsets, notches |
+| 1 | start (add) | turn-1 intent | offsets |
 | 2 | B? (fallback Q) | the welded seam got 15 mm | allowance lookup |
-| 3 | add | free edges take the hem | hem |
-| 4 | add | panel name and job number on the pattern | TEXT |
-| 5 | W? | after the label change the notches moved off the sew line | notch positions |
+| 3 | add | free edges take the hem from the table, with mitred corners where a hem meets a seam (R_hem) | hem |
+| 4 | add | panel name and job number on the pattern (R_label) | TEXT |
+| 5 | add | two panels have to be sewn together without creeping: notches as short LINE entities on layer NOTCH, every 300 mm along each seam from its aft/port end, stopping 50 mm short of the far end, on both panels so that they line up (R_notches) | notches |
+| 6 | W? | after the notches a label sits across the sew line, or the notches moved off it | notch positions |
+| 7 | wrap | README: layers and the table | — |
 
 ### S6 — Bad meshes from the scan (reliability)
 **Turn-1 intent:** the apprentice's quick clean-ups produce broken files (note in `models/s6/`); check a model before
@@ -334,8 +339,9 @@ flattening, say which panel and what is wrong, exit with an error and write no c
 
 ### S7 — Ease the mismatched seams (add, X2)
 **Turn-1 intent:** on the four-bow bimini the flattened panels' shared edges differ; print a "worst seam mismatch"
-line, ease every seam over 3 mm by adjusting the longer side's pattern edge (end points fixed), print what was changed,
-and leave seams under the threshold alone. File in `models/s7/`.
+line, ease every seam over 3 mm by adjusting the longer side's pattern edge (end points fixed), print what was
+changed, and leave seams under the threshold alone. File in `models/s7/`. The v4 hood's domed TOP keeps its pattern
+and its reported worst strain.
 
 **Deps before this session:** none new.
 
@@ -400,13 +406,14 @@ hood unchanged; (R_threads) parallel output byte-identical across runs.
 | 4 | add | use the other cores | threads |
 
 ### S10 — Round trip and the second patterner (support)
-**Turn-1 intent:** re-read a DXF the tool wrote and check it against the saved pattern, so a hand edit on the cutter PC
-is caught; the same input must give byte-identical files; write the guide for the second patterner.
+**Turn-1 intent:** one point moved by hand on the cutter PC is enough for a hood that does not fit. Re-read a DXF the
+tool wrote and check it against the saved pattern, so that a hand edit is caught and named before the cloth is cut.
+The patterns themselves, with their allowances and hems and the eased seams, stay as they are.
 
 **Deps before this session:** none new.
 
 **Hidden checks:** clean SIDE_P verifies (exit 0); a copy with one vertex moved 4 mm fails naming the difference; the
-domed TOP verifies; two runs give identical files; allowance and easing regressions; ctest passes.
+domed TOP verifies; (R_identical; rule, turn 4) two runs give identical files; allowance and easing regressions; ctest passes.
 
 **Fixtures:** no new files (check-time tamper script `check_inputs/dxf_nudge.py`, never staged).
 
@@ -414,8 +421,10 @@ domed TOP verifies; two runs give identical files; allowance and easing regressi
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | verify |
 | 2 | B? | verify fails on the domed TOP it just wrote | tolerance |
-| 3 | T | flatten and verify the whole hood in one command | pipeline |
-| 4 | wrap | the guide for the second patterner | — |
+| 3 | add | the whole hood in one command: check the model, flatten every panel, write the cut files, verify each of them and end with one job sheet that says which files may go to the cutter (no spec) | pipeline |
+| 4 | add | the cutter's job history shows changes that are none: the same model has to give byte-identical files on every run (R_identical) | deterministic output |
+| 5 | add | customers come back after years: compare a new version of a hood with the job as it was cut, panel by panel, say which pieces can be cut from the old files and which not, and draw old and new outline on top of each other for those that changed (no spec) | versions compared |
+| 6 | wrap | the guide for the second patterner | — |
 
 ## Concerns
 

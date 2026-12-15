@@ -121,9 +121,9 @@ export, an XML element, a supplier email), never truth.
 | 5 | **Instalments and fees** (add) | match to ledger and statement | SUP-20911 flagged; 31 200.00; charges 96.00; net 4 980.00 | `trail/s5/` | B instalments, charges, net | none new |
 | 6 | **Route comparison** (add) | median phases per route, deciding phase | clearing named; 24:21:36; 17:41:01; gpi vs FPS | `trail/s6/` | C approval, second pair, Q median | none new |
 | 7 | **Open items and bad files** (reliability, X3) | open at cut-off; truncated XML named | 8 open; file named; exit 0; credited not open; totals | `trail/s7/` | B as of, totals, unknown debit | none new |
-| 8 | **Disputed timestamps** (add, X3) | policy rules with both times | P1 10 min; P2; both times; report of 7 | `trail/s8/` | B negative approval, report, Q audit | YamlDotNet |
-| 9 | **Month cohorts fast** (optimise) | 60 000 payments by week under 20 s | ≤20 s; 15 901 / 11 409; 2:51:39; cancelled | `trail/s9/` (staged) | O regression, cancelled, Q profile | none new |
-| 10 | **Reproducible bridge** (support) | hashed, policy-stamped bridge + how-to | same bytes; SHA-256; policy v3; SEPA median | `notes/bridge_questions.txt` | B determinism, how-to, Q resent file | none new |
+| 8 | **Disputed timestamps** (add, X3) | policy rule P1 applied on request, with both times and the rule id; rule P2 and the report of all changed payments follow in later turns | P1 10 min; P2; both times; report of 7 | `trail/s8/` | start, B negative approval, add P2, add report, Q audit, add effect of the policy, wrap | YamlDotNet |
+| 9 | **Month cohorts fast** (optimise) | August's released payments by ISO week of approval, with count and median; the 20-second limit and the cancelled payments follow in later turns | ≤20 s; 15 901 / 11 409; 2:51:39; cancelled | `trail/s9/` (staged) | start, L under 20 s, O regression, add cancelled, Q profile, add what changed between weeks, wrap | none new |
+| 10 | **Reproducible bridge** (support) | export the May bridge with route medians and the deciding phase; file hashes with identical reruns, the policy section and the how-to follow in later turns | same bytes; SHA-256; policy v3; SEPA median | `notes/bridge_questions.txt` | start, add hashes, B determinism, add policy section, Q resent file, add check of a bridge, wrap with how-to | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts
@@ -182,8 +182,9 @@ and total 29:02:03.
 | 5 | Q | bars or table; explanation only | display |
 
 ### S3 — Screening holds (add, X2)
-**Turn-1 intent:** sanctions screening holds appear in pain.002 as PDNG with a reason, then ACSP when released (or RJCT);
-make the hold its own phase with the reason, out of clearing. 18 March folder.
+**Turn-1 intent:** sanctions screening holds sit inside clearing today, and the bank gets blamed for them. They appear
+in pain.002 as PDNG with a reason and as ACSP once released. Make the hold its own phase with the reason, out of
+clearing. The 18 March folder (`trail/s3/`) has some.
 
 **Hidden checks:** SUP-20488 hold 3:12:31 and reason shown; its clearing 0:37:05; SUP-20491 hold 26:04:09 and total
 50:09:01; (R_rejected) SUP-20502 rejected without crash; (R_hold_list) all three held listed; 16 March unchanged.
@@ -194,8 +195,9 @@ make the hold its own phase with the reason, out of clearing. 18 March folder.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | hold phase |
 | 2 | B? | clearing still contains the hold | subtraction |
-| 3 | add | the rejected payment | RJCT |
-| 4 | add | list of held payments | list |
+| 3 | add | one held payment was never released: the bank rejected it (RJCT), so it has no credit and must say so, also in the day list and the CSV | RJCT (R_rejected) |
+| 4 | add | list of held payments, with hold time, reason, whether it ran overnight, and how it ended; and for several days' folders together the hold time per reason | list (R_hold_list) |
+| 5 | wrap | README on holds | — |
 
 ### S4 — Clocks and order (support, X1)
 **Turn-1 intent:** the ERP export is London local time without offset, the bank writes +00:00/+01:00, the gpi export
@@ -267,45 +269,54 @@ credited before the cut-off but with their debit in the broken file not open; (R
 | 4 | add | a payment whose debit was in the broken file | unknown |
 
 ### S8 — Disputed timestamps (add, X3)
-**Turn-1 intent:** apply `trail/s8/policy.yaml` (P1: ERP approval stamped after the payment file → use the file time;
-P2: bank booking at exactly 00:00:00 → use the ACSC time); show both times and the rule id. YamlDotNet is in
-`packages/`.
+**Turn-1 intent:** some trails are disputed because a timestamp in the files cannot be right, and treasury has agreed
+rules for that (`trail/s8/policy.yaml`). First rule P1: an ERP approval stamped after the payment file had gone out.
+With `--policy` the waterfall of a payment uses the file's time and shows both times and the rule id; without it
+nothing changes. YamlDotNet is in `packages/`.
 
 **Deps before this session:** YamlDotNet 16.1.3.
 
-**Hidden checks:** a P1 payment with total 0:10:00 and "P1"; a P2 payment with its clearing and "P2"; both times;
+**Hidden checks:** a P1 payment with total 0:10:00 and "P1"; (R_p2; rule, turn 3) a P2 payment with its clearing and "P2"; both times;
 (R_policy_report) all 4 P1 and 3 P2 payments listed; plain waterfall unchanged.
 
 **Fixtures:** `trail/s8/` (with `policy.yaml`).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | policy |
+| 1 | start (add) | turn-1 intent | policy, P1 |
 | 2 | B? | negative approval phases | P1 |
-| 3 | add | report of all changes | report |
-| 4 | Q | policy in the bridge; explanation only | audit |
+| 3 | add | then rule P2, the bank bookings that carry only a date (R_p2); a rule id in the file that the tool does not know is refused by name, not ignored | second rule, unknown rules |
+| 4 | add | a report of all changes: every payment a rule changed in a folder, with rule, both times and the phases before and after (R_policy_report) | report |
+| 5 | Q | policy in the bridge; explanation only | audit |
+| 6 | add | is the bank or the policy making the numbers look better: the medians per route and phase with and without the policy side by side, and which rule causes how much of the difference | effect of the policy (no spec) |
+| 7 | wrap | README on the policy | — |
 
 ### S9 — Month cohorts fast (optimise)
-**Turn-1 intent:** August is 60 000 payments (about 112 MB of files); cohort by ISO week of ERP approval, keep the
-cancelled ones (D365 status Cancelled, never sent) apart, under 20 seconds.
+**Turn-1 intent:** the treasury manager wants to see whether August got better or worse over the month (`trail/s9/`,
+60 000 payments, about 112 MB of files). Group the released payments by ISO week of their ERP approval, with the count
+and the median from approval to credit per week.
 
-**Hidden checks:** ≤ 20 s; week 32 15 901 released; week 35 11 409; week 33 median 2:51:39; (R_cancelled) cancelled per
+**Hidden checks:** (R_fast; rule, turn 2) ≤ 20 s; week 32 15 901 released; week 35 11 409; week 33 median 2:51:39; (R_cancelled) cancelled per
 week (216 in week 33, 202 in week 34); single waterfall and May comparison unchanged.
 
 **Fixtures:** `trail/s9/` (staged only).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (optimise) | turn-1 intent | speed |
-| 2 | O? | single waterfall changed after the speed work | regression |
-| 3 | add | cancelled per week | cancelled |
-| 4 | Q | where the time goes; explanation only | profile |
+| 1 | start (optimise) | turn-1 intent | cohorts |
+| 2 | L | it has to run while he is on the phone: the whole month in under 20 seconds, with the same numbers (R_fast) | speed |
+| 3 | O? | single waterfall changed after the speed work | regression |
+| 4 | add | some were cancelled in the ERP and never sent (D365 status Cancelled): count them per week, apart from the durations (R_cancelled), with their amount per currency | cancelled |
+| 5 | Q | where the time goes; explanation only | profile |
+| 6 | add | "why was week 33 slower?": for two weeks, how much of the change comes from each route and phase, how much only from a different mix of routes, and the ten payments that weigh most | week against week (no spec) |
+| 7 | wrap | README on cohorts | — |
 
 ### S10 — Reproducible bridge (support)
-**Turn-1 intent:** export the May bridge for the treasury manager (his questions in `notes/bridge_questions.txt`):
-route medians, the deciding phase, the input files with SHA-256, the policy used; rerunning must give identical bytes.
+**Turn-1 intent:** the treasury manager has sent his questions about May (`notes/bridge_questions.txt`), and he wants
+the answers as files he can keep. `settletrace bridge` exports the May bridge into a folder; first his questions 4 and
+5: the medians per route from approval to credit and per phase, and the phase that makes the difference.
 
-**Hidden checks:** byte-identical twice; SHA-256 of the May ERP export and the first pain.001; policy version 3; SEPA
+**Hidden checks:** (R_reproducible; rule, turn 2) byte-identical twice and SHA-256 of the May ERP export and the first pain.001; (R_bridge_policy; rule, turn 4) policy version 3; SEPA
 median matching s6; (R_howto) a how-to; route comparison unchanged.
 
 **Fixtures:** `notes/bridge_questions.txt`.
@@ -313,9 +324,12 @@ median matching s6; (R_howto) a how-to; route comparison unchanged.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | bridge |
-| 2 | B? | two runs differ | determinism |
-| 3 | wrap | how-to | — |
-| 4 | Q | a bank file resent with the same name; explanation only | provenance |
+| 2 | add | he must be able to prove which files it came from: every input file with its SHA-256 in the bridge, and rerunning it on the same files gives identical bytes (R_reproducible) | provenance |
+| 3 | B? | two runs differ | determinism |
+| 4 | add | and which rules: the policy with its version, its rules in words, and how many payments of May each one changed (R_bridge_policy) | policy section |
+| 5 | Q | a bank file resent with the same name; explanation only | provenance |
+| 6 | add | six months later somebody doubts it: `bridge --verify` takes an old bridge and today's folder and says which input files are missing, new or changed, and which figures would come out differently now | check of an old bridge (no spec) |
+| 7 | wrap | how-to for the treasury manager to rerun it | how-to (R_howto) |
 
 ## Concerns
 

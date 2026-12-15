@@ -171,15 +171,15 @@ convergence + 2-D membrane → teaching pack and handover.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Gaussian pulse** (add) | a C program that reads her INI, steps the Gaussian at rest with leapfrog exactly as in tema 4 and writes u(x) at t_end as CSV; the list of snapshot times and travelling pulses follow in later turns | snapshots at 0.2/0.3 == reference ±1e-6; Taylor start-up; time-grid rule (134 steps); another L/c/A from a hidden file | metnum/escenarios/pulso.ini, metnum/apuntes/tema4_leapfrog.txt | start, B?, Q, M, add, T, wrap | inih in third_party/ |
-| 2 | **Fixed and free ends** (add) | fixed ends invert at L/c, free ends don't; boundary section in the INI | fixed-fixed u(L/c) = -u0 (min -1.000); free-free upright; fixed-free period 4L/c (min -1 at 2L/c) | metnum/escenarios/cuerda_fija.ini, cuerda_libre.ini, cuerda_mixta.ini, metnum/apuntes/tema4_contornos.txt | start, B?, Q, add, T, wrap | none new |
-| 3 | **Absorbing boundaries** (add, **X1**) | Mur and a sponge; print the reflected energy fraction per run; the book's formula is suspect | Mur < 1e-3 (2.3e-7; book 0.36); sponge 1.2 % (±30 %); fixed ≈ 1; Mur at cfl 0.9 and on the left; compare table | metnum/escenarios/viaje_fijo.ini, viaje_mur.ini, viaje_esponja.ini, metnum/apuntes/tema5_absorbentes.txt, libro_mur_p214.txt | start, X, Q, M, add, wrap | none new |
+| 2 | **Fixed and free ends** (add) | fixed ends, the pulse comes back upside down; free ends and a choice per end follow in later turns | fixed-fixed u(L/c) = -u0 (min -1.000); free-free upright; fixed-free period 4L/c (min -1 at 2L/c) | metnum/escenarios/cuerda_fija.ini, cuerda_libre.ini, cuerda_mixta.ini, metnum/apuntes/tema4_contornos.txt | start, add free ends, B?, Q, add mixed ends, T, add periodic ring, wrap | none new |
+| 3 | **Absorbing boundaries** (add, **X1**) | a first-order Mur end and the reflected energy fraction of each run (the book's formula is suspect); the sponge layer and the compare command follow in later turns | Mur < 1e-3 (2.3e-7; book 0.36); sponge 1.2 % (±30 %); fixed ≈ 1; Mur at cfl 0.9 and on the left; compare table | metnum/escenarios/viaje_fijo.ini, viaje_mur.ini, viaje_esponja.ini, metnum/apuntes/tema5_absorbentes.txt, libro_mur_p214.txt | start, X, Q, add sponge, M, add compare, wrap | none new |
 | 4 | **Time-grid report** (add) | every run prints dx, dt, Courant, steps; snapshots named by time; dt given vs cfl given | rejilla_b: 435 steps of 0.0022989, C 0.9195; rejilla_a: dx 0.005, 223 steps, C 0.8969; names carry 0.25/0.5; actual time 0.250575 stated | metnum/escenarios/rejilla_a.ini, rejilla_b.ini | start, B?, add, Q, T, wrap | none new |
-| 5 | **Unstable inputs** (reliability) | refuse C > 1 unless --force; detect blow-up and stop with the step; student files with mistakes give clear errors | C 1.25 refused naming it; forced → stops ≈ step 34, nonzero exit; C = 1 runs exactly; 1.001 refused; missing nx; `rigth` on line 23 | metnum/entregas/garcia_inestable.ini, ruiz_sin_nx.ini, lopez_errata.ini | start, B?, add, Q, C?, wrap | none new |
+| 5 | **Unstable inputs** (reliability) | refuse C > 1 with the number and an error status; forcing a run with blow-up detection and the other hand-ins follow in later turns | C 1.25 refused naming it; forced → stops ≈ step 34, nonzero exit; C = 1 runs exactly; 1.001 refused; missing nx; `rigth` on line 23 | metnum/entregas/garcia_inestable.ini, ruiz_sin_nx.ini, lopez_errata.ini | start, add force and blow-up, B?, add config errors, Q, add folder check, C?, wrap | none new |
 | 6 | **Two materials** (add, **X2**) | speed jumps 1 → 2 at x = 1; reflected and transmitted pulses; R and T vs theory | profiles ±0.01 (R 1/3, T 4/3; inverse -1/3, 2/3); dt from c_max; energy 1/9 + 8/9 | metnum/escenarios/dos_medios.ini, dos_medios_inverso.ini, metnum/apuntes/tema6_interfaz.txt | start, X, B?, add, Q, wrap | none new |
 | 7 | **Sensors and pictures** (add) | sensors write t,u traces every step; a space-time PNG | traces ±1e-4 (half pulse 0.5 at t = 0.2 at x = 0.3, inverted at 0.8); PNG 401 × 446; names fit trazas.gp | metnum/escenarios/sensores.ini, metnum/gnuplot/trazas.gp, espaciotiempo.gp | start, B?, add, M, L, wrap | tester adds stb_image_write.h |
-| 8 | **Last year's scenarios** (support, **X3**) | load the 2023 Spanish-key files and reproduce the stored outputs | ej1/ej2/ej4/ej5 == stored/reference ±1e-7..1e-9; FWHM → w; celdas + 1; absorbente = Mur; new-format rewrite identical; reruns byte-identical | metnum/curso2023/ej1_fija.ini … ej5_fino.ini, LEEME_2023.txt, salidas/ej1_fija_t0.6000.csv, salidas/ej3_mixta_t0.6000.csv | start, X, B?, Q, add, wrap | none new |
-| 9 | **Convergence and 2-D** (add) | three resolutions with the observed order; then the square membrane | errors 1.50e-2 / 3.67e-3 / 9.15e-4 (±2 %), order ≈ 2.03/2.005; mode (1,1) trace ±1e-3 (-0.6057 at 0.5); cfl 0.8 refused in 2-D; Gaussian knock trace | metnum/escenarios/convergencia.ini, membrana_modo11.ini, membrana_pulso.ini, metnum/apuntes/practica3_enunciado.txt | start, B?, add, L, add, Q, wrap | none new |
-| 10 | **Teaching pack** (support / handover) | export the four-boundary comparison as CSV + PNG + LaTeX table, README for the TAs | Mur row < 1e-3, sponge 1.2 %; signed reflected peaks -1 (fixed) / +1 (free); PNG present; `\begin{tabular}`; ctest | metnum/apuntes/guion_practica_contornos.txt, metnum/escenarios/viaje_libre.ini + the s3 files | start, add, B?, Q, O?, wrap | none new |
+| 8 | **Last year's scenarios** (support, **X3**) | run last year's Spanish-key files unchanged, first ej1 against its stored output; the other four and a converter follow in later turns | ej1/ej2/ej4/ej5 == stored/reference ±1e-7..1e-9; FWHM → w; celdas + 1; absorbente = Mur; new-format rewrite identical; reruns byte-identical | metnum/curso2023/ej1_fija.ini … ej5_fino.ini, LEEME_2023.txt, salidas/ej1_fija_t0.6000.csv, salidas/ej3_mixta_t0.6000.csv | start, X, add the other files, B?, Q, add rerun identical, add convert, wrap | none new |
+| 9 | **Convergence and 2-D** (add) | three resolutions with the error against d'Alembert and the observed order; the square membrane follows in a later turn | errors 1.50e-2 / 3.67e-3 / 9.15e-4 (±2 %), order ≈ 2.03/2.005; mode (1,1) trace ±1e-3 (-0.6057 at 0.5); cfl 0.8 refused in 2-D; Gaussian knock trace | metnum/escenarios/convergencia.ini, membrana_modo11.ini, membrana_pulso.ini, metnum/apuntes/practica3_enunciado.txt | start, B?, add, L, add, Q, wrap | none new |
+| 10 | **Teaching pack** (support / handover) | one command that runs the four travelling-pulse scenarios and writes the comparison CSV; the PNG, the LaTeX table and the README for the TAs follow in later turns | Mur row < 1e-3, sponge 1.2 %; signed reflected peaks -1 (fixed) / +1 (free); PNG present; `\begin{tabular}`; ctest | metnum/apuntes/guion_practica_contornos.txt, metnum/escenarios/viaje_libre.ini + the s3 files | start, add, B?, Q, O?, wrap | none new |
 
 ## Session plans
 
@@ -221,15 +221,15 @@ what the lab machines have.
 | 7 | wrap | README: build on the lab machines, run pulso.ini, plot with gnuplot | — |
 
 ### S2 — Fixed and free ends (add)
-**Turn-1 intent:** boundaries, as in `metnum/apuntes/tema4_contornos.txt`: a fixed end (u = 0, the pulse comes back
-upside down at exactly L/c for a centred pulse) and a free end (ghost node, comes back the right way up), chosen per
-end in a `[boundary]` section. Her scenarios `cuerda_fija.ini` and `cuerda_libre.ini` must give -u0 and +u0 at t = 1.
+**Turn-1 intent:** the course goes on with boundaries, and the pulse has to meet its first one: a fixed end (u = 0),
+as in `metnum/apuntes/tema4_contornos.txt`, where the pulse comes back upside down. Her scenario
+`metnum/escenarios/cuerda_fija.ini` has both ends fixed.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - cuerda_fija at t = 1.0: minimum -0.99999 (±0.01) and the whole profile ±1e-4 vs reference.
-- cuerda_libre at t = 1.0: +u0 ±1e-4 (the free-end factor 2 on the ghost-node stencil and in the start-up).
+- (R_free_ends; rule, turn 2) cuerda_libre at t = 1.0: +u0 ±1e-4 (the free-end factor 2 on the ghost-node stencil and in the start-up).
 - (rule R_mixed_ends) cuerda_mixta (fixed left, free right) at t = 2.0: min -0.99996, profile ±1e-4; at t = 1.0 the
   two halves cancel (|u| ≤ 0.021).
 
@@ -240,19 +240,21 @@ echoed in the report [`left = fixed`, `right = free`].
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | fixed and free |
-| 2 | B? (fallback Q) | free ends come back at height 0.5 instead of 1 (missing factor 2 at the ghost node) | ghost-node stencil |
-| 3 | Q | why a fixed end inverts and a free one doesn't (explain only) | physics of reflection |
-| 4 | add | fixed at one end and free at the other: the January exam question, period 4L/c | mixed ends (R_mixed_ends) |
-| 5 | T | rerun pulso.ini: unchanged now that boundaries exist? | regression |
-| 6 | wrap | README part on boundaries | — |
+| 1 | start (add) | turn-1 ask | fixed ends |
+| 2 | add | then the free end, with the ghost node of her notes, where it comes back the right way up (`cuerda_libre.ini`), named in a `[boundary]` section (R_free_ends) | free ends |
+| 3 | B? (fallback Q) | free ends come back at height 0.5 instead of 1 (missing factor 2 at the ghost node) | ghost-node stencil |
+| 4 | Q | why a fixed end inverts and a free one doesn't (explain only) | physics of reflection |
+| 5 | add | fixed at one end and free at the other: the January exam question, period 4L/c | mixed ends (R_mixed_ends) |
+| 6 | T | rerun pulso.ini: unchanged now that boundaries exist? | regression |
+| 7 | add | a ring for the lecture demo: periodic ends, where a travelling pulse leaves on the right, comes in on the left and is unchanged after L/c; one periodic end alone is refused | periodic ends (no spec) |
+| 8 | wrap | README part on boundaries | — |
 
 ### S3 — Absorbing boundaries (add, X1)
-**Turn-1 intent:** for the practical, a right end that lets the pulse out: a first-order Mur boundary and a sponge
-layer (tema 5 notes, `sponge_width`, `sponge_strength`), and every run should print the fraction of energy reflected
-(energy as defined in `tema5_absorbentes.txt`, measured at `energy_after`). Scenarios `viaje_fijo.ini`,
-`viaje_mur.ini`, `viaje_esponja.ini` send one travelling pulse to the right. The textbook formula (copied in
-`libro_mur_p214.txt`) is what last year's students used and it absorbed badly; she does not trust it.
+**Turn-1 intent:** for the practical Lucía needs a right end that lets the pulse out: a first-order Mur boundary (tema
+5 notes, `metnum/apuntes/tema5_absorbentes.txt`). To see how good it is, every run prints the fraction of energy
+reflected, as the same notes define it. `viaje_mur.ini` sends one travelling pulse to the right, `viaje_fijo.ini` the
+same against a fixed end. The textbook formula that last year's students used is in `libro_mur_p214.txt`; she does not
+trust it.
 
 **Deps before this session:** none new.
 
@@ -260,7 +262,7 @@ layer (tema 5 notes, `sponge_width`, `sponge_strength`), and every run should pr
 - viaje_mur: reflected fraction < 1e-3 (reference 2.3e-7). The book's (1−C)/(1+C) gives 0.36 at C = 0.5 and passes a
   quick test only at C = 1.
 - viaje_fijo: fraction ≈ 1 (1.0000001).
-- viaje_esponja (W 0.2, S 60): 0.0121 ±30 %.
+- (R_sponge; rule, turn 4) viaje_esponja (W 0.2, S 60): 0.0121 ±30 %.
 - Hidden: Mur at cfl 0.9 < 1e-3 (coefficient from the actual C, not hard-coded).
 - (rule R_mur_left) Mur on the left end with a left-going pulse < 1e-3.
 - (rule R_compare) `compare` of the three scenarios shows each one and the sponge fraction of its own run.
@@ -274,12 +276,14 @@ metnum/apuntes/tema5_absorbentes.txt, metnum/apuntes/libro_mur_p214.txt; check-t
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | Mur, sponge, energy |
+| 1 | start (add) | turn-1 ask | Mur, energy |
 | 2 | X | Mur reflects about a third of the energy, like the students' version (book formula) | derive vs copy |
 | 3 | Q | why the book's formula looks right at C = 1 (explain only) | 1-D exactness at C = 1 |
-| 4 | M | Mur on the left end too, for a pulse going left | left Mur (R_mur_left) |
-| 5 | add | a compare command: the three scenarios side by side with their fractions | compare (R_compare) |
-| 6 | wrap | README on absorbing boundaries | — |
+| 4 | add | the other way to lose a wave: a sponge layer in front of the end, width and strength from the scenario, as tema 5 has it; `viaje_esponja.ini` is ready (R_sponge) | sponge layer |
+| 5 | M | Mur on the left end too, for a pulse going left | left Mur (R_mur_left) |
+| 6 | add | a compare command: the three scenarios side by side with their fractions | compare (R_compare) |
+| 7 | add | how wide must the sponge be: a sweep over a list of widths and strengths for one scenario, as a table of reflected fractions with the cheapest one under a given limit marked | sponge sweep (no spec) |
+| 8 | wrap | README on absorbing boundaries | — |
 
 ### S4 — Time-grid report (add)
 **Turn-1 intent:** every run must print dx, dt, the real Courant number and the number of steps before it starts, and
@@ -309,16 +313,15 @@ in the message]; a CFL table for a list of nx values [values == formula].
 | 6 | wrap | README update | — |
 
 ### S5 — Unstable inputs (reliability)
-**Turn-1 intent:** García handed in a file with Courant 1.25 and the program happily printed garbage. If Courant > 1,
-refuse with the number unless `--force`; when forced, detect the blow-up during the run (max|u| over 1000 times the
-amplitude, or not a number) and stop with the step number and an error status, so the lab scripts notice. The other
-hand-ins in `metnum/entregas/` have mistakes too.
+**Turn-1 intent:** García handed in a scenario with Courant 1.25 (`metnum/entregas/garcia_inestable.ini`) and the
+program happily printed garbage, which he put into his report. A run with Courant > 1 must be refused before it
+starts, with the number, and with an error status so the lab scripts notice.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - garcia_inestable.ini refused, nonzero exit, message shows 1.25.
-- With force: stops near step 34 (±3) with "step", nonzero exit, no NaN CSVs presented as results.
+- (R_force; rule, turn 2) With force: stops near step 34 (±3) with "step", nonzero exit, no NaN CSVs presented as results.
 - Courant exactly 1 (hidden `limite_c1.ini`) runs and is exact (±1e-6 vs reference); Courant 1.001 refused.
 - (rule R_config_errors) ruiz_sin_nx.ini: message names `nx`, no crash; lopez_errata.ini: names the unknown key
   `rigth` and line 23, instead of silently using a fixed end.
@@ -331,12 +334,14 @@ check-time inputs `check_inputs/limite_c1.ini`, `check_inputs/inestable_c1001.in
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (reliability) | turn-1 ask | refusal, forced blow-up |
-| 2 | B? (fallback Q) | the forced run wrote CSVs full of nan and exited 0 | blow-up stop + exit status |
-| 3 | add | the other two hand-ins: one forgot nx, one wrote `rigth` and got a fixed end without noticing | config errors (R_config_errors) |
-| 4 | Q | why exactly C = 1 is special in 1-D (explain only) | magic time step |
-| 5 | C? (fallback T) | it claims every key is validated → try a key in the wrong section | claim check |
-| 6 | wrap | README: common student errors | — |
+| 1 | start (reliability) | turn-1 ask | refusal |
+| 2 | add | for the lecture she wants to show how it explodes: `--force` runs it anyway, notices the blow-up (max of u over 1000 times the amplitude, or not a number) and stops with the step number and an error status (R_force) | forced blow-up |
+| 3 | B? (fallback Q) | the forced run wrote CSVs full of nan and exited 0 | blow-up stop + exit status |
+| 4 | add | two more hand-ins from `metnum/entregas/`: Ruiz forgot nx, López wrote `rigth` and got a fixed end without noticing | config errors (R_config_errors) |
+| 5 | Q | why exactly C = 1 is special in 1-D (explain only) | magic time step |
+| 6 | add | 60 students hand in every week: check a whole folder without running anything, all mistakes of a file in one go, as a table she can sort by student, with a suggestion where a key is only misspelt | folder check (no spec) |
+| 7 | C? (fallback T) | it claims every key is validated → try a key in the wrong section | claim check |
+| 8 | wrap | README: common student errors | — |
 
 ### S6 — Two materials (add, X2)
 **Turn-1 intent:** the speed jumps from 1 to 2 halfway along a 2 m string (`dos_medios.ini`): show the reflected and
@@ -396,17 +401,18 @@ time [width = nx]; sensor nearest-node rule stated [x = 0.301 → node 120].
 | 6 | wrap | README with the gnuplot commands | — |
 
 ### S8 — Last year's scenarios (support, X3)
-**Turn-1 intent:** last year's practical used another program (lost with the lab disk) with Spanish keys; the files
-are in `metnum/curso2023/` with `LEEME_2023.txt` explaining them. Load them unchanged and rerun; the two outputs she
-kept in `salidas/` must come out the same to the last printed digit, and the other three should too.
+**Turn-1 intent:** last year's practical used another program, lost with the lab disk, with Spanish keys in its files.
+They are in `metnum/curso2023/`, explained in `LEEME_2023.txt`. `wavelab run` should take them as they are; first
+`ej1_fija.ini`, because for that one she still has the output (`salidas/ej1_fija_t0.6000.csv`), and the numbers must
+agree.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- ej2_libre at t = 0.6 ±1e-7 vs the reference (celdas = intervals → nx 201; anchura = FWHM → w = 0.060056).
+- (R_2023_rest; rule, turn 3) ej2_libre at t = 0.6 ±1e-7 vs the reference (celdas = intervals → nx 201; anchura = FWHM → w = 0.060056).
 - ej1_fija equals the stored output ±1e-9.
-- ej4_absorbente (absorbente = Mur) ±1e-7; ej5_fino ([medio] velocidad 1.0, 800 cells) ±1e-7.
-- Hidden: ej2 rewritten in the new format gives the same CSV as the old file (same-as ±1e-9).
+- (R_2023_rest; rule, turn 3) ej4_absorbente (absorbente = Mur) ±1e-7; ej5_fino ([medio] velocidad 1.0, 800 cells) ±1e-7.
+- (R_2023_rest; rule, turn 3) Hidden: ej2 rewritten in the new format gives the same CSV as the old file (same-as ±1e-9).
 - (rule R_rerun_identical) two runs of ej3_mixta write byte-identical files.
 
 **Stretch:** convert an old file to the new format [`wavelab convert` output reruns identically]; warn on an unknown
@@ -421,24 +427,25 @@ metnum/curso2023/salidas/ej1_fija_t0.6000.csv, metnum/curso2023/salidas/ej3_mixt
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | legacy front end |
 | 2 | X | ej1 has 200 points and the pulse is too wide (keys mapped literally) | celdas/FWHM meanings |
-| 3 | B? (fallback Q) | ej4 says unknown boundary "absorbente" | mapping to Mur |
-| 4 | Q | can the same file ever give different numbers on another machine (explain only) | FP determinism, flags |
-| 5 | add | rerun twice and compare: must be byte-identical | determinism (R_rerun_identical) |
-| 6 | wrap | README: running old files | — |
+| 3 | add | now the other four exercises: free and mixed ends, `absorbente`, the finer grid with its own `[medio]`; ej3 has a stored output too (R_2023_rest) | all old keys |
+| 4 | B? (fallback Q) | ej4 says unknown boundary "absorbente" | mapping to Mur |
+| 5 | Q | can the same file ever give different numbers on another machine (explain only) | FP determinism, flags |
+| 6 | add | rerun twice and compare: must be byte-identical; a command that runs a scenario against a stored folder of outputs and says where the first different number is, so she can do this every September | determinism (R_rerun_identical) |
+| 7 | add | this year's students should not learn two formats: `wavelab convert` writes an old file in the new format with her comments kept, and the converted file gives the same numbers | converter (no spec) |
+| 8 | wrap | README: running old files | — |
 
 ### S9 — Convergence and 2-D (add)
-**Turn-1 intent:** practical 3 (`metnum/apuntes/practica3_enunciado.txt`): a `converge` command that runs
-`convergencia.ini` at nx, 2nx−1 and 4nx−3 points (101/201/401) with the same cfl, prints the max-norm error against
-d'Alembert and the observed order; then the 2-D square membrane with fixed edges, the 5-point stencil, the 1/√2
-stability limit, and the (1,1) mode file `membrana_modo11.ini` with a centre sensor.
+**Turn-1 intent:** practical 3 is next (`metnum/apuntes/practica3_enunciado.txt`), and its first part asks whether the
+scheme really is second order. `wavelab converge` runs `convergencia.ini` at nx, 2nx−1 and 4nx−3 points (101/201/401)
+with the same cfl and prints the max-norm error against d'Alembert and the observed order.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Errors 0.015040, 0.0036738, 0.00091507 (±2 %).
 - Observed orders ≈ 2.03 and 2.005 printed.
-- Mode (1,1) centre trace ±1e-3 vs reference (−0.60566 at t = 0.5; exact −0.60570).
-- Hidden: a 2-D file at cfl 0.8 refused (limit 0.7071).
+- (R_membrane; rule, turn 3) Mode (1,1) centre trace ±1e-3 vs reference (−0.60566 at t = 0.5; exact −0.60570).
+- (R_membrane; rule, turn 3) Hidden: a 2-D file at cfl 0.8 refused (limit 0.7071).
 - (rule R_gauss2d) the off-centre Gaussian knock (`membrana_pulso.ini`) sensor trace ±1e-3.
 
 **Stretch:** L2 norm alongside max norm [order ≈ 2 in both]; 2-D snapshot as PNG [nx × nx]; Mur on the membrane
@@ -450,27 +457,27 @@ metnum/escenarios/membrana_pulso.ini, metnum/apuntes/practica3_enunciado.txt; ch
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask (convergence part) | errors, order |
+| 1 | start (add) | turn-1 ask | errors, order |
 | 2 | B? (fallback Q) | the order comes out 1 (first-order start-up, or the exact solution evaluated at the wrong time) | start-up order |
-| 3 | add | the membrane and the mode (1,1) | 2-D stencil |
+| 3 | add | the second part: the square membrane with fixed edges, 5-point stencil and its own stability limit 1/√2, first the (1,1) mode in `membrana_modo11.ini` with a sensor in the centre (R_membrane) | 2-D stencil |
 | 4 | L | 401×401 membrane for the lecture video: how long | 2-D speed |
 | 5 | add | the off-centre knock with a sensor opposite | 2-D Gaussian (R_gauss2d) |
 | 6 | Q | why 1/√2 in 2-D (explain only) | von Neumann in 2-D |
-| 7 | wrap | README on practical 3 | — |
+| 7 | add | the video itself: numbered PNG frames of the membrane at a given rate, with the colours of the space-time picture and a scale that stays the same from frame to frame | frames (no spec) |
+| 8 | wrap | README on practical 3 | — |
 
 ### S10 — Teaching pack (support / handover)
-**Turn-1 intent:** following `guion_practica_contornos.txt`: one command that runs the four travelling-pulse
-scenarios (fixed, free, Mur, sponge; `viaje_libre.ini` is new) and writes a comparison CSV (boundary, reflected energy
-fraction, reflected peak with its sign), a PNG with the four profiles at the same instant, and a summary she pastes
-into the LaTeX handout; and a README so the teaching assistants can build and regenerate everything on the lab
-machines without her. No web pages: it all goes in the PDF and the virtual classroom as files.
+**Turn-1 intent:** the practical on boundaries goes to the teaching assistants, who will run it without Lucía. The
+outline is in `metnum/apuntes/guion_practica_contornos.txt`; first its numbers: `wavelab pack` runs the four
+travelling-pulse scenarios (fixed, free, Mur, sponge; `viaje_libre.ini` is new) in one go and writes the comparison
+CSV, with boundary, reflected energy fraction and reflected peak. No web pages: everything goes out as files.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Pack CSV: the Mur row < 1e-3; sponge 0.0121 ±30 %.
 - Signed peaks: fixed −0.99997, free +0.99997 (±0.01).
-- A PNG is written.
+- (R_pack_png; rule, turn 3) A PNG is written.
 - (rule R_tex_summary) the summary contains a `tabular` environment.
 - `ctest` passes from a clean build.
 
@@ -484,10 +491,12 @@ executed by a test [ctest target].
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | pack |
 | 2 | B? (fallback Q) | the fixed and free rows both show +1 (abs of the peak) | signed peak |
-| 3 | add | the LaTeX table to paste in the handout | tabular (R_tex_summary) |
-| 4 | Q | what the TAs need to know when a student's Mur reflects (explain only) | handover |
-| 5 | O? (fallback T: rerun all earlier scenarios) | a TA reports the build fails on a clean checkout | clean build |
-| 6 | wrap | README for the TAs | — |
+| 3 | add | the figure for the virtual classroom: the four profiles at the same instant in one PNG, laid over each other in four colours with a legend and labelled axes (R_pack_png) | figure |
+| 4 | add | the LaTeX table to paste in the handout | tabular (R_tex_summary) |
+| 5 | Q | what the TAs need to know when a student's Mur reflects (explain only) | handover |
+| 6 | add | the assistants mark the hand-ins: given a student's comparison CSV, say row by row what is within tolerance, what is not, and which typical mistake it looks like (the sign lost, the book's formula, the free end's missing factor 2) | marking help (no spec) |
+| 7 | O? (fallback T: rerun all earlier scenarios) | a TA reports the build fails on a clean checkout | clean build |
+| 8 | wrap | README for the TAs: build and regenerate everything on the lab machines | — |
 
 ## Concerns
 

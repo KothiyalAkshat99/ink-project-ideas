@@ -17,8 +17,12 @@ A spec carrying a rule id is skipped until the planner releases that rule.
 | R_gpi_fps | s6 | Turn 3: the same comparison for SWIFT gpi against Faster Payments. | s6.gpi_fps, s6.fps_median |
 | R_open_totals | s7 | Turn 3: open items totalled per currency. | s7.totals |
 | R_debit_unknown | s7 | Turn 4: payments whose debit notification was in the broken file still show, debit marked unknown. | s7.debit_unknown |
-| R_policy_report | s8 | Turn 3: one report listing every payment a policy rule changed, with the rule id and both times. | s8.report |
-| R_cancelled | s9 | Turn 3: cancelled payments counted per week, kept out of the durations. | s9.cancelled |
-| R_howto | s10 | Turn 3: a how-to for the treasury manager to rerun the bridge. | s10.howto |
+| R_p2 | s8 | Turn 3: rule P2, a bank booking at exactly 00:00:00, takes the pain.002 ACSC time as the debit time. | s8.p2_applied |
+| R_policy_report | s8 | Turn 4: one report listing every payment a policy rule changed, with the rule id and both times. | s8.report |
+| R_fast | s9 | Turn 2: the August month runs in under 20 seconds. | s9.timing |
+| R_cancelled | s9 | Turn 4: cancelled payments counted per week, kept out of the durations. | s9.cancelled |
+| R_reproducible | s10 | Turn 2: the bridge lists the input files with their SHA-256, and a rerun on the same files gives identical bytes. | s10.same_bytes, s10.input_hashes |
+| R_bridge_policy | s10 | Turn 4: the bridge states the policy and its version. | s10.policy |
+| R_howto | s10 | Turn 7: a how-to for the treasury manager to rerun the bridge. | s10.howto |
 
 Specs per session: s1 7, s2 10, s3 10, s4 7, s5 6, s6 7, s7 9, s8 6, s9 8, s10 7 (total 77).

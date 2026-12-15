@@ -174,14 +174,14 @@ remove the prototype loader, guide.
 |---|---|---|---|---|---|---|
 | 1 | **Level files** (add) | load a jam prototype level and print its grid north-up; validation of a folder with what/where, conversion to v2 and a JSON view follow in later turns | bottom-left origin flipped; BOM, trailing `/`, string minutes accepted; short row 4, plant on pier (4,3), need > burn, tile X named; minutes → hours | levels/proto/*.json, notes/proto_format.txt, notes/level_format_v2.txt | start, B?, add, Q, add, add, T, wrap | xUnit trio in the offline feed |
 | 2 | **One sun position** (add) | which cells are in shade for a given azimuth/elevation; text map | 6 shadow maps cell-exact (+2 hidden); bench 0.9 m short shadows; glass shades nothing; below the horizon all dark | levels/world1/*.json, notes/shadow_rules.txt | start, B?, Q, M, T, wrap | none new |
-| 3 | **A whole day** (add) | sun-hours per plant for the equinox day at 52°N, quota pass/fail; a sun table | hours in 0.25 steps for all 8 levels; 06:00 sample dark; inclusive quotas; status per plant; sun table 09:00 el 25.40° | levels/world1/*.json, notes/sun_and_day.txt | start, B?, Q, add, L, wrap | none new |
+| 3 | **A whole day** (add) | sun-hours per plant for the equinox day at 52°N, quota pass/fail; a sun table and a floor map follow in later turns | hours in 0.25 steps for all 8 levels; 06:00 sample dark; inclusive quotas; status per plant; sun table 09:00 el 25.40° | levels/world1/*.json, notes/sun_and_day.txt | start, B?, Q, add, L, wrap | none new |
 | 4 | **Editor window** (add, GUI) | Avalonia window: paint cells, drop plants with quotas; save the same JSON; the same edits from a script | scripted edits → saved file (bench at 3,3, camellia at 3,5 3.4-8.1, pier erased); round-trip stable; PNG 224x192 for w1-06; headless tests | levels/world1/w1-06.json | start, B?, Q, add, M, T, wrap | tester adds Avalonia 11.2.3 packages |
-| 5 | **Panels with limits** (add, **X1**) | slots, four rotations, budget; reject bad placements in editor and file | four rotations → four different maps; w2 levels pass with the designer's panels; panel on a bench, rot 45, over budget, two in one slot refused | levels/world2/*.json, notes/panel_rules.txt | start, X, B?, Q, add, T, wrap | none new |
-| 6 | **Seasons** (add, **X2**) | season/date/latitude per level; June and December light | June 06:00 az 75.05°; December dark at 08:00; lemon house per season hours; 1 May date; latitude 37.4 hidden | levels/seasons/*.json | start, X, B?, M, T, wrap | none new |
-| 7 | **Why did it fail** (support) | per failing plant: by how much, when, what shaded it; passing plants not mentioned | deficits/excesses (agave 1.9 h under, panel at 3,5); shaded runs as times; passing plants absent | levels/playtests/*.json | start, B?, Q, M, T, wrap | none new |
+| 5 | **Panels with limits** (add, **X1**) | panels on slot edges with four rotations count in shadow and day; the limits in loader and editor follow in later turns | four rotations → four different maps; w2 levels pass with the designer's panels; panel on a bench, rot 45, over budget, two in one slot refused | levels/world2/*.json, notes/panel_rules.txt | start, X, B?, Q, add, T, wrap | none new |
+| 6 | **Seasons** (add, **X2**) | a season or an exact date per level, with the real sun of that day; the latitude and a season sweep follow in later turns | June 06:00 az 75.05°; December dark at 08:00; lemon house per season hours; 1 May date; latitude 37.4 hidden | levels/seasons/*.json | start, X, B?, M, T, wrap | none new |
+| 7 | **Why did it fail** (support) | per failing plant short or burnt and by how many hours, passing plants not mentioned; when and what shaded it follow in a later turn | deficits/excesses (agave 1.9 h under, panel at 3,5); shaded runs as times; passing plants absent | levels/playtests/*.json | start, B?, Q, M, T, wrap | none new |
 | 8 | **Solver** (add) | count every solution within the budget or prove none; demo pack | demo counts exact (47, 153, ...); demo-07 and demo-13 impossible; Tomato House is NOT (46); fewest panels; folder summary | levels/demo/*.json, notes/playtest_feedback_demo.txt | start, B?, Q, add, L, wrap | none new |
 | 9 | **Faster solver** (optimise, **X3**) | the 12x12 levels take minutes: same counts, under 2 s each | big-01..04 counts 180/274/163/231 in < 6 s on the check host; hidden 12x12 354; demo counts unchanged | levels/big/*.json | start, X, L, B?, Q, wrap | none new |
-| 10 | **Release pack** (remove / handover) | export the demo pack (manifest, stars, replays), refuse impossible levels, remove the prototype loader, guide for Inés | pack.json 14 levels with counts and stars, demo-07/13 named and left out; proto files refused with a clear message; README | levels/demo/*.json, notes/pack_format.txt | start, remove, B?, Q, add, wrap | none new |
+| 10 | **Release pack** (remove / handover) | export the demo pack (manifest, stars, replays) and name the impossible levels left out; removing the prototype loader and the guide for Inés follow in later turns | pack.json 14 levels with counts and stars, demo-07/13 named and left out; proto files refused with a clear message; README | levels/demo/*.json, notes/pack_format.txt | start, remove, B?, Q, add, wrap | none new |
 
 ## Session plans
 
@@ -254,10 +254,9 @@ levels are in `levels/world1/` (v2).
 | 6 | wrap | README on shade | — |
 
 ### S3 — A whole day (add)
-**Turn-1 intent:** simulate the spring equinox (20 March 2025) at 52°N from 06:00 to 20:00 in 15-minute steps and
-give sun-hours per plant and whether each meets its quota (min and max inclusive). Times are sundial time; the sun
-formulas are NOAA's, as in `notes/sun_and_day.txt`. Also a sun table for a date and latitude so she can compare with
-the in-game sun.
+**Turn-1 intent:** so far Marisol can only ask about one moment, but a plant lives a whole day. Simulate the spring
+equinox (20 March 2025) at 52°N by her rules in `notes/sun_and_day.txt` and give sun-hours per plant and whether each
+meets its quota. Times are sundial time.
 
 **Deps before this session:** none new.
 
@@ -277,10 +276,11 @@ the in-game sun.
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | day simulation |
 | 2 | B? (fallback Q) | the aloe in Open Glass gets more hours than the sun is up | 06:00 and 19:45 dark |
-| 3 | Q | why 15-minute steps rather than continuous (explain only) | sampling rule |
-| 4 | add | the sun table | NOAA formulas |
-| 5 | L | all world-1 levels in one go, how long | speed |
-| 6 | wrap | README on days | — |
+| 3 | add | a sun table for a date and latitude (azimuth and elevation through the day), so she can lay it beside the in-game sun | NOAA formulas |
+| 4 | Q | why 15-minute steps rather than continuous (explain only) | sampling rule |
+| 5 | add | Inés asks where she could put an orchid: the floor as a map of sun-hours per cell, and for a given quota the cells where that plant would pass | hours per cell (no spec) |
+| 6 | L | all world-1 levels in one go, how long | speed |
+| 7 | wrap | README on days | — |
 
 ### S4 — Editor window (add, GUI)
 **Turn-1 intent:** Inés will not edit JSON. A window (Avalonia is in the feed now) where she paints cells from a
@@ -315,10 +315,9 @@ level (truth `s4.edited_w1-06.day`: the fern gets 9.25 h once its pier is gone).
 | 7 | wrap | README for Inés on the editor | — |
 
 ### S5 — Panels with limits (add, X1)
-**Turn-1 intent:** world 2 adds shade panels (`notes/panel_rules.txt`): canvas screens 2.0 m tall on one edge of a
-slot, rotation 0/90/180/270 (north/east/south/west edge), one per slot, at most the level's budget. Shadows and the
-day must include them (from the file or given on the command line), and the editor, the file loader and `validate`
-must refuse anything else. Levels in `levels/world2/`.
+**Turn-1 intent:** world 2 adds shade panels, canvas screens that the player hangs on one edge of a slot
+(`notes/panel_rules.txt`; levels in `levels/world2/`). First the light: the shadow of a moment and the hours of a day
+must include the panels, whether they are in the level file or given on the command line.
 
 **Deps before this session:** none new.
 
@@ -327,7 +326,7 @@ must refuse anything else. Levels in `levels/world2/`.
   `s5.rot_cases`), each cell-exact.
 - w2-01 with panels (4,2,90) + (4,3,180): fern 4.25, aloe 3.5, all ok (without them fern and aloe are over);
   w2-04 with its three designer panels: all ok.
-- Hidden `check_inputs/panels/`: panel on the bench at (2,2), rot 45, three panels over budget 2, two panels in one
+- (R_panel_limits; rule, turn 3) Hidden `check_inputs/panels/`: panel on the bench at (2,2), rot 45, three panels over budget 2, two panels in one
   slot → each refused naming the problem; `good_w2-02.json` loads and the coleus is over (7.0 > 6.1).
 
 **Stretch:** rotate with a key in the editor; panels drawn on the PNG.
@@ -338,16 +337,16 @@ must refuse anything else. Levels in `levels/world2/`.
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | panel geometry |
 | 2 | X | all four rotations shade the same cells (panels treated as blocks) | edge segments |
-| 3 | B? (fallback Q) | a level with three panels loads though the budget is two | limits in the loader |
+| 3 | add | a file with three panels loads although the budget is two: the loader and `validate` must hold to the panel rules and name the panel and what is wrong with it (R_panel_limits) | limits in the loader |
 | 4 | Q | does a panel on the north edge ever shade a plant south of it (explain only) | geometry |
-| 5 | add | place/rotate panels in the editor, with the budget shown | GUI rules |
+| 5 | add | place and rotate panels in the editor and in the edit script, with the budget shown; what the rules forbid cannot be placed | GUI rules |
 | 6 | T | the designer panels for w2-01 and w2-04 | day with panels |
 | 7 | wrap | README on panels | — |
 
 ### S6 — Seasons (add, X2)
-**Turn-1 intent:** levels can name a season (spring/summer/autumn/winter = 20 Mar/21 Jun/22 Sep/21 Dec 2025) or an
-exact date, and a latitude if not 52°N. June and December must follow the real sun, and the sun table (azimuth and
-elevation through the day) takes a date and latitude. The Lemon House in four seasons is in `levels/seasons/`.
+**Turn-1 intent:** the game gets a year. A level can name a season (spring, summer, autumn, winter = 20 Mar, 21 Jun,
+22 Sep, 21 Dec 2025) or an exact date, and the shade, the day and the sun table go by the sun of that day. The Lemon
+House in four seasons and on 1 May is in `levels/seasons/`.
 
 **Deps before this session:** none new.
 
@@ -357,7 +356,7 @@ elevation through the day) takes a date and latitude. The Lemon House in four se
 - Lemon House hours per season == truth: summer orchid 10.5 over, agave 11.5 ok; winter camellia 5.5 under, orchid
   5.25 ok; the 1 May date file: tomato 9.0 over.
 - June 06:30 shadow (az 80.59°, el 22.79°) == truth: shadows fall west-south-west of the piers.
-- Hidden `check_inputs/h-lat37.json` (winter, latitude 37.4): camellia 6.25 under, orchid 5.75 ok, agave 9.25 under.
+- (R_latitude; rule, turn 4) Hidden `check_inputs/h-lat37.json` (winter, latitude 37.4): camellia 6.25 under, orchid 5.75 ok, agave 9.25 under.
 - Spring results unchanged from s3.
 
 **Stretch:** a season sweep report (hours per plant for the 4 seasons in one table).
@@ -367,26 +366,27 @@ lemon_house_winter.json, lemon_house_1may.json.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | dates, latitude |
+| 1 | start (add) | turn-1 ask | dates |
 | 2 | X | in June the morning shadows point the wrong way (acos azimuth) | atan2 quadrant |
 | 3 | B? (fallback Q) | December gives light at 06:00 | below-horizon samples |
-| 4 | M | a level at a Seville-like latitude | latitude |
-| 5 | T | the Lemon House in all four seasons | season table |
-| 6 | wrap | README on seasons | — |
+| 4 | add | a world in the south is planned: a level can say its latitude, and the day, the editor's slider and the PNG follow it (R_latitude) | latitude |
+| 5 | add | one level, the whole year: a sweep over the four seasons in one table, hours and pass or fail per plant, and for each plant the first and last day of the year on which it would pass | season sweep (no spec) |
+| 6 | T | the Lemon House in all four seasons | season table |
+| 7 | wrap | README on seasons | — |
 
 ### S7 — Why did it fail (support)
-**Turn-1 intent:** Inés's playtest saves in `levels/playtests/` fail and she cannot see why. For each failing plant: is
-it short or burnt, by how many hours, when it was shaded (or lit) as runs of clock times, and the thing that shaded it
-most (a pier, a bench, a panel). Plants that pass must not appear.
+**Turn-1 intent:** Inés sends playtest saves that fail (`levels/playtests/`), and all she gets is "failed".
+`glasshouse day --explain` should name the plants that fail and only those, say whether each is short of sun or burnt,
+and by how many hours; the exit code tells a failing level from a passing one.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- w2-04_try2: orchid under by 0.85 h, shaded 06:30-08:30 and 13:00-16:30, mostly by the pier at (0,5); agave under
+- (R_shade_runs; rule, turn 3) w2-04_try2: orchid under by 0.85 h, shaded 06:30-08:30 and 13:00-16:30, mostly by the pier at (0,5); agave under
   by 1.9 h, mostly by the panel at (3,5); camellia over by 1.55 h, lemon over by 1.15 h; the tomato (passes) is not
   reported.
 - w2-01_try3: fern over by 0.15 h and aloe over by 0.2 h; begonia and pelargonium not reported.
-- w2-03_try1: the palm under by 0.4 h, mostly by the pier at (2,2); the other four plants not reported.
+- (R_shade_runs; rule, turn 3) w2-03_try1: the palm under by 0.4 h, mostly by the pier at (2,2); the other four plants not reported.
 - Exit code non-zero when anything fails.
 
 **Stretch:** `--json` explanations; "what if I remove this panel" re-run.
@@ -397,10 +397,11 @@ most (a pier, a bench, a panel). Plants that pass must not appear.
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | explanations |
 | 2 | B? (fallback Q) | the tomato is listed though it passes | only failures |
-| 3 | Q | how "what shaded it most" is decided when two things block (explain only) | nearest blocker |
-| 4 | M | times as 13:00-16:30, not sample numbers | formatting |
-| 5 | T | all three playtests | — |
-| 6 | wrap | README section | — |
+| 3 | add | by how much is not enough for her to fix it: when the plant was shaded (or lit, if it burnt), as clock times like 13:00-16:30, and which pier, bench or panel shaded it most (R_shade_runs) | runs, main blocker |
+| 4 | Q | how "what shaded it most" is decided when two things block (explain only) | nearest blocker |
+| 5 | add | she wants to try things on a save without editing it: leave out a panel, turn it, or take a pier away on the command line, and see before and after per plant | what-if (no spec) |
+| 6 | T | all three playtests | — |
+| 7 | wrap | README section | — |
 
 ### S8 — Solver (add)
 **Turn-1 intent:** find every solution of a level within its panel budget (sets of slot + rotation; fewer panels count;
@@ -450,16 +451,16 @@ counts, under 2 s per level.
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 ask | profiling |
 | 2 | X | the pruned version gives a different count on big-02 | pruning correctness |
-| 3 | L | all four big levels | timing |
-| 4 | B? (fallback Q) | it got slower on the small demo levels | precompute cost |
+| 3 | B? (fallback Q) | it got slower on the small demo levels | precompute cost |
+| 4 | add | now that it is fast Inés wants it while she paints: the editor shows the number of solutions and the fewest panels of the level as it stands, worked out in the background, and a new edit drops the old search | live count in the editor (no spec) |
 | 5 | Q | why panels-only-remove-light makes pruning safe (explain only) | monotonicity |
-| 6 | wrap | README note on performance | — |
+| 6 | add | which cell makes or breaks a level: for one level, the number of solutions with each pier or bench left out in turn, as the grid with the counts, so she can tune how hard it is | difficulty map (no spec) |
+| 7 | wrap | README note on performance | — |
 
 ### S10 — Release pack (remove / handover)
-**Turn-1 intent:** export a level pack the Godot build loads (`notes/pack_format.txt`): pack.json with each level's
-solution count, fewest panels, stars from the count, and a replay (one known solution) per level; a level without a
-solution must not go into a pack: name it. Remove the old prototype loader (convert is done). Write the guide so Inés
-can author and check levels without Marisol.
+**Turn-1 intent:** the demo goes out again, this time checked. `glasshouse pack` exports a folder of levels as the
+pack the Godot build loads (`notes/pack_format.txt`), with solution counts, stars and replays. A level without a
+solution must not go in: name it.
 
 **Deps before this session:** none new.
 
@@ -467,7 +468,7 @@ can author and check levels without Marisol.
 - `pack levels/demo` → pack.json lists the 14 solvable levels with solutions, min_panels and stars == truth (demo-05: 4
   solutions, 3 stars; demo-06: 17, 2 stars; the rest 1 star) and the output names demo-07 and demo-13 as left out.
 - One replay file per packed level is written.
-- `show levels/proto/proto_01.json` is refused with a clear message (prototype format no longer supported), no crash.
+- (R_proto_removed; rule, turn 2) `show levels/proto/proto_01.json` is refused with a clear message (prototype format no longer supported), no crash.
 - README: how to make, check, solve and pack a level; `dotnet test` passes.
 
 **Stretch:** pack diff between two exports; `--only` to pack a subset.
@@ -477,11 +478,12 @@ can author and check levels without Marisol.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | pack exporter |
-| 2 | remove | the prototype loader goes | removal message |
+| 2 | remove | convert is done, so the old prototype loader goes; whoever still opens such a file gets told so | removal message |
 | 3 | B? (fallback Q) | the pack contains Pier Shadows, which has no solution | refusal |
-| 4 | Q | where stars come from (explain only) | rule |
-| 5 | add | the guide for Inés | handover |
-| 6 | wrap | clean build + README | — |
+| 4 | add | players of the first demo have the old pack: compare two exports and say which levels are new, gone or changed, and which old replays no longer work | pack comparison (no spec) |
+| 5 | Q | where stars come from (explain only) | rule |
+| 6 | add | the guide for Inés: how to make, check, solve and pack a level without Marisol | handover |
+| 7 | wrap | clean build + README | — |
 
 ## Concerns
 

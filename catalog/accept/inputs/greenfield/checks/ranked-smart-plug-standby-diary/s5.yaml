@@ -1,0 +1,43 @@
+# s5 -- Gaps and the protocol file (reliability, X2). Truth: truth/truth.json (s5).
+session: 5
+rules:
+  R_counter_gap: 'Turn 3: a gap whose plug counter did not go down is exact (counter difference); a reset gap stays a range.'
+  R_protocol_file: 'Turn 5 (M): poll interval, gap factor, edge readings, dwell and thresholds come from protocol.yaml.'
+specs:
+- id: s5.three_gaps
+  severity: unmissable
+  action: {name: gaps, args: {file: '{in:g}'}}
+  inputs: {g: samples/standby/house21/stb_house21_wk11_shelly.csv}
+  expected:
+  - {compare: regex, value: '2026-03-10[T ]02:09'}
+  - {compare: regex, value: '2026-03-12[T ]22:49|2026-03-12[T ]22:50'}
+  - {compare: regex, value: '2026-03-14[T ]17:59|2026-03-14[T ]18:00'}
+  - {compare: numeric, truth: truth/truth.json, key: s5.coverage_pct, tol: 0.1, match: any}
+  how_they_know: the kit's own status page logged three Wi-Fi drops that week; the coverage should be about 96 %
+- id: s5.reboot_gap_range
+  action: {name: gaps, args: {file: '{in:g}'}}
+  inputs: {g: samples/standby/house21/stb_house21_wk11_shelly.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.gaps.2.range_wh.0, tol: 0.3, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s5.gaps.2.range_wh.1, tol: 0.3, match: any}
+  how_they_know: the power-cut gap on the 14th shows one number instead of a range from standby to on
+- id: s5.counter_rule
+  rule_id: R_counter_gap
+  action: {name: gaps, args: {file: '{in:g}'}}
+  inputs: {g: samples/standby/house21/stb_house21_wk11_shelly.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.gaps.0.counter_wh, tol: 0.1, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s5.gaps.1.counter_wh, tol: 0.1, match: any}
+  how_they_know: the plug's own total went up 33.2 Wh across the night gap, and the tool still shows a 26-49 Wh guess
+- id: s5.protocol_gapfactor5
+  rule_id: R_protocol_file
+  action: {name: gaps, args: {file: '{in:g}', protocol: '{in:p}'}}
+  inputs: {g: samples/standby/house21/stb_house21_wk11_shelly.csv, p: check_inputs/protocol_gapfactor5.yaml}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.coverage_pct, tol: 0.1, match: any}
+  - {compare: regex, value: '2026-03-10[T ]02:09'}
+  how_they_know: with a looser gap rule the same three long drops must still be gaps
+- id: s5.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

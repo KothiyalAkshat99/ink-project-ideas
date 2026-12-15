@@ -1,0 +1,87 @@
+# bayrelay s4 -- Quotas and the runaway machine (add). Truth: truth/bayrelay.json s4, truth/s4_stored_per_day.csv. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 4
+rules:
+  R_alert: 'Turn 3: an SMS alert file in the spool folder when a machine hits its daily limit (once per machine per business
+    day).'
+specs:
+- id: s4.runaway_capped
+  severity: unmissable
+  action:
+    name: replay_status
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:run}'
+      config: '{in:q}'
+      machine: 733
+  inputs:
+    run: samples/fleet/runaway_0733.devscript
+    q: samples/config/quotas.toml
+  expected:
+  - compare: contains
+    value:
+    - '733003129'
+    - '733003530'
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(733003130|733003131|733003280|733003529)(?![0-9]))
+  how_they_know: 0733 looped on a stuck print button and sent 2,900 tickets on 5 August; the limit is 2,500 a business day,
+    yet tickets past the 2,500th are in the queue (or the next day's sales are refused)
+  notes: kept up to seq 3129; rejected 3130..3529; day 2 starts at 3530
+- id: s4.others_unaffected
+  action:
+    name: replay_status
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:run}'
+      config: '{in:q}'
+  inputs:
+    run: samples/fleet/runaway_0733.devscript
+    q: samples/config/quotas.toml
+  expected:
+  - compare: regex
+    value: (?<![0-9.,])2[,_  ]?990(?![0-9])
+  - compare: regex
+    value: (?<![0-9.,])3[,_  ]?040(?![0-9])
+  how_they_know: the ULS total for 5 August should be 2,990 (2,500 from 0733 plus 490 from the five healthy machines) and
+    3,040 overall
+- id: s4.alert_spooled
+  rule_id: R_alert
+  action:
+    name: replay_log
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:run}'
+      config: '{in:q}'
+  inputs:
+    run: samples/fleet/runaway_0733.devscript
+    q: samples/config/quotas.toml
+  expected:
+    compare: regex
+    value: (?i)(0?733)[\s\S]{0,400}(\+?254 ?700 ?000 ?202|limit|quota)|(limit|quota)[\s\S]{0,400}\b0?733\b
+  how_they_know: the ULS duty phone never got an SMS about 0733 hitting its limit
+- id: s4.stats_rejected
+  rule_id: R_stats
+  action:
+    name: replay_log
+    args:
+      feeds:
+      - kind: devscript
+        path: '{in:run}'
+      config: '{in:q}'
+  inputs:
+    run: samples/fleet/runaway_0733.devscript
+    q: samples/config/quotas.toml
+  expected:
+    compare: regex
+    value: (?i)(reject|quota|over)[^\n]{0,40}(?<![0-9])400(?![0-9])|(?<![0-9])400(?![0-9])[^\n]{0,20}(reject|quota|over)
+  how_they_know: the counters do not say that 400 tickets were refused over quota
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

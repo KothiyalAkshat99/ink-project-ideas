@@ -182,31 +182,41 @@
     {
       "theme": "Hired trucks, fair comparisons",
       "kind": "refactor",
-      "intent": "two things grew at once. For the peak week they hire straight trucks from a neighbour, and next winter she wants to try other machine types, but every new type is another branch in the simulation's switch. And comparisons are not fair: adding a truck reshuffles every random draw, so the \"same day\" is not the same. Restructure: machines as components (cuts / carries / hauls), each entity with its own random stream seeded from (scenario seed, entity id). Old scenario files must run unchanged; she will compare the event trace of single machines (`run --trace --entity ID`) before and after.",
+      "intent": "for the peak week they hire straight trucks from a neighbour, and next winter she wants to try other machine types too, but every new type is another branch in the simulation's switch. Before anything new goes in, restructure it: machines made of components (cuts, carries, hauls). Old scenario files must run unchanged; she will compare the event trace of single machines (`run --trace --entity ID`) and the KPIs before and after.",
       "fixtures": "`ops/scenarios/unruh-hired-truck.json`, `ops/scenarios/fleet-parked-hired.json`",
       "check": "Hired-truck case: C1 idle 35.0, H1 2 loads, finish 584.0; crew A with a hired truck that never arrives: T2's and C1's traces at seed 11 identical to the base fleet's; an unknown type (belly-dump) is refused naming it; the same seed twice gives identical traces; earlier sessions' checks keep passing.",
       "followups": [
         {
-          "when": "turn 2 (B?)",
-          "intent": "adding the parked truck changed crew A's idle",
+          "when": "turn 2 (refactor)",
+          "intent": "comparisons are not fair: adding a truck that never turns up still changes crew A's idle time, because it reshuffles every random draw, so the \"same day\" is not the same. Every machine should have its own random stream, from the scenario seed and its id, so that adding one leaves everybody else's day as it was (R_crn)",
           "check": "common random numbers"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "the hired straight trucks: 400 bu, only 12:00-16:00 (`start_min`/`end_min`, `type: straight`), no new grain after the window",
-          "check": "shift rule"
+          "intent": "the hired straight trucks: 400 bu, only 12:00-16:00 (`start_min`/`end_min`, `type: straight`), no new grain after the window (R_hired); a type nobody defined is refused by name (R_types)",
+          "check": "shift rule, unknown type"
         },
         {
           "when": "turn 4 (T)",
-          "intent": "golden KPI tests of the old scenarios",
+          "intent": "old scenarios: golden KPI tests still pass",
           "check": "regression"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "now that two days can be compared machine by machine: `compare-day` two scenarios with the same seed and list where the first difference starts, who waits more, who waits less, and which loads moved to another truck",
+          "check": "paired comparison (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README / ARCHITECTURE notes",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "A season, 200 times",
       "kind": "optimise",
-      "intent": "the purchase study needs whole seasons: season season-2024.json --reps 200 (each day: plan, simulate each crew's day, cut acres become tomorrow's progress, random breakdowns) took 40 minutes on her laptop. Make 200 replications run in under a minute on all cores, identical whatever the thread count, with finish-day P50/P90 per farm and for the season.",
+      "intent": "the purchase study needs whole seasons, not single days: `season season-2024.json --reps 200`, where each day is planned, each crew's day simulated with its machines and random breakdowns, and the acres cut become tomorrow's progress. Forty minutes on her laptop is too long to try anything. Get 200 replications under a minute; the machine has several cores and the run may use them all, or as many as she allows.",
       "fixtures": "`ops/scenarios/season-2024.json`",
       "check": "200 replications within 120 s on the check host; --threads 1 and --threads 8 give identical output; peak memory under 1.5 GB; the summary names P50 and P90; s4's season-ample finish dates unchanged.",
       "followups": [
@@ -222,8 +232,18 @@
         },
         {
           "when": "turn 4 (add)",
-          "intent": "P50/P90 finish per farm",
+          "intent": "what she needs from 200 seasons is how sure a date is: finish-day P50 and P90 per farm and for the whole season, how often each farm finishes after a date she gives, and which machine's breakdowns cost the most days (R_percentiles)",
           "check": "summary"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the study itself: run the season for several fleets from one file, the one they have, one more semi, one more cart, on the same 200 seasons, and print per option the P50 and P90 finish, the idle hours saved, and whether the difference is larger than chance",
+          "check": "purchase options (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
         }
       ]
     },
@@ -273,14 +293,14 @@
     {
       "theme": "Dispatcher practice",
       "kind": "add",
-      "intent": "the cousins who dispatch on the radio want to practise: practice ops/practice/2024-06-24_crew-b.json replays a recorded day; at every semi departure it shows the state and asks which elevator (SPV, FRD, KDN), and scores the player against the built-in heuristic (earliest expected dump finish): cost = combine idle minutes + 0.5 x truck minutes, score = 100 x heuristic cost / player cost, one decimal. For her tests: --moves FILE (one elevator code per line, # comments) and --export-heuristic FILE.",
+      "intent": "the cousins who dispatch on the radio want to practise. `practice ops/practice/2024-06-24_crew-b.json` replays the recorded day; at every semi departure it shows the state and asks which elevator (SPV, FRD, KDN). At the end it scores the player against a simple rule, always the elevator with the earliest expected dump finish: cost = combine idle minutes + 0.5 × truck minutes; score = 100 × the rule's cost / player's cost, one decimal. So that she can test it, the answers can also come from a file, one elevator code per line (`--moves FILE`, `#` comments).",
       "fixtures": "`ops/practice/2024-06-24_crew-b.json`",
       "check": "The exported heuristic moves replayed score 100.0; 14 decisions (13,200 bu in 1,000-bu semis); all-Kingsdown scores below 100; a Ford move arriving after 19:00 is refused naming Ford and closing; the same moves twice give identical output.",
       "followups": [
         {
           "when": "turn 2 (add)",
-          "intent": "--moves and --export-heuristic",
-          "check": "scripting"
+          "intent": "\"you got 83\" teaches nobody: after the game, per decision what the player chose, what the rule would have chosen at that moment and the minutes it cost, worst first; and `--export-heuristic FILE` writes the rule's own moves in the format of the moves file (R_heuristic)",
+          "check": "scripting, review of a game"
         },
         {
           "when": "turn 3 (B?)",
@@ -288,9 +308,19 @@
           "check": "closing time"
         },
         {
-          "when": "turn 4 (T)",
+          "when": "turn 4 (add)",
+          "intent": "one day is learned by heart after a week: make a new practice day from a scenario and a seed, with the elevators' lines and breakdowns drawn anew, and keep a table of who played which day with which score",
+          "check": "new practice days, scores (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
           "intent": "prompt tests with Spectre.Console.Testing (vendored)",
-          "check": "-"
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README for the cousins",
+          "check": "—"
         }
       ]
     }

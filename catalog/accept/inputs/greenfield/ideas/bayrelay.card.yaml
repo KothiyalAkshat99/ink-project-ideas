@@ -1,0 +1,109 @@
+# One-page card for bayrelay (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/bayrelay.md. Written 2026-12-14 by the next50 carding pass.
+project: bayrelay-i1
+idea: bayrelay
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: bayrelay-i1
+ses_prefix: gfbr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'bayrelay: a Rust (tokio) store-and-forward daemon for 900 matatu ticket machines on patchy cellular: a hand-written
+  TKT/1 + TKT/2 framed protocol over TCP, at-least-once with per-machine dedup, a crash-safe segment-log disk queue,
+  per-machine quotas by Nairobi business day, a fleet replayer for bench scripts, transcript record/replay, and daily
+  back-office batches. No web output.'
+stack:
+  language: Rust 1.100.1 (edition 2024), cargo offline with a vendored crate set
+  deps_by_session:
+    s1:
+    - tokio
+    - tokio-util
+    - bytes
+    - crc32fast
+    - lexopt
+    - tempfile (dev)
+    s4:
+    - serde
+    - toml
+    s6:
+    - sha2
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a platform engineer at a Nairobi
+    fare-collection company, ex-ISP NOC and Go-on-cloud-queues, writing the company''s first Rust service'
+hard_milestones:
+- {session: 3, pattern: H5, check: 's3.fleet_900_total, s3.order_1337, s3.order_1777, s3.one_connection_same_total'}
+- {session: 5, pattern: H4, check: 's5.crash_at_1, s5.crash_at_137, s5.crash_at_2048, s5.crash_order_418 (env BAYRELAY_CRASH_AT=ack-write:<k>, asked in s4)'}
+- {session: 8, pattern: H16, check: 's8.v1_transcript_unchanged, s8.v2_transcript, s8.mixed_fleet'}
+- {session: 9, pattern: H18, check: 's9.drain_memory (max-rss 128 MB), s9.bytes_read_bound (--stats, asked at the end of s3), s9.backlog_batches'}
+roadmap:
+- {n: 1, theme: One machine on the bench, kind: add, fixtures: [captures/unit-0412-20250804T0611.c2s.bin, docs/ticket_protocol_v1.txt]}
+- {n: 2, theme: The route 46 pilot, kind: add, fixtures: [fleet/pilot_route46.devscript, docs/devscript_format.txt]}
+- {n: 3, theme: The whole fleet at once, kind: refactor, hard: [H5], fixtures: [fleet/fleet_900.devscript, docs/depot_box.txt]}
+- {n: 4, theme: Quotas and the runaway machine, kind: add, fixtures: [config/quotas.toml, fleet/runaway_0733.devscript]}
+- {n: 5, theme: The depot power cut, kind: reliability, hard: [H4], fixtures: [fleet/depot_morning.devscript, incidents/2025-09-02-depot/field_report.txt,
+    incidents/2025-09-02-depot/backoffice_duplicates.csv, incidents/2025-09-02-depot/laptop_capture.frames]}
+- {n: 6, theme: Daily batches for the back office, kind: add, fixtures: [docs/backoffice_batch_spec.txt, fleet/fleet_900.devscript, fleet/pilot_route46.devscript]}
+- {n: 7, theme: Night operations, kind: add, fixtures: [transcripts/v1_unit0412_bench.c2s.transcript]}
+- {n: 8, theme: Firmware 2.0 on the new RGX machines, kind: support, hard: [H16], fixtures: [docs/ticket_protocol_v2.txt, transcripts/v2_unit2001_bench.c2s.transcript,
+    fleet/fleet_mixed_v1v2.devscript]}
+- {n: 9, theme: Three days in the dark, kind: optimise, hard: [H18], fixtures: [incidents/2025-10-fibre-cut/notes.txt, incidents/2025-10-fibre-cut/backlog.frames]}
+- {n: 10, theme: Keep the machine's own time, kind: remove, fixtures: [docs/etims_original_time.txt]}
+assets:
+  manifest: assets/bayrelay/ASSETS.md
+  file_manifest: assets/bayrelay/MANIFEST.json
+  samples: assets/bayrelay/samples/
+  generators: assets/bayrelay/gen/
+  truth: assets/bayrelay/truth/
+  check_inputs: assets/bayrelay/check_inputs/
+checks:
+  dir: checks/bayrelay/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust 1.100.1 + cargo (present on jade, x86_64-unknown-linux-gnu std only, which is enough), offline with a
+    vendored crate set (vendor/ + .cargo/config.toml source replacement)
+  rust_targets: [x86_64-unknown-linux-gnu]
+  system_libs: none
+  system_packages: []
+  qa_tools: /usr/bin/time (GNU time, present) is not needed (the runner measures peak RSS itself); sh for the background relay
+  display: headless
+  network: localhost TCP only (127.0.0.1, free ports); no outside network
+  open_files: the s3 900-connection checks raise the soft open-file limit to 4096 (ulimit -n); the hard limit must allow it
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - tokio =1.47.1 (features rt-multi-thread, net, io-util, sync, time, signal, fs, macros)
+    - tokio-util =0.7.16 (feature codec)
+    - bytes =1.10.1
+    - crc32fast =1.5.0
+    - lexopt =0.3.1
+    - tempfile =3.21.0 (dev-dependency)
+    s4:
+    - serde =1.0.219 (feature derive)
+    - toml =0.9.5
+    s6:
+    - sha2 =0.10.9
+  vendor_note: run `cargo vendor` once per session's Cargo.lock on a networked machine; transitive crates (mio, socket2,
+    pin-project-lite, serde_derive, toml_edit/winnow, digest, ...) come with it
+  staging_per_session_mb:
+    s1: 0.01
+    s2: 0.43
+    s3: 3.2
+    s4: 0.3
+    s5: 0.3
+    s6: 3.6
+    s7: 0.01
+    s8: 0.8
+    s9: 108
+    s10: 0.43
+  build_dirs_mb:
+    vendor: 52
+    target: 400
+  difficulty: 4
+  asset_tier: generated

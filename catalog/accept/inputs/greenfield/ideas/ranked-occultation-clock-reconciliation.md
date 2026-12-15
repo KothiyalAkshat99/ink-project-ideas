@@ -145,12 +145,12 @@ dropped frames (clash) → eight stations (clash) → clock steps and trimmed fi
 | 2 | **Match markers** (add) | find the 1PPS flash onsets and pair them to UTC seconds | A and B marker lists exact | (A, B) | start, B?, Q, M, T, wrap | none new |
 | 3 | **Offset** (add) | B's PC clock is off; fit the constant offset from the flashes | B +0.313 s (±20 ms); hidden negative offset | occ/recordings/B_abashiri_w32tm.txt | start, B?, Q, M, T, wrap | scipy |
 | 4 | **Drift** (add) | 40 minutes: fit offset + drift with residuals, sub-frame | C −0.481 s ±5 ms, +2.4 ms/min; B ±5 ms | occ/recordings/C_engaru_pc_40min.csv | start, B?, Q, M, T, wrap | none new |
-| 5 | **FITS stations** (support, **X1**) | read FITS frames (DATE-OBS, EXPTIME), mid-exposure UTC | D first mid; E shifted by 18 s (GPS); 400 frames, 10 fps | occ/recordings/D_bihoro_fits/, E_rubeshibe_fits/ | start, X, B?, support, Q, wrap | astropy + deps |
-| 6 | **D and R times** (add) | fit the dip: D and R in UTC with 1-sigma | A D/R ±0.02 s, σ ≤ 0.05; F noisy ±0.08; D FITS; C drift-corrected | occ/recordings/F_tsubetsu_vti.csv | start, B?, Q, M, T, wrap | none new |
+| 5 | **FITS stations** (support, **X1**) | read station D's FITS frames, mid-exposure UTC; E and the photometry later | D first mid; E shifted by 18 s (GPS); 400 frames, 10 fps | occ/recordings/D_bihoro_fits/, E_rubeshibe_fits/ | start, X, B?, support, Q, wrap | astropy + deps |
+| 6 | **D and R times** (add) | fit the dip for station A: D and R in UTC with 1-sigma; the harder stations later | A D/R ±0.02 s, σ ≤ 0.05; F noisy ±0.08; D FITS; C drift-corrected | occ/recordings/F_tsubetsu_vti.csv | start, B?, Q, M, T, wrap | none new |
 | 7 | **Suspicious markers** (reliability, **X2**) | a station without time inserter dropped a frame: flag, refit, keep visible | drop after frame 3878; 5 shifted markers flagged; refit ±10 ms; hidden duplicate | occ/recordings/H_shari_nostamp.csv, H_shari_log.txt | start, X, B?, reliability, Q, wrap | none new |
-| 8 | **Several stations** (add, **X3**) | combine eight stations with weights against the prediction; plot | per-station D/R ±0.06 s; G flagged; Δt = 1.85 ± 0.02 s | occ/stations.csv, occ/recordings/G_oketo_vti.csv | start, X, B?, Q, M, wrap | matplotlib + deps |
-| 9 | **Two timing models / trimmed files** (add) | linear vs piecewise; a trimmed file vs a real shift | J piecewise, step −0.215 s; K start-markers-missing, offset from end | occ/recordings/J_kitami2_pc_ntpstep.csv, K_abashiri2_pc_trimmed.csv | start, B?, Q, M, T, wrap | none new |
-| 10 | **Timing report** (support) | the reduction team's report: approved/flagged markers, D/R with sigmas, reproducible, README | stations right, G flagged; same bytes twice; inputs hashed | occ/report_format.txt | start, add, B?, Q, M, wrap | none new |
+| 8 | **Several stations** (add, **X3**) | one table of D/R for all eight stations with their clock uncertainty; a station that disagrees is flagged | per-station D/R ±0.06 s; G flagged; Δt = 1.85 ± 0.02 s | occ/stations.csv, occ/recordings/G_oketo_vti.csv | start, X, B?, Q, M, wrap | matplotlib + deps |
+| 9 | **Two timing models / trimmed files** (add) | station J: linear vs piecewise clock model, the step's size | J piecewise, step −0.215 s; K start-markers-missing, offset from end | occ/recordings/J_kitami2_pc_ntpstep.csv, K_abashiri2_pc_trimmed.csv | start, B?, Q, M, T, wrap | none new |
+| 10 | **Timing report** (support) | the reduction team's report: approved/flagged markers, D/R with sigmas, reproducible | stations right, G flagged; same bytes twice; inputs hashed | occ/report_format.txt | start, add, B?, Q, M, wrap | none new |
 
 ## Session plans
 
@@ -260,16 +260,16 @@ with residuals. Use how bright the LED is in the first lit frame to get below on
 | 6 | wrap | README part | — |
 
 ### S5 — FITS stations (support, X1)
-**Turn-1 intent:** two observers send FITS frames from QHY174M-GPS cameras (`occ/recordings/D_bihoro_fits/`,
-`E_rubeshibe_fits/`): DATE-OBS is exposure start in the scale TIMESYS names; read them, measure the star (position in
-the README) and the LED, and give mid-exposure UTC. astropy is now in `vendor/wheels`.
+**Turn-1 intent:** two observers send FITS frames from QHY174M-GPS cameras instead of a recording. First step: station
+D (`occ/recordings/D_bihoro_fits/`): read the frames like any other station and give mid-exposure UTC for each;
+DATE-OBS is exposure start, in the scale that TIMESYS names. astropy is now in `vendor/wheels`.
 
 **Deps before this session:** astropy 6.1.4 + pyerfa, astropy-iers-data, PyYAML.
 
 **Hidden checks:**
 - D first mid-exposure 13:41:50.0530 (unmissable).
-- E first mid-exposure 13:41:50.1010 UTC (TIMESYS GPS − 18 s).
-- 400 frames, 10 fps.
+- (rule R_station_e, turn 2) E first mid-exposure 13:41:50.1010 UTC (TIMESYS GPS − 18 s).
+- (rule R_station_e, turn 2) E: 400 frames, 10 fps.
 
 **Stretch:** check GPS_STAT = LOCKED and warn otherwise; aperture radius option; the same `info` for CSV and FITS.
 
@@ -278,22 +278,23 @@ the README) and the LED, and give mid-exposure UTC. astropy is now in `vendor/wh
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | FITS reading, photometry |
-| 2 | X | CSV stations were taken as UTC exposure-start-as-time; FITS needs scale and mid-exposure | time model breaks |
-| 3 | B? (fallback Q) | station E is 18 s late against the prediction | GPS scale |
-| 4 | support | astropy tries to download IERS data offline | auto_download off |
-| 5 | Q | why GPS − UTC is 18 s (explain only) | leap seconds |
-| 6 | wrap | README part | — |
+| 2 | support | the second observer's frames (`occ/recordings/E_rubeshibe_fits/`) are in too, and they count in GPS time: the same summary in UTC (R_station_e) | GPS scale, leap seconds |
+| 3 | X | CSV stations were taken as UTC exposure-start-as-time; FITS needs scale and mid-exposure | time model breaks |
+| 4 | add | frames alone are no light curve: measure the star (position in the README) and the LED in every frame, with the sky around them taken off, so that a FITS station has the same columns as the CSV ones (no spec) | aperture photometry |
+| 5 | support | astropy tries to download IERS data offline | auto_download off |
+| 6 | Q | why GPS − UTC is 18 s (explain only) | leap seconds |
+| 7 | wrap | README part | — |
 
 ### S6 — D and R times (add)
-**Turn-1 intent:** fit the occultation dip as a square well, integrating over each exposure: D and R in UTC with
-1-sigma; the true event must fall inside. Try A, the faint F (`occ/recordings/F_tsubetsu_vti.csv`), D's FITS and C with
-its drift.
+**Turn-1 intent:** now the result itself: when did the star go out and come back? First step: station A. Fit the dip
+as a square well, integrating over each exposure, and give D and R in UTC with 1-sigma; the true event must fall
+inside.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - A: D and R within 0.02 s (unmissable); σ(D) ≤ 0.05 s.
-- F: D within 0.08 s. D (FITS): R within 0.05 s. C: D within 0.02 s after offset + drift.
+- (rule R_faint, turn 3) F: D within 0.08 s. (rule R_other_times, turn 4) D (FITS): R within 0.05 s. C: D within 0.02 s after offset + drift.
 
 **Stretch:** residual bootstrap with a fixed seed [same σ twice]; event duration with σ; a light-curve PNG later.
 
@@ -303,10 +304,12 @@ its drift.
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | square-well fit |
 | 2 | B? (fallback Q) | D comes out half a frame early | exposure integration / start vs mid |
-| 3 | Q | which uncertainty method and why (explain only) | method |
-| 4 | M | D/R as HH:MM:SS.ssss ± σ | output |
-| 5 | T | the noisy F fit is stable across runs | determinism |
-| 6 | wrap | README part | — |
+| 3 | add | station F (`occ/recordings/F_tsubetsu_vti.csv`) has a faint star that flickers more than the dip is deep in places: the fit must find the right dip, with an honest sigma, and say how sure it is that there is one (R_faint) | noise, detection |
+| 4 | add | the other time sources: D's FITS frames, with the star measured from the images, and C with its offset and drift taken out; one command for all of them (R_other_times) | clock models applied to D and R |
+| 5 | Q | which uncertainty method and why (explain only) | method |
+| 6 | M | D/R as HH:MM:SS.ssss ± σ | output |
+| 7 | T | the noisy F fit is stable across runs | determinism |
+| 8 | wrap | README part | — |
 
 ### S7 — Suspicious markers (reliability, X2)
 **Turn-1 intent:** station H had no time inserter (`occ/recordings/H_shari_nostamp.csv`; start time in
@@ -336,15 +339,16 @@ frame; flagged markers in the report.
 | 6 | wrap | README part | — |
 
 ### S8 — Several stations (add, X3)
-**Turn-1 intent:** combine all eight stations in `occ/stations.csv`: each one's D/R in UTC with its own clock
-uncertainty, weights, the time offset of the shadow against Occult's prediction, and a flag for any station whose
-mid-time disagrees with the rest beyond 3 σ; plot the stations' times (matplotlib now in `vendor/wheels`).
+**Turn-1 intent:** all eight stations in `occ/stations.csv` together, whatever their time source: stamps, a PC clock
+with offset or drift, FITS frames (E's in GPS time), the faint F, H by frame count. First step: one table with each
+station's D and R in UTC, their sigmas with the station's own clock uncertainty in them, and a status that flags a
+station whose mid-time disagrees with the rest beyond 3 σ.
 
 **Deps before this session:** matplotlib 3.9.2 + deps.
 
 **Hidden checks:**
 - Per-station D/R within 0.06 s; G flagged, all others ok (unmissable).
-- Δt = 1.85 ± 0.02 s (G excluded).
+- (rule R_shadow_offset, turn 3) Δt = 1.85 ± 0.02 s (G excluded).
 
 **Stretch:** chords plot PNG; weights printed; a note naming the likely cause for G (time source).
 
@@ -354,21 +358,22 @@ mid-time disagrees with the rest beyond 3 σ; plot the stations' times (matplotl
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | pipeline over stations |
 | 2 | X | G's markers agree with its VTI, yet it is 0.4 s off | self-consistency is not truth |
-| 3 | B? (fallback Q) | E and H use different time paths and one is skipped | dispatch per source |
-| 4 | Q | why a weighted mean and how σ_clock enters (explain only) | weights |
-| 5 | M | the plot in Agg to a PNG | matplotlib |
-| 6 | wrap | README part | — |
+| 3 | add | the reduction team wants one number: the time offset of the shadow against Occult's prediction, as a weighted mean with its sigma, the weights shown and flagged stations left out (R_shadow_offset) | weights, prediction |
+| 4 | B? (fallback Q) | E and H use different time paths and one is skipped | dispatch per source |
+| 5 | Q | why a weighted mean and how σ_clock enters (explain only) | weights |
+| 6 | add | for the group's meeting a picture: the stations' D and R along the shadow's path with error bars, the prediction and the flagged station marked, as a PNG (matplotlib is now in `vendor/wheels`, Agg) (no spec) | matplotlib |
+| 7 | wrap | README part | — |
 
 ### S9 — Two timing models / trimmed files (add)
-**Turn-1 intent:** station J's PC (`J_kitami2_pc_ntpstep.csv`, three flash groups) looks like linear drift but w32tm
-stepped the clock mid-run; compare linear and piecewise. And K (`K_abashiri2_pc_trimmed.csv`) was trimmed by the
-observer and lost its start flashes: tell a lost marker group apart from a real time shift.
+**Turn-1 intent:** station J's PC (`J_kitami2_pc_ntpstep.csv`, three flash groups) looks like linear drift, but w32tm
+stepped the clock in the middle of the run. First step: compare a linear and a piecewise clock model for it, choose
+one, and give the size of the step. Stations that only drift stay linear.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - J: piecewise chosen (unmissable); step −0.215 ± 0.01 s.
-- K: `start-markers-missing`; offset from the end markers 0.221 ± 0.01 s.
+- (rule R_trimmed, turn 2) K: `start-markers-missing`; offset from the end markers 0.221 ± 0.01 s.
 - C's linear drift unchanged.
 
 **Stretch:** the step time located between two marker groups [stated as a range]; BIC or residual RMS shown for both
@@ -379,16 +384,17 @@ models; drift marked unverified for K.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | model comparison, diagnosis |
-| 2 | B? (fallback Q) | K is reported as a 1834-frame time shift | frame counter vs time |
-| 3 | Q | how many marker groups are needed to see a step (explain only) | identifiability |
-| 4 | M | model choice explained in one line | output |
-| 5 | T | C stays linear | no over-fitting |
-| 6 | wrap | README part | — |
+| 2 | add | station K (`K_abashiri2_pc_trimmed.csv`) was trimmed by its observer and lost the start flashes: tell a lost marker group apart from a real time shift, and use the end flashes alone, with the drift marked as unverified (R_trimmed) | diagnosis |
+| 3 | B? (fallback Q) | K is reported as a 1834-frame time shift | frame counter vs time |
+| 4 | Q | how many marker groups are needed to see a step (explain only) | identifiability |
+| 5 | add | the observers ask what to do better next time: a check over all recordings before the fit, marker groups found, gaps, steps and missing ends, each with what it does to D and R and one line of advice (no spec) | diagnosis over all stations |
+| 6 | T | C stays linear | no over-fitting |
+| 7 | wrap | README part | — |
 
 ### S10 — Timing report (support)
 **Turn-1 intent:** export the report the reduction team asked for (`occ/report_format.txt`): per station the clock
-model, markers used and flagged, D/R with sigmas, weight and status, the inputs with sha256, reproducible from the
-inputs; and a README for the group's observers.
+model, markers used and flagged, D/R with sigmas, weight and status, the inputs with sha256. The same inputs must give
+the same file.
 
 **Deps before this session:** none new.
 
@@ -408,7 +414,7 @@ for re-runs.
 | 2 | add | per-station text summary for the observers | output |
 | 3 | B? (fallback Q) | the report has today's date in it and differs every run | determinism |
 | 4 | Q | how the team reruns it from the files (explain only) | handover |
-| 5 | M | times as HH:MM:SS.ssss as the format says | formatting |
+| 5 | add | an observer sends a corrected file a week later: run the report again against the one already sent, and list per station what moved, by how much compared with its sigma, and which input changed (no spec) | comparing two reports |
 | 6 | wrap | README for observers | — |
 
 ## Concerns

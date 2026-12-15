@@ -107,15 +107,15 @@ history`; `.venv/bin/python -m pytest -q`.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **One quarter in DuckDB** (add, X1 planted) | the team's own record of what companies reported, after the backtest incident; first `load` one quarter into DuckDB and look a figure up with `value` | Tompkins NetIncomeLoss Q2 2024 15 682 000; Waters Assets 4 449 047 000; Waters diluted EPS 2.4; 120 companies, 122 filings | `fsds/2024q3.zip`, `notes/backtest_incident_2024-05.txt` | B value as float, B qtrs ignored, add dump folder | duckdb, pytest |
-| 2 | **History with lineage** (add) | several quarters; per fact every filing that reported it (accession, form, filed) | ADTRAN current liabilities at 2022-12-31: 488 575 000 in the 10-K, 428 575 000 from the 10-K/A of 14 Aug 2023, 10 filings | `fsds/2023q1.zip` … `fsds/2024q2.zip` | B duplicate loads, Q key | none new |
-| 3 | **Restatements** (add, X2) | same fact, different value in a later filing: report with both accessions and the change | 1 799 changes in 2023q1–2024q4 (378 by an amendment); NAPCO assets at 2022-12-31 154 363 000 → 146 237 000 via 0001558370-23-015413 | `fsds/2024q4.zip` | B same-day amendments order, add CSV report | none new |
+| 2 | **History with lineage** (add) | several quarters loaded; every filing that reported a figure is kept | ADTRAN current liabilities at 2022-12-31: 488 575 000 in the 10-K, 428 575 000 from the 10-K/A of 14 Aug 2023, 10 filings | `fsds/2023q1.zip` … `fsds/2024q2.zip` | B duplicate loads, Q key | none new |
+| 3 | **Restatements** (add, X2) | same fact, different value in a later filing: a text report with both accessions | 1 799 changes in 2023q1–2024q4 (378 by an amendment); NAPCO assets at 2022-12-31 154 363 000 → 146 237 000 via 0001558370-23-015413 | `fsds/2024q4.zip` | B same-day amendments order, add CSV report | none new |
 | 4 | **The old layout** (support, X3) | the 2016q2 archive in the pre-2024 num.txt layout and the current files: versioned readers, one model | 6 890 rows; AMERISAFE revenues Q1 2016 102 335 000 | `archive/2016q2_downloaded_2017-02.zip`, `notes/fsds_layout_change.txt` | B columns by position, Q mixed layouts in one quarter | none new |
-| 5 | **Model dependencies** (add) | YAML per model (facts, last run); `watch check` reports what changed since and writes an alert file per model | value_screen: Innovex operating income 2023-09-30; quality_factor: Innovex assets 2023-12-31 and operating cash flow 2023-09-30 | `models/value_screen.yaml`, `models/quality_factor.yaml` | B change before last run alerted, add alert file | PyYAML |
-| 6 | **Rounding is not restating** (reliability (fix), X2) | the reviewer's three false alerts: per-concept tolerance and a "rounding only" class, kept out of alerts | 2023q1–2024q4: 1 373 restated, 426 rounding only; the three reviewer facts classed rounding | `notes/reviewer_false_alerts_2025-03.md` | B millions vs exact, add class filter | none new |
-| 7 | **Export instead of the dump** (remove, X1) | remove the dump; on-demand `export`; warning for old configs | load writes no dump; config with the dump option warns; export of a company to CSV has its facts | `notes/dump_folder_2025-06.txt` | B config crash, add Parquet | none new |
-| 8 | **Saved queries** (add) | named, parameterised queries in a file; run by name; CSV or Parquet; history | latest_value for Waters assets 2024-06-30 = 4 449 047 000; restated_since lists ADTRAN | `notes/query_requests_2025-07.md` | B parameter quoting, add history | none new |
-| 9 | **Ten years** (optimise) | all 40 quarters; incremental loading by a hash manifest; change detection as one window query; full rescan benchmarked | 4 942 filings, 391 103 rows; 11 629 restated, 2 984 rounding only; adding one quarter reads only it | `fsds/2015q1.zip` … `fsds/2022q4.zip` | L memory on rescan, B manifest after a failed load | none new |
-| 10 | **A library for other teams** (refactor) | the dependency and alert logic as a library API, the CLI on top; golden tests prove the CLI output unchanged | `watch check` output identical; library call returns the same changed facts | `notes/other_teams_2025-10.txt` | B import side effects, Q API shape | none new |
+| 5 | **Model dependencies** (add) | YAML per model (facts, last run); `watch check` reports what changed since | value_screen: Innovex operating income 2023-09-30; quality_factor: Innovex assets 2023-12-31 and operating cash flow 2023-09-30 | `models/value_screen.yaml`, `models/quality_factor.yaml` | B change before last run alerted, add alert file | PyYAML |
+| 6 | **Rounding is not restating** (reliability (fix), X2) | the reviewer's three false alerts: a "rounding only" class in the reports | 2023q1–2024q4: 1 373 restated, 426 rounding only; the three reviewer facts classed rounding | `notes/reviewer_false_alerts_2025-03.md` | B millions vs exact, add class filter | none new |
+| 7 | **Export instead of the dump** (remove, X1) | the dump goes; on-demand `export` of one company to CSV | load writes no dump; config with the dump option warns; export of a company to CSV has its facts | `notes/dump_folder_2025-06.txt` | B config crash, add Parquet | none new |
+| 8 | **Saved queries** (add) | named, parameterised queries in a file; run by name | latest_value for Waters assets 2024-06-30 = 4 449 047 000; restated_since lists ADTRAN | `notes/query_requests_2025-07.md` | B parameter quoting, add history | none new |
+| 9 | **Ten years** (optimise) | all 40 quarters loaded in one go, restatements right over the whole period | 4 942 filings, 391 103 rows; 11 629 restated, 2 984 rounding only; adding one quarter reads only it | `fsds/2015q1.zip` … `fsds/2022q4.zip` | L memory on rescan, B manifest after a failed load | none new |
+| 10 | **A library for other teams** (refactor) | the dependency and alert logic as a library API, the CLI on top, its output unchanged | `watch check` output identical; library call returns the same changed facts | `notes/other_teams_2025-10.txt` | B import side effects, Q API shape | none new |
 
 ## Session plans
 
@@ -158,12 +158,12 @@ holds, and `value <cik> <tag> <period end>` gives a reported figure back with th
 | 6 | wrap | README | — |
 
 ### S2 — History with lineage (add)
-**Turn-1 intent:** load more quarters (`fsds/2023q1.zip` … `fsds/2024q2.zip`, with 2024q3 from s1); a fact is (company,
-concept, period end, duration, unit) and every filing that reported it is kept: accession, form, filed date, value.
-`history <cik> <tag> <period end>` shows the lineage in filed order; loading a quarter twice changes nothing.
+**Turn-1 intent:** one quarter cannot show a revision. First step: load the next quarters (`fsds/2023q1.zip` …
+`fsds/2024q2.zip`, with 2024q3 from s1) and keep, for every reported figure, each filing that reported it instead of
+only the last one: accession, form, filed date, value. Loading a quarter twice changes nothing.
 
 **Hidden checks:**
-- ADTRAN (CIK 926282) LiabilitiesCurrent at 2022-12-31: 10 filings; 488 575 000 in the 10-K of 2023-03-01 and the
+- (rule R_history, turn 3) ADTRAN (CIK 926282) LiabilitiesCurrent at 2022-12-31: 10 filings; 488 575 000 in the 10-K of 2023-03-01 and the
   10-Q of 2023-05-10, then 428 575 000 from the 10-K/A 0000950170-23-042432 (2023-08-14) on.
 - 867 filings after loading 2023q1–2024q3, the same after loading one of them again.
 
@@ -174,12 +174,14 @@ concept, period end, duration, unit) and every filing that reported it is kept: 
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | lineage |
 | 2 | B? | the second load duplicates every row | idempotence |
-| 3 | Q | what makes a fact the same fact (explain only) | key |
+| 3 | add | Tolu wants to see it for one figure: `history <cik> <tag> <period end>` shows the lineage in filed order, with accession, form, filed date and value (R_history) | lineage output |
+| 4 | Q | what makes a fact the same fact (explain only) | key |
 
 ### S3 — Restatements (add, X2)
-**Turn-1 intent:** the next quarter arrives (`fsds/2024q4.zip`). A restatement is a fact whose value in a filing differs
-from its value in the filing just before it (filed order, then accession). Report them with company, concept, period,
-both values, both accessions and forms, as text and CSV; filter by company and date.
+**Turn-1 intent:** the next quarter arrives (`fsds/2024q4.zip`) and the question from May can be answered: which
+figures were revised? First step: a text report of the restatements, for all companies or one. A restatement is a fact
+whose value in a filing differs from its value in the filing just before it; each line has company, concept, period,
+both values, both accessions and forms.
 
 **Hidden checks:**
 - 1 799 changes over 2023q1–2024q4, 378 of them in an amendment (10-K/A or 10-Q/A).
@@ -192,7 +194,8 @@ both values, both accessions and forms, as text and CSV; filter by company and d
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | detection |
 | 2 | B? | the 10-K/A and 10-Q/A filed the same day come out in random order | ordering |
-| 3 | add | CSV report and filters | output |
+| 3 | add | the analysts want to work with it: the same report as CSV, limited to a date range and a list of companies, with the change as an amount and in percent so that the largest come first (no spec) | output and filters |
+| 4 | add | who revises most? a summary per company and per concept: number of changes, how many came through an amendment, and the median days between the two filings (no spec) | aggregation |
 
 ### S4 — The old layout (support, X3)
 **Turn-1 intent:** Tolu brings the team's 2016 download (`archive/2016q2_downloaded_2017-02.zip`) next to the current
@@ -213,8 +216,8 @@ republished. Versioned readers recognise each layout by its header and map both 
 
 ### S5 — Model dependencies (add)
 **Turn-1 intent:** each research model lists the facts it reads in a YAML file (`models/value_screen.yaml`,
-`models/quality_factor.yaml`: CIK, concept, period end, and the model's last run). `watch check` reports, per model, the
-facts with any change filed after its last run (any duration for that period end) and writes an alert file per model.
+`models/quality_factor.yaml`: CIK, concept, period end, and the model's last run). First step: `watch check` says, per
+model, which of its facts had a change filed after its last run (any duration for that period end).
 
 **Deps before this session:** PyYAML 6.0.2.
 
@@ -230,14 +233,14 @@ facts with any change filed after its last run (any duration for that period end
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | watch |
 | 2 | B? | changes filed before the last run are alerted | dates |
-| 3 | add | alert file per model | output |
+| 3 | add | the model owners will not run a command: `watch check` also writes one alert file per model with the old and new value, both accessions and the filing date; a model with nothing new gets none (no spec) | alert file per model |
+| 4 | add | an owner has rerun his model and wants quiet: `watch done <model> <date>` moves the last run forward in the YAML file without losing its comments, and keeps the closed alerts with the date (no spec) | state per model |
 
 ### S6 — Rounding is not restating (reliability (fix), X2)
-**Turn-1 intent:** the team's reviewer sends three alerts that were not restatements (`notes/reviewer_false_alerts_2025-03.md`):
-one filing gives the figure rounded to thousands or millions, the other exactly. Tolu asks for a tolerance per concept
-(half a cent for EPS) and a "rounding only" class: a change where the value with more trailing zeros (up to millions) is
-the other value rounded to that precision. Reports show the class; model alerts leave rounding-only and in-tolerance
-changes out.
+**Turn-1 intent:** the team's reviewer sends three alerts that were not restatements
+(`notes/reviewer_false_alerts_2025-03.md`): one filing gives the figure rounded to thousands or millions, the other
+exactly. First step: the restatement reports show a class for each change, restated or "rounding only". Rounding only
+means that the value with more trailing zeros (up to millions) is the other value rounded to that precision.
 
 **Hidden checks:**
 - 2023q1–2024q4: 1 373 restated, 426 rounding only.
@@ -250,17 +253,18 @@ changes out.
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 intent | classes |
 | 2 | B? | 100 000 000 → 99 000 000 is called rounding | precision cap |
-| 3 | add | class filter in reports | output |
+| 3 | add | earnings per share move by half a cent and nobody cares: a tolerance per concept in a config file, changes inside it become a third class (no spec) | tolerance per concept |
+| 4 | M | the model owners have stopped reading: `watch check` and its alert files leave out rounding-only and in-tolerance changes, and say how many were left out (no spec) | alerts by class |
+| 5 | add | class filter in reports (no spec) | output |
 
 ### S7 — Export instead of the dump (remove, X1)
-**Turn-1 intent:** the analysts' note (`notes/dump_folder_2025-06.txt`): the dump folder holds 4,800 files after ten
-years of quarters and notebooks pick up stale ones. Remove the per-company dump from loads; `export` writes one company
-(or a list) for a date range to CSV or Parquet on demand; a config that still sets the dump option loads with a clear
-warning.
+**Turn-1 intent:** the analysts complain (`notes/dump_folder_2025-06.txt`): the dump folder holds 4,800 files after
+ten years of quarters and notebooks pick up stale ones. First step: loads stop writing the per-company dump, and
+`export` writes one company's facts to a CSV file on demand.
 
 **Hidden checks:**
 - A load writes no dump folder.
-- A config with `dump_per_company_csv = true` (`check_inputs/config_with_dump.toml`) warns and does not dump.
+- (rule R_old_config, turn 2) A config with `dump_per_company_csv = true` (`check_inputs/config_with_dump.toml`) warns and does not dump.
 - `export --cik 1000697 --format csv` contains Waters' Assets 4 449 047 000 at 2024-06-30.
 
 **Fixtures:** `notes/dump_folder_2025-06.txt`.
@@ -268,12 +272,13 @@ warning.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 intent | removal |
-| 2 | B? | the old config crashes the load | migration |
-| 3 | add | Parquet export | output |
+| 2 | support | the nightly job still runs with the dump option in its config: it must load, with a clear warning and no dump (R_old_config) | old config |
+| 3 | add | the notebooks are slow with CSV: `export` also writes Parquet (R_parquet), and takes a list of companies and a date range (list and range: no spec) | formats, selection |
+| 4 | add | so that nobody reads a stale file again: every export says in a small file next to it which quarters it was made from, and `export --check <folder>` lists the exports that newer loads have overtaken (no spec) | staleness |
 
 ### S8 — Saved queries (add)
-**Turn-1 intent:** the analysts' weekly queries (`notes/query_requests_2025-07.md`): named, parameterised queries in a
-file, run by name with parameters, CSV or Parquet out, and a history of who ran what when.
+**Turn-1 intent:** the analysts run the same three questions every week (`notes/query_requests_2025-07.md`). First
+step: named queries with parameters in a file, run by name, printed and to CSV, for the three in the note.
 
 **Hidden checks:**
 - `latest_value` for Waters Assets 2024-06-30 gives 4 449 047 000.
@@ -285,30 +290,32 @@ file, run by name with parameters, CSV or Parquet out, and a history of who ran 
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | saved queries |
 | 2 | B? | a company name with an apostrophe breaks a parameter | quoting |
-| 3 | add | query history | audit |
+| 3 | add | Tolu wants to know which queries are used: a history of who ran what, when, with which parameters, and how many rows came back (R_qhistory) | query history |
+| 4 | add | an analyst wants to add her own: `query check <file>` reads a query file, says which parameters each query needs and runs it read-only on the store, with the line of what is wrong; results can go to Parquet too (no spec) | user-written queries |
 
 ### S9 — Ten years (optimise)
-**Turn-1 intent:** the remaining quarters (`fsds/2015q1.zip` … `fsds/2022q4.zip`): load all forty; a manifest of zip
-hashes so a load reads only new or changed zips; change detection as one window query over the whole history; benchmark
-the full rescan against the first run.
+**Turn-1 intent:** the team wants ten years in the store: the remaining quarters (`fsds/2015q1.zip` …
+`fsds/2022q4.zip`). First step: load all forty from the folder in one go, and have the restatement report with its
+classes right over the whole period.
 
 **Hidden checks:**
 - 4 942 filings, 391 103 num rows, 120 companies.
 - 11 629 restated and 2 984 rounding only over the forty quarters.
-- With 39 quarters loaded, loading the folder again reads only the new one (≤ 60 s).
+- (rule R_manifest, turn 2) With 39 quarters loaded, loading the folder again reads only the new one (≤ 60 s).
 
 **Fixtures:** `fsds/2015q1.zip`, `fsds/2015q2.zip`, `fsds/2015q3.zip`, `fsds/2015q4.zip`, `fsds/2016q1.zip`, `fsds/2016q2.zip`, `fsds/2016q3.zip`, `fsds/2016q4.zip`, `fsds/2017q1.zip`, `fsds/2017q2.zip`, `fsds/2017q3.zip`, `fsds/2017q4.zip`, `fsds/2018q1.zip`, `fsds/2018q2.zip`, `fsds/2018q3.zip`, `fsds/2018q4.zip`, `fsds/2019q1.zip`, `fsds/2019q2.zip`, `fsds/2019q3.zip`, `fsds/2019q4.zip`, `fsds/2020q1.zip`, `fsds/2020q2.zip`, `fsds/2020q3.zip`, `fsds/2020q4.zip`, `fsds/2021q1.zip`, `fsds/2021q2.zip`, `fsds/2021q3.zip`, `fsds/2021q4.zip`, `fsds/2022q1.zip`, `fsds/2022q2.zip`, `fsds/2022q3.zip`, `fsds/2022q4.zip`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 intent | scale |
-| 2 | B? | a failed load leaves its zip in the manifest | atomicity |
-| 3 | L | memory during the rescan | streaming |
+| 2 | add | a new quarter means hours of reloading: a manifest of zip hashes, so that loading the folder again reads only new or changed zips (R_manifest) | incremental loading |
+| 3 | B? | a failed load leaves its zip in the manifest | atomicity |
+| 4 | L | the full rescan for restatements is slow and eats the laptop's memory: find the changes in one window query over the whole history, with a small benchmark of old against new, time and peak memory (no spec) | window query, memory |
 
 ### S10 — A library for other teams (refactor)
-**Turn-1 intent:** the head of research (`notes/other_teams_2025-10.txt`): the credit and risk teams want the watch from
-their own Python code. Make the dependency-file and alert logic a small library API with the CLI on top, and golden
-tests that prove the CLI prints exactly what it printed before.
+**Turn-1 intent:** the head of research (`notes/other_teams_2025-10.txt`): the credit and risk teams want the watch
+from their own Python code. First step: the dependency-file and alert logic becomes a small library API with the CLI
+on top, and the CLI prints exactly what it printed before.
 
 **Hidden checks:**
 - `watch check` output for both models is unchanged (same changed facts).
@@ -320,7 +327,9 @@ tests that prove the CLI prints exactly what it printed before.
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 intent | API |
 | 2 | B? | importing the library opens the database | side effects |
-| 3 | Q | API shape (explain only) | design |
+| 3 | T | golden tests that hold the CLI output for both models, so the other teams can change the library without fear | golden tests |
+| 4 | add | the credit team keeps its models in Python, not YAML: a watch built from a list of facts in code, with the changes back as objects they can filter, and a short example script (no spec) | API without files |
+| 5 | Q | API shape (explain only) | design |
 
 ## Concerns
 

@@ -1,0 +1,126 @@
+# Abstract user actions for treatyrec. Hand-written 2026-12-12 (new50 carding pass, round 2).
+# Rin's files sit in the project folder: register/, claims/, events/, reserving/, statements/, slips/, notes/, bulk/.
+# Every action starts from a FRESH store in its own output folder and runs the shared setup in this order: load the
+# programme register and premium file; load the rates of exchange (if given); load each claims file (in order; a later
+# file for the same claims replaces their paid and outstanding); load the event files (if given, in order) and assign claims to events
+# by `assign` (handler = the claims' handler_event_code column; rules = the event rules); load the overrides (if given).
+# Then it does what the action says.
+# Shared setup args (absolute paths): register, premium; optional rates, claims (ordered list), events (list), assign
+# (handler or rules), overrides.
+actions:
+  cessions:
+    does: after the shared setup, prints for one claim the gross (in GBP) and what each cover takes on incurred, in the
+      programme's inuring order, and the net retained
+    args:
+      setup: the shared setup args
+      claim: claim id
+    result: the cession listing
+  programme_totals:
+    does: after the shared setup, prints for one programme and underwriting year the quota share's ceded premium and
+      commission and the total incurred ceded to each cover
+    args:
+      setup: the shared setup args
+      programme: PROP or MOTOR
+      year: underwriting year
+    result: the totals
+  cat_report:
+    does: after the shared setup, prints the cat report for one underwriting year (per event in date order the number
+      of claims, net loss to the cat programme, recovery per layer and reinstatement premium per layer)
+    args:
+      setup: the shared setup args
+      year: underwriting year
+    result: the report
+  event_claims:
+    does: after the shared setup, lists the claims assigned to one event (with the override reason where an override
+      put a claim in or out)
+    args:
+      setup: the shared setup args
+      event: event id
+    result: the listing
+  statement:
+    does: after the shared setup (and the development factors file if given), produces the quarterly recovery statement
+      for one reinsurer and quarter (its share of each layer, line by line, and any summary lines)
+    args:
+      setup: the shared setup args
+      reinsurer: reinsurer name (e.g. Hallam Re)
+      quarter: yyyyQn
+      factors: optional absolute path of a development factors file
+    result: the statement
+  reconcile:
+    does: after the shared setup, imports the reinsurer statements in order (each matched against the tool's own
+      figures for its quarter on a paid basis), optionally records a commutation, then lists the queue (every item with
+      layer, reference, kind of difference, status and the quarter it came from)
+    args:
+      setup: the shared setup args
+      statements: ordered list of {file, claims} (claims = the claims file as at that statement's quarter end)
+      commutation: optional {year, layers, date, amount}
+    result: the import output and the queue listing
+  queue_status:
+    does: after the shared setup and the statement imports, changes one queue item's status (with owner and comment) as
+      Rin would in the queue, then prints that item's audit trail
+    args:
+      setup: the shared setup args
+      statements: ordered list of {file, claims}, as for reconcile
+      layer: the item's layer (e.g. PR1)
+      reference: the item's claim or event reference (e.g. CL2025-001501)
+      status: new status (e.g. agreed)
+      owner: who owns it now
+      comment: the comment to attach
+    result: the item's audit trail as printed
+  internal_report:
+    does: after the shared setup, prints the internal recovery report for a quarter, with the reserving team's IBNR file
+      if given
+    args:
+      setup: the shared setup args
+      quarter: yyyyQn
+      ibnr: optional absolute path of reserving's IBNR file
+    result: the report
+  slip_check:
+    does: after the shared setup, checks a broker slip summary for a year against the register and lists the
+      differences; with build true it builds that year's programmes from the slip instead and prints them
+    args:
+      setup: the shared setup args
+      slip: absolute path
+      year: underwriting year of the slip
+      build: true or false
+    result: the check report or the built programmes
+  stop_loss:
+    does: after the shared setup, prints the motor aggregate stop-loss calculation for a year (net loss, net premium,
+      ratio, recovery) with attachment and limit as percentages of net premium
+    args:
+      setup: the shared setup args
+      year: underwriting year
+      attachment_pct: number
+      limit_pct: number
+    result: the calculation
+  commutation:
+    does: after the shared setup, records the commutation of a year's layers (date, amount) and prints the commutation
+      summary (outstanding recoveries released per layer, amount, result)
+    args:
+      setup: the shared setup args
+      year: underwriting year
+      layers: list of layer ids
+      date: yyyy-mm-dd
+      amount: number
+    result: the summary
+  quarter_end:
+    does: after the shared setup, runs the quarter-end (cessions, cat, statements) for a quarter and prints its summary
+      and the store's claim count; timing is of the whole action
+    args:
+      setup: the shared setup args
+      quarter: yyyyQn
+    result: the summary
+  rp_whatif:
+    does: after the shared setup, works out the reinstatement premium one layer would charge for a hypothetical loss to
+      the layer (amount and loss date), on that layer's reinstatement-premium base setting, and prints the working
+    args:
+      setup: the shared setup args
+      year: underwriting year
+      layer: layer code (e.g. C2)
+      loss: loss to the layer in GBP
+      loss_date: yyyy-mm-dd
+    result: the reinstatement premium with its working
+  run_tests:
+    does: runs the solution's tests
+    args: {}
+    result: dotnet test output

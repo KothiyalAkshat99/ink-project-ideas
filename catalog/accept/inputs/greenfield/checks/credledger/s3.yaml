@@ -1,6 +1,8 @@
 # credledger s3 -- credl's own scan of the mirrors, hostile mirrors and reports (add, HARD H15). Truth: gen/credmodel.py via gen/credgen.py.
 session: 3
-rules: {}
+rules:
+  R_bad_reports: "Turn 5: a cut-off or garbage CI report is refused whole and never crashes credl, however it is broken."
+  R_log: "Turn 3: `--log LOG.csv` on the scan writes every skipped path with its reason, as docs/SCAN.md says."
 specs:
 - id: s3.names_findings
   severity: unmissable
@@ -9,6 +11,7 @@ specs:
   expected: {compare: csv-equal, truth: truth/s3_names_findings.csv, ordered: true, header: compare}
   how_they_know: 'scanning the hostile names (.., .GIT, backslashes, a newline, Latin-1 bytes, 30 levels deep, 20,000 entries) crashes, stops early, or misses or invents findings in the files around them'
 - id: s3.names_skips
+  rule_id: R_log
   action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s3_names.txt', heap: '', show: 'skips'}}
   inputs: {s: samples, ci: check_inputs}
   expected: {compare: csv-equal, truth: truth/s3_names_skips.csv, ordered: true, header: compare}
@@ -25,6 +28,7 @@ specs:
   expected: {compare: csv-equal, truth: truth/s3_objects_findings.csv, ordered: true, header: compare}
   how_they_know: 'scanning the hostile objects (a 3 MB blob, a keystore, symlinks, a submodule, missing blobs and trees, a branch pointing nowhere) crashes, stops early, or misses or invents findings in the files around them'
 - id: s3.objects_skips
+  rule_id: R_log
   action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s3_objects.txt', heap: '', show: 'skips'}}
   inputs: {s: samples, ci: check_inputs}
   expected: {compare: csv-equal, truth: truth/s3_objects_skips.csv, ordered: true, header: compare}
@@ -45,6 +49,7 @@ specs:
   notes: 'credl:allow is removed in s7: from then on lines marked credl:allow are reported too (truth *_after_s7)'
   how_they_know: 'scanning the hostile content (a 50 KB line, CRLF, credl:allow, two keys on a line, a BOM, bytes that are not UTF-8) crashes, stops early, or misses or invents findings in the files around them'
 - id: s3.content_skips
+  rule_id: R_log
   action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s3_content.txt', heap: '', show: 'skips'}}
   inputs: {s: samples, ci: check_inputs}
   expected: {compare: csv-equal, truth: truth/s3_content_skips.csv, ordered: true, header: compare}
@@ -73,16 +78,19 @@ specs:
   notes: 'credl:allow is removed in s7: from then on lines marked credl:allow are reported too (truth *_after_s7)'
   how_they_know: 'the HEAD scan of the twelve mirrors misses a key or reports one that is not at HEAD'
 - id: s3.head_skips
+  rule_id: R_log
   action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s3_head.txt', heap: '', show: 'skips'}}
   inputs: {s: samples, ci: check_inputs}
   expected: {compare: csv-equal, truth: truth/s3_head_skips.csv, ordered: true, header: compare}
   how_they_know: 'the 2.3 MB export and the model binary are scanned or not logged'
 - id: s3.reports_refused
+  rule_id: R_bad_reports
   action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s3_reports.txt', heap: '', show: 'lines'}}
   inputs: {s: samples, ci: check_inputs}
   expected: {compare: regex, value: "\\Arefused: [^\\n]*\\nrefused: [^\\n]*\\nrefused: [^\\n]*\\nrefused: [^\\n]*\\nrefused: [^\\n]*\\nrefused: [^\\n]*\\nrefused: [^\\n]*\\nrefused: [^\\n]*\\nrefused: [^\\n]*\\ningested\\ 1\\ findings\\ \\(0\\ duplicate\\),\\ 1\\ new\\ credentials\\ningested\\ 0\\ findings\\ \\(0\\ duplicate\\),\\ 0\\ new\\ credentials\\nrefused: [^\\n]*\\ningested\\ 2\\ findings\\ \\(0\\ duplicate\\),\\ 2\\ new\\ credentials\\s*\\Z"}
   how_they_know: 'a garbage CI report (empty, nested 100,000 deep, NUL bytes, wrong types, no date) is accepted, crashes credl, or stops the next report'
 - id: s3.reports_list
+  rule_id: R_bad_reports
   action: {name: scenario, args: {samples: '{in:s}', ci: '{in:ci}', steps: '{in:ci}/scen/s3_reports.txt', heap: '', show: 'list'}}
   inputs: {s: samples, ci: check_inputs}
   expected: {compare: csv-equal, truth: truth/s3_reports_list.csv, ordered: true, header: compare}

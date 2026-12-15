@@ -1,0 +1,72 @@
+# caadjust s4 -- Mergers, spin-offs and why (add). Truth: truth/caadjust.json (s4).
+session: 4
+rules:
+  R_why_lineage: 'Turn 4: `why` prints every adjustment to a holding, follows it into lots that came from another security (merger, spin-off) and names the approver.'
+  R_spin: 'Turn 2: Pellston''s spin-off, 1 for 3, with the issuer''s basis split.'
+specs:
+- id: s4.cash_merger
+  severity: unmissable
+  action:
+    name: fund_cash
+    args:
+      setup: &setup4 {securities: '{in:sec}', funds: '{in:funds}', lots: '{in:lots}', prices: '{in:px}', feeds: ['{in:f1}', '{in:f2}', '{in:w1}', '{in:w2}', '{in:f4}'], elections: '{in:el}'}
+      fund: F02
+      isin: USQ920401067
+  inputs: &in4
+    sec: samples/refdata/securities.csv
+    funds: samples/refdata/funds.csv
+    lots: samples/holdings/lots_2023-01-02.csv
+    px: samples/prices/closes_2023-2025.csv
+    f1: samples/feed/CAFEED_20230630.psv
+    f2: samples/feed/CAFEED_20231031.psv
+    w1: samples/feed/CAFEED_20240108.psv
+    w2: samples/feed/CAFEED_20240112.psv
+    f4: samples/feed/CAFEED_20240430.psv
+    el: samples/elections/RHTS_DE-Q9047-2023-RIGHTS.csv
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s4.cash.F02.S20.MRGR, tol: 0.005, match: any}
+  how_they_know: the cash merger proceeds for F02's Holloway shares should be USD 2,623,786.75
+- id: s4.stock_merger
+  action:
+    name: position
+    args: {setup: *setup4, fund: F09, isin: DE000Q903819, as_of: '2024-04-30'}
+  inputs: *in4
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s4.positions.F09.S38.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s4.positions.F09.S38.cost, tol: 0.005, match: any}
+  how_they_know: after the Bessanne merger F09's Kellermann position does not carry the old cost or the right share count
+- id: s4.spinoff_parent
+  rule_id: R_spin
+  action:
+    name: position
+    args: {setup: *setup4, fund: F02, isin: USQ915051091, as_of: '2024-04-30'}
+  inputs: *in4
+  expected: {compare: numeric, truth: truth/caadjust.json, key: s4.positions.F02.S15.cost, tol: 0.005, match: any}
+  how_they_know: Pellston's notice gives the parent 87.40 % of the basis; F02's cost does not match
+- id: s4.spinoff_child
+  rule_id: R_spin
+  action:
+    name: position
+    args: {setup: *setup4, fund: F02, isin: USQ915602034, as_of: '2024-04-30'}
+  inputs: *in4
+  expected:
+  - {compare: numeric, truth: truth/caadjust.json, key: s4.positions.F02.S61.qty, match: any}
+  - {compare: numeric, truth: truth/caadjust.json, key: s4.positions.F02.S61.cost, tol: 0.005, match: any}
+  how_they_know: F02 has no Pellston Water shares, or the wrong number or cost, after the 1-for-3 spin-off
+- id: s4.why_merger_lineage
+  rule_id: R_why_lineage
+  action:
+    name: why
+    args: {setup: *setup4, fund: F09, isin: DE000Q903819, as_of: '2024-04-30'}
+  inputs: *in4
+  expected:
+  - {compare: contains, value: DE-Q9050-2024-MRGR}
+  - {compare: contains, value: a.nolan, ignore_case: true}
+  how_they_know: asked why F09's Kellermann cost jumped in April, the tool does not mention the Bessanne merger or who approved it
+- id: s4.why_spinoff
+  rule_id: R_why_lineage
+  action:
+    name: why
+    args: {setup: *setup4, fund: F02, isin: USQ915602034, as_of: '2024-04-30'}
+  inputs: *in4
+  expected: {compare: contains, value: US-Q91560-2024-SPIN}
+  how_they_know: '`why` on F02''s Pellston Water holding does not name the spin-off it came from'

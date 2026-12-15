@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "id": "gcodels",
+  "title": "gcodels - language server for a machine shop's Macro B programs",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#4",
+  "about": "I'm the applications engineer at a machining shop in Monterrey. Our programmers edit Fanuc-style G-code and macros in plain editors, and nobody sees that a customer's inch program leaves the table or that an M98 calls a program that doesn't exist until a machine alarms. I'm building a language server in Rust that knows every machine's limits and our macro library; later it has to keep up with typing in 200,000-line CAM posts, read a rules file per machine, survive whatever a broken post writes, and talk UTF-8 to the new editor without breaking the old one.",
+  "persona": "CNC applications engineer at a contract machining shop in Santa Catarina, Monterrey; writes the shop's Macro B library and reviews every program; built a VS Code extension in TypeScript before, two years of Rust",
+  "stack": {
+    "language": "Rust 1.100.1 (cargo offline, vendored crates); stdio LSP 3.17 server with a per-document line index, incremental block parser, workspace index and per-machine rules engine; lsp-server, lsp-types and serde_json from s1, encoding_rs from s7",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Valeria's shop/, transcripts/, docs/ and notes/ folders and a vendored crate set (vendor/ + .cargo/config.toml) holding lsp-server, lsp-types, serde_json and tempfile; the model creates one cargo package with a library and a `gcodels` binary. encoding_rs is added to the vendored set before s7. No network.",
+    "dependencies": {
+      "1": [
+        "lsp-server 0.7.8",
+        "lsp-types 0.97.0",
+        "serde_json 1.0.140",
+        "tempfile 3.21.0 (dev)"
+      ],
+      "7": [
+        "encoding_rs 0.8.35"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "First look at the shop's programs",
+      "kind": "add",
+      "intent": "Valeria is building `gcodels`, a language server for the shop's Fanuc-style Macro B programs: the editors in the CAM room only colour G-code, so nobody sees that a program is broken, or wrong for its machine, until the machine alarms. It is in Rust (cargo offline, crates vendored) and speaks LSP over stdio, so every editor in the shop can use it. First step: the errors of her catalogue (`docs/diagnostics.txt`, E001-E006, only the errors for now) as diagnostics on the open programs, and the replay mode she tests every server with (`docs/replay.txt`): it plays a recorded editor session such as `transcripts/s1_first_look.jsonl` and can dump the diagnostics at the end.",
+      "fixtures": "docs/diagnostics.txt; docs/replay.txt; shop/machines/VMC-03.limits; shop/machines/VMC-05.limits; shop/programs/O1001.nc; shop/programs/O1002.nc; shop/programs/O1003.nc; shop/programs/O1004.nc; shop/programs/lib/O9010.nc; transcripts/s1_first_look.jsonl",
+      "check": "S9000 on VMC-03 is W102; the customer's inch X30.5 is W101 at 11:22-11:27 after Ø and Á; O1004 gets exactly its four errors; O1003 exactly E005, W104, W103; P9010 and #2 definitions land on the right ranges."
+    },
+    {
+      "theme": "Macros, calls and system variables",
+      "kind": "add",
+      "intent": "Valeria's part programs lean on a macro library, and to the server those blocks are still noise: G65 calls with arguments, M98 into `programs/lib/`, WHILE/DO/END, IF/GOTO, expressions with brackets inside brackets. The server should understand them as well as a plain program: the catalogue's errors on them, a clean library without errors, and go-to-definition from a call into the macro and from a #variable to its first write. `shop/programs/O1006.nc` calls the library; `transcripts/s2_macros.jsonl` is her recorded session.",
+      "fixtures": "docs/system_vars.csv; shop/programs/O1005.nc; shop/programs/O1006.nc; shop/programs/lib/O9020.nc; transcripts/s2_macros.jsonl",
+      "check": "O1005 has W301 on #510 and E006 (until s8: no W301); O1006 exactly E005 for G65 P9030; the macro library is clean; P9020 and #510 definitions; hover on #5021 says 'Posición de máquina X'."
+    },
+    {
+      "theme": "Typing in the editor",
+      "kind": "add",
+      "hard": [
+        "H2"
+      ],
+      "intent": "so far the server sees a program when it is opened; now people type in it. The editor sends ranged changes (incremental sync), the server keeps each document up to date from those changes alone, and after every change the diagnostics (errors and machine limits) are those of the text as it now stands. Valeria recorded herself editing two programs (`transcripts/s3_typing_O1003.jsonl`, `transcripts/s3_typing_O1001.jsonl`).",
+      "fixtures": "transcripts/s3_typing_O1003.jsonl; transcripts/s3_typing_O1001.jsonl",
+      "check": "After 40 and 60 ranged edits the dumped diagnostics equal a full parse of the final text: every sampled range and the exact count (11 and 30)."
+    },
+    {
+      "theme": "The CAM room's old editor",
+      "kind": "support",
+      "intent": "Serve the old editor's 2019 plugin: full-document sync, rootPath instead of workspace folders, no encodings offered, cancels for ids that never existed, and a custom request the server does not know; last, a --stats switch in replay that prints how many lines each document change re-parsed.",
+      "fixtures": "transcripts/s4_old_editor.jsonl; notes/old_editor.txt",
+      "check": "The full-text fix clears O1002's W101; definitions answer with rootPath; the unknown request gets -32601; after the bogus cancel O1005 still gets its diagnostics."
+    },
+    {
+      "theme": "The 200,000-line surfacing program",
+      "kind": "optimise",
+      "hard": [
+        "H18"
+      ],
+      "intent": "the mould shop's posts are 200,000 lines of G01 (`posted/O7000_excerpt.nc` is the start of one). Opening one is acceptable, but every keystroke re-parses the whole file and the editor freezes; a keystroke should cost only what it changed, with the same diagnostics as before. She checks it with `--stats` in replay: one line per document change, `change 12: reparsed 3 lines`.",
+      "fixtures": "posted/O7000_excerpt.nc",
+      "check": "On the generated 200,000-line post with 30 edits, every counter is at most 100 lines, and the final diagnostics equal a full parse (14), including a WHILE/END1 and a GOTO/N pair added far apart."
+    },
+    {
+      "theme": "Machine rules files",
+      "kind": "add",
+      "hard": [
+        "H8"
+      ],
+      "intent": "`.limits` files cannot say \"long tools (T20-T24) max 6000 rpm\" or \"G28 only together with G91\", the safety committee's rule for the HMC. So Valeria wrote down a small rules language (`docs/rules_language.txt`) and the first files in it (`shop/machines/rules/`): the server should read them and check the programs of those machines by them, and a mistake in a rules file has to show on that file, exactly where it is.",
+      "fixtures": "shop/machines/rules/VMC-03.rules; shop/machines/rules/VMC-05.rules; shop/machines/rules/HMC-01.rules; docs/rules_language.txt; shop/programs/hmc/O2001.nc; shop/programs/O1007.nc; transcripts/s6_rules.jsonl",
+      "check": "T22 at S7000 on VMC-03 is W102 and T4 is not; the HMC program (lone-CR line ends) gets W101, W105 for G28 without G91, W101 on lines 7, 8, 11; seven broken rules files get R001 at their known line:col."
+    },
+    {
+      "theme": "The post that crashed the server",
+      "kind": "reliability",
+      "intent": "the new 5-axis post wrote garbage into `programs/incoming_post/`, the server died the moment the editor indexed the folder, and nobody had diagnostics for an hour (`incidents/2025-12-post-crash/field_report.txt`). It must never die on a file: say what it can about it and keep serving the others. The editor session after the crash is in `incidents/2025-12-post-crash/replay_after_indexing.jsonl`.",
+      "fixtures": "incidents/2025-12-post-crash/field_report.txt; incidents/2025-12-post-crash/replay_after_indexing.jsonl; shop/programs/incoming_post/O3001_brackets.nc; shop/programs/incoming_post/O3002_longcomment.nc; shop/programs/incoming_post/O3003_nul.nc; shop/programs/incoming_post/O3004_cr.nc; shop/programs/incoming_post/O3005_latin1.nc; shop/programs/O1008.nc",
+      "check": "After 50,000 brackets, a 2 MB unclosed comment, NUL bytes and a CR-only file the server answers definitions (including #150 from the Latin-1 file) and reports E002, E001, the CR file's W101 and E005, and E006 at the right places."
+    },
+    {
+      "theme": "Tool-life counters are the standard now",
+      "kind": "remove",
+      "intent": "plant engineering's note (`notes/tool_life_standard_2026.txt`): every program now counts tool life in the common variables, so the W301 she asked for in November fires on every program and people ignore all warnings. Take it out.",
+      "fixtures": "notes/tool_life_standard_2026.txt",
+      "check": "Replaying the s2 and s4 sessions, O1005 has only E006; O1004's four errors are unchanged."
+    },
+    {
+      "theme": "The new editor speaks UTF-8",
+      "kind": "support",
+      "hard": [
+        "H16"
+      ],
+      "intent": "IT rolls out a new editor in March (`notes/new_editor.txt`): its client offers the position encodings utf-8 and utf-16 at initialize and prefers utf-8, while the old editor, which offers nothing, stays on three PCs until the end of the year. The server has to serve both right. Valeria recorded a session with the new one (`transcripts/s9_new_editor_utf8.jsonl`) on a program full of accents (`shop/programs/O1009.nc`).",
+      "fixtures": "notes/new_editor.txt; shop/programs/O1009.nc; transcripts/s9_new_editor_utf8.jsonl",
+      "check": "Initialize answers positionEncoding utf-8; the definition of #130 is at bytes 26-30 after 'ÁNGULO 45° - CÁLCULO'; the utf-8 edit after Ø lands on X30.5 and its W101 is at 11:24-11:29; the old editor's transcript and the s1 transcript give their earlier answers."
+    },
+    {
+      "theme": "Machine families for the Apodaca plant",
+      "kind": "refactor",
+      "intent": "the Apodaca plant joins (`notes/apodaca_plant.txt`): fourteen machines, most of them the same small VMC with different tables, and nobody wants to write every limit fourteen times. A family file (`shop/machines/rules/families/vmc_small.rules`) holds what they share, and a machine file that `extends` it says only what differs, like VMC-11 and VMC-12. Santa Catarina's machines must see exactly the same diagnostics as before.",
+      "fixtures": "shop/machines/rules/families/vmc_small.rules; shop/machines/rules/VMC-11.rules; shop/machines/rules/VMC-12.rules; shop/programs/apodaca/O4001.nc; shop/programs/apodaca/O4002.nc; notes/apodaca_plant.txt; transcripts/s10_apodaca.jsonl",
+      "check": "O4001 on VMC-11 gets X700 past its 660 table, S7000 on a long tool, Z-600; O4002 on VMC-12 gets F11000 over its own 10000; O1007 and O2001 unchanged."
+    }
+  ]
+}

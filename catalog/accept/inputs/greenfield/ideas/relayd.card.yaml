@@ -1,0 +1,202 @@
+# One-page card for relayd (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/relayd.md. Written 2026-12-12 (new50 card #32).
+project: relayd-i1
+idea: relayd
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: relayd-i1
+ses_prefix: gfrl
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'relayd: an Elixir 1.17 / OTP 27 daemon (zero hex dependencies, ExUnit) for a pipeline SCADA telecom engineer: framed
+  TCP ingest from RTU gateways into a disk_log spool, relayctl over a local socket, a virtual-time link simulator, per-site
+  INI config with hot reload, a daily-byte-budget scheduler with alarms first (burst catch-up until s7), alarm pre-emption
+  of in-flight batches, morning status, per-group downsampling with originals kept, backfill, fleet-scale simulation, and
+  gateway protocol v2 with sequences and duplicates. No web.'
+stack:
+  language: Elixir 1.17.3 on Erlang/OTP 27.3.4.9 (user-space install), mix, ExUnit
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: SCADA telecom engineer at a midstream
+    pipeline operator that took over forty VSAT-connected remote sites, who writes Elixir for the team''s protocol bridges'
+roadmap:
+- n: 1
+  theme: Framed ingest and the simulator
+  kind: add
+  turn1_intent: the forty sites taken over this spring run store-and-forward boxes whose vendor ended support, and Mateus
+    wants a relay of his own. An Elixir daemon that accepts the RTU gateway's framed TCP stream (gateway/README_frame_v1.txt),
+    keeps records in a per-class spool on disk_log that survives a power cut, and forwards them in batches with an ack window;
+    `relayctl` over a local socket for spool counts; a replay tool that plays a capture (gateway/site-17_2027-02-10.cap) into
+    the daemon like a gateway; and, because he cannot test on the real modem, a virtual-time simulator that runs the same
+    forwarding against a link trace (links/) under the rules in notes/link_model.txt and reports per class what went in, what
+    was delivered and the worst latency. Elixir 1.17, OTP 27, mix, ExUnit, no hex packages, no internet.
+  fixtures:
+  - gateway/site-17_2027-02-10.cap
+  - gateway/README_frame_v1.txt
+  - sites/site-17_tags.csv
+  - links/site-17_link_2027-02-10.csv
+  - notes/link_model.txt
+  - notes/README_share.txt
+  hidden_checks: after replaying the 10 February capture the spool holds 30 alarms, 301 events and 28,800 trend records; the
+    three broken frames are reported (rule); after a kill -9 and restart the counts are the same; the simulator over the day's
+    link trace (three drops) delivers every record once.
+- n: 2
+  theme: Per-site config
+  kind: add
+  turn1_intent: 'every site is different: link type, daily byte budget, contracted hours, batch size, ack window, class priorities
+    and which trend tags belong to which group (compressor, metering, valve, power). A defaults file and one small INI file
+    per site that the field techs can edit (sites/defaults.conf, sites/site-17.conf, sites/site-09.conf), merged into the
+    effective config `relayctl config show` prints, and a reload that picks up an edited file without restarting the daemon.'
+  fixtures:
+  - sites/defaults.conf
+  - sites/site-17.conf
+  - sites/site-09.conf
+  hidden_checks: site 17's effective config has budget 800000, contracted hours 00:00-24:00 (default), batch 200 and the four
+    groups; site 9 has 1500000 and 06:00-22:00; after editing the budget to 650000 and reloading the daemon shows 650000;
+    a file with 'daily_budget_bytes = 800 kB' is refused naming the key and the running config stays 800000 (rule); site 17 shows all four tag groups with their ranges and site 9 inherits batch 200 and ack window 8 from the defaults.
+- n: 3
+  theme: The link budget
+  kind: add
+  turn1_intent: 'now the point: each site has a daily byte budget (the VSAT plan), and after an outage the backlog must not
+    push alarms back. Alarms always go first and are never held back by the budget; events next; trend data from what is left
+    of the UTC day''s budget; daily accounting by class. Test it in the simulator (notes/link_model.txt) on four days of Tamarack
+    Creek with a 30-hour outage (gateway/site-17_2027-03-01_to_04.cap, links/). After an outage the control room wants the trend
+    gap filled quickly, so Mateus also wants a burst catch-up option in the site file: after an outage of ten minutes or more,
+    ignore the budget for up to two hours to flush the backlog.'
+  fixtures:
+  - gateway/site-17_2027-03-01_to_04.cap
+  - links/site-17_link_2027-03-01_to_04.csv
+  hidden_checks: without burst every day's bytes stay within 800,000 plus one batch (1, 3, 4 March); every alarm is delivered
+    and the worst alarm latency is under 15 s (rule); with burst catch-up on, 3 March goes over the budget (the backlog flushes in minutes); nothing is booked against 2 March, when the link was down all day.
+- n: 4
+  theme: Alarms pre-empt
+  kind: reliability
+  turn1_intent: 'field report FR-2027-019 from the 14 March storm (field/storm_2027-03-14/): the link ran at about 12 bytes
+    a second for hours, and the control-room log shows alarms shown 27-33 minutes after the RTU raised them, stuck behind
+    trend batches already handed to the modem. The capture and the modem''s link trace are in the folder. When an alarm arrives,
+    event and trend batches with the modem that have not finished are taken back (and re-sent whole later) and the alarm goes
+    next.'
+  fixtures:
+  - field/storm_2027-03-14/
+  hidden_checks: replaying the storm capture over its link trace, every alarm is delivered and the worst latency is under 30 s (33 minutes before); every trend record is still delivered (cut batches re-sent); every event is delivered too.
+- n: 5
+  theme: Operator status
+  kind: add
+  turn1_intent: 'the control room checks every site each morning. `relayctl status site-17`: link state, backlog per class,
+    bytes of today''s budget used, the oldest unsent record per class and an estimated drain time; the same status from the
+    simulator at a chosen moment, so he can show the control room what a morning after an outage looks like (gateway/site-17_2027-03-20_morning.cap
+    with links/site-17_link_2027-03-20.csv, link down since midnight).'
+  fixtures:
+  - gateway/site-17_2027-03-20_morning.cap
+  - links/site-17_link_2027-03-20.csv
+  hidden_checks: the status at 09:00 on 20 March shows the link down and backlogs of 13 alarms, 109 events and 10,800 trend records; the oldest unsent record is 00:00:09 (rule); the status shows none of today's budget used.
+- n: 6
+  theme: Downsampling
+  kind: add
+  turn1_intent: after a long outage the trend backlog will not fit the day's budget, and the control room would rather have
+    a summary now than full data in three days. They agreed a policy with Mateus, `notes/downsampling_policy_2027-04.txt`.
+    When the backlog will not fit what is left of today's budget, send it downsampled as the table there says for each tag
+    group. Only the sending for now; what stays on the relay is the next step.
+  fixtures:
+  - notes/downsampling_policy_2027-04.txt
+  hidden_checks: for the 30-hour outage the downsampled records sent match truth (sample of 40 rows, values within 0.01); no power tag is downsampled (rule); 3 and 4 March stay within the budget; every downsampled row starts on a quarter hour.
+- n: 7
+  theme: Burst catch-up goes
+  kind: remove
+  turn1_intent: 'procurement renewed the VSAT contract from 1 July (`notes/vsat_contract_2027-07.txt`) and overage got expensive.
+    The June and July statements (`billing/`) show Tamarack Creek and Birch Flats over their pools, both after outages where
+    burst catch-up flushed the backlog. With downsampling the backlog fits the budget anyway, so burst catch-up goes: the
+    scheduler always keeps to the daily budget.'
+  fixtures:
+  - notes/vsat_contract_2027-07.txt
+  - billing/statement_2027-06.csv
+  - billing/statement_2027-07.csv
+  hidden_checks: asking for burst catch-up the old way, 3 March stays within 800,000 bytes plus one batch; a warning names the burst setting (rule); 4 March stays within the budget as well.
+- n: 8
+  theme: Backfill
+  kind: add
+  turn1_intent: after an incident the control room asks for full-resolution data for a tag and time range (requests/backfill_2027-08-02.csv).
+    Serve it from the originals kept on the relay, as the lowest class (after trends), within the daily budget, and report
+    per request how many records went.
+  fixtures:
+  - requests/backfill_2027-08-02.csv
+  hidden_checks: both requests are served in full from the originals (BF-0231 180 records, BF-0232 15) by 6 March; 3-5 March stay within the budget; alarms still go first while the backfill is queued.
+- n: 9
+  theme: Forty sites
+  kind: optimise
+  turn1_intent: in September a satellite outage took all forty sites off for six and a half days, and the control room asks
+    how such a recovery goes for the fleet. `bulk/fleet_outage_week_2027-09.tar` has each site's capture, link trace and
+    site file. Let the simulator replay all forty in one run and report for the whole fleet what came in and what was delivered
+    per class.
+  fixtures:
+  - bulk/fleet_outage_week_2027-09.tar
+  hidden_checks: the fleet run reports 10,038 alarms in and delivered, 80,625 events and 3,225,600 trend records in; it takes
+    under 600 s and 1.5 GB RSS.
+- n: 10
+  theme: Protocol v2
+  kind: support
+  turn1_intent: 'the gateways get firmware 4.x site by site (gateway/README_frame_v2.txt): frames carry a version and a monotonic
+    sequence, some RTU clocks are wrong, and after a reconnect the gateway re-sends what the relay may already have. Site
+    23 was first (gateway/site-23_2027-10-05_mixed.cap: v1 until the upgrade, then v2, a clock jump back two hours). Accept
+    both versions, order v2 records by sequence, drop and count duplicates, and keep v1 sites working until their visit.'
+  fixtures:
+  - gateway/site-23_2027-10-05_mixed.cap
+  - gateway/README_frame_v2.txt
+  hidden_checks: after replaying site 23's mixed capture the spool holds 10 alarms, 61 events and 7,200 trend records; the
+    50 re-sent records are reported as duplicates (rule); a hard restart of the relay after the replay gives the same counts.
+assets:
+  manifest: assets/relayd/ASSETS.md
+  file_manifest: assets/relayd/MANIFEST.json
+  samples: assets/relayd/samples/
+  generators: assets/relayd/gen/
+  truth: assets/relayd/truth/
+  check_inputs: assets/relayd/check_inputs/
+checks:
+  dir: checks/relayd/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: elixir
+    version: Elixir 1.17.3 / Erlang OTP 27.3.4.9
+    tools:
+    - mix
+    - escript
+    - 'user-space install: Erlang/OTP 27.3.4.9, hex.pm ''bob'' build for jade''s distro: https://builds.hex.pm/builds/otp/ubuntu-22.04/OTP-27.3.4.9.tar.gz
+      (sha256 8ff93b2f89fd3c47342e22a031eb303c24305aeddaae0736462103ea04565e83) or .../ubuntu-24.04/OTP-27.3.4.9.tar.gz (sha256
+      a9864f486e575e5e1c8e507641168bc31dbb43d7cfa8e124d5e8b67a6f6248d2); extract to ~/opt/otp-27.3.4.9, run ./Install -minimal
+      ~/opt/otp-27.3.4.9, put its bin on PATH (links against the system libssl3/libncurses6; no sudo)'
+    - 'Elixir 1.17.3 precompiled for OTP 27: https://github.com/elixir-lang/elixir/releases/download/v1.17.3/elixir-otp-27.zip
+      (sha256 379d4d0e8215112b4a3904db1bec1ee93108c36010c81926814c741f241a3d9a); unzip to ~/opt/elixir-1.17.3, bin on PATH;
+      mix local.hex is NOT needed (no hex dependencies)'
+  system_packages:
+  - erlang-otp 27.3 (user-space bob build, see toolchain)
+  - elixir 1.17.3 (user-space precompiled zip, see toolchain)
+  system_libs:
+  - libssl3 and libncurses6 (already on Ubuntu 22.04/24.04; needed by the bob OTP build)
+  jade_ok: false
+  jade_gap: Erlang/OTP and Elixir are not on jade; install both in user space as recorded (no sudo, no apt)
+  fallback: Rust 1.8x + tokio 1.x (cargo vendor into vendor/), same frame format, simulator rules and checks
+  deps_by_session:
+    s1-s10:
+      hex: []
+  check_host_tools:
+  - sh (the adapter starts the daemon in the background)
+  - tar (s9)
+  display: headless
+  staging_per_session_mb:
+    s1-s8: 5
+    s9: 90
+    s10: 5
+  vendored_mb: 0
+  build_dirs_mb:
+    _build: 40
+    toolchain: 350
+  difficulty: 4
+  asset_tier: generated

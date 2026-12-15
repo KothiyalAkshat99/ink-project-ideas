@@ -138,14 +138,14 @@ a check uses.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Layouts to decoder** (add) | layout file → proc macro (`no_std` types) + CLI that decodes one packet; packet counts per type, the selftest example and layout errors with lines follow in later turns | HK/EPS/ADCS values; 12/14/10-bit fields; signed rates; 2,315 packets; selftest exits 0 | `specs/nila.layout`, `archive/NILA1_2025-03-03_0412_BLR.pkt`, `notes/ground_record_format.txt` | B sign extension, add selftest, B spec typo line | proc-macro2, quote, syn |
-| 2 | **Two stations, one pass** (add) | verify CRCs, merge overlapping BLR + SVL passes, sequence gaps per APID with 14-bit wrap, shift report in IST | 2 CRC failures; 4,123 unique; HK gap of 3; no fake ADCS gap; 509 duplicates; 09:49:30 IST | `archive/NILA1_2025-03-03_0419_SVL.pkt` | B wrap, add duplicates count, Q what ops reads | none new |
-| 3 | **Commands and the payload C header** (add; X1 planted) | TC builder with range checks; a C99 header for the payload packets from c_name; packet catalogue | two TCs byte-exact; 7,200 rpm refused; header has IMG_MODE/frameCnt/ccdTempAdc | `notes/tc_commanding.txt`, `notes/payload_c_header_request.txt` | B pad bits, Q no bitfields | none new |
-| 4 | **NILA-2 gets FSW 2.3** (support, **H16**) | layout 2 for HK on NILA-2 from an on-board time; playback from before the upload still decodes as layout 1; generated types hold both | playback seq 897/999 layout 1; seq 1000 and 1197 layout 2; NILA-1 unchanged; selftest 2,820 | `archive/NILA2_2025-06-14_0731_BLR.pkt`, `notes/fsw23_upload.txt` | B playback, O NILA-1, B type clash | none new |
-| 5 | **The station glitch** (reliability, fix; **H15**) | the overnight batch panicked on a station file; the ground team's corpus; never panic, never hang, skip and say why | glitch pass 1,286 packets; 15 held-back hostile files exact; reasons | `archive/NILA2_2025-07-01_0918_SVL.pkt`, `corpus/groundfuzz/`, `notes/GS-INC-2025-0702.txt` | B zero-length record hang, W resync too eager | none new |
-| 6 | **Calibrations, limits and NavIC time** (add) | TVAC table and focus polynomial; per-spacecraft limit sets with persistence; NavIC fix time in UTC/IST | ccd 36.5 degC, focus 12.4 mm; batt_v yellow 07:34:30; ccd red; no glitch alarms; 07:35:18.5 | `specs/calibration.txt`, `specs/limits.txt` | B limits on raw counts, B leap seconds | none new |
-| 7 | **Layout format 2** (refactor, **H3**) | format 2 (blocks, arrays, version blocks) for the imager's band statistics; `migrate` converts format 1; format 3 refused | old snapshots convert and decode the same; img_stats 0/3/15 bands; format 3 refused | `specs/FORMAT-v2.txt`, `specs/nila_imager.layout2`, `archive/NILA2_2025-08-20_1102_BLR.pkt`, `specs/archive/nila_2024-11.layout`, `specs/archive/nila_2025-07.layout`, `archive/NILA1_2024-11-18_0207_BLR.pkt` | O old spec, B empty array, Q keep format 1 | none new |
-| 8 | **Retire the C header generator** (remove; X1) | the imager team moved to Rust; remove `emit-c` and its code; c_name stays readable | emit-c gone; c_name files still decode | `notes/payload_moved_to_rust.txt` | O c_name now an error, wrap | none new |
-| 9 | **Where did this number come from** (add, **H13**) | the anomaly review board wants bit offset, width, layout version, spec line and calibration for every value | layout 1 offsets 208/272; layout 2 offsets 224/246/328; bands[2].mean at 296; calibration named | `notes/ARB_AR-2025-031.txt` | B header bits not counted, B array offset | none new |
+| 2 | **Two stations, one pass** (add) | verify CRCs and merge overlapping BLR + SVL passes into one; sequence gaps per APID and the shift report in IST follow in later turns | 2 CRC failures; 4,123 unique; HK gap of 3; no fake ADCS gap; 509 duplicates; 09:49:30 IST | `archive/NILA1_2025-03-03_0419_SVL.pkt` | add gaps, B wrap, add shift report with duplicates and IST, Q, add station comparison | none new |
+| 3 | **Commands and the payload C header** (add; X1 planted) | TC builder with range checks; the C99 header for the payload packets and the packet catalogue follow in later turns | two TCs byte-exact; 7,200 rpm refused; header has IMG_MODE/frameCnt/ccdTempAdc | `notes/tc_commanding.txt`, `notes/payload_c_header_request.txt` | B pad bits, add C header, Q no bitfields, add catalogue | none new |
+| 4 | **NILA-2 gets FSW 2.3** (support, **H16**) | layout 2 for HK on NILA-2 from an on-board time; playback from before the upload still decodes as layout 1; generated types hold both | playback seq 897/999 layout 1; seq 1000 and 1197 layout 2; NILA-1 unchanged; selftest 2,820 | `archive/NILA2_2025-06-14_0731_BLR.pkt`, `notes/fsw23_upload.txt` | B playback, add changes between layouts, O NILA-1, add counts per layout, B type clash, wrap | none new |
+| 5 | **The station glitch** (reliability, fix; **H15**) | the overnight batch panicked on a station file; the ground team's corpus; never panic, never hang, skip and go on; the reasons for rejected records follow in a later turn | glitch pass 1,286 packets; 15 held-back hostile files exact; reasons | `archive/NILA2_2025-07-01_0918_SVL.pkt`, `corpus/groundfuzz/`, `notes/GS-INC-2025-0702.txt` | B zero-length record hang, W resync too eager | none new |
+| 6 | **Calibrations, limits and NavIC time** (add) | TVAC table and focus polynomial as new calibrated parameters; the limits report and the NavIC fix time follow in later turns | ccd 36.5 degC, focus 12.4 mm; batt_v yellow 07:34:30; ccd red; no glitch alarms; 07:35:18.5 | `specs/calibration.txt`, `specs/limits.txt` | add limits report, B limits on raw counts, add NavIC time, Q persistence, add trend CSV | none new |
+| 7 | **Layout format 2** (refactor, **H3**) | format 2 (blocks, arrays, version blocks) for the imager's band statistics; `migrate` converts format 1; format 3 refused | old snapshots convert and decode the same; img_stats 0/3/15 bands; format 3 refused | `specs/FORMAT-v2.txt`, `specs/nila_imager.layout2`, `archive/NILA2_2025-08-20_1102_BLR.pkt`, `specs/archive/nila_2024-11.layout`, `specs/archive/nila_2025-07.layout`, `archive/NILA1_2024-11-18_0207_BLR.pkt` | add band CSV, O old spec, B empty array, Q keep format 1, add migrate --verify | none new |
+| 8 | **Retire the C header generator** (remove; X1) | the imager team moved to Rust; remove `emit-c` and its code | emit-c gone; c_name files still decode | `notes/payload_moved_to_rust.txt` | O c_name now an error, add docs in the generated types, wrap | none new |
+| 9 | **Where did this number come from** (add, **H13**) | the anomaly review board wants bit offset, width, layout version and spec line for every value; the calibration used follows in a later turn | layout 1 offsets 208/272; layout 2 offsets 224/246/328; bands[2].mean at 296; calibration named | `notes/ARB_AR-2025-031.txt` | B header bits not counted, add calibration, B array offset, add anomaly package | none new |
 | 10 | **The leased station sends frames** (support; X3) | CADUs of 1,115-byte TM frames: FHP, idle frames, VC gaps, FECF; packets reassembled per virtual channel | 1,797 packets; split NavIC fix right; VC1 playback; 51 lost | `frames/NILA2_2025-10-06_0544_LS2.cadu`, `notes/LS2_delivery_icd.txt` | B FHP, B partial packet after gap | none new |
 
 ## Session plans
@@ -186,14 +186,15 @@ check-only `check_inputs/bad_line.layout`.
 | 5 | add | a typo in a field type of the layout file gave a macro panic: layout errors must name the line | errors |
 
 ### S2 — Two stations, one pass (add)
-**Turn-1 intent:** NILA-1's 3 March pass was taken by BLR and, overlapping its last two minutes, by the leased SVL
-station (`archive/NILA1_2025-03-03_0419_SVL.pkt`). Verify every packet's CRC (CRC-16/CCITT-FALSE, the `pec` line),
-merge the two files into one pass without duplicates, report the packets per type and the sequence gaps per APID
-(the 14-bit count wraps), and print pass start and end for the ops shift report.
+**Turn-1 intent:** NILA-1's 3 March pass was taken by BLR and, for its last two minutes and a bit beyond, by the
+leased SVL station as well (`archive/NILA1_2025-03-03_0419_SVL.pkt`). Ops wants one pass, not two files: verify every
+packet's CRC (CRC-16/CCITT-FALSE, the `pec` line of the layout), leave the damaged ones out and say how many, and
+merge the two files without taking a packet twice; `pktgen summary --merge` counts what is in the merged pass.
 
 **Hidden checks:**
 - SVL alone: 2 CRC failures, 2,317 good packets.
-- Merged: 4,123 distinct packets; one HK gap of 3 after 5949; no ADCS gap at the 16383 → 0 wrap; BLR's 7 lost HK are
+- Merged: 4,123 distinct packets.
+- (R_gaps; rule, turn 2) merged: one HK gap of 3 after 5949; no ADCS gap at the 16383 → 0 wrap; BLR's 7 lost HK are
   filled from SVL.
 - (R_dupes) 509 duplicates dropped.
 - (R_ist) the SVL pass starts 09:49:30 IST.
@@ -202,32 +203,35 @@ merge the two files into one pass without duplicates, report the packets per typ
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | CRC, merge, gaps | merge |
-| 2 | add | duplicates count | summary |
+| 1 | start (add) | CRC, merge | merge |
+| 2 | add | which packets did nobody receive: the sequence gaps per APID, in one file or in a merged pass, with the count before the gap and how many are missing (R_gaps) | gaps |
 | 3 | B? | "ADCS lost 16,000 packets at 04:26" | wrap |
-| 4 | Q | IST and UTC in the shift report | ops |
+| 4 | add | the ops shift report for a pass: start and end in IST next to UTC (R_ist), packets per type, gaps, damaged packets and how many duplicates the merge dropped (R_dupes), as one text page that can go straight into the log book | shift report |
+| 5 | Q | IST and UTC in the shift report | ops |
+| 6 | add | is SVL worth its lease: for the overlap of two files, minute by minute, what each station received, what only one of them had, and how many were damaged | station comparison (no spec) |
+| 7 | wrap | README on passes and merging | — |
 
 ### S3 — Commands and the payload C header (add; X1 planted)
-**Turn-1 intent:** Ground needs telecommands built from the same file (`notes/tc_commanding.txt`): `pktgen tc` builds a
-TC from engineering values with the mission's TC secondary header and CRC and refuses values outside `range=`. The
-imager board is programmed in C (`notes/payload_c_header_request.txt`), so `pktgen emit-c` writes a C99 header for the
-payload packets (struct, pack and unpack, the team's names from c_name, no bitfields, no malloc). A Markdown packet
-catalogue for the ICD review rounds it off.
+**Turn-1 intent:** ground still builds telecommands by hand. `pktgen tc` should build one from the same layout file
+and engineering values (`notes/tc_commanding.txt`), with the mission's TC secondary header and CRC, and refuse a value
+outside its `range=`.
 
 **Hidden checks:**
 - `tc_set_mode IMAGING 300 s, seq 17` → `1B E8 C0 11 00 09 2F C8 01 00 42 04 01 2C 73 07`.
 - `tc_wheel_target Y -2500 rpm, seq 18` bytes exact (2-bit enum, pad, signed).
 - 7,200 rpm refused.
-- The header carries IMG_MODE, frameCnt, ccdTempAdc and `<stdint.h>`.
+- (R_c_header; rule, turn 3) The header carries IMG_MODE, frameCnt, ccdTempAdc and `<stdint.h>`.
 
 **Fixtures:** `notes/tc_commanding.txt`, `notes/payload_c_header_request.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | TC builder | bytes |
-| 2 | add | C header | codegen |
-| 3 | B? | "the OBC simulator rejects the wheel command" | pad/sign |
-| 4 | add | catalogue | docs |
+| 2 | B? | "the OBC simulator rejects the wheel command" | pad/sign |
+| 3 | add | the imager board is programmed in C and Meenakshi has asked for a header (`notes/payload_c_header_request.txt`): `pktgen emit-c` writes it for the payload packets, struct, pack and unpack, with her team's names from c_name (R_c_header) | codegen |
+| 4 | Q | why no bitfields in the struct (explain only) | C layout |
+| 5 | add | the ICD review wants something to read: a Markdown packet catalogue, one table per packet with offsets, widths, types, units and ranges | docs (no spec) |
+| 6 | wrap | README on commanding and the header | — |
 
 ### S4 — NILA-2 gets FSW 2.3 (support, HARD H16)
 **Turn-1 intent:** The FSW lead's note (`notes/fsw23_upload.txt`): NILA-2 switched to FSW 2.3 at on-board time
@@ -255,16 +259,19 @@ generated code needs two types for one APID without a name clash, plus a dispatc
 |---|---|---|---|
 | 1 | start (support) | layout versions | selection |
 | 2 | B? | "12 June playback is nonsense" | on-board time |
-| 3 | O? | "NILA-1 has fsw_build now" | spacecraft scope |
-| 4 | B? | "the OBC crate doesn't build" | generated names |
+| 3 | add | Divya's note lists the changes by hand and people ask him what moved: a command that compares two layouts of a packet, fields added, gone, widened or moved, with old and new bit offsets | layout comparison (no spec) |
+| 4 | O? | "NILA-1 has fsw_build now" | spacecraft scope |
+| 5 | add | ops wants to know how much of a pass is old recording: the summary splits housekeeping by layout version (R_layout_counts) and by realtime and playback, with the on-board time span of each | counts per layout |
+| 6 | B? | "the OBC crate doesn't build" | generated names |
+| 7 | wrap | README on layout versions | — |
 
 ### S5 — The station glitch (reliability, fix; HARD H15)
-**Turn-1 intent:** The ground team's incident note (`notes/GS-INC-2025-0702.txt`): a demodulator glitch put damaged
-records into the 1 July SVL pass (`archive/NILA2_2025-07-01_0918_SVL.pkt`); the overnight batch panicked on it and no
-later pass was decoded. They attached the corpus their station-software team uses for fuzzing (`corpus/groundfuzz/`,
-14 short passes, each with something wrong). Arjun wants the decoder to treat station files as hostile: no panic, no
-hang, no unbounded allocation, skip a bad record, resynchronise on the next ASM, and report what was rejected and why;
-idle packets are skipped silently. He adds the corpus to the tests.
+**Turn-1 intent:** a demodulator glitch put damaged records into the 1 July SVL pass
+(`archive/NILA2_2025-07-01_0918_SVL.pkt`); the overnight batch panicked on it and no later pass was decoded
+(`notes/GS-INC-2025-0702.txt`). Station files are hostile from now on: no panic, no hang, no unbounded allocation; a
+bad record is skipped, the decoder finds the next ASM and keeps every good packet. Idle packets are skipped silently.
+The corpus ground uses for fuzzing (`corpus/groundfuzz/`, 14 short passes, each with something wrong) goes into the
+tests. First it has to survive; what it reports comes after.
 
 **Hard part:** defensive limits that still keep every good packet: a record whose length is zero (a decoder that does
 not advance loops forever), lengths past the end of file, packet lengths that disagree with the record, a 64 KiB
@@ -285,30 +292,34 @@ check-only `check_inputs/hostile_holdout/` (15 files).
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | hostile records | limits |
-| 2 | add | rejection reasons | summary |
-| 3 | B? | "gf_02 still hangs" | progress |
+| 2 | B? | "gf_02 still hangs" | progress |
+| 3 | add | Rohit has to tell the station what was wrong: rejected records by reason in the summary (R_reject_reasons), and on request one line per record with its byte offset in the file and the first bytes in hex | rejection report |
 | 4 | W? | "the glitch pass lost good packets after the fix" | resync |
+| 5 | add | an empty morning report must not happen again: one command for the overnight batch takes a folder of passes, goes on when a file is bad, and ends with a table of all passes and an exit code that says whether someone has to look | batch run (no spec) |
+| 6 | wrap | README on damaged files | — |
 
 ### S6 — Calibrations, limits and NavIC time (add)
-**Turn-1 intent:** The thermal team's TVAC table and the focus mechanism polynomial (`specs/calibration.txt`) turn raw
-payload counts into degC and mm as new named parameters; ops procedure OP-07's limit sets (`specs/limits.txt`, per
-spacecraft, with persistence) give a limits report per pass in IST and UTC. NavIC fixes should show their own fix time
-in UTC.
+**Turn-1 intent:** the payload team still converts raw counts by hand. The thermal team's TVAC table and the focus
+mechanism polynomial (`specs/calibration.txt`) should turn them into degC and mm in every decode, as new named
+parameters next to the raw ones.
 
 **Hidden checks:**
 - payload_status seq 130: ccd_temp 36.5 degC (raw 3300), focus_mm 12.4.
-- NILA-2 14 June: batt_v YELLOW from 07:34:30 UTC (13:04:30 IST), worst 7.105 V; ccd_temp RED.
-- No alarm for the single-sample glitch at 07:36:40 or the two-sample OBC blip (45.60/45.80).
+- (R_limits; rule, turn 2) NILA-2 14 June: batt_v YELLOW from 07:34:30 UTC (13:04:30 IST), worst 7.105 V; ccd_temp RED.
+- (R_limits; rule, turn 2) No alarm for the single-sample glitch at 07:36:40 or the two-sample OBC blip (45.60/45.80).
 - (R_navic_utc) NavIC seq 1120 fix time 07:35:18.5 UTC (5 leap seconds, not GPS's 18).
 
 **Fixtures:** `specs/calibration.txt`, `specs/limits.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | calibrations + limits | engineering values |
-| 2 | add | NavIC time | time |
+| 1 | start (add) | calibrations | engineering values |
+| 2 | add | ops procedure OP-07 has limit sets (`specs/limits.txt`, per spacecraft, with persistence): a limits report per pass, with each alarm's start and end in IST and UTC and its worst value (R_limits) | limits |
 | 3 | B? | "the CCD alarm uses raw counts" | calibrated limits |
-| 4 | Q | persistence on playback data | ordering |
+| 4 | add | NavIC fixes should show their own fix time in UTC, from week and time of week (R_navic_utc) | time |
+| 5 | Q | persistence on playback data | ordering |
+| 6 | add | the thermal team wants to plot it themselves: one parameter, raw or calibrated, over several passes as a CSV with on-board time, in order, no packet twice, and its limits beside it | parameter history (no spec) |
+| 7 | wrap | README on calibrations and limits | — |
 
 ### S7 — Layout format 2 (refactor, HARD H3)
 **Turn-1 intent:** The imager team's new statistics packet has a band count followed by that many band records, which
@@ -336,16 +347,17 @@ check-only `check_inputs/format3.layout2`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (refactor) | format 2 + one model | design |
-| 2 | add | migrate | conversion |
+| 1 | start (refactor) | format 2 + one model + migrate | design |
+| 2 | add | the imager team wants its band statistics in a table: a CSV with one row per capture and band, elements named by their index as in `bands[2].mean` (R_bands_label) | arrays in output |
 | 3 | O? | "the 2024 snapshot decodes differently" | old files |
-| 4 | Q | keep accepting format 1 or force migration (explain, then decide) | judgement |
+| 4 | add | he will not throw a format 1 file away on trust: `migrate --verify` with an archive decodes every packet with the old and the new file and lists each value that differs | proof of a conversion (no spec) |
+| 5 | Q | keep accepting format 1 or force migration (explain, then decide) | judgement |
+| 6 | wrap | README on format 2 | — |
 
 ### S8 — Retire the C header generator (remove; X1)
 **Turn-1 intent:** Meenakshi's note (`notes/payload_moved_to_rust.txt`): payload software 1.4 moved the packet code to
-Rust and builds against the generated crate; nobody runs `emit-c` any more. Remove the C emitter, its tests and its
-options, and say so in the changelog; the c_name column stays in layout files (old snapshots carry it) without being
-an error.
+Rust and builds against the generated crate, and nobody runs `emit-c` any more. Remove the C emitter with its tests
+and its options.
 
 **Hidden checks:**
 - `emit-c` is gone (refused or unknown).
@@ -358,12 +370,14 @@ an error.
 |---|---|---|---|
 | 1 | start (remove) | remove emitter | removal |
 | 2 | O? | "old snapshots no longer load: unknown attribute c_name" | old files |
-| 3 | wrap | changelog | — |
+| 3 | add | the one thing her team misses from the header is the comments: the generated types should carry what the layout file knows as rustdoc, per field the unit, scale, range and the spec line, and the old C name as a search alias where there is one | documented types (no spec) |
+| 4 | wrap | changelog | — |
 
 ### S9 — Where did this number come from (add, HARD H13)
-**Turn-1 intent:** The anomaly review board's request (`notes/ARB_AR-2025-031.txt`): every decoded value in an anomaly
-package must show its bit offset from the packet start and width, the layout version and the spec line that defined
-it, and the calibration used. Array elements give their own offset.
+**Turn-1 intent:** the anomaly review board could not tell where a decoded value came from
+(`notes/ARB_AR-2025-031.txt`). `pktgen explain` for one packet should show for every value its bit offset from the
+packet start and its width, the layout version, and the line of the spec that defined it; array elements give their
+own offset. The calibrations in the board's list can wait until that stands.
 
 **Hard part:** provenance has to flow through every path: both file formats, per-version layouts, arrays whose
 element offsets depend on an earlier count, calibrated parameters derived from raw fields, and merged passes. Offsets
@@ -381,9 +395,11 @@ count from the start of the packet, headers included.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | explain | provenance |
-| 2 | add | calibration source | derived values |
-| 3 | B? | "offsets ignore the headers" | offsets |
-| 4 | Q | anomaly package format (explain only) | judgement |
+| 2 | B? | "offsets ignore the headers" | offsets |
+| 3 | add | for a calibrated value the board wants to see how it came about: which calibration (R_cal_source), the raw count, and the two table points or the coefficients it was computed from | derived values |
+| 4 | Q | what belongs into an anomaly package and what does not (explain only) | judgement |
+| 5 | add | then the package itself for the 14 June battery alarm: for an alarm or a time window, all packets in it with every value and its origin, the limits that applied, and checksums of the pass and layout files used, in one folder | anomaly package (no spec) |
+| 6 | wrap | README on explain | — |
 
 ### S10 — The leased station sends frames (support; X3)
 **Turn-1 intent:** The new leased station LS2 delivers CADUs, not packets (`notes/LS2_delivery_icd.txt`): 1,115-byte TM

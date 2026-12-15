@@ -1,0 +1,31 @@
+# s6 -- Tasmota plugs (support, X1). Truth: truth/truth.json (s6).
+session: 6
+rules: {}
+specs:
+- id: s6.three_plugs_counter_energy
+  severity: unmissable
+  action: {name: read_log, args: {file: '{in:c}'}}
+  inputs: {c: samples/standby/house30/tasmota_capture_wk13.txt}
+  expected:
+  - {compare: contains, value: [hh30_router, hh30_stb, hh30_tv]}
+  - {compare: numeric, truth: truth/truth.json, key: s6.hh30_router.energy_counter_wh, tol: 3, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s6.hh30_stb.energy_counter_wh, tol: 3, match: any}
+  how_they_know: the plugs' own Total counters went up 0.695, 0.900 and 0.573 kWh over the capture
+- id: s6.tv_standby_from_counter
+  action: {name: read_log, args: {file: '{in:c}'}}
+  inputs: {c: samples/standby/house30/tasmota_capture_wk13.txt}
+  expected: {compare: numeric, truth: truth/truth.json, key: s6.hh30_tv.energy_counter_wh, tol: 3, match: any}
+  how_they_know: the TV comes out at about 539 Wh because Power shows 0 W all night, while its Total counter rose 573 Wh
+- id: s6.reading_counts
+  action: {name: read_log, args: {file: '{in:c}'}}
+  inputs: {c: samples/standby/house30/tasmota_capture_wk13.txt}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s6.hh30_router.sensor_msgs, tol: 0, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s6.hh30_tv.sensor_msgs, tol: 0, match: any}
+  how_they_know: STATE and LWT messages are counted as readings (more than the 2,850 SENSOR lines she grepped)
+- id: s6.dst_utc
+  action: {name: read_log, args: {file: '{in:c}'}}
+  inputs: {c: samples/standby/house30/tasmota_capture_wk13.txt}
+  expected: {compare: regex, value: '2026-03-29[T ]22:58'}
+  how_they_know: the last reading shows 23:58 UTC on the 29th, an hour late, because summer time was ignored
+  notes: last SENSOR messages are 22:58:xxZ (local 23:58 IST)

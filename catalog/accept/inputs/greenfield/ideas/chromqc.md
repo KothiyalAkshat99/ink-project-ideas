@@ -119,15 +119,15 @@ files as named in docs/. `ctest` passes offline.
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
 | 1 | **Reading the CDS exports** (add) | hand-written netCDF classic reader and the peak table of one injection; later turns: what an export says about itself, a folder in one table | big-endian header and padding; delay + interval timing; small peak at 0.1 mAU; drift; same bytes | chromatograms/, docs/andi-files.md | — |
-| 2 | **The method register** (add) | methods with versions and effective dates; peaks named by retention windows | version in force on the run date; windows; a version that starts later is not used early | methods/VITB-UV.v1.txt, methods/products.csv | — |
-| 3 | **Batches: calibration and results** (add) | calibration, quantitation as % label claim, bracketing checks per analyte; blank subtraction for riboflavin carry-over | linear fit with intercept; claim per tablet; samples before a failing check invalid per analyte; carry-over blank | batches/B2601-014/, batches/B2601-021/, batches/B2602-003/, docs/sequences.md, notes/blank-carryover.txt | — |
-| 4 | **System suitability** (add) | area %RSD, tailing, plates, resolution of the critical pair; pass/fail per batch | means over SST injections; limits from the method version; a worn column fails resolution | docs/suitability.md | — |
-| 5 | **The auditor's reference set** (reliability (fix from the client auditor's reference set)) | suitability values must match a validated system's on reference chromatograms; definitions named | USP 5% tailing; half-height plates and resolution; strongly tailed set; values name definitions | auditor-reference/, notes/auditor-reference-set.txt | — |
-| 6 | **Review and sign-off** (add) | edits with reasons, reviewer and approver steps, segregation of duties, locking, audit trail | analyst cannot review; reviewer cannot approve; edits after approval refused and recorded | docs/review.md | — |
+| 2 | **The method register** (add) | a method register with effective dates; peaks named by the version in force; later turn: compare a draft sheet with the version in force | version in force on the run date; windows; a version that starts later is not used early | methods/VITB-UV.v1.txt, methods/products.csv | — |
+| 3 | **Batches: calibration and results** (add) | a batch processed to results, checks and calibration; later turn: blank subtraction for riboflavin carry-over | linear fit with intercept; claim per tablet; samples before a failing check invalid per analyte; carry-over blank | batches/B2601-014/, batches/B2601-021/, batches/B2602-003/, docs/sequences.md, notes/blank-carryover.txt | — |
+| 4 | **System suitability** (add) | area %RSD, tailing, plates and critical-pair resolution against the limits; later turn: a failing batch is held back | means over SST injections; limits from the method version; a worn column fails resolution | docs/suitability.md | — |
+| 5 | **The auditor's reference set** (reliability (fix from the client auditor's reference set)) | suitability values must match a validated system's on reference chromatograms; later turns: definitions named in the reports, a comparison to send to the auditor | USP 5% tailing; half-height plates and resolution; strongly tailed set; values name definitions | auditor-reference/, notes/auditor-reference-set.txt | — |
+| 6 | **Review and sign-off** (add) | review and approval by different people, with an audit trail; later turns: recorded integration edits, locking with refused attempts | analyst cannot review; reviewer cannot approve; edits after approval refused and recorded | docs/review.md | — |
 | 7 | **Column trending** (add) | suitability trend per method and column; column-lifetime warning | approved batches only, date order, per column; first warning on C-0412 at H260321; none for the new column | history/, docs/trending.md | — |
 | 8 | **The stability programme's load** (optimise (300-injection batches, two years of history)) | 300 injections within a minute; trending over 200 history batches in minutes, not hours; outputs unchanged | single smoothed-derivative pass; parallel integration; cached calibrations; same results | big/, notes/load-2026-04.txt | — |
 | 9 | **Method version 2** (support (a new method version)) | version 2 from 1 June: weighted 1/x, tighter limits; old batches re-report under version 1 | effective date decides; weighted fit; limits 1.8 / 2500; re-report of January identical | methods/VITB-UV.v2.txt, batches/B2606-008/, notes/method-v2.txt | — |
-| 10 | **The renewed quality agreement** (remove (blank subtraction, under the client's quality agreement)) | remove blank subtraction; blanks become an acceptance check against the reporting limit; list affected batches | results without correction; blank above 0.60 mAU*s fails the batch; affected batches listed | notes/quality-agreement-2026.txt | — |
+| 10 | **The renewed quality agreement** (remove (blank subtraction, under the client's quality agreement)) | remove blank subtraction; later turns: the list of affected batches, blanks as an acceptance check against the reporting limit | results without correction; blank above 0.60 mAU*s fails the batch; affected batches listed | notes/quality-agreement-2026.txt | — |
 
 Shape: four adds build the core (s1–s4: reader and integration, method register, calibration with the blank
 subtraction Imran asks for, suitability); the auditor's reference set brings the s5 fix (kind `reliability`); review
@@ -155,69 +155,87 @@ subtraction comes out at s10 under the renewed quality agreement. Non-add beats:
 | 7 | wrap | README: reading exports | — |
 
 ### S2 — The method register (add)
-**Turn-1 intent:** the lab's methods have versions that take effect on a date (methods/VITB-UV.v1.txt is the current method sheet). Keep a method register: add a method sheet as a version of a method, list methods and versions, and for any run date use the version in force. Peaks get their analyte names from the version's retention windows; the integration parameters come from it too.
+**Turn-1 intent:** the lab's methods have versions that take effect on a date (methods/VITB-UV.v1.txt is the current
+method sheet), and a number is only traceable if it is known which version made it. First step: a method register.
+Register a method sheet as a version of its method, and read a chromatogram under a method: the version in force on
+the run date decides, its integration parameters are used and its retention windows name the peaks.
 **Fixtures:** methods/VITB-UV.v1.txt, methods/products.csv.
 **Hidden checks:** s2_vitb: thiamine, niacinamide, pyridoxine, riboflavin named; check_inputs TESTB-UV v1 (1 Jan) / v2 (1 Mar, adds lumichrome at 320-340 s): identify on 2026-02-25 has no lumichrome, on 2026-03-02 has it.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | register |
-| 2 | add | list the versions of a method with their dates | listing |
+| 2 | add | before a revised sheet goes into the register he wants to see what it would change: the versions of a method with their dates, and a draft sheet compared with the version in force, every window, integration setting, limit and definition that differs, old value next to new (no spec) | listing, version comparison |
 | 3 | B? | a version registered today with a future date is used straight away | effective dates |
 | 4 | T | tests | tests |
 | 5 | wrap | README: methods | — |
 
 ### S3 — Batches: calibration and results (add)
-**Turn-1 intent:** process whole batches (docs/sequences.md): calibration from the five levels with the method's model, percent of label claim per sample and analyte, check standards with the method's tolerance, samples bracketed by a failing check reported INVALID for that analyte, and the results, check and calibration files. Imran also wants the riboflavin carry-over handled the way his notebook says (notes/blank-carryover.txt): subtract the riboflavin area in the blank after the calibration from every sample's riboflavin area before quantitation, and say in the batch that it was done.
+**Turn-1 intent:** process whole batches the way docs/sequences.md describes, first B2601-021: calibration from the
+five levels with the method's model, percent of label claim per sample and analyte, and the check standards deciding
+per analyte which samples may be reported. It writes the results, check and calibration files.
 **Fixtures:** batches/B2601-014/, batches/B2601-021/, batches/B2602-003/, docs/sequences.md, notes/blank-carryover.txt.
-**Hidden checks:** results B2601-021 equal truth/s3 (tol 0.3 %LC); checks (tol 0.1); calibration slopes ±1%; B2601-014 calibration and B2602-003 checks equal truth/s3; (rule) `run_with_blank_subtraction` B2601-014 and B2602-003 equal truth/s3/*_results_blank_subtracted.csv (from s10 a clear removal message is also accepted).
+**Hidden checks:** results B2601-021 equal truth/s3 (tol 0.3 %LC); checks (tol 0.1); calibration slopes ±1%; B2601-014 calibration and B2602-003 checks equal truth/s3; (rule, turn 3) `run_with_blank_subtraction` B2601-014 and B2602-003 equal truth/s3/*_results_blank_subtracted.csv (from s10 a clear removal message is also accepted).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | batch processing |
 | 2 | B? | a failing check standard invalidates every analyte, not just pyridoxine | per analyte |
-| 3 | add | the batch says when blank subtraction was applied and how much | traceability |
+| 3 | add | riboflavin reads high in the first samples after the top standard, needle carry-over (notes/blank-carryover.txt): an option for processing a batch takes the riboflavin area of the blank after the calibration off every sample's riboflavin area before quantitation, and the batch says that it was done and how much came off (R_blank_subtract) | blank subtraction, traceability |
 | 4 | T | tests from the January batches | tests |
 | 5 | wrap | README: batches | — |
 
 ### S4 — System suitability (add)
-**Turn-1 intent:** add system suitability from the SST injections (docs/suitability.md): area %RSD, tailing and plate count per analyte and the resolution of niacinamide/pyridoxine, against the method's limits, with PASS/FAIL; a batch with any FAIL is not reportable.
+**Turn-1 intent:** a good calibration says nothing about a tired column, so Imran wants system suitability from the
+SST injections of each batch. First step, the table of docs/suitability.md: area %RSD, tailing and plate count per
+analyte and the resolution of niacinamide/pyridoxine, each against the method's limit with PASS or FAIL. What a FAIL
+does to the batch comes later.
 **Fixtures:** docs/suitability.md.
-**Hidden checks:** suitability B2601-014 matches truth/s4 per line (RSD ±0.15, tailing ±0.03, plates ±2%, Rs ±0.05); check_inputs/batches/B2603-HOLD (column with 1,900 injections): resolution 1.42 FAIL, others within tolerance, status not reportable; B2601-021 resolution and B2602-003 riboflavin tailing equal truth/s4.
+**Hidden checks:** suitability B2601-014 matches truth/s4 per line (RSD ±0.15, tailing ±0.03, plates ±2%, Rs ±0.05); check_inputs/batches/B2603-HOLD (column with 1,900 injections): resolution 1.42 FAIL, others within tolerance, (rule, turn 3) status not reportable; B2601-021 resolution and B2602-003 riboflavin tailing equal truth/s4.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | suitability |
 | 2 | B? | plates for pyridoxine look too high on the old column | overlap |
-| 3 | add | a batch that fails suitability gets no results file | reportable |
-| 4 | T | tests | tests |
-| 5 | wrap | README: suitability | — |
+| 3 | add | a batch with any FAIL is not reportable: it gets no results file and its status says so and which values failed (R_not_reportable) | reportable |
+| 4 | add | on Mondays he has to say where every batch stands: one overview of all processed batches, run date, column, analyst, method version, suitability, reportable or the reason why not, with a filter for those on hold (no spec) | batch overview |
+| 5 | T | tests | tests |
+| 6 | wrap | README: suitability | — |
 
 ### S5 — The auditor's reference set (reliability (fix from the client auditor's reference set))
-**Turn-1 intent:** Northbridge's auditor sent reference chromatograms with the values their validated system reports (auditor-reference/, notes/auditor-reference-set.txt) and will bring more sets to the audit. The method sheet already states the pharmacopoeial definitions. chromqc must reproduce the published values within the stated tolerances, report reference sets the same way, and every suitability value must name the definition it uses.
+**Turn-1 intent:** Northbridge's auditor sent three reference sets, replicate chromatograms with the values their
+validated system reports for them (auditor-reference/, notes/auditor-reference-set.txt), and will bring more sets to
+the audit. First step: run a folder of such sets under a method and get tailing, plates and resolution per set, as
+close to the published values as the auditor's note asks. The method sheet already states the pharmacopoeial
+definitions.
 **Fixtures:** auditor-reference/, notes/auditor-reference-set.txt.
-**Hidden checks:** `refset check_inputs/auditor-reference`: REF4 and REF5 values per metric and analyte within tailing ±0.03, plates ±2%, Rs ±0.05 (REF5 tailing 1.24, plates ≈ 2,750, Rs 1.61); (rule) suitability lines carry '5%' for tailing and 'half' for plates and resolution.
+**Hidden checks:** `refset check_inputs/auditor-reference`: REF4 and REF5 values per metric and analyte within tailing ±0.03, plates ±2%, Rs ±0.05 (REF5 tailing 1.24, plates ≈ 2,750, Rs 1.61); (rule, turn 3) suitability lines carry '5%' for tailing and 'half' for plates and resolution.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask (the auditor's note) | reference set |
 | 2 | B? | REF3's tailing comes out 0.1 high | definition |
-| 3 | add | the report names each definition | names |
-| 4 | T | tests from the published values | tests |
-| 5 | wrap | README: definitions | — |
+| 3 | add | every suitability value names the definition it uses, in the batch report and for the reference sets (R_definition) | names |
+| 4 | add | something he can send back to the auditor: our value next to the published one for every set, metric and analyte, the difference, the tolerance and whether it is inside, with the method version used and one verdict per set (no spec) | qualification report |
+| 5 | T | tests from the published values | tests |
+| 6 | wrap | README: definitions | — |
 
 ### S6 — Review and sign-off (add)
-**Turn-1 intent:** SOP QC-017 (docs/review.md): manual integration changes recorded with who, when, old and new limits and a reason; review by someone other than the analyst; approval by someone who is neither; after approval the batch is locked and any attempt is refused and recorded; an audit trail per batch.
+**Turn-1 intent:** under SOP QC-017 (docs/review.md) a batch counts only after other people have looked at it. First
+step, the two signatures: a processed batch is reviewed and then approved, by the people the SOP allows; the batch's
+status says where it stands and who signed, and its audit trail lists the events in order. Manual integration changes
+and locking come later.
 **Fixtures:** docs/review.md.
-**Hidden checks:** s6_review.scr: audit lists I.Qureshi, R.Tregear, M.Osei, 'tail cut short by noise spike' in order process → edit → review → approve; a refusal recorded; status approved by M.Osei; (rule) the output refuses I.Qureshi's own review.
+**Hidden checks:** s6_review.scr: (rule, turn 3) audit lists I.Qureshi, R.Tregear, M.Osei, 'tail cut short by noise spike' in order process → edit → review → approve; (rule, turn 4) a refusal recorded; status approved by M.Osei; (rule, turn 4) the output refuses I.Qureshi's own review.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | review workflow |
 | 2 | B? | the reviewer approved their own review | segregation |
-| 3 | add | refused attempts in the trail | refusals |
-| 4 | T | tests for each rule | tests |
-| 5 | wrap | README: review and approval | — |
+| 3 | add | a noise spike cut a riboflavin tail short in B2601-021: change a peak's integration limits by hand, the results follow, and the trail keeps who, when, injection, peak, the old and new limits and the reason (R_edits) | manual integration |
+| 4 | add | after approval the batch is locked: another edit or signature is refused, and every refused attempt, also a signature from the wrong person, goes into the trail (R_refusals) | locking, refusals |
+| 5 | T | tests for each rule | tests |
+| 6 | wrap | README: review and approval | — |
 
 ### S7 — Column trending (add)
 **Turn-1 intent:** the QC manager wants suitability trended (docs/trending.md): per method and column, resolution of the critical pair, riboflavin tailing and pyridoxine plates over approved batches, with a column-lifetime warning by the rule in the doc. The old system's SST batches since February are in history/.
@@ -258,16 +276,20 @@ subtraction comes out at s10 under the renewed quality agreement. Non-add beats:
 | 4 | wrap | README: method versions | — |
 
 ### S10 — The renewed quality agreement (remove (blank subtraction, under the client's quality agreement))
-**Turn-1 intent:** the renewed quality agreement with Northbridge (notes/quality-agreement-2026.txt) allows only calculations the validated method contains, and the VITB-UV validation has no blank subtraction. Remove the subtraction added in s3; instead every blank's riboflavin area must be below the reporting limit or the batch is not reportable (blanks file per batch); and list every batch whose reported results used subtraction so Northbridge can assess them.
+**Turn-1 intent:** the renewed quality agreement with Northbridge (notes/quality-agreement-2026.txt) allows only
+calculations the validated method contains, and the VITB-UV validation has no blank subtraction. First step: take the
+subtraction from s3 out of chromqc, so that every batch processed from now on reports uncorrected riboflavin. The
+other two points of the letter come after that.
 **Fixtures:** notes/quality-agreement-2026.txt.
-**Hidden checks:** s10 scripts: results B2602-003 and B2601-014 equal truth/s3/*_results.csv (no subtraction); blanks equal truth/s10 (0.759 FAIL, 0.392 PASS); B2602-003 status not reportable; the removal is checked through `run_script` only (the s3 subtraction specs accept a removal message, or are skipped if the action is unsupported). The affected-batch list is reviewed by reading, not by a spec (it needs earlier sessions' state).
+**Hidden checks:** s10 scripts: results B2602-003 and B2601-014 equal truth/s3/*_results.csv (no subtraction); (rule, turn 4) blanks equal truth/s10 (0.759 FAIL, 0.392 PASS); (rule, turn 4) B2602-003 status not reportable; the removal is checked through `run_script` only (the s3 subtraction specs accept a removal message, or are skipped if the action is unsupported). The affected-batch list is reviewed by reading, not by a spec (it needs earlier sessions' state).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal |
-| 2 | add | the list of batches that used subtraction, from the stored reports | affected list |
+| 2 | add | the list Northbridge wants: every batch whose reported results used subtraction, from the stored reports, with how much was taken off (no spec) | affected list |
 | 3 | B? | an old cron line still passes --blank-subtract | clean refusal |
-| 4 | wrap | README: blanks | — |
+| 4 | add | blanks become an acceptance check, as the letter describes: a blanks file per batch with every blank's riboflavin area against the reporting limit, and a batch with a blank above it is not reportable (R_blank_check) | acceptance check |
+| 5 | wrap | README: blanks | — |
 
 ## Concerns
 

@@ -1,0 +1,100 @@
+# fatrescue s1 -- What's on this SD image (add). Hand-written 2026-12-11, sizes updated in the clean-up (48 MiB card,
+# 512-byte clusters). truth/checks.json is derived from truth/s1-*.json.
+session: 1
+rules:
+  R_stat: 'Turn 5: stat IMG PATH shows one file''s first cluster, the cluster runs it occupies and a fragment count; a missing path is a clear error.'
+  R_free_space: 'Turn 6: how full the card is; FAT free count vs FSInfo.'
+  R_folder_totals: 'Turn 7: a totals line per folder (files, bytes).'
+  R_loop_claim: 'Turn 8: the loop image must give an error with a cluster number, not hang.'
+  R_superfloppy: 'Turn 2: the stick without an MBR is read as one volume.'
+  R_find: 'Stretch: find IMG GLOB on names.'
+specs:
+- id: s1.info_partition
+  action: {name: show_info, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected:
+  - {compare: contains, value: '8192'}
+  - {compare: regex, value: '(?i)fat ?32'}
+  how_they_know: the card has one FAT32 partition at sector 8192 and the tool shows something else
+- id: s1.ls_every_file
+  severity: unmissable
+  timeout: 120
+  action: {name: list_files, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s1.wedding_paths}
+  how_they_know: he counts the photos of one folder in the camera and the list misses files
+- id: s1.ls_long_names
+  action: {name: list_files, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected: {compare: contains, value: ['Ania i Tomek - pierwszy taniec 01.jpg', 'Faktury 2024']}
+  how_they_know: the folder copied from a laptop shows 8.3 stubs instead of its long names
+- id: s1.loop_no_hang
+  rule_id: R_loop_claim
+  timeout: 60
+  action: {name: list_files, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected:
+  - {compare: no-crash}
+  - {compare: regex, of: all, value: '(?i)(loop|cycle|circular|repeat)'}
+  how_they_know: the planted chain loop on IMG_9999.JPG hangs the listing or is not reported
+- id: s1.superfloppy
+  rule_id: R_superfloppy
+  action: {name: list_files, args: {image: '{in:stick}'}}
+  inputs: {stick: samples/images/s1/stick-nombr.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s1.nombr_paths}
+  how_they_know: Windows opens the stick but the tool says there are no partitions
+- id: s1.stat_fragmented
+  rule_id: R_stat
+  action: {name: file_runs, args: {image: '{in:card}', path: DCIM/102CANON/IMG_1921.JPG}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s1.img1921_runs}
+  - {compare: regex, value: '(?i)(fragment|run|piece|extent)s?\D{0,15}4\b|\b4\D{0,15}(fragment|run|piece|extent)'}
+  how_they_know: IMG_1921 lies in four separate runs on the card (51261, 51351, 51375, 51386) and stat says otherwise
+- id: s1.stat_two_runs
+  rule_id: R_stat
+  action: {name: file_runs, args: {image: '{in:card}', path: DCIM/102CANON/IMG_1919.JPG}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s1.img1919_runs}
+  how_they_know: IMG_1919 starts at cluster 50908 and continues at 51030; stat shows one run
+- id: s1.stat_missing_path
+  rule_id: R_stat
+  action: {name: file_runs, args: {image: '{in:card}', path: DCIM/100CANON/NOPE_0000.JPG}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: no-crash}
+  how_they_know: a mistyped path crashes the tool or exits as if it worked
+- id: s1.folder_totals
+  rule_id: R_folder_totals
+  action: {name: folder_totals, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s1.wedding_folder_bytes}
+  - {compare: regex, value: '29[ ,.]?424[ ,.]?036'}
+  how_they_know: the bytes per DCIM folder and the grand total do not add up to what ls shows
+- id: s1.image_unchanged
+  severity: unmissable
+  timeout: 300
+  action: {name: image_after_use, args: {image: '{in:card}', read_only_copy: true}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected: {compare: exact, truth: truth/checks.json, key: s1.wedding_sha256, ignore_case: true}
+  how_they_know: the image hash changed after a normal day of commands, or a read-only copy cannot be opened
+- id: s1.free_space
+  rule_id: R_free_space
+  severity: minor
+  action: {name: show_info, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected: {compare: regex, value: '(?i)(free|unused|available)'}
+  how_they_know: info does not say how much of the card is free
+- id: s1.find_glob
+  rule_id: R_find
+  severity: minor
+  action: {name: list_files, args: {image: '{in:card}', path: DCIM/100CANON}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected: {compare: contains, value: ['IMG_0100.JPG', 'IMG_0199.JPG']}
+  how_they_know: the subtree listing of 100CANON misses photos he knows are there
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

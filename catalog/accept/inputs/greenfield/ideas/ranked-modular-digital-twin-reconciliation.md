@@ -122,9 +122,9 @@ LINE --orders MES [--at HH:MM:SS] [--set ST=SEC] [--fit LOG...] [--seed N] [--re
 | 5 | **Change one station** (add) | what-if with changed/unchanged list | ST50/ST60 unchanged; magazine wait 104.0 s; flow 226.3 s; file untouched | no new files | C upstream, Q why, override | none new |
 | 6 | **Fit the stations** (add, X2) | MLE fits, normal vs lognormal | press 16.911 / 3.364 s lognormal; camera lognormal; drilling 11.010 s; seeded runs | `logs/week44/*` (5), `mes/week44/*` (5) | B one file, Q likelihood, seeded | MathNet.Numerics |
 | 7 | **The camera logger dropout** (reliability, X3) | report the gap, exclude it from fits, keep parts | 10:12–10:52; camera from 262 inspections, 7.477 s; 62 parts | `logs/s7/events_2026-11-04.csv`, MES | B 0 s inspection, gap list, O week fit | none new |
-| 8 | **A held-out double shift** (add) | fit Mon–Wed, predict Thursday, compare | press bottleneck; actual flow 288.8 s; predicted ≈ 295 s ± 15 %; 834 parts from 06:00 | `logs/s8/events_2026-11-12.csv`, README, MES | B 08:00 start, utilisation, Q replications | none new |
-| 9 | **Model revisions** (refactor) | revisions with provenance; simulator project split | rev 1 replays 224.112 s and same bytes; provenance; tests | no new files | O rounding, provenance, Q layering | none new |
-| 10 | **The students' pack** (support) | report + exercise folder + README | report names the press with the same numbers; exercise folder | no new files | B rounding, exercise, README | none new |
+| 8 | **A held-out double shift** (add) | fit Mon–Wed, predict Thursday's double shift: flow time and bottleneck (against the real log turn 3) | press bottleneck; actual flow 288.8 s; predicted ≈ 295 s ± 15 %; 834 parts from 06:00 | `logs/s8/events_2026-11-12.csv`, README, MES | B 08:00 start, add comparison with the real log, Q replications | none new |
+| 9 | **Model revisions** (refactor) | model revisions, listed and replayed exactly (simulator project turn 2, provenance turn 3) | rev 1 replays 224.112 s and same bytes; provenance; tests | no new files | refactor simulator project, add provenance, O rounding, Q layering | none new |
+| 10 | **The students' pack** (support) | reconciliation report as Markdown + CSV (exercise folder turn 3, README turn 4) | report names the press with the same numbers; exercise folder | no new files | B rounding, exercise, README | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts
@@ -283,14 +283,14 @@ week fits unchanged; (R_gap_list) 62 parts with missing camera events.
 | 4 | O? | the week-44 press fit moved | regression |
 
 ### S8 — A held-out double shift (add)
-**Turn-1 intent:** fit on Monday–Wednesday of week 44 only, predict Thursday 12 November's double shift (06:00–14:00,
-70 orders; README in `logs/s8/`) from its MES export, compare with the real log, and say whether the bottleneck was
-predicted.
+**Turn-1 intent:** the real test of a model is a day it has not seen. Fit on Monday to Wednesday of week 44 only and
+predict Thursday 12 November's double shift from its MES export: the flow time and which station will be the
+bottleneck. `logs/s8/` has a README about that day. The real log stays closed until the prediction is on the table.
 
 **Deps before this session:** none new.
 
-**Hidden checks:** press named bottleneck; actual mean flow 288.827 s; predicted 294.6 s ±15 % (30-replication
-reference); 834 parts including those released before 08:00; (R_press_util) actual press 48.7 %.
+**Hidden checks:** press named bottleneck; (R_actual, turn 3) actual mean flow 288.827 s; predicted 294.6 s ±15 % (30-replication
+reference); 834 parts including those released before 08:00; (R_press_util, turn 3) actual press 48.7 %.
 
 **Fixtures:** `logs/s8/events_2026-11-12.csv`, `logs/s8/README_thursday.txt`, `mes/orders_2026-11-12.csv`.
 
@@ -298,14 +298,15 @@ reference); 834 parts including those released before 08:00; (R_press_util) actu
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | prediction |
 | 2 | B? | the 06:00–08:00 parts are missing | shift window |
-| 3 | add | predicted vs actual press utilisation | utilisation |
+| 3 | add | now open the log (`logs/s8/events_2026-11-12.csv`): predicted against actual, mean flow time and the utilisation of every station, the press first, whether the bottleneck was the predicted one, and whether the real day lies inside the range the replications gave | R_actual, R_press_util: utilisation |
 | 4 | Q | how many replications; explanation only | replications |
 
 ### S9 — Model revisions (refactor)
-**Turn-1 intent:** keep model revisions, each parameter with where it came from (data sheet, stopwatch, fit on which
-logs), and move the simulator into its own project; replaying revision 1 must give exactly the October numbers.
+**Turn-1 intent:** the model has changed since October, with the fits and the week of data, and a number in an old
+report no longer says which version it came from. Keep model revisions: the line file from October is revision 1 and
+the fitted model the next one, they can be listed, and replaying revision 1 must give exactly the October numbers.
 
-**Hidden checks:** revision 1 replays to 224.112 s, same bytes twice; `rev list` works; (R_provenance) revision 1 names
+**Hidden checks:** revision 1 replays to 224.112 s, same bytes twice; `rev list` works; (R_provenance, turn 3) revision 1 names
 the line file / data sheets; plain simulation unchanged; tests pass after the split.
 
 **Fixtures:** no new files.
@@ -313,15 +314,17 @@ the line file / data sheets; plain simulation unchanged; tests pass after the sp
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (refactor) | turn-1 intent | revisions |
-| 2 | O? | after the split the fixed-time run is 0.5 s different | regression |
-| 3 | add | provenance per parameter | provenance |
-| 4 | Q | what goes in the simulator project; explanation only | layering |
+| 2 | refactor | a colleague wants to use the simulator without the log reader and the fits: move it into its own project in the solution, with its own tests, and nothing in any output may change | project split |
+| 3 | add | each parameter of a revision says where it came from (data sheet, stopwatch, fit on which logs), and two revisions can be compared: what changed, why, and what it did to the flow time | R_provenance: provenance; comparison (no spec) |
+| 4 | O? | after the split the fixed-time run is 0.5 s different | regression |
+| 5 | Q | what goes in the simulator project; explanation only | layering |
 
 ### S10 — The students' pack (support)
-**Turn-1 intent:** export the reconciliation report (Markdown + CSV) and a student exercise folder for next semester;
-write the README for the other lab engineer.
+**Turn-1 intent:** the semester ends and what the model taught them should not stay in a terminal window. Export the
+reconciliation report for 14 October, Markdown with the tables next to it as CSV: the real line against the model per
+station, with the same numbers the tool prints.
 
-**Hidden checks:** report names ST40 with the same real press time (16.949 s); (R_exercise) an exercise folder;
+**Hidden checks:** report names ST40 with the same real press time (16.949 s); (R_exercise, turn 3) an exercise folder;
 comparison unchanged; tests pass.
 
 **Fixtures:** no new files.
@@ -330,8 +333,8 @@ comparison unchanged; tests pass.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | export |
 | 2 | B? | the report rounds the press time differently | one number everywhere |
-| 3 | add | exercise folder without answers | exercise |
-| 4 | wrap | README | — |
+| 3 | add | next semester's students should find the mistake themselves: an exercise folder with the line file as it was before the press was corrected, the logs, a task sheet and an empty answer sheet, and nothing in it that gives the answer away | R_exercise: exercise |
+| 4 | wrap | README for the other lab engineer | — |
 
 ## Concerns
 

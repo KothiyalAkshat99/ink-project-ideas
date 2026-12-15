@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "id": "ranked-evidence-first-outline-editor",
+  "collection": "shortlist",
+  "title": "quotecheck: quote, number and claim checker for Markdown reports",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I write long housing-policy reports in Pandoc Markdown and a misquoted figure once made it into print. Checking every quote and number against the source PDFs by hand takes me a day per draft, so I am writing a Python tool that checks them against the page-split source text before each review.",
+  "persona": "Senior research analyst at a small housing-policy institute who writes her own quote and citation checker in Python",
+  "stack": {
+    "language": "Python",
+    "marker": "pyproject.toml",
+    "build": "python3 -m pip install -e . --no-deps --no-build-isolation -q",
+    "test": "python3 -m pytest -q",
+    "starter": "Start with a pyproject.toml package quotecheck runnable as python -m quotecheck that prints its name, and one pytest test; PyYAML and pytest come from the local wheelhouse.",
+    "dependencies": {
+      "1": [
+        "PyYAML 6.0.2",
+        "pytest 8.3.3"
+      ],
+      "3": [
+        "rapidfuzz 3.10.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read the draft",
+      "kind": "add",
+      "intent": "Niamh wants a Python tool `quotecheck` that she runs on a report before each review: two years ago a journalist caught a misquoted rent figure in one of hers, and since then she checks every quote by hand, which takes a day per draft. Before it can check anything it has to see what she cites, so first: read `report/drafts/rent-pressure-draft3.md` and list the sections, paragraphs and every citation with its draft line, key and page locator. `report/NOTES.md` and `report/style/house-rules.md` describe her conventions. PyYAML and pytest are in the local wheelhouse; no internet.",
+      "fixtures": "report/drafts/rent-pressure-draft3.md; report/refs.json; report/NOTES.md; report/style/house-rules.md",
+      "check": "All 49 citations by line, key and locator (pp. 7-8 kept as a range, multi-cite gives both keys, narrative and author-suppressed cites count); murphy2019, which is not in refs.json, is reported."
+    },
+    {
+      "theme": "Quotes vs sources",
+      "kind": "add",
+      "intent": "Check that each direct quote is on the cited printed page of the page-split source text.",
+      "fixtures": "report/sources/",
+      "check": "Statuses ok / wrong_page / not_found / no_source match by line; printed page 22 of the Department plan is PDF page 26; a wrong-page quote names the page it is really on."
+    },
+    {
+      "theme": "Old PDFs",
+      "kind": "support",
+      "intent": "Older reports extracted from old PDFs have ligatures, curly apostrophes and words broken at line ends; real quotes must pass, changed words must not.",
+      "fixtures": "report/sources_old_pdfs/",
+      "check": "Old-PDF quotes pass; the one-word misquote on line 47 still fails with the closest passage shown; clean-source results do not change."
+    },
+    {
+      "theme": "Numbers",
+      "kind": "add",
+      "intent": "It was a figure that got out wrong two years ago, so after the quotes come the numbers: when a sentence has a figure and a page locator (\"rents rose 11.2 per cent [@…, p. 9]\"), that figure should be on the cited page. She wants every such figure in draft 3 with its line and key, and whether the page has it or not.",
+      "fixtures": "none new",
+      "check": "17 number rows match; 4.0% equals 4.0 per cent and EUR 1,303 equals 1303; 'about 3 per cent' against 3.4 is rounded; line 59 is a mismatch; --strict fails on rounded figures."
+    },
+    {
+      "theme": "Uncited claims",
+      "kind": "add",
+      "intent": "Claim blocks (::: claim) in draft 4 need a citation; list the bare ones by section.",
+      "fixtures": "report/drafts/rent-pressure-draft4.md",
+      "check": "The three uncited claims (Beyond Dublin, Affordability, Conclusion) are listed; draft 3, which has no claim blocks, gives none; earlier results unchanged."
+    },
+    {
+      "theme": "Draft versions",
+      "kind": "add",
+      "intent": "Draft 5 is here, with the Supply and Affordability sections moved up and wording changed all over. She has to tell her co-authors what happened to the claims. Link each claim of draft 5 to the one it was in draft 4 and say whether it is unchanged, only moved, or new.",
+      "fixtures": "report/drafts/rent-pressure-draft5.md",
+      "check": "Three dropped hedges (may, appears to, may), one new and one removed claim, moved claims not called new; draft-5 quotes reported on draft 5's own lines."
+    },
+    {
+      "theme": "Source revised",
+      "kind": "reliability",
+      "intent": "The Office revised its Q2 release, notice included (`report/sources_revised/`), and draft 5 quotes the old edition all over. Which of the draft's quotes and numbers from it does the new edition no longer bear out?",
+      "fixtures": "report/sources_revised/",
+      "check": "The line-77 quote is changed; items after the inserted box are moved with their new page; the page-5 figure is unchanged."
+    },
+    {
+      "theme": "Annual review in seconds",
+      "kind": "optimise",
+      "intent": "The institute's annual review (`annual/`, 300 citations over 90 sources) has to go through the same checks before every review cycle, and it takes minutes. She wants it in seconds, with the same findings in the same order.",
+      "fixtures": "annual/",
+      "check": "The 50 problem rows match; under 20 s; identical output twice; draft-5 results unchanged."
+    },
+    {
+      "theme": "Annotated copy and review list",
+      "kind": "add",
+      "intent": "Until now the findings come out check by check, and her editor wants one list. For draft 5 write a review list as CSV that he can open in a spreadsheet: every problem from all the checks in draft order, with the line, the citation key and what is wrong.",
+      "fixtures": "none new",
+      "check": "The 21-row review list matches (incl. no locator, unknown key, uncited claims); a comment follows murphy2019; front matter and claim blocks survive."
+    },
+    {
+      "theme": "Config and handover",
+      "kind": "refactor",
+      "intent": "Her colleague Ciarán takes over the annual review, and his reports do not follow all of her habits. The rules that sit in the code (the hedge list, the name of the claim blocks, the source folders, the number tolerance) move into a `quotecheck.yaml` that he can edit. With her own values in it nothing may come out differently.",
+      "fixtures": "none new",
+      "check": "--strict is refused with a message; the hedge list comes from the config (adding 'arguably' reports it); the review list is unchanged; pytest passes."
+    }
+  ]
+}

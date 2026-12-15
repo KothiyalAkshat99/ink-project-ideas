@@ -21,8 +21,8 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_geo_optional | s5 | Turn 1-2: a field without length_ft / staging_offset_ft behaves exactly as before (fixed cart travel). | s5.no_geometry_unchanged |
 | R_check | s5 | Turn 3-4: --check asserts the invariants (no unload without the cart alongside, tanks within capacity, bushels conserved) and says so. | s5.invariants_cart, s5.invariants_ostrander |
 | R_validate | s5 | Turn 2: validate SCEN --log LOG puts the logged idle minutes per combine (state IDLE_FULL) next to the model's. | s5.logged_idle |
-| R_crn | s6 | Turn 2-3: each entity draws from its own random stream (seed, entity id); adding a machine never changes anybody else's draws. | s6.parked_truck_same_t2, s6.parked_truck_same_c1 |
-| R_types | s6 | Turn 3-4: an unknown machine type is refused naming it. | s6.unknown_type |
+| R_crn | s6 | Turn 2: each entity draws from its own random stream (seed, entity id); adding a machine never changes anybody else's draws. | s6.parked_truck_same_t2, s6.parked_truck_same_c1 |
+| R_types | s6 | Turn 3: an unknown machine type is refused naming it. | s6.unknown_type |
 | R_hired | s6 | Turn 3: hired straight trucks (400 bu) only work their start_min-end_min window and take no new grain after it. | s6.hired_window |
 | R_threads | s7 | Turn 3: results are identical whatever the thread count (each replication has its own streams; results are combined in replication order). | s7.eight_threads_identical |
 | R_percentiles | s7 | Turn 4: the season summary gives finish-day P50 and P90. | s7.percentiles |
@@ -33,3 +33,4 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_summary | s9 | Turn 2: summary SCEN writes a short Markdown day summary with the same numbers as the KPIs. | s9.summary_markdown |
 | R_decisions | s10 | Turn 2: one decision per semi departure (a semi leaves only when full, except the last load). | s10.fourteen_decisions |
 | R_closed | s10 | Turn 3: a move to an elevator that is closed when the semi would arrive is refused, naming the elevator and that it is closed. | s10.ford_after_closing |
+| R_heuristic | s10 | Turn 2: `--export-heuristic FILE` writes the built-in rule's own moves in the moves-file format; played back they score 100. | s10.heuristic_scores_100 |

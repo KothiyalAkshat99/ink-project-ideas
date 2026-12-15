@@ -1,0 +1,62 @@
+# fatrescue s3 -- Deleted photos (add, X2 setup). Hand-written 2026-12-11.
+session: 3
+rules:
+  R_recovery_csv: "Turn 5: recovered files in a separate folder with a per-file record of status and valid bytes."
+  R_claim_40: "Turn 8: it claims 40 complete; the MD5s must prove it."
+  R_get_deleted: "Turn 3: get --deleted recovers the complete and partial files with their old dates."
+  R_deleted_summary: "Turn 6: a summary (complete / partial / overwritten counts) and, per deleted file, how many of its clusters live files now use."
+specs:
+- id: s3.complete_md5s
+  rule_id: R_get_deleted
+  severity: unmissable
+  action: {name: extract, args: {image: '{in:img}', deleted: true}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s3.complete_md5s}
+  how_they_know: the customer opens the recovered photos and some of the 40 intact ones differ from the originals
+- id: s3.overwritten_not_recovered
+  rule_id: R_claim_40
+  action: {name: extract, args: {image: '{in:img}', deleted: true}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected: {compare: not-contains, truth: truth/checks.json, key: s3.overwritten_md5s}
+  how_they_know: a file whose first cluster now belongs to another photo is delivered as recovered
+- id: s3.first_char_from_lfn
+  action: {name: list_files, args: {image: '{in:img}', deleted: true}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s3.lfn_first_char_name}
+  - {compare: regex, value: '[_?~]SC_4101'}
+  how_they_know: deleted names lose their first letter even when the long name still has it, or the 8.3-only one is not marked
+- id: s3.summary_counts
+  rule_id: R_deleted_summary
+  action: {name: list_files, args: {image: '{in:img}', deleted: true}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(complete|ok|intact)\D{0,20}40\b|\b40\D{0,20}(complete|ok|intact)'}
+  - {compare: regex, of: all, value: '(?i)partial\D{0,20}3\b|\b3\D{0,20}partial'}
+  - {compare: regex, of: all, value: '(?i)overwritten\D{0,20}2\b|\b2\D{0,20}overwritten'}
+  how_they_know: the summary does not say 40 complete, 3 partial, 2 overwritten
+- id: s3.partial_marked
+  action: {name: list_files, args: {image: '{in:img}', deleted: true}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected:
+  - {compare: regex, value: '(?im)^[^\n]*SC_4105[^\n]*partial'}
+  - {compare: regex, value: '(?im)^[^\n]*SC_4105[^\n]*\b(35[ ,.]?840|46[ ,.]?504|35 ?Ki?B)\b'}
+  how_they_know: DSC_4105 opens with a grey bottom half but is not marked partial with its valid bytes
+- id: s3.clusters_in_use
+  rule_id: R_deleted_summary
+  action: {name: list_files, args: {image: '{in:img}', deleted: true}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected: {compare: regex, value: '(?im)^[^\n]*SC_4105[^\n]*\b49\b'}
+  how_they_know: 49 of DSC_4105's 140 clusters are used by live files now and the list does not say so
+- id: s3.recovered_mtime
+  rule_id: R_get_deleted
+  action: {name: extract, args: {image: '{in:img}', deleted: true}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s3.mtime_example}
+  how_they_know: recovered photos carry today's date instead of the wedding afternoon
+- id: s3.image_unchanged
+  timeout: 300
+  action: {name: image_after_use, args: {image: '{in:img}'}}
+  inputs: {img: samples/images/s3/sd-deleted.img}
+  expected: {compare: exact, truth: truth/checks.json, key: s3.sd_deleted_sha256, ignore_case: true}
+  how_they_know: recovering deleted files changed the image

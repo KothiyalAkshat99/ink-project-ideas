@@ -1,0 +1,68 @@
+# relayd s10 -- Protocol v2 (support). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 10
+rules:
+  R_dups: 'Turn 2-4: a v2 record re-sent with a sequence already held is dropped and counted as a duplicate.'
+specs:
+- id: s10.mixed_counts
+  severity: unmissable
+  action:
+    name: replay_counts
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      capture: '{in:cap}'
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-23_2027-10-05_mixed.cap
+  expected:
+  - compare: regex
+    value: (?mi)^\s*alarm\s*[,;:]\s*10\s*(?:[,;]|\r?$)
+  - compare: regex
+    value: (?mi)^\s*event\s*[,;:]\s*61\s*(?:[,;]|\r?$)
+  - compare: regex
+    value: (?mi)^\s*trend\s*[,;:]\s*7200\s*(?:[,;]|\r?$)
+  how_they_know: after the first v2 gateway came online, site 23's spool has the wrong number of records
+- id: s10.duplicates
+  rule_id: R_dups
+  action:
+    name: replay_counts
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      capture: '{in:cap}'
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-23_2027-10-05_mixed.cap
+  expected:
+    compare: regex
+    of: all
+    value: (?is)duplicate[^\n]{0,80}\b50\b|\b50\b[^\n]{0,80}duplicate
+  how_they_know: re-sent records after the reconnect are stored twice
+- id: s10.restart_no_new_duplicates
+  action:
+    name: replay_counts
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      capture: '{in:cap}'
+      restart: true
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-23_2027-10-05_mixed.cap
+  expected:
+  - compare: regex
+    value: (?mi)^\s*alarm\s*[,;:]\s*10\s*(?:[,;]|\r?$)
+  - compare: regex
+    value: (?mi)^\s*event\s*[,;:]\s*61\s*(?:[,;]|\r?$)
+  - compare: regex
+    value: (?mi)^\s*trend\s*[,;:]\s*7200\s*(?:[,;]|\r?$)
+  how_they_know: after a hard kill and restart of the relay the mixed v1/v2 spool comes back with records lost or doubled

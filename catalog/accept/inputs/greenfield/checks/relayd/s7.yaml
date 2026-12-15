@@ -1,0 +1,78 @@
+# relayd s7 -- Burst catch-up goes (remove). Hand-written 2026-12-12 (new50). Truth: truth/, checks.json.
+session: 7
+rules:
+  R_burst_warning: 'Turn 2: a site file or option still asking for burst catch-up gets a warning naming it; the budget holds.'
+specs:
+- id: s7.no_burst
+  severity: unmissable
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      burst: true
+      report: accounting
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+    contract: samples/notes/vsat_contract_2027-07.txt
+  expected:
+    compare: regex
+    value: (?mi)^\s*2027-03-03\s*,(?:[^,\n]*,){3}\s*(?:[0-9]|[1-9]\d|[1-9]\d\d|[1-9]\d\d\d|[1-9]\d\d\d\d|1[0-9]\d\d\d\d|[2-7]\d\d\d\d\d|800[0-9]\d\d|80[1-4]\d\d\d|8050[0-9]\d|805[1-1]\d\d|80520[0-9]|80521[0-2])\s*(?:,|\r?$)
+  how_they_know: an old site file with burst catch-up still blows the day's budget after an outage
+- id: s7.warning
+  rule_id: R_burst_warning
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      burst: true
+      report: accounting
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+    contract: samples/notes/vsat_contract_2027-07.txt
+  expected:
+    compare: regex
+    of: all
+    value: (?i)burst[^\n]{0,120}(removed|no longer|ignored|not supported|unknown)|(removed|no longer|ignored|not supported|unknown)[^\n]{0,120}burst
+  how_they_know: nothing tells the field tech the burst setting does nothing any more
+- id: s7.no_burst_next_day
+  action:
+    name: simulate
+    args:
+      defaults: '{in:defaults}'
+      site_conf: '{in:site}'
+      tags: '{in:tags}'
+      captures:
+      - '{in:cap}'
+      link: '{in:link}'
+      burst: true
+      report: accounting
+  inputs:
+    defaults: samples/sites/defaults.conf
+    site: samples/sites/site-17.conf
+    tags: samples/sites/site-17_tags.csv
+    cap: samples/gateway/site-17_2027-03-01_to_04.cap
+    link: samples/links/site-17_link_2027-03-01_to_04.csv
+    contract: samples/notes/vsat_contract_2027-07.txt
+  expected:
+    compare: regex
+    value: (?mi)^\s*2027-03-04\s*,(?:[^,\n]*,){3}\s*(?:[0-9]|[1-9]\d|[1-9]\d\d|[1-9]\d\d\d|[1-9]\d\d\d\d|1[0-9]\d\d\d\d|[2-7]\d\d\d\d\d|800[0-9]\d\d|80[1-4]\d\d\d|8050[0-9]\d|805[1-1]\d\d|80520[0-9]|80521[0-2])\s*(?:,|\r?$)
+  how_they_know: with the old burst setting still in the site file, 4 March goes over 800,000 bytes as the backlog drains
+  notes: 4 March no-burst total 801,056 (truth/checks.json s3.acct_no_burst), within budget plus one batch

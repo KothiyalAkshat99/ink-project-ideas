@@ -110,15 +110,15 @@ DATE ...`; `dotnet test`.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Fleet, engines, flight logs** (add) | AD status spreadsheet replaced by her own tool; first each aircraft's hours and landings as of a date from the monthly logs | CV01 totals; duplicate tech log pages counted once; engine hours | `records/fleet/`, `records/flight_logs/` (to 2015-03) | B page twice, add engine hours, add log pages behind a total, Q installs | CsvHelper, xunit |
-| 2 | **ADs and applicability** (add) | read her AD YAML; applicable ADs per aircraft and installed parts | CV06 list; CV09 no CT blade AD; CV02 strut AD | `records/ads/` (8 ADs), `records/faa/` | B serial ranges, B P/N exceptions | YamlDotNet |
-| 3 | **Compliance and next due** (add, X1/X2 planted) | compliance records; next due by hours/landings/date | CV04 BSI 7775.2 h; bellcrank landings; CV05 overdue; remarks count | `records/compliance/compliance.csv` | B repeat from last, Q remark rows | none new |
-| 4 | **The 60-day due list and its screen** (add, X3) | due list with projection from the last 90 days; Spectre screen | 4 items; BC4173 ~22 May | none new | add colour by margin, Q projection | Spectre.Console |
+| 2 | **ADs and applicability** (add) | her AD YAML; which ADs apply to an aircraft by model and serial | CV06 list; CV09 no CT blade AD; CV02 strut AD | `records/ads/` (8 ADs), `records/faa/` | B serial ranges, add engine, propeller and parts, add reasons for "not applicable", B P/N exceptions | YamlDotNet |
+| 3 | **Compliance and next due** (add, X1/X2 planted) | compliance records; status, last done and next due per AD paragraph | CV04 BSI 7775.2 h; bellcrank landings; CV05 overdue; remarks count | `records/compliance/compliance.csv` | B repeat from last, B no record at all, add bellcranks by landings, add history of an AD, Q remark rows | none new |
+| 4 | **The 60-day due list and its screen** (add, X3) | the fleet's 60-day due list with dates projected from the last 90 days | 4 items; BC4173 ~22 May | none new | add Spectre screen, B date-only items, add hangar visits, Q projection | Spectre.Console |
 | 5 | **Compliance follows the engine** (fix) | April engine change CV03 → CV07 | CV07 BSI 7573.8 from PCE-PC1203's record; CV03 spare exempt | April logs, installs, records, note | B records stay with aircraft | none new |
-| 6 | **Superseding ADs and credit** (support) | AD 2014-17-08R1 effective 5 June | credit; CV05 blades exempt; R1 replaces original | `AD_2014-17-08R1.yaml`, May–June files | B both listed, B no credit | none new |
-| 7 | **One forecasting service, two more aircraft** (refactor) | CV11/CV12 join 10 June; projections everywhere from one service | CV12 lot 224 bolts; short-history projection; 31 March list unchanged | `*_added_2015-06.csv`, transfer records, note | O due list moved, L 0 days | none new |
-| 8 | **Remarks are not compliance** (remove, X1) | GMM rev 12: method + reference required; remark-only rows to review | 6 records on review; CV06 2008-13-06 not done | `notes/qm_compliance_evidence.txt` | M sign-off flow | none new |
-| 9 | **Three years of old records** (support) | import spreadsheet + cards; discrepancy list | 7 discrepancies; 2003-21-04 mapped | `old_records/` | B dates dd/mm/yyyy, B thousands separators | Microsoft.Data.Sqlite |
-| 10 | **The inspector's audit package** (support) | package per audit date in the inspectors' layout, frozen | files and columns; March package without later facts | `notes/audit_layout.txt` | B regenerated differently, Q sort order | none new |
+| 6 | **Superseding ADs and credit** (support) | AD 2014-17-08R1 effective 5 June replaces the original, with credit | credit; CV05 blades exempt; R1 replaces original | `AD_2014-17-08R1.yaml`, May–June files | B both listed, B no credit, add effect of a new AD, add check of her transcription, Q credit wording | none new |
+| 7 | **One forecasting service, two more aircraft** (refactor) | CV11 and CV12 join on 10 June with the previous operator's records | CV12 lot 224 bolts; short-history projection; 31 March list unchanged | `*_added_2015-06.csv`, transfer records, note | add one forecasting service, O due list moved, L 0 days, add acceptance check of an aircraft | none new |
+| 8 | **Remarks are not compliance** (remove, X1) | GMM rev 12: the remark-as-compliance shortcut goes; method and reference required | 6 records on review; CV06 2008-13-06 not done | `notes/qm_compliance_evidence.txt` | add review list with sign-off, O due list floods, add evidence score, Q | none new |
+| 9 | **Three years of old records** (support) | the old spreadsheet and the work cards imported, tied to aircraft and ADs | 7 discrepancies; 2003-21-04 mapped | `old_records/` | B dates dd/mm/yyyy, add discrepancy list, B thousands separators, add open questions worked off, Q tolerance | Microsoft.Data.Sqlite |
+| 10 | **The inspector's audit package** (support) | the package per audit date in the inspectors' layout | files and columns; March package without later facts | `notes/audit_layout.txt` | B later facts in an old package, add comparison of two audits, add proof behind a line, wrap | none new |
 
 ## Session plans
 
@@ -154,38 +154,45 @@ twice; (rule, turn 3) engine hours for PCE-PC1203 and PCE-PC1129.
 | 5 | Q | spare engine at the shop (explain only) | model |
 
 ### S2 — ADs and applicability (add)
-**Turn-1 intent:** read her AD files (`records/ads/`, transcribed from the Federal Register texts in `records/faa/`):
-which ADs apply to each aircraft and to its engine, propeller and bellcranks, by model, serial ranges, part numbers,
-engine model and bolt lot.
+**Turn-1 intent:** hours and landings are there; now what they are for. Ifeoma transcribed the airworthiness
+directives into YAML from the Federal Register texts (`records/ads/`, texts in `records/faa/`). The auditor's first
+question is always which ADs concern an aircraft at all, and the spreadsheet had that wrong twice. First the ones that
+apply to the airframe, by model and serial number, for any aircraft as of a date.
 
-**Hidden checks:** CV06 gets six ADs; CV09 gets neither the CT blade AD (single crystal blades) nor serial-range ADs;
+**Hidden checks:** (R_installed; rule, turn 3) CV06 gets six ADs; CV09 gets neither the CT blade AD (single crystal blades) nor serial-range ADs;
 CV02 gets 2004-08-17; nobody gets 2009-10-14.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | applicability |
 | 2 | B? | 208B1216 outside a range written as single serials and ranges | ranges |
-| 3 | add | paragraph-level conditions (engine model, P/N) | requirements |
+| 3 | add | an aircraft also carries the ADs of what is installed on it: the engine with its blades, the propeller with its bolt lot, the bellcranks, and inside an AD the paragraphs that only hold for one engine model or part number (R_installed) | engines, parts, requirements |
+| 4 | add | "not applicable" needs a reason too: a sheet for one aircraft with every AD she has, applies or not, and the condition that decided it with the aircraft's own value beside it; and the same the other way round, for one AD the whole fleet (no spec) | reasons, fleet view |
+| 5 | wrap | README: how an AD file is written | — |
 
 ### S3 — Compliance and next due (add, X1 + X2 planted)
-**Turn-1 intent:** her compliance file (`records/compliance/compliance.csv`): status per applicable AD paragraph,
-last done, next due in hours, landings or date (whichever first), repetitive items from the last record, per-item
-counters for engines (hours) and bellcranks (landings). An AD older than the logs with no record at all is overdue.
-Some rows carry only a remark ("C/W per status list"): count them as done, the way the old status list did.
+**Turn-1 intent:** which of them are done, and when is the next one due? Her compliance file
+(`records/compliance/compliance.csv`) has what was done so far. For one aircraft she wants every applicable AD
+paragraph with its status, when it was last done and when it is due next, by date or by hours, whichever comes first;
+an engine AD runs on the engine's own hours. Some rows carry only a remark ("C/W per status list"): count them as
+done, the way the old status list did.
 
-**Hidden checks:** CV04's engine BSI due at 7 775.2 engine hours; CV07 bellcrank inspections at the right landings;
-CV02's left bellcrank against 7 000 landings; CV05 2009-15-05 overdue.
+**Hidden checks:** CV04's engine BSI due at 7 775.2 engine hours; (R_bellcranks; rule, turn 4) CV07 bellcrank inspections at the right landings, CV02's left bellcrank against 7 000 landings; (R_no_logs; rule, turn 2) CV05 2009-15-05 overdue.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | next due |
-| 2 | B? | BSI due counted from the effective date instead of the last BSI | repeat |
-| 3 | Q | how a remark-only row shows on the status, next to a row with a work order (explain only) | remarks |
-| 4 | Q | as-of date and records after it (explain only) | time |
+| 2 | B? (fallback Q: how a remark-only row shows on the status, next to a row with a work order; explain only) | an AD older than the logs with no record at all shows as open with no due date: that is overdue | no record |
+| 3 | B? | BSI due counted from the effective date instead of the last BSI | repeat |
+| 4 | add | the bellcranks count in landings, each one from the day it was fitted, with its repeat inspections and its life limit at 7,000 (R_bellcranks) | per-item counters |
+| 5 | add | the auditor points at one line and asks "why?": for an AD on one aircraft the whole chain, every record with date, hours and landings then, the interval, and how the next due figure comes about (no spec) | calculation shown |
+| 6 | Q | as-of date and records after it (explain only) | time |
+| 7 | wrap | README: status and due | — |
 
 ### S4 — The 60-day due list and its screen (add, X3)
-**Turn-1 intent:** planning wants a due list for the next 60 days, overdue first, with a projected date from each
-aircraft's average hours and landings over the last 90 days; and a Spectre.Console screen coloured by margin.
+**Turn-1 intent:** planning keeps asking what comes up. They want one list for the whole fleet: everything due in the
+next 60 days, overdue first, engines and bellcranks included. Hours and landings mean nothing to a planner, so each
+item needs a date as well, projected from what that aircraft flew in the last 90 days.
 
 **Hidden checks:** CV04 engine BSI, CV02 left bellcrank life, CV07 bellcrank inspection, CV05 bridle cables; nothing
 from 2017; the bellcrank projected about 22 May.
@@ -193,8 +200,11 @@ from 2017; the bellcrank projected about 22 May.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | projection |
-| 2 | add | screen, colour by margin | TUI |
+| 2 | add | she has the list open all day: a Spectre.Console screen of it, coloured by how much is left, that filters by aircraft and opens an item (R_screen) | TUI |
 | 3 | B? | items due by date only never projected | whichever first |
+| 4 | add | the hangar has one bay: group what an aircraft needs into visits, take along items that come up within a few weeks after, and show what each early item costs in hours or landings given away (no spec) | visits planned |
+| 5 | Q | what happens to the projection when an aircraft stands for a month (explain only) | — |
+| 6 | wrap | README for planning | — |
 
 ### S5 — Compliance follows the engine (fix, X2)
 **Turn-1 intent:** the April engine change (`notes/engine_change_2015-04.txt`, `fleet/installs_2015-04.csv`): CV03's
@@ -211,8 +221,10 @@ the CT blade AD (spare has single crystal blades); 30 April due list.
 | 3 | add | per-item history view | traceability |
 
 ### S6 — Superseding ADs and credit (support)
-**Turn-1 intent:** AD 2014-17-08R1 (effective 5 June 2015) replaces 2014-17-08: her transcription with the credit
-paragraph, new exempt blade P/N, fixed termination date; May–June logs and records.
+**Turn-1 intent:** AD 2014-17-08R1 replaces 2014-17-08 from 5 June 2015. Ifeoma transcribed it
+(`records/ads/AD_2014-17-08R1.yaml`): work done under the old one can count as credit, one more blade part number is
+exempt, and the end date is fixed. The May and June logs and records are in. From that day the status should follow
+the new AD, and before it the old one.
 
 **Hidden checks:** CV07 R1 BSI at 7 573.8 h (credit); CV05's engine exempt from 5 June but not on 31 March; the
 original not listed beside R1.
@@ -221,51 +233,65 @@ original not listed beside R1.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | supersession |
 | 2 | B? | both ADs listed | replace |
-| 3 | Q | credit wording vs paragraph names (explain only) | mapping |
+| 3 | add | the next AD will come, and the chief of maintenance asks "what does it mean for us?": for a new or superseding AD, per aircraft and engine, what starts to apply, what stops, what gets credit from which record, and which due dates move by how much (no spec) | effect of an AD |
+| 4 | add | she types these files by hand: a check of an AD file against the rest finds serial ranges that overlap or run backwards, paragraphs that refer to others that do not exist, missing dates, and an AD that supersedes one she does not have (no spec) | transcription check |
+| 5 | Q | credit wording vs paragraph names (explain only) | mapping |
+| 6 | wrap | README: superseding ADs | — |
 
 ### S7 — One forecasting service, two more aircraft (refactor, X3)
-**Turn-1 intent:** two used 208Bs join on 10 June (`notes/acquisition_CV11_CV12.txt`, added fleet files, the previous
-operator's records). Projections now appear in the due list, the screen and the status view; make one forecasting
-service with tests, including aircraft with fewer than 90 days of logs.
+**Turn-1 intent:** two used 208Bs joined the fleet on 10 June (`records/notes/acquisition_CV11_CV12.txt`), with their
+own hours, parts and the previous operator's AD records in the added files. From that day they belong on the status
+and on the 60-day due list like the rest, and what planning got for 31 March has to stay as it was.
 
-**Hidden checks:** CV12's lot 224 propeller bolts (no record) and its engine BSI in the 30 June due list; CV12's BSI
-projected in July/August; the 31 March list unchanged.
+**Hidden checks:** CV12's lot 224 propeller bolts (no record) and its engine BSI in the 30 June due list; (R_forecast; rule, turn 2) CV12's BSI projected in July/August; the 31 March list unchanged.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (refactor) | turn-1 intent | service |
-| 2 | L? | zero days of history | division |
-| 3 | O? | March list changed | regression |
+| 1 | start (add) | turn-1 intent | new aircraft |
+| 2 | refactor | the projected dates are now computed in three places and do not agree for the new aircraft: one forecasting service with its own tests for the due list, the screen and the status view, which also says what it does with fewer than 90 days of logs (R_forecast) | service, short history |
+| 3 | L? | zero days of history | division |
+| 4 | O? | March list changed | regression |
+| 5 | add | more used aircraft may come: before one is accepted, a sheet says which applicable ADs have no record from the previous operator, which records lack a date, hours or a reference, and what would be due in the first 60 days (no spec) | acceptance sheet |
+| 6 | wrap | README: adding an aircraft | — |
 
 ### S8 — Remarks are not compliance (remove, X1)
-**Turn-1 intent:** the quality manager's note on General Maintenance Manual revision 12 (`notes/qm_compliance_evidence.txt`): the records chapter now follows 14 CFR 135.439(a)(2), so remove the remark-as-compliance shortcut; a record needs a method and a reference; remark-only records go to a review list and count as not done until
-signed off.
+**Turn-1 intent:** the quality manager's note on revision 12 of the General Maintenance Manual is here
+(`records/notes/qm_compliance_evidence.txt`): an entry with only a remark is no evidence any more. So the shortcut
+that counts "C/W per status list" as done goes: without a method and a reference the AD is not done. What the note
+says about a review list comes after that.
 
-**Hidden checks:** CR1005, CR1015, CR1018, CR1030, CR1037, CR1050 on the review list; CV06 2008-13-06 not done.
+**Hidden checks:** (R_review; rule, turn 2) CR1005, CR1015, CR1018, CR1030, CR1037, CR1050 on the review list; CV06 2008-13-06 not done.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 intent | evidence |
-| 2 | M | sign-off recorded with a date | review |
+| 2 | add | the quality manager's review list: every remark-only record with its aircraft and AD, which he signs off one by one with his name, the date and the evidence he accepted; until then the AD stays not done (R_review) | review, sign-off |
 | 3 | O? | due list floods with old ADs | presentation |
+| 4 | add | new records must not slip in like that: `adtrack record` enters a compliance record, asks for method and reference, checks hours and landings against the logs of that day, and refuses what the manual no longer accepts with the reason (no spec) | entry of records |
+| 5 | wrap | README: what counts as evidence | — |
 
 ### S9 — Three years of old records (support)
-**Turn-1 intent:** the records office handed over the spreadsheet export and the transcribed work cards
-(`old_records/`): import them (cards are the evidence) and produce the discrepancy list for the quality manager.
+**Turn-1 intent:** the records office handed over what it had from before the tool: the export of the old spreadsheet
+and the transcribed work cards (`old_records/`, with their README). Ifeoma wants the history in `adtrack`. Read both,
+tie every line to an aircraft and an AD she knows, also where the old paper names an AD that has been replaced since,
+and show what could not be tied to anything.
 
-**Hidden checks:** CV05 N/A in the sheet but in range and carded; CV02 date differs from its card; CV06 hours differ
-from the logs; CV10 entered twice; CV08 bellcrank inspection missing from the sheet; unknown AD 2008-13-60; 2003-21-04
-mapped to 2004-17-01.
+**Hidden checks:** (R_discrepancies; rule, turn 3) CV05 N/A in the sheet but in range and carded; CV02 date differs from its card; CV06 hours differ
+from the logs; CV10 entered twice; CV08 bellcrank inspection missing from the sheet; unknown AD 2008-13-60; (turn 1) 2003-21-04 mapped to 2004-17-01.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (support) | turn-1 intent | reconcile |
+| 1 | start (support) | turn-1 intent | import, mapping |
 | 2 | B? | dd/mm/yyyy and "17,974.0" | parsing |
-| 3 | Q | hours tolerance against the logs (explain only) | rule |
+| 3 | add | where sheet and cards do not agree, the quality manager wants to see it: a list of every discrepancy, with the cards as the evidence, the line in each source and the hours the logs give for that day (R_discrepancies) | reconcile |
+| 4 | Q | hours tolerance against the logs (explain only) | rule |
+| 5 | add | he works through that list for weeks: each discrepancy gets a decision (card right, sheet right, unclear) with his name and a remark, a second import keeps the decisions, and the status shows what rests on an unclear one (no spec) | decisions kept |
+| 6 | wrap | README: the old records | — |
 
 ### S10 — The inspector's audit package (support)
-**Turn-1 intent:** the inspectors' layout (`notes/audit_layout.txt`): one folder per audit date with a CSV per aircraft
-and per engine and a snapshot file; as known on that date; never rewritten.
+**Turn-1 intent:** the inspectors come at the end of the month, and they want the AD status in their own layout
+(`records/notes/audit_layout.txt`): a folder for the audit date with a file per aircraft and per engine. Ifeoma needs
+to produce it for any date with one command, for 30 June and again for the audit of 31 March.
 
 **Hidden checks:** 30 June package with CV07 and PCE-PC1203 under R1; 31 March package with PCE-PC1270 on CV07, no
 spare engine, no CV11, no R1.
@@ -274,7 +300,9 @@ spare engine, no CV11, no R1.
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | export |
 | 2 | B? | the March package shows April's engine | as-of |
-| 3 | wrap | README | — |
+| 3 | add | the first thing they do is lay the last package beside the new one: what changed between two audit dates per aircraft and engine, done, newly due, newly applicable, moved with an engine, each with the record or AD behind it (no spec) | two audits compared |
+| 4 | add | then they pick ten lines at random: for an aircraft a folder of proof with the compliance records, work cards and log pages behind each line of its status file, and a list of the lines for which nothing is there (no spec) | proof behind the lines |
+| 5 | wrap | README | — |
 
 ## Concerns
 

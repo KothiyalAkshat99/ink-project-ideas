@@ -1,0 +1,152 @@
+# One-page card for ranked-microcontroller-wake-up-budget-tracer (wakebudget) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml +
+# machine_needs). Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-microcontroller-wake-up-budget-tracer.md. Written 2026-12-11
+# by the phase 2 enrichment pass.
+project: wakebudget-i1
+idea: ranked-microcontroller-wake-up-budget-tracer
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: wakebudget-i1
+ses_prefix: gfwb
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'wakebudget: a C11 CLI (CMake + Ninja, Unity, libm only) for a firmware engineer at an agritech startup. It parses
+  Zephyr UART logs of a LoRaWAN soil probe, integrates Power Profiler Kit II current captures, aligns the two clocks with
+  the D0 channel, attributes charge to each wake reason, compares firmware versions, keeps unlogged activity apart, rebuilds
+  timelines across RTC wraps and brown-outs, projects battery life with temperature derating, streams multi-million-row captures
+  in little memory and exports per-wake energy for the test rig. No web output.'
+stack:
+  language: C11, CMake + Ninja, Unity 2.6.0 (vendored), libm only; offline
+  deps_by_session:
+    s1:
+    - Unity 2.6.0 (vendored)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: firmware engineer at an agritech
+    startup (nRF52840, Zephyr logs, Power Profiler Kit II captures, CI on recorded traces), writes C'
+roadmap:
+- n: 1
+  theme: Read the log
+  kind: add
+  turn1_intent: 'Henrik is building `wakebudget`, a C command-line tool for CI and the Raspberry Pi next to the test rig, to find out where the soil probe''s battery goes: sales promised five years, field units die in two, and the Power Profiler app cannot tie a current spike to what woke the chip. First the wakes themselves: here is a night of UART log from probe 07 (`logs/probe07-uart.log`); parse every wake with its reason (RTC, LoRa TX/RX1/RX2, GPIO rain gauge) and count them per reason. One wake line has no reason; list it separately. Unity is in `third_party/`.'
+  fixtures:
+  - logs/probe07-uart.log
+  hidden_checks: Counts per reason including the reasonless wake match, and that wake is listed with its timestamp.
+- n: 2
+  theme: Integrate the current
+  kind: add
+  turn1_intent: The wakes are only half of it; now the current. This is the PPK2 export of 10 minutes of that night (`ppk/probe07-ppk2-1000.csv`,
+    6 million rows at 10 kS/s). Henrik wants to know how much charge went in those ten minutes, in µAh, and the average
+    current, so he can hold it against what the Power Profiler app shows.
+  fixtures:
+  - ppk/probe07-ppk2-1000.csv
+  hidden_checks: Total and average within 0.1 percent; the floor is the median, 3.10 uA.
+- n: 3
+  theme: Line up the clocks
+  kind: add
+  turn1_intent: 'Log and capture do not agree: log time and PPK time are a few hundred ms apart and drift. On the rig D0
+    is wired and high during every wake, so the capture itself shows when the wakes were. Henrik wants the two lined up
+    with it, and to see the offset and the drift.'
+  fixtures: []
+  hidden_checks: Offset within 1 ms and drift within 3 ppm, also on an unseen probe with negative drift.
+- n: 4
+  theme: Charge per wake
+  kind: add
+  turn1_intent: 'Now both halves fit together, so the question he started with: what does each kind of wake cost? Henrik
+    wants the charge per wake reason for the ten minutes, in µC. He suspects the LoRa RX windows.'
+  fixtures: []
+  hidden_checks: Per-reason charges match within 3 uC on two probes; duty cycle matches.
+- n: 5
+  theme: Firmware comparison
+  kind: add
+  turn1_intent: Firmware 1.5 shortens the RX2 timeout, and Henrik needs to show that it helps. The rig replayed the same
+    workload with 1.4 and 1.5 (`replay/`, a log and a capture each). He wants the two compared per wake reason, so it is
+    plain where the difference comes from.
+  fixtures:
+  - replay/replay-fw1.4-uart.log
+  - replay/replay-fw1.4-ppk2.csv
+  - replay/replay-fw1.5-uart.log
+  - replay/replay-fw1.5-ppk2.csv
+  hidden_checks: The per-reason comparison matches; the saving is all in the RX2 window.
+- n: 6
+  theme: Unattributed activity
+  kind: support
+  turn1_intent: 'Some current spikes have no line in the log at all. Whatever they are, they must not be folded into the
+    nearest wake and must not hide in the sleep current: keep them apart as unattributed, each with its start and charge.'
+  fixtures: []
+  hidden_checks: The five spikes and the sleep charge without them match; wake charges are unchanged.
+- n: 7
+  theme: RTC wraps and resets
+  kind: reliability
+  turn1_intent: 'A log from the field: probe 11 (`logs/probe11-uart.log`) still runs firmware 1.2, whose stamps come from
+    the 24-bit RTC and start again from zero every few minutes. The tool reads that as time running backwards. Henrik wants
+    one timeline that only goes forward. There is a brown-out reset in the middle of that log as well; that comes after
+    the wraps.'
+  fixtures:
+  - logs/probe11-uart.log
+  hidden_checks: The two segments with their wake counts and times match.
+- n: 8
+  theme: Battery projection
+  kind: add
+  turn1_intent: '"so how long will it live?" sales asks, and five years was the promise. Henrik has a week of window summaries
+    from probe 07 (`week/probe07-week-windows.csv`) and the cell''s numbers in his own words (`week/cell-notes.txt`). He
+    wants the battery life projected from them in years, with the number of windows the estimate rests on.'
+  fixtures:
+  - week/probe07-week-windows.csv
+  - week/cell-notes.txt
+  hidden_checks: 157 windows used and 2.45 years within 0.2 percent.
+- n: 9
+  theme: Streaming speed
+  kind: optimise
+  turn1_intent: 'A week at the rig''s rate is far bigger than ten minutes, and even those take minutes and eat RAM. The
+    tool should read a capture as a stream: the 10-minute capture in under 10 seconds and with little memory, on the Pi
+    too, and with the same numbers as before, the sleep floor and the charge per reason included.'
+  fixtures: []
+  hidden_checks: Integration takes at most 10 s and 48 MB RSS with unchanged results.
+- n: 10
+  theme: Rig handover
+  kind: remove
+  turn1_intent: The tool moves to the test rig for good. The rig's Python wants the energy of every single wake as a CSV
+    that adds up to the totals per reason, so it can replay a night without the raw capture.
+  fixtures: []
+  hidden_checks: Exported wakes add up to the per-reason truth; a capture without D0 is refused with a reason.
+assets:
+  manifest: assets/ranked-microcontroller-wake-up-budget-tracer/ASSETS.md
+  file_manifest: assets/ranked-microcontroller-wake-up-budget-tracer/MANIFEST.json
+  samples: assets/ranked-microcontroller-wake-up-budget-tracer/samples/
+  check_inputs: assets/ranked-microcontroller-wake-up-budget-tracer/check_inputs/
+  generators: assets/ranked-microcontroller-wake-up-budget-tracer/gen/
+  truth: assets/ranked-microcontroller-wake-up-budget-tracer/truth/
+checks:
+  dir: checks/ranked-microcontroller-wake-up-budget-tracer/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: gcc (C11), CMake >= 3.20, Ninja; Unity vendored as source
+  system_libs: none (libm)
+  system_packages: []
+  jade_ok: true
+  qa_tools: python3 + numpy to generate the captures at staging (gen/make_assets.py, about 10 s); not needed at check time
+  display: headless
+  deps_by_session:
+    s1:
+    - unity-2.6.0 source in third_party/unity
+  staging_per_session_mb:
+    s1: 0.07
+    s2: 131
+    s3: 131
+    s4: 131
+    s5: 208
+    s6: 208
+    s7: 208
+    s8: 208
+    s9: 208
+    s10: 208
+  build_dirs_mb:
+    build: 10
+  difficulty: 3
+  asset_tier: generated

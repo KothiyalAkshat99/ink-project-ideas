@@ -107,14 +107,14 @@ the bench. Prompts quote what Dominik sees (an RMA, a line-log line, a transcrip
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **One board on the bench** (add) | own station program after RMA-2291; first `run`: plan, limits and station config, SCPI to the bench's instruments, one PASS/FAIL line per board of lot 2511 | 3 bad boards fail at the right step; good ones pass; readings kept; broken plan/limits don't crash | `bench/simbench.py`, `bench/README.txt`, `plans/SB-200_revC.plan`, `limits/SB-200_revC_ALL.csv`, `config/station_A.ini`, `bench/boards_lot2511.csv`, `queues/lot2511.txt`, `notes/RMA-2291_return.txt` | B pty echo, B timeout, add batch, wrap | none (libc) |
-| 2 | **Serials, history and retests** (add) | per-unit history across stations; retest policy (max attempts, repeatable steps); auto-retest of repeatable steps, final result only | bounce boards pass, IQ fault fails; history shows EOL-A FAIL then EOL-B PASS; 4th attempt refused | `bench/boards_lot2512.csv`, `queues/lot2512.txt`, `queues/lot2512_iq_rescans.txt`, `config/retest_policy.ini`, `config/station_B.ini`, `bench/boards_lot2511_rework.csv`, `queues/rework_one.txt` | add history, B IQ retried, Q shared store | none |
-| 3 | **The operator screen** (add) | ANSI operator screen: scan, steps with readings, big PASS/FAIL, notes, supervisor abort; works with piped keys | PASS and FAIL screens; Ctrl-A + PIN aborts; wrong PIN does not | `notes/operator_screen.txt` | B pipe vs tty, add notes, Q colours | none |
+| 2 | **Serials, history and retests** (add) | auto-retest of repeatable steps by the retest policy | bounce boards pass, IQ fault fails; history shows EOL-A FAIL then EOL-B PASS; 4th attempt refused | `bench/boards_lot2512.csv`, `queues/lot2512.txt`, `queues/lot2512_iq_rescans.txt`, `config/retest_policy.ini`, `config/station_B.ini`, `bench/boards_lot2511_rework.csv`, `queues/rework_one.txt` | add history, B IQ retried, Q shared store | none |
+| 3 | **The operator screen** (add) | an ANSI operator screen: scan, steps with readings, big PASS/FAIL | PASS and FAIL screens; Ctrl-A + PIN aborts; wrong PIN does not | `notes/operator_screen.txt` | B pipe vs tty, add notes, Q colours | none |
 | 4 | **The new meter on EOL-C** (support) | a second DMM family (CONF + READ?, no MEAS, E-notation); driver profiles per station; his bench transcript | lot 2511 on EOL-C gives the same results and fail steps | `config/station_C.ini`, `transcripts/EOL-C_VX6500_2025-05-12.log` | B MEAS hangs, B +9.9E37 parsing, Q profiles | none |
-| 5 | **Limits versions on every result** (add) | limits per product revision and customer; plan and limits SHA-256 on every record; report by limits version | Norrvik fails 3 boards Kelbrook passes; hashes in records; 10/10 vs 7/10 | `limits/SB-200_revC_NORRVIK.csv`, `limits/SB-200_revC_KELBROOK.csv`, `bench/boards_lot2513.csv`, `queues/lot2513.txt` | B hash of parsed vs stored, add report, Q edit lock | none |
+| 5 | **Limits versions on every result** (add) | limits per product revision and customer | Norrvik fails 3 boards Kelbrook passes; hashes in records; 10/10 vs 7/10 | `limits/SB-200_revC_NORRVIK.csv`, `limits/SB-200_revC_KELBROOK.csv`, `bench/boards_lot2513.csv`, `queues/lot2513.txt` | B hash of parsed vs stored, add report, Q edit lock | none |
 | 6 | **No silent retests** (remove) | Norrvik's STR-0410 rev E: remove auto-retest from s2; every attempt a record, counted, shown with its number | marginal board fails on a single scan; its 3 attempts and readings recorded; "attempt 3" shown | `notes/NORRVIK_STR-0410_revE_retest.txt`, `queues/lot2512_rescans.txt` | O history counts, add attempt display, wrap | none |
-| 7 | **Golden unit and fixture wear** (add) | golden unit at shift start against tighter limits; pogo cycle counter with a service lock | no production before golden; drifted golden locks; wear lock after 5 clamps | `bench/boards_golden_ok.csv`, `bench/boards_golden_drifted.csv`, `limits/SB-200_revC_GOLDEN.csv`, `config/station_A_fixture_F07.ini`, `queues/shift_start_golden.txt`, `queues/shift_start_no_golden.txt` | B golden counted in yield, Q who resets, add counter | none |
+| 7 | **Golden unit and fixture wear** (add) | golden unit passes tighter limits at shift start, or no production | no production before golden; drifted golden locks; wear lock after 5 clamps | `bench/boards_golden_ok.csv`, `bench/boards_golden_drifted.csv`, `limits/SB-200_revC_GOLDEN.csv`, `config/station_A_fixture_F07.ini`, `queues/shift_start_golden.txt`, `queues/shift_start_no_golden.txt` | B golden counted in yield, Q who resets, add counter | none |
 | 8 | **The heavy board settles** (reliability, fix) | line log: every SB-200H failed low; settle rule from the scope measurement | good SB-200H pass; 5.16 V board fails; creeping VREF fails not-settled; SB-200 no slower | `plans/SB-200H_revA.plan`, `limits/SB-200H_revA_ALL.csv`, `bench/boards_lot2520H.csv`, `queues/lot2520H.txt`, `notes/settle_spec.txt`, `logs/EOL-B_2025-06-03_line.log` | B last reading at timeout, O light boards slower | none |
-| 9 | **Yield and Pareto** (add) | first-pass vs final yield and failure Pareto per station, product, limits version and day; CSV for customer quality reviews | EOL-B 60 % / 90 %; EOL-A 75 %; VREF top on EOL-B | (records from the lots) | B FPY counts retests, add CSV, Q golden excluded | none |
+| 9 | **Yield and Pareto** (add) | first-pass versus final yield per station, product, limits version and day, as CSV | EOL-B 60 % / 90 %; EOL-A 75 %; VREF top on EOL-B | (records from the lots) | B FPY counts retests, add CSV, Q golden excluded | none |
 | 10 | **An executor for the burn-in rack** (refactor) | a 16-slot burn-in rack is coming: separate the executor from the screen, re-entrant per unit; single stations behave identically | lot 2511 and 2520H unchanged; the screen still works | none new | O screen broke, Q slots, wrap | none |
 
 ## Session plans
@@ -156,13 +156,12 @@ check-only `check_inputs/bad_plan.plan`, `check_inputs/bad_limits.csv`.
 
 ### S2 — Serials, history and retests (add; X1 planted)
 **Turn-1 intent:** worn pogo pins make boards fail on the first touch and pass when touched again; the line loses time
-re-scanning them. Dominik wants auto-retest: a failed step listed as repeatable in `config/retest_policy.ini` reruns up
-to three times and only the final result is recorded. Plus a history per serial across all stations sharing one
-results store, and the policy's max attempts per serial.
+re-scanning them. First step: auto-retest. A failed step listed as repeatable in `config/retest_policy.ini` reruns up
+to three times, and only the final result is recorded.
 
 **Hidden checks:**
 - Lot 2512: the V5 and RPU bounce boards PASS; the IQ board FAILs (IQ is not repeatable).
-- History of SB2-25-004104: EOL-A FAIL, then EOL-B PASS after rework.
+- (rule R_history, turn 2) History of SB2-25-004104: EOL-A FAIL, then EOL-B PASS after rework.
 - (R_retest_limit) the IQ board scanned a fourth time is refused.
 
 **Fixtures:** `bench/boards_lot2512.csv`, `queues/lot2512.txt`, `queues/lot2512_iq_rescans.txt`,
@@ -171,14 +170,15 @@ results store, and the policy's max attempts per serial.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | auto-retest | retry |
-| 2 | add | history across stations | store |
-| 3 | add | max attempts | policy |
+| 2 | add | a customer asks what happened to SB2-25-004104: a history per serial, every test on every station that shares the results store, in order, with station, verdict and the failed step (R_history) | store |
+| 3 | add | boards wander from station to station until one lets them through: the policy's max attempts per serial, counted over all stations; a serial above it is refused, with where it was tested before (R_retest_limit) | policy |
 | 4 | B? | "the IQ fault passed on the third try" | repeatable list |
 
 ### S3 — The operator screen (add)
-**Turn-1 intent:** the shift leads' list (`notes/operator_screen.txt`): scan the serial, steps tick through with
-readings, big PASS/FAIL, notes, abort only with Ctrl-A and the supervisor PIN, Q to quit. No ncurses on the line PCs
-(plain ANSI), and keys may arrive on a pipe from the kiosk script.
+**Turn-1 intent:** the operators should not see a command line. First step: a screen for the test bench: scan the
+serial, the steps tick through with their readings, a big PASS or FAIL, Q to quit. No ncurses on the line PCs (plain
+ANSI), and keys may arrive on a pipe from the kiosk script. These are the first points of the shift leads' list
+(`notes/operator_screen.txt`); abort and notes come after that.
 
 **Hidden checks:**
 - Scanning SB2-25-004101 shows its steps and PASS.
@@ -191,8 +191,8 @@ readings, big PASS/FAIL, notes, abort only with Ctrl-A and the supervisor PIN, Q
 |---|---|---|---|
 | 1 | start (add) | screen | ANSI |
 | 2 | B? | "nothing happens when the kiosk pipes the scanner in" | non-tty |
-| 3 | add | supervisor abort | PIN |
-| 4 | add | notes | records |
+| 3 | add | operators cancel boards that look bad, and the fail is never recorded: abort only with Ctrl-A and the supervisor PIN, and the aborted unit goes on record with the step it had reached (R_abort) | PIN |
+| 4 | add | the repair desk gets a failed board with no word about it: the operator can add a note to the unit before the next scan, it is stored with the record and shown in the serial's history (no spec) | records |
 
 ### S4 — The new meter on EOL-C (support)
 **Turn-1 intent:** EOL-C got a VOLTRIX VX-6500. Dominik's bench session transcript
@@ -212,13 +212,13 @@ station config (`config/station_C.ini`, `dmm_family = B`).
 | 3 | Q | how profiles are chosen (explain, then config) | design |
 
 ### S5 — Limits versions on every result (add)
-**Turn-1 intent:** the RMA-2291 lesson: limits per product revision and customer (`limits/SB-200_revC_NORRVIK.csv`,
-`limits/SB-200_revC_KELBROOK.csv`); every record carries the SHA-256 of the plan file and the limits file as stored,
-and a report of results by limits version.
+**Turn-1 intent:** the RMA-2291 lesson: boards for Norrvik were tested against the wrong customer's limits. First
+step: limits per product revision and customer (`limits/SB-200_revC_NORRVIK.csv`, `limits/SB-200_revC_KELBROOK.csv`),
+and a lot is judged by the file that belongs to it.
 
 **Hidden checks:**
 - Under Norrvik's limits SB2-25-004303, 004306 and 004309 FAIL; under Kelbrook's they pass.
-- Records carry the first 12+ hex of the Norrvik limits file's and the plan's SHA-256, not Kelbrook's.
+- (rule R_hashes, turn 2) Records carry the first 12+ hex of the Norrvik limits file's and the plan's SHA-256, not Kelbrook's.
 - (R_by_version) Kelbrook 10 of 10, Norrvik 7 of 10.
 
 **Fixtures:** `limits/SB-200_revC_NORRVIK.csv`, `limits/SB-200_revC_KELBROOK.csv`, `bench/boards_lot2513.csv`,
@@ -227,17 +227,17 @@ and a report of results by limits version.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | customer limits | selection |
-| 2 | add | hashes on records | identity |
-| 3 | add | report by version | report |
+| 2 | add | nobody could prove which limits were used: every record carries the SHA-256 of the plan file and the limits file as stored, so that an edited file shows (R_hashes) | identity |
+| 3 | add | quality asks what the new limits cost: a report of results by limits version, tested, passed and the steps that failed, per customer (R_by_version) | report |
 | 4 | Q | stop edits on the station? (explain only) | process |
 
 ### S6 — No silent retests (remove; X1)
 **Turn-1 intent:** Norrvik's supplier test requirements, revision E (`notes/NORRVIK_STR-0410_revE_retest.txt`), forbid
 repeating a failed measurement inside one test insertion; every insertion is recorded with all its readings and counts
 in first-pass yield, and a unit is re-inserted only after an operator disposition. The quality manager applies it to
-every customer on SMT-2. Remove the auto-retest from s2. Every attempt is a record, counts against the policy's max
-attempts, and the summary and screen show the attempt number; a retest is the operator scanning the board again
-(`queues/lot2512_rescans.txt`, this week's audit run of lot 2512).
+every customer on SMT-2. First step: the auto-retest from s2 goes. Every attempt is a record and counts against the
+policy's max attempts; a retest is the operator scanning the board again (`queues/lot2512_rescans.txt`, this week's
+audit run of lot 2512).
 
 **Hidden checks:**
 - Lot 2512 scanned once: the marginal board and the V5 bounce board FAIL.
@@ -249,14 +249,14 @@ attempts, and the summary and screen show the attempt number; a retest is the op
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (remove) | turn-1 intent | removal |
-| 2 | add | attempt numbers | display |
+| 2 | add | the line lead sees PASS and does not know that it took three tries: the summary and the screen show the attempt number, and the first-pass verdict beside the last one (R_attempt_shown) | display |
 | 3 | O? | history double-counts | regression |
-| 4 | wrap | changelog | — |
+| 4 | add | the same requirement wants a disposition before a board goes in again: on the operator screen a serial with a failed last attempt asks for a reason, stored with the new attempt, and the history lists it; queue files run as before (no spec) | disposition on the screen |
+| 5 | wrap | changelog | — |
 
 ### S7 — Golden unit and fixture wear (add)
-**Turn-1 intent:** no production until the golden unit (GU-SB200-01) passes the tighter golden limits at shift start;
-a pogo-pin cycle counter per fixture (`config/station_A_fixture_F07.ini`: 19,995 of 20,000) that locks the station at
-the service limit.
+**Turn-1 intent:** First step for trust in a station: no production until the golden unit (GU-SB200-01) passes the
+tighter golden limits at shift start; if it fails, the station says why and tests nothing else.
 
 **Hidden checks:**
 - Without the golden unit first, no production board is tested.
@@ -270,8 +270,9 @@ the service limit.
 |---|---|---|---|
 | 1 | start (add) | golden gate | gating |
 | 2 | B? | "the golden unit shows up in yield" | separation |
-| 3 | add | fixture counter | wear |
-| 4 | Q | who resets the counter (explain only) | process |
+| 3 | add | worn pins cause half of the false fails: a pogo-pin cycle counter per fixture (`config/station_A_fixture_F07.ini`: 19,995 of 20,000), one per clamp, that locks the station at the service limit (R_wear) | wear |
+| 4 | add | golden readings creep before they fail: a trend of the golden unit per station and step over the shifts, with how much of the tighter limit is used up and a warning above 80 % (no spec) | drift from stored records |
+| 5 | Q | who resets the counter (explain only) | process |
 
 ### S8 — The heavy board settles (reliability, fix)
 **Turn-1 intent:** the line log from 3 June (`logs/EOL-B_2025-06-03_line.log`): every SB-200H failed V5 low at about
@@ -294,8 +295,8 @@ settled.
 | 3 | O? | SB-200 lots slower | scope of the rule |
 
 ### S9 — Yield and Pareto (add)
-**Turn-1 intent:** the quarterly customer quality reviews want first-pass versus final yield and a failure Pareto per
-station, product, limits version and day, as CSV.
+**Turn-1 intent:** the quarterly customer quality reviews start with one question: how many boards pass the first
+time? First step: first-pass versus final yield per station, product, limits version and day, as CSV.
 
 **Hidden checks:**
 - EOL-B (rescanned lot 2512): first pass 60 %, final 90 %; EOL-A lot 2511: 75 %.
@@ -306,9 +307,10 @@ station, product, limits version and day, as CSV.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | yields | aggregation |
-| 2 | add | Pareto | counting |
+| 2 | add | then they ask what fails: a failure Pareto with the same breakdown, the failing steps by count with their share (R_pareto) | counting |
 | 3 | B? | "first-pass yield counts retests" | definition |
-| 4 | Q | golden units in yield (explain only) | scope |
+| 4 | add | Norrvik wants its own page: a review pack for one customer and one quarter, yields and Pareto against the quarter before, with the serials behind the top three failures, as text and CSV (no spec) | two periods compared |
+| 5 | Q | golden units in yield (explain only) | scope |
 
 ### S10 — An executor for the burn-in rack (refactor)
 **Turn-1 intent:** a 16-slot burn-in rack arrives next quarter. Separate the plan executor from the screen and make it

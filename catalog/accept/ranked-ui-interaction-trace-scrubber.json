@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "id": "ranked-ui-interaction-trace-scrubber",
+  "title": "framescrub: frame-by-frame trace analyser for a Qt desktop app",
+  "collection": "shortlist",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am a UI performance engineer on a Qt 6 Widgets desktop app for dental imaging. Clinics say typing in patient search stutters, worst with a screen reader running. Our app writes Chrome Trace Event Format JSON from its TRACE_SCOPE macros and logs QAccessible events, but Perfetto cannot line those up, tell me which frame dropped, compare two builds by stage or cut a clean reproducer. I am writing framescrub in C++ with CMake and a Qt viewer that also renders headless, so the platform team can keep it.",
+  "persona": "UI performance engineer on a Qt 6 desktop app who builds his own C++ trace analyser and frame viewer",
+  "stack": {
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake C++17 project, a framescrub executable that prints its name, and one GoogleTest test run by ctest, using the vendored third_party/ code only.",
+    "dependencies": {
+      "1": [
+        "nlohmann/json 3.11.3 (vendored)",
+        "googletest 1.15.2 (vendored)"
+      ],
+      "3": [
+        "Qt 6 Widgets (system qt6-base-dev)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read a trace",
+      "kind": "support",
+      "intent": "Start a tool to see where time goes between a key and the screen: load a TraceScope recording of one keypress and list its events in timestamp order with thread names and durations, each slice once, and a total.",
+      "fixtures": "captures/search_keypress.trace.json; captures/tracescope.h",
+      "check": "The file is grouped by thread but the listing is in time order; the search slice is 13.023 ms; 82 events listed; the unfinished thumbnail warm-up is shown as unfinished."
+    },
+    {
+      "theme": "Tie in accessibility events",
+      "kind": "add",
+      "intent": "Line up the QAccessible JSONL log with the trace through trace_t0_ms and attach each a11y event to the input that caused it, with the delay.",
+      "fixtures": "captures/focus_and_type.trace.json; captures/focus_and_type.a11y.jsonl",
+      "check": "Result announcements land 111.3, 114.4 and 110.5 ms after l, i and n; both focus announcements belong to the Tab; the autosave announcement belongs to no input."
+    },
+    {
+      "theme": "Frame scrubber window",
+      "kind": "add",
+      "intent": "A Qt Widgets window with a frame slider showing each frame's slices and state (presented, dropped, idle), and the same table on the command line; offscreen screenshots and a JSON dump follow in the session.",
+      "fixtures": "captures/search_b_60hz.trace.json",
+      "check": "Frames read presented, dropped, presented, idle, presented, idle; frame 3 shows its 13 slices with the flush; the screenshot works offscreen and the panel dumps as JSON."
+    },
+    {
+      "theme": "Find the slow interaction",
+      "kind": "add",
+      "intent": "Report every interaction from input to settled present with its latency and critical span by self time, marking the slow one.",
+      "fixtures": "captures/lindqvist_typing.trace.json",
+      "check": "The v keystroke takes 104.6 ms with updateGeometries at 88.31 ms self time; the other keys stay under 24 ms; four frames dropped during it."
+    },
+    {
+      "theme": "Compare builds",
+      "kind": "add",
+      "intent": "Compare the same typing on 4.12.0 and 4.13.0 stage by stage with medians and per typed key, and say which stage moved.",
+      "fixtures": "captures/builds/keypress_4.12.0.trace.json; captures/builds/keypress_4.13.0.trace.json",
+      "check": "Paint moved from 3.255 to 9.448 ms and nothing else; keys are paired by typed character despite the extra click in 4.13; a rerun of the same build moves nothing."
+    },
+    {
+      "theme": "Missing events",
+      "kind": "support",
+      "intent": "Attribute screen-reader announcements through the results they report and mark lost ones as missing instead of shifting the next one; read crashed recordings.",
+      "fixtures": "captures/orca/fast_typing_orca.trace.json; captures/orca/fast_typing_orca.a11y.jsonl; captures/orca/crash_while_typing.trace.json",
+      "check": "Only g and s are missing; q's announcement stays with q at 114.4 ms; the crashed file is read to its 258 complete events and called truncated."
+    },
+    {
+      "theme": "Redaction",
+      "kind": "add",
+      "intent": "Export a support recording with patient values redacted at any depth and the window title removed, timings and patient number untouched.",
+      "fixtures": "captures/support/SUP-2291_patient_open.trace.json",
+      "check": "No patient name or birth date is left, the 92.114375 ms record load keeps its exact timing, and the name inside an old debug event name is removed too."
+    },
+    {
+      "theme": "Minimal reproducer",
+      "kind": "add",
+      "intent": "Cut a 40-second trace to the smallest piece that still shows the slowest PatientListModel slice, keeping original timestamps and whole pairs.",
+      "fixtures": "captures/long/session_40s.trace.json",
+      "check": "The 148.204 ms refreshSortKeys stays at its original time; calendar, scrolling and thumbnails are gone; the DICOM import job keeps both halves."
+    },
+    {
+      "theme": "Multi-window captures",
+      "kind": "optimise",
+      "intent": "the image viewer and the report editor are separate processes, and the collector merges all three windows into one capture (`captures/multiwindow/three_windows_60s.trace.json`). Today their numbers run into each other. Show per window its interactions, how many were slow, its queries (the QSqlQuery async events) and the longest one.",
+      "fixtures": "captures/multiwindow/three_windows_60s.trace.json; captures/multiwindow/three_windows_full.trace.json",
+      "check": "85, 96 and 145 interactions per window; the longest query is 353.8 ms, not a cross-window 584 ms; the 203 MB file runs in under 30 s with identical output."
+    },
+    {
+      "theme": "Replay case for the tracker",
+      "kind": "refactor",
+      "intent": "Export one Perfetto-openable case with both builds' v keystroke aligned at the key press and a Markdown summary for QA; one redacting writer for every export and the README follow in the session.",
+      "fixtures": "captures/builds/keypress_4.12.0.trace.json; captures/builds/keypress_4.13.0.trace.json; captures/support/SUP-2291_patient_open.trace.json",
+      "check": "Paint 2.939 ms vs 9.096 ms both starting at 0; 28.0 vs 34.7 ms in the summary; no typed query or patient name in any export."
+    }
+  ]
+}

@@ -120,13 +120,13 @@ env `LADDER_STOP_AFTER=<k>`; `cargo test --offline`.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **The star-delta bench** (add) | a PC bench that runs trainees' ST exactly like the lab's kits; first `run`: one program against a timeline, every output change with its scan (star-delta) | star drops at scan 402, delta at 412 (never in 402); trip at 900; no-seal-in trainee stops at 30; error on line 17, column 22 not 32 | `course/exercises/star_delta/*`, `docs/*` (3), `try/*` | B timer off by a scan, B byte columns, Q scan order | lexopt, tempfile |
-| 2 | **Grading a batch** (add) | v1 scenarios with marks; grade a batch folder; the board's marksheet | B07-03 72/96 % A; B07-24 74.67 % → 75 % A; CE 17:..; PT := 4000 refused; AB; roll order | `course/exercises/{tank_fill,alarm_horn}/*`, scenarios, `docs/scenario_format_v1.txt`, `docs/council_marking_2025.txt`, `batches/2025-B07/` | B rounding, B TIME/INT, add roll order | none new |
-| 3 | **Function blocks and the centre library** (add) | user FBs, the centre library, R_TRIG/CTU, two new exercises; accept old `I0.1` notation for now; last, `--stats` on run | B08-11 / B08-20 40/40; alias trainees graded; feedback-wait 22; counter reset 6; CE 14:..; pusher at 290–340 | `course/lib/centre_lib.st`, `course/exercises/{cane_carrier,bottle_crate}/*`, `batches/2025-B08/`, `notes/old_kit_course.txt` | B shared FB state, B CTU edge, Q library versioning | none new |
+| 2 | **Grading a batch** (add) | grade batch B07 on three exercises with scenario files, one result line per trainee by the board's rules | B07-03 72/96 % A; B07-24 74.67 % → 75 % A; CE 17:..; PT := 4000 refused; AB; roll order | `course/exercises/{tank_fill,alarm_horn}/*`, scenarios, `docs/scenario_format_v1.txt`, `docs/council_marking_2025.txt`, `batches/2025-B07/` | B rounding, B TIME/INT, add roll order | none new |
+| 3 | **Function blocks and the centre library** (add) | function blocks with their own state, so that the centre library and two plant exercises run | B08-11 / B08-20 40/40; alias trainees graded; feedback-wait 22; counter reset 6; CE 14:..; pusher at 290–340 | `course/lib/centre_lib.st`, `course/exercises/{cane_carrier,bottle_crate}/*`, `batches/2025-B08/`, `notes/old_kit_course.txt` | B shared FB state, B CTU edge, Q library versioning | none new |
 | 4 | **Tasks and the watchdog** (add, H12) | the dairy kits: CONFIGURATION with Fast/Slow tasks, per-task instruction budgets and watchdog, the `--stats` maximum per task; later turns: watchdog note, a stop-after switch | naive averaging faults (0); batch continues; WHILE-for-ack faults at 1499; reference within budget; outputs off after a fault | `course/exercises/pasteuriser/*`, `docs/kit_budget.txt`, `batches/2025-D01/` | B budget shared by tasks, B outputs stay on, add fault note | none new |
 | 5 | **The power cut** (reliability) | a grading run killed by load-shedding: resume without duplicate or torn rows, regrade changed submissions; last, `ladder build --stats` | stop after 1/30/71: 72 unique rows in order, exact; B09-41's resubmission regraded | `batches/2025-B09/`, `incidents/2025-11-26-power-cut/*` | B resume trusts old marks, B torn row kept | none new |
 | 6 | **Only what changed** (optimise, H2) | the course grew (43 POUs): cache compiled POUs, recompile only what changed and what depends on a changed interface; image equal to a clean build | per-step recompile bounds 1/1/5/5/1; final hash = clean hash; smoke test trace | `plant_demo/`, `plant_demo_edits/` | B stale caller after interface change, W comment change recompiles all | sha2 |
 | 7 | **The board's notation rule** (remove) | the board's circular: old `I0.1`/`Q0.3` notation is a compile error from the February exam; say what to write instead | B10-06/23 CE 3:..; hint names %IX; B08 re-grade refuses B08-04; others unchanged | `notes/board_circular_2026-01.txt`, `batches/2026-B10/` | O audit of 2025 batches, Q keep a flag? | none new |
-| 8 | **The 2026 scheme: scenario v2** (support, H3) | scenario v2 (names, weighted criteria, tolerance, half marks); v1 keeps its meaning; upgrade command; newer versions refused | B07 marks unchanged with v1 and after upgrade; dosing 22.5 / 22 / 21; tolerance credit; v3 refused by name | `docs/scenario_format_v2.txt`, `docs/council_marking_2026.txt`, `course/exercises/dosing/*`, `batches/2026-B11/` | B upgraded marks differ, B half-mark rounding | none new |
+| 8 | **The 2026 scheme: scenario v2** (support, H3) | scenario v2 read and batch B11 marked on the dosing exercise; v1 files and 2025 marksheets unchanged | B07 marks unchanged with v1 and after upgrade; dosing 22.5 / 22 / 21; tolerance credit; v3 refused by name | `docs/scenario_format_v2.txt`, `docs/council_marking_2026.txt`, `course/exercises/dosing/*`, `batches/2026-B11/` | B upgraded marks differ, B half-mark rounding | none new |
 | 9 | **Why did %QX0.3 go high** (add, H13) | `explain`: the statement that set an output at a scan and, recursively, why its inputs had their values, back to timeline events | line 21, T_Star, KM3_Star; T_Star started scan 12, Run line 15, StartPb; star line 20; scan 600 "since 412" | `disputes/2026-B10-17/*` | B chain stops at the timer, B wrong instance | none new |
 | 10 | **Three centres, one course** (refactor) | Nashik and Kolhapur use his packs: scenarios by logical name, a kit file per centre; Pune results unchanged | Nashik N01 marks; Pune B07 star-delta unchanged via pune.kit; 2025 course still grades | `centres/*.kit`, `notes/three_centres.txt`, `course_2026/`, `batches/2026-N01/` | O old course breaks, Q where kits live | none new |
 
@@ -174,10 +174,11 @@ star-delta reference and its demo timeline (`course/exercises/star_delta/`), the
 | 7 | wrap | README with the conventions | — |
 
 ### S2 — Grading a batch (add, X3 planted)
-**Turn-1 intent:** grade the whole of batch B07 (`batches/2025-B07/`, 24 trainees, roster.csv) on three exercises with
-scenario files (`docs/scenario_format_v1.txt`: SET and EXPECT lines with marks; `course/exercises/*/scenario.txt`), and
-write the board's marksheet (`docs/council_marking_2025.txt`): marks per exercise, CE with line:col, AB for missing,
-total, percentage rounded half up, grade band.
+**Turn-1 intent:** next, marking: the whole of batch B07 (`batches/2025-B07/`, 24 trainees, roster.csv) sat three
+exercises. First step: the bench grades them with his scenario files (`docs/scenario_format_v1.txt`: SET and EXPECT
+lines with marks; `course/exercises/*/scenario.txt`) and prints one line per trainee: marks per exercise, CE with
+line:col, AB for missing, then total, percentage and grade by the board's marking rules
+(`docs/council_marking_2025.txt`).
 
 **Hidden checks:**
 - B07-03: 72 marks, 96 %, A. B07-24: 56 of 75 = 74.67 % → 75 %, A (the board rounds half up).
@@ -194,20 +195,20 @@ total, percentage rounded half up, grade band.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | grader + marksheet |
 | 2 | B? | "B07-24 shows 74 % and a B; the board's sheet says 75 and A" | rounding |
-| 3 | add | rows in roll order | sheet |
+| 3 | add | the board wants its marksheet: the grades as a CSV file the upload accepts, rows in roll-number order with the names from the roster and a class line at the end (R_roll_order) | sheet |
 | 4 | B? (fallback C) | "B07-19's PT := 4000 ran; the kit refuses it" | type checker |
-| 5 | Q | what if a trainee's file is empty (explain only) | edge |
+| 5 | add | trainees come to his desk and ask where their marks went: a slip per trainee with every EXPECT that failed, what the output was and since which scan, as text to print (no spec) | feedback from the same run |
+| 6 | Q | what if a trainee's file is empty (explain only) | edge |
 
 ### S3 — Function blocks and the centre library (add, X2 planted)
-**Turn-1 intent:** module 3 brings function blocks: his centre library (`course/lib/centre_lib.st`: MotorStarter with
-feedback timeout, PulseOut), user FBs with VAR_INPUT/VAR_OUTPUT, instances that keep their own state, and two exercises
-from local plants: the sugar mill's cane carrier sequence and the dairy's bottle crate counter. Batch B08 is waiting.
-Four trainees did the old kit course and write `I0.1`/`Q0.3` (`notes/old_kit_course.txt`): accept that for now so they
-do not lose marks for notation.
+**Turn-1 intent:** module 3 brings function blocks. First step: programs can define and use them, every instance with
+its own state, so that his centre library works (`course/lib/centre_lib.st`: MotorStarter with feedback timeout,
+PulseOut) and batch B08 can be graded on two exercises from local plants, the sugar mill's cane carrier sequence and
+the dairy's bottle crate counter.
 
 **Hidden checks:**
-- B08-11 and B08-20 (both right): 40/40, 100 %, A.
-- B08-04 and B08-07 (old notation) graded normally (30 marks 75 % A; 25 marks 63 % B).
+- (rule R_old_notation, turn 3; B08-20 writes the old notation) B08-11 and B08-20 (both right): 40/40, 100 %, A.
+- (rule R_old_notation, turn 3) B08-04 and B08-07 (old notation) graded normally (30 marks 75 % A; 25 marks 63 % B).
 - B08-10 (carrier without waiting for the leveller's feedback) 22; B08-12 (counter never reset) 6 for the crate;
   B08-16 CE 14:.. ('MotorStarte').
 - Bottle reference with the library: pusher on at scan 290, off at 340.
@@ -221,9 +222,11 @@ do not lose marks for notation.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | FBs, library |
 | 2 | B? | "the three MotorStarters fault together" | instance state |
-| 3 | B? | "the crate count goes up every scan the bottle is in front of the eye" | CTU edge |
-| 4 | Q | library changes mid-batch (explain only) | versioning |
-| 5 | add | `--stats` on run: the most instructions any scan used (R_run_stats) | test hook for s4 |
+| 3 | support | four trainees did the old kit course and write `I0.1`/`Q0.3` (`notes/old_kit_course.txt`): accept that for now so they do not lose marks for notation (R_old_notation) | X2 planted |
+| 4 | B? | "the crate count goes up every scan the bottle is in front of the eye" | CTU edge |
+| 5 | add | he wants to see what the library costs on the kit: a listing of a program's blocks and instances with the calls between them, and a warning for an instance that is declared and never called (no spec) | instance tree |
+| 6 | Q | library changes mid-batch (explain only) | versioning |
+| 7 | add | `--stats` on run: the most instructions any scan used (R_run_stats) | test hook for s4 |
 
 ### S4 — Tasks and the watchdog (add, H12, X1)
 **Turn-1 intent:** the dairy module's kits run two tasks (`course/exercises/pasteuriser/config.st`: Fast every 10 ms,
@@ -289,10 +292,10 @@ trainee whose file changed in between (B09-41 resubmitted during the cut:
 
 ### S6 — Only what changed (optimise, H2)
 **Turn-1 intent:** the course grew: the bottling-hall demo project (`plant_demo/`: 6 library files with 40 FBs, three
-programs, a config) takes a full rebuild for every change, and grading four batches recompiles the library hundreds of
-times. He wants compiled POUs cached, only changed POUs recompiled plus those whose callee's interface changed, and
-the result byte-identical to a clean build. He will judge it with `ladder build --stats`, which prints `compiled N`,
-`reused N` and `image <sha256>` after each build. He will replay the edits in `plant_demo_edits/steps.txt`.
+programs, a config) takes a full rebuild for every change. He wants compiled POUs cached, only changed POUs recompiled
+plus those whose callee's interface changed, and the result byte-identical to a clean build. He will judge it with
+`ladder build --stats`, which prints `compiled N`, `reused N` and `image <sha256>` after each build. He will replay
+the edits in `plant_demo_edits/steps.txt`.
 
 **Deps before this session:** sha2 0.10.9.
 
@@ -319,6 +322,7 @@ compiles after each step marker), `s6.same_image_as_clean` (hash equality), `s6.
 | 2 | B? | "after adding Slow to Conveyor03 the hall's alarms are wrong" | interface deps |
 | 3 | W? | "now a comment recompiles everything" | cache keys |
 | 4 | B? (fallback Q) | "the image hash differs from a clean build" | determinism |
+| 5 | add | grading four batches still compiles the centre library anew for every trainee: `grade` uses the same cache, the marksheets stay the same to the byte, and `grade --stats` says how many POUs were compiled and reused (no spec) | cache shared with grading |
 
 ### S7 — The board's notation rule (remove, X2)
 **Turn-1 intent:** the board's circular (`notes/board_circular_2026-01.txt`): from the February 2026 exam, programs using
@@ -341,11 +345,10 @@ and the board's audit will re-grade B08.
 | 3 | Q | a switch to keep it for old batches? (he decides no; explain only) | policy |
 
 ### S8 — The 2026 scheme: scenario v2 (support, H3, X3)
-**Turn-1 intent:** the board's 2026 scheme (`docs/council_marking_2026.txt`) and his scenario format v2
-(`docs/scenario_format_v2.txt`): a version line, named I/O, weighted criteria groups, `+-n scans` tolerance, analog
-values, scores out of 25 in half marks. Version-1 files keep their meaning and the 2025 marksheets must not change; an
-`upgrade` command rewrites a v1 file as v2 with the same meaning; a file of a newer version is refused with its name.
-First v2 exercise: chlorine dosing at the municipal sump (`course/exercises/dosing/`), batch B11.
+**Turn-1 intent:** the board has a new scheme for 2026 (`docs/council_marking_2026.txt`) and he wrote scenario format
+v2 for it (`docs/scenario_format_v2.txt`). First step: the bench reads v2 and marks the first exercise in it, chlorine
+dosing at the municipal sump (`course/exercises/dosing/`), for batch B11. Version-1 files keep their meaning, and the
+2025 marksheets must not change.
 
 **Hidden checks:**
 - B07 with the v1 scenarios: B07-24 56/75 %/A, B07-03, B07-13 unchanged.
@@ -353,7 +356,7 @@ First v2 exercise: chlorine dosing at the municipal sump (`course/exercises/dosi
   `ladder-scenario 2` and keeps its steps.
 - B11: B11-01 22.5 (11/13 control × 60 + 40 → 22.69 → 22.5), B11-02 22, B11-09 21; B11-05 and B11-10 get full marks
   (one scan late, inside the tolerance).
-- `check_inputs/future_scenario_v3.txt` is refused by name.
+- (rule R_upgrade, turn 3) `check_inputs/future_scenario_v3.txt` is refused by name.
 
 **Hard part:** *What makes it hard:* two formats with different scoring models must coexist: v1 integer marks out of the
 file's own total, v2 weighted groups with half marks; the upgrade must map v1 into v2 without changing a single mark
@@ -371,8 +374,9 @@ tolerance or loses the marks); (c) 22.69 is printed or rounded to 23. *Check met
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | v2 + coexistence |
 | 2 | B? | "B07's 2025 sheet changed: B07-24 now 74 %" | v1 meaning |
-| 3 | add | the upgrade command | migration |
+| 3 | add | he does not want to keep two formats for ever: an `upgrade` command rewrites a v1 file as v2 with the same meaning, and a file of a newer version, like the one from the board's beta tool, is refused with its name (R_upgrade) | migration |
 | 4 | B? (fallback C) | "B11-01 shows 23, the board's calculator says 22.5" | half marks |
+| 5 | add | the board's form asks for the marks per criteria group: the sheet for a v2 exercise shows each trainee's groups with marks, weight and score, and which group the batch is weakest in (no spec) | breakdown by criteria |
 
 ### S9 — Why did %QX0.3 go high (add, H13)
 **Turn-1 intent:** re-evaluation requests: B10-17 (`disputes/2026-B10-17/complaint.txt`) asks why the delta output went

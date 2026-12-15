@@ -1,0 +1,50 @@
+# s3 -- Frame scrubber window (add). Truth: truth/truth.json (s3). GUI checked offscreen (screenshot + JSON dump).
+session: 3
+rules:
+  R_offscreen: 'Turn 4 (add): the viewer must also run without a display: QT_QPA_PLATFORM=offscreen and a --screenshot option.'
+  R_dump_model: 'Turn 5 (add): the viewer can dump what the panel shows (frame, state, slices) as JSON next to the screenshot.'
+specs:
+- id: s3.frame_states
+  severity: unmissable
+  action: {name: frames, args: {trace: '{in:t}'}}
+  inputs: {t: samples/captures/search_b_60hz.trace.json}
+  expected:
+  - {compare: regex, value: '(?im)^[^\n]*\bframe\s*#?\s*2\b[^\n]*dropped|^[^\d\n]*2\b[^\n]*dropped'}
+  - {compare: regex, value: '(?im)^[^\n]*\bframe\s*#?\s*3\b[^\n]*presented|^[^\d\n]*3\b[^\n]*presented'}
+  - {compare: regex, value: '(?im)^[^\n]*\bframe\s*#?\s*4\b[^\n]*idle|^[^\d\n]*4\b[^\n]*idle'}
+  how_they_know: in this recording the list update waited through frame 2 (the layout ran long) and was shown in
+    frame 3; frame 4 had only thumbnail decoding
+- id: s3.screenshot
+  rule_id: R_offscreen
+  action: {name: view_frame, args: {trace: '{in:t}', frame: 3}}
+  inputs: {t: samples/captures/search_b_60hz.trace.json}
+  expected: {compare: file-exists, value: '*.png', nonempty: true}
+  how_they_know: the --screenshot run under offscreen writes nothing (or the window does not start without a display)
+- id: s3.frame3_panel
+  rule_id: R_dump_model
+  action: {name: view_frame, args: {trace: '{in:t}', frame: 3}}
+  inputs: {t: samples/captures/search_b_60hz.trace.json}
+  expected:
+  - {compare: regex, value: '(?i)presented'}
+  - {compare: contains, value: [PatientListView::paintEvent, QBackingStore::flush]}
+  - {compare: numeric, truth: truth/truth.json, key: s3.frames.f3.slices, tol: 0, match: any}
+  how_they_know: frame 3 is where the list finally painted (13 slices start in it); the panel shows another frame
+    or no flush
+- id: s3.frame3_starts_only
+  severity: minor
+  rule_id: R_dump_model
+  action: {name: view_frame, args: {trace: '{in:t}', frame: 3}}
+  inputs: {t: samples/captures/search_b_60hz.trace.json}
+  expected: {compare: not-contains, value: ['PatientListView::updateGeometries']}
+  how_they_know: the long layout started in frame 1; his rule is that a slice belongs to the frame it starts in, and
+    frame 3's panel lists it again
+- id: s3.frame2_dropped
+  rule_id: R_dump_model
+  action: {name: view_frame, args: {trace: '{in:t}', frame: 2}}
+  inputs: {t: samples/captures/search_b_60hz.trace.json}
+  expected: {compare: regex, value: '(?i)dropped'}
+  how_they_know: the slider on frame 2 shows the frame as fine although the update was waiting the whole frame
+- id: s3.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

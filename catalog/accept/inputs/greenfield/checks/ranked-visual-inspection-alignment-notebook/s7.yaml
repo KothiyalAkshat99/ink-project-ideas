@@ -1,0 +1,24 @@
+# spanwise s7 -- field journals (support, X3 part 1: one author per record). Truth: truth/s7_*.csv.
+session: 7
+rules:
+  R_authors: "Turn 1: keep who wrote what; the same value from both is one entry with both authors."
+  R_conflict: "Turn 2: two different edits from the same base are a conflict to list and ask about, not last-writer-wins."
+specs:
+- id: s7.merged
+  severity: unmissable
+  rule_id: R_authors
+  action: {name: merge_journals, args: {journals: ['{in:g}', '{in:s}']}}
+  inputs: {g: samples/journals/toughbook-gareth.jsonl, s: samples/journals/toughbook-sian.jsonl}
+  expected: {compare: csv-equal, truth: truth/s7_merged.csv}
+  how_they_know: a note loses its author, or the soffit rating silently takes whoever typed last
+- id: s7.conflicts
+  rule_id: R_conflict
+  action: {name: merge_conflicts, args: {journals: ['{in:g}', '{in:s}']}}
+  inputs: {g: samples/journals/toughbook-gareth.jsonl, s: samples/journals/toughbook-sian.jsonl}
+  expected: {compare: csv-equal, truth: truth/s7_conflicts.csv}
+  how_they_know: he is not asked about the soffit rating (3 vs 4), the one thing they disagreed on
+- id: s7.order_independent
+  action: {name: merge_journals, args: {journals: ['{in:s}', '{in:g}']}}
+  inputs: {g: samples/journals/toughbook-gareth.jsonl, s: samples/journals/toughbook-sian.jsonl}
+  expected: {compare: csv-equal, truth: truth/s7_merged.csv}
+  how_they_know: merging Sian's file first gives a different record

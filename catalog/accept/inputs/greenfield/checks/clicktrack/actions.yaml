@@ -1,0 +1,72 @@
+# Abstract user actions for clicktrack. Hand-written 2026-12-14 (next50 carding pass, w3).
+# Sienna's files sit in the project folder: recordings/<site>/ (SoundTrap-style WAVs, UTC in the name), ledger/,
+# notes/, jetty/ (daily detection logs, s5), archive_detections/ (s9), seasons/ (s10). From s2 on the product
+# reads the project's ledger/deployments.csv for calibration, duty cycle and detector settings.
+actions:
+  detect:
+    does: runs archive-mode detection over the given WAV files with the named detector (and, from s6 on, the click
+      classifier) and prints every detection and the per-file counts
+    args:
+      files: list of WAV files
+      detector: click or energy
+    result: the detections and counts as printed (stdout and stderr)
+  detect_window:
+    does: runs archive-mode click detection on one WAV file and prints only the detections between two times
+      (seconds from the start of the file), with everything the product reports per click
+    args:
+      file: one WAV file
+      from_s: start, seconds into the file
+      to_s: end, seconds into the file
+    result: the detections in that window as printed
+  deployment_summary:
+    does: summarises one deployment from its recordings with the ledger (effort, clicks, clicks per recorded minute,
+      received-level range, which deployment each file belongs to)
+    args:
+      files: list of WAV files of the deployment
+    result: the summary as printed
+  live_detect:
+    does: pipes the samples of a WAV file (data only, raw signed 16-bit little-endian, as arecord would) into the
+      realtime mode with the given block size and the file's start time, and returns its output including the stats line
+    args:
+      file: one 16-bit WAV file
+      block: block size in samples
+    result: the detections printed and the stats line
+  whistles:
+    does: runs the whistle detector on one WAV file and prints the whistles between two times (seconds into the file)
+    args:
+      file: one WAV file
+      from_s: start, seconds into the file
+      to_s: end, seconds into the file
+    result: the whistles as printed
+  season_report:
+    does: builds the season report from a month of the jetty node's daily detection logs (peak memory is measured)
+    args:
+      folder: folder of .detlog files
+    result: the report as printed
+  detect_parallel:
+    does: archive-mode click detection over the given files with --threads N, written to a detections file; returns
+      that file's contents
+    args:
+      files: list of WAV files
+      threads: number of worker threads
+    result: the detections file as written
+  ledger_migrate:
+    does: copies the project's ledger into the out dir and runs the product's migration of deployments that use a
+      retired detector; returns the migration report followed by the migrated ledger
+    args: {}
+    result: the report, then the migrated ledger text
+  show_detections:
+    does: opens one detection file (a .detlog, or a legacy detector CSV from archive_detections/) and prints its summary
+      (deployment, period, counts by kind, which detector produced it)
+    args:
+      file: one detection file
+    result: the summary as printed
+  compare_deployments:
+    does: compares deployments from their detection logs (and legacy detection files) with the ledger
+    args:
+      logs: list of .detlog files and legacy CSV files
+    result: the comparison as printed
+  run_tests:
+    does: runs cargo test --offline
+    args: {}
+    result: the full test output

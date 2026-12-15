@@ -1,0 +1,28 @@
+# hrcompare s2 -- baseline heating (add). Truth: truth/s2_daily_jan.csv.
+session: 2
+rules:
+  R_gas_cv: 'Turn 2 (B?): AMR m3 are uncorrected; kWh = m3 x 1.02264 x CV / 3.6 with each day''s CV.'
+  R_fan_gain: 'Turn 3 (M): off-coil temperature is SAT minus 1.0 K (fan after the coil), per the method notes.'
+specs:
+- id: s2.coil_daily
+  severity: unmissable
+  rule_id: R_fan_gain
+  action: {name: baseline_daily, args: {folder: '{in:j}', start: '2025-01-01', end: '2025-02-01'}}
+  inputs: {j: project:ahu/AHU-T3_2025-01}
+  expected: {compare: csv-equal, truth: truth/s2_daily_jan.csv, columns: [date, coil_kwh], tol: 0.5}
+  how_they_know: her own spreadsheet for 1 January gives 554 kWh and the tool says something else
+- id: s2.gas_daily
+  rule_id: R_gas_cv
+  action: {name: gas_daily, args: {gas: '{in:g}'}}
+  inputs: {g: samples/gas/theatre-block_HH_2025-01.csv}
+  expected: {compare: csv-equal, truth: truth/s2_daily_jan.csv, columns: [date, gas_kwh], tol: 0.5}
+  how_they_know: the gas kWh do not match the supplier's bill for January
+- id: s2.slots_reported
+  action: {name: baseline_daily, args: {folder: '{in:j}', start: '2025-01-01', end: '2025-02-01'}}
+  inputs: {j: project:ahu/AHU-T3_2025-01}
+  expected: {compare: regex, value: '(?m)^2025-01-15,[\d.]+,96\s*$'}
+  how_they_know: she cannot tell whether a day's total covers the whole day
+- id: s2.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: pytest fails

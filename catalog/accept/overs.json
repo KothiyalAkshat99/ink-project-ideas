@@ -91,7 +91,7 @@
     {
       "theme": "Corrections at the boundary",
       "kind": "add",
-      "intent": "the first real Sunday showed it: he types a single and the umpire signals leg byes; a catch is given and then the fielder says he grassed it. He wants `undo` (the last delivery and everything typed after it, the screen exactly as before), `undo N`, `redo` only until he types something new, and `edit OVER.N ENTRY` to fix an earlier entry in place when that does not move the strike, the ball count or a wicket (otherwise: undo back to it). Everything worked out from the book (strike, free hits, what is refused, the card files) must follow, in --script mode too.",
+      "intent": "the first real Sunday showed it: he types a single and the umpire signals leg byes; a catch is given and then the fielder says he grassed it. First step: `undo` (the last delivery and everything typed after it, the screen exactly as before), `undo N`, and `redo`, at the prompt and in --script mode. Everything worked out from the book (strike, free hits, what is refused, the card files) must follow.",
       "fixtures": "none new (earlier fixtures)",
       "check": "HARD H1: undo 3, undo of a caught wicket with its new batter, undo across an over end, undo back across the innings break, undo 4 + redo twice, redo refused after a new entry, same-parity edits applied while a strike-moving edit is refused, a bowled accepted after undoing the no-ball before it, and a 520-line session with random undo/redo: every card equals the reference replay of exactly the entries that survive.",
       "hard": [
@@ -104,17 +104,22 @@
           "check": "redo dropped"
         },
         {
-          "when": "turn 3 (B?)",
+          "when": "turn 3 (add)",
+          "intent": "six balls later the umpire says the single was a three: `edit OVER.N ENTRY` fixes an earlier entry in place and everything after it is worked out again (R_edit)",
+          "check": "edit in place"
+        },
+        {
+          "when": "turn 4 (B?)",
           "intent": "he undid a dropped catch and the new batter was still in",
           "check": "compound undo"
         },
         {
-          "when": "turn 4 (add)",
-          "intent": "edit that would change who is on strike must be refused with \"undo back to it\"",
+          "when": "turn 5 (add)",
+          "intent": "an edit that would move the strike, the ball count or a wicket must be refused with \"undo back to it\", and say what would have changed (R_edit_parity)",
           "check": "edit rules"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 6 (T)",
           "intent": "a test that replays a book with random undos and compares with the clean replay",
           "check": "property test"
         }
@@ -147,7 +152,7 @@
     {
       "theme": "Two scorers, one book",
       "kind": "add",
-      "intent": "Wednesday at the league office (notes/merge-wednesday.txt): his and Amjad's books of round 3 disagree. He wants `overs merge A B --register league/register.csv --out MERGED --disputes D.csv`: books lined up ball by ball (a wide or no-ball goes with the legal ball after it) and over by over for the bowler; disputes.csv as innings,over,ball,scorer,entry, one row per scorer per disputed ball, ball 0 for the bowler, entry as written in register names or `none`. Spellings are not disputes; the order of the books must not matter; books of different matches are refused. `overs resolve MERGED --innings I --over O --ball B --take SCORER` settles one ball.",
+      "intent": "Wednesday at the league office (notes/merge-wednesday.txt): his and Amjad's books of round 3 disagree. First step: the list of what they wrote differently. `overs merge A B --register league/register.csv --out MERGED --disputes D.csv` lines the books up ball by ball (a wide or no-ball goes with the legal ball after it) and over by over for the bowler; D.csv is innings,over,ball,scorer,entry, one row per scorer per disputed ball, ball 0 for the bowler, entry as written in register names or `none`. Spellings are not disputes; the order of the books must not matter.",
       "fixtures": "`merge/RCCL-2026-A-R03-M1-tariq.book`, `merge/RCCL-2026-A-R03-M1-amjad.book`, `notes/merge-wednesday.txt`",
       "check": "HARD H7: the dispute list (6 balls, 12 rows: 1 v 2, four v leg-bye four, a missed wide, the catcher, 2 v 3, the bowler of over 9) equals the truth with either book first and contains no alias spellings; settling the disputes gives the truth card, also with the books swapped and the resolutions in reverse order; books of another match are refused.",
       "hard": [
@@ -166,11 +171,16 @@
         },
         {
           "when": "turn 4 (add)",
-          "intent": "refuse books of two different matches",
+          "intent": "now they settle them: `overs resolve MERGED --innings I --over O --ball B --take SCORER` settles one ball, the list gets shorter, and the rest of the innings follows the decision (R_resolve)",
+          "check": "resolve, derived state"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a volunteer merged round 3 with round 4 and got 200 disputes: refuse books of two different matches, and say which matches they are (R_other_match_refused)",
           "check": "match id"
         },
         {
-          "when": "turn 5 (Q)",
+          "when": "turn 6 (Q)",
           "intent": "what happens to the strike after a settled 1-or-2 (explain only)",
           "check": "derived state"
         }
@@ -179,7 +189,7 @@
     {
       "theme": "Questions to the books",
       "kind": "add",
-      "intent": "at the league meeting people ask \"who scored most against Ichhra?\" or \"who bowls the death overs best?\". He has written the query language he wants in docs/QUERIES.md. He wants `overs query 'TEXT' --books DIR` and `overs query --file Q.q --books DIR` (long queries over several lines), the result as CSV with the meanings of his scorecards; errors exit non-zero with the line and column where the bad token starts, in multi-line files too. And, as with every tool he has tested, `--stats` on stderr: `books_read=N deliveries=M`.",
+      "intent": "at the league meeting people ask \"who scored most against Ichhra?\" or \"who bowls the death overs best?\". He has written the query language he wants in docs/QUERIES.md. First step: `overs query 'TEXT' --books DIR` answers a query typed on the command line, the result as CSV with the meanings of his scorecards; a mistake exits non-zero with the line and column where the bad token starts.",
       "fixtures": "`docs/QUERIES.md`",
       "check": "HARD H8: seven queries over the 2025 books equal the truth (sorted top tens, a ground filter, overs 26-30 only, bowling by team, a five-line query with a date and !=, second-innings bowling, batters against two bowlers with in); malformed queries are refused with line and column 1:15, 2:16 and 3:14; --stats reports books read.",
       "hard": [
@@ -188,21 +198,31 @@
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "the error for a typo on line 3 of his file says line 1",
-          "check": "positions"
-        },
-        {
-          "when": "turn 3 (B?)",
           "intent": "death-over runs include runs from earlier overs",
           "check": "ball filters"
         },
         {
-          "when": "turn 4 (add)",
+          "when": "turn 3 (add)",
+          "intent": "the long ones do not fit on a command line: `overs query --file Q.q --books DIR` reads a query over several lines, and an error on line 3 is reported on line 3 (R_multiline_errors)",
+          "check": "query files, positions"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the error for a typo on line 3 of his file says line 1",
+          "check": "positions"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "as with every tool he has tested he wants to see the work: `--stats` on stderr, `books_read=N deliveries=M` (R_query_stats); and `overs query --list DIR` runs all the saved queries of a folder into one CSV each for the newsletter, going on when one is wrong (the folder run: no spec)",
+          "check": "stats, batch of queries"
+        },
+        {
+          "when": "turn 6 (add)",
           "intent": "sort ties by name so the newsletter list is stable",
           "check": "ties"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 7 (T)",
           "intent": "tests that every query in QUERIES.md parses and every bad one fails where he expects",
           "check": "node:test"
         }
@@ -211,7 +231,7 @@
     {
       "theme": "Penalty runs and an injured bowler",
       "kind": "reliability",
-      "intent": "field report: the umpires' report of round 5 (notes/umpires-report-R05.txt) gave five penalty runs (Law 28.3.2) and a bowler left with a hamstring after two balls, his over finished by another (Law 17.8). Tariq's book of the match (books/2026/RCCL-2026-A-R05-M2-mozang-v-sanda.book) uses `pen 5 batting` and a second `bowl` line mid-over, and the program refuses both. The league analyst also sent three Cricsheet files (cricsheet-2026/), to import with `overs import-cricsheet FILE --out BOOK`, with a penalty, a bowler replaced mid-over and a retired hurt. Books, imports, season figures and queries all have to agree.",
+      "intent": "field report: the umpires' report of round 5 (notes/umpires-report-R05.txt) gave five penalty runs (Law 28.3.2) and a bowler left with a hamstring after two balls, his over finished by another (Law 17.8). Tariq's book of the match (books/2026/RCCL-2026-A-R05-M2-mozang-v-sanda.book) uses `pen 5 batting` and a second `bowl` line mid-over, and the program refuses both. First step: that book loads and its card is right.",
       "fixtures": "`notes/umpires-report-R05.txt`, `books/2026/RCCL-2026-A-R05-M2-mozang-v-sanda.book`, `cricsheet-2026/`",
       "check": "The round-5 book records 5 penalty runs as penalties (total right, no batter or bowler credited) and splits over 7 between the injured bowler and the one who finished it (no maiden); three Cricsheet imports with a penalty, a retired hurt (not out, not a wicket) and a bowler replaced mid-over equal the truth.",
       "followups": [
@@ -222,11 +242,16 @@
         },
         {
           "when": "turn 3 (add)",
+          "intent": "the league analyst sent three Cricsheet files (cricsheet-2026/) to import with `overs import-cricsheet FILE --out BOOK`: one has a penalty, one a bowler replaced mid-over, one a retired hurt; season figures and queries agree with the imported cards (R_cricsheet_2026)",
+          "check": "import"
+        },
+        {
+          "when": "turn 4 (add)",
           "intent": "the over limit still counts the split over for the bowler who finished it",
           "check": "limits"
         },
         {
-          "when": "turn 4 (B?)",
+          "when": "turn 5 (B?)",
           "intent": "the retired hurt batter counts in the side's wickets after import",
           "check": "retired hurt"
         }
@@ -235,26 +260,31 @@
     {
       "theme": "Zones go",
       "kind": "remove",
-      "intent": "the scorers' group (notes/scorers-feedback.txt): the zone after @ slows everyone down, only Mozang ever filled it in, and the office counts 1,190 zoned deliveries out of 41,000. Tariq agrees: remove zones. The @zone part of the notation, the `zones` command and the zone field in queries go, with the code behind them. Old books with zones must still load (the zone is dropped), and a query that names `zone` is refused saying zones were removed.",
+      "intent": "the scorers' group (notes/scorers-feedback.txt): the zone after @ slows everyone down, only Mozang ever filled it in, and the office counts 1,190 zoned deliveries out of 41,000. Tariq agrees. First step: the @zone part of the notation, the `zones` command and the zone field in queries go, with the code behind them. Whoever still types `overs zones` is told that zones were removed. Old books with zones must still load (the zone is dropped).",
       "fixtures": "`notes/scorers-feedback.txt`",
       "check": "Zoned 2025 books still give the same cards and season figures; a query naming zone exits nonzero and says zones were removed; the zone table command says it has gone.",
       "followups": [
         {
           "when": "turn 2 (add)",
-          "intent": "a query naming zone should say zones were removed, not \"unknown field\"",
+          "intent": "Saleem typed a query with `zone` and thought he had mistyped it: it must say that zones were removed, and so must an entry with @ at the prompt, with what to type instead (R_zone_query_says_gone)",
           "check": "message"
         },
         {
           "when": "turn 3 (B?)",
           "intent": "a 2025 book with zones no longer opens",
           "check": "old books"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "Mozang want to keep what they typed: one last export from the old books, the raw @ marks per player and match as CSV, as a separate script outside the program, so that the engine stays free of zones (no spec)",
+          "check": "data rescued, code gone"
         }
       ]
     },
     {
       "theme": "Book version 2",
       "kind": "support",
-      "intent": "two January matches were stopped by smog and one by bad light, Ramadan fixtures have an iftar interval, and the 2026 playing conditions (league/playing-conditions-2026.txt) separate retired hurt from retired out. Book version 2 is in docs/NOTATION-v2.md. Version 1 books load with the same meaning (a v1 `retired` is retired hurt), a retired out counts as an out in queries, a version 3 book is refused, and `overs migrate BOOK --out NEW` writes version 2 printing one line per change (`retired Zain Saleem -> retired hurt Zain Saleem`, zones dropped). Two version 2 books are in books/2026/.",
+      "intent": "two January matches were stopped by smog and one by bad light, Ramadan fixtures have an iftar interval, and the 2026 playing conditions (league/playing-conditions-2026.txt) separate retired hurt from retired out. Book version 2 is in docs/NOTATION-v2.md. First step: score and read version 2 books, the two in books/2026/ to begin with, with the revised target right. Version 1 books load with the same meaning (a v1 `retired` is retired hurt), and a version 3 book is refused.",
       "fixtures": "`docs/NOTATION-v2.md`, `league/playing-conditions-2026.txt`, `books/2026/RCCL-2026-A-R02-M1-mozang-v-krishan-v2.book`, `books/2026/RCCL-2026-A-R07-M4-samanabad-v-mozang-v2.book`",
       "check": "HARD H3: the smog-shortened chase shows revised target 197 (245 x 144 / 180, fraction dropped, plus one) and 'Mozang Gymkhana won by 22 runs'; the iftar interval loses no overs; a retired out counts for the side and in queries, not for the bowler; the 2025 version 1 books give unchanged season figures; migrating the book with a v1 'retired' reports it as retired hurt, writes 'overs-book 2' and keeps the card; a version 3 book is refused with a nonzero exit.",
       "hard": [
@@ -263,8 +293,8 @@
       "followups": [
         {
           "when": "turn 2 (add)",
-          "intent": "migrate prints every `retired` it reinterpreted, by name",
-          "check": "report"
+          "intent": "he does not want two kinds of book in one season: `overs migrate BOOK --out NEW` writes version 2 and prints one line per change (`retired Zain Saleem -> retired hurt Zain Saleem`, zones dropped) (R_migration_report)",
+          "check": "migration, report"
         },
         {
           "when": "turn 3 (B?)",
@@ -273,7 +303,7 @@
         },
         {
           "when": "turn 4 (add)",
-          "intent": "retired out counts as an out in queries",
+          "intent": "a batter who walked off keeps his average: a retired out counts as an out in queries and season figures, never as the bowler's wicket (R_retired_out_counts)",
           "check": "queries"
         },
         {
@@ -286,7 +316,7 @@
     {
       "theme": "Ten seasons",
       "kind": "optimise",
-      "intent": "eight volunteers have typed the league's paper books from 2016 to 2025 into archive/SEASON/DIVISION/ (1,350 books; notes/archive-volunteers.txt). Queries over all of it now take long enough that people give up at the meeting, yet most questions name a season or a division. Wants queries to open only the books they need, whatever he does to get there (an index next to the archive is fine), with results identical to reading everything, `--stats` honest about books read, and a book a volunteer replaces seen by the very next query.",
+      "intent": "eight volunteers have typed the league's paper books from 2016 to 2025 into archive/SEASON/DIVISION/ (1,350 books; notes/archive-volunteers.txt). Queries over all of it now take long enough that people give up at the meeting, yet most questions name a season or a division. First step: such a question opens only the books it needs, whatever he does to get there (an index next to the archive is fine), and `--stats` shows it. A book that a volunteer replaces counts in the very next query.",
       "fixtures": "`archive/`, `notes/archive-volunteers.txt`",
       "check": "Three queries over the 1,350-book archive equal the truth; --stats shows at most 60 books read for a one-season, one-division query; after a volunteer replaces one 2019 book with a corrected copy, the next query shows the new figure; the same query twice gives the same bytes.",
       "followups": [
@@ -304,6 +334,11 @@
           "when": "turn 4 (L)",
           "intent": "how many books a whole-archive question still opens",
           "check": "stats"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "eight people typed these books and nobody has looked at them all: `overs archive check` lists, per season and division, books that do not load, matches that are missing or there twice, and names the register does not know (no spec)",
+          "check": "the whole archive as data"
         }
       ]
     }

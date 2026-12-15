@@ -13,17 +13,21 @@ A spec carrying a rule id is skipped until the planner releases that rule.
 | R_value_deltas | s2 | amount, date and percentage changes show old value, new value and the difference (Spanish number format) | s2.amount_delta, s2.dates_and_percent |
 | R_clause_filter | s2 | a lawyer responsible for some clauses gets a summary limited to them (7 means 7, 7.x and 7.x(y)) | s2.clause_filter_7, s2.clause_filter_7_11 |
 | R_table_summary | s3 | table changes appear in the summary labelled by row name, prices with the % difference | s3.price_delta |
-| R_ignore_formatting | s4 | a switch that hides formatting changes for the partner who only reads wording | s4.ignore_formatting |
+| R_ignore_formatting | s4 | Turn 4: a switch that hides formatting changes for the partner who only reads wording. | s4.ignore_formatting |
+| R_paragraph_format | s4 | Turn 5: paragraph-level changes (alignment, indent, heading style) are tracked as formatting changes too. | s4.paragraph_format_tracked |
 | R_no_moves | s5 | a switch showing moves as plain delete plus insert for the lawyer who dislikes Word's move markup | s5.no_moves_switch |
-| R_stale_refs | s6 | after renumbering: typed references now pointing to the wrong clause, and field references whose target is gone | s6.stale_typed_ref, s6.valid_refs_not_flagged, s6.broken_ref_field |
-| R_against_rejected | s7 | an option to compare against their draft with their changes rejected | s7.against_rejected |
-| R_comments_csv | s7 | their comments as a CSV by clause (author, clause, anchored text, comment) | s7.comments_csv |
+| R_stale_refs | s6 | Turn 5: after renumbering, typed references now pointing to the wrong clause, and field references whose target is gone. | s6.stale_typed_ref, s6.valid_refs_not_flagged, s6.broken_ref_field |
+| R_against_rejected | s7 | Turn 5: an option to compare against their draft with their changes rejected. | s7.against_rejected |
+| R_comments_csv | s7 | Turn 4: their comments as a CSV by clause (author, clause, anchored text, comment). | s7.comments_csv |
+| R_open_changes | s7 | Turn 4: a list of their still-open tracked changes (author, kind, clause). | s7.open_changes_listed |
+| R_untracked | s7 | Turn 5: an edit they made without tracking it stands out in the summary. | s7.untracked_edit_flagged |
 | R_unused_terms | s8 | terms defined but never used are listed too | s8.unused_terms |
 | R_endnotes_footers | s8 | endnotes and footers get the same treatment as footnotes and headers | s8.endnote_redlined, s8.footer_in_summary |
 | R_terms_report | s8 | Turn 2: a defined-terms report: terms added, removed and redefined, and terms used but never defined. | s8.terms_report, s8.terms_added_removed |
-| R_odd_files | s9 | files from outside the firm: a .docx without styles/numbering, an Excel file renamed, a tiny zip that unpacks to gigabytes | s9.broken_lista_de_precios_cliente, s9.hostile_oferta_comprimida, s9.minimal_docx |
-| R_stats | s9 | a --stats line showing paragraphs, tokens, changes and where the time goes | s9.stats_line |
+| R_odd_files | s9 | Turn 3: files from outside the firm: a .docx without styles/numbering, an Excel file renamed, a tiny zip that unpacks to gigabytes. | s9.broken_lista_de_precios_cliente, s9.hostile_oferta_comprimida, s9.minimal_docx |
+| R_stats | s9 | Turn 6: a --stats line showing paragraphs, tokens, changes and where the time goes. | s9.stats_line |
 | R_whitespace_removed | s9 | Turn 5: the switch that hides whitespace-only changes goes, because it hid a real one; scripts that still pass it fail with a message saying it was removed. | s9.whitespace_switch_removed |
+| R_unreadable | s9 | Turn 3: a file it can't read (old .doc, truncated, password-protected, crafted by an unknown sender) ends in one clear line and exit code 2. | s9.broken_contrato_arrendamiento_antiguo, s9.broken_lease_from_email, s9.broken_spa_protegido, s9.hostile_unknown_sender_offer, s9.hostile_unknown_sender_offer2 |
 | R_bad_file_continues | s10 | one bad file must not stop the closing run; it gets status error | s10.bad_file_does_not_stop |
 | R_pairing_file | s10 | odd names are paired by hand from a small pairing file; a line naming a missing file is reported, not fatal | s10.pairing_file |
 | R_windows | s10 | Lucía runs it on the office Windows PC offline: wheels, colorama, cp1252 console, .bat | s10.cp1252_console, s10.colorama_marker, s10.windows_wheels_resolve, s10.readme_windows |

@@ -112,15 +112,15 @@ gate (clippy `disallowed-types` or a test); `cargo test --offline`.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Fixed-point units that move** (add; X2 planted) | Q16.16 units moving on a map with blocked tiles from a command file, final units as CSV; the state hash every K ticks and a text map follow in later turns | courtyard hashes and units; orchard | `scenarios/courtyard.scn`, `commands/courtyard.cmds`, `notes/sim_rules.txt`, `notes/state_hash.txt` | B rounding not truncating, B >> on negatives | none |
-| 2 | **Combat, random rolls and two players** (add) | attack, cooldown, xorshift damage, removal, two command files | skirmish hashes and survivors | `scenarios/skirmish.scn`, `commands/skirmish_p1.cmds`, `commands/skirmish_p2.cmds` | B dead units still act, B rng per unit | none |
-| 3 | **The open-sea desync** (reliability; **H10**) | no floats in the sim crate, enforced by a lint; exact on huge maps | tick 1; 400 per-tick hashes; strait; lint clean; lint catches a float | `scenarios/open_sea.scn`, `commands/open_sea.cmds`, `notes/desync_2026-03.txt` | B f64 sqrt, W lint that greps comments | none |
-| 4 | **Two peers in lockstep** (add; X1, X3 planted) | input delay, netsim of two peers, v1 replay, pause | two peers; replay; pause | `scenarios/ford.scn`, `commands/ford_peer1.cmds`, `commands/ford_peer2.cmds`, `commands/ford_pause_peer1.cmds`, `notes/lockstep_net.txt` | B commands at issue tick, B player order | none |
-| 5 | **Four players on bad Wi-Fi** (add; **H5**) | four peers over a seeded lossy, reordering link; resends, acks, no double application | three seeds; perfect link; delay 5; replay | `scenarios/crossroads.scn`, `commands/crossroads_peer1.cmds`..`peer4`, `notes/four_peers_lossy.txt` | B late copy applied twice, B deadlock | none |
-| 6 | **QA's desync reports** (support) | verify replays against QA hash logs, first divergent tick | three replays | `replays/qa/`, `notes/qa_desyncs.txt` | C "QA's build is fine" | none |
-| 7 | **Replay format v2** (refactor; **H3**; X3) | binary v2, convert, v1 still exact | v2 plays; three v1 play; convert bytes ×2; converted plays | `replays/skirmish_2026-05-05.lsr2`, `notes/replay_v2.txt` | B LEB128 deltas, O v1 broke | none |
-| 8 | **Attack-move and counters** (add) | amove with sight targeting; --stats counters | valley hashes; survivors; stats line | `scenarios/valley.scn`, `commands/valley_p1.cmds`, `commands/valley_p2.cmds`, `notes/attack_move.txt` | B ties by distance only | none |
-| 9 | **Two thousand units** (optimise; **H12**; X2) | spatial grid; hashes unchanged; counted pair checks | plains hashes; max per tick; total | `scenarios/plains_2000.scn`, `commands/plains_p1.cmds`, `commands/plains_p2.cmds` | W stale grid, B cell boundaries | none |
-| 10 | **Pause comes out** (remove; X1) | remove pause; refuse replays and command files that use it | v1 and v2 refused; commands refused; others unchanged | `notes/pause_removed.txt`, `replays/ford_pause_2026-04-09.lsr1` | O replays without pause changed | none |
+| 2 | **Combat, random rolls and two players** (add) | combat by the rules with one command file per player; a battle report and seed runs for balancing follow in later turns | skirmish hashes and survivors | `scenarios/skirmish.scn`, `commands/skirmish_p1.cmds`, `commands/skirmish_p2.cmds` | B dead units still act, add battle report, B rng per unit, add seed runs, wrap | none |
+| 3 | **The open-sea desync** (reliability; **H10**) | no floats in the sim crate, enforced by a lint; exact on huge maps | tick 1; 400 per-tick hashes; strait; lint clean; lint catches a float | `scenarios/open_sea.scn`, `commands/open_sea.cmds`, `notes/desync_2026-03.txt` | W remaining float, add facing without floats, Q where the gate lives, add range guard, wrap | none |
+| 4 | **Two peers in lockstep** (add; X1, X3 planted) | two peers in lockstep over a simulated link, per the scheduling part of her network design; v1 replays and pause/resume follow in later turns | two peers; replay; pause | `scenarios/ford.scn`, `commands/ford_peer1.cmds`, `commands/ford_peer2.cmds`, `commands/ford_pause_peer1.cmds`, `notes/lockstep_net.txt` | B commands at issue tick, add record and replay, B player order, add pause, wrap | none |
+| 5 | **Four players on bad Wi-Fi** (add; **H5**) | four peers over a seeded lossy, reordering link end with the hashes of a perfect link; link statistics and a player who drops out follow in later turns | three seeds; perfect link; delay 5; replay | `scenarios/crossroads.scn`, `commands/crossroads_peer1.cmds`..`peer4`, `notes/four_peers_lossy.txt` | B late copy applied twice, add link statistics, B deadlock, add player drops out, wrap | none |
+| 6 | **QA's desync reports** (support) | verify replays against QA hash logs, first divergent tick | three replays | `replays/qa/`, `notes/qa_desyncs.txt` | C "QA's build is fine", add state at the divergence, add whole folder, wrap | none |
+| 7 | **Replay format v2** (refactor; **H3**; X3) | binary v2, convert, v1 still exact | v2 plays; three v1 play; convert bytes ×2; converted plays | `replays/skirmish_2026-05-05.lsr2`, `notes/replay_v2.txt` | B LEB128 deltas, add readable dump, O v1 broke, add archive conversion, wrap | none |
+| 8 | **Attack-move and counters** (add) | attack-move with sight targeting; the pair-check counters follow in a later turn | valley hashes; survivors; stats line | `scenarios/valley.scn`, `commands/valley_p1.cmds`, `commands/valley_p2.cmds`, `notes/attack_move.txt` | B ties by distance only, add counters and profile, Q, add target log, wrap | none |
+| 9 | **Two thousand units** (optimise; **H12**; X2) | spatial grid; hashes unchanged; counted pair checks | plains hashes; max per tick; total | `scenarios/plains_2000.scn`, `commands/plains_p1.cmds`, `commands/plains_p2.cmds` | W stale grid, add size sweep, B cell boundaries, add step as a second user, wrap | none |
+| 10 | **Pause comes out** (remove; X1) | remove pause; refuse replays and command files that use it | v1 and v2 refused; commands refused; others unchanged | `notes/pause_removed.txt`, `replays/ford_pause_2026-04-09.lsr1` | O replays without pause changed, add rescue of paused replays, wrap | none |
 
 ## Session plans
 
@@ -154,9 +154,10 @@ commands/courtyard.cmds --ticks 300 --dump units.csv` plays the commands and wri
 | 4 | add | Bartek wants to see a march without the renderer: print the map as text at a given tick, blocked tiles and units where they stand | text view (no spec) |
 
 ### S2 — Combat, random rolls and two players (add)
-**Turn-1 intent:** soldiers attack with range, cooldown and xorshift damage; dead units removed at the end of a
-tick; two players' command files. She follows it with the state hash every 50 ticks (`--hash-every`,
-`notes/state_hash.txt`).
+**Turn-1 intent:** the soldiers can march, now they fight: range, cooldown and the xorshift damage rolls of
+`notes/sim_rules.txt`, with one command file per player. The skirmish (`scenarios/skirmish.scn`,
+`commands/skirmish_p1.cmds` and `_p2.cmds`) is the first battle. She follows it with the state hash every 50 ticks
+(`--hash-every`, `notes/state_hash.txt`).
 
 **Hidden checks:**
 - Skirmish hashes every 50 ticks and survivors equal truth.
@@ -167,6 +168,10 @@ tick; two players' command files. She follows it with the state hash every 50 ti
 |---|---|---|---|
 | 1 | start (add) | combat | rules |
 | 2 | B? | "a soldier killed this tick still hit back" | removal timing |
+| 3 | add | hashes say that two runs agree, not how the battle went: a battle report with, per player, damage dealt, losses with tick and killer, and when the first and last shot fell | battle report (no spec) |
+| 4 | add | Bartek balances by feel: play the same battle with a few hundred different seeds in one go and say how often each side wins, how many survive, and which seed was the closest, so they can look at that one | seed runs (no spec) |
+| 5 | Q | why the damage rolls must come from one generator and not one per soldier (explain only) | shared rng |
+| 6 | wrap | README on battles | — |
 
 ### S3 — The open-sea desync (reliability; hard H10)
 **Turn-1 intent:** Bartek's Mac build and Kasia's Linux build disagree from tick 1 on the 4096-tile open-sea map
@@ -192,14 +197,19 @@ build, and exact integer square roots.
 |---|---|---|---|
 | 1 | start (reliability) | integer sqrt + lint | determinism |
 | 2 | W? | "the lint passes but the hash is still wrong at tick 1" | remaining float |
-| 3 | Q | where the gate should live (explain, then follow) | CI |
+| 3 | add | Bartek's renderer worked out which way a unit looks with a float angle inside the sim; it needs that from the core now, as an integer (256 steps a turn, from the last step the unit made), written with `--facing` into its own CSV so nothing in the hash changes | integer facing (no spec) |
+| 4 | Q | where the gate should live (explain, then follow) | CI |
+| 5 | add | integers have an end too: a scenario on which a distance could overflow is refused at loading with the map size that still works, and a checked run stops at the first overflow and names tick, unit and value | range guard (no spec) |
+| 6 | wrap | README on the no-float rule | — |
 
 ### S4 — Two peers in lockstep (add; X1, X3 planted)
-**Turn-1 intent:** the network design in `notes/lockstep_net.txt`: commands scheduled at tick + delay, a peer runs a
-tick only with every peer's inputs, a netsim of two peers, v1 replays, pause and resume.
+**Turn-1 intent:** now two machines have to play the same battle. `notes/lockstep_net.txt` is her network design;
+first only the lockstep itself: `lockstep netsim` runs two peers over a simulated link, each simulating the whole
+battle and sending only its own commands, and prints each peer's final hash. The ford (`scenarios/ford.scn`,
+`commands/ford_peer1.cmds`, `commands/ford_peer2.cmds`) is the first match. Replays and pause come after that.
 
 **Hidden checks:**
-- Two peers' final hashes equal truth; the ford replay matches; the pause run matches (or pause is refused after s10).
+- Two peers' final hashes equal truth; (R_replay_v1; rule, turn 3) the ford replay matches; (R_pause; rule, turn 4) the pause run matches (or pause is refused after s10).
 
 **Fixtures:** `scenarios/ford.scn`, `commands/ford_peer1.cmds`, `commands/ford_peer2.cmds`, `commands/ford_pause_peer1.cmds`,
 `notes/lockstep_net.txt`.
@@ -208,12 +218,15 @@ tick only with every peer's inputs, a netsim of two peers, v1 replays, pause and
 |---|---|---|---|
 | 1 | start (add) | peers + netsim | lockstep |
 | 2 | B? | "peer 2 runs ahead and the hashes split at tick 4" | waiting for inputs |
-| 3 | add | --record and replay | v1 |
+| 3 | add | a match she can look at again: `--record` writes a v1 replay as her design says and `lockstep replay` plays it to its final hash (R_replay_v1) | v1 |
+| 4 | add | somebody always has to answer the door: pause and resume, from any player, at the same tick on every peer (R_pause) | pause command |
+| 5 | Q | what the player notices of the input delay, and why not zero (explain only) | delay |
+| 6 | wrap | README on netsim and replays | — |
 
 ### S5 — Four players on bad Wi-Fi (add; hard H5)
-**Turn-1 intent:** the office playtest (`notes/four_peers_lossy.txt`): four laptops, one behind the tenement's brick
-wall; packets lost, late, duplicated, reordered. Resend until acknowledged, drop late copies, same hashes as a perfect
-link.
+**Turn-1 intent:** the office playtest went wrong (`notes/four_peers_lossy.txt`): four laptops, one of them behind the
+tenement's brick wall, and packets got lost, came late, twice or out of order. Four peers over such a link must end
+with the same hashes as over a perfect one, and a recorded match must still replay (`lockstep replay`).
 
 **Hard part:**
 - *Why it is hard here:* with four peers each tick needs three remote inputs; loss means resends and acks, latency and
@@ -235,7 +248,10 @@ link.
 |---|---|---|---|
 | 1 | start (add) | acks, resends, duplicates | protocol |
 | 2 | B? | "seed 2 hangs at tick 431" | stall |
-| 3 | B? | "a unit took double damage on the bad laptop" | duplicate input |
+| 3 | add | whose Wi-Fi is it: after a match, per peer, the packets and bytes sent, resent and received twice, how many ticks it had to wait, for whom, and the longest wait | link statistics (no spec) |
+| 4 | B? | "a unit took double damage on the bad laptop" | duplicate input |
+| 5 | add | laptop 4 ran out of battery and the other three sat there for good: after a given time without inputs the others drop that player, all at the same tick, its units stand still, and the match goes on with equal hashes; netsim can cut a peer off at a tick to try it | dropping a player (no spec) |
+| 6 | wrap | README on bad links | — |
 
 ### S6 — QA's desync reports (support)
 **Turn-1 intent:** the publisher's QA sent three replays and hash logs from their build (`notes/qa_desyncs.txt`); Kasia
@@ -250,10 +266,14 @@ needs to know where each first differs from her build.
 |---|---|---|---|
 | 1 | start (support) | verify | tooling |
 | 2 | C? | "QA say replay 2 desynced too" (it did not) | answer |
+| 3 | add | a tick number alone does not help QA: for a divergence, the commands applied in that tick and the units of her build just before and after it, with what changed, as one text file QA can lay beside their own state | state at the divergence (no spec) |
+| 4 | add | the next batch will not be three: verify takes a whole folder, pairs each replay with its log, names what has no partner, and ends with a table of replay, scenario, first divergence and the order that ran there, so she sees whether they have something in common | folder run (no spec) |
+| 5 | wrap | the answer to QA in a few lines, and README on verify | — |
 
 ### S7 — Replay format v2 (refactor; hard H3; X3)
-**Turn-1 intent:** v1 text replays of the big battles are huge; the binary v2 in `notes/replay_v2.txt` becomes the
-recording format; every v1 replay must still play to its final hash and convert to exact v2 bytes.
+**Turn-1 intent:** v1 text replays of the big battles are huge. The binary v2 in `notes/replay_v2.txt` becomes the
+recording format: `lockstep replay` plays both, `lockstep convert` turns a v1 file into exactly the v2 bytes the note
+describes, and every v1 replay must still play to its final hash.
 
 **Hard part:**
 - *Why it is hard here:* two readers into one command model; LEB128 deltas for ticks and unit ids; the same command
@@ -273,24 +293,34 @@ recording format; every v1 replay must still play to its final hash and convert 
 |---|---|---|---|
 | 1 | start (refactor) | v2 reader/writer + convert | format |
 | 2 | O? | "QA's old replays stopped matching" | v1 kept |
+| 3 | add | she could read a v1 file in an editor and cannot read this: `lockstep show` prints a replay of either format as text, header and commands, with a filter by player, unit or tick range; what it prints for a whole v2 file is a v1 file again | readable dump (no spec) |
+| 4 | add | all of `replays/` should move over in one go: convert a folder, play every file before and after, keep the old one if the hashes are not equal, and list the sizes and what was skipped and why | archive conversion (no spec) |
+| 5 | Q | why tick and unit deltas make the files so much smaller (explain only) | encoding |
+| 6 | wrap | README on the formats | — |
 
 ### S8 — Attack-move and counters (add)
-**Turn-1 intent:** Bartek's big battles need attack-move (`notes/attack_move.txt`): nearest enemy in sight by distance
-then id, fight, look again; and `--stats` counters for pair checks to profile.
+**Turn-1 intent:** Bartek's big battles need attack-move, or the players click themselves to death: `amove` as in the
+first part of `notes/attack_move.txt`. The valley battle (`scenarios/valley.scn`, `commands/valley_p1.cmds`,
+`commands/valley_p2.cmds`) uses it.
 
 **Hidden checks:**
-- Valley hashes and survivors equal truth; the stats line is printed.
+- Valley hashes and survivors equal truth; (R_stats; rule, turn 3) the stats line is printed.
 
 **Fixtures:** `scenarios/valley.scn`, `commands/valley_p1.cmds`, `commands/valley_p2.cmds`, `notes/attack_move.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | amove + stats | targeting |
+| 1 | start (add) | amove | targeting |
 | 2 | B? | "two soldiers at equal distance: the wrong one is picked" | ties |
+| 3 | add | big battles feel slow and she wants numbers: `--stats` with the pair-check counters of the note (R_stats), and on request a CSV with the checks, the living units and the time of every tick, so she sees where in the battle it gets slow | counters, profile |
+| 4 | Q | what a soldier does who loses his target halfway (explain only) | order semantics |
+| 5 | add | Bartek asks "why does he run over there": for one unit, a log of its orders and targets through the battle, with the distance and who else was in sight when it chose | target log (no spec) |
+| 6 | wrap | README on attack-move | — |
 
 ### S9 — Two thousand units (optimise; hard H12; X2)
 **Turn-1 intent:** the plains battle (2,000 units) crawls: every searching soldier checks every enemy. Kasia wants a
-spatial index with the same results and a pair-check budget.
+spatial index with the same results, hash for hash, and far fewer pair checks in the `--stats` line (`stats:
+max_pair_checks=… total_pair_checks=…`, as in `notes/attack_move.txt`).
 
 **Hard part:**
 - *Why it is hard here:* units act in id order and see earlier units' moves within the tick, so a grid built at the
@@ -310,6 +340,10 @@ spatial index with the same results and a pair-check budget.
 |---|---|---|---|
 | 1 | start (optimise) | grid | counted work |
 | 2 | W? | "faster, but the battle ends differently" | stale grid |
+| 3 | add | how big may the battles get: `lockstep bench` makes battles of 500 to 8,000 units from a seed and prints, per size, ticks per second, the slowest tick and the pair checks, with the size up to which 20 ticks a second hold | size sweep (no spec) |
+| 4 | B? | "a soldier ignores an enemy just behind a cell edge" | cell boundaries |
+| 5 | add | the index must never be trusted blindly again: a check mode runs every search both ways, through the index and over all units, and stops at the first different target with tick, unit and both answers | index self-check (no spec) |
+| 6 | wrap | README on performance | — |
 
 ### S10 — Pause comes out (remove; X1)
 **Turn-1 intent:** after a playtest where one player paused 40 times, two QA desyncs involving pause and the
@@ -326,6 +360,9 @@ files that use them are refused with the first offending tick.
 |---|---|---|---|
 | 1 | start (remove) | remove pause | removal |
 | 2 | O? | "the ford replay without pause stopped matching" | no collateral |
+| 3 | add | Bartek wants to keep the ford match with the pause in it: a command that takes the pauses out of an old replay (v1 or v2), cutting the paused ticks and moving later commands forward, so the battle ends with the same units, and says what it cut | rescued replays (no spec) |
+| 4 | Q | a player has to leave for two minutes: what is left without pause (explain only) | product |
+| 5 | wrap | changelog and README | — |
 
 ## Concerns
 

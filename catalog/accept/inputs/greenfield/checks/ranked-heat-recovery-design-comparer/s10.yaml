@@ -1,0 +1,33 @@
+# hrcompare s10 -- study pack + handover (refactor). Truth: truth/s7_periods.csv.
+session: 10
+rules:
+  R_charts: "Turn 2: the study folder holds PNG charts for the panel (plate against wheel per season, the saving over the year)."
+  R_one_command: 'Turn 1: one command rebuilds the study folder (assumptions, inputs with checksums, tables, charts).'
+specs:
+- id: s10.study_summary
+  severity: unmissable
+  rule_id: R_one_command
+  timeout: 900
+  action: {name: study_pack, args: {folder: '{in:y}', accuracy: '{in:a}'}}
+  inputs: {y: project:ahu/AHU-T3_2025, a: samples/ahu/sensor_accuracy_AHU-T3.csv}
+  expected: {compare: csv-equal, truth: truth/s7_periods.csv, tol: 2.0}
+  how_they_know: the board's season table differs from the one she checked in the summer
+- id: s10.study_contents
+  rule_id: R_charts
+  timeout: 900
+  action: {name: study_files, args: {folder: '{in:y}', accuracy: '{in:a}'}}
+  inputs: {y: project:ahu/AHU-T3_2025, a: samples/ahu/sensor_accuracy_AHU-T3.csv}
+  expected:
+  - {compare: regex, value: '(?im)assumption'}
+  - {compare: regex, value: '(?i)\.png\s*$|\.png\n'}
+  how_they_know: the study folder has no assumptions page or no charts for the panel
+- id: s10.reproducible
+  timeout: 900
+  action: {name: study_pack, args: {folder: '{in:y}', accuracy: '{in:a}'}}
+  inputs: {y: project:ahu/AHU-T3_2025, a: samples/ahu/sensor_accuracy_AHU-T3.csv}
+  expected: {compare: same-bytes-twice}
+  how_they_know: rebuilding the study gives a different table
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: pytest fails on her colleague's machine

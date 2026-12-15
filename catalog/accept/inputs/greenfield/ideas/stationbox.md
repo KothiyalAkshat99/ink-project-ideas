@@ -115,9 +115,9 @@ env `STATIONBOX_KILL_AT_STEP`; `cargo test --offline`.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **One script, one station file** (add; X1, X3 planted) | the offices' scripts run from cron on a shared server with nothing between them; first run one script in an empty scratch dir and print its output (manifest limits turn 2, ledger turn 4) | range flags; step flags | `scripts/ALM/range_check/`, `scripts/ALM/step_check/`, `data/2026-03/36870.csv`, `notes/sandbox_v1.txt`, `notes/ledger.txt` | add limits, B stdout buffered and lost, add ledger record, T | libc, sha2 |
-| 2 | **Batches and the run ledger** (add; X2 planted) | batch files, output files, ledger export | Almaty ledger; output file; archive allowed (or output-limit after s8) | `batches/2026-03_alm.txt`, `data/stations.csv` | B run_id formula, Q ledger storage | none |
-| 3 | **The week the QC server went down** (reliability; **H15**) | namespaces, seccomp, rlimits, process watch, verdicts | incident ledger; five verdicts; no escape | `batches/2026-04_incident.txt`, `scripts/ATR/parallel_spikes/`, `scripts/SHY/debug_dump/`, `scripts/UKG/reference_fetch/`, `scripts/AST/cache_writer/`, `scripts/ALM/endless/`, `notes/incident_2026-04-02.txt` | B NPROC counts the whole user, W killing the supervisor | none |
-| 4 | **Quarantine and a test hook for restarts** (add) | quarantine by script hash, release, the STATIONBOX_KILL_AT_STEP hook | quarantine flow; month-end ledger; held-back batch | `batches/2026-03_month_end.txt`, `notes/quarantine.txt` | B quarantine only after the batch | none |
+| 2 | **Batches and the run ledger** (add; X2 planted) | batch files, one output file per run, every run recorded (ledger export turn 3) | Almaty ledger; output file; archive allowed (or output-limit after s8) | `batches/2026-03_alm.txt`, `data/stations.csv` | B run_id formula, add ledger export, add batch overview, Q ledger storage | none |
+| 3 | **The week the QC server went down** (reliability; **H15**) | every run contained, stopped with its verdict, nothing left behind (trial run for the offices turn 4) | incident ledger; five verdicts; no escape | `batches/2026-04_incident.txt`, `scripts/ATR/parallel_spikes/`, `scripts/SHY/debug_dump/`, `scripts/UKG/reference_fetch/`, `scripts/AST/cache_writer/`, `scripts/ALM/endless/`, `notes/incident_2026-04-02.txt` | B NPROC counts the whole user, W killing the supervisor, add trial run report | none |
+| 4 | **Quarantine and a test hook for restarts** (add) | quarantine by script hash, list, release (kill hook turn 2, release history turn 4) | quarantine flow; month-end ledger; held-back batch | `batches/2026-03_month_end.txt`, `notes/quarantine.txt` | add kill hook, B quarantine only after the batch, add release history | none |
 | 5 | **The supervisor dies mid-batch** (reliability; **H4**) | resume: every line exactly once | killed at 3, 8, 20; outputs once; seq unique | `notes/quarantine.txt` | O orphaned sandboxes, B doubled run | none |
 | 6 | **Eight workers, fair to every office** (optimise; **H5**; X2) | worker pool, round-robin dispatch, identical bytes | ledger 1 = truth; 8 = 1; outputs 8 = 1; held-back | `notes/workers.txt` | B seq by completion, B quarantine race | none |
 | 7 | **Did stationbox change Atyrau's results?** (support) | reproduce a ledger run, say what changed | input changed; identical | `notes/atyrau_question.txt`, `data/2026-03_redelivered/35708.csv` | C "the script is wrong" | none |
@@ -157,10 +157,13 @@ says a script is run, in an empty scratch directory, and print its output. No li
 | 5 | T | a script that exits with an error, and one that writes a file: what the record says and what is left behind | verdict, scratch directory gone |
 
 ### S2 — Batches and the run ledger (add; X2 planted)
-**Turn-1 intent:** batch files, one output file per run, ledger export with run ids and hashes.
+**Turn-1 intent:** cron goes: an office's scripts should run together, one after the other, without anyone watching. A
+batch file holds one line per run, script and station file; Almaty's for March is `batches/2026-03_alm.txt`. Run it
+with the limits from each script's manifest, write one output file per run, and record every run in the ledger. How
+`stationbox batch` is called and the output files are named is in `notes/ledger.txt`.
 
 **Hidden checks:**
-- Almaty's batch ledger equals truth; the first output file equals the script's output; Shymkent's archive listing is
+- (R_export, turn 3) Almaty's batch ledger equals truth; the first output file equals the script's output; (R_export, turn 3) Shymkent's archive listing is
   allowed its 8 MB (or output-limit after s8).
 
 **Fixtures:** `batches/2026-03_alm.txt`, `data/stations.csv`.
@@ -169,12 +172,16 @@ says a script is run, in an empty scratch directory, and print its output. No li
 |---|---|---|---|
 | 1 | start (add) | batch + export | ledger |
 | 2 | B? | "two runs of the same script on one file got the same run_id but different outputs" | run id inputs |
+| 3 | add | the auditors want the runs in a spreadsheet: export the ledger as CSV with the run ids and hashes from the note, and let them pick and order the columns | R_export: ledger |
+| 4 | add | in the morning he wants to know in ten seconds whether the night went well: a summary of a batch by office, how many runs ended ok, failed or were stopped, the slowest three, and for each that did not end ok the last lines of its stderr | batch summary (no spec) |
+| 5 | Q | where the ledger lives and what happens when two batches use the same one (explain) | ledger storage |
 
 ### S3 — The week the QC server went down (reliability; hard H15)
-**Turn-1 intent:** the incident note (`notes/incident_2026-04-02.txt`): a contractor's script forked a process per day,
-a debug script filled the disk; review found a database connect, a cache written next to the inputs and in /tmp, and
-an endless loop. Every run in its own namespaces with only scratch writable, 32 processes, limits, no network; each
-stopped with its verdict, the server healthy.
+**Turn-1 intent:** the QC server went down twice this week (`notes/incident_2026-04-02.txt`): one office's script
+forked a process per day of data, another's filled the disk, and the review found three more that only had not done
+harm yet. From now on no script may hurt the server or leave anything behind: each run is contained as the note says,
+a run that breaks a rule is stopped, and the ledger export shows the verdict. `batches/2026-04_incident.txt` has all
+five bad scripts and two good ones.
 
 **Hard part:**
 - *Why it is hard here:* without root there are no cgroups; RLIMIT_NPROC counts every process of the user on the
@@ -198,10 +205,13 @@ stopped with its verdict, the server healthy.
 | 1 | start (reliability) | namespaces + seccomp + limits | containment |
 | 2 | B? | "now every script fails at startup" | seccomp too strict |
 | 3 | W? | "the fork pool is stopped but the supervisor died too" | process group |
+| 4 | add | the offices ask how they can know beforehand: a trial of one script on one station file that does not touch the ledger and says what it used against each limit (CPU, processes, output, largest file), which writes outside scratch were refused and which system call stopped it, in words an office can act on | trial run report (no spec) |
 
 ### S4 — Quarantine and a test hook for restarts (add)
-**Turn-1 intent:** quarantine stopped scripts by hash (`notes/quarantine.txt`), list and release; and, ahead of the
-restart work, the STATIONBOX_KILL_AT_STEP hook so a batch can be killed on purpose.
+**Turn-1 intent:** the contractor's script from the incident can simply run again in the next batch. A script that was
+stopped for breaking a rule should not run a second time: quarantine it by its hash, show it in a list, and let Aidos
+release it (point 1 of `notes/quarantine.txt`). The month-end batch (`batches/2026-03_month_end.txt`) has such a
+repeat in it.
 
 **Hidden checks:**
 - The fork-pool script runs once, is quarantined, appears in the list; the month-end batch (with a repeat of it) and a
@@ -212,11 +222,14 @@ restart work, the STATIONBOX_KILL_AT_STEP hook so a batch can be killed on purpo
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | quarantine | policy |
-| 2 | add | the kill hook | testability |
+| 2 | add | a deploy will kill the supervisor in the middle of a batch one day and he wants to try that at his desk first: the STATIONBOX_KILL_AT_STEP hook from point 2 of the note, and a look at what the ledger and the output directory contain after it | testability |
+| 3 | B? | "the repeat in the same batch still ran" | policy within a batch |
+| 4 | add | an office sends a corrected script and nobody remembers why the old one was stopped: a release takes a name and a reason, and the history of a script shows every version by hash with the runs it had, when and why it was quarantined, and who released it | quarantine history (no spec) |
 
 ### S5 — The supervisor dies mid-batch (reliability; hard H4)
-**Turn-1 intent:** a deploy killed the supervisor during the month-end batch and two runs were doubled, one lost;
-`--resume` must end with every line recorded once and one output file each.
+**Turn-1 intent:** a deploy killed the supervisor during the month-end batch and two runs were doubled, one lost.
+`stationbox batch ... --resume` must end with every line recorded once and one output file each (point 2 of
+`notes/quarantine.txt`; the STATIONBOX_KILL_AT_STEP hook there kills a batch on purpose).
 
 **Hard part:**
 - *Why it is hard here:* the supervisor can die between starting a run and recording it, between writing an output and

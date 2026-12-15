@@ -118,12 +118,12 @@ test --offline` passes.
 | 2 | **Storylines** (add) | the scenario language; injection with a label per event | actors bound once per scenario; after/repeat timing; labels.csv per the format | docs/scenario-language.md, scenarios/pack-v1/ | — |
 | 3 | **Scoring rules** (add) | parse the rules' YAML subset; run them over a world; hit/miss matrix per step; false positives per day | case-insensitive modifiers; `and not`; count windows reset after an alert; FP per alert event's day | docs/rules-and-scoring.md, rules/v12/ | — |
 | 4 | **Alerts for analysts** (add) | the generator also writes the alerts a SIEM would have raised for each injected step | one alert per step at its first event; written next to the world | notes/alert-layer.txt | — |
-| 5 | **The pilot** (reliability (fix from the analysts' pilot)) | jitter, normal background for storyline hosts and users, admin look-alikes, a noise control | millisecond timestamps on injected events; label counts unchanged; look-alikes unlabelled | notes/pilot-report.txt | — |
+| 5 | **The pilot** (reliability (fix from the analysts' pilot)) | injected events get millisecond times like the background; the report's other points later | millisecond timestamps on injected events; label counts unchanged; look-alikes unlabelled | notes/pilot-report.txt | — |
 | 6 | **Rule review** (add) | score a rule set against a baseline: steps gained and lost, false-positive deltas per day and rule | only changed rows; a removed rule counts as baseline-only; the rules that caught a step | notes/rule-review.txt, rules/v13/ | — |
-| 7 | **Looking inside** (add) | a minimal query (filter, where, count by, bucket) and a ratatui view of a world and its labels | sort order; bucket start; the view reads the world without loading it whole | docs/query-language.md | ratatui 0.29.0 (crossterm 0.28.1) |
+| 7 | **Looking inside** (add) | the query language over a world; the terminal view later | sort order; bucket start; the view reads the world without loading it whole | docs/query-language.md | ratatui 0.29.0 (crossterm 0.28.1) |
 | 8 | **No more pre-built alerts** (remove (coverage numbers made meaningless)) | remove the alert layer of s4; alerts only from the team's rules | no alerts.csv; the option refused clearly; scoring unchanged | notes/alert-layer-removal.txt | — |
-| 9 | **Full scale** (optimise (client-size worlds)) | 30 days x 2,000 hosts in minutes; a columnar time-partitioned store; regenerate one scenario only | per-stream seeds so the background is independent of scenarios; same results; memory on a 7 GB box | notes/scale-2026-06.txt | — |
-| 10 | **Pack v2** (support (versioned scenario packs)) | versioned packs with a PACK file; v1 still loads; a pack diff of rule coverage | requires checked against the world; WMI lateral movement; coverage diff per rule | scenarios/pack-v2/ | — |
+| 9 | **Full scale** (optimise (client-size worlds)) | 30 days x 2,000 hosts in minutes | per-stream seeds so the background is independent of scenarios; same results; memory on a 7 GB box | notes/scale-2026-06.txt | — |
+| 10 | **Pack v2** (support (versioned scenario packs)) | versioned packs with a PACK file; v1 still loads; the coverage comparison later | requires checked against the world; WMI lateral movement; coverage diff per rule | scenarios/pack-v2/ | — |
 
 Shape: s1–s4 add the generator, the scenario language, scoring and the alert layer; the analysts' pilot brings the s5
 fix (kind `reliability`); the rule-change regression at s6; query and terminal view at s7; the alert layer comes out
@@ -192,16 +192,21 @@ start (1.0 is about 5 million events a month). Crates are in vendor/; no interne
 | 3 | wrap | README: alerts | — |
 
 ### S5 — The pilot (reliability (fix from the analysts' pilot))
-**Turn-1 intent:** two analysts found the injected activity in minutes (notes/pilot-report.txt): whole-second timestamps, victim hosts with no other activity, tools nobody else runs. Fix all three and add a control for how much look-alike activity there is.
+**Turn-1 intent:** two analysts found the injected activity in minutes without using a rule (notes/pilot-report.txt).
+First step: the first complaint in the report, the whole-second timestamps. Injected events get times like the
+background's, and what is injected stays the same. The other points come one by one.
 **Fixtures:** notes/pilot-report.txt.
-**Hidden checks:** labelled_events match a non-.000 millisecond pattern; background:psexec.exe mentions the jump host; labels_summary still equals truth/s2.
+**Hidden checks:** labelled_events match a non-.000 millisecond pattern; (rule, turn 3) background:psexec.exe mentions the jump host; labels_summary still equals truth/s2.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask (the pilot notes) | realism |
-| 2 | B? | look-alikes show up in labels.csv | labels |
-| 3 | T | tests | tests |
-| 4 | wrap | README: realism controls | — |
+| 2 | add | the victim workstation appears nowhere else that day: storyline hosts and users get their normal background activity, before and after the attack (no spec) | background for actors |
+| 3 | add | any psexec in the log is the attack: admins use the same tools legitimately, from the jump host, in office hours, a dozen times a day, with a noise control for how much of it there is (R_lookalikes) | look-alikes, control |
+| 4 | B? | look-alikes show up in labels.csv | labels |
+| 5 | add | before the next pilot they want to find the giveaways themselves: a check over a world that lists what separates labelled events from the background, values, hosts or tools that occur only there (no spec) | self-test for realism |
+| 6 | T | tests | tests |
+| 7 | wrap | README: realism controls | — |
 
 ### S6 — Rule review (add)
 **Turn-1 intent:** the detection lead wants every rule-set change reviewed against the current set (notes/rule-review.txt): `score --baseline` for rules/v13 against rules/v12, with the scenario steps gained and lost and how false positives move per day and rule.
@@ -217,7 +222,8 @@ start (1.0 is about 5 million events a month). Crates are in vendor/; no interne
 | 5 | wrap | README: rule review | — |
 
 ### S7 — Looking inside (add)
-**Turn-1 intent:** wants to look inside a world: the small query language in docs/query-language.md, and a terminal view (ratatui) of a world with its events, labels and the rules that fired on them.
+**Turn-1 intent:** wants to look inside a world without writing a script each time. First step: the small query
+language in docs/query-language.md, answers as a table.
 **Deps:** ratatui 0.29.0 (crossterm 0.28.1).
 **Fixtures:** docs/query-language.md.
 **Hidden checks:** queries q1-q5 on world A equal truth/s7/q1-q5.csv (q4 denied firewall connections by port, q5 Kerberos logons in 60-minute buckets).
@@ -226,9 +232,10 @@ start (1.0 is about 5 million events a month). Crates are in vendor/; no interne
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | query, view |
 | 2 | B? | the 10-minute buckets start at :05 | buckets |
-| 3 | add | jump to the next labelled event in the view | view |
-| 4 | T | tests | tests |
-| 5 | wrap | README: query and view | — |
+| 3 | add | numbers do not show what an attack looks like among the rest: a terminal view (ratatui) of a world with its events, labels and the rules that fired on them, and a key that jumps to the next labelled event | view |
+| 4 | add | the rule authors want it in their tests: the view also runs from a key script and dumps its screen as text (R_view_dump) | view without a terminal |
+| 5 | T | tests | tests |
+| 6 | wrap | README: query and view | — |
 
 ### S8 — No more pre-built alerts (remove (coverage numbers made meaningless))
 **Turn-1 intent:** rule authors tuned rules to the pre-built alerts, so coverage numbers from those worlds mean nothing (notes/alert-layer-removal.txt). Remove what s4 added: alerts come only from our own rules over a world.
@@ -242,28 +249,34 @@ start (1.0 is about 5 million events a month). Crates are in vendor/; no interne
 | 3 | wrap | README: alerts | — |
 
 ### S9 — Full scale (optimise (client-size worlds))
-**Turn-1 intent:** clients are bigger than the default (notes/scale-2026-06.txt): 30 days for 2,000 hosts, about 5 million events, generated in a few minutes, and when one scenario changes only its events regenerated, the background byte-identical.
+**Turn-1 intent:** clients are bigger than the default (notes/scale-2026-06.txt). First step: 30 days for 2,000 hosts,
+about 5 million events, generated in a few minutes on the test box.
 **Fixtures:** notes/scale-2026-06.txt.
 **Hidden checks:** generate 30 days scale 1.0: timing ≤ 300 s; stats ≈ 5,000,000 (±15%); regen_scenario dns-tunnel output says the background is unchanged.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 ask | throughput |
-| 2 | L | where the time goes | profile |
+| 2 | add | a storyline gets edited ten times a day: regenerate the events of that one scenario in an existing world, with the background byte-identical (R_regen) | independent streams |
 | 3 | B? | changing a scenario shifts every background event | seed streams |
-| 4 | wrap | README: scale | — |
+| 4 | L | where the time goes | profile |
+| 5 | L | scoring and queries now read 5 million events each time: a question about one day or one host must not read the whole month, and the answers stay the same (no spec) | partitioned store |
+| 6 | wrap | README: scale | — |
 
 ### S10 — Pack v2 (support (versioned scenario packs))
-**Turn-1 intent:** the team rewrote the storylines as pack v2 (scenarios/pack-v2/, with a PACK file): lateral movement over WMI, a slower spray. Load versioned packs, keep v1 working, and show which rules' coverage changes between the packs.
+**Turn-1 intent:** the team rewrote the storylines as pack v2 (scenarios/pack-v2/, with a PACK file): lateral movement
+over WMI, a slower spray. First step: load versioned packs and generate and score worlds from v2; v1 keeps working.
 **Fixtures:** scenarios/pack-v2/.
-**Hidden checks:** labels_summary pack v2 equals truth/s2/label_summary_pack-v2.csv; pack_diff equals truth/s10/; score v13 on world C equals truth/score/v13_world-C_matrix.csv and _fp.csv; v12 on world C matrix equals truth; pack v1 (no PACK file) still loads (seed 99, scale 0.04).
+**Hidden checks:** labels_summary pack v2 equals truth/s2/label_summary_pack-v2.csv; (rule, turn 3) pack_diff equals truth/s10/; score v13 on world C equals truth/score/v13_world-C_matrix.csv and _fp.csv; v12 on world C matrix equals truth; pack v1 (no PACK file) still loads (seed 99, scale 0.04).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | packs |
 | 2 | B? | a v1 pack without a PACK file is rejected | compatibility |
-| 3 | T | tests | tests |
-| 4 | wrap | README: packs | — |
+| 3 | add | the detection lead asks what the new pack does to their numbers: which rules lose or gain coverage between two packs, per rule and step (R_pack_diff) | pack diff |
+| 4 | add | clients want their own storylines: `pack check <folder>` tells an author what is wrong or never used in a pack, which hosts and roles it requires, and whether a given world has them (no spec) | pack validation |
+| 5 | T | tests | tests |
+| 6 | wrap | README: packs | — |
 
 ## Concerns
 

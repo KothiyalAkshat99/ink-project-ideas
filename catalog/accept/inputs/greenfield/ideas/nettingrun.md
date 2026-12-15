@@ -119,14 +119,14 @@ row, a controller's email), never truth.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **camt.053 into one model** (add) | read March's camt.053 files into statement lines; check every balance | 595 camt lines; FR02 14 March flagged; DE02 two pages joined; ES01 reversal signed right | `statements/2025-03/`, `notes/entities.csv` | B namespace, B pages, add per-account summary | CsvHelper, xUnit |
-| 2 | **MT940 and BAI2 banks** (support) | the same model from MT940 and BAI2, a format sniffer over the mixed folder | 126 MT940 and 94 BAI2 lines; PL01 value date 6 March; US02 88 text joined; control totals checked | `statements/2025-03/` | B decimal comma, B BAI2 cents, add sniffer | none new |
-| 3 | **The intercompany register** (add) | import the ERP register; drop invoices already paid directly (seen in statements); matrix per currency | 12 directly paid invoices excluded; 138 in the cycle; 3 AR/AP disagreements listed; top cell IT02→FR01 EUR 457 810.15 | `register/IC_invoices_2025-03.csv` | B remittance search, add AR/AP check, Q matrix layout | none new |
-| 4 | **The first netting run** (add, X3 planted) | net March at the ECB fixing of 27 March into EUR positions and settlement amounts; auto-settle disputed invoices | FR03 −760 794.45; DE01 812 342.20; positions sum to 0; disputed included and flagged; option off gives the other set | `rates/eurofxref-hist-2025.csv` | B rate direction, add auto-settle flag, Q base currency | none new |
-| 5 | **The agreement, and yen** (fix, X2) | apply the agreement's rounding and residual clauses; JP01 joins in April | April: NL01 takes −0.01; sum exactly 0; JP01 settles JPY 66 526 360 with no decimals | `policy/netting_agreement_2025_extract.txt`, `register/IC_invoices_2025-04.csv`, `notes/new_entities_2025.csv` | B JPY decimals, C "residual to largest payer", Q half-up vs banker's | none new |
-| 6 | **Calendar, lock and settlement check** (add) | cycle dates from her rules over every currency's holidays; lock a cycle; confirm settlements from the next statements | May settlement 30 May (Ascension, SEK); December 7 Jan 2026; a locked cycle refuses changes; April: PL02 late, GB03 25.00 short | `policy/calendar_rules.txt`, `calendar/bank_holidays_2025.csv`, `statements/2025-04/`, `statements/2025-05/`, `register/IC_invoices_2025-05.csv` | B TARGET vs all-currency days, add lock, add confirm | none new |
+| 2 | **MT940 and BAI2 banks** (support) | the same model from MT940 and BAI2; later turns: BAI2 control totals, a format sniffer over the mixed folder | 126 MT940 and 94 BAI2 lines; PL01 value date 6 March; US02 88 text joined; control totals checked | `statements/2025-03/` | B decimal comma, B BAI2 cents, add sniffer | none new |
+| 3 | **The intercompany register** (add) | import the ERP register; drop invoices already paid directly (seen in statements); matrix per currency; later turn: AR/AP disagreements | 12 directly paid invoices excluded; 138 in the cycle; 3 AR/AP disagreements listed; top cell IT02→FR01 EUR 457 810.15 | `register/IC_invoices_2025-03.csv` | B remittance search, add AR/AP check, Q matrix layout | none new |
+| 4 | **The first netting run** (add, X3 planted) | net March at the ECB fixing of 27 March into EUR positions and settlement amounts; later turns: auto-settle for disputed invoices with a switch, settlement advice | FR03 −760 794.45; DE01 812 342.20; positions sum to 0; disputed included and flagged; option off gives the other set | `rates/eurofxref-hist-2025.csv` | B rate direction, add auto-settle flag, Q base currency | none new |
+| 5 | **The agreement, and yen** (fix, X2) | apply the agreement's rounding and residual clauses; JP01 joins in April | April: NL01 takes −0.01; sum exactly 0; JP01 settles JPY 66 526 360 with no decimals | `policy/netting_agreement_2025_extract.txt`, `register/IC_invoices_2025-04.csv`, `notes/new_entities_2025.csv` | B JPY decimals, C "residual to largest payer", add rounding trail, Q half-up vs banker's | none new |
+| 6 | **Calendar, lock and settlement check** (add) | cycle dates from her rules over every currency's holidays; later turns: lock a cycle, confirm settlements from the next statements | May settlement 30 May (Ascension, SEK); December 7 Jan 2026; a locked cycle refuses changes; April: PL02 late, GB03 25.00 short | `policy/calendar_rules.txt`, `calendar/bank_holidays_2025.csv`, `statements/2025-04/`, `statements/2025-05/`, `register/IC_invoices_2025-05.csv` | B TARGET vs all-currency days, add lock, add confirm | none new |
 | 7 | **Import once, net from the store** (refactor) | three months of statements are re-read every run; import into a local store with batches, idempotent, reports from the store, outputs identical | re-import adds nothing; March/April/May reports unchanged; a duplicate file under a new name is recognised | `statements/2025-03/`, `statements/2025-04/`, `statements/2025-05/` | O report changed, B duplicate import, Q store location | Microsoft.Data.Sqlite |
-| 8 | **No more auto-settle** (remove, X3) | disputes move into the ERP's dispute workflow; remove the option, carry disputes forward with age | June: 4 carried forward, credit note netted, GB02 −190 556.92; option refused with a message; locked May unchanged | `cycles/2025-05/treasury_decision_2025-06-05.txt`, `register/IC_invoices_2025-06.csv` | B locked cycle rewritten, Q age buckets, wrap | none new |
-| 9 | **Retire the BAI2 reader** (remove) | convert the archived BAI2 files once into canonical lines, then remove the reader | 170 archive lines + 94 March in `archive/bai2_canonical_lines.csv`; balances kept; a .bai is refused with a message | `statements/archive/bai2/`, `notes/bai2_retirement.txt` | B lost 88 text, Q keep the raw files, wrap | none new |
+| 8 | **No more auto-settle** (remove, X3) | disputes move into the ERP's dispute workflow; remove the option and run June; later turn: disputes carried forward with age | June: 4 carried forward, credit note netted, GB02 −190 556.92; option refused with a message; locked May unchanged | `cycles/2025-05/treasury_decision_2025-06-05.txt`, `register/IC_invoices_2025-06.csv` | B locked cycle rewritten, add carry-forward with age, Q age buckets, wrap | none new |
+| 9 | **Retire the BAI2 reader** (remove) | convert the archived BAI2 files once into canonical lines; later turn: remove the reader | 170 archive lines + 94 March in `archive/bai2_canonical_lines.csv`; balances kept; a .bai is refused with a message | `statements/archive/bai2/`, `notes/bai2_retirement.txt` | B lost 88 text, remove the reader, Q keep the raw files, wrap | none new |
 | 10 | **camt.053.001.08 side by side** (support) | CH01 sends camt.053.001.08 and NL01's bank switches mid-July; both versions; SCOR references | CH01 32 lines; NL01 .02 and .08 in one month; 2 directly paid by SCOR excluded; July CH01 +425 498.83 | `statements/2025-07/`, `register/IC_invoices_2025-07.csv` | B SCOR, B BICFI, add version per file in reports | none new |
 
 ## Session plans
@@ -170,8 +170,8 @@ a per-account summary for the month. CsvHelper and xUnit are in `packages/`.
 
 ### S2 — MT940 and BAI2 banks (support, X1)
 **Turn-1 intent:** four accounts send MT940 (one `.sta` file per month with a statement per day) and the three US
-accounts send BAI2 (one `.bai` per day). Same statement lines from both, and a format sniffer so she can point the
-tool at the whole March folder.
+accounts send BAI2 (one `.bai` per day). Same statement lines from both, next to the camt.053 accounts of the first
+session.
 
 **Hidden checks:**
 - MT940: 126 lines; PL01 closing for March from `:62F:`; the PL01 entry booked 7 March has value date 6 March.
@@ -188,14 +188,15 @@ tool at the whole March folder.
 | 1 | start (support) | turn-1 intent | two readers |
 | 2 | B? | PL01 amounts are a thousand times too big | decimal comma in MT940 |
 | 3 | add | check the BAI2 control totals | 49 record |
-| 4 | add | the sniffer over the mixed folder | detection |
+| 4 | add | she wants to point the tool at the whole March folder, 446 files in three formats with endings the banks choose: every file's format is detected from its content, with a list of what was recognised as what and anything that was not (R_sniffer) | detection |
 | 5 | Q | why MT940 has two dates on `:61:` (explain only) | value vs entry date |
 
 ### S3 — The intercompany register (add)
 **Turn-1 intent:** the ERP exports the open intercompany invoices for the cycle (`register/IC_invoices_2025-03.csv`:
 creditor and debtor entity, currency, the creditor's AR amount and the debtor's AP amount, status). Some invoices were
 paid directly between subsidiaries during the month: their statements show `IC INV <invoice number>` in the
-remittance. Leave those out, list where AR and AP disagree, and show who owes whom per currency.
+remittance. First step: import the register, leave those out and name them, and show who owes whom per currency for
+what remains.
 
 **Hidden checks:**
 - The 12 directly paid invoices (truth) are out of the cycle; 138 remain.
@@ -209,15 +210,14 @@ remittance. Leave those out, list where AR and AP disagree, and show who owes wh
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | register, exclusion |
 | 2 | B? | a US invoice paid directly still in the cycle | BAI2 remittance text |
-| 3 | add | AR/AP disagreements | confirmation |
+| 3 | add | before the cut-off both sides have to agree: list the invoices where AR and AP differ or the debtor has nothing, and write one confirmation file per debtor entity with its invoices, both amounts and the difference, for its controller to answer (R_ar_ap) | confirmation |
 | 4 | Q | matrix by invoice currency or by EUR (explain only) | layout |
 
 ### S4 — The first netting run (add, X3 planted)
-**Turn-1 intent:** net the March cycle: base currency EUR, ECB reference rates from `rates/eurofxref-hist-2025.csv`
-on the fixing date 27 March (rates are units of currency per euro); per participant the EUR net position (receivables
-minus payables) and the settlement amount in its own currency; settlement on 31 March. Disputed invoices: she wants
-them **settled anyway (auto-settle)** so a quarrel between two controllers does not hold up 25 entities, flagged in the
-report, with an option to switch auto-settle off.
+**Turn-1 intent:** net the March cycle: base currency EUR, ECB reference rates from `rates/eurofxref-hist-2025.csv` on
+the fixing date 27 March (rates are units of currency per euro); per participant the EUR net position (receivables
+minus payables) and the settlement amount in its own currency; settlement on 31 March. For now every invoice in the
+cycle counts, also the disputed ones.
 
 **Hidden checks:**
 - FR03 −760 794.45 EUR (largest payer); DE01 +812 342.20 (largest receiver); NL01 +15 393.22; all 25 positions sum
@@ -233,15 +233,15 @@ report, with an option to switch auto-settle off.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | netting |
 | 2 | B? | the US subsidiaries' positions are 17 % off | rate direction |
-| 3 | add | the auto-settle flag and the switch | planted feature |
+| 3 | add | disputed invoices: she wants them settled anyway (auto-settle), so a quarrel between two controllers does not hold up 25 entities, but flagged in the report, with an option to switch auto-settle off for a cycle and leave them out (R_auto_settle_flag) | planted feature |
 | 4 | add | settlement advice per participant (CSV) | output |
 | 5 | Q | why EUR as the base (explain only) | design |
 
 ### S5 — The agreement, and yen (fix, X2)
 **Turn-1 intent:** the signed group netting agreement (`policy/netting_agreement_2025_extract.txt`, clauses 6–8)
-arrived with the April cycle: positions rounded to the cent half away from zero, the netting centre takes the rounding
-difference as its own line, settlement amounts in each currency's minor unit; the bank rejects anything else. JP01
-(Japan, JPY, MT940) joins in April (`notes/new_entities_2025.csv`). April fixing 29 April, settlement 2 May.
+arrived with the April cycle, and the bank rejects anything that does not follow it. First step: run April under its
+rounding rules. JP01 (Japan, JPY, MT940) joins in this cycle (`notes/new_entities_2025.csv`). April fixing 29 April,
+settlement 2 May.
 
 **Hidden checks:**
 - April: positions to the cent sum to exactly 0.00; NL01's residual line −0.01; NL01 −100 631.63.
@@ -257,13 +257,13 @@ difference as its own line, settlement amounts in each currency's minor unit; th
 | 1 | start (fix) | turn-1 intent | clauses 6–7 |
 | 2 | B? | the JPY instruction has ".00" and two decimals | minor units |
 | 3 | C? | "put the residual on the largest payer, it's simpler" | clause 6.2 |
-| 4 | Q | half away from zero vs banker's rounding (explain only) | rounding |
+| 4 | add | the auditors want to follow the cents: the netting centre's rounding difference is its own line in the report, and next to every position stands the unrounded amount; the same for March, with what the agreement changes against the figures she sent out then (R_residual_line) | residual line, rounding trail |
+| 5 | Q | half away from zero vs banker's rounding (explain only) | rounding |
 
 ### S6 — Calendar, lock and settlement check (add)
-**Turn-1 intent:** her calendar rules (`policy/calendar_rules.txt`) and the banks' holiday lists
-(`calendar/bank_holidays_2025.csv`): compute every 2025 cycle's cut-off, fixing and settlement date. After the
-settlement report a cycle is locked (inputs and outputs frozen). And confirm settlements: from the next month's
-statements, did each participant pay or receive its amount on the settlement date?
+**Turn-1 intent:** until now she has worked out every cycle's dates by hand. First step: from her calendar rules
+(`policy/calendar_rules.txt`) and the banks' holiday lists (`calendar/bank_holidays_2025.csv`), compute every 2025
+cycle's cut-off, fixing and settlement date.
 
 **Hidden checks:**
 - May: cut-off 23 May, fixing 27 May, settlement 30 May (29 May is Ascension, a SEK holiday); December: 24 Dec,
@@ -279,8 +279,8 @@ statements, did each participant pay or receive its amount on the settlement dat
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent (calendar) | business days |
 | 2 | B? | December settles on 31 December | all-currency days |
-| 3 | add | locking | freeze |
-| 4 | add | settlement confirmation | statements vs cycle |
+| 3 | add | somebody corrected an invoice after the settlement report had gone out: from that report on a cycle is locked, its inputs and outputs are frozen, a re-run gives the same report and a changed register is refused with what changed (R_lock) | freeze |
+| 4 | add | did the money really move? From the next month's statements: did each participant pay or receive its amount on the settlement date, with those that were late, short or missing (R_confirm) | statements vs cycle |
 
 ### S7 — Import once, net from the store (refactor)
 **Turn-1 intent:** three months of statements (≈ 1 400 files) are parsed again on every run and the same day's file
@@ -305,11 +305,15 @@ nothing; all reports must come out exactly as before.
 | 4 | Q | where the store file lives and how to back it up (explain only) | operations |
 
 ### S8 — No more auto-settle (remove, X3)
-**Turn-1 intent:** the decision of the head of treasury (`cycles/2025-05/treasury_decision_2025-06-05.txt`): from June, disputes are handled in the ERP's new intercompany dispute workflow and come back as a release or a credit note (the first, IC-GB02-202506-CN001, reverses May's IC-GB02-202505-00039, which the May cycle settled under the old default). Remove the auto-settle feature she asked for in s4 completely; disputed invoices stay out and are
-carried forward with their age until resolved; locked cycles stay as they are. Run June.
+**Turn-1 intent:** the decision of the head of treasury (`cycles/2025-05/treasury_decision_2025-06-05.txt`): from
+June, disputes are handled in the ERP's new intercompany dispute workflow and come back as a release or a credit note
+(the first, IC-GB02-202506-CN001, reverses May's IC-GB02-202505-00039, which the May cycle settled under the old
+default). First step: remove the auto-settle feature from s4 completely, so that disputed invoices stay out of a
+cycle, and run June with the credit note.
 
 **Hidden checks:**
-- June: the 4 disputed invoices (2 from May, 2 new) listed as carried forward with age; GB02 −190 556.92 with the
+- (R_carry; rule, turn 3) June: the 4 disputed invoices (2 from May, 2 new) listed as carried forward with age.
+- June: GB02 −190 556.92 with the
   credit note netted.
 - (R_option_gone) a cycle run that still passes the old auto-settle switch is refused with a message that it was removed.
 - The locked May cycle report is unchanged.
@@ -320,14 +324,15 @@ carried forward with their age until resolved; locked cycles stay as they are. R
 |---|---|---|---|
 | 1 | start (remove) | turn-1 intent | removal |
 | 2 | B? | the locked May report now shows different numbers | lock vs removal |
-| 3 | Q | age buckets for disputes (explain only) | report |
-| 4 | wrap | README and changelog | — |
+| 3 | add | nobody may forget a dispute now that it is not settled: each one is carried forward from cycle to cycle with its age until a release or a credit note resolves it, and the report lists what is open, since when, and what was resolved by which document (R_carry) | carry-forward |
+| 4 | Q | age buckets for disputes (explain only) | report |
+| 5 | wrap | README and changelog | — |
 
 ### S9 — Retire the BAI2 reader (remove)
-**Turn-1 intent:** the US bank moved to camt.053 from July (`notes/bai2_retirement.txt`). Convert every archived BAI2
-file (`statements/archive/bai2/`, plus March in `statements/2025-03/`) once into canonical lines in
-`archive/bai2_canonical_lines.csv`, check the balances, keep that file, and remove the BAI2 reader; the canonical file
-must import like any statement.
+**Turn-1 intent:** the US bank moved to camt.053 from July (`notes/bai2_retirement.txt`), so the BAI2 reader can go,
+but not before its data is safe. First step: convert every archived BAI2 file (`statements/archive/bai2/`, plus March
+in `statements/2025-03/`) once into canonical lines in `archive/bai2_canonical_lines.csv` and check the balances; that
+file must import like any statement.
 
 **Hidden checks:**
 - `archive/bai2_canonical_lines.csv` holds 170 archive lines + 94 March lines; US01 closing for February 1 299 614.25.
@@ -340,8 +345,9 @@ must import like any statement.
 |---|---|---|---|
 | 1 | start (remove) | turn-1 intent | convert then delete |
 | 2 | B? | the 88 continuation text is missing in the archive | lossless conversion |
-| 3 | Q | keep the raw files too? (explain only) | retention |
-| 4 | wrap | README | — |
+| 3 | remove | now the reader itself goes, with its tests and its place in the format detection: March and every report since must come out the same from the canonical file, and a `.bai` file is refused with a pointer to it (R_bai2_refused) | removal |
+| 4 | Q | keep the raw files too? (explain only) | retention |
+| 5 | wrap | README | — |
 
 ### S10 — camt.053.001.08 side by side (support)
 **Turn-1 intent:** CH01 (Switzerland, CHF) joins in July and its bank sends camt.053.001.08; NL01's bank switches

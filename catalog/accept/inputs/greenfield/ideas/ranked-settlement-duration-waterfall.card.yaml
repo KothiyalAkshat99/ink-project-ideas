@@ -51,32 +51,35 @@ roadmap:
 - n: 2
   theme: The waterfall
   kind: add
-  turn1_intent: Split a payment's time into her five phases (note in notes/phases.txt) and show how long each took; the phases
-    must add up to approval-to-credit to the second.
+  turn1_intent: 'Split each payment''s time into her five phases (`notes/phases.txt`: approval, bank acceptance, hold, clearing,
+    beneficiary credit) and show each duration; the phases must add up to approval-to-credit to the second. Spectre.Console
+    is in `packages/` for tables and bars.'
   fixtures:
   - notes/phases.txt
   hidden_checks: Exact phases that add up for gpi and SEPA payments; CSV of all on request.
 - n: 3
   theme: Screening holds
   kind: add
-  turn1_intent: Sanctions screening holds show up as PDNG then ACSP (or RJCT) in pain.002; make the hold its own phase with
-    the reason, taken out of clearing.
+  turn1_intent: Sanctions screening holds sit inside clearing today, and the bank gets blamed for them. They appear in pain.002
+    as PDNG with a reason and as ACSP once released. Make the hold its own phase with the reason, out of clearing. The 18
+    March folder (`trail/s3/`) has some.
   fixtures:
   - trail/s3/D365_vendpayments_2026-03-18.csv
   hidden_checks: Hold phase with reason, clearing net of the hold; rejection handled.
 - n: 4
   theme: Clocks and order
   kind: support
-  turn1_intent: The ERP writes London local time without offset, the bank sends +00:00 or +01:00, gpi is UTC; across the 29
-    March clock change her durations are an hour out. Order by instant, not by the text of the time.
+  turn1_intent: The ERP export is London local time without offset, the bank writes +00:00/+01:00, the gpi export is UTC;
+    the 27–31 March folder crosses the 29 March clock change and her durations are an hour out. Use instants; NodaTime is
+    in `packages/`.
   fixtures:
   - trail/s4/D365_vendpayments_2026-03-27_to_31.csv
   hidden_checks: Durations across the clock change exact; times displayed in London time with offset on request.
 - n: 5
   theme: Instalments and fees
   kind: add
-  turn1_intent: Some invoices are paid in two goes and the bank takes charges; match payments to the AP ledger extract and
-    the April camt.053 statement, and flag where the ledger and the money disagree.
+  turn1_intent: Some invoices are paid in two goes and the bank charges separately; match payments by invoice to the AP
+    ledger extract and the April USD camt.053 statement, and flag where ledger and money disagree.
   fixtures:
   - trail/s5/camt053_GB01_USD_202604.xml
   - trail/s5/ledger_AP_open_2026-04.csv
@@ -85,24 +88,26 @@ roadmap:
 - n: 6
   theme: Route comparison
   kind: add
-  turn1_intent: Over May's 600 payments compare SEPA credit transfers with SEPA Instant (and later gpi with Faster Payments)
-    by median phase and say which phase makes the difference.
+  turn1_intent: 'Over May (600 payments) compare SEPA credit transfers with SEPA Instant: median per phase, counts, and
+    which phase makes the difference.'
   fixtures:
   - trail/s6/D365_vendpayments_2026-05.csv
   hidden_checks: Medians per phase and route; the deciding phase named.
 - n: 7
   theme: Open items and bad files
   kind: reliability
-  turn1_intent: Payments released but not credited by the 30 June 17:00 cut-off must stay open even if the credit arrives
-    later in the folder; one camt.054 in the drop folder is truncated and must be named, not stop the run.
+  turn1_intent: List what was released but not credited as of 30 June 17:00 London even though later credits are in the
+    folder; one camt.054 is truncated (the host-to-host transfer was cut) and must be named, not stop the run.
   fixtures:
   - trail/s7/D365_vendpayments_2026-06-26_to_30.csv
   hidden_checks: Open items as of a cut-off; bad XML reported and skipped.
 - n: 8
   theme: Disputed timestamps
   kind: add
-  turn1_intent: When the ERP and the bank disagree by hours, apply the treasury's policy file (late batch approvals, date-only
-    bank bookings), show both times and the rule id.
+  turn1_intent: 'Some trails are disputed because a timestamp in the files cannot be right, and treasury has agreed rules
+    for that (`trail/s8/policy.yaml`). First rule P1: an ERP approval stamped after the payment file had gone out. With
+    `--policy` the waterfall of a payment uses the file''s time and shows both times and the rule id; without it nothing
+    changes. YamlDotNet is in `packages/`.'
   fixtures:
   - trail/s8/policy.yaml
   - trail/s8/D365_vendpayments_2026-07-14_to_15.csv
@@ -110,16 +115,18 @@ roadmap:
 - n: 9
   theme: Month cohorts fast
   kind: optimise
-  turn1_intent: August is 60 000 payments (about 112 MB of bank files); cohort by week of ERP approval, keep cancelled payments
-    separate, and finish in under 20 seconds.
+  turn1_intent: The treasury manager wants to see whether August got better or worse over the month (`trail/s9/`, 60 000
+    payments, about 112 MB of files). Group the released payments by ISO week of their ERP approval, with the count and
+    the median from approval to credit per week.
   fixtures:
   - trail/s9/D365_vendpayments_2026-08.csv
   hidden_checks: Fast month cohorts with exact counts and medians; cancelled kept apart.
 - n: 10
   theme: Reproducible bridge
   kind: support
-  turn1_intent: Export the May bridge with every input file hashed and the policy recorded, so the treasury manager can rerun
-    it and get identical numbers; write the how-to (her questions are in notes/bridge_questions.txt).
+  turn1_intent: 'The treasury manager has sent his questions about May (`notes/bridge_questions.txt`), and he wants the
+    answers as files he can keep. `settletrace bridge` exports the May bridge into a folder; first his questions 4 and 5:
+    the medians per route from approval to credit and per phase, and the phase that makes the difference.'
   fixtures:
   - notes/bridge_questions.txt
   hidden_checks: Byte-identical bridge with hashes and policy; how-to on request.

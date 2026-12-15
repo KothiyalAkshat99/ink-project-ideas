@@ -1,0 +1,354 @@
+{
+  "version": 1,
+  "id": "ranked-rig-constraint-causality-mapper",
+  "collection": "shortlist",
+  "title": "popcheck: rig evaluator and pop finder",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am the rigging TD at a small animation studio. Animators keep sending notes like \"the left hand pops at 212\", and checking each one means scrubbing the .blend and muting constraints by hand, so I am writing a C++ tool that evaluates our rig JSON against the BVH shots, finds the pops and names the constraint behind each one, fast enough to run over a whole episode on the farm.",
+  "persona": "Rigging TD at a 25-person animation studio who builds her own rig evaluator and pop finder in C++",
+  "stack": {
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake project (C++20), a popcheck executable that prints its name, and one doctest test run by ctest; Eigen, nlohmann/json and doctest headers are vendored under third_party/.",
+    "dependencies": {
+      "1": [
+        "eigen 3.4.0",
+        "nlohmann/json 3.11.3",
+        "doctest 2.4.11"
+      ],
+      "8": [
+        "fmt 11.0.2"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Pose a frame",
+      "kind": "add",
+      "intent": "animators keep sending Ilse notes that a hand or a knee pops at some frame, and each one means opening the .blend, scrubbing and muting constraints by hand. She wants her own C++ tool, `popcheck`, that reads what her Blender exporter writes and can one day do that checking on the farm. First: load `rigs/pip_arm.rig.json` (the test arm, rigdump 1.2) and `shots/sh012_wave.bvh`, and print every bone's world head and tail for a frame, as CSV or JSON, so she can compare with Blender. Her exporter notes in `rigs/RIGDUMP_FORMAT.md` say how matrices, units and channel orders work. Eigen, nlohmann/json and doctest are in `third_party/`, no internet, nothing else. The farm nodes have no Blender, so no Blender Python.",
+      "fixtures": "rigs/RIGDUMP_FORMAT.md; rigs/pip_arm.rig.json; shots/sh012_wave.bvh",
+      "check": "Frames 1, 60 and 120 match to 0.2 mm (cm to m, per-joint channel order, root location in rest axes); a reordered BVH poses right; frame 121 is refused with the range."
+    },
+    {
+      "theme": "Constraint stack",
+      "kind": "add",
+      "intent": "Evaluate the v12 upper-body rig's constraint stacks (Copy Rotation, Limit Rotation, Damped Track, Child Of) with influence and mute, matching her Blender table for frame 41.",
+      "fixtures": "rigs/pip_upper_v12.rig.json; shots/sh020_reach.bvh; reference/blender_pose_sh020_f0041.csv; reference/prototype_pose_sh020_f0041.csv",
+      "check": "Frames 12, 41 and 77 match; bones sorted by name are still evaluated after parents and targets; the muted constraint is skipped; --legacy-order reproduces her prototype table."
+    },
+    {
+      "theme": "Find pops",
+      "kind": "add",
+      "intent": "Flag frames where a deform bone moves more than 4 times its usual speed (ignoring under 1 cm per frame); the animator says the left hand pops at 212.",
+      "fixtures": "shots/sh040_cupgrab.bvh; notes/sh040_note.txt; shots/sh051_lookdown.bvh; notes/sh051_note.txt",
+      "check": "212 hand.L is listed (not 211); with the 6-frame local median the deliberate wave at 98-115 is not flagged; the look-down shot gives the ears at 134 and 135; a clean shot gives nothing.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the list is full of the wave at 100, which is on purpose; compare with nearby frames",
+          "check": "local window"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why 212 shows twice (212 and 213) (explain only)",
+          "check": "after-effects"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "animators think in pops, not in frames: a summary with one line per pop, neighbouring frames and the bones that jump along with it put together, with the first bone in the chain, the peak frame, its speed and how many times the usual speed that is; the frame list stays as it is",
+          "check": "grouping into events (no spec)"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "Sanne's look-down shot too",
+          "check": "second shot"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "how long for a 260-frame shot",
+          "check": "speed"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on pops",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Blame the constraint",
+      "kind": "add",
+      "intent": "popcheck says where a shot pops, but Ilse still has to open Blender and mute constraints one after the other to learn why. Let it do that: for each pop, switch off each constraint in turn, measure that bone again at that frame, and say which constraint on which bone makes the pop go away, so she can go straight to it in the rig. `shots/sh040_cupgrab.bvh` and `shots/sh051_lookdown.bvh` are the two she knows by now.",
+      "fixtures": "shots/sh044_cuptoss.bvh",
+      "check": "sh040 blames forearm.L / Limit Rotation.002, sh051 head / Damped Track; the cup that only follows the hand is blamed on the upstream forearm limit, not its own Child Of.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the cup toss (`shots/sh044_cuptoss.bvh`) blames the cup's Child Of, but the cup only follows the hand",
+          "check": "upstream-first rule"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "could two constraints together cause a pop that neither causes alone (explain only)",
+          "check": "limits of the method"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "she will not take a name on trust: for one pop, show every constraint that could reach that bone with the speed before and after muting it, best first; and when no single one explains the pop, try pairs and say so",
+          "check": "evidence table, pairs (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "blame and pops agree on frames",
+          "check": "consistency"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "a shot with several pops now takes far longer than finding them: evaluate only the frames and bones each test needs, with the same answers",
+          "check": "speed"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on blame",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "IK knees",
+      "kind": "add",
+      "intent": "until now popcheck only knows Pip from the waist up, and the next note is about a knee. `rigs/pip_full_v12.rig.json` adds the legs: two-bone IK on each shin with a pole target, and the foot copies the IK control's rotation. Solve the IK the way her exporter notes describe, so that any frame of `shots/sh063_run_kick.bvh` poses the whole body right; the upper body must not move. What goes wrong in the kick is for after the numbers agree.",
+      "fixtures": "rigs/pip_full_v12.rig.json; shots/sh063_run_kick.bvh; notes/sh063_note.txt",
+      "check": "Frames 60 and 131 match (thigh re-posed by the IK, foot on the control); pops at 131 and 138 on shin.L blamed on the IK; upper-body numbers unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "knees bend the wrong way on every frame / thigh not moving",
+          "check": "chain-aware evaluation"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "foot floats above the control near full reach",
+          "check": "clamping"
+        },
+        {
+          "when": "turn 4 (add+Q)",
+          "intent": "Bram's note (`notes/sh063_note.txt`) says the left knee flips backwards in the kick and back a few frames later: run pops and blame on it, and add a warning for what comes before a flip, per frame how far the leg is from the line through hip and pole where the knee turns over, with the closest frames listed; why does it flip there (explain)",
+          "check": "pole plane, margin"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "upper body still matches last week",
+          "check": "regression"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the cure is usually a pole that sits elsewhere: try the shot with a pole moved by a given offset without touching the rig file, and search for the smallest move that leaves no flip in the whole shot, with the margin before and after",
+          "check": "what-if on a control, search (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on legs",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Broken rigs",
+      "kind": "reliability",
+      "intent": "Jonas, the junior TD, sends rigs that popcheck chokes on (`rigs/junior/`): a Child Of that points back into its own chain, a target that was renamed, a parent edited by hand. She wants to know that before anything is evaluated: `popcheck validate RIG` says whether a rig is sound, and if it is not, names the bones in the loop or the target that is missing.",
+      "fixtures": "rigs/junior/pip_upper_jl_cupswap.rig.json; rigs/junior/pip_upper_jl_lookfix.rig.json; rigs/junior/pip_upper_jl_shoulder.rig.json; rigs/junior/pip_upper_jl_neck.rig.json",
+      "check": "The Child Of loop, the missing ctrl_look.001 and the parent loop are named with exit code non-zero; the fine rig passes; posing a looped rig stops instead of hanging.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the shoulder one hangs (parent loop, recursion)",
+          "check": "parent cycles"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what happens if a target is muted but still listed (explain only)",
+          "check": "dependency rules"
+        },
+        {
+          "when": "turn 4 (reliability)",
+          "intent": "a farm node hung all night on one of these: pose, pops and blame must refuse a broken rig with the same message and never hang",
+          "check": "shared validation"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "Jonas fixes one thing, runs it again and finds the next: check a whole folder in one go, all problems of every rig at once, one line each, with a suggestion he can act on (the bone whose name is closest to the missing target, the constraint to take off to open the loop)",
+          "check": "reporting"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "half of his trouble is a shot that does not belong to the rig: check a rig and a BVH against each other before evaluating, with joints the rig does not know, bones the shot never moves, controls that have constraints but no keys, and the share of the rig that is covered",
+          "check": "rig against shot (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on validate",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Evidence for Kitsu",
+      "kind": "add",
+      "intent": "a constraint name in a note convinces nobody, a picture does. For a pop, draw the path of the bone's head around that frame twice, as it is and with the blamed constraint muted, as one SVG in front view with frame labels and the pop frame marked, so she can paste it into the shot's Kitsu note. Start with Pip's left hand in `shots/sh040_cupgrab.bvh`, frames 200 to 224.",
+      "fixtures": "shotlists/ep07_kitsu_export.csv; shots/ep07/",
+      "check": "The sh040 hand path matches as-is and with the limit muted; the SVG has both paths and frame 212; the ep07 example pops at 1114-1116, not 114.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the after path is identical to the before one (mute not applied)",
+          "check": "mute by name"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "she checks the curve against Blender's graph editor: the same two paths as CSV for any bone and frame range, as it is or with a named constraint muted, plus the largest distance between them and the frame where it is (R_path_csv)",
+          "check": "numbers"
+        },
+        {
+          "when": "turn 4 (X)",
+          "intent": "episode 7 has started (`shots/ep07/`), and the SVG of its shot SH0030 says frame 114 where the animator's note says 1114: Kitsu's export (`shotlists/ep07_kitsu_export.csv`) has the first frame of every shot, and pops, blame, CSV and SVG all have to use it",
+          "check": "Kitsu numbering"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "front or side view for a twist pop (explain only)",
+          "check": "projection"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a shot often has more than one pop: one SVG sheet per shot with a panel for every pop, each in the view that shows its jump best, with a caption of frames, bone and blamed constraint, and a small timeline of the shot with the pops on it",
+          "check": "contact sheet (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on evidence",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Whole episode on the farm",
+      "kind": "optimise",
+      "intent": "the farm should check the whole of episode 7 overnight, so nobody has to ask for a shot. Give popcheck an `episode` command that runs pops and blame over every shot in `shots/ep07/` with the Kitsu list (`shotlists/ep07_kitsu_export.csv`, its frame numbers) and writes one summary CSV, a row per popping bone and frame with the constraint to blame. She added fmt to `third_party/` for the reports.",
+      "fixtures": "shots/ep07/; shotlists/ep07_kitsu_export.csv",
+      "check": "The episode summary matches; it runs in under 60 s with 4 jobs and gives the same rows for any job count; the omitted SH0100 is reported, not fatal.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "it takes minutes, and the farm slot is under a minute on a node with 4 cores: find where the time goes (blame evaluates whole shots again for every constraint), then spread the shots over `--jobs N` workers, with the same summary whatever N is",
+          "check": "only the frames needed, threads"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "with 4 jobs the summary has lines from two shots mixed",
+          "check": "thread-safe output"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "most nights only a few shots have changed: keep the last run, evaluate only shots whose BVH or rig is different, and put on top of the summary what is new since then, pops that appeared and pops that are gone, so the animators read ten lines and not two hundred",
+          "check": "incremental run, change list (no spec)"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "the omitted shot",
+          "check": "missing files"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "single-shot results unchanged",
+          "check": "regression"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on farm use",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Rig v13 review",
+      "kind": "support",
+      "intent": "Ilse has changed Pip's rig in the middle of the season and v13 (`rigs/pip_full_v13.rig.json`) is about to go to the animators. Before that she wants to see in black and white what is different from v12 (`rigs/pip_full_v12.rig.json`): a diff of two rigs that lists the bones, rest poses, parents and constraint settings that changed, with old and new values, short enough to read in the meeting.",
+      "fixtures": "rigs/pip_full_v13.rig.json; shots/sh040_cupgrab_v2.bvh; shotlists/rig_v13_review.csv",
+      "check": "The diff lists only the moved knee poles and the widened forearm limits; sh040 is clean on v13; the per-shot classes match (sh040 both, sh063 rig, clean shots unchanged).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the diff lists every bone because the file order changed",
+          "check": "semantic diff"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Bram re-keyed sh040 in the same week (`shots/sh040_cupgrab_v2.bvh`), so nobody knows what cured what: for every shot in `shotlists/rig_v13_review.csv` run old and new rig and old and new keys, and say whether its pops changed because of the rig, the animation, both or not at all",
+          "check": "rig vs animation"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "can a rig change and an animation change cancel out (explain only)",
+          "check": "limits"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the review list is only a guess at which shots matter: run all of episode 7 on both rigs and say what v13 does to it, shots it cures, shots it breaks, shots where a limb ends up somewhere else by more than a centimetre although nothing pops, and end with the shots an animator has to open before the new rig goes out",
+          "check": "rollout check over the episode (no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "include the frames that changed",
+          "check": "detail"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on reviews",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Handover",
+      "kind": "refactor",
+      "intent": "Ilse is on leave next month and Jonas, the junior TD, takes over popcheck. He has never used it, and the commands have grown one at a time. Start with the help: every command explained the same way, in an order that follows a pop note from the animator's message to the picture, the same option names everywhere and an example he can copy. No result may change.",
+      "fixtures": "none new",
+      "check": "--legacy-order is refused with a message; --help lists the commands; every earlier result is unchanged and the tests pass.",
+      "followups": [
+        {
+          "when": "turn 2 (remove)",
+          "intent": "`--legacy-order` can go now, the old reports are archived: whoever still uses it is told so, and the second evaluation path behind it goes too",
+          "check": "removal message"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "most notes are the same job: one command that takes a shot and the animator's frame and does it all, checks the rig, finds the pop nearest to that frame, names the constraint, draws the picture, and prints a text ready to paste into Kitsu; if there is no pop near that frame it says what it did find",
+          "check": "the note workflow in one step (no spec)"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what Jonas should check first when a note comes in (explain only)",
+          "check": "handover"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "Ilse knows three kinds of pop by sight (a limit past 90 degrees, a track target right behind the bone, a knee crossing its pole): for a blamed pop, recognise which kind it is from the pose at that frame, say it in plain words with the number that shows it, and what to try first",
+          "check": "diagnosis from the solver's values (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "run everything from the README on a fresh checkout",
+          "check": "docs"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "the README Jonas follows on Monday",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

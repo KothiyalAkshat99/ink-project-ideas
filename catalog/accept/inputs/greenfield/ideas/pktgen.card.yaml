@@ -47,8 +47,10 @@ roadmap:
 - n: 2
   theme: Two stations, one pass
   kind: add
-  turn1_intent: Verify packet CRCs, merge the overlapping BLR and SVL passes without duplicates, report the packets per
-    type and the sequence gaps per APID with the 14-bit wrap, and give pass times in IST and UTC for the shift report.
+  turn1_intent: 'NILA-1''s 3 March pass was taken by BLR and, for its last two minutes and a bit beyond, by the leased SVL
+    station as well (`archive/NILA1_2025-03-03_0419_SVL.pkt`). Ops wants one pass, not two files: verify every packet''s
+    CRC (CRC-16/CCITT-FALSE, the `pec` line of the layout), leave the damaged ones out and say how many, and merge the two
+    files without taking a packet twice; `pktgen summary --merge` counts what is in the merged pass.'
   fixtures:
   - archive/NILA1_2025-03-03_0419_SVL.pkt
   hidden_checks: Two damaged SVL packets are rejected; the merged pass has 4,123 distinct packets, one real housekeeping gap
@@ -56,8 +58,8 @@ roadmap:
 - n: 3
   theme: Commands and the payload C header
   kind: add
-  turn1_intent: Build telecommands from engineering values with range checks, and write a C99 header for the imager board's
-    payload packets from the ICD's c_name column, plus a packet catalogue.
+  turn1_intent: Ground still builds telecommands by hand. `pktgen tc` should build one from the same layout file and engineering
+    values (`notes/tc_commanding.txt`), with the mission's TC secondary header and CRC, and refuse a value outside its `range=`.
   fixtures:
   - notes/tc_commanding.txt
   - notes/payload_c_header_request.txt
@@ -68,9 +70,12 @@ roadmap:
   kind: support
   hard:
   - H16
-  turn1_intent: NILA-2's housekeeping layout changed at a known on-board time; add layout versions per spacecraft and on-board
-    time so archived and playback packets keep decoding with the old layout and the generated types carry both; a selftest example
-    checks a pass against the CLI, printing the packet count.
+  turn1_intent: 'The FSW lead''s note (`notes/fsw23_upload.txt`): NILA-2 switched to FSW 2.3 at on-board time 2025-06-12T06:40:00Z,
+    with a changed housekeeping layout; NILA-1 stays on the old one. The 14 June BLR pass (`archive/NILA2_2025-06-14_0731_BLR.pkt`)
+    has realtime housekeeping and recorder playback in it. Arjun wants layout versions per packet, per spacecraft, from
+    an on-board time; every archived packet must still decode exactly as before; the generated types must carry both layouts
+    so the OBC can build against the new one and ground tools against both; a selftest example checks this pass against
+    the CLI, printing the packet count.'
   fixtures:
   - archive/NILA2_2025-06-14_0731_BLR.pkt
   - notes/fsw23_upload.txt
@@ -81,8 +86,11 @@ roadmap:
   kind: reliability
   hard:
   - H15
-  turn1_intent: A station glitch made the overnight batch panic; with the ground team's hostile corpus, the decoder never
-    panics or hangs, skips bad records with a reason, resynchronises and keeps every good packet.
+  turn1_intent: 'A demodulator glitch put damaged records into the 1 July SVL pass (`archive/NILA2_2025-07-01_0918_SVL.pkt`);
+    the overnight batch panicked on it and no later pass was decoded (`notes/GS-INC-2025-0702.txt`). Station files are hostile
+    from now on: no panic, no hang, no unbounded allocation; a bad record is skipped, the decoder finds the next ASM and
+    keeps every good packet. Idle packets are skipped silently. The corpus ground uses for fuzzing (`corpus/groundfuzz/`,
+    14 short passes, each with something wrong) goes into the tests. First it has to survive; what it reports comes after.'
   fixtures:
   - archive/NILA2_2025-07-01_0918_SVL.pkt
   - corpus/groundfuzz/
@@ -92,8 +100,9 @@ roadmap:
 - n: 6
   theme: Calibrations, limits and NavIC time
   kind: add
-  turn1_intent: Apply the TVAC table and focus polynomial as named parameters, run OP-07's per-spacecraft limit sets with
-    persistence in a limits report, and show NavIC fix times in UTC.
+  turn1_intent: The payload team still converts raw counts by hand. The thermal team's TVAC table and the focus mechanism
+    polynomial (`specs/calibration.txt`) should turn them into degC and mm in every decode, as new named parameters next
+    to the raw ones.
   fixtures:
   - specs/calibration.txt
   - specs/limits.txt
@@ -104,8 +113,12 @@ roadmap:
   kind: refactor
   hard:
   - H3
-  turn1_intent: Adopt the team's format 2 (blocks, arrays with count fields, explicit layout versions) for the imager's band
-    statistics, with one internal model for both formats, a migrate command for format 1 files, and format 3 refused.
+  turn1_intent: 'The imager team''s new statistics packet has a band count followed by that many band records, which format
+    1 cannot say. The team agreed a format 2 (`specs/FORMAT-v2.txt`, with the imager''s own file `specs/nila_imager.layout2`):
+    blocks, arrays with a count field, explicit layout versions. Arjun wants the parser, the macro and every tool on one
+    internal model that both formats load into, a `migrate` command that converts any format 1 file (the archived snapshots
+    in `specs/archive/` must keep decoding their archives the same), and format 3 refused. Test material: `archive/NILA2_2025-08-20_1102_BLR.pkt`
+    and `archive/NILA1_2024-11-18_0207_BLR.pkt`.'
   fixtures:
   - specs/FORMAT-v2.txt
   - specs/nila_imager.layout2
@@ -118,8 +131,9 @@ roadmap:
 - n: 8
   theme: Retire the C header generator
   kind: remove
-  turn1_intent: The imager team moved its packet code to Rust and builds against the generated crate, so the C header generator
-    and its options go; c_name stays readable in layout files.
+  turn1_intent: 'Meenakshi''s note (`notes/payload_moved_to_rust.txt`): payload software 1.4 moved the packet code to Rust
+    and builds against the generated crate, and nobody runs `emit-c` any more. Remove the C emitter with its tests and its
+    options.'
   fixtures:
   - notes/payload_moved_to_rust.txt
   hidden_checks: emit-c is gone, and layout snapshots that still carry c_name decode as before.
@@ -128,8 +142,10 @@ roadmap:
   kind: add
   hard:
   - H13
-  turn1_intent: The anomaly review board wants each decoded value's bit offset and width from the packet start, its layout
-    version and spec line, and its calibration, including array elements.
+  turn1_intent: The anomaly review board could not tell where a decoded value came from (`notes/ARB_AR-2025-031.txt`). `pktgen
+    explain` for one packet should show for every value its bit offset from the packet start and its width, the layout version,
+    and the line of the spec that defined it; array elements give their own offset. The calibrations in the board's list
+    can wait until that stands.
   fixtures:
   - notes/ARB_AR-2025-031.txt
   hidden_checks: The old- and new-layout housekeeping packets show the right offsets and widths with their layout version,
@@ -137,8 +153,10 @@ roadmap:
 - n: 10
   theme: The leased station sends frames
   kind: support
-  turn1_intent: A new leased station delivers 1,115-byte TM transfer frames; reassemble packets per virtual channel with the
-    first-header pointer, idle frames, frame CRCs and frame-count gaps, then run the usual decode paths.
+  turn1_intent: 'The new leased station LS2 delivers CADUs, not packets (`notes/LS2_delivery_icd.txt`): 1,115-byte TM transfer
+    frames, realtime on VC0, playback on VC1, idle frames on VC7, a first-header pointer, a frame CRC. Arjun wants `frames/NILA2_2025-10-06_0544_LS2.cadu`
+    to go through the same decode, summary, limits and explain paths as a station pass file, with packets reassembled per
+    virtual channel, the spacecraft taken from the SCID, and frame gaps handled.'
   fixtures:
   - frames/NILA2_2025-10-06_0544_LS2.cadu
   - notes/LS2_delivery_icd.txt

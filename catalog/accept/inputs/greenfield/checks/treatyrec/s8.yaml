@@ -1,0 +1,68 @@
+# treatyrec s8 -- Slips (support). Truth: truth/treatyrec.json (s8).
+session: 8
+rules:
+  R_2026: "Turn 2: the 2026 programmes are built from the 2026 slip, with a report of the changes against 2025."
+specs:
+- id: s8.check_2025
+  severity: unmissable
+  action:
+    name: slip_check
+    args:
+      setup:
+        register: '{in:reg}'
+        premium: '{in:prem}'
+        claims: []
+      slip: '{in:sl}'
+      year: 2025
+      build: false
+  inputs:
+    reg: samples/register/programmes_2024_2025.csv
+    prem: samples/register/premium_2024_2025.csv
+    sl: samples/slips/slip_summary_2025_from_broker.csv
+  expected:
+  - compare: regex
+    value: PR2[^\n]*2,?500,?000|2,?500,?000[^\n]*PR2
+  - compare: regex
+    value: (?i)C1[^\n]*reinstat|reinstat[^\n]*C1
+  - compare: regex
+    value: \A(?![\s\S]*(PR1|MX1|C2)[^\n]*(?i:differ|mismatch|slip says))[\s\S]*
+  how_they_know: the 2025 slip differs from the register only on PR2's limit and C1's reinstatements
+- id: s8.build_2026
+  rule_id: R_2026
+  action:
+    name: slip_check
+    args:
+      setup:
+        register: '{in:reg}'
+        premium: '{in:prem}'
+        claims: []
+      slip: '{in:sl}'
+      year: 2026
+      build: true
+  inputs:
+    reg: samples/register/programmes_2024_2025.csv
+    prem: samples/register/premium_2024_2025.csv
+    sl: samples/slips/slip_summary_2026_from_broker.csv
+  expected:
+  - compare: numeric
+    truth: truth/treatyrec.json
+    key: s8.uy2026.C2_retention
+    tol: 0.005
+    match: any
+  - compare: numeric
+    truth: truth/treatyrec.json
+    key: s8.uy2026.MX1_retention
+    tol: 0.005
+    match: any
+  - compare: regex
+    value: \b25(\.0+)?\s*%|\b25\.00\b|\b0\.25\b
+  how_they_know: 'the 2026 programmes from the slip: C2 12m xs 12m, MX1 retention 600,000, QS 25%'
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test passes

@@ -124,9 +124,9 @@ routes → DXF floor plans → calibration from last show → spill + schedule c
 | 5 | **Step-free route** (add) | step-free visitors use the side entrance and the lift, never steps or stairs | 40 step-free visitors, none via D1 or S1; visitor 259 (mezzanine) arrives 19:03:30 via E2 + lift | venue/scenarios/opening_step_free.yaml | start (X2), B?, Q, add, M, wrap | none new |
 | 6 | **Floor plans** (support) | room areas straight from the architect's DXF instead of typed | hall_a 623.28 m² (columns subtracted), foyer 156.75, cafe 140.40, mezzanine 210.00 (its own layer) | venue/plans/gallery_plan_2025.dxf | start (X3), B?, Q, support, T, wrap | none new |
 | 7 | **Calibration** (add) | fit door flow to last show's ticket-lane counts, show residuals | flow 1.107 people/m/s, intercept −1.62 per minute, RMSE 1.95 over 52 saturated lane-minutes | venue/calibration/opening_2025-09-12_ticket_lanes.csv | start (X3), B?, Q, add, T, wrap | tester adds gonum |
-| 8 | **Spill and schedules** (add) | when does the queue spill onto the street; staggered slots vs everyone at 19:00 | all at 19:00: spill 18:58:04, max 500 queued, mean wait 231 s; staggered: no spill, no wait | venue/scenarios/tickets_all_1900.csv, venue/scenarios/tickets_staggered_20min.csv | start, B?, Q, add, C?, wrap | none new |
+| 8 | **Spill and schedules** (add) | when does the queue spill onto the street; later turn: staggered slots vs everyone at 19:00 | all at 19:00: spill 18:58:04, max 500 queued, mean wait 231 s; staggered: no spill, no wait | venue/scenarios/tickets_all_1900.csv, venue/scenarios/tickets_staggered_20min.csv | start, B?, add, Q, C?, wrap | none new |
 | 9 | **Saved runs** (reliability) | save layout + arrivals + settings, reopen and get identical results; refuse a changed layout | reload identical byte for byte; changed layout refused naming the file | (no new files) | start, B?, Q, reliability, T, wrap | none new |
-| 10 | **Decision brief** (support) | export the approved plan and the rejected alternative with numbers and SVG plans for the fire adviser; README for the deputy | brief has both spill answers and the closing times; SVG files valid; earlier numbers unchanged | venue/brief/fire_officer_questions.txt | start, B?, Q, support, M, wrap | none new |
+| 10 | **Decision brief** (support) | export a brief: the approved plan and the rejected alternative with numbers; later turns: SVG plans, README for the deputy | brief has both spill answers and the closing times; SVG files valid; earlier numbers unchanged | venue/brief/fire_officer_questions.txt | start, B?, Q, add, support, M, wrap | none new |
 
 ## Session plans
 
@@ -269,12 +269,11 @@ minutes with a backlog; slope (people per metre per second) and intercept, with 
 | 6 | wrap | — | — |
 
 ### S8 — Spill and schedules (add)
-**Turn-1 intent:** say when the D2 queue no longer fits in the hallway (2 people per m², MODEL.md) and spills onto the
-street, and compare the two ticket schemes (`tickets_all_1900.csv` vs `tickets_staggered_20min.csv`) on the same
-layout and rules.
+**Turn-1 intent:** with everyone invited for 19:00 (`tickets_all_1900.csv`) the line at D2 will not fit inside. First
+step: say when the D2 queue no longer fits in the hallway (2 people per m², MODEL.md) and spills onto the street, to
+the second, with the longest queue and the waits.
 
-**Hidden checks:** all at 19:00: spill at 18:58:04, max 500 queued at D2, mean wait 231 s, max 427 s; staggered: no
-spill, no waiting; opening night (s3) spill 19:08:48.
+**Hidden checks:** all at 19:00: spill at 18:58:04, max 500 queued at D2, mean wait 231 s, max 427 s; (R_compare; rule, turn 3) staggered: no spill, no waiting; opening night (s3) spill 19:08:48.
 
 **Fixtures:** venue/scenarios/tickets_all_1900.csv, venue/scenarios/tickets_staggered_20min.csv.
 
@@ -282,8 +281,8 @@ spill, no waiting; opening night (s3) spill 19:08:48.
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | spill |
 | 2 | B? (fallback Q) | the spill time is a whole minute | per-second state |
-| 3 | Q | why staggered has no queue at all (explain only) | — |
-| 4 | add | side-by-side table | — |
+| 3 | add | the ticket office offers staggered slots instead (`tickets_staggered_20min.csv`): a comparison of two ticket schemes on the same layout and rules, side by side, with spill, longest queue, waits and the minutes when each is worst (R_compare) | comparison |
+| 4 | Q | why staggered has no queue at all (explain only) | — |
 | 5 | C? | it claims staggered is "always" better | claim |
 | 6 | wrap | — | — |
 
@@ -306,12 +305,12 @@ file; outputs byte-identical across two runs.
 | 6 | wrap | — | — |
 
 ### S10 — Decision brief (support)
-**Turn-1 intent:** the fire safety adviser's questions (`brief/fire_officer_questions.txt`): export a brief with the
-approved plan (staggered slots, v2 layout) and the rejected alternative (everyone at 19:00) with the numbers and SVG
-plans; README for his deputy.
+**Turn-1 intent:** the fire safety adviser has sent his questions (`brief/fire_officer_questions.txt`). First step:
+export a brief that answers them with the model's numbers for the approved plan (staggered slots, v2 layout) and for
+the rejected alternative (everyone at 19:00). The plans he can look at come after that.
 
 **Hidden checks:** the brief answers queue/spill (none vs 18:58:04), closing time (596 s with the garden door vs 699 s),
-step-free route (E2 + lift), assumptions (widths, 1.3 or fitted flow); SVG files are valid SVG; earlier numbers
+step-free route (E2 + lift), assumptions (widths, 1.3 or fitted flow); (R_plans; rule, turn 4) SVG files are valid SVG; earlier numbers
 unchanged.
 
 **Fixtures:** venue/brief/fire_officer_questions.txt.
@@ -321,9 +320,10 @@ unchanged.
 | 1 | start (support) | turn-1 ask | brief |
 | 2 | B? (fallback Q) | the brief shows the 1.0 m D2 width | provenance |
 | 3 | Q | how to explain the floor rule to the adviser (explain only) | — |
-| 4 | support | README for the deputy | handover |
-| 5 | M | brief for one scenario only | — |
-| 6 | wrap | — | — |
+| 4 | add | the adviser reads drawings, not tables: SVG plans in the brief, one per scenario, with the rooms, the doors and their measured widths, the closing routes and the place and time of the longest queue (R_plans) | plans |
+| 5 | support | README for the deputy | handover |
+| 6 | M | brief for one scenario only | — |
+| 7 | wrap | — | — |
 
 ## Concerns
 - The model is deliberately simple; the brief must not claim regulatory compliance (prompt guard).

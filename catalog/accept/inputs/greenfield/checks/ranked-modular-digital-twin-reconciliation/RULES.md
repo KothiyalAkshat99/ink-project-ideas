@@ -15,6 +15,7 @@ A spec carrying a rule id is skipped until the planner releases that rule.
 | R_use_fit | s6 | Turn 4: simulate with the fitted distributions and a seed, same seed same numbers. | s6.seeded |
 | R_gap_list | s7 | Turn 3: list the parts whose camera events are missing, so the students can see them. | s7.missing_count |
 | R_press_util | s8 | Turn 3: predicted against actual press utilisation over the double shift. | s8.press_util |
+| R_actual | s8 | Turn 3: the prediction next to what the real log of Thursday shows. | s8.actual_flow |
 | R_provenance | s9 | Turn 3: every parameter in a revision says where it came from (data sheet, stopwatch, fit on which logs). | s9.provenance |
 | R_exercise | s10 | Turn 3: the exercise folder has the line file without the press fix, the logs and an empty answer sheet. | s10.no_answers_in_exercise |
 

@@ -1,0 +1,24 @@
+# roomswap s8 -- two coordinators (reliability, X3: roomswap is the only writer). No truth file: exit codes.
+session: 8
+rules:
+  R_journal: 'Turn 1: claims go through an append-only journal with a lock; the second claim fails with a message naming the holder.'
+specs:
+- id: s8.race
+  severity: unmissable
+  rule_id: R_journal
+  action: {name: claim_race, args: {rooms: '{in:r}', export: '{in:e}', room: R4, start: '2025-10-30T19:00', minutes: 60}}
+  inputs: {r: samples/rooms/rooms.toml, e: samples/exports/week44.ics}
+  expected: {compare: regex, value: '^0 [1-9]\d*\s*$'}
+  how_they_know: both coordinators got Room 4 on Thursday evening again
+- id: s8.second_claim
+  action: {name: claim_twice, args: {rooms: '{in:r}', export: '{in:e}', room: R4, start: '2025-10-30T19:00', minutes: 60}}
+  inputs: {r: samples/rooms/rooms.toml, e: samples/exports/week44.ics}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(already|claimed|taken|held)'}
+  how_they_know: the second claim fails silently or with a stack trace
+- id: s8.validate_unchanged
+  action: {name: validate, args: {rooms: '{in:r}', export: '{in:e}'}}
+  inputs: {r: samples/rooms/rooms.toml, e: samples/exports/week42.ics}
+  expected: {compare: csv-equal, truth: truth/s3_clashes_week42.csv}
+  how_they_know: validation changed

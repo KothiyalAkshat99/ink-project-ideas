@@ -135,14 +135,14 @@ matches --format csv`, `dockproof code --import CSV`, `dockproof views --photo F
 |---|---|---|---|---|---|
 | 1 | **Import** (add) | photos + scan export → checkpoint per photo by time | UTC vs local; no offset tag; 00-prefix; photo before scan; unknown parcel / no nearby scan unmatched | claims/photos_2026-11-03/, claims/scans_2026-11-03.csv | MetadataExtractor, xUnit |
 | 2 | **Consignments** (add) | photos without SSCC tied by handheld + time; never shared | consignment filter; ambiguous pair 26 s apart | (same) | — |
-| 3 | **Desktop timeline** (add) | Avalonia window per parcel, thumbnails in order; headless snapshot | state in order; PNG written; local times; consignment photo shown | (same) | Avalonia 11.2.3 set |
-| 4 | **Condition codes** (add) | import codes, first damage per parcel | later code wins; DMG refused with line; bad rows refused | claims/condition-codes.txt, claims/coding_2026-11-04.csv | — |
-| 5 | **No photo ≠ no damage** (reliability) | gaps make calls uncertain | P05 uncertain; adjacent certain; no earlier evidence; timeline shows missing | (same) | — |
+| 3 | **Desktop timeline** (add) | a window with one parcel's checkpoints, local times and thumbnails; later turns: opening it without a screen, finding the parcels worth opening | state in order; PNG written; local times; consignment photo shown | (same) | Avalonia 11.2.3 set |
+| 4 | **Condition codes** (add) | import the desk's condition codes and find the first damage per parcel; later turns: refused codes, coding in the window | later code wins; DMG refused with line; bad rows refused | claims/condition-codes.txt, claims/coding_2026-11-04.csv | — |
+| 5 | **No photo ≠ no damage** (reliability) | the first-damage call says whether it is certain; later turns: checkpoints without a photo shown as missing evidence, a report of the gaps | P05 uncertain; adjacent certain; no earlier evidence; timeline shows missing | (same) | — |
 | 6 | **Disagreements** (add) | keep both coders' views; disputed calls | both views; DISPUTED; DENT vs CRUSH not disputed; order-independent | claims/coding_fatima_2026-11-05.csv | — |
 | 7 | **Clock skew** (support) | per-handheld offsets | putaway photo moves; resync at 12:00 respected; call moves | claims/device-clocks.csv | — |
 | 8 | **Redaction** (add) | black out marked box, strip GPS | region black; GPS absent; baseline 480×360; time kept; original untouched | claims/labels_2026-11-04/, claims/redact-marks.csv | SkiaSharp (direct) |
-| 9 | **Late photos** (support) | slot in late photos; stale decisions | P07 now arrived dented; P05 certain; only changed calls stale | claims/late_2026-11-05/, claims/coding_late_2026-11-05.csv, claims/claims-desk-decisions.csv | — |
-| 10 | **Claim packet** (handover) | ZIP for the carrier + desk guide | photos; checksums; withheld out + listed; no GPS; local-time timeline | claims/carrier-claim-requirements.txt | — |
+| 9 | **Late photos** (support) | late photos slotted in, calls worked out again; later turns: recorded decisions that no longer hold, taking a decision again | P07 now arrived dented; P05 certain; only changed calls stale | claims/late_2026-11-05/, claims/coding_late_2026-11-05.csv, claims/claims-desk-decisions.csv | — |
+| 10 | **Claim packet** (handover) | the packet for one claim with photos and timeline; later turns: withheld photos with the reason, the checksum list, a check before sending | photos; checksums; withheld out + listed; no GPS; local-time timeline | claims/carrier-claim-requirements.txt | — |
 
 ## Session plans
 
@@ -188,50 +188,54 @@ lane 90 s away); (rule) the unnamed photo between P10 and P11 is AMBIGUOUS and g
 | 5 | wrap | README | — |
 
 ### S3 — Desktop timeline (add)
-**Turn-1 intent:** the claims desk needs a window: pick a parcel, see its checkpoints in order with local scan times
-and photo thumbnails; and a way to open it without a screen and save a picture plus the view's state, so she can test
-it. Avalonia is now in `packages/`.
+**Turn-1 intent:** the matches are right, but the claims desk will not read a CSV. They need a window: pick a parcel
+and see its checkpoints in order, each with the local scan time and the photos taken there as thumbnails; the same
+timeline of one parcel should come out of the command line too. Avalonia is now in `packages/`.
 **Deps:** Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Skia, Avalonia.Headless 11.2.3; SkiaSharp 2.88.9 + NativeAssets.Linux.NoDependencies.
-**Hidden checks:** (rule) state JSON for P04 lists the five checkpoints in order with both pick photos; (rule) a PNG is
-written; the timeline CSV shows local times (PICK 09:30:02); P09's timeline has the consignment-named photo.
+**Hidden checks:** (rule, turn 2) state JSON for P04 lists the five checkpoints in order with both pick photos; (rule, turn 2) a PNG is written; the timeline CSV shows local times (PICK 09:30:02); P09's timeline has the consignment-named photo.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | MVVM, headless |
-| 2 | add | snapshot + state export for tests | Avalonia.Headless |
+| 2 | add | Sanne wants to test it without sitting in front of it: open the window on a parcel without a screen and save a picture plus the view's state as JSON (R_snapshot) | Avalonia.Headless |
 | 3 | B? | the window shows 08:30 for a 09:30 pick | local time in the view |
-| 4 | T | headless UI test | — |
-| 5 | wrap | README | — |
+| 4 | add | a desk day starts with a pile, not with one parcel: a list of the day's parcels beside the timeline, with how many photos each has and at which checkpoints, search by the last digits of the SSCC or the consignment number, the photos that belong to nobody as an entry of their own, and a photo in full size on a click | parcel list, search (no spec) |
+| 5 | T | headless UI test | — |
+| 6 | wrap | README | — |
 
 ### S4 — Condition codes (add)
-**Turn-1 intent:** the desk codes each photo OK, DENT, CRUSH, WET or TORN (`claims/condition-codes.txt`); import
-Joost's coding export (`claims/coding_2026-11-04.csv`), let the window set a code, and show per parcel where damage first
-appears and the last checkpoint seen OK before it.
+**Turn-1 intent:** Joost went through the photos and gave each one a condition code (`claims/condition-codes.txt` has
+the list). Import his coding export (`claims/coding_2026-11-04.csv`) and show per parcel what a claim turns on: the
+checkpoint where damage first appears and the last one before it that was still OK.
 **Fixtures:** claims/condition-codes.txt, claims/coding_2026-11-04.csv.
 **Hidden checks:** P02 first damage PICK after PUTAWAY (Joost's correction a minute later counts); P04 OUTBOUND after
-PICK; P01 and P08 NONE; (rule) DMG on line 56 refused with the line; (rule) a lower-case code and a row without a coder
+PICK; P01 and P08 NONE; (rule, turn 3) DMG on line 56 refused with the line; (rule) a lower-case code and a row without a coder
 refused (check-time file).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | code store, call |
 | 2 | B? | the bike shop parcel shows damage on arrival; Joost corrected that | latest per coder |
-| 3 | add | the old DMG code should be refused, saying where | validation |
-| 4 | T | tests for the call | — |
-| 5 | wrap | README | — |
+| 3 | add | the old DMG code should be refused, saying where, and so should anything else in a coding file that cannot be right, with all the bad rows in one go (R_unknown_code) | validation |
+| 4 | add | coding in the window instead of in Excel: set a code on a photo with a key, with who and when, go to the next photo without a code, see the first-damage line change, and export the codes in the format of Joost's file | coding in the window (no spec) |
+| 5 | T | tests for the call | — |
+| 6 | wrap | README | — |
 
 ### S5 — No photo ≠ no damage (reliability)
-**Turn-1 intent:** a checkpoint with no photo must show as missing evidence, never as fine, and the first-damage call
-must say it is uncertain when there is a gap between the last OK photo and the damage.
-**Hidden checks:** P05 PICK / INBOUND_DOCK / UNCERTAIN; P02 and P09 CERTAIN; (rule) P07 PICK / NONE / UNCERTAIN (no
-earlier evidence); P05's timeline marks PUTAWAY as no evidence.
+**Turn-1 intent:** for some parcels nobody took a photo at every checkpoint, and then the damage can be older than the
+call says; a carrier will see that at once. So the first-damage call has to say how sure it is. Certain when the
+checkpoint just before the damage has an OK photo, uncertain when there is a gap between the last OK photo and the
+damage.
+**Hidden checks:** P05 PICK / INBOUND_DOCK / UNCERTAIN; P02 and P09 CERTAIN; (rule, turn 2) P07 PICK / NONE / UNCERTAIN (no
+earlier evidence); (rule, turn 3) P05's timeline marks PUTAWAY as no evidence.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask | status model |
 | 2 | B? | the atelier parcel is blamed on pick though nobody photographed it before | no earlier evidence |
-| 3 | add | the window greys out checkpoints without a photo | view |
-| 4 | wrap | README | — |
+| 3 | add | a checkpoint without a photo must never look as if all was fine there: the timeline and the window show it as missing evidence, greyed out, and say what that does to the call (R_missing_evidence) | view, timeline |
+| 4 | add | the shift leads can do something about it if they know where: per checkpoint, handheld and hour how many parcels went by without a photo, and the parcels with damage whose call is uncertain only because of such a gap | report of the gaps (no spec) |
+| 5 | wrap | README | — |
 
 ### S6 — Disagreements (add)
 **Turn-1 intent:** Fatima went over some photos again (`claims/coding_fatima_2026-11-05.csv`); where she and Joost
@@ -278,36 +282,38 @@ untouched; the carrier's portal only takes baseline JPEG.
 | 5 | wrap | README | — |
 
 ### S9 — Late photos (support)
-**Turn-1 intent:** two photos turned up on 5 Nov from a handheld that had been offline (`claims/late_2026-11-05/`,
-coded in `claims/coding_late_2026-11-05.csv`); slot them in, and mark any decision already recorded
-(`claims/claims-desk-decisions.csv`) as stale when the evidence now says something else.
+**Turn-1 intent:** two photos turned up on 5 November from a handheld that had been offline since the 3rd
+(`claims/late_2026-11-05/`, coded in `claims/coding_late_2026-11-05.csv`). Slot them in where they belong on their
+parcels' timelines and work out the calls again.
 **Fixtures:** claims/late_2026-11-05/, claims/coding_late_2026-11-05.csv, claims/claims-desk-decisions.csv.
-**Hidden checks:** P07 becomes INBOUND_DOCK / NONE / CERTAIN (arrived dented); P05 PICK / PUTAWAY / CERTAIN; stale
-decisions are exactly P05 and P07; (rule) P02 and P09 not flagged; the late dock photo is on P07's timeline.
+**Hidden checks:** P07 becomes INBOUND_DOCK / NONE / CERTAIN (arrived dented); P05 PICK / PUTAWAY / CERTAIN; (rule, turn 2) stale decisions are exactly P05 and P07; (rule, turn 2) P02 and P09 not flagged; the late dock photo is on P07's timeline.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | recompute, stale |
-| 2 | add+M | only flag decisions whose call changed | stale rule |
-| 3 | Q | which party the atelier claim should go to now (explain only) | — |
-| 4 | wrap | README | — |
+| 2 | add+M | some claims were already decided (`claims/claims-desk-decisions.csv`): mark a decision as stale when the evidence now says something else, and only then, not for every parcel that got a new photo (R_stale) | stale rule |
+| 3 | add | a stale decision needs an answer: show the call it was based on next to the call now and the photo that made the difference, and let the desk confirm it or decide again, with name, time and reason; the old decision stays readable | deciding again (no spec) |
+| 4 | Q | which party the atelier claim should go to now (explain only) | — |
+| 5 | wrap | README | — |
 
 ### S10 — Claim packet (handover)
-**Turn-1 intent:** export the packet for claim C-119 (the sports-shop parcel torn at handover) as the carrier asks
-(`claims/carrier-claim-requirements.txt`): the parcel's photos under their handheld names plus the redacted label
-photo, the timeline in local time, a sha256sum list, the withheld photos listed with the reason; and a desk guide for
-Joost and Fatima.
+**Turn-1 intent:** claim C-119, the sports-shop parcel torn at handover, is the first that goes out with evidence.
+Export its packet as a ZIP: the parcel's photos under their handheld names, the redacted label photo, and the timeline
+in local time. The carrier's requirements are in `claims/carrier-claim-requirements.txt`; start with points 1 to 3 and
+6, the rest comes after.
 **Fixtures:** claims/carrier-claim-requirements.txt.
-**Hidden checks:** all five included photos and the label; checksums of the unchanged photos equal the originals'; the
+**Hidden checks:** all five included photos and the label; (rule, turn 3) checksums of the unchanged photos equal the originals'; the
 withheld photo's hash absent and its name listed (rule); no GPS and no progressive JPEG in the packet; timeline has
 14:09:55 and 11:09:40.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (handover) | turn-1 ask | packet writer |
-| 2 | add | withheld photos listed with reason | withhold note |
-| 3 | B? | the carrier says the checksums do not match | hash after write |
-| 4 | wrap | desk guide | — |
+| 2 | add | point 5: photos marked as withheld stay out of the packet and are listed with the reason (R_withheld_list) | withhold note |
+| 3 | add | point 4: the checksum list, for every file in the packet (R_checksums) | sha256sum format |
+| 4 | B? | the carrier says the checksums do not match | hash after write |
+| 5 | add | Sanne does not want a packet back over a formality: check a finished ZIP against the carrier's list before it is sent, point by point, baseline and size of every photo, no location, every photo named in the timeline, checksums right, withheld ones really out, and say what to fix | check before sending (no spec) |
+| 6 | wrap | desk guide for Joost and Fatima | — |
 
 ## Concerns
 

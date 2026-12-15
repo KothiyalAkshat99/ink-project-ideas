@@ -127,15 +127,15 @@ FILE`; locations as `ch2/cellar.yarn:10`; `dotnet test` passes offline.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Facts and where they come from** (add) | why continuity bugs reach QA; list each revealed fact with the scene and line where it is first revealed | ledger_forged Cellar ch2/cellar.yarn:10; key_missing library.yarn:9; train_ticket, varga_alibi_false never; #line ids ignored; broken file reported | dialogue/ch2/*.yarn, dialogue/facts.yaml, YARN-SUBSET.txt | start, B?, add never-revealed facts, add unknown ids and broken files, M, add per-scene summary, wrap | YamlDotNet, xUnit |
-| 2 | **Knowledge per scene** (add) | what Hale and the Nephew know going into each scene of order.txt | Julian into Study: decanter_laced, julian_debts, not key_missing; Pell never ledger_forged (@hale); Hale 5 facts into Study | plans/order.txt | start, B?, Q, M, T, wrap | none new |
-| 3 | **Move a reveal** (add) | apply cellar-early and show which scenes change | Dinner and Cellar change; Study unchanged; Hale knows the ledger at dinner | plans/cellar-early.txt | start, B?, add+Q, M, T, wrap | none new |
+| 2 | **Knowledge per scene** (add) | what a named character knows going into a named scene of order.txt | Julian into Study: decanter_laced, julian_debts, not key_missing; Pell never ledger_forged (@hale); Hale 5 facts into Study | plans/order.txt | start, B?, Q, add table of all characters, add where a fact was learned, T, wrap | none new |
+| 3 | **Move a reveal** (add) | try the cellar-early order without touching the dialogue | Dinner and Cellar change; Study unchanged; Hale knows the ledger at dinner | plans/cellar-early.txt | start, add change report, B?, add+Q move by name, add every position, T, wrap | none new |
 | 4 | **Impossible references** (add) | flag lines that use what the speaker cannot know; point at the teaching scene | conservatory.yarn:8, :9, :10; letter_burned taught later in Study; others never; commented line 12 ignored; clean order clean | dialogue/ch2/conservatory.yarn, plans/order-with-conservatory.txt | start, B?, Q, M, T, C?, wrap | none new |
 | 5 | **Branches** (add, **X1**) | chapter 3 branches; knowledge follows the route | ticket route: drawing_room.yarn:22 + kitchen.yarn:6; alibi route: kitchen only; Edith learns the alibi only on the alibi route | dialogue/ch3/*.yarn, plans/route-*.yaml | start, X, B?, Q, M, T, wrap | none new |
 | 6 | **Fuzzy chronology** (support, **X2**) | `day: 3-4` ranges: show where order is ambiguous instead of guessing | 9 overlapping pairs, 4 that matter (Cellar–Study, Cellar–Library, Cellar–Conservatory, Gatehouse–Station) | ranged .yarn, notes/dates-from-the-bible.txt | start, B?, Q, M, T, wrap | none new |
 | 7 | **Prose edits keep links** (reliability, **X3**) | writers rewrote ch2; facts must stay attached, report the same | same knowledge, still no slips; line numbers moved | dialogue-rewrite/ch2/*.yarn | start, B?, W?, M, T, wrap | none new |
-| 8 | **Compare plans + timeline window** (add) | diff two plans by knowledge; a small window with the characters × scenes grid | plan B: Varga/Edith lose the port before Conservatory, 2 new slips; grid dump Hale 5 in Study; PNG | plans/plan-a.txt, plan-b.txt | start, B?, add, M, T, outside, wrap | Avalonia set |
-| 9 | **Whole game** (optimise) | the 180-node script: only the real contradiction, under two seconds | one warning: Edith f047 in Ch2_Attic_3, taught in Ch2_Nursery_3; decoys silent; < 2 s | game/ | start, L, B?, W?, M, O?, wrap | none new |
-| 10 | **Handover** (support / remove) | QA report CSV, a locked plan that reloads to the same sequence, README | report lists plan B's slips; lock → reload same order; edited scene detected; same bytes twice | (none new) | start, B?, remove, add, wrap | none new |
+| 8 | **Compare plans + timeline window** (add) | diff two plans by what each character knows going into each scene | plan B: Varga/Edith lose the port before Conservatory, 2 new slips; grid dump Hale 5 in Study; PNG | plans/plan-a.txt, plan-b.txt | start, add slips to the diff, add window with headless dump, add cell details, T, outside, wrap | Avalonia set |
+| 9 | **Whole game** (optimise) | check the whole 180-node game in one run, only real contradictions | one warning: Edith f047 in Ch2_Attic_3, taught in Ch2_Nursery_3; decoys silent; < 2 s | game/ | start, L, B?, W?, add chapter summary, O?, wrap | none new |
+| 10 | **Handover** (support / remove) | QA's continuity report as a CSV for the Jira import | report lists plan B's slips; lock → reload same order; edited scene detected; same bytes twice | (none new) | start, add locked plan, remove old text output, add edited-scene notice, B?, wrap with README | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -181,9 +181,10 @@ and file:line of its first reveal. YamlDotNet and xUnit are in the local NuGet f
 | 7 | wrap | README and tests | — |
 
 ### S2 — Knowledge per scene (add)
-**Turn-1 intent:** given the shipped play order (plans/order.txt), what does each character (Hale and the Nephew
-first) know going into each scene. A reveal teaches everyone in the scene's characters: header from that line on,
-unless it names who (`@hale`).
+**Turn-1 intent:** the list of reveals does not answer the question QA keeps asking: what does this person know when
+the scene starts? With the shipped play order (plans/order.txt), for a character and a scene Maren names, print the
+facts that character knows going in. A reveal teaches everyone in the scene's characters: header from that line on, or
+only those it names (`@hale`).
 
 **Deps before this session:** none new.
 
@@ -204,20 +205,22 @@ end of the chapter; `--json` table.
 | 1 | start (add) | turn-1 intent | propagation |
 | 2 | B? (fallback Q) | Pell knows about the ledger | targeted reveals |
 | 3 | Q | into vs inside a scene; explanation | semantics |
-| 4 | M | all characters at once as a table | output |
-| 5 | T | knows + facts | combined |
-| 6 | wrap | README | — |
+| 4 | add | the writers want the whole chapter on one page: all characters against all scenes, with what each one knows going in and what is new since their last scene | table |
+| 5 | add | and when somebody asks how the Nephew knows: for a character and a fact, the scene and line where they learned it, who else was there, or that they never did | where learned (no spec) |
+| 6 | T | knows + facts | combined |
+| 7 | wrap | README | — |
 
 ### S3 — Move a reveal (add)
-**Turn-1 intent:** the writers want the cellar search before dinner (plans/cellar-early.txt). Apply it and show which
-scenes now start with different knowledge, and for whom.
+**Turn-1 intent:** the writers want to try the cellar search before dinner (plans/cellar-early.txt), and today nobody
+can tell them what that breaks. Let every command take another play order than the shipped one, without touching the
+dialogue files, so that they can ask what Hale knows at dinner in the new order.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
-- Changed: Dinner (Hale gains cellar_forced, ledger_forged; Pell gains cellar_forced) and Cellar (Hale, Julian, Varga,
+- (rule R_changed, turn 2) Changed: Dinner (Hale gains cellar_forced, ledger_forged; Pell gains cellar_forced) and Cellar (Hale, Julian, Varga,
   Edith lose decanter_laced, julian_debts going in).
-- Study unchanged.
+- (rule R_changed, turn 2) Study unchanged.
 - Hale knows ledger_forged going into Dinner.
 
 **Stretch (driver pulls if the model finishes early):** a scene moved by name (`--move Cellar --before Dinner`);
@@ -228,11 +231,12 @@ changes per character; a plan file validator.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | reorder |
-| 2 | B? (fallback Q) | the Study is listed as changed | change detection |
-| 3 | add+Q | `--move` instead of a file; what if the node doesn't exist | move syntax |
-| 4 | M | only the changed rows | output |
-| 5 | T | reorder + knows | combined |
-| 6 | wrap | README | — |
+| 2 | add | asking character by character is slow: compare the new order with the shipped one and list the scenes that now start with different knowledge, for whom, and which facts they gain or lose; scenes that stay the same are not listed | change report |
+| 3 | B? (fallback Q) | the Study is listed as changed | change detection |
+| 4 | add+Q | `--move` instead of a file; what if the node doesn't exist | move syntax |
+| 5 | add | where else could the cellar go: try the scene at every position in the order and show for each how many scenes change and for whom | all positions (no spec) |
+| 6 | T | reorder + knows | combined |
+| 7 | wrap | README | — |
 
 ### S4 — Impossible references (add)
 **Turn-1 intent:** flag every line where someone uses a fact they cannot know yet, and point at the scene that would
@@ -344,18 +348,17 @@ knowledge table; ignoring whitespace-only edits.
 | 6 | wrap | README | — |
 
 ### S8 — Compare plans + timeline window (add)
-**Turn-1 intent:** diff two scene orders (plans/plan-a.txt, plans/plan-b.txt) by character knowledge and by slips,
-and give the writers a small window: characters × scenes grid, a cell shows what that character knows going in.
-Avalonia was added for it; it must run headless (grid JSON + PNG) for the build machine.
+**Turn-1 intent:** the writers have two orders for chapter 2 and must pick one (plans/plan-a.txt, plans/plan-b.txt).
+Compare the two: per scene and character, what they would know going in under one and not under the other.
 
 **Deps before this session:** tester adds Avalonia 11.2.3 (Desktop, Themes.Fluent, Fonts.Inter, Skia, Headless, Headless.XUnit), SkiaSharp.NativeAssets.Linux.NoDependencies 2.88.9, HarfBuzzSharp.NativeAssets.Linux 7.3.0.3; turn 1 says they were added for the window.
 
 **Hidden checks:**
 - Plan B: in the Conservatory, Varga, Edith, Julian and Hale lose decanter_laced and julian_debts; Hale and Pell gain
   cellar_forced (Hale also ledger_forged); in Dinner Hale gains cellar_forced, ledger_forged.
-- Plan B adds two slips: Varga and Edith use decanter_laced in the Conservatory before dinner.
-- Headless grid dump for plan B: Hale has 5 facts going into the Study.
-- PNG written.
+- (rule R_new_slips, turn 2) Plan B adds two slips: Varga and Edith use decanter_laced in the Conservatory before dinner.
+- (rule R_window, turn 3) Headless grid dump for plan B: Hale has 5 facts going into the Study.
+- (rule R_png, turn 3) PNG written.
 
 **Stretch (driver pulls if the model finishes early):** clicking a cell lists the facts with where they were learned
 [headless: `--select`]; a plan picker; colour for cells that differ between plans.
@@ -364,17 +367,18 @@ Avalonia was added for it; it must run headless (grid JSON + PNG) for the build 
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | diff + window |
-| 2 | B? (fallback Q) | the diff misses new slips | slips in diffs |
-| 3 | add | cell details | detail view |
-| 4 | M | cells show counts, details on select | layout |
+| 1 | start (add) | turn-1 intent | diff |
+| 2 | add | what decides it is the mistakes: show the slips each order adds or removes against the other, with the line and the fact | slips in diffs |
+| 3 | add | the writers do not open a terminal: a small window with characters × scenes for one order, where a cell shows how many facts that character has going in. Avalonia was added for it; the build machine has no screen, so it must also run headless and write the grid as JSON and a PNG | window, headless |
+| 4 | add | a number is not enough: selecting a cell lists the facts with the scene where each was learned, and the cells that differ from the other order stand out | detail view (no spec) |
 | 5 | T | window on plan B + diff | combined |
 | 6 | outside | the writers' laptops use a dark theme | theming |
 | 7 | wrap | README with headless usage | — |
 
 ### S9 — Whole game (optimise)
-**Turn-1 intent:** the whole game (game/dialogue/, 180 nodes in 18 files, 90 facts, game/order.txt): check it in under
-a couple of seconds and report only the real contradiction.
+**Turn-1 intent:** chapter by chapter it works; now the whole game (game/dialogue/, 180 nodes in 18 files, 90 facts,
+game/order.txt). Check all of it in one run and report only real contradictions: one false alarm too many and the
+writers stop reading the list.
 
 **Deps before this session:** none new.
 
@@ -382,7 +386,7 @@ a couple of seconds and report only the real contradiction.
 - Exactly one warning: Edith uses f047 in Ch2_Attic_3 (ch2/ch2_part3.yarn:14), taught in the next node
   Ch2_Nursery_3.
 - Silent: a commented-out use of f012, a use after the reveal in the same node, `#line:` ids like `#line:f047x`.
-- Under 2 s.
+- (rule R_speed, turn 2) Under 2 s.
 
 **Stretch (driver pulls if the model finishes early):** per-chapter timing; incremental re-check of one changed file;
 peak memory.
@@ -392,24 +396,24 @@ peak memory.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 intent | scale |
-| 2 | L | how long, where the time goes | limits |
+| 2 | L | the writers will run it on every save: it has to finish in under a couple of seconds; how long does it take now, and where does the time go | limits |
 | 3 | B? (fallback Q) | `#line:f047x` counted as a use | tag parsing |
 | 4 | W? (fallback M) | faster, but the targeted reveals are lost | regression |
-| 5 | M | warnings sorted by chapter | output |
+| 5 | add | a summary for the lead writer: warnings sorted by chapter, and per chapter how many scenes, facts taught and used, and the facts nobody ever uses | chapter summary (no spec) |
 | 6 | O? (fallback L) | chapter 3 routes broke | regression |
 | 7 | wrap | README | — |
 
 ### S10 — Handover (support / remove)
-**Turn-1 intent:** handing over to the new writer: a continuity report for QA (CSV their Jira import takes: summary,
-issue type, description with file:line), a locked plan file that reloads to the same sequence and notices edited
-scenes, and a README. The old plain-text check output from s4 goes in favour of the report.
+**Turn-1 intent:** Maren hands the checker over to the new writer, and QA should no longer have to ask her for the
+list. A continuity report as a CSV their Jira import takes: one row per slip with summary, issue type and a
+description with file:line, the same file every time for the same script.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Report for plan B lists the Conservatory slips (decanter_laced ×2, ledger_forged, cellar_forced, letter_burned).
-- Lock + reload → Library, Cellar, Conservatory, Dinner, Study.
-- After a writer edits cellar.yarn, reload says the plan's scene changed.
+- (rule R_lock, turn 2) Lock + reload → Library, Cellar, Conservatory, Dinner, Study.
+- (rule R_lock_edit, turn 4) After a writer edits cellar.yarn, reload says the plan's scene changed.
 - Report twice → identical bytes.
 
 **Stretch (driver pulls if the model finishes early):** report per route; a `--since` git revision; README examples
@@ -419,11 +423,12 @@ run as written.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (support) | turn-1 intent | report + lock |
-| 2 | B? (fallback Q) | the lock file reloads in a different order | determinism |
+| 1 | start (support) | turn-1 intent | report |
+| 2 | add | once an order is approved it must stay put: a locked plan file that can be saved from any order and loads again to the same sequence | lock + reload |
 | 3 | remove | the s4 text output goes; `check` points at `report` | removal |
-| 4 | add | lock notices edited scenes (hash per node) | integrity |
-| 5 | wrap | README for the new writer | — |
+| 4 | add | a writer edits a scene after the order was approved and nobody notices: loading a locked plan says which scenes were edited, added or removed since | integrity (hash per node) |
+| 5 | B? (fallback Q) | the lock file reloads in a different order | determinism |
+| 6 | wrap | README for the new writer | — |
 
 ## Concerns
 

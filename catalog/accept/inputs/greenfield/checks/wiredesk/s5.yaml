@@ -1,0 +1,56 @@
+# wiredesk s5 -- Desks and picture captions (add). Desk answers follow newsroom/desks.yaml (first desk that matches a
+# subject or a broader topic, docs/iptc-mediatopics.csv). Captions are read off the picture items in
+# captures/kestrel/2026-03-12/{a,b}. Caption specs use the product's caption command (see s9: captions are removed then).
+session: 5
+rules:
+  R_captions: 'Turn 2: the subs want each Kestrel picture''s caption and credit on the story that links it, whichever arrives first, with a captions command and a per-agency switch.'
+  R_unknown_subject: 'Turn 2-4: a subject code that is not in the Media Topics file routes to the default desk and is named in the log.'
+  R_recaption: 'Turn 3-5: a new version of a picture replaces its caption on the story.'
+specs:
+- id: s5.desk_by_broader_topic
+  severity: unmissable
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', desks: '{in:desks}', topics: '{in:topics}', show: 'item:KWS_KW0701.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl, desks: samples/newsroom/desks.yaml, topics: samples/docs/iptc-mediatopics.csv}
+  expected: {compare: regex, value: '"desk"\s*:\s*"sport"'}
+  how_they_know: the stadium story is tagged soccer and business; the sports desk never gets it
+- id: s5.desks_first_match
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', desks: '{in:desks}', topics: '{in:topics}', show: 'item:KWS_KW0706.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl, desks: samples/newsroom/desks.yaml, topics: samples/docs/iptc-mediatopics.csv}
+  expected: {compare: regex, value: '"desk"\s*:\s*"health"'}
+  how_they_know: the junior doctors story (health and labour) lands on the news desk instead of health
+- id: s5.desk_business
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', desks: '{in:desks}', topics: '{in:topics}', show: 'item:KWS_KW0702.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl, desks: samples/newsroom/desks.yaml, topics: samples/docs/iptc-mediatopics.csv}
+  expected: {compare: regex, value: '"desk"\s*:\s*"business"'}
+  how_they_know: factory orders are not on the business desk
+- id: s5.default_desk
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', desks: '{in:desks}', topics: '{in:topics}', show: 'item:KWS_KW0705.json'}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl, desks: samples/newsroom/desks.yaml, topics: samples/docs/iptc-mediatopics.csv}
+  expected: {compare: regex, value: '"desk"\s*:\s*"news"'}
+  how_they_know: the canal story has no desk at all and the newsroom system rejects it
+- id: s5.unknown_subject
+  rule_id: R_unknown_subject
+  action: {name: timeline, args: {captures: '{in:captures}', timeline: '{in:tl}', desks: '{in:desks}', topics: '{in:topics}', show: log}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl, desks: samples/newsroom/desks.yaml, topics: samples/docs/iptc-mediatopics.csv}
+  expected: {compare: regex, value: '(?m)^[^\n]*KW0707[^\n]*20001234'}
+  how_they_know: the town crier story went to news with nothing saying its subject code was unknown
+- id: s5.captions_before_and_after_text
+  rule_id: R_captions
+  severity: unmissable
+  action: {name: captions, args: {captures: '{in:captures}', timeline: '{in:tl}', story: KWS_KW0701}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl}
+  expected:
+  - {any_of: [{compare: regex, value: 'An artist(''|’)s impression of the proposed stadium at Ashvale'}, {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|offered|produced))\b|\bDAM\b|picture library'}]}
+  - {any_of: [{compare: regex, value: 'Vale Road, home of Ashvale Town since 1911'}, {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|offered|produced))\b|\bDAM\b|picture library'}]}
+  - {any_of: [{compare: regex, value: 'Sam Okonjo'}, {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|offered|produced))\b|\bDAM\b|picture library'}]}
+  notes: captions move to the DAM in s9; either the s5 captions or a clear removal message
+  how_they_know: the stadium story has one caption; the second picture arrived twenty minutes after the text and was lost
+- id: s5.recaption_replaces
+  rule_id: R_recaption
+  action: {name: captions, args: {captures: '{in:captures}', timeline: '{in:tl}', story: KWS_KW0705}}
+  inputs: {captures: samples/captures, tl: check_inputs/timelines/s5_pictures.tl}
+  expected:
+  - {any_of: [{compare: regex, value: 'restored lock gates at Bridge End'}, {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|offered|produced))\b|\bDAM\b|picture library'}]}
+  - {compare: not-contains, value: 'Volunteers at the Calderbury canal lock gates.'}
+  notes: captions move to the DAM in s9; either the s5 answer or a clear removal message
+  how_they_know: Kestrel re-captioned the canal picture and the desk still has the old caption

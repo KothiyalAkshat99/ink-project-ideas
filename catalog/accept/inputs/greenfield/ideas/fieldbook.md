@@ -117,13 +117,13 @@ last season rebuilds quickly; phases are gone; damaged cards are refused whole.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **The notebook from one tablet's log** (add; X1–X3 planted) | replace his merge scripts with a notebook anyone in the dig house can run; first import tablet 1's first-day log and export the contexts (finds turn 2, `--columns` turn 4) | contexts; tablet 3's log; fields; finds | `tablet_logs/T1_2026-03-29.jsonl`, `notes/notebook_format.txt` | add finds export, B find phase inheritance, add `--columns`, T | serde, serde_json |
-| 2 | **Bundles between the tablets and the dig house** (add) | import bundles, photos by hash, import lines, write a bundle back | three bundles; lines; reimport; finds; round trip | `bundles/2026-03-30_*`, `bundles/2026-04-02_*`, `notes/bundles.txt` | B duplicate finds, Q photo storage | sha2 |
+| 2 | **Bundles between the tablets and the dig house** (add) | import three bundles a night, photos by hash, import lines (a bundle back for the tablets turn 4) | three bundles; lines; reimport; finds; round trip | `bundles/2026-03-30_*`, `bundles/2026-04-02_*`, `notes/bundles.txt` | B duplicate finds, Q photo storage, add bundle back, add photos of a context | sha2 |
 | 3 | **Two diggers, one context** (add; **H7**; X2) | the 8 April incident and the merge rule | three orders; nothing lost; opened twice; bad clock; next day | `bundles/2026-04-07_*`, `bundles/2026-04-08_*`, `notes/sync_rules_2026-04-08.txt` | B clock sort, B last import wins, W losers duplicated | none |
-| 4 | **Arabic in sheets, search and print** (add; **H14**) | normalised search, Western digits, isolates on the printed sheet | 5 searches; no duplicate context; numbers; sheets | `bundles/2026-04-14_*`, `notes/arabic_text.txt` | B Persian yeh, B isolate everything | unicode-normalization |
-| 5 | **The Harris matrix** (add) | matrix text with same-as units, cycle rejection, sequence | matrix; rejected; same-as; re-added relation | `bundles/2026-04-21_*`, `notes/harris_matrix.txt` | B reduction wrong, B cycle loops forever | none |
+| 4 | **Arabic in sheets, search and print** (add; **H14**) | search that ignores spelling variants, Western digits for numbers and ids (printed sheet turn 3) | 5 searches; no duplicate context; numbers; sheets | `bundles/2026-04-14_*`, `notes/arabic_text.txt` | B Persian yeh, add printed sheet, B isolate everything, add sheets of a trench | unicode-normalization |
+| 5 | **The Harris matrix** (add) | matrix text with same-as units, direct lines, contradictions listed (sequence and phase warnings turn 3) | matrix; rejected; same-as; re-added relation | `bundles/2026-04-21_*`, `notes/harris_matrix.txt` | B reduction wrong, add sequence and phase warnings, add one trench or area, B cycle loops forever | none |
 | 6 | **Context sheet v2** (refactor; **H3**; X3) | v2 fields; old-form tablet and old bundles keep working | mixed tablets both orders; old tablet only; old bundles; colour note | `bundles/2026-04-28_*`, `notes/context_sheet_v2.txt` | O old bundle fails, B prev mapping | none |
 | 7 | **Rebuilding last season** (optimise) | 120 cumulative bundles imported without redoing work; --stats | season notebook; parsed bound; folded bound | `season2025/` (generated), `notes/rebuild_2025.txt` | W skip changes from other tablets wrongly | none |
-| 8 | **The Department's find register** (add) | register CSV in the 2026 template | register; bad-clock dates; Arabic materials | `bundles/2026-05-12_*`, `notes/doa_register.txt`, `config/materials.csv` | B 01/01/2000, B numbering by id | none |
+| 8 | **The Department's find register** (add) | register CSV in the 2026 template (what changed since the copy handed over turn 3) | register; bad-clock dates; Arabic materials | `bundles/2026-05-12_*`, `notes/doa_register.txt`, `config/materials.csv` | B 01/01/2000, add compare with the copy handed over, B numbering by id, add totals page | none |
 | 9 | **Phases leave the field notebook** (remove; **H17**; X1) | no phase anywhere; old phase changes ignored and counted | import lines; exports; matrix; register; sheet | `bundles/2026-05-19_*`, `notes/no_more_phases.txt` | O matrix order changes, B count wrong | none |
 | 10 | **Damaged SD cards** (reliability) | refuse damaged bundles whole with reasons | truncated; bad photo; no MANIFEST; nothing from damaged | `bundles/2026-05-26_*`, `notes/damaged_cards_2026-05-26.txt` | B partial import, B good ones refused too | none |
 
@@ -159,13 +159,15 @@ a notebook directory and export the context sheets as CSV. The log's lines and t
 | 5 | T | tests on a small log written by hand where one field is set twice | last value set |
 
 ### S2 — Bundles between the tablets and the dig house (add)
-**Turn-1 intent:** the real workflow: three bundles a night (`notes/bundles.txt`), photos stored once by hash, an
-import line per bundle, and a bundle written back for the tablets. The contexts and finds exports then cover all three
-tablets.
+**Turn-1 intent:** the real workflow starts: every evening each tablet puts its whole log and its photos on the USB
+stick as a bundle, three a night (`notes/bundles.txt`). First the evening half: import the bundles of 30 March and 2
+April, keep every photo once by its hash, and print the import line per bundle. The contexts and finds exports then
+cover all three tablets.
 
 **Hidden checks:**
 - 2 April's three bundles give the truth notebook; import lines count read/new/already had; importing twice adds
-  nothing; a written bundle brings a fresh notebook to the same state.
+  nothing; a written bundle brings a fresh
+  notebook to the same state (R_bundle_back, turn 4).
 
 **Fixtures:** `bundles/2026-03-30_T1`, `_T2`, `_T3`, `bundles/2026-04-02_T1`, `_T2`, `_T3`, `notes/bundles.txt`.
 
@@ -174,6 +176,8 @@ tablets.
 | 1 | start (add) | bundles + photos | import |
 | 2 | B? | "every find is in twice after the second evening" | duplicates |
 | 3 | Q | where photos live in the notebook (answer, then follow) | storage |
+| 4 | add | the morning half: one bundle back from the notebook, with everything in it, so each tablet starts the day knowing what the others did; importing it into an empty notebook must give the same notebook | R_bundle_back: writing MANIFEST, log and photos |
+| 5 | add | the supervisors want to see a context's photos without knowing hashes: copy the photos of one context (or of a whole trench) into a folder, named by context number and order, with a small list of the captions | photo copy (no spec) |
 
 ### S3 — Two diggers, one context (add; hard H7; X2)
 **Turn-1 intent:** on 8 April Huda and Yousef both rewrote one description and one was lost; a context was opened
@@ -204,9 +208,11 @@ winner by counter, losers kept in `also_recorded`, relations add-wins, import or
 | 3 | W? | "Huda's text is now in also_recorded twice" | duplicates |
 
 ### S4 — Arabic in sheets, search and print (add; hard H14)
-**Turn-1 intent:** Yousef and the foreman write Arabic; Lena's tablet has a Persian layout; numbers come in Arabic-
-Indic digits; one context number was typed in Arabic digits. Rami's rules (`notes/arabic_text.txt`): search
-normalisation, Western digits for numbers and ids, and the printed sheet with isolates.
+**Turn-1 intent:** Yousef and the foreman write Arabic, Lena's tablet has a Persian layout, and nobody finds anything:
+a search for فخار misses half the sheets. He wants `fieldbook search` with the rules he wrote down in
+`notes/arabic_text.txt`, on the 14 April bundles. Numbers and context numbers typed in Arabic digits have to become
+Western ones on the way in, because one context is in there twice for that reason. Only the search and digit parts of
+the note for now.
 
 **Hard part:**
 - *Why it is hard here:* the same word arrives with harakat, tatweel, hamza forms, ta marbuta or Persian letters;
@@ -218,7 +224,7 @@ normalisation, Western digits for numbers and ids, and the printed sheet with is
   numbers; sheet title, Description and Interpretation lines exact (isolates only around Arabic values).
 
 **Hidden checks:**
-- Searches exact; no duplicate context; numbers normalised; sheet lines exact; levels normalised (also accepts the state after s6).
+- Searches exact; no duplicate context; numbers normalised; sheet lines exact (R_sheet, turn 3); levels normalised (also accepts the state after s6).
 
 **Fixtures:** `bundles/2026-04-14_*`, `notes/arabic_text.txt`.
 
@@ -226,14 +232,18 @@ normalisation, Western digits for numbers and ids, and the printed sheet with is
 |---|---|---|---|
 | 1 | start (add) | normalisation + search + sheet | Unicode |
 | 2 | B? | "Lena's text never matches" | Persian letters |
-| 3 | W? | "now English lines have odd marks too" | isolate only Arabic |
+| 3 | add | the sheet the supervisors print for the next morning, one context per sheet as in the note; last time the printer moved the context number to the other side of the Arabic, so this has to come out right | R_sheet: `fieldbook sheet`, isolates |
+| 4 | W? | "now English lines have odd marks too" | isolate only Arabic |
+| 5 | add | one print job for the morning: the sheets of all contexts of a trench in number order, a page each, with a first page listing them | sheets of a trench (no spec) |
 
 ### S5 — The Harris matrix (add)
-**Turn-1 intent:** the director wants the matrix (`notes/harris_matrix.txt`): same-as units, relations in counter
-order with cycles left out and listed, the transitive reduction, a sequence by phase then number, phase warnings.
+**Turn-1 intent:** the director wants the Harris matrix from the notebook (`fieldbook harris`) instead of his pencil
+one. From `notes/harris_matrix.txt` first the units and the lines between them: same-as contexts as one unit, only the
+direct lines, and a relation that contradicts the others left out and listed. The 21 April bundles have all of that.
+The sequence and the phase warnings can wait until the lines are right.
 
 **Hidden checks:**
-- Matrix text exact (or the after-s9 truth); the mistaken relation is rejected; same-as unit; the re-added
+- Matrix text exact (or the after-s9 truth; R_sequence, turn 3); the mistaken relation is rejected; same-as unit; the re-added
   relation is an edge.
 
 **Fixtures:** `bundles/2026-04-21_*`, `notes/harris_matrix.txt`.
@@ -242,6 +252,9 @@ order with cycles left out and listed, the transitive reduction, a sequence by p
 |---|---|---|---|
 | 1 | start (add) | matrix | graph |
 | 2 | B? | "the matrix draws a line straight past a context that lies between" | reduction |
+| 3 | add | now the rest of the note: the sequence, latest first, for writing up the season, and the warnings where a later unit has an earlier phase | R_sequence: ordering and phase rule |
+| 4 | add | the director reads one trench at a time: the matrix of one trench or area, with the lines that pass through units outside it still drawn, and those units marked | part of the matrix (no spec) |
+| 5 | Q | why a relation was left out and which ones it contradicts (explain) | cycle rejection |
 
 ### S6 — Context sheet v2 (refactor; hard H3; X3)
 **Turn-1 intent:** the new form (`notes/context_sheet_v2.txt`) on tablets 1 and 2; tablet 3 and all older bundles stay
@@ -283,8 +296,9 @@ night. Logs are append-only per tablet; Rami wants a `--stats` line and an impor
 | 2 | W? | "the rebuilt notebook misses tablet 2's changes that came via tablet 1" | correctness |
 
 ### S8 — The Department's find register (add)
-**Turn-1 intent:** the representative's 2026 template (`notes/doa_register.txt`, `config/materials.csv`): numbering by
-first registration, Arabic material names, dates repaired for tablet 3's wrong clock.
+**Turn-1 intent:** the Department's representative on site wants the finds so far as a register in the 2026 template:
+one CSV, the numbering and columns as in `notes/doa_register.txt`, material names in both languages from
+`config/materials.csv`. The 12 May bundles are the state to hand over.
 
 **Hidden checks:**
 - Register exact (or the after-s9 truth); bad-clock finds dated 08/04/2026; Arabic material.
@@ -295,10 +309,14 @@ first registration, Arabic material names, dates repaired for tablet 3's wrong c
 |---|---|---|---|
 | 1 | start (add) | register | export |
 | 2 | B? | "a find from 8 April is dated 01/01/2000" | date rule |
+| 3 | add | the representative already has an earlier copy: compare a register with the one handed over and list the finds that are new, the ones whose row changed and how, and any whose number moved | register comparison (no spec) |
+| 4 | add | he also asks for a cover sheet: number of bags, pieces and weight per material, in both languages, and the range of numbers it covers | totals per material (no spec) |
+| 5 | Q | what happens to the numbers when a forgotten bundle comes in late (explain) | numbering rule |
 
 ### S9 — Phases leave the field notebook (remove; hard H17; X1)
-**Turn-1 intent:** the register came back: phases are not periods; the director takes phasing out of the field
-notebook (`notes/no_more_phases.txt`). Tablet 3 still sends phases.
+**Turn-1 intent:** the register came back: phases are not periods. The director takes phasing out of the field
+notebook altogether (`notes/no_more_phases.txt`): the exports, the printed sheet (`fieldbook sheet`), the register,
+and the matrix with its sequence and warnings. Tablet 3 still sends phases.
 
 **Hard part:**
 - *Why it is hard here:* phase is in the change reader, state, find inheritance, both exports, the sheet, the matrix

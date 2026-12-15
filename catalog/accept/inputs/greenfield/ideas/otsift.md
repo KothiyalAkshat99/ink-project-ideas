@@ -136,15 +136,15 @@ Faisal sees (a capture name, a Wireshark message, a line of a memo), never truth
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
 | 1 | **Captures to a command timeline** (add) | after the bus-coupler incident, a tool that finds every control sent to a substation; first the DNP3 controls of the Sunday capture as a timeline in AST with tags (selects turn 2, IEC 104 turn 4, outstation answers turn 5) | 13:31 trip seen; AST not UTC; select-only shown; retransmission counted once; failed attempt; date after midnight | `captures/CC-SPAN_20251102.pcapng`, `captures/CC-SPAN_20251107.pcapng`, `config/points.csv`, `notes/incident_2025-11-02_buscoupler.txt` | add selects, B retransmission doubled → counts, add IEC 104, add answers, B UTC dates | chrono |
-| 2 | **Reconcile against switching orders** (add; X1, X2 planted) | typed sheets + standing permission → findings by his rules | unauthorised, out of window, missing confirmation, Friday, window past midnight, not executed, loose match | `orders/sheets/*.txt`, `orders/standing/ST-1447-007.txt`, `notes/reconcile_rules.txt` | B Friday accepted, Q retry semantics, add matches list | none new |
-| 3 | **Broken captures from the field** (reliability; **H15**) | cut USB copy, 96-byte snaplen TAP, and the team's pile of broken files: never panic, say where | partial results + offset; truncated count; hostile corpus no panic; valid odd files still decode | `captures/CC-SPAN_20251105_usbcopy.pcapng`, `captures/QASR380_TAP_20251109.pcapng`, `notes/field_report_2025-11-10.txt` | B panic on length, O s1 broken, W limits refuse good files | none new |
+| 2 | **Reconcile against switching orders** (add; X1, X2 planted) | typed sheets + standing permission → UNAUTHORISED and OUT_OF_WINDOW by his rules (matches turn 2, missing confirmation and not executed turn 4) | unauthorised, out of window, missing confirmation, Friday, window past midnight, not executed, loose match | `orders/sheets/*.txt`, `orders/standing/ST-1447-007.txt`, `notes/reconcile_rules.txt` | add matches list, B Friday accepted, add MISSING_CONFIRMATION and NOT_EXECUTED, Q retry semantics | none new |
+| 3 | **Broken captures from the field** (reliability; **H15**) | cut USB copy, 96-byte snaplen TAP, and the team's pile of broken files: never panic, say where (how complete a capture is turn 2) | partial results + offset; truncated count; hostile corpus no panic; valid odd files still decode | `captures/CC-SPAN_20251105_usbcopy.pcapng`, `captures/QASR380_TAP_20251109.pcapng`, `notes/field_report_2025-11-10.txt` | B panic on length, O s1 broken, W limits refuse good files | none new |
 | 4 | **The 72-hour outage capture** (optimise; **H6**) | 2.87 GB TAP capture under 256 MB peak memory, same findings | three findings; command after the 104 gap; peak RSS ≤ 256 MB | `captures/big/QASR380_TAP_20251110_72h.pcapng` (generated), `notes/qasr_tap_72h_note.txt` | B killed by OOM, B gap stalls flow, O small results changed | none new |
-| 5 | **Position feedback and equipment state** (add) | indications vs class limits; state at a time; unknown when cut; OTCC monthly summary | earth switch never moved; states; cut frame = unknown; OTCC report | `notes/position_indication_limits.txt`, `config/otcc_mapping.csv` | B failed close changes state, add report | none new |
-| 6 | **Order language from the planning office** (add; **H8**) | `.sol` orders and permissions with `after`, errors at line:column | same findings from `.sol`; out of sequence; ten error positions | `docs/switching_order_language_v1.txt`, `orders/sol/CENTRAL_20251102.sol`, `orders/sol/CENTRAL_20251112.sol`, `captures/CC-SPAN_20251112.pcapng` | B byte columns on Arabic, B tab width, Q sheet and sol together | none new |
-| 7 | **Legacy pcap, VLANs and a non-standard port** (support) | classic pcap with nanoseconds, 802.1Q, IEC 104 on 2405, new point list | WADI controls; unauthorised incomer; matched steps; old points still work | `captures/WADI132_20251112_legacy.pcap`, `config/points_2025-11-12.csv`, `orders/sol/CENTRAL_20251112_WADI.sol`, `notes/wadi_capture_note.txt` | B microsecond assumption, B port hard-coded | none new |
-| 8 | **Tracing every finding** (add; **H13**) | every finding and match names capture, frames, block offsets, order file:line; JSON lines | trip frame+offset; split control two frames; order line; sheet line | none new | B offset of packet not block, B retransmission frame, add JSON | serde, serde_json |
+| 5 | **Position feedback and equipment state** (add) | indications vs class limits: NO_POSITION_CHANGE; unknown when cut (state at a time turn 2, OTCC monthly summary turn 3) | earth switch never moved; states; cut frame = unknown; OTCC report | `notes/position_indication_limits.txt`, `config/otcc_mapping.csv` | add state view, add report, B failed close changes state | none new |
+| 6 | **Order language from the planning office** (add; **H8**) | `.sol` orders and permissions next to the sheets, errors at line:column (`after` and OUT_OF_SEQUENCE turn 2, overlapping orders turn 4) | same findings from `.sol`; out of sequence; ten error positions | `docs/switching_order_language_v1.txt`, `orders/sol/CENTRAL_20251102.sol`, `orders/sol/CENTRAL_20251112.sol`, `captures/CC-SPAN_20251112.pcapng` | add OUT_OF_SEQUENCE, B byte columns on Arabic, add overlapping orders, B tab width, Q sheet and sol together | none new |
+| 7 | **Legacy pcap, VLANs and a non-standard port** (support) | WADI's classic pcap with nanoseconds, 802.1Q, IEC 104 on 2405, new point list (several captures in one run turn 4) | WADI controls; unauthorised incomer; matched steps; old points still work | `captures/WADI132_20251112_legacy.pcap`, `config/points_2025-11-12.csv`, `orders/sol/CENTRAL_20251112_WADI.sol`, `notes/wadi_capture_note.txt` | B microsecond assumption, B port hard-coded, add one run over several captures | none new |
+| 8 | **Tracing every finding** (add; **H13**) | every finding and match names capture, frames, block offsets, `.sol` file:line (sheets and JSON lines turn 3) | trip frame+offset; split control two frames; order line; sheet line | none new | B offset of packet not block, B retransmission frame, add JSON | serde, serde_json |
 | 9 | **Loose equipment matching goes** (remove; X1) | OMS memo: exact tags only; inexact steps reported unresolved | CB-110 now unauthorised; unresolved steps; `.sol` unchanged | `notes/oms_golive_memo.txt` | O sol matches lost, wrap | none new |
-| 10 | **A substation TAP without GPS** (reliability) | correct TAP timestamps from the master's clock-sync commands, then reconcile | 06:59:40 out of window; 14:59:30 in; correction reported; timeline corrected | `captures/NAKHEEL132_TAP_20251120.pcapng`, `notes/nakheel_tap_gps_note.txt` | B extrapolation, Q constant vs drift | none new |
+| 10 | **A substation TAP without GPS** (reliability) | correct TAP timestamps from the master's clock-sync commands, then reconcile (clock check of every capture turn 4) | 06:59:40 out of window; 14:59:30 in; correction reported; timeline corrected | `captures/NAKHEEL132_TAP_20251120.pcapng`, `notes/nakheel_tap_gps_note.txt` | B extrapolation, Q constant vs drift, add clock check of every capture | none new |
 
 ## Session plans
 
@@ -187,19 +187,19 @@ AST, with station, equipment tag from the point list (`config/points.csv`) and O
 | 6 | B? | "the Friday night close is on the wrong day" (`captures/CC-SPAN_20251107.pcapng`) | AST dates |
 
 ### S2 — Reconcile against switching orders (add; X1, X2 planted)
-**Turn-1 intent:** the desk's typed switching orders (`orders/sheets/`), the standing permission for capacitor
-switching at NAKHEEL-132 (`orders/standing/ST-1447-007.txt`) and Faisal's rules agreed with the shift supervisor
-(`notes/reconcile_rules.txt`): every executed control, DNP3 or IEC 104, with the outstation's answer, is matched to an
-approved step or permission, and findings are UNAUTHORISED, OUT_OF_WINDOW, MISSING_CONFIRMATION and NOT_EXECUTED. The
-sheets are typed by hand, so tags must match loosely ("C.B. 110", "CB110") and a step that only gives the description
-("Feeder 1 breaker") is resolved through the point list.
+**Turn-1 intent:** matching the timeline against the paper by hand took two days, so now the tool does it. It reads
+the desk's typed switching orders (`orders/sheets/`) and the standing permission for capacitor switching at
+NAKHEEL-132 (`orders/standing/ST-1447-007.txt`), and every executed control, DNP3 or IEC 104, has to find its approved
+step or permission by the rules Faisal agreed with the shift supervisor (`notes/reconcile_rules.txt`). First only the
+two findings about controls that should not have happened: UNAUTHORISED and OUT_OF_WINDOW. He starts with the Sunday
+capture.
 
 **Hidden checks:**
 - CB-201 at 13:31:00: UNAUTHORISED.
 - CB-412 close at 14:22:10, after the 14:00 window end: OUT_OF_WINDOW.
-- CAP-3 at 14:51:20 got no ACTCON: MISSING_CONFIRMATION.
+- (R_other_findings, turn 4) CAP-3 at 14:51:20 got no ACTCON: MISSING_CONFIRMATION.
 - CAP-2 at 16:40:05, after the permission's 15:00: OUT_OF_WINDOW.
-- Step 6 of SO-1447-0213: NOT_EXECUTED.
+- (R_other_findings, turn 4) Step 6 of SO-1447-0213: NOT_EXECUTED.
 - (R_matched) the DS-412A retry at 11:47:45 uses step 5; the CB-110 close is matched to SO-1447-0219 (loose).
 - Friday: CAP-1 at 09:30 is out of window (Sunday-to-Thursday permission); (R_matched) the 00:12:30 close is inside
   SO-1447-0225's 20:00-00:30 window.
@@ -213,14 +213,15 @@ sheets are typed by hand, so tags must match loosely ("C.B. 110", "CB110") and a
 | 1 | start (add) | matcher + findings | rules |
 | 2 | add | list every execution with what it matched | audit |
 | 3 | B? | "a Friday switching passed" | weekdays |
-| 4 | Q | does a refused attempt use up a step? (explain, then follow the rules) | semantics |
+| 4 | add | the shift supervisor asks for the other half of the rules: controls the outstation never confirmed, and steps of an order that nobody carried out although the capture covers its whole window | R_other_findings: MISSING_CONFIRMATION, NOT_EXECUTED |
+| 5 | Q | does a refused attempt use up a step? (explain, then follow the rules) | semantics |
 
 ### S3 — Broken captures from the field (reliability; hard H15)
-**Turn-1 intent:** the week's field notes (`notes/field_report_2025-11-10.txt`): the USB copy of Wednesday's SPAN
-capture was cut (`captures/CC-SPAN_20251105_usbcopy.pcapng`), and the new TAP at QASR was set to a 96-byte snap
-length (`captures/QASR380_TAP_20251109.pcapng`). Faisal wants everything up to the damage decoded, the damage named
-with its byte offset, cut frames counted and never decoded as if whole, and the tool never to panic on anything the
-team hands it, whatever block lengths, header lengths or protocol lengths say.
+**Turn-1 intent:** the week's captures came back damaged (`notes/field_report_2025-11-10.txt`): the USB copy of
+Wednesday's SPAN capture was cut (`captures/CC-SPAN_20251105_usbcopy.pcapng`), and the new TAP at QASR was set to a
+96-byte snap length (`captures/QASR380_TAP_20251109.pcapng`). Faisal wants everything up to the damage decoded and the
+damage named with its byte offset. A frame that was cut must never be decoded as if it were whole, and the tool must
+not panic on anything the team hands it, whatever block lengths, header lengths or protocol lengths say.
 
 **Hard part:**
 - *Why it is hard here:* the s1 decoders trust every length field (pcapng block length, caplen, IHL, TCP data
@@ -248,7 +249,7 @@ team hands it, whatever block lengths, header lengths or protocol lengths say.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | partial reading + offsets | truncation |
-| 2 | add | cut-frame count in the summary | snaplen |
+| 2 | add | before anyone relies on a capture he wants to know how complete it is: in the run summary the frames cut by the snap length, in all and per outstation, and the stretches in which a link that normally talks every few seconds went silent | R_truncated: cut frames; silent stretches (no spec) |
 | 3 | B? | "an old case file panics it" | bounds |
 | 4 | W? | "now the old big-endian capture is refused" | over-strict limits |
 
@@ -288,35 +289,33 @@ captures would.
 | 4 | O? | Sunday results changed | regression |
 
 ### S5 — Position feedback and equipment state (add)
-**Turn-1 intent:** a control the RTU confirmed is not the same as equipment that moved: using the position
-indications (DNP3 binary input events, IEC 104 double points) and the class limits
-(`notes/position_indication_limits.txt`: breakers 5 s, capacitors 10 s, disconnectors and earth switches 30 s), add
-NO_POSITION_CHANGE, a `state` view (one equipment's position at a time), and say "unknown" rather than "missing"
-when the frame that would carry the indication was cut. Compliance also wants a monthly summary per finding type
-with their OTCC references and owners (`config/otcc_mapping.csv`).
+**Turn-1 intent:** a control the RTU confirmed is not the same as equipment that moved. The captures also carry the
+position indications (DNP3 binary input events, IEC 104 double points), and `notes/position_indication_limits.txt`
+says how long each class may take. Add a finding NO_POSITION_CHANGE for an executed control whose equipment never
+reached its position in time, and say "unknown" rather than "missing" when the frame that would carry the indication
+was cut.
 
 **Hidden checks:**
 - ES-412, commanded closed at 08:10:05, never indicated closed: NO_POSITION_CHANGE.
-- CB-201 is OPEN at 13:32:00 and CLOSED at 13:40:00; DS-412A is still OPEN at 11:47:30 after the refused close.
+- (R_state, turn 2) CB-201 is OPEN at 13:32:00 and CLOSED at 13:40:00; DS-412A is still OPEN at 11:47:30 after the refused close.
 - On the 96-byte TAP capture the 09:02 trip's indication is unknown (cut), not missing.
-- (R_report) the summary counts 2 UNAUTHORISED with OTCC 2-3 and lists OTCC 2-11.
+- (R_report, turn 3) the summary counts 2 UNAUTHORISED with OTCC 2-3 and lists OTCC 2-11.
 
 **Fixtures:** `notes/position_indication_limits.txt`, `config/otcc_mapping.csv`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | indications + limits | feedback |
-| 2 | add | state at a time | state |
-| 3 | add | monthly OTCC summary | report |
+| 2 | add | in a meeting somebody always asks whether the bus coupler was open at that minute: a `state` view, one equipment's position at a given time, with the indication or control it comes from | R_state: state at a time |
+| 3 | add | compliance wants a monthly summary per finding type with their OTCC references and owners (`config/otcc_mapping.csv`) | R_report: report |
 | 4 | B? | "the refused close flipped the disconnector to closed" | state |
 
 ### S6 — Order language from the planning office (add; hard H8)
-**Turn-1 intent:** the Outage Planning Office's OMS pilot writes orders in a small language
-(`docs/switching_order_language_v1.txt`): several orders and standing permissions per `.sol` file, steps with
-`after`, and errors reported as `file:line:column` by characters. Faisal wants `.sol` files read next to the typed
-sheets (`orders/sol/CENTRAL_20251102.sol`, the same orders as the Sunday sheets), OUT_OF_SEQUENCE when a step runs
-before the step it must follow (`orders/sol/CENTRAL_20251112.sol` with `captures/CC-SPAN_20251112.pcapng`), and a
-`check-orders` command for the planners.
+**Turn-1 intent:** the Outage Planning Office's OMS pilot writes orders in a small language instead of typed sheets
+(`docs/switching_order_language_v1.txt`). Faisal wants its `.sol` files read next to the sheets; he tries it with
+`orders/sol/CENTRAL_20251102.sol`, the same orders as the Sunday sheets, so the findings must be the same. The
+planners make mistakes too, so a `check-orders` command names the first error in a file as `file:line:column`, as the
+document says. What `after` means for the findings comes later.
 
 **Hard part:**
 - *Why it is hard here:* a real lexer and parser with positions, semantic checks against the point list and between
@@ -333,7 +332,7 @@ before the step it must follow (`orders/sol/CENTRAL_20251112.sol` with `captures
 **Hidden checks:**
 - `.sol` reconcile: CB-201 13:31:00 UNAUTHORISED and CB-412 14:22:10 OUT_OF_WINDOW; (R_matched) CAP-2 at 12:05:12
   matches ST-1447-007.
-- CB-424 at 08:01:15 is OUT_OF_SEQUENCE.
+- (R_sequence, turn 2) CB-424 at 08:01:15 is OUT_OF_SEQUENCE.
 - Errors at 8:1, 3:39, 9:13, 11:27, 4:9, 13:1, 9:6, 4:17, 3:28, 6:20; the good file is accepted.
 
 **Fixtures:** `docs/switching_order_language_v1.txt`, `orders/sol/CENTRAL_20251102.sol`,
@@ -342,16 +341,17 @@ before the step it must follow (`orders/sol/CENTRAL_20251112.sol` with `captures
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | lexer, parser, order model | language |
-| 2 | add | `after` and OUT_OF_SEQUENCE | semantics |
+| 2 | add | the sheets could never say that an earth switch may only close after the disconnector is open; `after` can. OUT_OF_SEQUENCE when a step was executed before the one it must follow (`orders/sol/CENTRAL_20251112.sol` with `captures/CC-SPAN_20251112.pcapng`) | R_sequence: semantics |
 | 3 | B? | "the column is wrong on the Arabic line" | characters |
-| 4 | O? | sheet results changed | regression |
+| 4 | add | two planners can write orders for the same bay without knowing it: `check-orders` over all files of a folder also warns about orders whose windows overlap and that move the same equipment, with both places, and whether the operations contradict each other | overlapping orders (no spec) |
+| 5 | O? | sheet results changed | regression |
 
 ### S7 — Legacy pcap, VLANs and a non-standard port (support)
-**Turn-1 intent:** WADI-132's capture comes from the old Windows PC in the relay room
-(`captures/WADI132_20251112_legacy.pcap`, `notes/wadi_capture_note.txt`): classic libpcap with nanosecond
-timestamps, 802.1Q tags on every frame, and an RTU that speaks IEC 104 on port 2405; the SCADA team re-exported the
-point list with WADI's points (`config/points_2025-11-12.csv`, which also carries the protocol port per RTU), and
-WADI's order is in `orders/sol/CENTRAL_20251112_WADI.sol`.
+**Turn-1 intent:** WADI-132 is the first substation outside the SPAN box: its capture of 12 November comes from the
+old Windows PC in the relay room (`captures/WADI132_20251112_legacy.pcap`), and the tool finds nothing in it.
+`notes/wadi_capture_note.txt` says how that PC and WADI's RTU are set up, the SCADA team re-exported the point list
+with WADI's points (`config/points_2025-11-12.csv`), and WADI's order is in `orders/sol/CENTRAL_20251112_WADI.sol`. He
+wants WADI's timeline and findings like any other station's.
 
 **Hidden checks:**
 - CB-305 opened at 09:10:00 and TR-2LV at 09:48:00 are in the timeline.
@@ -366,12 +366,13 @@ WADI's order is in `orders/sol/CENTRAL_20251112_WADI.sol`.
 | 1 | start (support) | pcap reader + VLAN | formats |
 | 2 | B? | "times are off by a factor of 1000" | nanoseconds |
 | 3 | B? | "nothing from WADI's RTU" | port from the point list |
+| 4 | add | that day there is also the control centre's own capture (`captures/CC-SPAN_20251112.pcapng`): both in one run with both order files, one timeline in time order with the capture each control was seen in, a control that is in both counted once, and for each order which capture covers its window | several captures in one run (no spec) |
 
 ### S8 — Tracing every finding (add; hard H13)
-**Turn-1 intent:** compliance will not accept a finding they cannot verify in Wireshark: every finding and every
-match must name the capture file, the frame numbers (as Wireshark counts them) and the byte offset of each frame's
-block, and the order file and line of the step it concerns, for `.sol` files and archived sheets alike; the SOC
-wants the same as JSON lines for its SIEM import.
+**Turn-1 intent:** compliance will not accept a finding they cannot verify in Wireshark: every finding and every match
+must name the capture file, the frame numbers (as Wireshark counts them) and the byte offset of each frame's block,
+and the `.sol` file and line of the order step it concerns. That goes for a control nobody confirmed and a step nobody
+executed as well.
 
 **Hard part:**
 - *Why it is hard here:* provenance has to be threaded through every layer built so far: the block reader (offsets),
@@ -386,8 +387,8 @@ wants the same as JSON lines for its SIEM import.
   finding names frame 6057, the NOT_EXECUTED step names line 14; with sheets, the step line is
   `SO-1447-0213.txt:15`. Truth comes from the writer that placed each block.
 
-**Hidden checks:** as in the check method (frames, offsets and lines from `truth/otsift.json`); (R_sheets) sheet
-lines.
+**Hidden checks:** as in the check method (frames, offsets and lines from `truth/otsift.json`); (R_sheets, turn 3)
+sheet lines.
 
 **Fixtures:** none new.
 
@@ -395,7 +396,7 @@ lines.
 |---|---|---|---|
 | 1 | start (add) | provenance through the pipeline | lineage |
 | 2 | B? | "Wireshark's frame 5184 is the retransmission, not the trip" | frame counting |
-| 3 | add | archived sheets traced too; JSON lines export | completeness |
+| 3 | add | the cases before the pilot are on typed sheets, and compliance asks for those first: the step line in the archived sheets too; and the SOC wants every finding with all its references as JSON lines for its SIEM import | R_sheets: completeness; JSON lines (no spec) |
 | 4 | O? | the 72-hour capture now runs out of memory | bound kept |
 
 ### S9 — Loose equipment matching goes (remove; X1)
@@ -417,10 +418,10 @@ read, but their inexact steps are reported as unresolved and authorise nothing.
 | 3 | wrap | changelog for the compliance team | — |
 
 ### S10 — A substation TAP without GPS (reliability)
-**Turn-1 intent:** SCADA engineering's note (`notes/nakheel_tap_gps_note.txt`): the TAP at NAKHEEL-132 has been
-free-running since its GPS cable was cut, so `captures/NAKHEEL132_TAP_20251120.pcapng` is ahead and drifting. The
-master sends a clock-sync command (C_CS_NA_1) every 30 minutes carrying its own time in AST; correct the capture's
-timestamps from them (interpolated between syncs, nearest outside), report the correction, then reconcile.
+**Turn-1 intent:** the TAP at NAKHEEL-132 has been free-running since its GPS cable was cut
+(`notes/nakheel_tap_gps_note.txt`), so the times in `captures/NAKHEEL132_TAP_20251120.pcapng` are wrong, and by enough
+to move a capacitor switching in or out of its window. The master's clock-sync commands are in the same capture:
+correct the timeline from them as the note says, state the correction, and reconcile on the corrected times.
 
 **Hidden checks:**
 - CAP-3 at 06:59:40 master time (07:00:21 on the TAP clock) is OUT_OF_WINDOW.
@@ -434,6 +435,7 @@ timestamps from them (interpolated between syncs, nearest outside), report the c
 | 1 | start (reliability) | turn-1 intent | correction |
 | 2 | B? | "the first hour is not corrected" | before the first sync |
 | 3 | Q | constant offset or interpolation (explain, then follow the note) | judgement |
+| 4 | add | nobody had noticed for two days: a clock check over any captures, per link with sync commands how far the capture clock is from the master and how fast it drifts, a warning from two seconds on, and which findings sit closer to the edge of their window than that error | clock check (no spec) |
 
 ## Concerns
 

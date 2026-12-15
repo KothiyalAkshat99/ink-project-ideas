@@ -66,24 +66,34 @@
     {
       "theme": "Place crops",
       "kind": "add",
-      "intent": "Read balance/crops.ron and put crops into sockets from the command line; show the placement with total light need, water demand, yield and cost.",
+      "intent": "now something has to grow in the ring. Read `balance/crops.ron`, put crops into sockets from the command line (`--put 2=lettuce`, more than once) and show the placement, which crop sits where and what it asks of the level in total: light need (h/day), water demand (L/h) and yield.",
       "fixtures": "`balance/crops.ron`",
       "check": "Lettuce in 2 and tomato in 5 need 11.5 L/h water and 19 light hours; on request the hatch refused and cost 130; an unknown crop does not crash.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "basil went into the airlock hatch",
-          "check": "hatch"
+          "intent": "basil in the hatch",
+          "check": "kinds (R_hatch_refused)"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "build cost total",
-          "check": "cost"
+          "intent": "players pay for what they plant: the build cost per crop and in total next to the other numbers, and for two placements given together the differences side by side (R_cost)",
+          "check": "totals"
         },
         {
-          "when": "turn 4 (Q)",
-          "intent": "per-socket crop restrictions; explanation only",
+          "when": "turn 4 (add)",
+          "intent": "she fills the last socket by trial and error: for one empty socket list every crop that may go there, with what it would add to light, water, yield and cost, sorted by the number she names, and the crops that may not with the reason",
+          "check": "what fits (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "per-socket restrictions; explanation only",
           "check": "rules"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: placing crops",
+          "check": "—"
         }
       ]
     },
@@ -138,48 +148,68 @@
     {
       "theme": "Editor window",
       "kind": "add",
-      "intent": "A small egui window - the ring as a circle, drag crops into sockets, numbers update; tests drive it headless with egui_kittest, a script mode applies drags and dumps the state as JSON, and the ring picture renders to PNG without a GPU (tiny-skia).",
+      "intent": "typing placements is no way to design a level. An egui window: the ring as a circle with its sockets, a palette of crops that are dragged into them, and the numbers beside it, demand and delivered water per socket and in total. There is no GPU here: tests drive it with egui_kittest, and a script mode applies `drag CROP SOCKET` lines without a screen and dumps the state as JSON (per socket `socket`, `crop`, `demand_lph`, `delivered_lph`; totals `water_demand_lph`, `delivered_lph`).",
       "fixtures": "no new files",
       "check": "Dragging soy onto socket 2 puts it there, water demand becomes 31.0 and potato drops to 0 delivered; a PNG with the ring drawn; on request crop colours and the hatch refusing a drop.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "the totals do not change after a drag",
+          "intent": "totals do not update",
           "check": "live numbers"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "crops in their own colours in the picture",
-          "check": "colours"
+          "intent": "for the design document she needs pictures: `render` draws the ring of a layout to a PNG with tiny-skia, pipes and junctions too, each crop in its own colour with a legend, the same colours as in the window, and a thirsty socket visible at a glance (R_render, R_screenshot_hues)",
+          "check": "picture"
         },
         {
           "when": "turn 4 (add)",
-          "intent": "dropping on the hatch is refused",
-          "check": "hatch"
+          "intent": "the hatch refuses a drop, and the window shows why, while dragging, not afterwards (R_hatch_drag)",
+          "check": "rules"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "she tries ten things and wants the third one back: undo and redo, clearing a socket, opening a layout file and saving one in the same shape as `layouts/l03_kasia.ron`, and a warning when the window is closed with unsaved changes; all of it in the script mode too",
+          "check": "undo, save (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: the editor",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Closed junction",
       "kind": "support",
-      "intent": "J2 is closed for repair in the next playtest; which crops lose water and by how much?",
+      "intent": "the producer wants a repair event in the next playtest: J2 is closed, and a closed junction takes every pipe that touches it with it. Show what that does to a layout, per socket the demand and what still arrives.",
       "fixtures": "no new files",
       "check": "Tomato in 5 gets 0, potato in 4 gets 3.0, sockets 0 and 1 untouched; on request loss by crop tomato 7.5, potato 2.5, basil 0.5.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "closing J2 also cut socket 0",
-          "check": "only J2 pipes"
+          "intent": "socket 0 cut as well",
+          "check": "scope"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "loss by crop",
+          "intent": "the producer does not know socket numbers: which crops lose water and how much, by crop as well as by socket, and what that costs in yield (R_by_crop)",
           "check": "grouping"
         },
         {
-          "when": "turn 4 (Q)",
-          "intent": "show it in the editor; explanation only",
-          "check": "ui"
+          "when": "turn 4 (add)",
+          "intent": "J2 was only a guess: close every junction and every pipe in turn and rank them by the water and the yield that are lost, with the ones that nobody would notice, so the producer can choose how hard the event is",
+          "check": "ranking of closures (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "in the editor; explanation only",
+          "check": "UI"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: closures",
+          "check": "—"
         }
       ]
     },
@@ -234,48 +264,68 @@
     {
       "theme": "Resilience",
       "kind": "optimise",
-      "intent": "Run 500 seeded disruption scenarios from disruptions/disruptions.ron (junction closures, aged pipes at half capacity, pump drop) against option B on the low orbit and report the success rate against the pass score, fast.",
+      "intent": "a level that only works on a quiet day is a bad level. `disruptions/disruptions.ron` says what can go wrong: each junction closed with a probability p, each aged pipe at half capacity with p, the pump at a factor with p, all independent. Play 500 such scenarios, seeded (rand_chacha), against option B on the low orbit; a scenario is a success when the score is at least the pass score. Print the rate as a fraction with 3 decimals.",
       "fixtures": "`disruptions/disruptions.ron`, `disruptions/review_cases.ron`",
       "check": "Success rate within 0.07 of the exact 0.596; same seed same output; under 10 s; on request the producer's named cases with pass or fail.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "two runs with seed 42 differ",
+          "intent": "two seed-42 runs differ",
           "check": "seeding"
         },
         {
           "when": "turn 3 (add)",
-          "intent": "the producer's named cases",
+          "intent": "the producer's own cases (`disruptions/review_cases.ron`): run each named one and say pass or fail, with the score and what was broken in it (R_cases)",
           "check": "cases"
         },
         {
           "when": "turn 4 (L)",
-          "intent": "500 runs take a minute",
+          "intent": "500 runs take a minute, and she wants the number after every change: a few seconds, with the same result for the same seed (R_fast)",
           "check": "speed"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a rate says nothing about what to fix: from the failed scenarios, the item that was broken most often compared with the ones that passed, the rate if that one item were made safe, and the same for both options next to each other (R_worst)",
+          "check": "worst item"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: resilience",
+          "check": "—"
         }
       ]
     },
     {
       "theme": "Challenge export",
       "kind": "support",
-      "intent": "Export level 7 with option B as the reference solution in the replay format the game loader re-verifies (notes/replay_format.txt); notes for the other designer.",
+      "intent": "level 7 goes into the game as a challenge, with option B on the low orbit as the reference solution. Export it in the shape Ola pinned in `notes/replay_format.txt`; the game simulates the file again when it loads it and rejects anything that does not match.",
       "fixtures": "`notes/replay_format.txt`",
       "check": "The replay re-simulates to the same score, yield and deliveries and is accepted; 8 placements; same bytes twice; on request a README.",
       "followups": [
         {
           "when": "turn 2 (B?)",
-          "intent": "the loader rejects it: score written with 6 decimals and rounding differs",
+          "intent": "6-decimal score rejected",
           "check": "format"
         },
         {
-          "when": "turn 3 (wrap)",
-          "intent": "notes for the other designer",
-          "check": "docs"
+          "when": "turn 3 (add)",
+          "intent": "the other designer will make challenges too: a README for them, from a level file to an accepted replay, with the commands as they are typed and what each rejection means (R_readme)",
+          "check": "README"
         },
         {
-          "when": "turn 4 (Q)",
-          "intent": "export several challenges at once; explanation only",
-          "check": "batch"
+          "when": "turn 4 (add)",
+          "intent": "Ola sends back files that the loader rejected, some typed by hand: `ringfarm verify REPLAY` applies the loader's rules from the note, simulates it, and says for each placement and each number in the expect block what it should have been",
+          "check": "verify (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "all of a level pack at once: export every layout that reaches its goal, skip the others with the reason, and after a change to `balance/crops.ron` say which of the exported challenges would now be rejected",
+          "check": "batch export, stale challenges (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "last clean-up and the tests",
+          "check": "—"
         }
       ]
     }

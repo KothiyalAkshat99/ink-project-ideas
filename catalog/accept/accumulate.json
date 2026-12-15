@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "id": "accumulate",
+  "title": "accumulate - flood-zone exposure accumulation for a homeowners book on real FIRM zones",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#9",
+  "about": "I manage catastrophe exposure for a small Florida homeowners insurer concentrated on southern Pine Island. Every renewal the reinsurers want our insured values accumulated by flood zone, and today that is a week of desktop GIS. The plan is a Rust command-line tool of my own that places our policies in the county's FIRM flood zones, accumulates by zone, place, county and concentration cell, runs hurricane-track what-ifs, follows the reinsurer's boundary rules, scales to a million rows, compares map vintages, and exports an OED file for the modellers.",
+  "persona": "Catastrophe exposure analyst at a small Florida homeowners insurer; came from county GIS work and writes Rust",
+  "stack": {
+    "language": "Rust stable (geo, geojson, csv, serde, clap; rstar from s5)",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Yesenia's book/, hazard/, boundaries/, geocoding/, events/ and notes/ folders and a vendored crate directory with .cargo/config.toml; the model creates the crate. No network.",
+    "dependencies": {
+      "1": [
+        "geo 0.29.3",
+        "geojson 0.24.1",
+        "csv 1.3.1",
+        "serde 1.0.215",
+        "serde_json 1.0.133",
+        "clap 4.5.21"
+      ],
+      "5": [
+        "rstar 0.12.2"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Policies into flood zones",
+      "kind": "add",
+      "intent": "Every renewal the reinsurer wants the book by flood zone, and today that is a week of desktop GIS she cannot reproduce. First step of her own tool: load the policy extract and the county's FIRM flood zone layer and list each located policy with its flood zone.",
+      "fixtures": "book/pine_island_book_2025-12-31.csv; hazard/lee_firm_flood_zones_2025.geojson; notes/README_pine_island.txt",
+      "check": "Probe policies land in VE, CAZ, AE and X (shaded); the VE count matches; community outlines with an empty zone are not treated as zones.",
+      "followups": [
+        {
+          "when": "turn 4 (add)",
+          "intent": "how many policies sit in each zone, as a short summary and a CSV she can paste into the renewal file",
+          "check": "zone counts"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "trace one policy: she gives a policy number and sees the polygon it fell in (OBJECTID, FLOODZONE label, static base flood elevation where there is one)",
+          "check": "explainability (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Accumulation report and her geocoder",
+      "kind": "add",
+      "intent": "first number the reinsurer asks for: total insured value (building + contents) per flood zone, for the whole book, from the zones the tool already assigns, as a table on screen and a CSV.",
+      "fixtures": "boundaries/tiger2024_places_pine_island.geojson; boundaries/cb2024_counties_lee_collier_charlotte.geojson; geocoding/street_ranges.csv",
+      "check": "Zone and place totals and the top cell match a full overlay; geocoded policies land in their zones.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the reinsurer also wants it by Census place and by county (`boundaries/`): TIV and policy count for each",
+          "check": "point in place and county polygons, totals"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "one policy in \"Cape Coral\"",
+          "check": "place polygons over water"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the zone totals are short of the book: 400 older policies have only a street address. Place them with her street-range table (`geocoding/street_ranges.csv`), interpolating by house number along the segment, and mark which policies were placed that way",
+          "check": "geocoder"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the top 10 concentrations by 0.01-degree cell, with TIV, policy count and the zones in each cell",
+          "check": "cells"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "county from the generalized 1:500k file (explain only)",
+          "check": "data quality"
+        }
+      ]
+    },
+    {
+      "theme": "Ian's track and what-ifs",
+      "kind": "add",
+      "intent": "the reinsurer wants to see what Hurricane Ian would do to today's book: from its best track (`events/ian_2022_best_track.csv`) and the distance bands, damage ratios and deductible rules in her notes (`events/footprint_rules.txt`), the exposed TIV, the gross loss and the loss after deductible for the storm as it really ran.",
+      "fixtures": "events/ian_2022_best_track.csv; events/footprint_rules.txt",
+      "check": "Exposed value, gross and net loss for Ian match her rules, including percentage deductibles; the shifted track gives its own loss.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"2%\" deductibles read as 2 dollars",
+          "check": "parsing"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the first question back is always \"and if it had come closer?\": run the same event with the whole track moved 0.10° south, and show both runs side by side with the difference",
+          "check": "what-if"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "where the loss comes from: exposed TIV, gross and net per distance band and per flood zone, adding up to the event total, plus the 20 largest single losses",
+          "check": "loss breakdown (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "sphere vs ellipsoid (explain only)",
+          "check": "method"
+        }
+      ]
+    },
+    {
+      "theme": "One zone per location",
+      "kind": "reliability",
+      "intent": "the lead reinsurer's guidelines for the 2026 renewal arrived (`notes/reinsurer_submission_guidelines_2026.txt`). Start with the boundary rule, number 2: a location on the line between two zones is counted once, in the zone with the higher hazard. She had 12 homes surveyed that sit exactly on zone lines (`book/boundary_locations_2026-01.csv`); count them together with the book.",
+      "fixtures": "notes/reinsurer_submission_guidelines_2026.txt; book/boundary_locations_2026-01.csv",
+      "check": "Every surveyed location is in the higher of its two zones and listed; zone totals reconcile to the book.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a surveyed location appears in no zone",
+          "check": "vertex ray casting"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the totals must tie out, as guideline 1 says: nothing dropped, an \"unmapped\" line for locations outside every polygon, open water on its own line, and a last line that compares the sum with the book total",
+          "check": "reconciliation"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "guideline 4, the list for the reinsurer: every location that sits on a zone boundary, with its two zones, the one it was counted in and its TIV",
+          "check": "boundary list (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why the higher hazard (explain only)",
+          "check": "rule"
+        }
+      ]
+    },
+    {
+      "theme": "A million locations in under a minute",
+      "kind": "optimise",
+      "intent": "the broker ran a stress test with a million-row file in our format (`book/broker_stress_1m.csv`) and wants the accumulation; the current run would take far too long. Index the zone polygons (rstar is vendored) so the accumulation finishes in under a minute, with the same numbers.",
+      "fixtures": "book/broker_stress_1m.csv",
+      "check": "The million-row run finishes within 60 seconds with exact totals; small-book zones unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "IT runs it on a small virtual machine and memory climbs past 2 GB on the big file: keep it flat however long the book is",
+          "check": "streaming"
+        },
+        {
+          "when": "turn 3 (O?)",
+          "intent": "a probe changed zone",
+          "check": "envelope test"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the broker sends several books at once: take a folder of files in one run, with a line per file (rows, TIV, seconds) and the combined accumulation",
+          "check": "several books, progress (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "The 2022 map next to the 2025 map",
+      "kind": "support",
+      "intent": "Read the pre-coastal-study 2022 zone layer with its older field layout, map it to the same zone codes, and report policies moving between zones.",
+      "fixtures": "hazard/lee_firm_flood_zones_precoastal_2022-11-16.geojson",
+      "check": "Counts of policies moving VE to CAZ and AE to VE are right; a policy that left VE shows both zones."
+    },
+    {
+      "theme": "Exposure, index and reports apart",
+      "kind": "refactor",
+      "intent": "With the code tangled in one module, separate the exposure model, spatial index and reporting, keeping every output identical.",
+      "fixtures": "book/pine_island_book_2025-12-31.csv",
+      "check": "Zone totals and the Ian loss are unchanged after the restructuring."
+    },
+    {
+      "theme": "Only redo what changed",
+      "kind": "optimise",
+      "intent": "Cache zone assignments per policy so the monthly refresh redoes only moved and new policies, with totals equal to a full run.",
+      "fixtures": "book/pine_island_book_2026-02-28.csv",
+      "check": "The refreshed book's totals equal a full run and only the 100 moved or new policies are redone."
+    },
+    {
+      "theme": "Coordinates or nothing",
+      "kind": "remove",
+      "intent": "The policy system now takes rooftop coordinates from the inspection vendor's feed (the first batch is in notes/inspection_coordinates_2026-02.csv and already in the March extract) and the remaining address-only homes are booked for inspection, so the street-range geocoder she asked for in s2 has no job left: remove it, require coordinates, and list ungeocoded policies with their insured value.",
+      "fixtures": "notes/inspection_coordinates_2026-02.csv; book/pine_island_book_2026-03-31.csv",
+      "check": "The 279 ungeocoded policies are listed with their value; zone totals contain no guesses."
+    },
+    {
+      "theme": "OED export for the modellers",
+      "kind": "support",
+      "intent": "the broker's modellers want an OED location file instead of our own CSV. Her field list with the mappings is `notes/oed_location_fields.csv`: write the book out that way, one row per located policy, with our zone in FloodZone.",
+      "fixtures": "notes/oed_location_fields.csv",
+      "check": "The export has the required columns and correct codes, percentage deductibles as type 2 with 0.02, and a broken file is rejected with each problem named.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "2% written as 2",
+          "check": "deductible mapping"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the modellers bounce files for small mistakes, and other people send her OED files too: a validator that checks any OED location file against her field list and names every problem with its row and field",
+          "check": "rules"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a control sheet to go with the export: locations and building and contents TIV by flood zone and by occupancy, read back from the OED file and compared with the accumulation",
+          "check": "export ties out (no spec)"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

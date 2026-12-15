@@ -53,13 +53,28 @@
     {
       "theme": "Flash log",
       "kind": "add",
-      "intent": "The version-1 flash log: records stored before sending, unsent records kept until acknowledged, backlog after a gateway outage in frames of 4 (at most 3 per wake), boot from a returned logger's flash image, and swarm alerts.",
+      "intent": "when a gateway is down overnight, every record the hives send it is simply gone. Give the firmware the version-1 flash log (`docs/flash_log_v1.txt`): every record stored before it is sent and kept until a frame with it is acknowledged, and after an outage the backlog goes out oldest first, in frames of 4, at most 3 per wake, with the backlog flag. Hive 17's night with the gateway down is `scenarios/s2_swarm_and_outage.csv` with `links/s2_outage.txt`.",
       "fixtures": "docs/flash_log_v1.txt; docs/alerts.txt; docs/energy_model.txt; scenarios/s2_swarm_and_outage.csv; links/s2_outage.txt; bench/hive_017_returned.bin; scenarios/s2_after_return.csv; notes/hive_017_returned.txt",
       "check": "After the overnight outage the 10:00 frame is tried and the backlog goes as 4+4+3 with the backlog flag, 73 records once; the swarm and harvest raise alert frames (until s6); hive 17's image sends its 40 unsent records exactly once.",
       "followups": [
         {
+          "when": "turn 2 (add)",
+          "intent": "Hemi brought hive 17's logger back (`notes/hive_017_returned.txt`): the sim boots from the flash image read from it (`--flash-in bench/hive_017_returned.bin`) and the records it never got out reach the gateway",
+          "check": "boot from an image"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"the returned logger resends everything since November\"",
+          "check": "sent state"
+        },
+        {
           "when": "turn 4 (add)",
-          "intent": "the battery work is next: the energy counters from `docs/energy_model.txt` as the sim's `--energy` switch, a line per wake and the total",
+          "intent": "swarm alerts, Hemi's request (`docs/alerts.txt`): a sudden loss of weight goes out at once with the alert flag",
+          "check": "alerts"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the battery work is next: the energy counters from `docs/energy_model.txt` as the sim's `--energy` switch, a line per wake and the total (rule R_energy)",
           "check": "hook for s3"
         }
       ]
@@ -70,20 +85,62 @@
       "hard": [
         "H12"
       ],
-      "intent": "At 15 minutes the loggers died in two weeks: a wake must average 1.5 mJ on the bench energy model, radio included; batch records (at 4 unsent, or before anything waits an hour, or on an alert) and sleep instead of busy-waiting; measured, as always, with the sim's --energy lines (ENERGY total uj=<sum> wakes=<n>).",
+      "intent": "the field report (`notes/battery_report_waipawa.txt`): at 15 minutes the loggers at Waipawa died in two weeks. A wake must average 1.5 mJ on the bench model, radio included, so the radio can no longer go every wake: records go out in batches as `docs/sending_v2.txt` says. As on every bench change, they measure with the sim's `--energy` switch (`docs/energy_model.txt`: `ENERGY t=<unix> uj=<n>` per wake and `ENERGY total uj=<sum> wakes=<n>`).",
       "fixtures": "config/hive_022.cfg; scenarios/s3_three_days_15min.csv; docs/sending_v2.txt; notes/battery_report_waipawa.txt",
-      "check": "A hidden month at 15 minutes totals at most 1.5 mJ per wake on the energy counter, with every record unchanged; three days at 15 minutes need at most 80 frames."
+      "check": "A hidden month at 15 minutes totals at most 1.5 mJ per wake on the energy counter, with every record unchanged; three days at 15 minutes need at most 80 frames.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"still 3 mJ: the CPU runs through every wait\"",
+          "check": "sleep instead of busy-waiting"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the total does not say what to fix next: split each wake and the total by part (ADC, temperature, radio send, receive window, flash, CPU), as a table after the run",
+          "check": "energy by part (no spec)"
+        },
+        {
+          "when": "turn 4 (W?)",
+          "intent": "\"now the 6 am records arrive at 7:15\"",
+          "check": "latency bound"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the co-op asks what interval it can afford: run the same scenario at several intervals and show the average per wake and whether the season's budget from the field report holds",
+          "check": "interval comparison (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "sleep granularity (explain only)",
+          "check": "design"
+        }
+      ]
     },
     {
       "theme": "Commands from the co-op's server",
       "kind": "add",
-      "intent": "Downlinks in the gateway's ack: set interval, tare, alert threshold; config in the spare sector with a version; wakes align to the new interval.",
+      "intent": "Hemi should not have to drive up a hill to change a setting. The co-op's server queues commands that come back in the gateway's ack (`docs/downlink.txt`): start with setting the interval and the tare, kept in the spare config sector so they survive a reboot. `scenarios/s4_four_days.csv` with `links/s4_downlinks.txt` is his plate swap and a weekend on hourly.",
       "fixtures": "docs/downlink.txt; docs/brownout_testing.txt; scenarios/s4_four_days.csv; links/s4_downlinks.txt",
       "check": "Hemi's plate swap: tare on the empty plate, weights restart from the new zero once the hive is back; hourly over the weekend then 15 minutes again, at aligned times; 301 records.",
       "followups": [
         {
-          "when": "turn 4 (add)",
-          "intent": "the Takapau loggers are coming back: power-loss testing on the bench, the sim's `--brownout-at <kind>:<k>` as in `docs/brownout_testing.txt`",
+          "when": "turn 2 (B?)",
+          "intent": "\"after switching to hourly it wakes at 00:20, 01:20\"",
+          "check": "alignment"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a strong hive and a small one should not alert at the same loss: the third command, the alert threshold, per hive from the server, and on the bench a way to see which config a logger is running after each change (version, interval, offset, threshold)",
+          "check": "threshold, config view (no spec)"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "config sector wear (explain only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the Takapau loggers are coming back: power-loss testing on the bench, the sim's `--brownout-at <kind>:<k>` as in `docs/brownout_testing.txt` (rule R_brownout)",
           "check": "hook for s5"
         }
       ]
@@ -111,9 +168,31 @@
       "hard": [
         "H3"
       ],
-      "intent": "Firmware 2.0 over the air: records gain humidity (log v2); firmware 2 reads v1 sectors and starts a new v2 sector; frames v2 with at most 3 records for hives with the sensor, v1 for the others because old gateways read only v1; a gateway CSV export for the co-op's import.",
+      "intent": "firmware 2.0 goes over the air in March: hive 40 gets a humidity sensor while its log still holds 60 records firmware 1 never sent (`bench/hive_040_before_ota.bin` is its flash just before). Records gain humidity in log v2 (`docs/flash_log_v2.txt`); firmware 2 still reads the v1 sectors and opens a new v2 sector for its first write; hives with the sensor send v2 frames (`docs/frame_format_v2.txt`), the others stay on v1.",
       "fixtures": "docs/flash_log_v2.txt; docs/frame_format_v2.txt; docs/gateway_csv.txt; config/hive_040.cfg; bench/hive_040_before_ota.bin; scenarios/s7_after_ota.csv; notes/ota_plan.txt",
-      "check": "Hive 40's committed pre-update flash image: its 60 unsent v1 records reach the gateway without humidity, new records carry humidity, 157 in all; only v2 frames; the gateway CSV equals the truth."
+      "check": "Hive 40's committed pre-update flash image: its 60 unsent v1 records reach the gateway without humidity, new records carry humidity, 157 in all; only v2 frames; the gateway CSV equals the truth.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"radio refuses the frame\"",
+          "check": "51-byte limit"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the co-op imports what the gateway received into its own tables: the sim's gateway CSV export (`docs/gateway_csv.txt`), old records with an empty humidity",
+          "check": "CSV export"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "\"the Ruahine gateway sees nothing from hive 17\"",
+          "check": "v1 frames kept"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "Hemi reads a returned chip on the bench and wants to see what is on it without running a scenario: list the sectors of a flash image, v1 or v2, with their records, which were sent, and any slot that is damaged",
+          "check": "image listing (no spec)"
+        }
+      ]
     },
     {
       "theme": "T2 load cells and the bench calculator",
@@ -121,7 +200,7 @@
       "hard": [
         "H10"
       ],
-      "intent": "The T2 load cells drift with temperature: the documented integer formula with temperature terms, floor at every step, must equal the co-op's bench calculator on every row; T1 hives unchanged.",
+      "intent": "the T2 cells (`notes/t2_cells.txt`, `docs/calibration_T2.txt`): offset and span drift with temperature; the integer formula, floor at every step, must equal the co-op's calculator on every row (`bench/bench_table_T2.csv`), compared through the gateway CSV; T1 hives unchanged.",
       "fixtures": "docs/calibration_T2.txt; config/hive_050.cfg; bench/bench_table_T2.csv; notes/t2_cells.txt",
       "check": "2,000 hidden calculator rows run as wakes give a gateway CSV byte-equal to the truth, including weights below the offset and temperatures below zero; hive 17's T1 records are unchanged."
     },

@@ -1,0 +1,19 @@
+# wakebudget s7 -- timer wrap and resets (reliability, X1). Truth: truth/s7_segments.csv.
+session: 7
+rules:
+  R_wrap: 'Turn 1: firmware 1.2 stamps with the 24-bit RTC: a stamp going backwards without a boot banner is a wrap (+512 s).'
+  R_reset: "Turn 3: after a boot banner, a new segment continues from the last line before the reset."
+specs:
+- id: s7.segments
+  severity: unmissable
+  rule_id: R_reset
+  action: {name: timeline, args: {log: '{in:l}'}}
+  inputs: {l: samples/logs/probe11-uart.log}
+  expected: {compare: csv-equal, truth: truth/s7_segments.csv, tol: 0.01}
+  how_they_know: the timeline jumps back every 8.5 minutes, or the brown-out is not a separate segment
+- id: s7.counts_unchanged
+  rule_id: R_wrap
+  action: {name: wake_counts, args: {log: '{in:l}'}}
+  inputs: {l: samples/logs/probe07-uart.log}
+  expected: {compare: csv-equal, truth: truth/s1_wake_counts.csv}
+  how_they_know: the night's counts changed

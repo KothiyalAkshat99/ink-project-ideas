@@ -1,0 +1,65 @@
+{
+  "project": "gcodels",
+  "about": "I'm the applications engineer at a machining shop in Monterrey. Our programmers edit Fanuc-style G-code and macros in plain editors, and nobody sees that a customer's inch program leaves the table or that an M98 calls a program that doesn't exist until a machine alarms. I'm building a language server in Rust that knows every machine's limits and our macro library; later it has to keep up with typing in 200,000-line CAM posts, read a rules file per machine, survive whatever a broken post writes, and talk UTF-8 to the new editor without breaking the old one.",
+  "persona": "CNC applications engineer at a contract machining shop in Santa Catarina, Monterrey; writes the shop's Macro B library and reviews every program; built a VS Code extension in TypeScript before, two years of Rust",
+  "empty": "Empty project folder with Valeria's shop/, transcripts/, docs/ and notes/ folders and a vendored crate set (vendor/ + .cargo/config.toml) holding lsp-server, lsp-types, serde_json and tempfile; the model creates one cargo package with a library and a `gcodels` binary. encoding_rs is added to the vendored set before s7. No network.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "First look at the shop's programs",
+      "goals": "Valeria is building `gcodels`, a language server for the shop's Fanuc-style Macro B programs: the editors in the CAM room only colour G-code, so nobody sees that a program is broken, or wrong for its machine, until the machine alarms. It is in Rust (cargo offline, crates vendored) and speaks LSP over stdio, so every editor in the shop can use it. First step: the errors of her catalogue (`docs/diagnostics.txt`, E001-E006, only the errors for now) as diagnostics on the open programs, and the replay mode she tests every server with (`docs/replay.txt`): it plays a recorded editor session such as `transcripts/s1_first_look.jsonl` and can dump the diagnostics at the end.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Macros, calls and system variables",
+      "goals": "Valeria's part programs lean on a macro library, and to the server those blocks are still noise: G65 calls with arguments, M98 into `programs/lib/`, WHILE/DO/END, IF/GOTO, expressions with brackets inside brackets. The server should understand them as well as a plain program: the catalogue's errors on them, a clean library without errors, and go-to-definition from a call into the macro and from a #variable to its first write. `shop/programs/O1006.nc` calls the library; `transcripts/s2_macros.jsonl` is her recorded session.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Typing in the editor",
+      "goals": "so far the server sees a program when it is opened; now people type in it. The editor sends ranged changes (incremental sync), the server keeps each document up to date from those changes alone, and after every change the diagnostics (errors and machine limits) are those of the text as it now stands. Valeria recorded herself editing two programs (`transcripts/s3_typing_O1003.jsonl`, `transcripts/s3_typing_O1001.jsonl`).",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The CAM room's old editor",
+      "goals": "Serve the old editor's 2019 plugin: full-document sync, rootPath instead of workspace folders, no encodings offered, cancels for ids that never existed, and a custom request the server does not know; last, a --stats switch in replay that prints how many lines each document change re-parsed.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The 200,000-line surfacing program",
+      "goals": "the mould shop's posts are 200,000 lines of G01 (`posted/O7000_excerpt.nc` is the start of one). Opening one is acceptable, but every keystroke re-parses the whole file and the editor freezes; a keystroke should cost only what it changed, with the same diagnostics as before. She checks it with `--stats` in replay: one line per document change, `change 12: reparsed 3 lines`.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Machine rules files",
+      "goals": "`.limits` files cannot say \"long tools (T20-T24) max 6000 rpm\" or \"G28 only together with G91\", the safety committee's rule for the HMC. So Valeria wrote down a small rules language (`docs/rules_language.txt`) and the first files in it (`shop/machines/rules/`): the server should read them and check the programs of those machines by them, and a mistake in a rules file has to show on that file, exactly where it is.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The post that crashed the server",
+      "goals": "the new 5-axis post wrote garbage into `programs/incoming_post/`, the server died the moment the editor indexed the folder, and nobody had diagnostics for an hour (`incidents/2025-12-post-crash/field_report.txt`). It must never die on a file: say what it can about it and keep serving the others. The editor session after the crash is in `incidents/2025-12-post-crash/replay_after_indexing.jsonl`.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Tool-life counters are the standard now",
+      "goals": "plant engineering's note (`notes/tool_life_standard_2026.txt`): every program now counts tool life in the common variables, so the W301 she asked for in November fires on every program and people ignore all warnings. Take it out.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The new editor speaks UTF-8",
+      "goals": "IT rolls out a new editor in March (`notes/new_editor.txt`): its client offers the position encodings utf-8 and utf-16 at initialize and prefers utf-8, while the old editor, which offers nothing, stays on three PCs until the end of the year. The server has to serve both right. Valeria recorded a session with the new one (`transcripts/s9_new_editor_utf8.jsonl`) on a program full of accents (`shop/programs/O1009.nc`).",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Machine families for the Apodaca plant",
+      "goals": "the Apodaca plant joins (`notes/apodaca_plant.txt`): fourteen machines, most of them the same small VMC with different tables, and nobody wants to write every limit fourteen times. A family file (`shop/machines/rules/families/vmc_small.rules`) holds what they share, and a machine file that `extends` it says only what differs, like VMC-11 and VMC-12. Santa Catarina's machines must see exactly the same diagnostics as before.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

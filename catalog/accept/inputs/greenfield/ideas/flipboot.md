@@ -157,15 +157,15 @@ non-zero exit), `fbimg verify IMAGE --board B [--counter N]`, `fblog decode DUMP
 | # | Session theme (kind) | Hard | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|---|
 | 1 | **The A/B policy on a simulated flash** (add) | — | one good update from start to finish in the simulator (rules 1 to 4 of the boot policy); later turns: rollback, image checks, `fbimg verify`, stats | update, rollback after 3 trial boots, E_BUSY, refusals change nothing, pending replaced, ping-pong; verify codes; write steps counted | docs/LAYOUT.md, docs/IMAGE-V1.md, docs/ERRORS.md, docs/BOOTPOLICY.md, docs/SIM.md, vendor/monocypher-4.0.2/, releases/ | Monocypher 4.0.2 (vendored) |
-| 2 | **Valves and watering windows** (add) | — | valves safe before any flash write (trace with STEP lines); no swap in a window or its priming time; later turn: SMS on rollback | Souss week and Gharb past midnight windows; deferred swap; valves before every write; SMS line | docs/SCHEDULE.md, schedules/, notes/valves-gharb.txt | — |
+| 2 | **Valves and watering windows** (add) | — | valves safe before any flash write (trace with STEP lines); later turns: no swap in a watering window or its priming time, SMS on rollback | Souss week and Gharb past midnight windows; deferred swap; valves before every write; SMS line | docs/SCHEDULE.md, schedules/, notes/valves-gharb.txt | — |
 | 3 | **Power cut at every write step** (add) | H4 | FB_CUT_AT=k cuts at write step k; every k of an update and of a rollback leaves a bootable unit | after every cut: old or new image only; the update and the rollback can finish; every k really cut | notes/brownouts.txt | — |
-| 4 | **The flight recorder** (add) | — | the boot-log ring and `fblog decode` for returned units | sim logs; 1,100-boot wrap; ten returned units incl. a torn erase and torn records; full-flash file | docs/BOOTLOG.md, returns/, notes/retours-fevrier.txt | — |
-| 5 | **Signed updates for the tender** (support (the cooperatives' tender and its reviewer)) | H15 | Ed25519 signatures with the fleet key, the security counter, hostile images refused with codes | 36 hostile files' codes; refusals keep the pending update; counter rules; releases verify; log of refusals | keys/fleet-2025.pub, notes/security-review.txt | — |
-| 6 | **Cheap boots on battery** (optimise) | — | confirmed boots under 16 KiB of flash reads and no payload hashing; new images still hashed | flash_reads ≤ 320 KiB / 20 boots; hash_bytes ≤ 64 KiB; new image ≥ payload hashed; ring and cuts still right | notes/solar-budget.txt | — |
+| 4 | **The flight recorder** (add) | — | `fblog decode` for returned units; later turns: the log ring in the boot core itself, the ten returns side by side | sim logs; 1,100-boot wrap; ten returned units incl. a torn erase and torn records; full-flash file | docs/BOOTLOG.md, returns/, notes/retours-fevrier.txt | — |
+| 5 | **Signed updates for the tender** (support (the cooperatives' tender and its reviewer)) | H15 | Ed25519 signatures with the fleet key and the security counter, hostile images refused with codes; later turns: a report for the tender, his own hostile files from a release | 36 hostile files' codes; refusals keep the pending update; counter rules; releases verify; log of refusals | keys/fleet-2025.pub, notes/security-review.txt | — |
+| 6 | **Cheap boots on battery** (optimise) | — | confirmed boots without payload hashing, new images still hashed; later turns: under 16 KiB of flash reads, the cost of each script step | flash_reads ≤ 320 KiB / 20 boots; hash_bytes ≤ 64 KiB; new image ≥ payload hashed; ring and cuts still right | notes/solar-budget.txt | — |
 | 7 | **Header version 2 and the C3 board** (support (the C3 board and the 2026 key)) | H16 | v2 headers (size, boards, key id, TLVs) next to v1 | 24 v2 files' codes; v1 corpus unchanged; v1→v2 unit; C3 unit; releases verify | docs/IMAGE-V2.md, keys/fleet-2026.pub, releases-v2/, notes/board-c3.txt | — |
-| 8 | **SMS alerts go** (remove) | — | remove SMS sending; a stored number is ignored and the setting says so | no SMS line; setting says gone; rollback and log unchanged | notes/sms-retired.txt | — |
-| 9 | **Ramadan legal time** (reliability (field report from Ramadan 2025)) | H9 | schedules with legal-time change lines; repeated and skipped hours | windows around both 2026 changes and mid-Ramadan; swaps at the right moments; fixed-offset schedules unchanged | notes/ramadan-2025.txt, docs/LEGAL-TIME.md, schedules-2026/ | — |
-| 10 | **Staged rollout for 2,000 units** (add) | — | `fbroll plan`: exclusions with dates, canaries, salted SHA-512 order, rings | December plan and counts; February plan; pilot with held units; bad file refused with its line | docs/ROLLOUT.md, fleet/units.csv, rollout/ | — |
+| 8 | **SMS alerts go** (remove) | — | remove SMS sending, old scripts still run; later turn: rollbacks from the boot logs as a list | no SMS line; setting says gone; rollback and log unchanged | notes/sms-retired.txt | — |
+| 9 | **Ramadan legal time** (reliability (field report from Ramadan 2025)) | H9 | schedules with legal-time change lines, windows and guard follow them; later turns: a printed calendar of the windows, a check of schedule files | windows around both 2026 changes and mid-Ramadan; swaps at the right moments; fixed-offset schedules unchanged | notes/ramadan-2025.txt, docs/LEGAL-TIME.md, schedules-2026/ | — |
+| 10 | **Staged rollout for 2,000 units** (add) | — | `fbroll plan` writes every unit's ring; later turns: the counts line, bad files refused, two plans compared | December plan and counts; February plan; pilot with held units; bad file refused with its line | docs/ROLLOUT.md, fleet/units.csv, rollout/ | — |
 
 Shape: two adds build the policy and the farm rules (s1–s2); the bricked units bring the first hard beat (s3, power
 cuts); the workshop's returns bring the log (s4); the tender brings signatures and a hostile reviewer (s5, support);
@@ -198,16 +198,16 @@ the fleet's size brings staged rollouts (s10). Non-add beats: s5, s6, s7, s8, s9
 | 10 | wrap | README: building, the simulator's steps, the codes | — |
 
 ### S2 — Valves and watering windows (add)
-**Turn-1 intent:** after the flooded nursery in the Gharb (notes/valves-gharb.txt), two rules. Before any flash write the code drives the valves closed and the pump off; he reads that in the `--trace` output (docs/SIM.md), which should show `VALVES SAFE` before the first `FLASH` line of a step and a `STEP` line for every script step. And a pending update is never swapped in while the farm may be watering, as docs/SCHEDULE.md says; script steps `schedule FILE` (the application writing the block) and `window` (prints `window=NAME` or `window=-`).
+**Turn-1 intent:** a nursery in the Gharb was flooded because an update wrote flash while a valve stood open (notes/valves-gharb.txt). Start with the first rule in that note: before any flash write, the code that writes drives the valves closed and the pump off, every time. He wants to read it in the simulator's `--trace` output as docs/SIM.md describes it: a `STEP` line for every script step, and `VALVES SAFE` before the first `FLASH` line of a step.
 **Fixtures:** docs/SCHEDULE.md, schedules/souss.sched, schedules/gharb.sched, notes/valves-gharb.txt.
-**Hidden checks:** `window` over three and a half days of the Souss schedule and a night of the Gharb one equals truth; a deferred swap script equals truth; in the trace of two scripts every step that writes flash shows VALVES SAFE before its first FLASH line; (R_sms; rule, turn 5) the SMS line appears on rollback (after s8: the setting says it has gone); a number stored does not change what boots.
+**Hidden checks:** (R_windows; rule, turn 3) `window` over three and a half days of the Souss schedule and a night of the Gharb one equals truth; a deferred swap script equals truth; in the trace of an update (ungated) and of the deferred swap (R_windows) every step that writes flash shows VALVES SAFE before its first FLASH line; (R_sms; rule, turn 5) the SMS line appears on rollback (after s8: the setting says it has gone); a number stored does not change what boots.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | valves, windows |
-| 2 | B? | the Wednesday canal turn stopped blocking at midnight | crossing midnight |
-| 3 | B? | confirm wrote the boot control without the valves line | valves rule everywhere |
-| 4 | add | two windows overlapping: the one that started first is named | overlap |
+| 2 | B? | confirm wrote the boot control without the valves line | valves rule everywhere |
+| 3 | add | the note's second rule: a pending update is never swapped in while the farm may be watering, as docs/SCHEDULE.md says, with the script steps `schedule FILE` (the application writing the block) and `window` (prints `window=NAME` or `window=-`) (R_windows) | windows, guard, deferred swap |
+| 4 | B? | the Wednesday canal turn stopped blocking at midnight | crossing midnight |
 | 5 | add | the Chtouka cooperative's manager wants an SMS when a unit rolls back: a `sms NUMBER` step stores the number and the trace shows `SMS NUMBER ROLLBACK VERSION` when it happens (R_sms) | alerts |
 | 6 | T | tests for the guard time edges (exactly 15 minutes before, the minute the window ends) | edges |
 | 7 | wrap | README: schedule block and the rules | — |
@@ -229,23 +229,27 @@ can still finish.
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | cut hook, torn-write-safe boot control |
 | 2 | B? | a cut in the middle of erasing the control sector left both copies invalid | two copies |
-| 3 | B? | after a cut during the third trial boot the bad image got a fourth chance | trial count |
-| 4 | L | which write steps of an update are the dangerous ones and why (explain only) | design |
-| 5 | T | a CTest that sweeps every k of his own update script | sweep |
-| 6 | wrap | README: the power-cut guarantees | — |
+| 3 | add | he wants the sweep as a command instead of a shell loop: give it a setup and a script, it cuts at every write step, powers up again and writes a table, per step what was being written (slot, boot control), what booted afterwards and whether the script could be finished, with any step that left nothing bootable at the top and a non-zero exit | sweep report (no spec) |
+| 4 | B? | after a cut during the third trial boot the bad image got a fourth chance | trial count |
+| 5 | add | at dusk the power goes five or six times in ten minutes (notes/brownouts.txt): the same guarantee when the recovery itself is cut, so the sweep takes a second cut during the next power-up, and an update that is interrupted again and again still ends with a bootable unit | repeated cuts (no spec) |
+| 6 | L | which write steps of an update are the dangerous ones and why (explain only) | design |
+| 7 | T | a CTest that sweeps every k of his own update script | sweep |
+| 8 | wrap | README: the power-cut guarantees | — |
 
 ### S4 — The flight recorder (add)
-**Turn-1 intent:** returned units come back with stories nobody can tell (notes/retours-fevrier.txt). He wants the boot core to keep the log ring of docs/BOOTLOG.md, recording installs, refusals with their docs/ERRORS.md code, swaps, deferrals, rollbacks, boots and confirms, and a host decoder `fblog decode DUMP --csv OUT` as the doc says, for either the 32 KiB ring dump the workshop reads out with the probe or a full 1 MiB flash file. The ten dumps in returns/ are real ones from units on a back-ported boot code.
+**Turn-1 intent:** returned units come back with stories nobody can tell (notes/retours-fevrier.txt), but the ten in returns/ ran a back-ported boot code that kept a log in flash. First the tool that reads it: `fblog decode DUMP --csv OUT` as docs/BOOTLOG.md says, for the 32 KiB ring dump the workshop reads out with the probe and for a full 1 MiB flash file. His own boot core does not write this log yet; that comes after he can read one.
 **Fixtures:** docs/BOOTLOG.md, returns/, notes/retours-fevrier.txt.
-**Hidden checks:** the simulator's log after a busy day and after a rollback day decode to truth; 1,100 boots wrap the ring to 972 records from seq 129; four returned units decode to truth (one died mid-erase, one with a torn last record, one wrapped with torn records); summaries for three; a full-flash file decodes from 0x13000; (rule) torn records are counted, not fatal.
+**Hidden checks:** (R_ring; rule, turn 2) the simulator's log after a busy day and after a rollback day decode to truth; 1,100 boots wrap the ring to 972 records from seq 129; ungated from turn 1: four returned units decode to truth (one died mid-erase, one with a torn last record, one wrapped with torn records); summaries for three; a full-flash file decodes from 0x13000; (rule, turn 3) torn records are counted, not fatal.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | ring, decoder |
-| 2 | B? | after a power cut mid-record the next boot reused the slot and the old half-record corrupted the new one | torn slot skipped |
-| 3 | add | the summary should count torn records instead of stopping | torn count |
-| 4 | Q | what the Sidi Slimane unit did in its last week (read the decoded log, explain) | use |
-| 5 | wrap | README: reading a returned unit | — |
+| 2 | add | now the boot core keeps the same log itself: the ring of docs/BOOTLOG.md, recording installs, refusals with their code, swaps, deferrals, rollbacks, boots and confirms, so that a simulated flash can be decoded like a returned unit (R_ring) | ring in the core |
+| 3 | B? | the summary stopped at a torn record instead of counting it (R_torn_count) | torn count |
+| 4 | B? | after a power cut mid-record the next boot reused the slot and the old half-record corrupted the new one | torn slot skipped |
+| 5 | add | Hamid wants all the returns on one page before he opens a single CSV: for a folder of dumps, per unit the time the log covers, boots per day, rollbacks, refusals by code, swaps put off, torn records and the last thing it did | overview of a folder of dumps (no spec) |
+| 6 | Q | what the Sidi Slimane unit did in its last week (read the decoded log, explain) | use |
+| 7 | wrap | README: reading a returned unit | — |
 
 ### S5 — Signed updates for the tender (support (the cooperatives' tender and its reviewer))
 **Hard part:** an image is attacker-controlled input to code that runs before anything else. Youssef sees it fail
@@ -255,7 +259,7 @@ or an old validly signed release with a lower security counter, installed; a ref
 already waiting in the other slot. The check replays a committed corpus of 36 malformed and tampered v1 files
 through `fbimg verify` with the unit's counter and compares each code with truth, installs eight of them on a unit
 with a good update pending and requires that update to still boot, and runs the counter rules through scripts.
-**Turn-1 intent:** the Souss water-users' federation's tender asks for signed updates, no downgrades, and an outside reviewer's folder of hostile images (notes/security-review.txt). He wants Ed25519 signature checks with Monocypher and the fleet key keys/fleet-2025.pub built in, and the security counter: a unit's counter set at provisioning, raised when an image confirms, never lowered by a rollback, and older counters refused. `fbimg verify IMAGE --board B2 --counter N` and the install both apply the full order of docs/ERRORS.md; a refused image must never damage an update waiting in the other slot. He will throw his own hostile files at it of the kinds the reviewer listed.
+**Turn-1 intent:** the Souss water-users' federation's tender asks for signed updates, no downgrades, and an outside reviewer's folder of hostile images (notes/security-review.txt). He wants Ed25519 signature checks with Monocypher and the fleet key keys/fleet-2025.pub built in, and the unit's security counter as that note describes it. `fbimg verify IMAGE --board B2 --counter N` and the install both apply the full order of docs/ERRORS.md, refusals go into the boot log with their code, and a refused image must never damage an update waiting in the other slot. He will throw his own hostile files at it of the kinds the reviewer listed.
 **Fixtures:** keys/fleet-2025.pub, notes/security-review.txt.
 **Hidden checks:** codes for 36 hostile v1 files equal truth (sizes that wrap, exactly full and one byte too big, trailing bytes, board, flipped/zeroed/foreign/non-canonical signatures, fields edited after signing, payload swapped, counters 2/3/9, combined faults taking the earlier code); eight hostile installs leave the pending 1.6.1 bootable and are logged with codes; counter script equals truth; all v1 releases verify; s1 sequences unchanged.
 
@@ -263,23 +267,26 @@ with a good update pending and requires that update to still boot, and runs the 
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | signatures, counter, hostile files |
 | 2 | B? | a file claiming 4 GiB of payload got past the size check | size arithmetic |
-| 3 | B? | the counter went up when an image that later rolled back was installed | counter on confirm |
-| 4 | L | how he would argue to the reviewer that a refused image cannot touch the other slot | design |
-| 5 | T | tests built from his own hostile files | corpus |
-| 6 | wrap | README: signing and the codes | — |
+| 3 | add | the tender also asks for evidence: check a whole folder of images in one go and write a report he can hand over, per file its SHA-256, size, the header fields that could be read, the code and in one sentence why, with the key's fingerprint, the board and the counter it was checked against, and the same bytes when it is run again | evidence report (no spec) |
+| 4 | B? | the counter went up when an image that later rolled back was installed | counter on confirm |
+| 5 | add | he has no hostile files until the reviewer's day: a small tool that takes one good release and writes a folder of damaged copies, one for each kind in notes/security-review.txt that can be made without the private key, with a list of the code he expects for each | hostile file maker (no spec) |
+| 6 | L | how he would argue to the reviewer that a refused image cannot touch the other slot (explain only) | design |
+| 7 | T | tests built from his own hostile files | corpus |
+| 8 | wrap | README: signing and the codes | — |
 
 ### S6 — Cheap boots on battery (optimise)
-**Turn-1 intent:** on battery at dawn a confirmed boot takes almost two seconds, mostly hashing the whole active image and scanning the log ring (notes/solar-budget.txt). Target: a confirmed boot with nothing pending reads at most 16 KiB of flash and hashes no payload, while a new image is still hashed in full at install and on its first trial boot; the boot control remembers that an image was verified; the log end is found without reading the whole ring. Measured with `--stats`: twenty reboots of a confirmed unit under 320 KiB of reads and 64 KiB of hashing. Nothing about what boots may change, power cuts included.
+**Turn-1 intent:** units in the Haouz reboot at every dawn on battery and a confirmed boot takes almost two seconds (notes/solar-budget.txt). Most of it is hashing, so that first: a confirmed boot with nothing pending hashes no payload, under 64 KiB for twenty reboots in `--stats`, while a new image is still hashed in full at install and on its first trial boot. What boots may not change, power cuts included, and neither may the log.
 **Fixtures:** notes/solar-budget.txt.
-**Hidden checks:** flash_reads ≤ 327,680 and hash_bytes ≤ 65,536 over twenty confirmed boots; install plus first boot of 1.5.0 hashes at least its 49,664-byte payload; the 1,100-boot ring summary unchanged; the update power-cut sweep still boots old or new; the rollback script unchanged.
+**Hidden checks:** hash_bytes ≤ 65,536 over twenty confirmed boots; (R_flash_reads; rule, turn 3) flash_reads ≤ 327,680 over the same boots; install plus first boot of 1.5.0 hashes at least its 49,664-byte payload; the 1,100-boot ring summary unchanged; the update power-cut sweep still boots old or new; the rollback script unchanged.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (optimise) | turn-1 ask | boot cost |
 | 2 | B? | a unit that had a rollback booted the old image without checking it again | verified mark per image |
-| 3 | B? | after the ring wrapped the faster search put new records in the wrong sector | log end search |
-| 4 | L | the reads of one confirmed boot, step by step | stats |
-| 5 | wrap | README: boot cost | — |
+| 3 | L | now the flash reads: a confirmed boot still reads the whole log ring to find its end; he wants the note's other figure too, at most 16 KiB per boot and under 320 KiB for twenty (R_flash_reads) | log end search |
+| 4 | B? | after the ring wrapped the faster search put new records in the wrong sector | log end search |
+| 5 | add | one total at the end of a run does not show where the battery goes: the simulator's counters per script step, and per boot what was read for what (boot control, headers, log, payload), with a budget he can set so that a run over it fails | cost per step, budget (no spec) |
+| 6 | wrap | README: boot cost | — |
 
 ### S7 — Header version 2 and the C3 board (support (the C3 board and the 2026 key))
 **Hard part:** the parser must accept a variable-size header with a board list, a key id and TLVs while every
@@ -303,7 +310,7 @@ hostile files.
 | 6 | wrap | README: header versions | — |
 
 ### S8 — SMS alerts go (remove)
-**Turn-1 intent:** the SMS alerts from s2 go (notes/sms-retired.txt): C3 has no GSM modem, the AT-command code is 6 KB in the boot path that keeps needing patches, and the alerts were noise (eleven rollback texts in two evenings from one Chtouka unit; the manager blocked the number) while the boot log already records every rollback. Remove the sending everywhere; a stored number is ignored; old scripts with an `sms` line still run and the step says SMS alerts have been removed.
+**Turn-1 intent:** the SMS alerts from s2 go: the C3 has no GSM modem, the AT-command code is 6 KB in the boot path that keeps needing patches, and nobody read the alerts (notes/sms-retired.txt). Remove the sending everywhere. Old scripts with an `sms` line must still run; the step just says that SMS alerts have been removed.
 **Fixtures:** notes/sms-retired.txt.
 **Hidden checks:** a rollback with a stored number shows no SMS line; the `sms` step says the alerts have gone; what boots and the boot log are unchanged.
 
@@ -311,8 +318,9 @@ hostile files.
 |---|---|---|---|
 | 1 | start (remove) | turn-1 ask | removal |
 | 2 | B? | an old flash with a stored number still sent a message after the update | stored number ignored |
-| 3 | add | the README and docs no longer mention SMS | docs |
-| 4 | wrap | changelog entry | — |
+| 3 | add | the cooperative still wants to know which units gave up on an update, from the boot log this time: from a folder of dumps or flash files, a list of every rollback with unit, date, the version that failed, the one it went back to and how many trial boots it had, for a period he gives | rollback list from the logs (no spec) |
+| 4 | add | the README and docs no longer mention SMS | docs |
+| 5 | wrap | changelog entry | — |
 
 ### S9 — Ramadan legal time (reliability (field report from Ramadan 2025))
 **Hard part:** windows are in local time and local time is not UTC plus a constant. Youssef sees it fail as: the
@@ -321,7 +329,7 @@ offset applied from the wrong instant so the night window is an hour off for all
 window (whose start never happens) skipped altogether or started at 03:30; the 15-minute guard computed in local
 minutes across the jump. The check asks `window` every 5 minutes over both 2026 change nights and every 10 minutes
 over a mid-Ramadan night, runs swaps at chosen instants, and requires the fixed-offset results of s2 to be unchanged.
-**Turn-1 intent:** a field report from Ramadan 2025 (notes/ramadan-2025.txt): units swapped at about 03:30 in the middle of the night drip window because they took legal time to be UTC+01:00 all year. He wants schedule files to carry the legal-time changes as `change UTC OFFSET` lines (docs/LEGAL-TIME.md, schedules-2026/souss-ramadan-2026.sched with the 2026 dates), windows computed on local days with his rules for a start time that happens twice (first occurrence) or never (the moment the clocks jump), durations and the guard in real time, and schedules without change lines meaning exactly what they meant before.
+**Turn-1 intent:** a field report from Ramadan 2025 (notes/ramadan-2025.txt): units swapped at about 03:30 in the middle of the night drip window because they took legal time to be UTC+01:00 all year. Schedule files should carry the legal-time changes as `change UTC OFFSET` lines, and the watering windows (what the `window` step prints) and the guard follow them as docs/LEGAL-TIME.md says; schedules-2026/souss-ramadan-2026.sched has the 2026 dates. A schedule without change lines must mean exactly what it meant before.
 **Fixtures:** notes/ramadan-2025.txt, docs/LEGAL-TIME.md, schedules-2026/souss-ramadan-2026.sched.
 **Hidden checks:** `window` at 168 instants around 15 February, 168 around 22 March and 72 in mid-Ramadan equals truth; a swap script across 1 March, 15 February and 22 March equals truth (and its log's deferrals); the s2 week of the fixed-offset schedule unchanged.
 
@@ -329,22 +337,26 @@ over a mid-Ramadan night, runs swaps at chosen instants, and requires the fixed-
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask | legal-time table |
 | 2 | B? | on 22 March the night window never blocked | skipped start |
-| 3 | B? | the dawn window was an hour off on the morning after the change | offset at the instant |
-| 4 | T | tests for both change nights | edges |
-| 5 | wrap | README: legal time and schedules | — |
+| 3 | add | the farm managers do not believe it until they see it: print a schedule as a calendar for any range of days, each window with start and end in legal time and in UTC, when swaps are blocked because of it, and a mark on the days when the clocks change and what that does to each window | window calendar (no spec) |
+| 4 | B? | the dawn window was an hour off on the morning after the change | offset at the instant |
+| 5 | add | someone has to type next year's change lines: check a schedule file before it goes to a unit and say with line numbers what looks wrong, changes out of order or that change nothing, a Ramadan change without the one back, dates already past, windows that overlap on a change night | schedule check (no spec) |
+| 6 | T | tests for both change nights | edges |
+| 7 | wrap | README: legal time and schedules | — |
 
 ### S10 — Staged rollout for 2,000 units (add)
-**Turn-1 intent:** at 2,000 units a bad release means hundreds of farm visits. He wants `fbroll plan --fleet fleet/units.csv --conf FILE --today DATE --csv OUT` as docs/ROLLOUT.md says: exclusions by board or region (C1 boards never; the Souss-Massa during the export harvest until 20 January), canaries first, the rest in hashed percentage rings, the counts line, and a bad file refused with its line number and nothing written. rollout/cx8-app-2.1.0.conf is the first real one.
+**Turn-1 intent:** at 2,000 units a bad release means hundreds of farm visits, so releases go out in rings from now on. He wants `fbroll plan --fleet fleet/units.csv --conf FILE --today DATE --csv OUT`, which says for every unit which ring it is in: exclusions, canaries and percentage rings as docs/ROLLOUT.md defines them. rollout/cx8-app-2.1.0.conf is the first real one. For now he only needs the CSV, from a correct file.
 **Fixtures:** docs/ROLLOUT.md, fleet/units.csv, rollout/cx8-app-2.1.0.conf.
-**Hidden checks:** the 2.1.0 plan on 14 December and on 1 February equals truth (a canary in an excluded region stays excluded); counts lines equal truth; a pilot file without a rest ring leaves 835 units held; a draft adding up to 110% is refused at line 8 with a non-zero exit.
+**Hidden checks:** the 2.1.0 plan on 14 December and on 1 February equals truth (a canary in an excluded region stays excluded); (R_counts; rule, turn 3) counts lines equal truth; a pilot file without a rest ring leaves 835 units held; (R_bad_conf; rule, turn 4) a draft adding up to 110% is refused at line 8 with a non-zero exit.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | rollout planner |
 | 2 | B? | a canary at a Souss farm got the update during the harvest | exclusion wins |
-| 3 | B? | the rings came out one unit short with 5% of 1,195 units | ceil |
-| 4 | Q | which farms are in ring 1 and why the same farms will not always be first | salt |
-| 5 | wrap | README: rollouts | — |
+| 3 | add | before he pushes he wants to see the size of it: the counts line docs/ROLLOUT.md describes, and per ring how many farms, regions and boards are in it, with a warning when one farm has all its units in the same ring (R_counts) | counts, summary |
+| 4 | add | he typed a file whose rings add up to more than the whole fleet and got a plan anyway: bad files are refused as docs/ROLLOUT.md says, with the line, and nothing is written (R_bad_conf); and all the mistakes in a file at once, not one per run | refusal |
+| 5 | add | after the harvest the Souss comes back in: compare two plans and say which units change ring, why (an exclusion ended, canaries changed, the fleet changed), and whether a unit that already has the release would be moved to a later ring | plan comparison (no spec) |
+| 6 | Q | which farms are in ring 1 and why the same farms will not always be first | salt |
+| 7 | wrap | README: rollouts | — |
 
 ## Concerns
 

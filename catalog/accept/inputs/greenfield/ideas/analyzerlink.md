@@ -130,14 +130,14 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 | # | Session theme (kind) | Turn-1 intent | Hidden checks / traps | Fixtures | Deps |
 |---|---|---|---|---|---|
 | 1 | **ASTM over TCP** (add) | the CX-400's session over TCP in, results out; LIS hand-off file, noisy lines and the journal in later turns | 112 results exact; long records split over frames reassembled; bad checksums NAKed and the re-sent frame taken once | captures/CHEM-01_2027-01-11.astm, analysers/analysers.csv, notes/astm_notes.txt, notes/README_share.txt | — |
-| 2 | **Learning dialects** (add) | raw session recording; learn proposes a dialect from captures; edit and approve | Hemora: six test codes and comment records; Immunix delimiters ! ~ \; results parsed with them | captures/CHEM-02_2027-02-02.astm, captures/HEM-03_2027-02-02.astm, captures/IMM-04_2027-02-02.astm, analysers/HEM-03_vendor_interface_excerpt.txt | — |
+| 2 | **Learning dialects** (add) | raw session recording; learn proposes a dialect from captures; later turn: approval, and a diff against the approved one | Hemora: six test codes and comment records; Immunix delimiters ! ~ \; results parsed with them | captures/CHEM-02_2027-02-02.astm, captures/HEM-03_2027-02-02.astm, captures/IMM-04_2027-02-02.astm, analysers/HEM-03_vendor_interface_excerpt.txt | — |
 | 3 | **Serial analysers** (support) | serial transport through the same stack; pty-pair helper for tests; no native modules | CX-200 results over the pty pair equal truth; the same capture over TCP gives the same results | captures/CHEM-07_2027-02-20_serial.astm | — |
-| 4 | **Rule sets** (add) | versioned, effective-dated rule sets: hold / rerun / dilution / auto-release; results stamped | 96 decisions exact; versions by result time (feline ALT 115 held on the 14th, released on the 18th) | rules/rulesets.csv, rules/ranges_RS-2027.1.csv, rules/ranges_RS-2027.2.csv, rules/rule_policy.txt, captures/CHEM-02_2027-03-10_to_18.astm | — |
-| 5 | **The Hemora retransmit** (reliability (fix)) | (fix) per-dialect retransmit quirk (next FN after NAK); retransmit counts in stats | the afternoon's 36 results exact; 2 retransmits counted | field/HEM-03_2027-04-06_capture.astm, field/HEM-03_field_report_2027-04-07.txt | — |
+| 4 | **Rule sets** (add) | versioned, effective-dated reference ranges: hold or auto-release; later turns: rerun, dilution and haemolysis rules, results stamped with the version | 96 decisions exact; versions by result time (feline ALT 115 held on the 14th, released on the 18th) | rules/rulesets.csv, rules/ranges_RS-2027.1.csv, rules/ranges_RS-2027.2.csv, rules/rule_policy.txt, captures/CHEM-02_2027-03-10_to_18.astm | — |
+| 5 | **The Hemora retransmit** (reliability (fix)) | (fix) per-dialect retransmit quirk (next FN after NAK); later turn: retransmit counts in traffic statistics | the afternoon's 36 results exact; 2 retransmits counted | field/HEM-03_2027-04-06_capture.astm, field/HEM-03_field_report_2027-04-07.txt | — |
 | 6 | **Auto-release goes** (remove) | remove auto-release (LIS autoverification takes over); flags passed as information; retrospective list | 79 MW-AUTO results listed; no result released by the middleware; rerun and dilution flags still sent | notes/lis_autoverification_go_live.txt, lis/lis_results_export_2027-03.csv | — |
 | 7 | **Host query** (add) | answer analyser host queries from LIS order files | S27-0401 and S27-0403 answered with their tests (S27-0403 as STAT); S27-0999 gets the no-information reply; no other sample's tests | orders/lis_orders_2027-05-03.csv, captures/CHEM-01_2027-05-03_host_query.astm | — |
 | 8 | **Sample history** (add) | history of a sample from frames to hand-off; traffic statistics | S27-0053: ALT 130 held under RS-2027.1; CHEM-02 shows 12 transfers | captures/CHEM-02_2027-03-10_to_18.astm (from s4) | — |
-| 9 | **Crash and replay** (support) | crash recovery from the journal; replay --from for the LIS team | kill -9 mid-run: 128 results, none lost or doubled; replay from 11:00 = 64 results only | notes/lis_outage_2027-06-02.txt, captures/CHEM-01_2027-06-02.astm | — |
+| 9 | **Crash and replay** (support) | crash recovery from the journal; later turn: replay --from for the LIS team | kill -9 mid-run: 128 results, none lost or doubled; replay from 11:00 = 64 results only | notes/lis_outage_2027-06-02.txt, captures/CHEM-01_2027-06-02.astm | — |
 | 10 | **Firmware drift** (add) | drift check: new captures vs the approved dialect, differences listed | RETIC-HE, unit strings and version 2.4 reported; an old-firmware day reports no drift | captures/HEM-03_2027-09-14_fw2.4.astm, notes/hem03_firmware_2.4_release_note.txt | — |
 
 **Arc notes (audit v3: MINOR, edits applied).**
@@ -173,7 +173,11 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 | 7 | wrap | README: running the daemon and the simulator | — |
 
 ### S2 — Learning dialects (add)
-**Turn-1 intent:** every analyser bends the standard its own way, and writing each mapping by hand from the vendor manual is how the old middleware went wrong. Record the raw traffic per analyser to session files, and a `learn` command that proposes a dialect from captures (delimiters, which records appear, the test-code list, comment records, components used) for her to edit and approve; the daemon only talks to an analyser with an approved dialect. A day from three analysers is in captures/ (CHEM-02, HEM-03, IMM-04) and the Hemora's interface excerpt in analysers/.
+**Turn-1 intent:** every analyser bends the standard its own way, and writing each mapping by hand from the vendor
+manual is how the old middleware went wrong. First step: record the raw traffic per analyser to session files, and a
+`learn` command that proposes a dialect from captures (delimiters, which records appear, the test-code list, comment
+records, components used) as a file she can read and correct, and that the daemon then uses for that analyser. A day
+from three analysers is in captures/ (CHEM-02, HEM-03, IMM-04) and the Hemora's interface excerpt in analysers/.
 **Fixtures:** captures/CHEM-02_2027-02-02.astm, captures/HEM-03_2027-02-02.astm, captures/IMM-04_2027-02-02.astm, analysers/HEM-03_vendor_interface_excerpt.txt.
 **Hidden checks:** the Hemora's proposed dialect lists WBC, RBC, HGB, HCT, PLT, MCV and its comment records; the Immunix's has its own delimiters (rule); once approved, IMM-04's results come out with clean test codes.
 
@@ -181,7 +185,7 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | learn on fixtures |
 | 2 | B? | the Immunix's results come out with ~~~ in the test code | delimiters from H |
-| 3 | add | approve and a diff between a draft and the approved dialect | approval |
+| 3 | add | nobody should change a mapping unnoticed: a dialect is a draft until she approves it, with her name and the date; the daemon refuses an analyser without an approved dialect; and a new draft is shown as a diff against the approved one before she signs (no spec) | approval, diff |
 | 4 | Q | what learn cannot infer from traffic alone (explain only) | limits |
 | 5 | T | tests: one capture per dialect | tests |
 | 6 | wrap | README: dialects | — |
@@ -201,29 +205,39 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 | 6 | wrap | README: serial analysers | — |
 
 ### S4 — Rule sets (add)
-**Turn-1 intent:** the lab quality manager approved result rules (rules/rule_policy.txt) and reference ranges per species in two versions (rules/rulesets.csv: RS-2027.1 from 1 March, RS-2027.2 from 15 March with a new feline ALT limit and canine glucose limit). Holds for review outside the range, rerun flags outside critical limits, dilution reruns for over-range results, haemolysed samples held, and in-range results released straight to the LIS file so the bench is not swamped. Each result is judged by the rule set in force at its time and stamped with the version. Nine days of CX-400 results across the change are in captures/.
+**Turn-1 intent:** the lab quality manager approved result rules and reference ranges per species in two versions
+(rules/rulesets.csv: RS-2027.1 from 1 March, RS-2027.2 from 15 March with a new feline ALT limit and canine glucose
+limit). First step, the plainest rule of rules/rule_policy.txt: a result outside its species' reference range is held
+for review, anything in range is released straight to the LIS file so the bench is not swamped, and the hand-off says
+which. The ranges are those in force at the result's time. Nine days of CX-400 results across the change are in
+captures/. The other rules of the policy come next.
 **Fixtures:** rules/rulesets.csv, rules/ranges_RS-2027.1.csv, rules/ranges_RS-2027.2.csv, rules/rule_policy.txt, captures/CHEM-02_2027-03-10_to_18.astm.
-**Hidden checks:** the 96 decisions equal truth (79 release, 15 hold, 1 rerun, 1 dilution); each result carries the rule set in force at its time (rule).
+**Hidden checks:** the 79 releases equal truth; (rule, turn 3) the 96 decisions equal truth (79 release, 15 hold, 1 rerun, 1 dilution); each result carries the rule set in force at its time (rule, turn 4).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 ask | rule engine |
 | 2 | B? | results from the 18th are judged with the 1 March ranges | effective dates |
-| 3 | add | the hand-off carries rule_set and decision | stamping |
-| 4 | Q | why a critical result is rerun before it is held (explain only) | rules |
-| 5 | T | tests: one result per rule, both versions | tests |
-| 6 | wrap | README: rule sets | — |
+| 3 | add | the rest of rules/rule_policy.txt: dilution reruns for results above the measuring range, rerun flags outside the critical limits, haemolysed chemistry samples held, with one clear decision when several rules apply (R_reruns) | rules, precedence |
+| 4 | add | the quality manager wants to see what RS-2027.2 changed: every hand-off line is stamped with the rule set that judged it, and a comparison lists the results of those nine days that the other version would have decided differently (R_version_stamp) | stamping, what-if |
+| 5 | Q | why a critical result is rerun before it is held (explain only) | rules |
+| 6 | T | tests: one result per rule, both versions | tests |
+| 7 | wrap | README: rule sets | — |
 
 ### S5 — The Hemora retransmit (reliability (fix))
-**Turn-1 intent:** field report from 7 April (field/HEM-03_field_report_2027-04-07.txt): two samples from the afternoon are missing in the LIS. The line trace shows noise, a NAK, and the Hemora (firmware 2.3) re-sending the frame with the next frame number instead of the same one; the vendor will not change it. The raw capture is in field/. Accept that behaviour for this analyser only, as a quirk in its dialect, and count retransmits in per-analyser traffic statistics.
+**Turn-1 intent:** field report from 7 April (field/HEM-03_field_report_2027-04-07.txt): two samples from the
+afternoon are missing in the LIS. The line trace shows noise, a NAK, and the Hemora (firmware 2.3) re-sending the
+frame with the next frame number instead of the same one; the vendor will not change it. The raw capture is in field/.
+First step: accept that behaviour for this analyser only, as a quirk in its dialect, so that the afternoon's results
+come through.
 **Fixtures:** field/HEM-03_2027-04-06_capture.astm, field/HEM-03_field_report_2027-04-07.txt.
-**Hidden checks:** the afternoon's 36 results equal truth, none doubled; the statistics show 2 retransmits for HEM-03 (rule).
+**Hidden checks:** the afternoon's 36 results equal truth, none doubled; the statistics show 2 retransmits for HEM-03 (rule, turn 3).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (reliability) | turn-1 ask | retransmit quirk |
 | 2 | B? | the quirk is applied to every analyser | per dialect |
-| 3 | add | traffic statistics per analyser | stats |
+| 3 | add | nobody noticed for a day, so she wants to see a bad cable before results go missing: traffic statistics per analyser from the journal, transfers, frames, NAKs, retransmits and how often the quirk was used (R_retransmit_count) | stats |
 | 4 | Q | why not accept any frame number after a NAK (explain only) | strictness |
 | 5 | T | tests: both retransmit behaviours | tests |
 | 6 | wrap | README: analyser quirks | — |
@@ -271,15 +285,18 @@ Kinds in this file: add, support, reliability (the s5 fix beat), remove. Non-add
 | 6 | wrap | README: answering the bench | — |
 
 ### S9 — Crash and replay (support)
-**Turn-1 intent:** on 2 June the LIS interface engine was down for hours and lost everything after 11:00 (notes/lis_outage_2027-06-02.txt), and the same week the middleware server was power-cycled in the middle of a run. Unacknowledged hand-offs and half-finished sessions must come back from the journal after a crash, and `replay --from` re-sends hand-offs from a time for the LIS team.
+**Turn-1 intent:** in the first week of June the middleware server was power-cycled in the middle of a run, and
+afterwards nobody could say which results had reached the LIS. First step: crash recovery. After a restart,
+unacknowledged hand-offs and half-finished sessions come back from the journal. captures/CHEM-01_2027-06-02.astm is a
+full day to try it with.
 **Fixtures:** notes/lis_outage_2027-06-02.txt, captures/CHEM-01_2027-06-02.astm.
-**Hidden checks:** with the daemon killed hard after six transfers and restarted, the day's 128 results equal truth, none doubled; replay from 11:00 sends the 64 results from 11:00 and nothing earlier.
+**Hidden checks:** with the daemon killed hard after six transfers and restarted, the day's 128 results equal truth, none doubled; (rule, turn 3) replay from 11:00 sends the 64 results from 11:00 and nothing earlier.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 ask | journal recovery |
 | 2 | B? | a transfer cut by the crash is handed off half | atomicity |
-| 3 | add | replay --from with a dry run | LIS replay |
+| 3 | add | the LIS had its own bad day on 2 June, the interface engine was down for hours and lost everything after 11:00 (notes/lis_outage_2027-06-02.txt): `replay --from` sends the hand-offs from a time on again for the LIS team, after a dry run that lists them, and the journal keeps that they went out a second time (R_replay) | LIS replay |
 | 4 | H | the journal file is cut mid-entry | torn write |
 | 5 | T | tests: crash at each step | tests |
 | 6 | wrap | README: recovery | — |

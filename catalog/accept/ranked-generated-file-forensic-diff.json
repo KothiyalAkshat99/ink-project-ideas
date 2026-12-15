@@ -70,7 +70,7 @@
     {
       "theme": "Classify diffs",
       "kind": "add",
-      "intent": "compare build-a and build-b by the team's classes (docs/diff-classes.md): one header differs only by the embedded \"Generated on\" timestamp, another by a real line; classify them separately.",
+      "intent": "now the two builds against each other. Compare build-a with build-b file by file and sort every generated file into one of the team's classes (docs/diff-classes.md), with the number per class and the list of files in a class. Most of the differences should turn out to be nothing, and he wants to see the few that are real.",
       "fixtures": "`docs/diff-classes.md`.",
       "check": "19 identical, 24 metadata (timestamp and CI workspace path), 0 formatting, 4 content (BatteryState.hpp, robot_params.cpp, params_table.csv, msgs.rs).; ImuSample.hpp is metadata, not content.; A truncated manifest → clear error, no panic.",
       "followups": [
@@ -80,22 +80,27 @@
           "check": "masking"
         },
         {
-          "when": "turn 3 (Q)",
+          "when": "turn 3 (add)",
+          "intent": "a class alone does not convince the reviewers: for one file or for a whole class, show the lines that differ, only the ones that put it in its class, with what was masked as noise shown separately and the number of noisy lines left out",
+          "check": "line diff after masking (no spec)"
+        },
+        {
+          "when": "turn 4 (Q)",
           "intent": "why the workspace path busts the cache; explanation",
           "check": "domain"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "strongest class wins",
-          "check": "precedence"
+          "when": "turn 5 (M)",
+          "intent": "the noise will change with the next generator: what counts as noise goes out of the code into a file he can edit, per generator, and a pattern that never matched anything or that hides a whole line of real code is reported",
+          "check": "mask rules as configuration (no spec)"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 6 (T)",
           "intent": "classes + line diff",
           "check": "combined"
         },
         {
-          "when": "turn 6 (wrap)",
+          "when": "turn 7 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -143,12 +148,12 @@
     {
       "theme": "Generator revisions",
       "kind": "add",
-      "intent": "ci-2318 (builds/build-c) is the same source commit built with msggen 2.4 (docs note): attribute the formatting changes to the generator release, not the inputs.",
+      "intent": "ci-2318 (builds/build-c) was built from the same commit as build-b, and more than half of the generated files still differ. No input changed, so what he has so far has nothing to blame. For such a file gendrift should say what did cause it; what changed in the toolchain that week is in docs/toolchain-bump-2026-03.md.",
       "fixtures": "`builds/build-c/`, `docs/toolchain-bump-2026-03.md`.",
       "check": "build-b vs build-c: 22 identical, 20 formatting (banner, 4-space indent), 5 content.; The 5 content headers (BatteryState, EStopStatus, FaultReport, GripperState, MissionStatus) all have enums: msggen 2.4 sorts and renumbers enum members (a real generator bug). Cause: msggen 2.3.0 → 2.4.0; no input blamed.",
       "followups": [
         {
-          "when": "turn 2 (X)",
+          "when": "turn 2 (X (fallback Q))",
           "intent": "s3 assumed every content change has a changed input",
           "check": "cause model"
         },
@@ -158,22 +163,27 @@
           "check": "class rules"
         },
         {
-          "when": "turn 4 (Q)",
+          "when": "turn 4 (add)",
+          "intent": "he has to tell the msggen maintainers what their release did: per generator release one summary, which kinds of change it made (banner, indentation, order and value of enum members), in how many files, one example of each, and which of them can change what a program does",
+          "check": "summary per release (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the question from the build team is what it costs: for two builds, how many files missed the cache only because of noise, how many because of the generator, how many because of an input, and how many hits they would have had if noise were left out of the key",
+          "check": "cache estimate (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
           "intent": "is the enum reorder formatting or content; explanation",
           "check": "judgement"
         },
         {
-          "when": "turn 5 (M)",
-          "intent": "causes listed per generator release",
-          "check": "reporting"
-        },
-        {
-          "when": "turn 6 (T)",
+          "when": "turn 7 (T)",
           "intent": "classes + causes",
           "check": "combined"
         },
         {
-          "when": "turn 7 (wrap)",
+          "when": "turn 8 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -294,7 +304,7 @@
     {
       "theme": "Smallest witness",
       "kind": "add",
-      "intent": "build-f was built with three changed inputs (changes/wrist3/): for each content difference find the smallest set of those inputs that still reproduces it, by replaying subsets.",
+      "intent": "build-f was built with three changed inputs at once (changes/wrist3/) and nobody can say which of them did what. For each content difference find the smallest set of those inputs that still reproduces it, by replaying subsets.",
       "fixtures": "`changes/wrist3/config/robot.yaml`, `changes/wrist3/config/limits.yaml`, `changes/wrist3/msgs/ImuSample.yaml`, `builds/build-f/`.",
       "check": "robot_params.cpp ← {config/robot.yaml}.; params_table.csv and joint_limits.hpp ← {robot.yaml, limits.yaml} (wrist_3 must be in both).; ImuSample.hpp is metadata only: no witness; at most 7 subsets; under a minute.",
       "followups": [
@@ -304,22 +314,27 @@
           "check": "minimality"
         },
         {
-          "when": "turn 3 (Q)",
+          "when": "turn 3 (add)",
+          "intent": "nobody takes his word for it: for each witness write a small folder with just those inputs, the generator command and the expected and the changed output, and a script that shows the difference again on another machine",
+          "check": "reproducer (no spec)"
+        },
+        {
+          "when": "turn 4 (Q)",
           "intent": "oracle: content-equal or byte-equal; explanation",
           "check": "oracle"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "metadata differences do not need witnesses",
-          "check": "scope"
+          "when": "turn 5 (L)",
+          "intent": "three inputs are quickly tried, ten would be a thousand replays: a limit on the number of replays, results reused between differences and between runs, and if the limit is reached the best set so far, marked as not proven smallest",
+          "check": "budget, reuse (no spec)"
         },
         {
-          "when": "turn 5 (T)",
+          "when": "turn 6 (T)",
           "intent": "witness + replay",
           "check": "combined"
         },
         {
-          "when": "turn 6 (wrap)",
+          "when": "turn 7 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -328,32 +343,37 @@
     {
       "theme": "Large tree",
       "kind": "optimise",
-      "intent": "the full fleet trees from CI (ci-artifacts/*.tar.gz, about 3,000 outputs each): scan them fast, then rescan incrementally after one edit and get exactly the same result as a full scan.",
+      "intent": "the robot arm was only the small tree. The full fleet builds from CI (ci-artifacts/*.tar.gz, two builds of about 3,000 outputs each) take far too long to compare the way it works now. Scan the two in seconds, under 20 on this machine, with the same classes as before and the same JSON every time.",
       "fixtures": "`ci-artifacts/fleet-build-2291.tar.gz`, `ci-artifacts/fleet-build-2304.tar.gz`.",
       "check": "1,812 identical, 1,111 metadata, 77 content (40 headers + msgs.rs + 36 protoc outputs).; After appending a line to Sensor0007Sample.hpp: incremental = full, 78 content.; Full scan < 20 s; JSON identical twice.",
       "followups": [
         {
-          "when": "turn 2 (B? (fallback Q))",
+          "when": "turn 2 (add)",
+          "intent": "after one edit he does not want to wait for all 3,000 again: a rescan that only looks at what changed and gives exactly the same result as a full scan (R_incremental)",
+          "check": "incremental"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
           "intent": "incremental misses an edit made within the same second",
           "check": "cache key"
         },
         {
-          "when": "turn 3 (L)",
-          "intent": "how far does it scale; measurements",
+          "when": "turn 4 (add)",
+          "intent": "77 content changes are too many to open: group them by what they share, the same input, the same generator release, the same changed lines, biggest group first, so that he opens one file per group",
+          "check": "groups (no spec)"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "how far does it scale; measurements of time and memory",
           "check": "limits"
         },
         {
-          "when": "turn 4 (M)",
-          "intent": "cache keyed on size + hash, not mtime only",
-          "check": "correctness"
-        },
-        {
-          "when": "turn 5 (T)",
+          "when": "turn 6 (T)",
           "intent": "scan + attribution",
           "check": "combined"
         },
         {
-          "when": "turn 6 (wrap)",
+          "when": "turn 7 (wrap)",
           "intent": "README",
           "check": "—"
         }
@@ -362,7 +382,7 @@
     {
       "theme": "Review report",
       "kind": "support",
-      "intent": "a Markdown + JSON report for the toolchain-bump ticket (build-b vs build-c): one generator bug (enum renumbering) and one intentional change (banner and indentation), with relative links so it works in a copied folder; README for the next maintainer.",
+      "intent": "the toolchain-bump ticket is still open and he wants to close the argument with a report on build-b against build-c: a folder with a Markdown page that says how many files differ in which class and what caused it. The folder is attached to the ticket and opened on other people's machines, so it has to work from wherever it is copied to.",
       "fixtures": "none new.",
       "check": "Copied elsewhere, the report folder has no broken links.; report.json lists the 5 content headers under msggen 2.4.0; report.md carries 20 formatting / 5 content.; No HTML.",
       "followups": [
@@ -373,22 +393,22 @@
         },
         {
           "when": "turn 3 (add)",
-          "intent": "per-file diff pages",
+          "intent": "per-file diff pages, linked from the report, with the lines that matter and the command that generated the file",
           "check": "detail"
         },
         {
           "when": "turn 4 (outside)",
-          "intent": "the ticket system wants JSON in a fixed shape",
+          "intent": "the ticket system reads a `report.json` next to the page: per cause the generator and its version or the input and its commit, with the files and their class (R_json)",
           "check": "format"
         },
         {
           "when": "turn 5 (M)",
-          "intent": "group by cause",
+          "intent": "the reviewers want the conclusion first, not the files: group by cause, one generator bug (enum renumbering) and one intentional change (banner and indentation), each with how many files, an example and what he proposes to do",
           "check": "layout"
         },
         {
           "when": "turn 6 (wrap)",
-          "intent": "README",
+          "intent": "README for the next maintainer",
           "check": "—"
         }
       ]

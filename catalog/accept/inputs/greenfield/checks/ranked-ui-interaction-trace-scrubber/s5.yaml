@@ -1,0 +1,45 @@
+# s5 -- Compare builds (add). Truth: truth/truth.json (s5, s5_rerun).
+session: 5
+rules:
+  R_pair_by_key: 'Turn 2 (X): the 4.13 recording starts with a click, so keys are paired by the nth typed character, not by seq; per-key latencies on both builds.'
+  R_noise: 'Turn 4 (T): two recordings of the same build must not report a moved stage.'
+specs:
+- id: s5.paint_moved
+  severity: unmissable
+  action: {name: diff_builds, args: {before: '{in:a}', after: '{in:b}'}}
+  inputs: {a: samples/captures/builds/keypress_4.12.0.trace.json, b: samples/captures/builds/keypress_4.13.0.trace.json}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.stages.paint.delta_ms, tol: 0.4, match: any}
+  - {compare: regex, value: '(?i)paint[^\n]*(moved|slower|regress|changed|up)|(moved|slower|regress|changed)[^\n]*paint'}
+  how_they_know: 4.13 added avatar drawing to the patient list paint; QA says typing feels about 6 ms heavier and
+    the diff does not point at paint
+- id: s5.stage_medians
+  action: {name: diff_builds, args: {before: '{in:a}', after: '{in:b}'}}
+  inputs: {a: samples/captures/builds/keypress_4.12.0.trace.json, b: samples/captures/builds/keypress_4.13.0.trace.json}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.stages.paint.median_a_ms, tol: 0.3, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s5.stages.paint.median_b_ms, tol: 0.3, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s5.stages.layout.median_a_ms, tol: 0.3, match: any}
+  how_they_know: the paint median is about 3.3 ms on 4.12 and 9.4 ms on 4.13 by his own reading of the slices; the
+    tool's medians are far off (double-counted nested slices or the click included)
+- id: s5.pair_by_key
+  rule_id: R_pair_by_key
+  action: {name: diff_builds, args: {before: '{in:a}', after: '{in:b}'}}
+  inputs: {a: samples/captures/builds/keypress_4.12.0.trace.json, b: samples/captures/builds/keypress_4.13.0.trace.json}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s5.pairs.5.delta_ms, tol: 0.5, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s5.pairs.0.latency_b_ms, tol: 0.5, match: any}
+  how_they_know: per key the 4.13 build is 5-8 ms slower; the tool lines up 4.13's click with 4.12's first l and
+    shows swings of almost 20 ms
+- id: s5.rerun_no_move
+  rule_id: R_noise
+  action: {name: diff_builds, args: {before: '{in:a}', after: '{in:b}'}}
+  inputs: {a: samples/captures/builds/keypress_4.12.0.trace.json, b: check_inputs/keypress_4.12.0_rerun.trace.json}
+  expected:
+  - {compare: regex, value: '(?i)no stage moved|nothing moved|no (significant |real )?(change|difference|regression)|none moved|unchanged|no stage'}
+  how_they_know: two runs of the same 4.12 build differ only by noise (all stages within a millisecond) and the tool
+    reports a moved stage
+- id: s5.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

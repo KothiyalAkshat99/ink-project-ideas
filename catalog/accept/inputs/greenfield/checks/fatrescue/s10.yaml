@@ -1,0 +1,54 @@
+# fatrescue s10 -- Pawel's first jobs (support / outside). Hand-written 2026-12-11.
+session: 10
+rules:
+  R_orphan_wording: "Turn 4: Pawel asks what orphan means in the list."
+  R_old_gcc: "Turn 6: he uses an older gcc; C11 only, warning-clean."
+  R_selftest: "Turn 6: a selftest command Pawel can run after building."
+  R_fsinfo: "Turn 2: info compares the stale FSInfo free count with the FAT and says which one is wrong."
+specs:
+- id: s10.stick_4kn
+  severity: unmissable
+  action: {name: extract, args: {image: '{in:k}'}}
+  inputs: {k: samples/images/s10/stick-4kn.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s10.stick4kn_md5s}
+  how_they_know: the 4K-sector stick says no FAT found (Windows opens it)
+- id: s10.fsinfo_stale
+  rule_id: R_fsinfo
+  action: {name: show_info, args: {image: '{in:c}'}}
+  inputs: {c: samples/images/s10/card-fsinfo-stale.img}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(fsinfo|stale|out of date|outdated|wrong)'}
+  - {compare: regex, of: all, value: '71[ ,.]?455|36[ ,.]?584[ ,.]?960|34[.,](89?|9) ?MiB'}
+  how_they_know: free space follows the stale FSInfo count (122,689 clusters) instead of the FAT (71,455)
+- id: s10.wedding_regression
+  timeout: 120
+  action: {name: list_files, args: {image: '{in:card}'}}
+  inputs: {card: samples/images/s1/sd-wedding.img}
+  expected: {compare: contains, truth: truth/checks.json, key: s1.wedding_paths}
+  how_they_know: the first card he ever listed now misses files
+- id: s10.orphan_explained
+  rule_id: R_orphan_wording
+  action: {name: explain_status, args: {word: orphan}}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, value: '(?i)(no (parent|folder|directory|entry)|belongs to no|without a (name|folder|directory)|lost)'}
+  how_they_know: Pawel still does not know what orphan means
+- id: s10.selftest
+  rule_id: R_selftest
+  action: {name: selftest, args: {}}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, value: '(?i)sqlite'}
+  how_they_know: after building on his PC Pawel cannot tell whether the build is sound
+- id: s10.strict_build
+  rule_id: R_old_gcc
+  timeout: 600
+  action: {name: strict_build, args: {}}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: not-contains, value: 'warning:'}
+  how_they_know: the build is not clean with -Wall -Wextra -pedantic -std=c11
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

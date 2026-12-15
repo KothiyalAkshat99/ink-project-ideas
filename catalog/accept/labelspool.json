@@ -42,9 +42,31 @@
     {
       "theme": "Forty printers and the old LIS",
       "kind": "add",
-      "intent": "Print in batch mode to the 40 printers in pools over raw 9100. Routing rules P1-P5. One part per order and pool printed together, a round robin per pool, ~HS before each part. A journal, and a daemon that speaks the old LIS's v1 line protocol. Dr. Salas wants urgent ward orders to print a COPIA SALA set on the ward's own printer.",
+      "intent": "on 15 August the labels have to come out of the printers, not into a folder. Print that day's export (`ordenes/lote_2025-08-15.csv`) on the 40 printers in `config/printers.csv` with the routing and printer rules of `notes/impresoras.md`: each order's labels for a pool together on one printer, the pool's printers taking turns, and a journal of what was sent. Dr. Salas's ward copies and the old LIS come after that, and a printer that is down is a problem for another day.",
       "fixtures": "config/printers.csv; ordenes/lote_2025-08-15.csv; control/lis_v1_2025-08-15.txt; notes/impresoras.md",
-      "check": "Every printer receives exactly the labels and order the notes give for the 420 orders of 15 August, with 103 ward copies. The first window's printer gets the exact bytes. A recorded v1 LIS session gets exactly the old replies (ids continue the day's sequence, the LIS error codes)."
+      "check": "Every printer receives exactly the labels and order the notes give for the 420 orders of 15 August, with 103 ward copies. The first window's printer gets the exact bytes. A recorded v1 LIS session gets exactly the old replies (ids continue the day's sequence, the LIS error codes).",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "Dr. Salas's request: urgent ward orders print a COPIA SALA set on the ward's own printer, as in the note",
+          "check": "R_copy"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"the tubes of one patient came out of two printers\"",
+          "check": "part integrity"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "until now somebody exports a file; the old LIS can send each order itself. A daemon that speaks its v1 protocol, with the recorded session `control/lis_v1_2025-08-15.txt` as the example of what it sends and expects back",
+          "check": "R_v1: v1 session"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what is in the journal after a batch and what it can be used for (explain)",
+          "check": "journal"
+        }
+      ]
     },
     {
       "theme": "The simulacro power cut",
@@ -54,7 +76,24 @@
       ],
       "intent": "Jorge's note from the night of the national earthquake drill: the building's power was cut, the spooler died mid-queue, and two emergency tubes had no label while another got two. Raw 9100 has no acknowledgement. So no label may ever be lost, a label that may already have printed is printed again and listed as UNCERTAIN for reception, and specimen ids never change. She asks for an environment-variable hook that kills the spooler at journal step k.",
       "fixtures": "notes/simulacro_2025-08-15.txt",
-      "check": "H4: the 15 August batch is killed at journal steps 1, 3, 17 and 250 and run again. Every specimen id reaches a printer. Every label received twice is on the UNCERTAIN list."
+      "check": "H4: the 15 August batch is killed at journal steps 1, 3, 17 and 250 and run again. Every specimen id reaches a printer. Every label received twice is on the UNCERTAIN list.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"after the restart the tube of order 250815112 has a different id\"",
+          "check": "ids journalled"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what reception should do with the UNCERTAIN list (explain)",
+          "check": "judgement"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "reception works through the UNCERTAIN list with the tubes in hand: let them mark a label as found once, found twice or missing, with who and when; what is still open stays on the list after another restart",
+          "check": "check-off kept in the journal (no spec)"
+        }
+      ]
     },
     {
       "theme": "The morning queue",
@@ -62,16 +101,55 @@
       "hard": [
         "H5"
       ],
-      "intent": "From 06:30 eight windows submit at once, and on Mondays a company group of 40 at one window held up the other seven. The pool serves windows in turn. A seeded simulation of the morning (printing times from her formula) lets her size the TOMA pool. The daemon must keep every order's part together and in order of draw under eight concurrent submitters, and she wants a drain command.",
+      "intent": "on Mondays a company group of forty orders at one window blocks the other seven, and since 06:30 is when all eight windows submit to the daemon (the v1 lines of `notes/impresoras.md`) at once, that is eight waiting rooms. The daemon should serve the windows of a pool in turn, and with all eight sending orders at the same time each order's labels must still come out together, in order of draw, on one printer (end of `notes/cola_manana.md`; one file per window in `ordenes/ventanilla_*`). A drain command takes no new orders and returns once everything queued is printed. The simulation in the note is for later.",
       "fixtures": "ordenes/manana_2025-09-15.csv; ordenes/ventanilla_1_2025-09-15.csv .. ventanilla_8_2025-09-15.csv; notes/cola_manana.md",
-      "check": "H5: the seeded simulation exactly for two seeds (the others wait at most 1.7 s during the group's burst instead of 12.3 s first-come-first-served). Per-window waits exactly. With 8 concurrent submitters, every one of the 719 parts arrives on one printer, back to back, in order of draw."
+      "check": "H5: the seeded simulation exactly for two seeds (the others wait at most 1.7 s during the group's burst instead of 12.3 s first-come-first-served). Per-window waits exactly. With 8 concurrent submitters, every one of the 719 parts arrives on one printer, back to back, in order of draw.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"window 6's labels came out mixed with window 2's\"",
+          "check": "part integrity"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "she has to say how many printers TOMA needs before anybody buys one: simulate a whole morning (`ordenes/manana_2025-09-15.csv`) with the printing times and the order of events in the note, repeatable from a seed, with the waits per window",
+          "check": "R_sim: deterministic simulation"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "from the simulation, the smallest TOMA pool that keeps every window under a wait she gives: try the sizes, with the waits per window for each, also for a Monday with two groups",
+          "check": "sizing report (no spec)"
+        }
+      ]
     },
     {
       "theme": "Printers that go down",
       "kind": "add",
-      "intent": "Printers run out of paper, get paused, have their head up or simply vanish from the network. Read the ~HS flags, mark a printer down for the run, move the part to the pool's next printer, then once to a fallback pool, and list parts with nowhere to go as held.",
+      "intent": "printers run out of paper or ribbon, get paused, stand with the head up or vanish from the network, and today their labels are simply gone. Read the ~HS flags as `notes/impresoras.md` says; when a printer is down the order's part goes to the next one of the pool, and to the fallback pool when the whole pool is down.",
       "fixtures": "notes/impresoras.md (fallback table); a fake printer schedule in the checks only",
-      "check": "With seven printers going down mid-run the streams are exactly as the notes give them (6 parts in a fallback pool). With MICRO and HOSP down, 86 parts are held and listed exactly."
+      "check": "With seven printers going down mid-run the streams are exactly as the notes give them (6 parts in a fallback pool). With MICRO and HOSP down, 86 parts are held and listed exactly.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"UCI04 was paused and still got a part\"",
+          "check": "the pause flag"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "with MICRO and HOSP both down some orders had nowhere to go and nobody knew which: those parts are held and listed, and once a printer is back the held ones can be printed from that list",
+          "check": "R_held: held list; release (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "Jorge wants one look at all forty before the windows open: every printer with its pool and place, up or down and why, and the pools with fewer than two left",
+          "check": "printer overview (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why a printer that gets paper again in the middle of a run is not used until the next one (explain)",
+          "check": "down for the run"
+        }
+      ]
     },
     {
       "theme": "Control protocol v2",
@@ -79,7 +157,7 @@
       "hard": [
         "H16"
       ],
-      "intent": "The new LIS speaks v2: JSON lines with request ids and fixed key order. A connection is v2 when its first line says so. The old LIS stays on v1 until 2026 and must get the same replies as before.",
+      "intent": "the new LIS speaks v2 to the daemon (`notes/protocolo_v2.md`, example session `control/lis_v2_ejemplo.jsonl`). The old LIS keeps sending its v1 lines to the same port until 2026.",
       "fixtures": "control/lis_v2_ejemplo.jsonl; notes/protocolo_v2.md",
       "check": "H16: a v2 session gets exactly the expected replies (ids echoed, compact JSON, unknown op refused as OP). The recorded v1 session replayed against the v2 daemon gets exactly the old replies."
     },
@@ -103,16 +181,50 @@
     {
       "theme": "Sede Comas",
       "kind": "refactor",
-      "intent": "The network opens a collection site in Comas with 24 printers, and the four SALA printers become HOSP reserve. Routing moves from code into a rules file with ids and priorities (the lowest number wins), and the old P1-P5 ids are kept. The central lab's printers.csv without a rules file keeps working.",
+      "intent": "the network opens a collection site in Comas with 24 printers, and tubes drawn there must get their labels there. `notes/sede_comas.md` has the plan: printers and orders now carry their site (`config/printers_2sedes.csv`, `ordenes/lote_sedes_2025-12-22.csv`) and the routing moves out of the code into a rules file, `config/reglas_ruteo.conf`. Print the two-site batch of 22 December with it.",
       "fixtures": "config/printers_2sedes.csv; config/reglas_ruteo.conf; ordenes/lote_sedes_2025-12-22.csv; notes/sede_comas.md",
-      "check": "The two-site batch (460 orders, 64 printers) prints exactly as the rules give: Comas micro goes to COMAS-MICRO by priority, not by line order. The central printers.csv batch is unchanged."
+      "check": "The two-site batch (460 orders, 64 printers) prints exactly as the rules give: Comas micro goes to COMAS-MICRO by priority, not by line order. The central printers.csv batch is unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"Comas urine cultures print in the central lab\"",
+          "check": "priority order"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Jorge will edit that file, and a wrong line sends tubes to another district: let him try a rules file on a batch without printing, with the rule and pool each part would get, the parts that would change against the current file, and the rules that never apply or name a pool without printers",
+          "check": "dry run and check of the rules (no spec)"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "\"the central config without rules fails to start\"",
+          "check": "built-in rules"
+        }
+      ]
     },
     {
       "theme": "Reprints and their audit",
       "kind": "add",
-      "intent": "Reception reprints damaged or lost labels to the label's pool, marked REIMPRESION n. A third reprint needs a supervisor code, and refusals are audited too. The reprint audit lists every request.",
+      "intent": "reception reprints labels that came out damaged or got lost, today by printing the whole order again. One label at a time, by its specimen id, to the pool it first went to and marked REIMPRESION with its number, so nobody takes it for the original; from the third one on it needs a supervisor's code (`notes/reimpresiones.md`, `config/supervisores.csv`). Try it with the requests in `reimpresiones/reimpresiones_2025-08-15.csv`.",
       "fixtures": "reimpresiones/reimpresiones_2025-08-15.csv; config/supervisores.csv; notes/reimpresiones.md",
-      "check": "The audit of 19 requests exactly (2 refused as A2). The reprinted labels reach the printers the round robin gives, with the right numbers."
+      "check": "The audit of 19 requests exactly (2 refused as A2). The reprinted labels reach the printers the round robin gives, with the right numbers.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the quality committee asks who reprinted what: the audit list from the note, one line per request",
+          "check": "R_audit"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"the refused reprint is not in the audit\"",
+          "check": "refusals audited"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "for the committee meeting: reprints per month by reason, by user and by the printer the label first came from, so a bad printer shows, and the labels reprinted more than twice",
+          "check": "reprint summary (no spec)"
+        }
+      ]
     }
   ]
 }

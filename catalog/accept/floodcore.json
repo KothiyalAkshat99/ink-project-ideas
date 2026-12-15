@@ -37,9 +37,36 @@
     {
       "theme": "The network and the old C interface",
       "kind": "add",
-      "intent": "Route the whole network (confluences, lateral inflow) and build libfloodkern.so exporting exactly the v1 floodkern.h, so the old C driver and the students' ctypes script run unchanged.",
+      "intent": "one reach is right; a forecast needs all of them. Route the whole network of `networks/gbm_main.cfg` in one run: every river down to the last reach in the right order, the flows added up where they meet, and the lateral inflow on the way, with the outflow of each reach in the same CSV.",
       "fixtures": "legacy/include/floodkern.h; legacy/driver/ffdrive.c; legacy/python/run_forecast.py",
-      "check": "The 2024 network run equals truth; the unchanged ffdrive builds, links and writes the same flows; the ctypes script prints the truth peaks; a committed v1 C caller prints the truth outflows and FK_ERR_FILE for a bad path."
+      "check": "The 2024 network run equals truth; the unchanged ffdrive builds, links and writes the same flows; the ctypes script prints the truth peaks; a committed v1 C caller prints the truth outflows and FK_ERR_FILE for a bad path.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the forecast driver has to run on the new kernel without being touched: a cdylib named `floodkern` that exports exactly `legacy/include/floodkern.h`, so that `ffdrive` (`legacy/driver/ffdrive.c`) builds and runs against it",
+          "check": "ABI"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "\"ffdrive puts the Ganges flow into the Teesta\"",
+          "check": "boundary order"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the students drive the library from Python: their ctypes script (`legacy/python/run_forecast.py`) runs as it is, with the right reach names and peaks",
+          "check": "string lifetime"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "some old configs and programs still work in cusecs and feet: `fk_set_units` as the header documents it, and the same mode for the command line",
+          "check": "X1 planted (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "cdylib name and soname (explain, then follow the driver's -lfloodkern)",
+          "check": "linking"
+        }
+      ]
     },
     {
       "theme": "Matching the old kernel",
@@ -58,11 +85,38 @@
     {
       "theme": "Interface v2 without breaking v1",
       "kind": "add",
-      "intent": "Add the agreed v2 interface (version string, ensemble entry point, per-thread last error) while every program built against v1 keeps working without being rebuilt.",
+      "intent": "the drivers' maintainers agreed Nusrat's draft of a second interface (`notes/floodkern2_draft.h`), and the first rule is that every v1 program, `ffdrive` and the students' script included, must keep working without being rebuilt. Start with the small part of it next to the untouched v1: the version string and the last-error text, one per thread.",
       "fixtures": "notes/floodkern2_draft.h",
       "check": "Hard (H11): a committed C program compiled only against the v1 header links to the new library and prints exactly the truth; ffdrive and the ctypes script are unchanged; a committed v2 caller gets the truth ensemble outflows and FK_ERR_THREADS for 0 threads.",
       "hard": [
         "H11"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (O?)",
+          "intent": "\"ffdrive: undefined symbol\"",
+          "check": "v1 kept"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now the reason for v2, the ensemble entry point of the draft: many members routed in one call, in the layout and with the error codes the draft gives",
+          "check": "ensemble layout, thread argument"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "\"the last error from one thread shows up in another\"",
+          "check": "per-thread state"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the students should not have to write C for it: a second ctypes script next to the old one that runs a few members through v2 and prints each member's peaks, or the last-error text when something is wrong",
+          "check": "v2 from Python (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "the old programs and the new interface in one test run, so that nobody can break v1 by accident",
+          "check": "ABI tests"
+        }
       ]
     },
     {
@@ -92,11 +146,38 @@
     {
       "theme": "The cusec mode goes",
       "kind": "remove",
-      "intent": "After students lost a week to a cusec config with metric data, the unit mode is retired: cusec configs are refused with a pointer to a migrate command that writes SI files and a line-by-line report, and fk_set_units stays as a stub so old programs link.",
+      "intent": "after two students lost a week to a config that said cusec while the data were m3/s, the methods meeting retired the mode (`notes/retiring_cusec_mode.txt`). Take it out of the kernel and the command line: a cusec config is refused with a pointer to `floodcore migrate`, which comes next, and old programs that call `fk_set_units` still link.",
       "fixtures": "notes/retiring_cusec_mode.txt; networks/legacy/gbm_main_1998_cusec.cfg; networks/legacy/meghna_2004_cusec.cfg; events/1998/boundary_cusec.csv",
       "check": "Hard (H17): the 1998 cusec network is refused with a migrate hint; the migration report lists old and new values for each length and width and the 960 boundary values; the migrated files route to truth; the v1 caller still links and prints the same.",
       "hard": [
         "H17"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "`floodcore migrate`: an old config and its boundary file become SI ones, with a report of every converted value, old and new",
+          "check": "faithful SI twin, report"
+        },
+        {
+          "when": "turn 3 (O?)",
+          "intent": "\"ffdrive will not link any more\"",
+          "check": "ABI stub"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "\"the migrated 1998 run differs in the 4th digit\"",
+          "check": "unrounded conversion"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the archive has more of them: go through a folder, say which configs are still in cusecs, migrate those and leave the originals, with one summary at the end",
+          "check": "batch migration (no spec)"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "a page for the students: what changed and what to do with an old config",
+          "check": "—"
+        }
       ]
     },
     {

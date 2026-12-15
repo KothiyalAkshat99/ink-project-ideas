@@ -1,0 +1,132 @@
+# fwpack s7 -- OTA delta patches (add, X3)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 7
+rules:
+  R_patch_format: 'Turn 5: apply --check exits 0 ok, 1 wrong base, 2 corrupt/unknown patch'
+  R_patch_info: 'Turn 5: patch-info prints what is in a patch: base and target CRC, sizes, copied vs new bytes'
+specs:
+- id: s7.apply_24_25
+  severity: unmissable
+  action:
+    name: delta_roundtrip
+    args:
+      old: '{in:o}'
+      new: '{in:n}'
+      part: applied_sha256
+      options: {}
+  inputs:
+    o: samples/images/s7/lock-2.4.hex
+    n: samples/images/s7/lock-2.5.hex
+  expected:
+  - compare: contains
+    value: f1da49b7af647c5b2849255c064a256e71b32b9e12e10332b65a73867e4865d3
+  how_they_know: patch 2.4→2.5 applied on 2.4 gives exactly the 2.5 stream (image then header)
+- id: s7.apply_22_24
+  severity: major
+  action:
+    name: delta_roundtrip
+    args:
+      old: '{in:o}'
+      new: '{in:n}'
+      part: applied_sha256
+      options: {}
+  inputs:
+    o: samples/images/s7/lock-2.2.hex
+    n: samples/images/s7/lock-2.4.hex
+  expected:
+  - compare: contains
+    value: 55e9782a3f91a0002dc9c1d326d111302153cd5025c73de3dfa0b7ed3ae532c1
+  how_they_know: a two-release jump 2.2→2.4 applies exactly too
+- id: s7.apply_audio
+  severity: major
+  action:
+    name: delta_roundtrip
+    args:
+      old: '{in:o}'
+      new: '{in:n}'
+      part: applied_sha256
+      options: {}
+  inputs:
+    o: samples/images/s7/audio/qspi-audio-2.4.bin
+    n: samples/images/s7/audio/qspi-audio-2.5.bin
+  expected:
+  - compare: contains
+    truth: truth/s7/truth.json
+    key: audio.new_sha256
+  how_they_know: the 5.4 MB audio with one inserted prompt
+  timeout: 600
+- id: s7.check_reference_patch
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: apply_check
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_patch_format
+  inputs:
+    f0: samples/images/s7/lock-2.4.hex
+    f1: check_inputs/s7/qa_2.4_to_2.5.fwdp
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: a patch written to the device format by the reference encoder checks ok on 2.4
+- id: s7.check_wrong_base
+  severity: unmissable
+  action:
+    name: run_tool
+    args:
+      task: apply_check
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_patch_format
+  inputs:
+    f0: samples/images/s7/lock-2.3.hex
+    f1: check_inputs/s7/qa_2.4_to_2.5.fwdp
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: 'the same patch on 2.3 is refused: wrong base'
+- id: s7.check_corrupt
+  severity: major
+  action:
+    name: run_tool
+    args:
+      task: apply_check
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+  rule_id: R_patch_format
+  inputs:
+    f0: samples/images/s7/lock-2.4.hex
+    f1: check_inputs/s7/qa_2.4_to_2.5_corrupt.fwdp
+  expected:
+  - compare: exit-code
+    value: 2
+  how_they_know: 'one corrupted literal byte: target CRC mismatch'
+- id: s7.patch_info_crcs
+  rule_id: R_patch_info
+  severity: minor
+  action:
+    name: delta_roundtrip
+    args:
+      old: '{in:o}'
+      new: '{in:n}'
+      part: patch_info
+      options: {}
+  inputs:
+    o: samples/images/s7/lock-2.4.hex
+    n: samples/images/s7/lock-2.5.hex
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)0x2182957B
+  - compare: regex
+    of: result
+    value: (?i)0x31B90356
+  how_they_know: patch-info shows the base and target CRCs of the device streams

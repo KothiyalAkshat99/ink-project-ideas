@@ -1,0 +1,42 @@
+# s10 -- Reproducible breakdown (refactor). Truth: truth/truth.json (s10, s7).
+session: 10
+rules:
+  R_changed_input: 'Turn 3 (B?): a recipe whose input file changed since it was saved refuses to run (or says so) instead
+    of giving different numbers.'
+  R_runbook: 'Turn 5: a runbook section tells the next on-call how to apply offsets, read the p99 tail and rerun a recipe.'
+specs:
+- id: s10.recipe_rerun
+  severity: unmissable
+  action: {name: recipe_rerun, args: {file: '{in:w}', offsets: '{in:o}'}}
+  inputs: {w: samples/confirm-p99/window_1400.jsonl, o: samples/confirm-p99/clock_offsets.toml}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s10.p99_s, tol: 0.0015, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s10.tail_total_sum_s, rel_tol: 0.001, match: any}
+  how_they_know: the payments lead reruns her recipe and does not get the p99 of 93.81 s and the 15 jobs from the
+    post-mortem
+- id: s10.rerun_identical
+  action: {name: recipe_rerun, args: {file: '{in:w}', offsets: '{in:o}'}}
+  inputs: {w: samples/confirm-p99/window_1400.jsonl, o: samples/confirm-p99/clock_offsets.toml}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two reruns of the same recipe print different output
+- id: s10.changed_input
+  rule_id: R_changed_input
+  action: {name: recipe_changed_input, args: {file: '{in:w}', offsets: '{in:o}', changed_file: '{in:c}'}}
+  inputs: {w: samples/confirm-p99/window_0900.jsonl, o: samples/confirm-p99/clock_offsets.toml, c: check_inputs/window_0900.jsonl}
+  expected:
+    any_of:
+    - {compare: exit-code, value: nonzero}
+    - {compare: regex, of: all, value: '(?i)chang|mismatch|checksum|sha|hash|differ|modified'}
+  how_they_know: someone re-exported the 09:00 file and the recipe silently gave new numbers
+- id: s10.runbook
+  rule_id: R_runbook
+  action: {name: read_runbook, args: {}}
+  expected:
+  - {compare: regex, value: '(?i)offset'}
+  - {compare: regex, value: '(?i)recipe'}
+  - {compare: regex, value: '(?i)p99|percentile'}
+  how_they_know: the runbook section does not tell the next on-call how to rerun a breakdown with the clock offsets
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails
