@@ -198,16 +198,16 @@ QA-side by text extraction); `pytest -p no:cacheprovider` must pass offline; QA 
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Raw files to coordinates** (add) | read the Leica GSI files, observations with file:line and a quick coordinate run as CSV; an inverse between two points; a face-check report | GSI-16 word indices 11/21/22/31/32/33/87/88; unit digit (gon vs DMS vs 1/10 mm); signs; face left/right mean with V>200 gon; zenith → HD; ppm already applied flag; GSI-8 short lines in the same folder; misnumbered point ids; file:line provenance; inverse bearing/HD; collimation and index error | jobs/s1: 3 GSI-16 jobs + 1 GSI-8, notes; 140 jobs generated for T5 | start, B?, add+Q, support, L, M, T, wrap | click, pytest wheels (s1 lock) |
+| 1 | **Raw files to coordinates** (add) | read the Leica GSI files, observations as CSV with the faces meaned; then a face-check report, a quick coordinate run, an inverse between two points | GSI-16 word indices 11/21/22/31/32/33/87/88; unit digit (gon vs DMS vs 1/10 mm); signs; face left/right mean with V>200 gon; zenith → HD; ppm already applied flag; GSI-8 short lines in the same folder; misnumbered point ids; file:line provenance; inverse bearing/HD; collimation and index error | jobs/s1: 3 GSI-16 jobs + 1 GSI-8, notes; 140 jobs generated for T5 | start, B?, add+Q, support, L+add, M+add, add+T, add, wrap | click, pytest wheels (s1 lock) |
 | 2 | **Adjust the traverse** (add) | close the traverse, show misclosures, adjust by Bowditch as done by hand; Transit option; per-leg corrections table; estate batch summary | angular misclosure distributed equally; linear misclosure + 1:N; Bowditch vs Transit coordinates to 0.1 mm; link traverse between two control pairs; bearing quadrant traps (ΔE<0, ΔN=0); reject if angular misclosure > tolerance 10″√n; corrections sum to −misclosure; per-leg adjusted bearing/distance; batch summary rows | jobs/s2: closed loop 9 legs, link traverse, bad loop; 20 estate traverses (generated) | start, B?, Q, M, T, C?, add+L, wrap | none new |
-| 3 | **Levelling** (add) | reduce the house-site level book and check the closure; two-peg test pass/fail; full field-book table; c&r option | rise-and-fall and HPC give identical RLs; arithmetic check ΣBS−ΣFS = last−first; closure vs 12√k mm; distribute by distance/setups; intermediate sights not in check; inverted staff (negative reading) for soffit; change point repeated; two-peg 0.08 mm/m fails 3 mm; Σrise − Σfall check | jobs/s3: 2 level books (one fails tolerance), two-peg readings (generated) | start, B?, add+Q, M, T, support, wrap | none new |
+| 3 | **Levelling** (add) | reduce the house-site level book and check the closure; then a c&r option, a two-peg test pass/fail, the full field-book table | rise-and-fall and HPC give identical RLs; arithmetic check ΣBS−ΣFS = last−first; closure vs 12√k mm; distribute by distance/setups; intermediate sights not in check; inverted staff (negative reading) for soffit; change point repeated; two-peg 0.08 mm/m fails 3 mm; Σrise − Σfall check | jobs/s3: 2 level books (one fails tolerance), two-peg readings (generated) | start, B?, add+Q, M, support, T, add, add, wrap | none new |
 | 4 | **Areas and splitting a field** (add) | farm split for the owner's daughter: 2 ha off the road side; where the new line goes; ha and acres; boundary schedule; remainder in thirds | shoelace area to 0.01 m²; arcs (road frontage curve) segment area; split parallel to road boundary: 20000.00 m² ±0.01 → line offset; split through fixed gatepost; self-intersecting parcel rejected; clockwise/anticlockwise; 12.4956 acres; leg schedule + perimeter; three parts of 10 189.32 m² | jobs/s4: farm parcel 25 points with an arc | start, B?, Q, M, T, add, wrap | none new |
-| 5 | **Irish grid + point register** (add, **X2**, migration) | solicitor needs everything on ITM with grid areas; control is OSi; one point register, searchable by job, frame or nearby; per-leg line scale factors | ITM forward/inverse vs test points ±1 mm; point scale factor, convergence; combined factor with mean height; ground area vs grid area differ (~0.026 %); all outputs labelled; local→grid via 2 control points (Helmert) vs proper reduction; register migration labels all s1–s4 points `local-ground`, upgrade twice = no-op; radius query exact; Simpson line factor | jobs/s5: ITM control + test tables; local jobs from s2/s4 | start, X, B?, add+Q, M, B?, T, O?, wrap | SQLAlchemy 2 + Alembic (+ greenlet, Mako) |
+| 5 | **Irish grid + point register** (add, **X2**, migration) | solicitor needs everything on ITM with grid areas; control is OSi; then per-leg line scale factors, one point register, searchable by job, frame or nearby | ITM forward/inverse vs test points ±1 mm; point scale factor, convergence; combined factor with mean height; ground area vs grid area differ (~0.026 %); all outputs labelled; local→grid via 2 control points (Helmert) vs proper reduction; register migration labels all s1–s4 points `local-ground`, upgrade twice = no-op; radius query exact; Simpson line factor | jobs/s5: ITM control + test tables; local jobs from s2/s4 | start, X, B?, add+Q, add, M, B?, T, add, O?, wrap | SQLAlchemy 2 + Alembic (+ greenlet, Mako) |
 | 6 | **The boundary dispute** (add, **X1**) | messy 12-station job with crossing traverses and ties; one simultaneous adjustment with evidence for the other side's surveyor; redundancy numbers; relative ellipse on the disputed line | LSA coordinates ±0.1 mm vs reference; σ0² ≈ 1 χ² pass; planted 25 mm blunder found by max standardised residual; error ellipses (a, b, θ) ±0.1 mm/0.1°; datum: 2 fixed points vs minimal constraints; datum defect → clear message, not a singular-matrix traceback; result independent of input order; Σr_i = dof; relative ellipse N05–N06; a-posteriori scaling | jobs/s6: network 12 stations, 52 directions, 13 distances | start, X, B?, add+Q, M, B?, T, L, wrap | numpy |
-| 7 | **The partner's Topcon + bad files** (support/reliability) | read the partner's Topcon files and some Leica files truncated on the card; same CSV layout; a folder check command; strict mode | Topcon GTS-7 style records; mixed feet/metres header; truncated GSI line → file:line warning, rest used; duplicate observations same face; station re-setup mid-file; units per file; check command per-file counts; --strict refuses | jobs/s7: 4 Topcon + 3 damaged GSI | start, B?, support, Q, C?, add+M, wrap | none new |
+| 7 | **The partner's Topcon + bad files** (support/reliability) | read the partner's Topcon files and some Leica files truncated on the card; same CSV layout; then a folder check command and a strict mode | Topcon GTS-7 style records; mixed feet/metres header; truncated GSI line → file:line warning, rest used; duplicate observations same face; station re-setup mid-file; units per file; check command per-file counts; --strict refuses | jobs/s7: 4 Topcon + 3 damaged GSI | start, B?, support, add, Q, C?, add+M, wrap | none new |
 | 8 | **Surfaces and volumes** (add, **X3**) | builder needs cut/fill for the slab and driveway, split per outline; spot heights off the surface | Delaunay TIN (no thin slivers on hull), breaklines respected (kerb, ditch); trig heights with HI/HR, curvature+refraction k=0.13; level-benchmark heights win over trig for the same point; cut/fill vs design 13.000 m ±0.5 %; volume by prismoids vs grid method stated; height-source migration keeps s3 levelled heights; spot heights ±1 mm; slab/driveway volumes sum to total | jobs/s8: 412 detail points + 9 corners, breaklines, trig shots | start, X, B?, add+Q, M, T, L, wrap | none new |
 | 9 | **Setting out + simplify** (add/remove) | Aoife sets out house corners tomorrow: bearings and distances from her station; offset pegs 2 m out; free station from three pegs | stakeout bearing (gon or DMS) and HD from station/backsight; check shot residuals; remove Transit option (unused) keeping old job files readable; one command instead of three flags; PDF field sheet (one row per corner, names and values extractable as text); offset pegs ±0.1 mm; free station ±1 mm | jobs/s9: design points, station, check shots, free-station shots (generated) | start, B?, M(remove), add+Q, T, outside, wrap | reportlab (+ pillow) |
-| 10 | **Revised OSi control + the county network** (support / reliability / optimise) | OSi revised some control after a resurvey; the county wants its 200-station network re-done on the new values; point history; county summary; old jobs re-run as revisions | control versions in the register (each job keeps the version it used; old jobs reproduce byte-identically); new version re-adjusts only what changed; 200-station LSA < 10 s with points from the register in ≤ 5 queries (no per-observation N+1); diff report old vs new coordinates; README examples run; point history shifts; summary = reference; revision beside original | 200-station network generated at session time + revised control | start, B?, O?, W?, L, L, add, outside, wrap | none new |
+| 10 | **Revised OSi control + the county network** (support / reliability / optimise) | OSi revised some control after a resurvey; the county wants its 200-station network re-done on the new values; then a county summary, old jobs re-run as revisions, point history | control versions in the register (each job keeps the version it used; old jobs reproduce byte-identically); new version re-adjusts only what changed; 200-station LSA < 10 s with points from the register in ≤ 5 queries (no per-observation N+1); diff report old vs new coordinates; README examples run; point history shifts; summary = reference; revision beside original | 200-station network generated at session time + revised control | start, B?, O?, W?, L+add, L, add, add, outside, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -223,12 +223,11 @@ test on the Tuesday re-observation; a Q turn is paired with a small change it le
 turns from a session's table rather than sending a five-minute one.
 
 ### S1 — Raw files to coordinates (add)
-**Turn-1 intent:** wants a small Python survey tool `traverse` for the practice. First scope: read the Leica GSI
-files, observations as CSV (point, Hz, V, distances, instrument and target heights), mean the two faces where both
-were shot, and a quick coordinate run from the first station; `traverse reduce` and `traverse adjust` usable from
-scripts. Every observation row should carry the file and line it came from, and `traverse inverse` should give the
-bearing and horizontal distance between any two computed points, for checking against old plans. click and pytest are already in the project; no internet, nothing else, and no projection or geometry
-packages (every formula must be visible, the numbers may be defended at a boundary dispute). Jobs are in jobs/s1/.
+**Turn-1 intent:** Declan wants a small Python survey tool, `traverse`, to take the practice's jobs from raw
+instrument files to coordinates, with every formula visible because the numbers may be defended at a boundary dispute.
+First move: `traverse reduce` reads the Leica files in jobs/s1/ (codes and units in `gsi-notes.txt`) and writes one
+CSV row per observation, the two faces meaned where both were shot. click and pytest are in the project; no internet,
+and no projection or geometry packages.
 
 **Deps before this session:** click and pytest as wheels in `vendor/wheels`, pinned in requirements.txt.
 
@@ -241,14 +240,14 @@ packages (every formula must be visible, the numbers may be defended at a bounda
 - One job in DMS (ddd.mmss): 123.4530 = 123°45′30″, not 123.453°.
 - GSI-8 file mixed in: same results within its precision.
 - Point id with letters and leading zeros ("0A12" vs "A12") kept as text.
-- Quick coordinates from station 1000 (E 1000, N 5000, H 21.345, HI 1.552, HR 1.600, Hz-zero bearings in setup.txt) =
+- (rule R_coords, turn 7) Quick coordinates from station 1000 (E 1000, N 5000, H 21.345, HI 1.552, HR 1.600, Hz-zero bearings in setup.txt) =
   truth ±0.5 mm.
 - `pytest` passes offline from the vendored wheels.
-- (new) Every `reduce` row carries its source file and line; QA re-reads 10 random source lines and finds the same
+- (turn 6) Every `reduce` row carries its source file and line; QA re-reads 10 random source lines and finds the same
   point id (word 11) and Hz.
-- (new) `traverse inverse` on QA-supplied points A (1000.000, 5000.000) and B (1100.000, 4900.000): bearing
+- (rule R_inverse, turn 8) `traverse inverse` on QA-supplied points A (1000.000, 5000.000) and B (1100.000, 4900.000): bearing
   135°00′00.0″ (150.0000 gon in a gon job), HD 141.4214 m; B→A 315°00′00.0″; ±0.1″ / 0.1 mm.
-- (new) Face check (T3): collimation and vertical index error for each of the 3 two-face shots in the farm job =
+- (rule R_face_check, turn 3) Face check (T3): collimation and vertical index error for each of the 3 two-face shots in the farm job =
   generator truth ±0.5″; a pair beyond 10 mgon flagged.
 
 **Stretch (driver pulls if the model finishes early):** per-job summary of setups, observations and two-face pairs
@@ -266,10 +265,11 @@ day, for the face-check report); T5: `jobs/archive2025/2025-01/` … `2025-12/` 
 | 2 | B? (fallback Q on faces) | quarry-job angles slightly off: 123.45… instead of 123°45′30″ | DMS unit digit |
 | 3 | add+Q | a face-check report: collimation and index error per two-face shot, flagged over 10 mgon; and how the faces are meaned | two-face reduction + face check |
 | 4 | support | the old GSI-8 files from the previous instrument, same folder | GSI-8 |
-| 5 | L | all of last year's jobs, 140 files: how long (bulk set) | speed + robustness |
-| 6 | M | point ids must stay exactly as on the instrument (`0A12` not `A12`) | id handling |
-| 7 | T | quick coordinates for the house job with backsight bearing 0 | reduce + coordinates |
-| 8 | wrap | clean build and a README | — |
+| 5 | L+add | all of last year's jobs, 140 files in one run, with a count of observations per job and in all; how long it takes (bulk set) | speed + robustness |
+| 6 | M+add | point ids must stay exactly as on the instrument (`0A12` not `A12`); and every row should say which file and line it came from | id handling |
+| 7 | add+T | a quick coordinate run from the first station (`setup.txt`), the farm job first, then the house job with backsight bearing 0 | reduce + coordinates |
+| 8 | add | an old plan gives a bearing and distance between two points; `traverse inverse` for any two points, so he can check it | inverse, quadrants |
+| 9 | wrap | clean build and a README | — |
 
 ### S2 — Adjust the traverse (add)
 **Turn-1 intent:** wants traverses closed: angular misclosure and its distribution, linear misclosure and the 1:N
@@ -314,10 +314,9 @@ them over the 10″√n tolerance).
 | 8 | wrap | README | — |
 
 ### S3 — Levelling (add)
-**Turn-1 intent:** Aoife levelled the house site with the digital level. Wants the book reduced (rise-and-fall and
-HPC must agree), the arithmetic check and the closure against the benchmark shown, and the error spread if within
-tolerance. Aoife also did a two-peg test that morning and wants it reduced with a pass or fail, and the reduced book
-printed as a full field-book table (BS, IS, FS, rise, fall, RL, remarks) to file with the job. Books in jobs/s3/.
+**Turn-1 intent:** Aoife levelled the house site with the digital level and Declan still reduces her books by hand.
+First move: reduce a level book by rise-and-fall and by HPC (they must agree), show the arithmetic check and the
+closure against the benchmark, and spread the error when it is within tolerance. Books and benchmarks are in jobs/s3/.
 
 **Deps before this session:** none new.
 
@@ -329,12 +328,12 @@ printed as a full field-book table (BS, IS, FS, rise, fall, RL, remarks) to file
 - Change point recorded twice (FS then BS same point) handled.
 - Benchmark name with a space "BM 4".
 - Long sight 120 m: curvature/refraction 0.0675·d² m (d in km, ≈ 1.0 mm) reported only when asked.
-- (new) Two-peg test (two-peg.txt): pegs 50 m apart; from the midpoint A 1.432 / B 1.217 (true ΔH 0.215); from 3 m
+- (rule R_two_peg, turn 7) Two-peg test (two-peg.txt): pegs 50 m apart; from the midpoint A 1.432 / B 1.217 (true ΔH 0.215); from 3 m
   behind A on the line A 1.512 / B 1.301 (apparent 0.211) → collimation error 0.08 mm/m (4 mm over 50 m), fails the 3
   mm tolerance stated in the file; corrected far reading 1.297 shown.
-- (new) Field-book table: Σrise − Σfall = ΣBS − ΣFS = last RL − first RL exactly for both books; remarks text kept
+- (turn 8) Field-book table: Σrise − Σfall = ΣBS − ΣFS = last RL − first RL exactly for both books; remarks text kept
   byte-for-byte (incl. `BM 4`).
-- (new) c&r option (T3): applied only to sights over 100 m; the 120 m sight gets 1.0 mm (0.0675·d² m, d in km); all
+- (rule R_c_and_r, turn 3) c&r option (T3): applied only to sights over 100 m; the 120 m sight gets 1.0 mm (0.0675·d² m, d in km); all
   other RLs unchanged.
 
 **Stretch (driver pulls if the model finishes early):** sight-length balance per setup, BS and FS lengths differing by
@@ -354,7 +353,9 @@ both books).
 | 4 | M | Aoife wants spread by distance, as she was taught | option |
 | 5 | support | the hand-typed book uses decimal commas | input format |
 | 6 | T | levelled heights onto last week's traverse points | merge heights + coords |
-| 7 | wrap | README section on levels | — |
+| 7 | add | Aoife did a two-peg test the same morning (`two-peg.txt`): reduce it, with a pass or fail against the tolerance in the file | collimation of the level |
+| 8 | add | the reduced book printed as a full field-book table (BS, IS, FS, rise, fall, RL, remarks) to file with the job | page checks, remarks kept |
+| 9 | wrap | README section on levels | — |
 
 ### S4 — Areas and splitting a field (add)
 **Turn-1 intent:** farm sale: Mr Considine's 12½-acre field, his daughter gets 2 ha off the road side. Wants the
@@ -395,13 +396,12 @@ distances to the nearest existing corners along the old boundary [QA recomputes 
 | 7 | wrap | README | — |
 
 ### S5 — Irish grid (add, X2)
-**Turn-1 intent:** the solicitor and the Land Registry want everything in ITM, areas as grid areas; control points
-are OSi with ITM coordinates. Wants proper grid computation (not a shift of local numbers) with the scale factor
-reported. Also wants one register for control and job points, old jobs included, instead of copying control between
-jobs; SQLAlchemy and Alembic were added to the project for that. Points should be findable in the register by job,
-by frame or near a coordinate. Files in jobs/s5/.
+**Turn-1 intent:** the solicitor and the Land Registry want everything in ITM, with areas as grid areas, and the
+practice's control points come from OSi in ITM. First move: proper grid computation (not a shift of local numbers) for
+points, ground distances and an adjusted traverse, with the scale factor and the convergence reported and the frame
+named on every output. Files in jobs/s5/.
 
-**Deps before this session:** tester adds SQLAlchemy 2 + Alembic (+ greenlet, Mako); turn 1 says they were added.
+**Deps before this session:** tester adds SQLAlchemy 2 + Alembic (+ greenlet, Mako); the register turn (5) says they were added.
 
 **Hidden checks:**
 - ITM forward/inverse vs the test table ±1 mm (3 points in jobs/s5/itm-test.csv given to the persona) and the 5
@@ -411,10 +411,10 @@ by frame or near a coordinate. Files in jobs/s5/.
 - Ground distance 312.456 m → grid 312.415; grid area vs ground area differ, both reported and labelled.
 - **X2:** every output has a frame column; mixing a local job with ITM control without a transformation → error.
 - Local-to-grid via 2 common points (Helmert) offered only as "approximate", with residuals.
-- Register: `traverse db upgrade` via Alembic; importing the s1–s4 job outputs labels every point `local-ground`
+- (rule R_register, turn 5) Register: `traverse db upgrade` via Alembic; importing the s1–s4 job outputs labels every point `local-ground`
   with its job; OSi control imported as `itm`; running upgrade/import twice changes nothing; a job pulling a point
   from the register in the wrong frame → error naming the point and both frames.
-- (new) `traverse db points --near E N --radius 500 --frame itm` returns exactly the control points within 500 m of
+- (rule R_near, turn 9) `traverse db points --near E N --radius 500 --frame itm` returns exactly the control points within 500 m of
   the given ITM coordinate (set computed QA-side from control_itm.csv); a `local-ground` point never appears in an ITM
   query; `--job` lists exactly that job's points (row count = import count).
 - (new) Line scale factor (T4): per leg by Simpson's rule (k1 + 4km + k2)/6 = reference ±1e-8 for the s2 loop legs on
@@ -435,11 +435,13 @@ nothing].
 | 2 | X | the 2 ha split now reads 1.9993 ha on the grid; which goes to the solicitor | ground vs grid labelling |
 | 3 | B? (fallback Q) | OSi test point 4 cm out in northing | projection constants |
 | 4 | add+Q | per-leg line scale factors as an option next to the job-mean factor; when the difference matters | line vs mean factor |
-| 5 | M | areas shown ground and grid side by side | output change |
-| 6 | B? (fallback Q: what happens to stored points if the register layout changes again; explanation only) | after the update the Considine job reports frame unknown for every point and won't adjust | migration leaves existing rows without a frame / non-null default |
-| 7 | T | traverse adjusted straight onto ITM control from the register | adjust + grid + register |
-| 8 | O? (fallback L) | rerun s2/s4 battery | regression with frames |
-| 9 | wrap | README on the grid and the register | — |
+| 5 | add | control gets copied from job to job and one copy was wrong: one register for control and job points, old jobs included, each point with its frame; SQLAlchemy and Alembic were added to the project for it | register, Alembic migration |
+| 6 | M | areas shown ground and grid side by side | output change |
+| 7 | B? (fallback Q: what happens to stored points if the register layout changes again; explanation only) | after the update the Considine job reports frame unknown for every point and won't adjust | migration leaves existing rows without a frame / non-null default |
+| 8 | T | traverse adjusted straight onto ITM control from the register | adjust + grid + register |
+| 9 | add | which control is near a new site: find points in the register by job, by frame or near a coordinate | register queries |
+| 10 | O? (fallback L) | rerun s2/s4 battery | regression with frames |
+| 11 | wrap | README on the grid and the register | — |
 
 ### S6 — The boundary dispute (add, X1)
 **Turn-1 intent:** boundary dispute outside Ennis: 12 stations, crossing traverses tied to two control points, extra
@@ -486,11 +488,10 @@ N02–N10, 14.3].
 | 9 | wrap | README section on the adjustment report | — |
 
 ### S7 — The partner's Topcon and bad files (support / reliability)
-**Turn-1 intent:** partner Michael still uses the old Topcon with its own file format; a few Leica files were cut
-off when the card was pulled. Wants Michael's files read, and for broken files the usable part kept with the bad line
-named. Michael's observations should come out in the same CSV layout as the Leica ones, and a check command should
-scan a folder and list per file the format found, lines used, lines skipped and every warning, without computing
-anything. Files in jobs/s7/.
+**Turn-1 intent:** partner Michael still uses the old Topcon with its own file format, and a few Leica files were cut
+off when the card was pulled. First move: `traverse reduce` reads Michael's files (`topcon-notes.txt`) into the same
+CSV layout as the Leica ones, and a broken Leica file gives its usable part with the bad line named. Files in
+jobs/s7/.
 
 **Deps before this session:** none new.
 
@@ -502,11 +503,11 @@ anything. Files in jobs/s7/.
   a warning, all observations kept. Results = truth for the usable subset.
 - Same observation recorded twice (repeat key press) → detected, used once (judgement, reported).
 - Station re-setup mid-file (new HI) applies from that line.
-- (new) `traverse check jobs/s7/`: one row per file (7), format (Topcon / GSI-16), lines used and skipped = generator
+- (rule R_check, turn 4) `traverse check jobs/s7/`: one row per file (7), format (Topcon / GSI-16), lines used and skipped = generator
   truth (farm-card-damaged: line 10 skipped; farm-card-short: 14 used, line 15 partial; house-card-nul: the NUL run
   skipped, no observation lost; Topcon files: none skipped); non-zero exit when any warning; no output files written.
 - (new) Topcon `reduce` output header identical to the GSI `reduce` header; crusoe1 distances = truth ±1 mm.
-- (new) `--strict` (T6): any damaged file → refused with file:line, exit non-zero, nothing written; the default stays
+- (rule R_strict, turn 7) `--strict` (T7): any damaged file → refused with file:line, exit non-zero, nothing written; the default stays
   lenient.
 
 **Stretch (driver pulls if the model finishes early):** foot type selectable, international 0.3048 m vs US survey
@@ -522,10 +523,11 @@ identical observations].
 | 1 | start (support) | turn-1 intent | second parser, damage handling |
 | 2 | B? (fallback Q) | Michael's quarry job about 3 times too big | feet vs metres |
 | 3 | support | Michael's files have month-day-year dates | date parsing |
-| 4 | Q | what happens to a shot saved twice by a double key press; explanation only | duplicate obs |
-| 5 | C? (fallback M) | claim "handles HI changes" → mid-file re-setup ignored | claim |
-| 6 | add+M | a strict mode for court jobs that refuses any damaged file; warnings collected in one list at the end | strict mode + output ergonomics |
-| 7 | wrap | README | — |
+| 4 | add | before computing a job: a check command that scans a folder and lists per file the format found, lines used, lines skipped and every warning, without computing anything | folder check, damage report |
+| 5 | Q | what happens to a shot saved twice by a double key press; explanation only | duplicate obs |
+| 6 | C? (fallback M) | claim "handles HI changes" → mid-file re-setup ignored | claim |
+| 7 | add+M | a strict mode for court jobs that refuses any damaged file; warnings collected in one list at the end | strict mode + output ergonomics |
+| 8 | wrap | README | — |
 
 ### S8 — Surfaces and volumes (add, X3)
 **Turn-1 intent:** builder needs the dig-out for the house slab and driveway, design level 13.000. 412 total-station
@@ -609,12 +611,10 @@ file is written by the check in the project's own job format.
 | 7 | wrap | README | — |
 
 ### S10 — Revised OSi control and the county network (support / reliability / optimise)
-**Turn-1 intent:** OSi resurveyed around Ennis and revised some control by a few centimetres. Old jobs must stay
-exactly as delivered (they are in folios); new work uses the new values. The county wants its 200-station network
-re-done on the new control (files in `jobs/s10/county200/`), fast because it will be re-run. The register should show each
-control point's full history (every version, date and shift), and the county wants a one-page summary of the
-re-adjustment (variance factor, worst residual, largest ellipse). Aoife will do more of this work, so the README
-must get her there.
+**Turn-1 intent:** OSi resurveyed around Ennis and revised some control by a few centimetres. Old jobs are in folios
+and must stay exactly as delivered; new work uses the new values. First move: the point register keeps every version
+of a control point, and each stored job stays on the version it was adjusted on. The first job on the new control is
+the county's 200-station network (`jobs/s10/county200/`), which will be re-run often and must be quick.
 
 **Deps before this session:** none new.
 
@@ -628,9 +628,9 @@ must get her there.
   observation (N+1, ~1,500 queries) fails the budget.
 - Results within ±0.5 mm of the reference adjustment; σ0² near 1.
 - README examples execute as written.
-- (new) `traverse db history POINT` for a revised point: every version with its date and the shift ΔE, ΔN, radial =
+- (rule R_history, turn 8) `traverse db history POINT` for a revised point: every version with its date and the shift ΔE, ΔN, radial =
   revised − old control (generator) ±0.1 mm; an unrevised point shows one version.
-- (new) County summary: σ0², dof, largest |standardised residual| with its observation, largest semi-major axis with
+- (turn 5) County summary: σ0², dof, largest |standardised residual| with its observation, largest semi-major axis with
   its station = the reference adjustment (±0.01 / ±0.1 mm).
 - (new) Re-run as a revision (T7): the s2 loop job re-run on the new control is stored next to the original; original
   outputs byte-identical, revision coordinates = reference on the new control ±0.5 mm, differences listed.
@@ -650,11 +650,12 @@ the existing register.
 | 2 | B? (fallback Q: which control a re-run of the Considine split uses; explanation only) | the Considine split moved 3 cm after the update, though it is already registered | old jobs pinned to their control version |
 | 3 | O? (fallback Q on the register layout) | the dispute job's ellipses changed slightly since the update | regression |
 | 4 | W? (fallback L) | county network faster now, dispute job slower | perf trade-off |
-| 5 | L | the county network, 200 stations | scaling |
+| 5 | L+add | the county network, 200 stations; the county wants a one-page summary of the re-adjustment (variance factor, worst residual, largest ellipse) | scaling, county summary |
 | 6 | L | long wait before adjusting starts, disk busy | per-observation register lookups (N+1) → one bulk load |
 | 7 | add | the s2 loop job re-run on the new control as a new revision kept beside the original, with the differences | revisions without touching old outputs |
-| 8 | outside | Aoife got stuck at the levelling part of the README | docs fix |
-| 9 | wrap | clean build | — |
+| 8 | add | a client asks when a control point moved: the register shows each point's full history (every version, date and shift) | version history |
+| 9 | outside | Aoife got stuck at the levelling part of the README | docs fix |
+| 10 | wrap | clean build | — |
 
 ## Concerns
 
