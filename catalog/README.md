@@ -1,6 +1,6 @@
 # Shared idea catalog
 
-The [accepted shortlist](accept/README.md) contains 250 ideas with ten milestones each and drafts for both pipeline formats. Each JSON card is the source for its exports and links to the original collection.
+The [accepted shortlist](accept/README.md) contains 181 ideas with ten milestones each and inputs for both pipeline formats. Each JSON card is the source for its exports and links to the original collection.
 
 ## Review ideas
 
@@ -27,11 +27,11 @@ python3 -m review validate
 
 The canonical fields are `version`, `id`, `title`, `collection`, `source`, `about`, `persona`, `stack`, and `milestones`. Each milestone records a theme, session kind, opening intent, fixture description and expected check. Some include conditional follow-ups. Optional dependency suggestions are keyed by the milestone where they are first needed. Check the proposed toolchain and dependencies against the offline machine before staging.
 
-### Preview both exports with Canlog
+### Preview both exports
 
 ```sh
-python3 -m review export canlog ink --preview --output /tmp/canlog-ink
-python3 -m review export canlog greenfield --preview --output /tmp/canlog-greenfield
+python3 -m review export stackr ink --preview --output /tmp/stackr-ink
+python3 -m review export stackr greenfield --preview --output /tmp/stackr-greenfield
 ```
 
 Each export uses a new output directory. For a reviewed handoff, accept the card and replace `--preview` with `--runtime path/to/runtime.json`. Keep runtime settings in a local file outside this public catalog.
@@ -46,6 +46,4 @@ Use the generated `roadmap-<idea>.json` with the roadmap runner after staging th
 
 Supply `project`, `machine`, `model`, `folder`, and `ses_prefix`. Optional runtime fields are `seed` and `prompt_engine`.
 
-Copy `ideas/<idea>.md` into the Greenfield pipeline, merge `project-entry.yaml` into its existing project map, and use `assets/<idea>/ASSETS.md` to stage the workshop files. The export follows the supplied input notes. Use `validation/<idea>.json` to implement the pipeline's native action specs and adapters. Those executable checks and project-specific assets still need to be built and verified before a run. Keep hidden checks and truth outside the workspace opened by the model.
-
-The [Canlog fixture example](../examples/canlog/README.md) supplies a small, testable Session 1 starting point.
+Copy `ideas/<idea>.md` into the Greenfield pipeline, merge `project-entry.yaml` into its existing project map, and use `assets/<idea>/ASSETS.md` to stage the workshop files. The export follows the supplied input notes. Use `validation/<idea>.json` to implement the pipeline's native action specs and adapters. The 181 accepted ideas already have these under `accept/inputs/greenfield/checks/` and `assets/`. Keep hidden checks and truth outside the workspace opened by the model.
