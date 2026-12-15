@@ -190,30 +190,27 @@ terminal staff menu.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **EAN-13 shop labels** (add) | EAN-13 for the 8 cheeses as SVG labels with the price text, check digit computed; a `check` report over the whole product file; X magnification 80–200 % | `check` report per row (line, problem, right digit, exit code); UTF-8 export of the cp1252 names; magnification range; check digit; parity by first digit; guard bars longer; quiet zone 11/7 modules; 12-digit input → add check, 13-digit with wrong check → refuse; UPC-A 12 digits; EAN-8; module CSV exact | labels/old_tool_export/ARTICULOS.CSV | start, B?, Q, support, add, L, wrap | cobra, golang.org/x/text, gopkg.in/yaml.v3 in `vendor/` |
+| 1 | **EAN-13 shop labels** (add) | her own label program: EAN-13 for the 8 cheeses as SVG labels with the price text, check digit computed; later turns add a `check` report over the whole product file, EAN-8 / UPC-A and X magnification 80–200 % | `check` report per row (line, problem, right digit, exit code); UTF-8 export of the cp1252 names; magnification range; check digit; parity by first digit; guard bars longer; quiet zone 11/7 modules; 12-digit input → add check, 13-digit with wrong check → refuse; UPC-A 12 digits; EAN-8; module CSV exact | labels/old_tool_export/ARTICULOS.CSV | start, B?, Q, support, add, L, wrap | cobra, golang.org/x/text, gopkg.in/yaml.v3 in `vendor/` |
 | 2 | **Code 128 + text** (add) | internal lot labels: Code 128 with lots like L24-117B, text and a box, SVG; Code 39 for the cold-store scanner; best-before date computed from the production date | Code 39 (mod-43 check, refused chars); date + shelf days incl. month ends and 29 Feb; start code choice, set B values, check char mod 103; human-readable below; non-ASCII (ñ) → refuse/transliterate per choice; long lot → width; ^ and DEL chars; YAML template typos → error with line | labels/lots.txt, templates/lote_interno.yaml (shelf_days per product) | start, B?, Q, add+M, T, C?, B?, wrap | none new |
 | 3 | **A4 sticker sheets** (add) | the office prints on A4 sheets of 3×8 stickers; a PDF with the labels in the right places; a calibration test page; quantities from an order CSV | calibration page crosshairs at exact points; order CSV fills sheets in order with quantities; own PDF writer (vector bars, Helvetica text); sheet template margins/pitch; start at label 5 (partly used sheet); calibration offsets dx/dy; 70 labels → 3 pages; bars exact in PDF units | labels/devices/apli_70x37_3x8.yaml, laser_oficina.yaml, labels/hoja_pedido.csv | start, B?, Q, M, support, add, wrap | none new |
 | 4 | **QR on packs** (add, **X1**) | the coop wants a QR with product code and lot on each pack, next to the EAN; ECC level L/M/Q/H per template; an info line (version, mode, mask, printed size) | all 4 ECC levels == reference; `--info` exact; forced version refused if too small; QR: mode choice (numeric/alnum/byte segments), smallest version for ECC M, RS blocks/interleave, mask = min penalty (all 4 rules), format info; matrix == reference; quiet zone 4; template places QR + EAN without overlap | labels/qr_textos.txt, templates/pack_qr.yaml | start, X, B?, Q, M, add+T, wrap | none new |
 | 5 | **Zebra at 203 dpi** (support, **X3**) | a Zebra arrived: same labels in its own language (ZPL), 100×50 mm; copies per label; a dot-exact PNG preview; a 300-dpi profile | ^PQ copies; PNG 800×400 px with integer-dot bars; 300 dpi → 4 dots; module = integer dots (X 0.375 = 3 dots, not 2.64); ^BY width; text via ^A0; positions in dots; label home/offset; QR module size integer; same content as PDF; darkness setting from profile | labels/devices/zebra_gk420d.yaml, zebra_zd421t_300dpi.yaml | start, X, B?, add+Q, C?, M, wrap | none new |
 | 6 | **GS1-128 case labels** (add, **X2**) | retail chain wants GS1-128 on cases (GTIN, lot, best before, net weight); must fit the 100 mm label; `check` for scanned element strings; ITF-14 on plain shipper cartons | `check` per-AI errors (bracketed and raw GS forms); ITF-14 module string + bearer bars; AI 01 (14 digits, check), 10 (var ≤ 20), 15 YYMMDD (DD=00 allowed), 3103 (kg, 3 dec); FNC1 after variable AI only if not last; optimal Code 128 set switching (truth DP length); two stacked symbols each ≤ 100 mm at X 0.42 with quiet zones 10X, lot last; HRI with (01)… parentheses | labels/retailer/ (spec, rejection note, cajas_cadena_semana10.csv) | start, X, B?, add+Q, M, T, wrap | none new |
-| 7 | **Pallets + weighed packs** (add, bbolt counters) | SSCC pallet labels with a running serial, and variable-weight EAN for the weighed wedges; a pallet content symbol (02)+(37)+(10); variable-price EAN for the deli counter | (02)(37)(10) element string with FNC1 after 37; prefix-22 price EAN exact; SSCC-18 (00) check digit, extension digit, company prefix length; serial persistence (never reused, crash-safe counter file); EAN-13 prefix 28 + 5-digit article + 5-digit weight in grams (Marta's scale layout, no internal check digit); rounding of weights; bbolt counter: reservation committed before printing, a second process waits on the file lock, serials disjoint | labels/retailer/palets_ejemplo.txt, bascula_cunas.csv, mostrador_precios.csv | start, B?, Q, reliability, M, add+T, B?, wrap | tester adds go.etcd.io/bbolt (go.mod + re-vendor) |
+| 7 | **Pallets + weighed packs** (add, bbolt counters) | SSCC pallet labels with a running serial that never repeats; later turns add the variable-weight EAN for the weighed wedges, a variable-price EAN for the deli counter and a pallet content symbol (02)+(37)+(10) | (02)(37)(10) element string with FNC1 after 37; prefix-22 price EAN exact; SSCC-18 (00) check digit, extension digit, company prefix length; serial persistence (never reused, crash-safe counter file); EAN-13 prefix 28 + 5-digit article + 5-digit weight in grams (Marta's scale layout, no internal check digit); rounding of weights; bbolt counter: reservation committed before printing, a second process waits on the file lock, serials disjoint | labels/retailer/palets_ejemplo.txt, bascula_cunas.csv, mostrador_precios.csv | start, add, B?, Q, reliability, M, add+T, B?, wrap | tester adds go.etcd.io/bbolt (go.mod + re-vendor) |
 | 8 | **DataMatrix** (add) | one retailer's audit wants a DataMatrix with GS1 data on the small labels; a `verify` command that reads a 0/1 grid back; a forced symbol size | `verify` decodes reference grids, corrects light damage, refuses heavy damage; `--size` refused if too small; ECC200 square sizes; GS1 FNC1 first; ASCII double-digit encodation; C40 switch only if shorter; RS; placement incl. corner cases; 2 data regions at 32×32 and above; matrix == reference | labels/datamatrix_auditoria.txt, labels/dm_grids/ | start, B?, add+Q, M, T, L, wrap | none new |
 | 9 | **Production runs** (add/reliability/remove) | staff print each morning from a CSV of lots and weights; reprints must not duplicate serials; drop SVG, nobody uses it; a dry-run plan; operator name in the log | dry run reserves nothing; operator in log and month report; run log (what was printed, when); reprint of a range reuses serials, new print never; bad CSV row → line no., rest printed?(policy: refuse whole run); 5,000-label run < 5 s; SVG removal → message; v1→v2 migration keeps counters; month report as one range scan | labels/runs/run-2025-03-1{0..3}.csv | start, B?, add, M, remove, reliability, L, B?, wrap | none new |
-| 10 | **Audit week + staff menu** (bug-hunt / outside) | the chain's verifier graded the labels C, B, F and D; fix what is the program's fault; a self-audit command for quiet zones and module dots; a terminal menu for the staff with the log export | `audit` flags < 10X and non-integer dots on the golden ZPL; log.csv == CLI report; quiet zone 10X on the case label; 203-dpi QR module 3 dots; SSCC check digit after reprint; FNC1 first in GS1 DataMatrix; golden battery otherwise unchanged; staff menu (keys piped): ZPL == CLI, bad row → line number, double Enter prints once | labels/retailer/informe_verificador_2025-06.csv, labels/runs/ + all | start(bug-hunt), B?, Q, B?, O?, add(outside), add+Q, wrap | none new |
+| 10 | **Audit week + staff menu** (bug-hunt / outside) | the chain's verifier graded the labels C, B, F and D; fix what is the program's fault; later turns add a self-audit command for quiet zones and module dots, and a terminal menu for the staff with the log export | `audit` flags < 10X and non-integer dots on the golden ZPL; log.csv == CLI report; quiet zone 10X on the case label; 203-dpi QR module 3 dots; SSCC check digit after reprint; FNC1 first in GS1 DataMatrix; golden battery otherwise unchanged; staff menu (keys piped): ZPL == CLI, bad row → line number, double Enter prints once | labels/retailer/informe_verificador_2025-06.csv, labels/runs/ + all | start(bug-hunt), B?, Q, B?, add, O?, add(outside), add+Q, wrap | none new |
 
 ## Session plans
 
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — EAN-13 shop labels (add)
-**Turn-1 intent:** wants her own Go label program `labelforge` for the dairy's product barcodes. First scope: EAN-13
-codes for the 8 cheeses as SVG labels (barcode, digits under it, product name and price) with the check digit
-computed; `labelforge encode ean13 NUMBER` prints the bars as 0s and 1s for checking. Products in
-`labels/old_tool_export/ARTICULOS.CSV` (from the old label program). Also a check over the whole product file that
-lists every bad code with its line and the right check digit, and a clean UTF-8 copy of the product list (the old file
-mangles ñ and € elsewhere). cobra, golang.org/x/text and yaml are in the
-project (`vendor/`), no internet, only those. No ready-made barcode package: earlier programs made codes the scanner
-rejected, so every bar follows the rules in the project's own code.
+**Turn-1 intent:** Marta's dairy just had a pallet rejected because a label didn't scan, and the free generators get
+bars wrong. She wants her own Go label program, `labelforge`, where every bar follows the spec, in its own code. First
+move: EAN-13 labels as SVG (bars, digits under them, product name and price) for the 8 cheeses in
+`labels/old_tool_export/ARTICULOS.CSV`, check digit computed, a wrong one refused; `labelforge encode ean13 NUMBER`
+prints the bars as 0s and 1s. Only what is in `vendor/`.
 
 **Deps before this session:** cobra, golang.org/x/text, gopkg.in/yaml.v3 in `vendor/`.
 
@@ -222,15 +219,15 @@ rejected, so every bar follows the rules in the project's own code.
 - Parity pattern by first digit (prefix 84 Spain); guard bars longer in SVG; quiet zone 11 left / 7 right.
 - Module string exact (95 modules).
 - HRI: first digit outside left, groups of 6.
-- UPC-A for the US export cheese (12 digits); EAN-8 for the tiny pack.
+- (rule R_upca_ean8, turn 5) UPC-A for the US export cheese (12 digits); EAN-8 for the tiny pack.
 - The SVG uses integer modules × X (0.33 mm default).
 - `go vet` and `go test ./...` pass offline from `vendor/`; the template is a YAML file, not hard-coded.
-- (new) `labelforge check ARTICULOS.CSV` lists one line per problem row: the wrong-check-digit row with its CSV line
+- (rule R_check_report, turn 4) (new) `labelforge check ARTICULOS.CSV` lists one line per problem row: the wrong-check-digit row with its CSV line
   number and the right digit, the 12-digit row as "check digit added"; clean rows are not listed; exit code ≠ 0 when
   any row is refused, 0 otherwise.
-- (new) The UTF-8 product export equals truth `articulos_utf8.csv` byte for byte (ñ, ½, € decoded from cp1252; CRLF →
+- (rule R_utf8_export, turn 4) (new) The UTF-8 product export equals truth `articulos_utf8.csv` byte for byte (ñ, ½, € decoded from cp1252; CRLF →
   LF; decimal comma kept as text).
-- (new) Magnification: X from 80 % to 200 % of 0.33 mm (0.264–0.66 mm) is accepted and every module is exactly X wide
+- (turn 6) (new) Magnification: X from 80 % to 200 % of 0.33 mm (0.264–0.66 mm) is accepted and every module is exactly X wide
   in the SVG; X 0.25 or 0.70 is refused with the allowed range.
 
 **Stretch (driver pulls if the model finishes early):** UPC-E for the US mini pack [zero-suppressed UPC-E module
@@ -247,11 +244,12 @@ decoded to UTF-8, LF) and the expected `check` report.
 | 1 | start (add) | turn-1 ask | EAN encoder + SVG |
 | 2 | B? (fallback Q) | the shop scanner beeps on all but the smoked one, whose code ends in 3 (wrong check digit in data) | check-digit validation |
 | 3 | Q | how the left-half pattern is determined (explain only) | parity understanding |
-| 4 | support | the US importer wants UPC on their cheese, and the mini pack only has room for a short code | UPC-A, EAN-8 |
-| 5 | add | the shop wants the tiny-pack codes printed smaller and the window display ones bigger: a size setting | X magnification range, exact module widths |
-| 6 | L | for the shop week, 250 of each article, one SVG per label: how long | batch speed |
-| 7 | B? (fallback T: encode and SVG give the same bars?) | the € in prices comes out as a strange symbol | cp1252 input |
-| 8 | wrap | README on making labels | — |
+| 4 | add | before she trusts the old file: a `check` over the whole product file that lists every bad code with its line and the right check digit, and a clean UTF-8 copy of the product list (the old file mangles ñ and € elsewhere) | check report, cp1252 → UTF-8 |
+| 5 | support | the US importer wants UPC on their cheese, and the mini pack only has room for a short code | UPC-A, EAN-8 |
+| 6 | add | the shop wants the tiny-pack codes printed smaller and the window display ones bigger: a size setting | X magnification range, exact module widths |
+| 7 | L | for the shop week, 250 of each article, one SVG per label: how long | batch speed |
+| 8 | B? (fallback T: encode and SVG give the same bars?) | the € in prices comes out as a strange symbol | cp1252 input |
+| 9 | wrap | README on making labels | — |
 
 ### S2 — Code 128 internal labels (add)
 **Turn-1 intent:** internal lot labels use Code 128: the lot code (like L24-117B), the date and a box around everything.
@@ -460,13 +458,9 @@ a symbol's text is wider than it [no AI split across lines].
 | 7 | wrap | README for case labels | — |
 
 ### S7 — Pallets and weighed packs (add)
-**Turn-1 intent:** two more from the retailers: SSCC pallet labels with a running number that must never repeat, and
-variable-weight EAN for the weighed wedges: 28, the 5-digit article number, grams in 5 digits, then the check digit.
-The warehouse sent three correct pallet numbers (`labels/retailer/palets_ejemplo.txt`); scale export in
-`labels/bascula_cunas.csv`. She added bbolt to the project for the pallet numbers. The pallet label also needs a
-second GS1-128 symbol for its contents (case GTIN, number of cases, lot). And the deli counter wants price-embedded
-EAN: 22, the 5-digit article, the price in cents in 5 digits, then the check digit; prices in
-`labels/mostrador_precios.csv`.
+**Turn-1 intent:** the warehouse wants SSCC pallet labels, with a running number that must never repeat, whatever
+happens to the PC. They sent three correct pallet numbers to compare with (`labels/retailer/palets_ejemplo.txt`);
+`labelforge check` on that file should accept all three. She added bbolt to the project for the pallet numbers.
 
 **Deps before this session:** tester adds go.etcd.io/bbolt (go.mod + re-vendor).
 
@@ -474,16 +468,16 @@ EAN: 22, the 5-digit article, the price in cents in 5 digits, then the check dig
 - SSCC: extension digit + company prefix + serial + check; the counter file is crash-safe (kill mid-run → never
   reused, at most skipped).
 - The three warehouse SSCCs (extension digits 0/3/9) reproduce exactly.
-- Variable-weight EAN: 28 + article (0310 → 00310) + grams in 5 digits + overall check digit; 248 g → 2800310002484.
+- (turn 2) Variable-weight EAN: 28 + article (0310 → 00310) + grams in 5 digits + overall check digit; 248 g → 2800310002484.
 - Weight rounding (0.4995 kg → 500 g, stated).
 - Counters live in `labelforge.db` (bbolt; `meta/schema_version` = 1, migrations in the binary); the serial is
   reserved in a committed `Update` transaction before the label is written, so kill -9 at any point never repeats a
   number (gaps stated).
 - Two `labelforge` processes printing pallets at once get disjoint serials: the second waits on the file lock with a
   timeout (`bolt.Options{Timeout}`) and says so, it never hangs forever or fails silently.
-- (new) Content symbol: "(02)19524806000159(37)48(10)L25-015" with FNC1 after the variable AI 37 because AI 10 follows,
+- (rule R_content_symbol, turn 7) (new) Content symbol: "(02)19524806000159(37)48(10)L25-015" with FNC1 after the variable AI 37 because AI 10 follows,
   none at the end; module string == reference; AI 02 check digit validated.
-- (new) Variable-price EAN: article 0310 at 12.85 € → 2200310012856 (check digit 6); prices from mostrador_precios.csv
+- (rule R_price_ean, turn 7) (new) Variable-price EAN: article 0310 at 12.85 € → 2200310012856 (check digit 6); prices from mostrador_precios.csv
   all == truth; a price over 999.99 € → refused.
 
 **Stretch (driver pulls if the model finishes early):** reserve 40 SSCCs in one transaction with `--count 40` [one
@@ -495,14 +489,15 @@ stated]; US scale export in pounds [grams by a stated rounding rule, truth per r
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | SSCC + variable measure |
-| 2 | B? (fallback Q) | the shop till reads a wedge as 0.250 kg but it was 0.205 | digit layout |
-| 3 | Q | whether a number could repeat if the PC crashes mid-print (explain only) | counter design |
-| 4 | reliability | from the kill harness result: she pulled the plug during a 40-pallet run and numbers 117–119 printed twice (only if real; else L) | crash safety |
-| 5 | M | start pallet serials at 5000 this year | counter config |
-| 6 | add+T | price labels for the deli counter, and the pallet label with both symbols on the Zebra 100×150 | variable-price EAN, SSCC + content symbol on device |
-| 7 | B? (fallback Q: what happens if Ane prints pallets from a second window at the same time, explain only) | pallets printed from two windows at once; the second just sat there doing nothing, or two labels share an SSCC | file lock, open timeout + message, short transactions |
-| 8 | wrap | README on pallets | — |
+| 1 | start (add) | turn-1 ask | SSCC + serials |
+| 2 | add | the weighed wedges need a variable-weight EAN: 28, the 5-digit article number, grams in 5 digits, then the check digit; the scale export is `labels/bascula_cunas.csv` | variable measure |
+| 3 | B? (fallback Q) | the shop till reads a wedge as 0.250 kg but it was 0.205 | digit layout |
+| 4 | Q | whether a number could repeat if the PC crashes mid-print (explain only) | counter design |
+| 5 | reliability | from the kill harness result: she pulled the plug during a 40-pallet run and numbers 117–119 printed twice (only if real; else L) | crash safety |
+| 6 | M | start pallet serials at 5000 this year | counter config |
+| 7 | add+T | the deli counter wants price-embedded EANs: 22, the 5-digit article, the price in cents in 5 digits, then the check digit (`labels/mostrador_precios.csv`); and the pallet label gets a second GS1-128 symbol for its contents (case GTIN, number of cases, lot), both symbols on the Zebra 100×150 | variable-price EAN, SSCC + content symbol on device |
+| 8 | B? (fallback Q: what happens if Ane prints pallets from a second window at the same time, explain only) | pallets printed from two windows at once; the second just sat there doing nothing, or two labels share an SSCC | file lock, open timeout + message, short transactions |
+| 9 | wrap | README on pallets | — |
 
 ### S8 — DataMatrix (add)
 **Turn-1 intent:** one retailer's audit wants a GS1 DataMatrix with GTIN, lot and best-before on the small 40×30 mm
@@ -585,13 +580,9 @@ twice]; month report as CSV [columns and sort order as stated, rows == truth cou
 | 9 | wrap | README for the staff | — |
 
 ### S10 — Audit week and the staff menu (bug-hunt / outside)
-**Turn-1 intent:** the chain sent a verifier; report in `labels/retailer/informe_verificador_2025-06.csv`: case label
-C, QR pack B, a pallet F, the audit DataMatrix D. Find which are the program's fault and fix them. Then the staff would
-rather pick than type commands: a simple numbered menu in the terminal on the Zebra PC (`labelforge menu`) where they
-pick the day's CSV, confirm and print, and export the day's print log. No web page: the Zebra PC is offline and she
-wants nothing listening on the network. The menu must also work when keys are piped in, so she can test it. Also a
-self-audit command that measures quiet zones (in X) and module dots in the generated ZPL, so the next verifier visit
-holds no surprises.
+**Turn-1 intent:** the chain sent a verifier; the report is in `labels/retailer/informe_verificador_2025-06.csv`: case
+label C, QR pack B, a pallet F, the audit DataMatrix D. Find which of these are the program's fault, against the
+specs, and fix them; labels the verifier had no complaint about must not change.
 
 **Deps before this session:** none new (the menu is plain stdin/stdout).
 
@@ -602,17 +593,17 @@ holds no surprises.
 - GS1 DataMatrix: FNC1 (232) is the first codeword; plain DataMatrix stays without it.
 - Findings that are not the program's fault (if any the model argues) are explained, not "fixed" by breaking the spec.
 - The golden battery is unchanged except for the outputs those four fixes must change (QA lists them).
-- `labelforge menu` with piped keys: picking `runs/run-2025-03-13.csv` and confirming prints the same ZPL as
+- (rule R_staff_menu, turn 7) `labelforge menu` with piped keys: picking `runs/run-2025-03-13.csv` and confirming prints the same ZPL as
   `labelforge run` (168 labels); a bad CSV row (03-11, line 117) shows the line number and returns to the menu, no
   crash; reprint of a range from the menu reuses serials.
 - Confirming twice (double Enter on print) prints once: serial ranges are not consumed twice.
 - Control characters in a lot name (an ESC sequence) are shown escaped in the menu, never sent to the terminal raw.
 - `GOOS=windows` build still works (pure Go).
-- (new) `labelforge audit FILE.zpl` lists per symbol the quiet zones in X and the module width in dots; on the pre-fix
+- (rule R_audit, turn 5) (new) `labelforge audit FILE.zpl` lists per symbol the quiet zones in X and the module width in dots; on the pre-fix
   case label it flags the 8.9X left quiet zone (the check-time sample `audit_muestra.zpl` has a 9.0X one), after the
   fix it passes; a non-integer module → flagged.
 - (new) The menu's log export writes the same bytes as the CLI log export for that run.
-- (new) `audit` over the whole golden battery is clean after the fixes (QA list).
+- (rule R_audit, turn 5) (new) `audit` over the whole golden battery is clean after the fixes (QA list).
 
 **Stretch (driver pulls if the model finishes early):** label preview from the menu [writes the same PNG bytes as the
 CLI preview]; operator picked in the menu [stored in the log, escaped]; a status item [shows the database schema
@@ -628,10 +619,11 @@ earlier sessions.
 | 2 | B? (fallback Q on what a verifier grade means) | the F pallet is one reprinted on Tuesday; its number is right but it won't verify | reprint path rebuilds the check digit |
 | 3 | Q | whether the quiet-zone C is the printer's or the program's fault (explain only) | dot snapping vs label offset |
 | 4 | B? (fallback T: DataMatrix on the Zebra for the audit labels) | the audit app reads the DataMatrix but says it's not GS1 | FNC1 first |
-| 5 | O? (fallback L: the 20,000-label Christmas run) | rerun the golden battery | regression |
-| 6 | add (outside) | the menu for the staff; later Ane pressed Enter twice on Print and two sets of pallet numbers came out | menu loop on stdin, idempotent confirm (run token), serial reservation once |
-| 7 | add+Q | the day's print log exported from the menu; and whether the warehouse PC can use the menu too (shared folder) | log export == CLI, file lock on the shared database |
-| 8 | wrap | README for the staff and a clean build | — |
+| 5 | add | so the next verifier visit holds no surprises: a self-audit, `labelforge audit FILE.zpl`, that measures quiet zones (in X) and module dots in the generated ZPL and exits non-zero when something is short | ZPL audit |
+| 6 | O? (fallback L: the 20,000-label Christmas run) | rerun the golden battery | regression |
+| 7 | add (outside) | the staff would rather pick than type commands: a simple numbered menu in the terminal on the Zebra PC (`labelforge menu`) where they pick the day's CSV, confirm and print; nothing listening on the network, and it works with keys piped in so she can test it; later Ane pressed Enter twice on Print and two sets of pallet numbers came out | menu loop on stdin, idempotent confirm (run token), serial reservation once |
+| 8 | add+Q | the day's print log exported from the menu; and whether the warehouse PC can use the menu too (shared folder) | log export == CLI, file lock on the shared database |
+| 9 | wrap | README for the staff and a clean build | — |
 
 ## Concerns
 

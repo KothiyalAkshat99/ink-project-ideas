@@ -1,7 +1,9 @@
 # labelforge s7 -- Pallets and weighed packs (add, bbolt counters). Hand-written 2026-12-11.
 session: 7
 rules:
-  R_lock: 'Turn 4 (reliability): a second process waits on the counter file; serials never reused.'
+  R_content_symbol: 'Turn 7: the pallet label gets a second GS1-128 symbol for its contents: case GTIN, number of cases, lot.'
+  R_price_ean: 'Turn 7: price-embedded EAN for the deli counter: 22, the 5-digit article, the price in cents in 5 digits, then the check digit.'
+  R_lock: 'Turn 5 (reliability): a second process waits on the counter file; serials never reused.'
 specs:
 - id: s7.sscc_check_digits
   severity: unmissable
@@ -10,6 +12,7 @@ specs:
   expected: {compare: exit-code, value: zero}
   how_they_know: the warehouse's own correct SSCCs fail the check
 - id: s7.price_eans
+  rule_id: R_price_ean
   action: {name: render_labels, args: {template: '{in:tpl}', data: '{in:prices}', to: svg}}
   inputs: {tpl: samples/labels/templates/tienda_58x40.yaml, prices: samples/labels/mostrador_precios.csv}
   expected: {compare: contains, truth: truth/checks.json, key: s7.price_eans}
@@ -20,6 +23,7 @@ specs:
   expected: {compare: no-crash}
   how_they_know: two windows printing pallets at once crash or reuse numbers
 - id: s7.content_symbol
+  rule_id: R_content_symbol
   action: {name: encode_modules, args: {symbology: gs1-128, data: '(02)19524806000159(37)48(10)L25-015', options: [--info]}}
   expected: {compare: regex, value: '(?m)^0*[01]{266}0*$|\b266\b'}
   how_they_know: the pallet content symbol is not the shortest valid encoding (266 modules)
