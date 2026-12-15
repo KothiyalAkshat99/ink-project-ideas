@@ -152,13 +152,13 @@ convention).
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Read a swatch** (add) | drawdown from her notation as a text grid, structure and colour views, SVG and PNG; explain any cell; edit one end with undo | practice grid alternates and reverses; twill grid; why(end 2, pick 1) names shaft 2 / treadle 1; rethread end 2 → only column 2 changes, undo restores; PNG 40 × 40, SVG viewBox | drafts/practice.draft, practice-natural.draft, twill-2-2.draft, NOTATION.txt | start, B?, Q, M, T, support, wrap | stdlib only |
-| 2 | **Explore repeats and floats** (add) | tile a draft, list floats over a threshold as CSV, including across the repeat seam; check a fix | 12 × 12 tile exact; float-trap list == truth; seam float length 3 at pick 2 end 8; after the fix only warp floats remain | drafts/float-trap.draft, seam-float.draft | start, B?, Q, M, T, L, wrap | none new |
+| 1 | **Read a swatch** (add) | drawdown from her notation as a text grid, errors with line numbers; later turns add the explanation of a cell, one-end edits with undo, the colour view, and SVG/PNG pictures | practice grid alternates and reverses; twill grid; why(end 2, pick 1) names shaft 2 / treadle 1; rethread end 2 → only column 2 changes, undo restores; PNG 40 × 40, SVG viewBox | drafts/practice.draft, practice-natural.draft, twill-2-2.draft, NOTATION.txt | start, B?, Q, M, T, add, support, wrap | stdlib only |
+| 2 | **Explore repeats and floats** (add) | tile a draft, list floats over a threshold as CSV, including across the repeat seam; later turns add the pre-loom check and a fix to re-check | 12 × 12 tile exact; float-trap list == truth; seam float length 3 at pick 2 end 8; after the fix only warp floats remain | drafts/float-trap.draft, seam-float.draft | start, B?, Q, add, T, L, wrap | none new |
 | 3 | **Take the draft to the loom** (add) | a loom sheet pick by pick (treadle, shafts lifted, colour), progress saved and resumed, stale position flagged, portable draft | first 4 picks == truth; after marking 3, next is 4; pick 25 = treadle 5 lifts 1,3; position 40 on a 32-pick draft is flagged; works with HOME set to an empty dir | drafts/table-runner.draft, table-runner-short.draft | start, B?, M, T, C?, wrap | none new |
-| 4 | **Edit shaft and treadle assignments** (add, **X2**) | a desktop editor (tkinter): click cells of threading/tie-up/treadling, drawdown redraws; replay + state dump for her tests; diff of the drawdown before/after | tie-up edit changes exactly the 32 truth cells; rethread end 10 changes only column 10; replay + undo gives the truth grid; PNG export size | drafts/point-twill.draft | start, X, B?, Q, M, T, wrap | tester: python3-tk + xvfb on the VM (says so) |
+| 4 | **Edit shaft and treadle assignments** (add, **X2**) | a desktop editor (tkinter): click cells of threading/tie-up/treadling, drawdown redraws; replay + state dump for her tests; later turns add a diff of the drawdown before/after and PNG export | tie-up edit changes exactly the 32 truth cells; rethread end 10 changes only column 10; replay + undo gives the truth grid; PNG export size | drafts/point-twill.draft | start, X, B?, Q, M, T, add, wrap | tester: python3-tk + xvfb on the VM (says so) |
 | 5 | **Load a weaving interchange file** (support, **X1**) | read and write WIF 1.1: threading, tie-up, treadling or liftplan, colours with palette range, text and notes; name what is not supported | rosepath grid; liftplan grid; sinking shed grid (not the rising one); unsupported sections named; broken file says THREADING missing; round trip keeps title, notes, colours | wif/rosepath, dobby-liftplan, sinking-shed, odd-sections, broken .wif | start, X, B?, M, T, wrap | none new |
 | 6 | **Plan color order** (add) | colour sequences for warp and weft, colour drawdown (visible thread), colour-and-weave effects, coloured PNG | log cabin and houndstooth colour grids == truth; reversed stripe row 5; PNG 160 × 160 | drafts/log-cabin, houndstooth, stripe-reversed .draft | start, B?, Q, M, T, L, wrap | none new |
-| 7 | **Review cloth measurements** (add) | yardage from a plan: width in reed, on-loom length, warp and weft totals, finished width, repeats, in inches or cm | scarf: width 10.2 in, warp 1284 yd, 25.5 repeats (4-end partial repeat reported); runner (cm): 36 cm, 791.4 m | plans/scarf-plan.txt, plans/runner-plan-cm.txt | start, B?, M, T, C?, wrap | none new |
+| 7 | **Review cloth measurements** (add) | yardage from a plan: width in reed, on-loom length, warp total, finished width, repeats, in inches or cm; the weft total in a later turn | scarf: width 10.2 in, warp 1284 yd, 25.5 repeats (4-end partial repeat reported); runner (cm): 36 cm, 791.4 m | plans/scarf-plan.txt, plans/runner-plan-cm.txt | start, B?, add, M, T, C?, wrap | none new |
 | 8 | **Compare pattern revisions** (add, **X3**) | keep variants, structural diff (which picks/ends changed), colour-only changes separate; progress tied to a draft version | v1→v2 changed picks 9–16 only; v1→v3 no structural change, colour ends 6,14,…,46; old progress on v1 flagged on v2 | drafts/variants/runner-v1/-v2/-v3-colour.draft | start, X, B?, M, T, wrap | none new |
 | 9 | **Work on a larger repeat** (optimise) | longest floats on a 2400 × 4800 satin in seconds without expanding the cloth; summary by length, direction, location | longest = weft 23 at pick 3001 end 1518; only one float ≥ 8; < 10 s; memory bounded | wif/big-satin.wif | start, L, B?, Q, M, wrap | none new |
 | 10 | **Print a loom-ready work sheet** (add) | one loom-ready sheet (text + PNG) with threading, colour order and progress marker; a guild friend can use it; tidy for handover; README | runner stopped after pick 18 → next pick 19 treadle 1 lifts 1,2 in sheet and reopened plan; all earlier views unchanged; tests pass | drafts/table-runner.draft | start, B?, outside, refactor, O?, wrap | none new |
@@ -169,24 +169,20 @@ convention).
 > commands + tests), not a one-liner.
 
 ### S1 — Read a swatch (add)
-**Turn-1 intent:** wants a Python tool `warp` (stdlib only, the machine has no internet) that reads her drafts in the
-notebook notation she typed up in `drafts/NOTATION.txt` and shows the cloth. First scope, all in this turn:
-(1) parse the notation with clear errors (line number) for a bad line; (2) the drawdown (rising shed) as a text grid
-she can diff: one line per pick, pick 1 on the top line, end 1 at the left, `#` where the warp is on top, `.` where the
-weft is; (3) a structure view that ignores colour and a colour view that prints the code of the visible colour per
-cell; (4) SVG and PNG pictures of the drawdown, 10 px per cell, no border, PNG written by hand (no Pillow); (5) `why`
-for one cell: which end, shaft, pick, treadle and what that treadle lifts; (6) a unittest suite. Drafts are in
-`drafts/`.
+**Turn-1 intent:** Ines designs her weaving on squared paper, and a threading slip only shows once the loom is
+dressed. She wants a Python tool, `warp` (stdlib only, offline), that grows around her notebook notation and shows the
+cloth first. First move: read a draft from `drafts/` (the notation is in `drafts/NOTATION.txt`) and print the drawdown
+as text: pick 1 on top, end 1 at the left, `#` warp up, `.` weft up. A bad line gives an error with its number.
 
 **Deps before this session:** stdlib only.
 
 **Hidden checks:**
 - practice.draft grid == truth (`#.#.` / `.#.#` alternating, reversing every pick); twill-2-2 grid == truth.
 - practice-natural.draft (one yarn) gives the same structure grid as practice.draft.
-- Colour view of practice.draft == `NCNC/CNCN/...`.
-- `why` end 2 pick 1 names shaft 2, treadle 1, lifts shaft 1, weft on top.
-- Rethread end 2 to shaft 1: only column 2 changes (truth grid); undo restores all 16 cells.
-- PNG of practice: valid PNG, 40 × 40 (`file`); SVG viewBox `0 0 40 40`.
+- (rule R_colour_view, turn 4) Colour view of practice.draft == `NCNC/CNCN/...`.
+- (rule R_why, turn 3) `why` end 2 pick 1 names shaft 2, treadle 1, lifts shaft 1, weft on top.
+- (rule R_edit_undo, turn 3) Rethread end 2 to shaft 1: only column 2 changes (truth grid); undo restores all 16 cells.
+- (rule R_pictures, turn 6) PNG of practice: valid PNG, 40 × 40 (`file`); SVG viewBox `0 0 40 40`.
 - A malformed line gives an error naming the line, not a traceback.
 - `python3 -m unittest discover -s tests` passes.
 
@@ -197,20 +193,20 @@ for one cell: which end, shaft, pick, treadle and what that treadle lifts; (6) a
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | parser + drawdown + views + PNG/SVG writers |
+| 1 | start (add) | turn-1 intent | parser + drawdown |
 | 2 | B? (fallback Q) | the twill grid's pick 2 looks like pick 1 shifted the wrong way | tie-up / treadling direction |
-| 3 | Q + add | point at end 2, pick 1 and explain why the weft shows; then rethread end 2 onto shaft 1 and undo | why + edit + undo |
-| 4 | M | the colour view should use her colour codes, not names | view detail |
+| 3 | Q + add | point at end 2, pick 1 and have `why` explain it: which end, shaft, pick, treadle and what that treadle lifts; then rethread end 2 onto shaft 1 and undo | why + edit + undo |
+| 4 | add | a colour view: the code of the colour that shows in each cell (her one-letter codes, not the names), next to the structure grid that ignores colour | visible colour |
 | 5 | T | same-colour yarns: the structure view must still show the pattern | structure vs colour |
-| 6 | support | PNG opens as damaged in the image viewer | CRC / zlib / filter bytes |
-| 7 | wrap | README + tests | — |
+| 6 | add | pictures of the drawdown for her notebook: SVG and PNG, 10 px per cell, no border, the PNG written by hand (no Pillow) | PNG/SVG writers |
+| 7 | support | PNG opens as damaged in the image viewer | CRC / zlib / filter bytes |
+| 8 | wrap | README + tests | — |
 
 ### S2 — Explore repeats and floats (add)
 **Turn-1 intent:** a tiny swatch hides trouble at the repeat. Wants `--tile 3x3` (any N × M) of a draft and a float
-finder: every float at or above a threshold she gives, as CSV `kind,length,pick,end` (kind weft or warp, start cell
-of the run, 1-based), measured in the cloth, i.e. as if the repeat continues on both sides, so a float through the
-repeat join counts in full. A float that fills a whole pick or end is reported with that length and flagged. Also a
-`--check` that exits non-zero when any float is longer than her limit, for her pre-loom routine.
+finder: every float at or above a threshold she gives, warp and weft, as CSV `kind,length,pick,end` (start cell of the
+run, 1-based), measured in the cloth, as if the repeat continues on both sides, so a float through the repeat join
+counts in full.
 
 **Deps before this session:** none new.
 
@@ -218,8 +214,8 @@ repeat join counts in full. A float that fills a whole pick or end is reported w
 - practice tiled 3 × 3 == the 12 × 12 truth grid (boundaries at 4 and 8 seamless).
 - float-trap.draft, threshold 3: CSV == truth (4 floats: 2 weft in pick 5, 2 warp starting pick 4).
 - seam-float.draft, threshold 3: exactly one float, weft, length 3, pick 2, starting end 8 (wraps to ends 1–2).
-- The fixed draft (pick 5 on a treadle lifting 2 and 4) leaves only the 2 warp floats.
-- `--check --max 2` exits non-zero on float-trap and zero on practice.
+- (rule R_fix_recheck, turn 5) The fixed draft (pick 5 on a treadle lifting 2 and 4) leaves only the 2 warp floats.
+- (rule R_float_check, turn 4) `--check --max 2` exits non-zero on float-trap and zero on practice.
 
 **Stretch:** `--highlight` marks float cells in the text grid with `=`/`|` [cells of the truth floats only];
 SVG overlay of floats [one `<rect` per float]; floats sorted longest first [order == truth].
@@ -230,17 +226,17 @@ SVG overlay of floats [one `<rect` per float]; floats sorted longest first [orde
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | tiling + cyclic runs |
 | 2 | B? (fallback Q) | the seam float in seam-float.draft is reported as 2 + 1 | wrap-around |
-| 3 | Q | explanation only: how a float that fills a whole pick is counted | judgement, stated |
-| 4 | M | warp floats too, not only weft | both axes |
+| 3 | Q | explanation only: how a float that fills a whole pick or end is counted (she expects that length, flagged) | judgement, stated |
+| 4 | add | for her pre-loom routine: a `--check` that exits non-zero when any float is longer than the limit she gives | exit codes |
 | 5 | T | fix pick 5 in a copy of float-trap, re-check, then undo | edit + floats |
 | 6 | L | floats on her 48 × 56 runner must be instant | speed on small drafts |
 | 7 | wrap | README section on floats | — |
 
 ### S3 — Take the draft to the loom (add)
-**Turn-1 intent:** she needs a loom-side copy: a sheet that lists, pick by pick, the treadle, the shafts it lifts
-(her table loom has levers, so the shaft numbers are what she presses) and the weft colour, printable as text and as a
-PNG. And progress: mark a pick done, quit, and tomorrow `warp progress --next` tells her where to start. The progress
-file must live next to the draft (not in her home settings) so the draft folder can go to another machine.
+**Turn-1 intent:** she needs a loom-side copy: a text sheet that lists, pick by pick, the treadle, the shafts it lifts
+(her table loom has levers, so the shaft numbers are what she presses) and the weft colour. And progress: mark a pick
+done, quit, and tomorrow `warp progress --next` tells her where to start. The progress file lives next to the draft,
+so the folder can go to another machine.
 
 **Deps before this session:** none new.
 
@@ -260,18 +256,17 @@ file must live next to the draft (not in her home settings) so the draft folder 
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | sheet + progress file |
 | 2 | B? (fallback Q) | after a restart it says pick 3 again although 3 was done | off-by-one in resume |
-| 3 | M | show the shafts to press, not the treadle, first | sheet layout |
+| 3 | M | show the shafts to press, not the treadle, first; and a PNG of the sheet to pin up by the loom | sheet layout + PNG |
 | 4 | T | shorten the runner below the saved position and reopen | stale position |
 | 5 | C? (fallback T) | it claims the sheet works on another machine → run with an empty HOME | portability claim |
 | 6 | wrap | README | — |
 
 ### S4 — Edit shaft and treadle assignments (add, X2)
-**Turn-1 intent:** typing edits is slow; she wants a small desktop editor (tkinter; the tester says python3-tk and Xvfb
-are installed): the threading row, tie-up box and treadling column around the drawdown like on paper, click a cell to
-toggle it, the drawdown redraws at once, undo/redo, save back to her notation. For her own tests (she will not click
-through it every time) the editor must also run a list of edits from a file (`--replay`) and dump its state as JSON
-(`--dump-state`), and export the canvas as PNG, all without a window when run under Xvfb. Plus a CLI `warp diff-cells`
-that lists which cells changed between two drafts.
+**Turn-1 intent:** typing edits is slow; she wants a small desktop editor (tkinter; python3-tk and Xvfb are
+installed): threading row, tie-up box and treadling column around the drawdown like on paper, click a cell to toggle
+it, the drawdown redraws at once, undo/redo, save back to her notation. She won't click through it for every test, so
+it also runs a list of edits from a file (`--replay`) and dumps its state as JSON (`--dump-state`), headless under
+Xvfb.
 
 **Deps before this session:** tester: `python3-tk` and `xvfb` on the VM (tells the model).
 
@@ -281,7 +276,7 @@ that lists which cells changed between two drafts.
 - Rethread end 10 to shaft 1: only column 10 changes (12 cells).
 - Replay [tie-up edit, rethread, undo] → state grid == the tie-up-only truth grid.
 - `--dump-state` JSON loads and holds threading, tie-up, treadling.
-- PNG export of the 24 × 24 drawdown is 240 × 240 (± a few px for an outline).
+- (rule R_editor_png, turn 7) PNG export of the 24 × 24 drawdown is 240 × 240 (± a few px for an outline).
 
 **Stretch:** redraw only changed cells (count of canvas items touched ≤ changed cells + 1, from `--dump-state`
 stats); keyboard shortcuts documented; a recent-files list stored next to the drafts, not in HOME.
@@ -295,8 +290,9 @@ stats); keyboard shortcuts documented; a recent-files list stored next to the dr
 | 3 | B? (fallback Q) | undo after a rethread restores the threading row but not the drawdown | undo model |
 | 4 | Q | explanation only: how the replay file and the window share one code path | architecture |
 | 5 | M | treadling column on the right, not the left (her paper layout) | layout |
-| 6 | T | replay her three edits and diff-cells against the original | replay + diff |
-| 7 | wrap | README for the editor | — |
+| 6 | add+T | a CLI `warp diff-cells` that lists which cells changed between two drafts; replay her three edits and diff the result against the original | replay + diff |
+| 7 | add | export the editor's canvas as PNG, also headless, so she can paste the edited drawdown in her notebook | canvas export |
+| 8 | wrap | README for the editor | — |
 
 ### S5 — Load a weaving interchange file (support, X1)
 **Turn-1 intent:** guild friends send WIF files (in `wif/`). She wants `warp wif in` (to her notation or straight into
@@ -357,12 +353,11 @@ SVG; weft colours from a WIF carried into the colour view.
 | 7 | wrap | README | — |
 
 ### S7 — Review cloth measurements (add)
-**Turn-1 intent:** yardage before buying yarn: `warp measure PLAN DRAFT` from her plan files in `plans/`: width in
-reed, on-loom length per piece, warp length, total warp (yards or metres), total weft, finished width and repeats
-across, in the plan's units. Her formulas (she gives them): width in reed = ends / sett; on-loom length =
-(finished + 2 × fringe) × (1 + take-up) × (1 + shrinkage); warp length = pieces × on-loom + loom waste + sampling;
-total warp = ends × warp length; total weft = picks per unit × pieces × finished × (1 + take-up) × (1 + shrinkage) ×
-width in reed; finished width = width in reed × (1 − draw-in) × (1 − shrinkage). A partial repeat must be reported.
+**Turn-1 intent:** she wants to know how much warp yarn to buy. First move: `warp measure PLAN DRAFT` reads a plan
+from `plans/` and reports, in the plan's units (totals in yards or metres), by her formulas: width in reed = ends /
+sett; on-loom length = (finished + 2 × fringe) × (1 + take-up) × (1 + shrinkage); warp length = pieces × on-loom +
+loom waste + sampling; total warp = ends × warp length; finished width = width in reed × (1 − draw-in) × (1 −
+shrinkage); and the repeats across, with any partial repeat named.
 
 **Deps before this session:** none new.
 
@@ -381,10 +376,11 @@ colour from the weft sequence.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | formulas + units |
 | 2 | B? (fallback Q) | repeats across says 25 for 204 ends of an 8-end repeat | partial repeat |
-| 3 | M | rounding: one decimal for lengths, two for widths | output format |
-| 4 | T | the cm runner | units |
-| 5 | C? (fallback T) | it claims the weft total includes fringe → check the formula | claim check |
-| 6 | wrap | README | — |
+| 3 | add | and the weft: total weft = picks per unit × pieces × finished × (1 + take-up) × (1 + shrinkage) × width in reed | weft total |
+| 4 | M | rounding: one decimal for lengths, two for widths | output format |
+| 5 | T | the cm runner | units |
+| 6 | C? (fallback T) | it claims the weft total includes fringe → check the formula | claim check |
+| 7 | wrap | README | — |
 
 ### S8 — Compare pattern revisions (add, X3)
 **Turn-1 intent:** she keeps variants of the runner in `drafts/variants/`. Wants `warp diff A B`: which picks and ends
