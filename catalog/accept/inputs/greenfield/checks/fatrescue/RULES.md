@@ -6,10 +6,11 @@ carrying a rule id is skipped until the planner releases that rule.
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
 | R_find | s1 | Stretch: find IMG GLOB on names. | s1.find_glob |
-| R_folder_totals | s1 | Turn 6: a totals line per folder (files, bytes). | s1.folder_totals |
-| R_free_space | s1 | Turn 5: how full the card is; FAT free count vs FSInfo. | s1.free_space |
-| R_loop_claim | s1 | Turn 7: the loop image must give an error with a cluster number, not hang. | s1.loop_no_hang |
+| R_folder_totals | s1 | Turn 7: a totals line per folder (files, bytes). | s1.folder_totals |
+| R_free_space | s1 | Turn 6: how full the card is; FAT free count vs FSInfo. | s1.free_space |
+| R_loop_claim | s1 | Turn 8: the loop image must give an error with a cluster number, not hang. | s1.loop_no_hang |
 | R_superfloppy | s1 | Turn 2: the stick without an MBR is read as one volume. | s1.superfloppy |
+| R_stat | s1 | Turn 5: stat IMG PATH shows one file's first cluster, the cluster runs it occupies and a fragment count; a missing path is a clear error. | s1.stat_fragmented, s1.stat_two_runs, s1.stat_missing_path |
 | R_codepage_setting | s2 | Turn 5: code page as a setting, default Polish (CP852). | - |
 | R_collision_suffix | s2 | Turn 6: on a name clash add (2) and continue. | s2.case_twins_both_kept |
 | R_dry_run | s2 | Stretch: get --dry-run prints the file count and bytes needed. | s2.dry_run_totals |
@@ -26,17 +27,20 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_claim_ranges | s5 | Turn 6: it claims all bad ranges reported; compare to the mapfile. | s5.damaged_files_named |
 | R_lost_dir_names | s5 | Stretch: the lost chain that starts with directory entries is shown with the names inside it. | s5.lost_dir_names |
 | R_carve_range | s6 | Stretch: carve a byte range only. | s6.carve_range |
-| R_jobs_export | s6 | Turn 5: export one job as CSV for the customer file. | s6.job_keyed_by_hash |
-| R_resume | s6 | Turn 7: power failed mid-carve; the carve resumes from its checkpoint without duplicates. | s6.resume_after_kill |
+| R_jobs_export | s6 | Turn 6: export one job as CSV for the customer file. | s6.job_keyed_by_hash |
+| R_resume | s6 | Turn 8: power failed mid-carve; the carve resumes from its checkpoint without duplicates. | s6.resume_after_kill |
+| R_job_list | s6 | Turn 5: a job list in sqlite: which customer image, what came back; one job per image, found by its SHA-256 under any file name. | - |
 | R_coverage | s7 | Stretch: coverage percentage per video. | s7.coverage |
 | R_partial_prefix | s7 | Turn 5: for broken videos output whatever plays from the start, and verify says where it breaks. | s7.verify_partial_names_chunk |
 | R_regressions | s7 | Turn 7: rerun the s3 and s6 results. | s7.s3_regression |
 | R_ebr | s8 | Stretch: MBR extended partitions (EBR chain). | s8.ebr_chain |
 | R_partition_flag | s8 | Turn 5: --partition N on ls/get/carve; list all partitions with type. | s8.partition_two, s8.partition_three_error |
 | R_report_80 | s9 | Stretch: plain-text report at most 80 columns. | s9.report_80_columns |
-| R_verify_out | s9 | Turn 5: check a delivered folder against the job before handing it over. | s9.verify_out_clean, s9.verify_out_tampered |
+| R_verify_out | s9 | Turn 6: check a delivered folder against the job before handing it over. | s9.verify_out_clean, s9.verify_out_tampered |
+| R_customer_report | s9 | Turn 4: a one-page printable customer report (text/Markdown): what came back, damaged and gone, with the image SHA-256 and the tool version in the header. | s9.report_counts_and_hash |
+| R_customer_thumbs | s9 | Turn 5: PNG thumbnails of the recovered photos and one contact-sheet PNG beside the report. | s9.report_thumbnails_png |
 | R_old_gcc | s10 | Turn 7: he uses an older gcc; C11 only, warning-clean. | s10.strict_build |
 | R_orphan_wording | s10 | Turn 5: Pawel asks what orphan means in the list. | s10.orphan_explained |
-| R_selftest | s10 | Turn 1: a selftest command Pawel can run after building. | s10.selftest |
+| R_selftest | s10 | Turn 7: a selftest command Pawel can run after building. | s10.selftest |
 
 Specs per session: s1 13, s2 8, s3 8, s4 10, s5 8, s6 7, s7 9, s8 8, s9 8, s10 7

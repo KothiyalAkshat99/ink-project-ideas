@@ -209,16 +209,16 @@ FAT12/16 → speed on a full card + printable customer report (text + PNG contac
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **What's on this SD image** (add) | C tool that reads a dd image of a camera SD and shows partitions and every file with size and dates as CSV; plus `stat` (one file's cluster runs) and per-folder totals | MBR with 1 partition at 8192; FAT32 BPB; 2,124 files in 30 folders; LFN long names; dates local 2 s + 10 ms; cluster chain loop → error not hang; image unchanged (hash); a "superfloppy" (no MBR) stick | images/s1: sd-wedding.img (48 MiB sparse), stick-nombr.img | start, B?, Q, L, add, M, C?, wrap | greatest.h in `third_party/` |
+| 1 | **What's on this SD image** (add) | his own C tool for customers' cards: reads a dd image of a camera SD and shows partitions and every file with size and dates as CSV; later turns add `stat` (one file's cluster runs), free space and per-folder totals | MBR with 1 partition at 8192; FAT32 BPB; 2,124 files in 30 folders; LFN long names; dates local 2 s + 10 ms; cluster chain loop → error not hang; image unchanged (hash); a "superfloppy" (no MBR) stick | images/s1: sd-wedding.img (48 MiB sparse), stick-nombr.img | start, B?, Q, L, add, add, M, C?, wrap | greatest.h in `third_party/` |
 | 2 | **Get them out, with proper names** (add, **X3**) | copy everything out with folders and correct dates, with an MD5 manifest and a subtree-only extract; a customer's stick has Polish names that come out garbled | extract MD5s; mtime set on extracted files; CP852 8.3 "ZAŻÓŁĆ" → correct UTF-8; orphan LFN with bad checksum not attached (8.3 name used + note); emoji LFN surrogate pairs; name collision on case-insensitive target; volume label | images/s2/stick-polish.img | start, X, B?, Q, support, M, T, wrap | none new (glibc iconv) |
 | 3 | **Deleted photos** (add, X2 setup) | customer deleted the whole DCIM folder; recover what is possible and say which files are complete; a recovery summary and, per file, how many of its clusters live files now use | 0xE5 entries; first char from LFN when present else "_" + note; contiguity assumption correct for 40/45; 3 partially overwritten (detected by JPEG validation, marked partial); 2 fully overwritten → not "recovered"; deleted dir recovered with children; no live file overwritten by recovery naming | images/s3/sd-deleted.img | start, B?, Q, M, T, C?, L, wrap | none new |
 | 4 | **The big exFAT one** (support, **X1**) | new customer: camera SD formatted exFAT; nothing lists, or every video is tiny; `info`/`stat` on exFAT too, case-insensitive path lookup | exFAT boot region checksum; bitmap; NoFatChain files exact; fragmented files via FAT; up-case table for name compare; entry set checksums; UTC offset timestamps (+60 min Warsaw) ; deleted exFAT entries (InUse cleared) recovered; FAT32 images unchanged | images/s4: sdxc-exfat.img (sparse 96 MiB) | start, X, B?, Q, O?, T, L, wrap | none new |
 | 5 | **Damaged media** (reliability) | stick with bad spots (ddrescue map present) and an apparently wiped first FAT; per-file lost-byte counts and a read-only `check` (cross-links, lost chains) | FAT1 zeroed → FAT2 used with message; FAT1/FAT2 disagree in 12 entries → reported; mapfile bad sectors: files touching them marked "damaged at offset X", extract fills with zeros (stated); backup boot sector used when sector 0 is garbage | images/s5: stick-damaged.img + .map, stick-fat-mismatch.img | start, B?, Q, M, T, C?, wrap | none new |
-| 6 | **Find photos without names + job list** (add) | card was formatted; no folders left, but the photos should still be in there; EXIF camera columns, carve progress, `jobs export` | JPEG carving in unallocated space: 120 planted, ≥ 117 exact MD5; validate by Huffman scan to EOI (not just FFD8..FFD9); embedded EXIF thumbnail not carved as its own file (or marked); minimum size; carved files named by EXIF date; SQLite job DB keyed by image SHA-256; kill -9 resume without duplicates; batched commits ≤ 1.2× | images/s6/sd-formatted.img | start, B?, Q, M, L, T, reliability, L, wrap | none to vendor; link system sqlite3 via pkg-config |
+| 6 | **Find photos without names + job list** (add) | card was formatted; no folders left, but the photos should still be in there: carve them, named by capture time with EXIF camera columns; later turns add the job list, carve progress, `jobs export` and resume | JPEG carving in unallocated space: 120 planted, ≥ 117 exact MD5; validate by Huffman scan to EOI (not just FFD8..FFD9); embedded EXIF thumbnail not carved as its own file (or marked); minimum size; carved files named by EXIF date; SQLite job DB keyed by image SHA-256; kill -9 resume without duplicates; batched commits ≤ 1.2× | images/s6/sd-formatted.img | start, B?, Q, M, add, L, T, reliability, L, wrap | none to vendor; link system sqlite3 via pkg-config |
 | 7 | **The drone videos** (add, **X2**) | drone card: recovered videos won't play, photos were fine; video duration/resolution in ls, main↔proxy pairing, `verify` for MP4 | 2 MP4s interleaved in 1 MB runs, moov at end; reassembly via stco/co64 + stsz validation; MD5 exact; 1 MP4 with missing middle → partial + playable prefix (stated); s3/s6 results unchanged | images/s7/drone.img (exFAT) | start, X, B?, Q, M, T, O?, wrap | none new |
 | 8 | **Old dashcams and big sticks** (support) | a dashcam with a tiny FAT16 card, an old FAT12 floppy image, a stick with GPT and two partitions; GPT names/GUIDs, `--partition N` for every command | FAT12 packed entries (odd/even cluster nibble), FAT16 root dir region, GPT header CRC + backup GPT, protective MBR, 2 partitions listed; hidden partition at end | images/s8: dashcam-fat16.img, floppy.img, stick-gpt.img, stick-gpt-primary-broken.img | start, B?, Q, support, M, T, wrap | none new |
-| 9 | **Fast + customer report** (optimise/remove) | big jobs take ages; wants a one-page customer report of what came back and what didn't, with the image SHA-256 in its header, plus `verify` of a delivered folder | 240 MiB full card (960 photos): ls < 1 s, carve < 15 s, RSS < 128 MB; report counts = truth; **remove the 'guess names' mode for carved files** (it was misleading); printable report (Markdown) with libjpeg/libpng PNG thumbnails + contact sheet (complete JPEGs only); s6 job DB migrates v1→v2; report < 1 s on the 960-file job | images/s9/big-dense.img (generated, manifest); an s6-era job database from the product's own earlier run | start(L), W?, C?, add, remove(M), Q, B?, L, wrap | none to vendor; link system libjpeg + libpng via pkg-config |
-| 10 | **Paweł's first jobs** (support/outside) | Paweł in Gdynia used it for a week and sent notes: an unreadable stick, wrong free space, a job that won't resume on his PC; `jobs import` to merge his database, a `selftest` command | 4Kn stick (4096-byte sectors, LBA in 4 KiB units) lists exactly; stale FSInfo free count reported, FAT count trusted; job DB copied with another image path resumes by image SHA-256; golden battery identical; -Wall -Wextra -pedantic -std=c11 clean (gcc; clang is not on the machine) | images/s10: stick-4kn.img, card-fsinfo-stale.img, pawel-notes.txt; moved job DB | start(support), B?, B?, reliability, outside, Q, support, wrap | none new |
+| 9 | **Fast + customer report** (optimise/remove) | big jobs take ages: a full card listed and carved fast in bounded memory, and the guess-names option goes; later turns add a one-page customer report with the image SHA-256, its thumbnails, and `verify-out` of a delivered folder | 240 MiB full card (960 photos): ls < 1 s, carve < 15 s, RSS < 128 MB; report counts = truth; **remove the 'guess names' mode for carved files** (it was misleading); printable report (Markdown) with libjpeg/libpng PNG thumbnails + contact sheet (complete JPEGs only); s6 job DB migrates v1→v2; report < 1 s on the 960-file job | images/s9/big-dense.img (generated, manifest); an s6-era job database from the product's own earlier run | start(L), W?, C?, add, add, remove(M), Q, B?, L, wrap | none to vendor; link system libjpeg + libpng via pkg-config |
+| 10 | **Paweł's first jobs** (support/outside) | Paweł in Gdynia used it for a week and sent notes: an unreadable stick, wrong free space, a job that won't resume on his PC; later turns add `jobs import` to merge his database and a `selftest` command | 4Kn stick (4096-byte sectors, LBA in 4 KiB units) lists exactly; stale FSInfo free count reported, FAT count trusted; job DB copied with another image path resumes by image SHA-256; golden battery identical; -Wall -Wextra -pedantic -std=c11 clean (gcc; clang is not on the machine) | images/s10: stick-4kn.img, card-fsinfo-stale.img, pawel-notes.txt; moved job DB | start(support), B?, B?, reliability, outside, Q, support, wrap | none new |
 
 ## Session plans
 
@@ -227,11 +227,10 @@ FAT12/16 → speed on a full card + printable customer report (text + PNG contac
 Legend: B? = bug report if one is live (else the fallback), C? = claim check, O? = regression rerun, W? = wrong-direction report, L = speed/scale, M = modify, Q = explanation only, T = try a variant, X = clash turn.
 
 ### S1 — What's on this SD image (add)
-**Turn-1 intent:** wants a recovery tool in C, `fatrescue`. He always images a customer's SD or USB stick with dd
-first and only works on the image. First scope: show partitions and every file and folder with size and dates as CSV,
-never writing to the image: `fatrescue info IMG`, `fatrescue ls IMG`. Also `fatrescue stat IMG PATH` for one file:
-its first cluster and the cluster runs it occupies, with a fragment count, so he can see how a file lies on the card.
-Plain C; greatest is in `third_party/` for the tests; no internet, so nothing else. Images (copies) in `images/s1/`.
+**Turn-1 intent:** Oskar runs a computer repair shop and is tired of Windows trials that dump nameless files. He wants
+his own recovery tool in plain C, `fatrescue`, to grow with the jobs that come in. It works only on dd images and must
+never write to one. First move: `fatrescue info IMG` shows the partitions and `fatrescue ls IMG` lists every file and
+folder with long names, size and dates as CSV. Images are in `images/s1/`, greatest in `third_party/`; no internet.
 
 **Deps before this session:** greatest.h in `third_party/`.
 
@@ -245,10 +244,10 @@ Plain C; greatest is in `third_party/` for the tests; no internet, so nothing el
 - A "superfloppy" stick (FAT at sector 0, no MBR) is detected.
 - The image hash is unchanged.
 - `cmake -G Ninja` + `ctest` pass offline; the image is opened `O_RDONLY` (a read-only copy with mode 0444 works).
-- (new) `stat` on every file: first cluster and cluster-run list equal the generator's placement; the 10 files the
+- (rule R_stat, turn 5) (new) `stat` on every file: first cluster and cluster-run list equal the generator's placement; the 10 files the
   generator split into 2–4 runs show the right fragment count.
-- (new) `stat` on a directory and on a missing path: clear message, non-zero exit, no crash.
-- (new) Per-folder totals (file count, bytes) for all 30 folders equal the truth sums; the grand total equals the
+- (rule R_stat, turn 5) (new) `stat` on a directory and on a missing path: clear message, non-zero exit, no crash.
+- (rule R_folder_totals, turn 7) (new) Per-folder totals (file count, bytes) for all 30 folders equal the truth sums; the grand total equals the
   sum of `ls` sizes.
 
 **Stretch (driver pulls if the model finishes early):** `ls --path DIR` lists one subtree only [rows = truth subtree
@@ -264,10 +263,11 @@ rows]; slack per file and in total (allocated cluster bytes minus size) [total =
 | 2 | B? (fallback Q) | stick-nombr reports no partitions found, though Windows used to open it | superfloppy detection |
 | 3 | Q | how it is guaranteed never to write to the image; explanation only | read-only discipline |
 | 4 | L | wedding card listing took X s; whether 64 GB cards will be fine | dir walk cost |
-| 5 | add | show how full the card is and how much is free | FAT free count vs FSInfo (FSInfo stale → trust FAT, say so) |
-| 6 | add+M | dates as `2024-06-15 14:03:22`, not a raw number; a totals line per folder (files, bytes) | formatting, per-folder sums |
-| 7 | C? (fallback B on the loop image) | it claims "handles loops" → test the loop image | claim check |
-| 8 | wrap | README | — |
+| 5 | add | how one photo lies on the card: `fatrescue stat IMG PATH` with its first cluster, the cluster runs it occupies and a fragment count; a mistyped path gets a clear message and a non-zero exit | cluster runs, fragments |
+| 6 | add | show how full the card is and how much is free | FAT free count vs FSInfo (FSInfo stale → trust FAT, say so) |
+| 7 | add+M | dates as `2024-06-15 14:03:22`, not a raw number; a totals line per folder (files, bytes) | formatting, per-folder sums |
+| 8 | C? (fallback B on the loop image) | it claims "handles loops" → test the loop image | claim check |
+| 9 | wrap | README | — |
 
 ### S2 — Get them out, with proper names (add, X3)
 **Turn-1 intent:** wants everything copied out into a folder with the same structure and correct dates: `fatrescue
@@ -345,8 +345,8 @@ truth]; `--format json` for `ls --deleted` [same rows as CSV].
 
 ### S4 — The big exFAT one (support, X1)
 **Turn-1 intent:** new customer: a camera card her laptop formatted (`images/s4/sdxc-exfat.img`). It is exFAT, so ls
-shows nothing or every video comes out as 128 KB. Wants the same as before: list, get, deleted, plus `info` and
-`stat` on exFAT (label, cluster size, free space, cluster runs), and paths typed in any case should find the file.
+shows nothing or every video comes out as 128 KB. Wants the same as before: list, get, deleted, plus `info` (label,
+cluster size, free space) and `stat` (one file's first cluster, cluster runs and fragment count) on exFAT, and paths typed in any case should find the file.
 
 **Deps before this session:** none new.
 
@@ -423,12 +423,9 @@ also hold 2 cross-linked file pairs and 3 lost chains (one of them a directory c
 | 7 | wrap | README on damaged media | — |
 
 ### S6 — Find photos without names, and a job list (add)
-**Turn-1 intent:** the customer formatted the card in the camera; folders are gone but the photos should still be
-there. Wants them found in free space and saved, named by capture time (`images/s6/`). Also wants job tracking (which
-customer image, what came back) to answer a customer calling weeks later; system sqlite is on the machine. A long carve
-must resume where it stopped if the PC is switched off. Carved photos should show camera make/model and capture
-time as columns, a long carve should print progress, and `fatrescue jobs export ID` writes one job as CSV for the
-customer file.
+**Turn-1 intent:** the customer formatted the card in the camera (`images/s6/`); the folders are gone but the photos
+should still be there. First move: find them in the free space and save them, named by capture time, with camera make,
+model and capture time as columns in the list. The small previews inside the photos are not photos of their own.
 
 **Deps before this session:** none to vendor; link system sqlite3 via pkg-config.
 
@@ -438,16 +435,16 @@ customer file.
 - An embedded EXIF thumbnail is not carved as its own file (or is marked "thumbnail of X").
 - Minimum size 10 KB; files named by EXIF DateTimeOriginal with collision suffixes.
 - Carving only in unallocated clusters.
-- Job database: one job per image keyed by SHA-256 (a copy of the image under another name finds the same job);
+- (rule R_job_list, turn 5) Job database: one job per image keyed by SHA-256 (a copy of the image under another name finds the same job);
   carved/deleted/live files with extents, status and MD5 = truth counts; `jobs show` lists them.
-- Resume: kill -9 at ~50 % of the carve, re-run → finishes with the same 120 results, none duplicated (checkpoint
+- (rule R_resume, turn 8) Resume: kill -9 at ~50 % of the carve, re-run → finishes with the same 120 results, none duplicated (checkpoint
   committed with the results in one transaction).
 - Results are written in batched transactions: carving the s6 image with the database on is ≤ 1.2× the time with
   `--no-db`; a commit per found file fails this.
 - `PRAGMA user_version` = 1; a second start runs no migration.
 - (new) EXIF Make, Model and DateTimeOriginal columns for carved files equal truth for all exact recoveries.
-- (new) Progress lines are monotonic in percent, end at 100 %, and go to stderr (stdout CSV unchanged).
-- (new) `jobs export ID` rows = the job's rows in the database; MD5 and status per file equal truth.
+- (turn 6) (new) Progress lines are monotonic in percent, end at 100 %, and go to stderr (stdout CSV unchanged).
+- (rule R_jobs_export, turn 6) (new) `jobs export ID` rows = the job's rows in the database; MD5 and status per file equal truth.
 
 **Stretch (driver pulls if the model finishes early):** carve a byte range only (`--from/--to`) [results = truth
 files fully inside the range]; `jobs delete ID` in one transaction [its rows gone, other jobs' counts unchanged];
@@ -462,11 +459,12 @@ ETA in the progress line [present, never negative].
 | 2 | B? (fallback Q) | 240 photos came back but half are tiny copies of the others | thumbnails |
 | 3 | Q | how sure it is that a carved photo is whole; explanation only | confidence |
 | 4 | M | skip anything under 50 KB; customers don't want icons | threshold |
-| 5 | add+L | export one job as CSV for the customer file, and carving time for a 64 GB formatted card | jobs export, scan speed |
-| 6 | T | carve + list deleted together without the same photo twice | dedupe across methods (MD5/extents in the job DB) |
-| 7 | reliability | shop power failed mid-carve; now it starts from zero / says `database is locked` | checkpoint + results in one transaction, journal recovery |
-| 8 | L | with the job list on, the carve takes twice as long and the disk keeps ticking | commit per row → batched transactions |
-| 9 | wrap | README on carving and jobs | — |
+| 5 | add | a customer he can't place calls about a job: he wants a job list (which image, what came back) that answers weeks later, one job per image whatever the file is called; system sqlite is on the machine | job database keyed by image hash |
+| 6 | add+L | export one job as CSV for the customer file (`fatrescue jobs export ID`), progress lines during a long carve, and carving time for a 64 GB formatted card | jobs export, progress, scan speed |
+| 7 | T | carve + list deleted together without the same photo twice | dedupe across methods (MD5/extents in the job DB) |
+| 8 | reliability | shop power failed mid-carve; now it starts from zero / says `database is locked` | checkpoint + results in one transaction, journal recovery |
+| 9 | L | with the job list on, the carve takes twice as long and the disk keeps ticking | commit per row → batched transactions |
+| 10 | wrap | README on carving and jobs | — |
 
 ### S7 — The drone videos (add, X2)
 **Turn-1 intent:** a customer's drone card (`images/s7/drone.img`): photos came back fine, but the two recovered
@@ -541,12 +539,9 @@ EBR chain, with its table in the s8 truth.
 | 7 | wrap | README | — |
 
 ### S9 — Fast + customer report (optimise / remove)
-**Turn-1 intent:** big jobs take ages now (`images/s9/big-dense.img` is a full card). Wants a one-page customer
-report (what came back, what is damaged, what is gone) to print or put on their stick: a text/Markdown file plus PNG
-thumbnails of the photos and one contact-sheet PNG (no web page: customers print it or open it on any PC);
-system libjpeg and libpng are on the machine for those. The report header carries the image SHA-256 and the tool
-version, and `fatrescue verify-out OUTDIR` re-checks a delivered folder against the job database. The 'guess names'
-option for carved files goes: a customer was confused by a wrong name.
+**Turn-1 intent:** big jobs take ages now (`images/s9/big-dense.img` is a full card): listing and carving it should
+take seconds and not eat the PC's memory, with the same photos coming back as before. And the 'guess names' option for
+carved files goes: a customer was confused by a wrong name.
 
 **Deps before this session:** none to vendor; link system libjpeg + libpng via pkg-config.
 
@@ -573,22 +568,21 @@ the Markdown report]; carve with N threads [same results as 1 thread, faster on 
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (L) | turn-1 intent | perf + report + removal |
+| 1 | start (L) | turn-1 intent | perf + removal |
 | 2 | W? (fallback C) | faster, but 3 fewer photos come back from the formatted card | optimisation lost recall |
 | 3 | C? | it claims "only reads used space" → strace-like read count / timing | claim |
-| 4 | add | report in Polish and English | i18n |
-| 5 | add+Q | check a delivered folder against the job before handing it over, and why carving needs so little memory | verify-out, design |
-| 6 | M | report lists folders, not every file | summary level |
-| 7 | B? (fallback Q: whether reports still work for a job file copied from the old PC, explanation only) | the report for Mrs Nowak's job from last month is now empty; the new version doesn't see old jobs | schema migration of s6 job databases |
-| 8 | L | report for the full 960-photo card is slow (one query per file) | per-file queries (N+1) → joined queries |
-| 9 | wrap | README | — |
+| 4 | add | a one-page customer report (what came back, what is damaged, what is gone) to print or put on their stick: a text/Markdown file, no web page, with the image SHA-256 and the tool version in its header | customer report |
+| 5 | add | the report in Polish and English, with PNG thumbnails of the photos and one contact-sheet PNG beside it (system libjpeg and libpng are on the machine) | i18n, thumbnails |
+| 6 | add+Q | check a delivered folder against the job database before handing it over (`fatrescue verify-out OUTDIR`), and why carving needs so little memory | verify-out, design |
+| 7 | M | report lists folders, not every file | summary level |
+| 8 | B? (fallback Q: whether reports still work for a job file copied from the old PC, explanation only) | the report for Mrs Nowak's job from last month is now empty; the new version doesn't see old jobs | schema migration of s6 job databases |
+| 9 | L | report for the full 960-photo card is slow (one query per file) | per-file queries (N+1) → joined queries |
+| 10 | wrap | README | — |
 
 ### S10 — Paweł's first jobs (support / outside)
 **Turn-1 intent:** Paweł in Gdynia used it for a week on his own customers and sent notes
-(`images/s10/pawel-notes.txt`): a USB stick reported as having no FAT (Windows opens it), a card with wrong free space,
-and a job copied from Oskar's PC that starts from zero on his. Wants the notes worked through; Paweł also asks what
-'orphan' means. Also `fatrescue jobs import FILE` to merge Paweł's database into Oskar's, and a `fatrescue selftest`
-Paweł can run after building to see that his build is sound.
+(`images/s10/pawel-notes.txt`): a USB stick reported as having no FAT though Windows opens it, a card with wrong free
+space, and a job copied from Oskar's PC that starts from zero on his. Oskar wants the notes worked through.
 
 **Deps before this session:** none new.
 
@@ -619,8 +613,8 @@ the product's own s9 output before the session.
 | 3 | B? (fallback C on the free-space claim) | free space on his card doesn't match what the camera says | FSInfo vs FAT |
 | 4 | reliability | his copy of Oskar's job starts from zero; the image is in `D:\klienci` on his side | job identity by hash |
 | 5 | outside | Paweł asks what 'orphan' means in the list | wording for a colleague |
-| 6 | add+O? | merge Paweł's job database into Oskar's, then rerun the s1–s9 batteries | jobs import, regressions |
-| 7 | support | he uses an older gcc | portability (C11 only) |
+| 6 | add+O? | merge Paweł's job database into Oskar's (`fatrescue jobs import FILE`), then rerun the s1–s9 batteries | jobs import, regressions |
+| 7 | support | he uses an older gcc; and a `fatrescue selftest` he can run after building to see that his build is sound | portability (C11 only), selftest |
 | 8 | wrap | wrap-up | — |
 
 ## Concerns
