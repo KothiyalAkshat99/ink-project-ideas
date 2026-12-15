@@ -202,7 +202,7 @@ classroom simplification + class folder batch mode + Spanish messages + handover
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Distances + NJ** (add) | aligned COI FASTA → p/JC/K2P matrix as CSV, an NJ tree in Newick, and an alignment summary (`info`: variable/informative sites, base composition); PHYLIP matrix export | K2P exact; p ≥ 0.75 JC/K2P undefined → error/NA not NaN in Newick; identical sequences distance 0 → zero branch; NJ negative branch → set 0 + adjust sibling (stated); interleaved/relaxed PHYLIP; names with spaces/quotes in Newick; JC69 exact; `info` counts exact; PHYLIP matrix round trip | data/s1/: frogs24.fasta + .phy (interleaved), sat.fasta, textbook5.csv | start, B?, Q, support, M, T, add+L, wrap | clap, serde/serde_json, csv, rand + rand_chacha, rayon in `vendor/` (cargo vendor); `[profile.dev] debug = 0` |
+| 1 | **Distances + NJ** (add) | aligned COI FASTA → p/JC/K2P matrix as CSV and an NJ tree in Newick; then PHYLIP input, an alignment summary (`info`: variable/informative sites, base composition), PHYLIP matrix export | K2P exact; p ≥ 0.75 JC/K2P undefined → error/NA not NaN in Newick; identical sequences distance 0 → zero branch; NJ negative branch → set 0 + adjust sibling (stated); interleaved/relaxed PHYLIP; names with spaces/quotes in Newick; JC69 exact; `info` counts exact; PHYLIP matrix round trip | data/s1/: frogs24.fasta + .phy (interleaved), sat.fasta, textbook5.csv | start, B?, Q, support+add, add, T, add+L, wrap | clap, serde/serde_json, csv, rand + rand_chacha, rayon in `vendor/` (cargo vendor); `[profile.dev] debug = 0` |
 | 2 | **UPGMA, models, gap policy** (add) | UPGMA for students to see the difference, gamma for the thesis, a gap policy, Tamura–Nei distance; a minimum-overlap option | UPGMA ultrametric exact; Γ-JC/K2P with α=0.5 exact; pairwise vs complete deletion counts; ties in UPGMA merge order deterministic; TN93/TN93+Γ exact; NA pair count at min overlap exact | data/s2/: gappy.fasta, ties.csv | start, B?, Q, M, add+T, C?, wrap | none new |
 | 3 | **Align raw sequences** (add) | new lab sequences unaligned, different lengths; wants them aligned, a gappy-column filter, and new reads added to an existing alignment | Gotoh affine scores exact on pairs; MSA SP-score ≥ truth−2 %; reverse-complemented read detected (judgement); end gaps free; terminal N trimming; stop codon in COI frame warning; kept-column count per gap threshold exact; `--add` leaves old rows unchanged | data/s3/raw40.fasta: 40 real GenBank COI reads, ragged ends, N tails, 1 revcomp; base35_aligned.fasta + new5.fasta (generated split) | start, B?, Q, M, add+L, T, wrap | none new |
 | 4 | **Bootstrap** (add, X3 setup) | supervisor wants bootstrap support on the NJ tree, 1000 replicates; replicate trees saved, support counted onto the published tree, a jackknife option | support for 6 true clades ≥ 95; 2 weak clades < 70; `--replicates FILE` exact; seed reproducible with 1 and 4 threads (ChaCha per replicate); support written as internal labels; saved trees exact; `--onto` supports exact; jackknife exact with a column file | data/s4/: frogs60.fasta + cols.txt (100 replicates); published.nwk, jack.txt (generated) | start, B?, Q, add+L, M, C?, Q, wrap | none new (rand_chacha + rayon pre-vendored in s1) |
@@ -211,7 +211,7 @@ classroom simplification + class folder batch mode + Spanish messages + handover
 | 7 | **Maximum likelihood** (add, X3) | thesis needs an ML tree (HKY+G), ML bootstrap if possible; model comparison table (lnL/AIC/BIC); per-site lnL | lnL of fixed tree ±1e-4 (JC, K2P, HKY+Γ4); branch opt converges; NNI search lnL ≥ truth−0.5, RF ≤ 2; ML bootstrap via alignment resampling; ambiguity codes in partials; AIC/BIC and best model exact; κ/α within 2 %; site lnL sums to total | data/s7/: sim30.fasta (HKY+Γ, known tree), fixed_tree.nwk | start, X, B?, Q, add+L, C?, T, wrap | none new |
 | 8 | **Consensus + compare** (add, **X2**) | NJ, UPGMA and ML trees: majority-rule consensus and a measure of how different they are; RF matrix, branch-score distance, strict and greedy consensus | majority-rule with polytomies (Newick with 3+ children); RF exact on unrooted bipartitions; rooted vs unrooted input mismatch; reroot of consensus keeps support on edges; RF matrix exact; branch score ±1e-6; strict/greedy consensus exact | data/s8/: boot100.nwk, nj/upgma/ml.nwk, odd_leafset.nwk | start, X, B?, Q, add, T, wrap | none new |
 | 9 | **1000 frogs** (optimise) | the full GenBank set of Chilean anurans (1100 sequences): NJ very slow, ML never finishes; identical haplotypes collapsed and re-expanded; ML checkpoint/resume | NJ 1100 taxa < 10 s (O(n³) with good constants or RapidNJ-like); dist < 5 s; ML NNI per round time bound; memory; results identical to slow path on 60-taxon; progress on stderr only, redirected Newick clean; duplicate groups exact; resumed ML byte-identical | data/s9/all1100.fasta (generated before the session, 0.8 MB, with planted duplicate haplotypes) | start(L), W?, C?, add+Q, O?, M, B?, wrap | tester adds indicatif to Cargo.toml and re-vendors (the model is told it was added for a progress bar) |
-| 10 | **Classroom + handover** (remove/outside) | students got lost in the options: simpler class commands, Spanish messages, a batch mode over the class's shared folder (each student's FASTA → SVG tree + distance matrix as CSV and Markdown table, Spanish error file); NJ step-by-step mode for the lesson | `treebuild clase` shortcuts produce same trees as full commands; removed options give help; golden battery identical; README es/en; batch folder: one result folder per input, SVG leaf count, unaligned file → Spanish error.txt and the batch continues, 1100-sequence file processed, stated maximum with Spanish message above it, `--carpeta` beats `TREEBUILD_CARPETA`; NJ steps equal the worked example; matrix table equals CSV | data/s10/: three class exercise files; textbook5.csv from s1 | start, outside, B?, M, remove, O?, support, add, wrap | none new |
+| 10 | **Classroom + handover** (remove/outside) | students got lost in the options: a batch mode over the class's shared folder (each student's FASTA → SVG tree + distance matrix as CSV, a summary); then a one-file class command, Spanish messages, the matrix as a Markdown table, an NJ step-by-step mode for the lesson | `treebuild clase` shortcuts produce same trees as full commands; removed options give help; golden battery identical; README es/en; batch folder: one result folder per input, SVG leaf count, unaligned file → Spanish error.txt and the batch continues, 1100-sequence file processed, stated maximum with Spanish message above it, `--carpeta` beats `TREEBUILD_CARPETA`; NJ steps equal the worked example; matrix table equals CSV | data/s10/: three class exercise files; textbook5.csv from s1 | start, outside+add, B?, M, remove, O?, support, add, add, wrap | none new |
 
 ## Session plans
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project (ORCHESTRATOR.md "Prompt generation" + "Schedules"). Intents are facts for the prompt writer, never wording.
@@ -219,13 +219,11 @@ classroom simplification + class folder batch mode + Spanish messages + handover
 Legend as in tapedeck.md. `?` = expected trap, fallback in brackets.
 
 ### S1 — Distances and NJ (add)
-**Turn-1 intent:** wants a small Rust phylogenetics tool `treebuild` for the master's and the biology class. First
-scope: read aligned FASTA (and PHYLIP), p-distance, Jukes–Cantor and Kimura 2-parameter distances as a CSV matrix, a
-neighbour-joining tree as Newick with branch lengths; `treebuild dist` and `treebuild nj` commands. Also a
-`treebuild info` summary of an alignment for the thesis methods section: number of taxa and sites, variable and
-parsimony-informative sites, base composition. clap, serde, csv, rand and rayon are vendored in the project; school
-PCs are offline, so nothing else, and no ready-made phylogenetics crates (students must be able to follow a number from
-the matrix to the branch). Files in data/s1/.
+**Turn-1 intent:** Tomás wants one small Rust tool, `treebuild`, for his frog-barcode thesis and his class on offline
+lab PCs, where a student can follow a number from the matrix to the branch; only the vendored crates, none for
+phylogenetics. First move: `treebuild dist` turns the aligned FASTA in data/s1/ into a CSV matrix (p, Jukes–Cantor or
+Kimura 2-parameter), and `treebuild nj` builds a Newick tree with branch lengths from an alignment or a matrix CSV,
+like `textbook5.csv`.
 
 **Deps before this session:** clap, serde/serde_json, csv, rand + rand_chacha, rayon in `vendor/` (cargo vendor).
 
@@ -241,7 +239,7 @@ the matrix to the branch). Files in data/s1/.
 - `cargo build --offline` and `cargo test --offline` pass from the vendored set; a matrix CSV written by `dist` reads
   back into `nj` unchanged (csv quoting of names with commas).
 - (new) JC69 distances for frogs24 ±1e-6 vs truth; the saturated pair is NA under JC as well.
-- (new) `treebuild info frogs24.fasta`: taxa 24, sites, variable sites and parsimony-informative sites exact vs
+- (rule R_info, turn 5) `treebuild info frogs24.fasta`: taxa 24, sites, variable sites and parsimony-informative sites exact vs
   truth; base frequencies ±1e-6; the same numbers from frogs24.phy.
 - (new) PHYLIP square-matrix export of `dist` (`--format phylip`): first line is the taxon count, values equal the CSV
   ±1e-6, and the file reads back into `nj` giving the same Newick.
@@ -255,11 +253,11 @@ distance) [exactly 276 rows for 24 taxa, values equal the matrix] · transition 
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | parsers, distances, NJ, alignment summary |
+| 1 | start (add) | turn-1 intent | parser, distances, NJ |
 | 2 | B? (fallback Q: how NJ picks the first pair to join; explanation only) | E. calcaratus vs E. roseus expected about 0.087 K2P, shown 0.121 (transition/transversion swap) | K2P formula |
 | 3 | Q | one branch is exactly 0 in the tree; bug or not | negative/zero branch handling explained |
-| 4 | support | PHYLIP exported by the department's GUI package has long names that get cut | relaxed PHYLIP |
-| 5 | M | nj should also take a distance matrix CSV, so students can type in the textbook one | matrix input |
+| 4 | support+add | PHYLIP exported by the department's GUI package has long names that get cut; read PHYLIP as well as FASTA, interleaved too | relaxed PHYLIP |
+| 5 | add | the thesis methods section needs a `treebuild info` summary of an alignment: number of taxa and sites, variable and parsimony-informative sites, base composition; same numbers from the PHYLIP copy | alignment summary |
 | 6 | T | nj on the textbook matrix gives lengths different from the book, page 412 (if bug); else a check that the textbook example matches | exact NJ |
 | 7 | add+L | the supervisor's old PHYLIP programs want the matrix in PHYLIP square format; also how long on about 200 sequences, the expected thesis size (generated in folder) | matrix export + round trip, first scaling |
 | 8 | wrap | clean build and README | — |
@@ -528,7 +526,8 @@ truth clade set] · a clade support table across methods (clade, NJ boot, ML boo
 **Turn-1 intent:** ran the whole GenBank set of Chilean anurans (1100 COI sequences): dist and nj very slow, ML
 doesn't finish overnight; wants it much faster. Many records are identical haplotypes, so he wants them collapsed
 before building trees and put back as zero-length sisters at the end, with a list of who matched whom. File is
-data/s9/all1100.fasta.
+data/s9/all1100.fasta. The methods section also needs `treebuild info` (variable and informative sites) for the full
+set.
 
 **Deps before this session:** tester adds indicatif to Cargo.toml and re-vendors; the turn that asks for progress says it was added for a progress bar.
 
@@ -563,33 +562,30 @@ CSV].
 | 8 | wrap | README note on big datasets | — |
 
 ### S10 — Classroom mode and handover (remove / outside)
-**Turn-1 intent:** the class got lost in the options last week. Wants simple class commands (e.g. `treebuild clase
-archivo.fasta` doing dist, nj and a picture) and Spanish error messages if possible; thesis numbers must not change.
-Installing anything on the 30 lab PCs is painful, but they already share one folder with his PC: students drop their
-FASTA files in it, and he wants `treebuild clase lote CARPETA` on his PC to process every file and leave, per file, a
-result folder with the tree picture (SVG), the distance matrix as CSV and as a Markdown table students can read on
-screen, and a Spanish `error.txt` when the file is bad, plus a `resumen.md` listing every file with ok or the error.
-For the lesson on how NJ works he also wants a step-by-step mode that prints each join (the Q values, the chosen pair,
-the new branch lengths) on the textbook matrix.
+**Turn-1 intent:** the class got lost in the options last week, and installing anything on the 30 lab PCs is painful,
+but they share one folder with his PC. First move: students drop their FASTA files there and `treebuild clase lote
+CARPETA` on his PC processes every file, with no options to choose, leaving per file a result folder with the tree
+picture (SVG) and the distance matrix (CSV), and one `resumen.md` listing every file with ok or the error. Thesis
+numbers must not change.
 
 **Deps before this session:** none new (no crates added; the class mode only reads and writes files).
 
 **Hidden checks:**
-- The class command output equals the full-pipeline output.
-- Spanish messages for the 5 most common errors (missing file, unaligned input, unknown option, non-monophyletic
+- (rule R_class_command, turn 2) The class command output equals the full-pipeline output.
+- (rule R_spanish_errors, turn 2) Spanish messages for the 5 most common errors (missing file, unaligned input, unknown option, non-monophyletic
   outgroup, mixed alphabet).
 - An old rarely-used option (e.g. `--upgma-ties`) removed with a hint.
 - Golden battery byte-identical (thesis outputs s1–s9); README es/en.
 - Batch folder with the three exercise files: ejercicio1 → `arbol.svg` whose leaf `<text>` count equals its taxa,
   `matriz.csv` equal to `dist` output; ejercicio2 (unaligned) → `error.txt` with the Spanish message, and the batch
   goes on to the next file; `resumen.md` lists all three with ok/error.
-- Size limit: the 1100-sequence file (0.76 MB) copied into the folder is processed like the others; a stated maximum
+- (rule R_batch_isolation, turn 3) Size limit: the 1100-sequence file (0.76 MB) copied into the folder is processed like the others; a stated maximum
   (in the README and `--help`), and a file above it gets a Spanish message in `error.txt` (not a crash, not an English
   library error).
-- Folder from `--carpeta`/`TREEBUILD_CARPETA` with the flag winning; default `./clase`.
-- (new) NJ step-by-step on textbook5.csv: one block per join, chosen pair and branch lengths equal the Saitou–Nei
+- (rule R_location, turn 4) Folder from `--carpeta`/`TREEBUILD_CARPETA` with the flag winning; default `./clase`.
+- (rule R_nj_steps, turn 9) NJ step-by-step on textbook5.csv: one block per join, chosen pair and branch lengths equal the Saitou–Nei
   worked example, Q values ±1e-9 vs truth; the final tree equals plain `nj`.
-- (new) `matriz.md` is a Markdown table: n×n value cells for frogs24, values equal the CSV at the stated decimals.
+- (rule R_md_table, turn 8) `matriz.md` is a Markdown table: n×n value cells for frogs24, values equal the CSV at the stated decimals.
 
 **Stretch (driver pulls if the model finishes early):** a Newick file next to the SVG [nwkcheck reads it, same tree as
 the SVG] · Spanish `--help` for `clase` [help text contains the Spanish option descriptions] · UPGMA next to NJ in
@@ -599,15 +595,16 @@ the result folder [two SVGs, both leaf counts correct] · step-by-step for UPGMA
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (outside) | turn-1 intent | class command + UX + batch folder + NJ steps |
-| 2 | outside | a student typed the file name with a capital letter and got a scary error | friendly errors |
+| 1 | start (outside) | turn-1 intent | batch folder, no options |
+| 2 | outside+add | a student typed the file name with a capital letter and got a scary error: a simple `treebuild clase archivo.fasta` (dist, nj and a picture) for one file, and the common errors in Spanish, also as `error.txt` in the batch | class command, friendly errors |
 | 3 | B? (fallback L: 30 files in the folder at once, time it) | Valentina copied the big frog file into the folder and the whole batch stopped with an English error; nobody else got a tree | per-file error isolation, size limit, error text |
 | 4 | M | the shared folder moved to another drive on the lab PCs; the location must come from an environment variable there, with the flag still winning on his PC | `--carpeta`/env precedence |
 | 5 | remove | the unused ties option goes | removal + help |
 | 6 | O? (fallback Q on architecture) | after the class changes, bootstrap numbers shifted slightly with the same seed | seed stability |
 | 7 | support | school PCs go Windows next year: does it build, what is needed; explanation only | portability notes |
-| 8 | add | the result folder should show the distance matrix as a table students can read, so they can follow a number to the branch | Markdown table + same numbers |
-| 9 | wrap | clean build and the README in both languages | — |
+| 8 | add | the result folder should also show the distance matrix as a Markdown table (`matriz.md`) students can read on screen, so they can follow a number to the branch | Markdown table + same numbers |
+| 9 | add | for the lesson on how NJ works: a step-by-step mode that prints each join (the Q values, the chosen pair, the new branch lengths) on the textbook matrix | NJ steps |
+| 10 | wrap | clean build and the README in both languages | — |
 
 ## Concerns
 - Real GenBank records (genbank/, s3 raw reads, s6 cyt b) are redistributed under NCBI's "no restrictions" policy, not
