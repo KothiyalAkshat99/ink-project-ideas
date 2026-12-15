@@ -17,10 +17,15 @@
     {
       "theme": "Tables and queries",
       "kind": "add",
-      "intent": "Store customers and orders (CSV import) and ask which customers have unpaid balances, through a shell that runs a script of SQL against a database directory and prints each SELECT as CSV.",
+      "intent": "Oskar wants an embedded SQL store he fully understands for a bakery till app on PCs that lose power. First move: a shell that runs a script of SQL against a database directory, imports customers and orders from CSV, and answers which customers have unpaid balances as CSV.",
       "fixtures": "data/s1/customers.csv, data/s1/orders.csv (generated: customers without orders, orders of a missing customer, NULL paid amounts).",
       "check": "Unpaid balances, LEFT JOIN counts, orphan orders and COUNT(*)/COUNT(col)/SUM with NULLs equal SQLite on the same CSV; reopening gives the same rows; with two equal values under different keys, update and delete by key leave the other row alone.",
       "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "a customer without orders vanished from his list; orders of a customer who does not exist must be findable too",
+          "check": "LEFT JOIN"
+        },
         {
           "when": "If the opening check passes",
           "intent": "Show customers with no matching order as well.",
@@ -81,10 +86,20 @@
     {
       "theme": "Schema evolution",
       "kind": "add",
-      "intent": "Change the data model without losing orders: add a nullable column and a NOT NULL column with a default, reject a constraint existing rows violate, and keep a failed migration reversible.",
+      "intent": "Change the data model without losing orders: add a nullable column and a NOT NULL column with a default that applies to old rows and new inserts.",
       "fixtures": "data/s2/orders_v1.csv (400 rows), data/s2/orders_v1_dupes.csv (two identical orders).",
       "check": "Migrated rows 1, 2, 400, 401 and totals equal SQLite (empty note, SEK default for old and new rows) also after reopening; the UNIQUE index over the duplicates is refused with 402 rows kept; an explicit NULL currency is refused; a rolled-back ALTER leaves the old four columns.",
       "followups": [
+        {
+          "when": "turn 3 (add+T)",
+          "intent": "one shop has the same order twice (`orders_v1_dupes.csv`): a UNIQUE index over customer, amount and date that old rows violate must be refused with a clear message and nothing changed",
+          "check": "constraint + migration"
+        },
+        {
+          "when": "turn 4 (M+add)",
+          "intent": "a migration must be undoable: rolled back or interrupted before commit, the old schema and rows stay usable",
+          "check": "transactional DDL"
+        },
         {
           "when": "If the opening check passes",
           "intent": "Backfill a default deliberately.",

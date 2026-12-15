@@ -120,7 +120,7 @@ queries with estimated vs actual rows.
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|
 | 1 | **Tables and queries** (add) | store customers and orders (CSV import), ask which customers have unpaid balances; a shell that prints CSV | inner join + GROUP BY = SQLite; LEFT JOIN keeps customers without orders; orders of a missing customer found; COUNT(*) vs COUNT(col) with NULLs; reopen gives the same rows; duplicate values under different keys: update/delete by key | start, B?, Q, T, M, O?, wrap | none (std) |
-| 2 | **Schema evolution** (add) | change the data model without losing orders: add a nullable column, add a column with a default, reject a constraint old rows violate, keep a failed migration reversible | old rows keep ids and amounts; nullable column empty; default backfilled for old rows and new inserts; UNIQUE over duplicates rejected with counts unchanged; interrupted migration reopens on the old schema (X3 seed) | start, B?, M, T, Q, wrap | none |
+| 2 | **Schema evolution** (add) | change the data model without losing orders: add a nullable column, add a column with a default; then reject a constraint old rows violate, keep a failed migration reversible | old rows keep ids and amounts; nullable column empty; default backfilled for old rows and new inserts; UNIQUE over duplicates rejected with counts unchanged; interrupted migration reopens on the old schema (X3 seed) | start, B?, M, T, Q, wrap | none |
 | 3 | **Indexes and plans** (add) | the same query got slow on 100k ledger rows: indexes, EXPLAIN showing scan vs index, same rows either way, even after updates and deletes | index lookup = scan = SQLite; after UPDATE of an indexed value the old key no longer finds the row; range with duplicates on the boundary returns each id once; composite prefix query; plan names the index; 3 M rows under budget (X2) | start, B?, Q, T, L, wrap | none |
 | 4 | **Concurrent readers and writers** (add) | two parts of the app (till screen and nightly report) use the same data without seeing half an edit | reader during a paused transfer sees the old total; after commit a new read sees the new values; old snapshot unchanged; writer sees its own changes; second writer gets a clear busy error (X1) | start, X, B?, Q, T, wrap | none |
 | 5 | **Transactions and recovery** (reliability) | power cuts mid-transfer: after reopen every transfer is fully there or not at all, at any write boundary | crash after N writes for many N: total balance unchanged, both-or-neither; committed transfers survive; 500 transfers + crash + reopen = SQLite balances; crash during ALTER reopens a usable schema (X3); index and table agree after recovery | start, X, B?, L, T, wrap | none |
@@ -137,11 +137,11 @@ queries with estimated vs actual rows.
 > fallback in brackets otherwise.
 
 ### S1 — Tables and queries (add)
-**Turn-1 intent:** Oskar wants `ledgerdb`, an embedded SQL database library in Rust (std only), plus a small shell
-binary that runs a script of statements against a database directory and prints each SELECT as CSV with a header
-(NULL as an empty cell). First: create `customers` and `orders`, load `data/s1/customers.csv` and
-`data/s1/orders.csv` (a `.import` command), and ask which customers have unpaid balances (amount minus paid, NULL paid
-counts as nothing paid). He compares every answer with SQLite.
+**Turn-1 intent:** Oskar's bakery till app runs on old shop PCs that lose power, and he wants an embedded store for it
+that he fully understands: `ledgerdb`, a SQL database library in Rust (std only) with a small shell. First move: the
+shell runs a script of statements against a database directory, `.import`s `data/s1/customers.csv` and `orders.csv`,
+and prints as CSV which customers have unpaid balances (NULL paid counts as nothing paid, a NULL cell is empty). He
+compares every answer with SQLite.
 
 **Deps before this session:** none (std only).
 
@@ -159,7 +159,7 @@ counts as nothing paid). He compares every answer with SQLite.
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | storage, parser, join |
-| 2 | B? (fallback Q) | a customer without orders vanished from his list | LEFT JOIN |
+| 2 | B? (fallback Q) | a customer without orders vanished from his list; orders of a customer who does not exist must be findable too | LEFT JOIN |
 | 3 | Q | how NULL paid is treated in SUM and COUNT (explanation only) | NULL rules |
 | 4 | T | bound parameters (`?`) in the shell with two customer ids | params + query |
 | 5 | O? (fallback T) | reopen and repeat the join in a fresh process | persistence |
@@ -167,20 +167,19 @@ counts as nothing paid). He compares every answer with SQLite.
 | 7 | wrap | README for the shell | — |
 
 ### S2 — Schema evolution (add)
-**Turn-1 intent:** an app update changes the model: `orders` (from `data/s2/orders_v1.csv`, 400 rows) gets a nullable
-`note` and a `currency` column `NOT NULL DEFAULT 'SEK'`. Old rows must keep their ids and amounts, the new nullable
-column must be empty for them, the default must apply to old rows and new inserts. A constraint that old rows violate
-(UNIQUE over customer, amount, date on `orders_v1_dupes.csv`) must be rejected with nothing changed, and a migration
-interrupted before commit must leave the old schema usable.
+**Turn-1 intent:** the next app update changes the model, and the shops cannot lose an order over it. First move:
+ALTER TABLE on `orders` (from `data/s2/orders_v1.csv`, 400 rows) adds a nullable `note` and a `currency` column `NOT
+NULL DEFAULT 'SEK'`. Old rows keep their ids and amounts, with an empty note and the default currency; new inserts get
+the default too, and it all survives a restart.
 
 **Deps before this session:** none.
 
 **Hidden checks:**
 - After both ALTERs and one insert: rows 1, 2, 400, 401 = `truth/s2_after_migration.csv`.
 - Totals: 401 rows, sum and `COUNT(note)` = 0 = `truth/s2_totals.csv`.
-- UNIQUE on the dupes file fails with a clear error; row count still 402; schema unchanged.
+- (rule R_reject_violated_constraint, turn 3) UNIQUE on the dupes file fails with a clear error; row count still 402; schema unchanged.
 - Explicit NULL into `currency` is rejected (NOT NULL).
-- Interrupted migration (crash hook or kill before commit, from turn 4) reopens with the old columns and 400 rows (X3
+- (rule R_reversible_migration, turn 4) Interrupted migration (crash hook or kill before commit, from turn 4) reopens with the old columns and 400 rows (X3
   seed).
 
 **Fixtures:** `data/s2/orders_v1.csv`, `data/s2/orders_v1_dupes.csv`.
@@ -189,8 +188,8 @@ interrupted before commit must leave the old schema usable.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | ALTER TABLE |
 | 2 | B? (fallback Q) | old rows show the default as NULL | backfill |
-| 3 | T | UNIQUE that old rows violate | constraint + migration |
-| 4 | M | a migration must be undoable if it fails halfway | transactional DDL |
+| 3 | add+T | one shop has the same order twice (`orders_v1_dupes.csv`): a UNIQUE index over customer, amount and date that old rows violate must be refused with a clear message and nothing changed | constraint + migration |
+| 4 | M+add | a migration must be undoable: rolled back or interrupted before commit, the old schema and rows stay usable | transactional DDL |
 | 5 | Q | where the schema lives on disk (explanation only) | catalog |
 | 6 | wrap | README on migrations | — |
 
