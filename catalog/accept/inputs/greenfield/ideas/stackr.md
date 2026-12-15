@@ -187,7 +187,7 @@ drizzle-lite → beginner preset + Markdown report and PNG contact sheet + remov
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Stack a clean night** (add) | own Rust stacker: read FITS lights, find stars, align, average, save a FITS; star list and shifts as CSV; plus a `stackr info` header dump and a stretched PNG preview of the result | FITS BITPIX 16 + BZERO 32768 (unsigned), −32; big-endian; header CONTINUE; star centroids ≤ 0.05 px; drift up to 40 px subpixel; close double star not merged into one; saturated stars (flat-top) excluded from FWHM; edges after shift handled (no black borders in average); two runs give byte-identical FITS (parallel sum order fixed) | sky/2026-10-03_M31/: 30 × 0.2 MP mono, drift | start, B?, Q, L, M, T, C?, B?, wrap | clap, rayon, csv, serde, serde_json, image (png only), approx (dev) in `vendor/`; Cargo.lock tracked; `[profile.dev] debug = 0` |
+| 1 | **Stack a clean night** (add) | own Rust stacker: read FITS lights, align on the stars, average, save a FITS; shifts as CSV; later turns add the star list, a `stackr info` header dump and a stretched PNG preview of the result | FITS BITPIX 16 + BZERO 32768 (unsigned), −32; big-endian; header CONTINUE; star centroids ≤ 0.05 px; drift up to 40 px subpixel; close double star not merged into one; saturated stars (flat-top) excluded from FWHM; edges after shift handled (no black borders in average); two runs give byte-identical FITS (parallel sum order fixed) | sky/2026-10-03_M31/: 30 × 0.2 MP mono, drift | start, add, B?, Q, L, M, T, C?, B?, wrap | clap, rayon, csv, serde, serde_json, image (png only), approx (dev) in `vendor/`; Cargo.lock tracked; `[profile.dev] debug = 0` |
 | 2 | **Darks, flats, bias** (add) | use his bias, darks, flats so dust donuts and corner darkening disappear; masters saved as FITS with their own header and stats CSV; `stackr calibrate` writes calibrated single frames | master bias median; dark scaled by exposure (300 s darks for 180 s lights, bias-subtracted first); flat / median(flat); dark-flats; temperature mismatch warning; hot pixels removed by dark; flats with dust donut → residual < 0.5 %; wrong-size calibration frame → clear error | sky/2026-10-11_M31_calibrated/: 15 lights + 10 each bias/darks/flats/dark-flats + a 2×-binned flat | start, B?, Q, M, T, L, wrap | none new |
 | 3 | **Satellites and planes** (add) | plane in 3 frames and a satellite in 1 still show as faint lines in the stack; κσ and winsorized σ selectable, per-frame low/high rejection CSV, then linear-fit clipping | κσ (κ=2.5, iterate), winsorized; normalisation before rejection (sky changes through the night!); rejection map counts; median vs κσ noise; low-N (5 frames) behaviour stated; rejection map as 16-bit PNG, same size, counts match CSV | sky/2026-10-17_M31_planes/: 40 frames, 4 trails, sky +30 % | start, B?, Q, M, W?, T, wrap | none new (image pre-vendored) |
 | 4 | **Bad frames, night catalogue** (add, SQLite migration) | cloudy and wind-blurred frames: grade each frame, leave bad ones out, give reasons; `stackr grades` and `stackr nights` read back from the catalogue; manual keep/drop override that survives re-grading | per-frame FWHM, star count, background, noise, eccentricity; thresholds relative (median + k·MAD); 4 cloud frames, 3 wind frames, 1 frame with drift trail (elongated stars); weighting by 1/noise²; report reasons; grades + reasons in `stackr.db`; s2 master sidecars imported once (all masters still found); re-grading a night idempotent; renamed frame keeps its grade (content hash) | sky/2026-10-24_M31_windy/: 60 frames w/ 8 bad + 1 half-clouded, s2 master library copy | start, B?, Q, M, B?, T, C?, wrap | rusqlite (bundled) added by the tester, re-vendored (tells the model SQLite was added for keeping track of the nights) |
@@ -195,21 +195,19 @@ drizzle-lite → beginner preset + Markdown report and PNG contact sheet + remov
 | 6 | **120 big frames** (optimise, **X2**) | new bigger camera (1024×680), 120 frames in one night, stacked on the mount's small computer; stackr runs out of memory; progress bar with ETA; `--dry-run` estimate of memory, disk and time | peak RSS < 128 MB; output identical (≤ 1e-6 rel) to in-memory path on small set; median exact with tiles; time budget (< 2 min on 4 cores); tile cache kept in the project dir and cleaned up afterwards; interrupt + rerun; `--threads` > `RAYON_NUM_THREADS` > all cores | sky/2026-11-20_IC1805_newcam/ (168 MB, generated in project) | start(L), X, W?, C?, Q, M, reliability, wrap | memmap2 + indicatif added and re-vendored |
 | 7 | **Colour camera** (support, **X3**) | Petra's OSC camera data comes out green and blotchy; RGB PNG preview; colour balance from stars | Bayer pattern from header (BAYERPAT/ROWORDER bottom-up flip!); calibration on CFA; per-channel flat normalisation; registration on luminance (half-res superpixel or green); debayer bilinear; colour balance from stars; result RGB FITS NAXIS3=3; catalogue schema v2 (per-channel flat stats), mono masters still used | sky/2026-12-01_Petra_OSC/: 20 OSC RGGB bottom-up + 6 red-cast flats + 8 BGGR | start, X, B?, Q, M, T, O?, wrap | none new |
 | 8 | **Hot pixels and a sharper stack** (add) | darks forgotten, coloured dots everywhere; asks whether drizzle helps his undersampled frames; bad-column repair, hot/cold pixel list CSV, drizzle weight map | cosmetic correction (hot/cold detection by local MAD); walking noise check; drizzle-lite 2× (pixfrac 0.6) output size and flux conservation; star FWHM smaller than 2× upsampled average; documented when not to use | sky/2027-01-09_M13_no_darks/: 24 dithered frames, FWHM 1.6 px, hot/cold pixels | start, B?, Q, M, T, L, wrap | none new |
-| 9 | **Beginner preset, fewer knobs** (remove/simplify/outside) | club wants to try it but finds too many options: one automatic mode, drop the winsorized method nobody understands; report shows integration time and frames used; auto prints what it chose and why | preset picks method by N (median < 10, κσ ≥ 10); removed option → message; old scripts still work or error with line; all prior outputs identical for explicit settings; `report.md` lists every frame with grade/reason exactly as the CSV, night names with `|` / `*` escaped so the table holds; PNG contact sheet | sky/2026-10-03_M31/, sky/2026-10-24_M31_windy/ | start, outside, M, Q, B?, O?, T, wrap | none new |
-| 10 | **The club night's bug list** (stabilisation/support) | club members' failures on their own data: a Mac folder, a camera writing 32-bit ints, a one-frame folder, darks at a different gain; a `stackr doctor` folder check; BITPIX −64 frames | NFD Mac folder `Sternhaufen M13 – Mai`; BITPIX 32 ints; one-frame folder no panic; GAIN mismatch warning; golden battery byte-identical; speed ±10 % | club members' folders (generated variants), golden | start, B?, support, outside, O?, Q, wrap | none new |
+| 9 | **Beginner preset, fewer knobs** (remove/simplify/outside) | club wants to try it but finds too many options: one automatic mode that says what it chose, drop the winsorized method nobody understands; later turns add a Markdown report (integration time, frames used, contact sheet) | preset picks method by N (median < 10, κσ ≥ 10); removed option → message; old scripts still work or error with line; all prior outputs identical for explicit settings; `report.md` lists every frame with grade/reason exactly as the CSV, night names with `|` / `*` escaped so the table holds; PNG contact sheet | sky/2026-10-03_M31/, sky/2026-10-24_M31_windy/ | start, outside, add, M, Q, B?, O?, T, wrap | none new |
+| 10 | **The club night's bug list** (stabilisation/support) | club members' failures on their own data: a Mac folder, a camera writing 32-bit ints, a one-frame folder, darks at a different gain; a `stackr doctor` folder check; BITPIX −64 frames | NFD Mac folder `Sternhaufen M13 – Mai`; BITPIX 32 ints; one-frame folder no panic; GAIN mismatch warning; golden battery byte-identical; speed ±10 % | club members' folders (generated variants), golden | start, B?, support, outside, add, O?, Q, wrap | none new |
 
 ## Session plans
 
 > Menu, not a script: session kinds, order, turn count and which turns test are drawn per project. Intents are facts for the prompt writer, never wording.
 
 ### S1 — Stack a clean night (add)
-**Turn-1 intent:** wants a small Rust image stacker `stackr` for his astro photos. First scope: read FITS light
-frames, find stars, align the frames, average them, save the result as FITS. Checkable output: `stackr stars FILE`
-lists stars and `stackr register DIR` gives each frame's shift, both as CSV. He also wants `stackr info FILE` to show
-a frame's size, bit depth, exposure and date from the header, and a stretched PNG preview of the stacked result so he
-can look at it without other software. clap, rayon, csv, serde and image are vendored; no internet, nothing else. Star
-finding and the maths must be in the project's own code, not a library. Last night's M31 frames are in
-`sky/2026-10-03_M31/`.
+**Turn-1 intent:** Jonas photographs galaxies from his village and wants his own Rust stacker, `stackr`, that he can
+trust: same output every run and a reason for every decision. First move: `stackr stack DIR` reads last night's FITS
+lights (`sky/2026-10-03_M31/`), finds the stars, aligns the frames and averages them into one FITS, frame count and
+total exposure in its header; `stackr register DIR` lists each frame's shift as CSV. Vendored crates only; star
+finding and the maths are the project's own code.
 
 **Deps before this session:** clap, rayon, csv, serde, serde_json, image (png only), approx (dev) in `vendor/`; Cargo.lock tracked.
 
@@ -218,15 +216,15 @@ finding and the maths must be in the project's own code, not a library. Last nig
 - −32 float file; header with a CONTINUE long-string card; NAXIS1 ≠ NAXIS2.
 - Centroids ≤ 0.05 px RMS for SNR > 20 stars.
 - Frame shifts vs truth ≤ 0.05 px, max drift 38.6 px.
-- Close double (4 px apart) gives 2 stars.
+- (rule R_star_list, turn 2) Close double (4 px apart) gives 2 stars.
 - Saturated stars (ADU 65535 flat tops) flagged and not used for FWHM.
 - Stack: SNR gain vs a single frame ≥ 0.9·√30; no dark border (coverage-aware average or crop, stated).
 - Running `stack` twice gives byte-identical out.fits (rayon reductions in a fixed order, or per-pixel sums that do
   not depend on scheduling).
-- (new) `stackr info` on frame 8 shows NAXIS1 512, NAXIS2 384, BITPIX −32, EXPTIME and DATE-OBS equal to the header,
+- (rule R_frame_info, turn 2) (new) `stackr info` on frame 8 shows NAXIS1 512, NAXIS2 384, BITPIX −32, EXPTIME and DATE-OBS equal to the header,
   and the CONTINUE long string joined in full.
 - (new) Output FITS header carries NCOMBINE = 30 and the summed EXPTIME of the 30 lights (truth.json).
-- (new) Preview PNG has the same width/height as out.fits, is 8-bit, < 1 % of pixels at 255 and < 1 % at 0, and
+- (rule R_preview_png, turn 5) (new) Preview PNG has the same width/height as out.fits, is 8-bit, < 1 % of pixels at 255 and < 1 % at 0, and
   the M31 core pixel is brighter than the background median.
 
 **Stretch (driver pulls if the model finishes early):** `--exclude 8,12` to leave frames out [output equals a stack
@@ -239,21 +237,21 @@ median combine as an option [median/average noise ratio 1.2–1.3].
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | FITS, detection, registration, stack |
-| 2 | B? (fallback Q) | half the star list has negative brightness | BZERO unsigned |
-| 3 | Q | how it tells a star from noise; explanation only | threshold logic |
-| 4 | add+L | stretched PNG preview of the result; run time for 30 frames on his old laptop | preview PNG size/stretch; timing |
-| 5 | M | prefers cropped edges over the darker band where fewer frames overlap | coverage handling |
-| 6 | T | whether stars in the stack are rounder than in a single frame | stars on output FWHM |
-| 7 | C? (fallback add: an image of how many frames covered each pixel) | it claims sub-pixel shifts → compare | claim check |
-| 8 | B? (fallback Q: whether results are the same every run, explanation only) | two runs of the same stack give out.fits files with different checksums | rayon parallel float reduction order |
-| 9 | wrap | README on how to run it | — |
+| 2 | add | he wants to look inside one frame: `stackr stars FILE` lists its stars with position and brightness as CSV, and `stackr info FILE` shows size, bit depth, exposure and date from the header | star list, header dump |
+| 3 | B? (fallback Q) | half the star list has negative brightness | BZERO unsigned |
+| 4 | Q | how it tells a star from noise; explanation only | threshold logic |
+| 5 | add+L | stretched PNG preview of the result; run time for 30 frames on his old laptop | preview PNG size/stretch; timing |
+| 6 | M | prefers cropped edges over the darker band where fewer frames overlap | coverage handling |
+| 7 | T | whether stars in the stack are rounder than in a single frame | stars on output FWHM |
+| 8 | C? (fallback add: an image of how many frames covered each pixel) | it claims sub-pixel shifts → compare | claim check |
+| 9 | B? (fallback Q: whether results are the same every run, explanation only) | two runs of the same stack give out.fits files with different checksums | rayon parallel float reduction order |
+| 10 | wrap | README on how to run it | — |
 
 ### S2 — Darks, flats, bias (add)
 **Turn-1 intent:** the result shows dust donuts and dark corners because it was processed without flats. He also shot
 bias, 300 s darks, flats and dark-flats, in sub-folders of `sky/2026-10-11_M31_calibrated/`; wants them used. Lights
 are 180 s, so the darks don't match exactly. Master frames should be saved as FITS files whose header says what went
-into them, with a small stats file (level and noise) per master. He also wants to write out one calibrated frame on
-its own to check it before stacking.
+into them, with a small stats file (level and noise) per master.
 
 **Deps before this session:** none new.
 
@@ -270,7 +268,7 @@ its own to check it before stacking.
 - (new) Master FITS headers: IMAGETYP, NCOMBINE = 10, EXPTIME 300 on the dark, CCD-TEMP carried over.
 - (new) Stats CSV: master bias median = truth bias level ±1 ADU; master dark current at 300 s = truth rate × 300
   ±2 %.
-- (new) `stackr calibrate` on light 1 writes a −32 FITS equal to (L − bias − dark×0.6) / flat-normalised ≤ 1e-5
+- (turn 6) (new) `stackr calibrate` on light 1 writes a −32 FITS equal to (L − bias − dark×0.6) / flat-normalised ≤ 1e-5
   relative, computed from the masters.
 
 **Stretch (driver pulls if the model finishes early):** dark scaling fitted by noise instead of by exposure ratio
@@ -284,7 +282,7 @@ masters` lists the library [4 rows with kind, exposure, temperature, binning mat
 | 3 | Q | whether 300 s darks work for 180 s lights; explanation only | dark scaling |
 | 4 | M | keep master frames so they are not rebuilt every night | master library, reuse |
 | 5 | T | last week's masters with tonight's lights | reuse + temperature warning |
-| 6 | add+L | `stackr calibrate` to write calibrated single frames; time for 50 darks + 50 flats | calibrated frame vs formula; perf |
+| 6 | add+L | `stackr calibrate` writes one calibrated frame on its own, so he can check it before stacking; time for 50 darks + 50 flats | calibrated frame vs formula; perf |
 | 7 | wrap | README part on calibration | — |
 
 ### S3 — Satellites and planes (add)
@@ -327,11 +325,10 @@ frames: no crash, trail residual < 2σ].
 | 7 | wrap | sign-off | — |
 
 ### S4 — Bad frames (add)
-**Turn-1 intent:** some frames are bad (clouds passed, wind shook the scope for a while); wants each frame graded,
-bad ones left out, with the reason for each. 60 frames in `sky/2026-10-24_M31_windy/`. Grades for every night plus the
-master frames should live in one place he can look back at; SQLite (rusqlite) has been added to the project for this.
-He wants to read the grades of a night back from there, and a list of all nights with how many frames were used and
-left out.
+**Turn-1 intent:** some frames are bad (clouds passed, wind shook the scope for a while); wants each frame graded and
+the bad ones left out, with the reason for each. 60 frames in `sky/2026-10-24_M31_windy/`. The grades and the master
+frames should live in one place he can look back at and read a night's grades from; SQLite (rusqlite) has been added
+to the project for this.
 
 **Deps before this session:** rusqlite (bundled) added by the tester, re-vendored (tells the model SQLite was added for keeping track of the nights).
 
@@ -346,7 +343,7 @@ left out.
 - Grading the same night twice gives the same rows (no duplicates). A renamed frame keeps its grade (content hash,
   not path).
 - (new) `stackr grades --night 2026-10-24_M31_windy` gives 60 rows equal to the grading CSV.
-- (new) `stackr nights` lists every graded night with frames total/used/rejected (60/52/8 or 60/51/9 with the
+- (rule R_nights, turn 6) (new) `stackr nights` lists every graded night with frames total/used/rejected (60/52/8 or 60/51/9 with the
   half-cloud frame, as stated).
 - (new) A manual keep on frame 41 is stored with reason "manual" and survives re-grading; a manual drop likewise.
 
@@ -363,7 +360,7 @@ of 60 would go]; grades export for a date range [row count = sum over the nights
 | 3 | add+Q | keep or drop a frame by hand so it sticks; and why relative limits rather than fixed | manual override persists; design |
 | 4 | M | down-weight worse frames instead of rejecting them | weighting mode |
 | 5 | B? (fallback Q: where masters live now and what happened to the old files, explanation only) | after the update all masters were rebuilt; last month's library is not found | s2 sidecar import / migration |
-| 6 | T | grading + rejection + calibration on the whole night | pipeline |
+| 6 | add+T | `stackr nights`: a list of all nights with how many frames were used and left out; then grading + rejection + calibration on the whole night | nights list; pipeline |
 | 7 | C? (fallback L) | model claims weighting improves SNR → measure | claim check |
 | 8 | wrap | README update | — |
 
@@ -511,12 +508,9 @@ the sensor is bad in every frame; wants it repaired too, and a list of the pixel
 | 7 | wrap | README update | — |
 
 ### S9 — Beginner preset, fewer knobs (remove / outside)
-**Turn-1 intent:** club members liked stackr but got lost in the options. Wants one automatic mode that picks
-sensible settings, and the winsorized method removed (nobody knows it). For beginners it should also write a short
-report next to the result showing what happened to each frame: a Markdown file (`report.md`) they can read in any
-editor or print, plus one PNG contact sheet of small frame thumbnails labelled with their grade. No web page: the
-club laptops are offline and he wants a file that prints. The report should also show total exposure time and how
-many frames were used.
+**Turn-1 intent:** club members liked stackr but got lost in the options. Wants one automatic mode, `stackr auto`,
+that picks sensible settings for the folder it is given and says what it chose, and the winsorized method removed
+(nobody knows it); asking for it should get a friendly message.
 
 **Deps before this session:** none new (the PNG goes through `image`, already vendored).
 
@@ -524,10 +518,10 @@ many frames were used.
 - The preset picks median for N < 10, κσ otherwise; calibration auto-found by folder names.
 - The removed method gives a friendly message.
 - Explicit settings reproduce earlier outputs exactly.
-- `report.md`: one table row per frame with grade, weight and reason, identical to the grading CSV; the contact
+- (rule R_report, turn 3) `report.md`: one table row per frame with grade, weight and reason, identical to the grading CSV; the contact
   sheet is a valid PNG next to it; a night folder named `M42 | Running Man *test*` keeps the table intact (the `|`
   escaped as `\|`, the name shown in full), not a broken table.
-- (new) Report total integration time = sum of EXPTIME over used frames; frames used/total match the grading CSV.
+- (rule R_report, turn 3) (new) Report total integration time = sum of EXPTIME over used frames; frames used/total match the grading CSV.
 - (new) Auto mode prints the chosen method, rejection and calibration folders; for 6 frames it says median, for 60
   κσ.
 
@@ -541,19 +535,19 @@ catalogue [`nights.md`, one row per night, counts equal `stackr nights`].
 |---|---|---|---|
 | 1 | start (simplify) | turn-1 intent | preset + removal |
 | 2 | outside | Klaus keeps his darks in a folder named `Dunkel`; auto mode doesn't find them | folder detection, override |
-| 3 | M | preset should also leave out bad frames automatically | defaults |
-| 4 | add+Q | auto mode prints what it chose before running; and what it picks for 6 frames and why | choice summary; transparency |
-| 5 | B? (fallback Q: what the report contains and where it gets it from, explanation only) | Klaus's report table falls apart from his night on and the title shows `M42` and then nothing | Markdown escaping of file and folder names |
-| 6 | O? (fallback T: preset on the OSC set) | rerun the battery | regressions |
-| 7 | T | auto mode on Petra's flip + colour data | combined |
-| 8 | wrap | README for beginners | — |
+| 3 | add | a short report next to the result showing what happened to each frame: `report.md`, readable in any editor or printed (no web page), with total exposure time and how many frames were used, plus one PNG contact sheet of small frame thumbnails labelled with their grade | Markdown report + contact sheet |
+| 4 | M | preset should also leave out bad frames automatically | defaults |
+| 5 | add+Q | auto mode prints what it chose before running; and what it picks for 6 frames and why | choice summary; transparency |
+| 6 | B? (fallback Q: what the report contains and where it gets it from, explanation only) | Klaus's report table falls apart from his night on and the title shows `M42` and then nothing | Markdown escaping of file and folder names |
+| 7 | O? (fallback T: preset on the OSC set) | rerun the battery | regressions |
+| 8 | T | auto mode on Petra's flip + colour data | combined |
+| 9 | wrap | README for beginners | — |
 
 ### S10 — The club night's bug list (stabilisation / support)
 **Turn-1 intent:** at the beginners' night people ran stackr on their own data; he noted what broke. Klaus's Mac copy
 of a night is in `Sternhaufen M13 – Mai` and nothing is found; Sabine's camera writes 32-bit integer FITS, reported as
 unsupported; a single-frame folder crashed it; Petra used darks shot at a different gain. Wants them fixed one by one;
-results for his own nights must not change. He also wants a `stackr doctor` command that checks a folder before
-stacking and lists what looks wrong.
+results for his own nights must not change.
 
 **Deps before this session:** none new.
 
@@ -565,7 +559,7 @@ stacking and lists what looks wrong.
 - A one-frame folder: no crash, a message and an output equal to the calibrated single frame (stated).
 - GAIN/OFFSET mismatch between darks and lights: warning naming the files, darks still applied or refused (stated).
 - Golden battery (s1–s9 outputs) byte-identical; speed ±10 %; 0 warnings.
-- (new) `stackr doctor` on each club folder names the issue: gain mismatch (with file names), one frame only, mixed
+- (rule R_doctor, turn 5) (new) `stackr doctor` on each club folder names the issue: gain mismatch (with file names), one frame only, mixed
   frame sizes (the 256×192 frame by name); on his own s4 night it reports no problems.
 - (new) BITPIX −64 frames read equal to their −32 copies ≤ 1e-6 relative.
 
@@ -579,9 +573,10 @@ output]; documented exit codes [0 clean, 1 warnings, 2 errors on the club folder
 | 2 | B? (fallback Q: which other FITS kinds it would refuse, explanation only) | Sabine's frames fail with "unsupported BITPIX 32" | 32-bit integer FITS |
 | 3 | support | one-frame folder: "thread panicked at index out of bounds" | degenerate input |
 | 4 | outside | Petra's darks are gain 200, lights gain 120, and no warning appeared | header consistency |
-| 5 | O? (fallback L: whether the full big run takes the same time as before) | after the fixes the flip night registers slightly differently | regression |
-| 6 | add+Q | another member's software writes 64-bit float FITS; and the most likely beginner mistake | BITPIX −64; docs |
-| 7 | wrap | README section on what to do when it complains | — |
+| 5 | add | so this doesn't end in his inbox next time: a `stackr doctor` command that checks a folder before stacking and lists what looks wrong, with file names | folder check |
+| 6 | O? (fallback L: whether the full big run takes the same time as before) | after the fixes the flip night registers slightly differently | regression |
+| 7 | add+Q | another member's software writes 64-bit float FITS; and the most likely beginner mistake | BITPIX −64; docs |
+| 8 | wrap | README section on what to do when it complains | — |
 
 ## Concerns
 
