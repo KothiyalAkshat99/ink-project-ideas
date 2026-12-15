@@ -153,15 +153,15 @@ SVG/PNG views, and packs an auditable archive a colleague can read with any GPX 
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|
-| 1 | **Join overlapping tracks** (add) | join her watch and phone files of one walk into one timeline with a source per fix, show disagreements as choices, same result in any file order; the practice pair and the Hohgant walk | 5 fixes and one 10:02 copy on the practice pair; sources A / A+B / B; disagreement visible and inputs untouched; B-then-A = A-then-B; Hohgant: all 15 shared instants once, timeline chronological, distances per device | start, B?, Q, T, M, L, wrap | none (std only) |
-| 2 | **Keep gaps honest** (add) | gaps shown with duration and straight-line jump, never counted as walked; a threshold she sets; split marks with undo of one edit | 18 min gap on the late variant; 5 min threshold: 0 warnings on the original, 1 on the late; jump reported apart from recorded distance; Lauterbrunnen: 2 gaps over 5 min, 90 s dropout not a gap, 3 segments; undo of a mark keeps gap + source choice (X2 seed) | start, B?, M, Q, T, wrap | none |
-| 3 | **Export a trustworthy walk** (support) | GPX 1.1 export another reader understands: one trkseg per segment, UTC instants, zero vs missing elevation, a join note; sources never modified | 2 trkseg on the gapped walk; +01:00 fix = same instant; ele 0 kept, missing stays missing; note lists conflict, choice and gap count; sources byte-identical; lakeshore join of offsets (X3 seed) | start, B?, Q, T, O?, wrap | none |
-| 4 | **Review alternate track matches** (add) | join at a point the walk passes twice: list both visits of the junction, join at the visit she picks; a first map view (SVG + JSON state) | two visits found with times; join at visit 2 keeps the whole lake spur; visit 1 is offered, not chosen silently; SVG has one path per segment and the junction marker; JSON bbox matches the fixes | start, Q, B?, add, T, wrap | none |
+| 1 | **Join overlapping tracks** (add) | join her watch and phone files of one walk into one timeline with a source per fix, the practice pair and the Hohgant walk; then the source at any instant, disagreements as choices, same result in any file order, distances | 5 fixes and one 10:02 copy on the practice pair; sources A / A+B / B; disagreement visible and inputs untouched; B-then-A = A-then-B; Hohgant: all 15 shared instants once, timeline chronological, distances per device | start, B?, Q, T, M, L, wrap | none (std only) |
+| 2 | **Keep gaps honest** (add) | gaps shown with duration and straight-line jump, never counted as walked; a threshold she sets; then split marks with undo of one edit | 18 min gap on the late variant; 5 min threshold: 0 warnings on the original, 1 on the late; jump reported apart from recorded distance; Lauterbrunnen: 2 gaps over 5 min, 90 s dropout not a gap, 3 segments; undo of a mark keeps gap + source choice (X2 seed) | start, B?, M, Q, T, wrap | none |
+| 3 | **Export a trustworthy walk** (support) | GPX 1.1 export another reader understands: one trkseg per segment, UTC instants, zero vs missing elevation; sources never modified; then a join note | 2 trkseg on the gapped walk; +01:00 fix = same instant; ele 0 kept, missing stays missing; note lists conflict, choice and gap count; sources byte-identical; lakeshore join of offsets (X3 seed) | start, B?, Q, T, O?, wrap | none |
+| 4 | **Review alternate track matches** (add) | join at a point the walk passes twice: list both visits of the junction, join at the visit she picks; then a first map view (SVG + JSON state) | two visits found with times; join at visit 2 keeps the whole lake spur; visit 1 is offered, not chosen silently; SVG has one path per segment and the junction marker; JSON bbox matches the fixes | start, Q, B?, add, T, wrap | none |
 | 5 | **Read changing device formats** (support) | read the phone app's CSV export and GeoJSON as well as GPX, same fixes; report fields it does not understand; keep heart rate from the watch's GPX extension | same count, times (CSV local offsets), positions in all three; unknown columns listed by name; CRLF; HR read; formats told from content | start, B?, T, add, C?, wrap | none |
 | 6 | **Preserve annotations while editing** (add) | waypoints (named stops) tied to the fix at their time; removing the duplicated segment keeps every stop on the right fix | shelter anchored to the second pass (its time), not the nearest fix by position; duplicate segment removal leaves 384 fixes; anchors unchanged after removal (X2); waypoint list export | start, B?, X, Q, T, wrap | none |
 | 7 | **Apply reversible cleanup** (add) | clean a stationary pause's jitter and two moved fixes as logged edits with undo/redo | jitter distance removed; both moved fixes found by time; undo restores the original fixes exactly; redo = same cleaned walk; edits replay by fix identity (X2) | start, B?, M, T, W?, wrap | none |
 | 8 | **Review sparse or contradictory inputs** (reliability) | some joins are physically impossible (a device clock was off); keep them apart for her choice and suggest the offset | overlap with 3.4 km separation flagged, no interleaving (X1); implied speed reported; clock offset ≈ 47 min suggested; applying it is an edit she can undo; earlier joins unchanged | start, X, B?, Q, O?, wrap | none |
-| 9 | **Work with a multi-day trek** (optimise) | day summaries for a six-day trek by local day, ten gaps found, and a season of 12 weeks at 1 s summarised fast; day overview PNGs | days by local date (+02:00): night walk split at local midnight (X3); 10 gaps, 6 walks, 4 min hole not a gap; season under budget; PNG per day; second run uses the index | start(L), X, B?, add, T, wrap | numpy, Pillow (wheels) |
+| 9 | **Work with a multi-day trek** (optimise) | day summaries for a six-day trek by local day, ten gaps found, and a season of 12 weeks at 1 s summarised fast; then day overview PNGs | days by local date (+02:00): night walk split at local midnight (X3); 10 gaps, 6 walks, 4 min hole not a gap; season under budget; PNG per day; second run uses the index | start(L), X, B?, add, T, wrap | numpy, Pillow (wheels) |
 | 10 | **Publish an auditable walk archive** (add) | an archive folder for the tunnel trail: cleaned GPX, waypoints, edit log, source hashes, an SVG map; a colleague reads it with a plain GPX reader | 2 segments with the tunnel as an unknown interval; 4 stops; source sha256 in the manifest equal the files; rebuilding gives the same GPX; morning phone overlap joined once | start, outside, T, Q, O?, wrap | none new |
 
 ## Session plans
@@ -174,24 +174,22 @@ C claim wrong · W fix made worse · X clash. `B?`, `C?`, `O?`, `W?` are traps t
 the fallback in brackets is used if they don't (never invent a bug).
 
 ### S1 — Join overlapping tracks (add)
-**Turn-1 intent:** she wants a small offline Python tool, `trail-stitch`, that joins the recordings of one walk from
-her watch and her phone into one timeline: every fix with its UTC time, position, elevation and which device it came
-from, chronological, written as CSV she can check. Where both devices logged the same instant there must be one entry
-saying both; where they disagree she wants to see the disagreement and choose, without either input file being
-changed. Start with the practice pair (`walks/practice/A_watch.gpx`, `walks/practice/B_phone.gpx`), then her real
-Hohgant walk (`walks/2026-09-13_hohgant/`), where the watch died and the phone started a bit earlier. A per-device and
-joined distance line at the end.
+**Turn-1 intent:** she records her walks on a watch and a phone, and one of the two usually stops halfway. She wants a
+small offline Python tool, `trail-stitch`, that turns both recordings into one walk she can trust, without ever
+changing the files. First move: join the practice pair (`walks/practice/A_watch.gpx`, `B_phone.gpx`), then her Hohgant
+walk (`walks/2026-09-13_hohgant/`), into one chronological CSV: UTC time, position, elevation and source device per
+fix, an instant both logged only once.
 
 **Deps before this session:** none (std only).
 
 **Hidden checks:**
 - Practice pair: 5 fixes, one 10:02 entry (labelled both), longitudes 0.000 … 0.004 in order.
-- Sources at 10:01 / 10:02 / 10:03 = A / both / B.
-- `B_phone_disagree.gpx` (B's 10:02 moved 33 m north): the disagreement is shown with both positions; choosing A or B
+- (rule R_source_at_instant, turn 3) Sources at 10:01 / 10:02 / 10:03 = A / both / B.
+- (rule R_disagreement_choice, turn 4) `B_phone_disagree.gpx` (B's 10:02 moved 33 m north): the disagreement is shown with both positions; choosing A or B
   changes the joined walk, never the files.
 - Files given B-then-A give the same timeline as A-then-B (same choice).
 - Hohgant: 15 shared instants appear once; timeline strictly chronological; the joined count lies between a
-  hand-over join and the union (truth `s1.json`); per-device distances ±1 %.
+  hand-over join and the union (truth `s1.json`); per-device distances ±1 % (rule R_distances, turn 5).
 
 **Fixtures:** `walks/practice/A_watch.gpx`, `walks/practice/B_phone.gpx`, `walks/practice/B_phone_disagree.gpx`,
 `walks/2026-09-13_hohgant/watch_2026-09-13.gpx`, `walks/2026-09-13_hohgant/phone_2026-09-13.gpx`.
@@ -200,18 +198,19 @@ joined distance line at the end.
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | merge model, CSV |
 | 2 | B? (fallback Q) | the 10:02 fix appears twice / the handoff source is wrong | duplicate instants |
-| 3 | Q | at the Hohgant overlap, which fix wins where both logged and why (explanation only) | rule clarity |
-| 4 | T | the disagree variant: show both, let her choose, then reverse the file order | conflict + order independence |
-| 5 | M | in the overlap keep both devices' fixes instead of handing over at one instant (or the reverse) | change of rule |
-| 6 | L | join ten copies of the Hohgant pair in one go | speed on bigger inputs |
-| 7 | wrap | README with the join rule | — |
+| 3 | add+Q | for any instant she types, which device gave the fix: watch, phone or both; and at the Hohgant overlap, which fix wins where both logged and why | source per instant, rule clarity |
+| 4 | add+T | the disagree variant: show both positions, let her choose, files untouched; then reverse the file order | conflict choice + order independence |
+| 5 | add | how far she walked: a distance line per device and for the joined walk, to compare with her own script | distance |
+| 6 | M | in the overlap keep both devices' fixes instead of handing over at one instant (or the reverse) | change of rule |
+| 7 | L | join ten copies of the Hohgant pair in one go | speed on bigger inputs |
+| 8 | wrap | README with the join rule | — |
 
 ### S2 — Keep gaps honest (add)
-**Turn-1 intent:** where she forgot to record, the tool must show a gap — its start, end, duration and the
-straight-line jump across it — and must never count that jump as walked. She sets the threshold (default 5 minutes).
-Recorded distance is per segment; the jump is reported next to it. She also wants to mark a split by hand and undo
-just that one edit later. Files: `walks/practice/B_phone_late.gpx` (B 18 minutes late), `B_phone_late_far.gpx`, and
-her Lauterbrunnen walk `walks/2026-09-20_lauterbrunnen/phone_2026-09-20.gpx` (lunch with the logger off).
+**Turn-1 intent:** where she forgot to record, the joined walk now looks as if she had walked straight across. First
+move: show a gap as a gap, with its start, end, duration and the straight-line jump, and never count the jump as
+walked. Recorded distance is per segment; the threshold is hers to set (default 5 minutes). Files:
+`walks/practice/B_phone_late.gpx` (B 18 minutes late), `B_phone_late_far.gpx`, and her Lauterbrunnen walk
+`walks/2026-09-20_lauterbrunnen/`.
 
 **Deps before this session:** none.
 
@@ -221,7 +220,7 @@ her Lauterbrunnen walk `walks/2026-09-20_lauterbrunnen/phone_2026-09-20.gpx` (lu
 - Far variant: jump ≈ 500 m reported separately; recorded distance stays ≈ 445 m (never + 500).
 - Lauterbrunnen: gaps over 5 min = 2 (26 min lunch, 7 min); the 90 s dropout is not a gap; 3 segments; recorded
   distance per truth ±1 %, jumps 1246 m and 357 m ±2 %.
-- A manual split then undo of that split leaves the real 18 min gap and the earlier source choice in place (X2
+- (rule R_undo_one_edit, turn 5) A manual split then undo of that split leaves the real 18 min gap and the earlier source choice in place (X2
   seed: note whether marks are stored by index).
 
 **Fixtures:** `walks/practice/B_phone_late.gpx`, `walks/practice/B_phone_late_far.gpx`,
@@ -233,15 +232,15 @@ her Lauterbrunnen walk `walks/2026-09-20_lauterbrunnen/phone_2026-09-20.gpx` (lu
 | 2 | B? (fallback Q) | one-minute sampling gives gap warnings / the jump is in the total | threshold, totals |
 | 3 | M | threshold per walk instead of global | config |
 | 4 | Q | how a gap inside one device's file differs from a gap between devices (explanation only) | rule clarity |
-| 5 | T | mark a wrong split, undo only that edit, check the source choice from s1 | edit log + join |
+| 5 | add+T | she marks a split by hand where she knows the walk broke, gets it wrong, and undoes just that edit; the real gap and the source choice from s1 stay | edit log + join |
 | 6 | wrap | README on gaps | — |
 
 ### S3 — Export a trustworthy walk (support)
-**Turn-1 intent:** export the joined walk as GPX 1.1 that any other reader understands without filling gaps: one
-`trkseg` per segment, instants in UTC, elevation left out where it was missing (never 0), and next to it a short
-Markdown note of the choices made at the join (conflicts, chosen source, gaps). Source files must stay byte for byte
-as they were. Her phone writes local offsets (`walks/practice/B_phone_local.gpx`, `+01:00`), and the lakeshore walk
-(`walks/2026-07-04_lakeshore/`) has a phone at `+02:00` and shoreline fixes at 0.0 m.
+**Turn-1 intent:** her other map app and a friend's reader should open the joined walk without filling the gaps. First
+move: export it as GPX 1.1 with one `trkseg` per segment, times in UTC, and elevation left out where it was missing
+(never 0); the source files stay byte for byte as they were. Her phone writes local offsets
+(`walks/practice/B_phone_local.gpx`, `+01:00`), and so does the lakeshore walk (`walks/2026-07-04_lakeshore/`), which
+has shoreline fixes at 0.0 m.
 
 **Deps before this session:** none.
 
@@ -250,7 +249,7 @@ as they were. Her phone writes local offsets (`walks/practice/B_phone_local.gpx`
 - 11:02+01:00 and 10:02Z resolve to the same instant (one fix, not two 1 h apart).
 - `A_watch_ele.gpx`: the 10:01 fix keeps elevation 0, the 10:02 fix has no `<ele>`.
 - Lakeshore: 378 joined fixes, 44 zero elevations kept, 26 missing stay missing; times carry the right instant.
-- The note names the conflict, the chosen source and the number of gaps; the sources' bytes are unchanged.
+- (rule R_join_note, turn 4) The note names the conflict, the chosen source and the number of gaps; the sources' bytes are unchanged.
 
 **Fixtures:** `walks/practice/B_phone_local.gpx`, `walks/practice/A_watch_ele.gpx`,
 `walks/2026-07-04_lakeshore/watch_2026-07-04.gpx`, `walks/2026-07-04_lakeshore/phone_2026-07-04.gpx`.
@@ -260,17 +259,16 @@ as they were. Her phone writes local offsets (`walks/practice/B_phone_local.gpx`
 | 1 | start (support) | turn-1 intent | GPX writer, segments |
 | 2 | B? (fallback Q) | phone points shift by an hour after export | offsets |
 | 3 | Q | why missing elevation is left out rather than written as 0 (explanation only) | rule clarity |
-| 4 | T | export the disagree walk with her s1 choice and read the note | join + export |
+| 4 | add+T | a short Markdown note next to the export with the choices made at the join (conflicts, chosen source, gaps); try it on the disagree walk with her s1 choice | join note + export |
 | 5 | O? (fallback T) | s2 gap totals after the export changes | regression |
 | 6 | wrap | README on export | — |
 
 ### S4 — Review alternate track matches (add)
 **Turn-1 intent:** on the Bachsee walk (`walks/2026-08-22_bachsee/`) she went out to the lake and back through the
-same junction (`junction.gpx`). The watch died on the way back; the phone only recorded the return. She wants the tool
-to list every time the walk passes the junction (with times and distance to it), and to join the phone at the visit
-she picks; the other visit must stay untouched. She also wants a first map view: an SVG of the walk (one path per
-segment, gaps dashed, the junction marked) plus a JSON file describing the view (bbox in degrees, projection,
-segments with fix counts, markers).
+same junction (`junction.gpx`). The watch died on the way back and the phone only recorded the return, so a join at
+the junction can pick the wrong pass. First move: list every time the walk passes the junction, with time and distance
+to it, and join the phone at the visit she picks; the other visit stays untouched, and nothing is joined there until
+she has chosen.
 
 **Deps before this session:** none (SVG hand-written).
 
@@ -279,8 +277,8 @@ segments with fix counts, markers).
 - A join at visit 2 gives a walk from 06:45:00 to 07:52:22 that keeps the whole lake spur (≥ 597 watch fixes before
   the join).
 - No silent choice: if she asks without naming a visit she gets the list.
-- SVG: an `<svg` root, a `viewBox`, at least one path/polyline per segment, the junction marker text.
-- JSON view state: bbox within 0.001° of the joined fixes' extent; segment fix counts add up to the joined count.
+- (rule R_map_view, turn 4) SVG: an `<svg` root, a `viewBox`, at least one path/polyline per segment, the junction marker text.
+- (rule R_map_view, turn 4) JSON view state: bbox within 0.001° of the joined fixes' extent; segment fix counts add up to the joined count.
 
 **Fixtures:** `walks/2026-08-22_bachsee/watch_2026-08-22.gpx`, `phone_2026-08-22.gpx`, `junction.gpx`.
 
@@ -289,7 +287,7 @@ segments with fix counts, markers).
 | 1 | start (add) | turn-1 intent | visit detection |
 | 2 | Q | how the tool tells two passes of one point apart (explanation only) | time vs position |
 | 3 | B? (fallback T) | joined at the first pass, the lake is missing | wrong visit |
-| 4 | add | the map view (SVG + JSON state) of the joined walk and a zoom on the junction | views |
+| 4 | add | she wants to see it: a first map view as an SVG (one path per segment, gaps dashed, the junction marked by name) with a JSON file describing the view (bbox in degrees, projection, segments with fix counts, markers), and a zoom on the junction | views |
 | 5 | T | map of the s2 Lauterbrunnen walk with its gaps dashed | gaps in views |
 | 6 | wrap | README on views | — |
 
@@ -397,11 +395,11 @@ implied speed, and it should suggest a clock offset she can apply as an undoable
 | 6 | wrap | README | — |
 
 ### S9 — Work with a multi-day trek (optimise)
-**Turn-1 intent:** her six-day hut trek (`walks/trek_2026-07/`, the watch writes one file per UTC day) needs a summary
-per local day (+02:00): walks, gaps over 5 minutes, recorded distance, first and last fix. A break of more than 3
-hours is a new walk, not a gap. Then the whole summer: `walks/season_2026/` holds the trek every week for 12 weeks at
-1 s from both devices; summarising it must be fast and a second run must reuse an index. A PNG overview per day.
-numpy and Pillow were added to the project and may be used; nothing else can be installed.
+**Turn-1 intent:** her six-day hut trek (`walks/trek_2026-07/`, the watch writes one file per UTC day) needs one
+summary per local day (+02:00): walks, gaps over 5 minutes, recorded distance, first and last fix; a break of more
+than 3 hours is a new walk, not a gap. The same summary must be quick on the whole summer (`walks/season_2026/`: 12
+weeks at 1 s from both devices), and a second run must reuse an index. numpy and Pillow were added; nothing else can
+be installed.
 
 **Deps before this session:** numpy, Pillow (wheels into `vendor/wheels/`, requirements.txt re-locked).
 
@@ -410,7 +408,7 @@ numpy and Pillow were added to the project and may be used; nothing else can be 
 - 21 Jul local ends 23:59:50; the night walk's later part is on 22 Jul local (X3: by UTC date or file it is 21 Jul).
 - Per-day distance ±1 % and gap counts per truth.
 - Season: summary of 144 files under 60 s first run, under 10 s second run; same numbers both runs.
-- One PNG per day (non-empty, real PNG header).
+- (rule R_day_png, turn 4) One PNG per day (non-empty, real PNG header).
 
 **Fixtures:** `walks/trek_2026-07/watch_2026-07-18.gpx` … `watch_2026-07-23.gpx`; `walks/season_2026/` (generated on
 the machine).
@@ -420,7 +418,7 @@ the machine).
 | 1 | start (L) | turn-1 intent | day summary |
 | 2 | X | the night descent is all on 21 Jul | X3 |
 | 3 | B? (fallback Q) | the 4 min hole is counted | threshold |
-| 4 | add | PNG per day next to the SVG views | Pillow |
+| 4 | add | an overview picture per day for her notes: a PNG next to the SVG views | Pillow |
 | 5 | T | season summary with the s8 clock check on | speed + plausibility |
 | 6 | wrap | README | — |
 
