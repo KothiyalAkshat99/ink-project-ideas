@@ -1,0 +1,204 @@
+# assetbook s4 -- Disposals and transfers (add). Truth: truth/assetbook.json (s4).
+session: 4
+rules:
+  R_transfers: 'Turn 3: transfers between cost centres are booked, and a transfer month is split by days.'
+  R_partial: 'Turn 5: part-disposals take their share of cost, residual and accumulated depreciation, and January to June is closed with them.'
+specs:
+- id: s4.hilux_gain
+  severity: unmissable
+  action:
+    name: disposals_report
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        close_through: 2025-06
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+  expected:
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s4.disposals.GT-00245.nbv
+    tol: 0.005
+    match: any
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s4.disposals.GT-00245.gain
+    tol: 0.005
+    match: any
+  how_they_know: the Hilux sold on 24 April should show a gain of 6,226.88
+- id: s4.partial
+  rule_id: R_partial
+  action:
+    name: disposals_report
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        close_through: 2025-06
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+  expected:
+  - any_of:
+    - compare: numeric
+      truth: truth/assetbook.json
+      key: s4.disposals.GT-00871.gain
+      tol: 0.005
+      match: any
+    - compare: numeric
+      value: 7145.62
+      tol: 0.005
+      match: any
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s4.disposals.GT-00877.nbv
+    tol: 0.005
+    match: any
+  how_they_know: the 40 % of the lab bench sold for 1,850 should show a loss of 7,145.62
+- id: s4.h1_net
+  rule_id: R_partial
+  action:
+    name: disposals_report
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        close_through: 2025-06
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/assetbook.json
+      key: s4.gain_total_h1
+      tol: 0.005
+      match: any
+    - compare: numeric
+      value: 35484.05
+      tol: 0.005
+      match: any
+  how_they_know: the first half's net loss on disposals is not -35,484.05
+- id: s4.rig_transfer
+  rule_id: R_transfers
+  action:
+    name: show_asset
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        close_through: 2025-06
+      tag: GT-00111
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+  expected:
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s4.rig_transfer.mar_from
+    tol: 0.005
+    match: any
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s4.rig_transfer.mar_to
+    tol: 0.005
+    match: any
+  - compare: contains
+    value: LIM-DRL
+  how_they_know: the rig moved to Limerick on 11 March is charged wholly to one office in March
+- id: s4.june_total
+  rule_id: R_partial
+  action:
+    name: month_journal
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        close_through: 2025-06
+      month: 2025-06
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+  expected:
+    compare: numeric
+    truth: truth/assetbook.json
+    key: s4.jun_total
+    tol: 0.005
+    match: any
+  how_they_know: June's total after the movements is not 273,547.02
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

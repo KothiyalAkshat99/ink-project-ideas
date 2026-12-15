@@ -1,0 +1,40 @@
+# s4 -- Ordering noise (add, X2). Truth: truth/truth.json (s4). Day build 48245 (-j16) vs nightly 48247 (-j6, trace on).
+session: 4
+rules:
+  R_slowest: 'Turn 4: the five slowest steps of each build with their durations.'
+  R_locate_cmd: 'Turn 5: locate says "command changed" when a first divergent target''s command hash differs.'
+specs:
+- id: s4.command_changed
+  severity: unmissable
+  action: {name: steps, args: {a: '{in:a}', b: '{in:b}'}}
+  inputs: {a: samples/drift/ci/48245-build-clean, b: samples/drift/ci/48247-nightly-clean}
+  expected:
+  - {compare: regex, value: '(?im)^(?=.*trajectory\.c\.o)(?=.*(command|cmd|flag|hash|RC_TRACE)).*$'}
+  how_they_know: the nightly compiles trajectory.c with RC_TRACE on; its .ninja_log hash for that step is different and the tool doesn't say so
+- id: s4.aligned_by_output
+  action: {name: steps, args: {a: '{in:a}', b: '{in:b}'}}
+  inputs: {a: samples/drift/ci/48245-build-clean, b: samples/drift/ci/48247-nightly-clean}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s4.steps_day, tol: 0, match: any}
+  - {compare: not-contains, value: [ring.c.o, crc32.c.o, ecat_frame.c.o]}
+  how_they_know: both are full clean builds of the same 18 steps in a different order; the tool lists ring.c.o and others as different because their lines are in other places
+  notes: the ask is to print only differing steps plus totals; a position-aligned comparison flags 16 of 18 lines
+- id: s4.locate_reason
+  rule_id: R_locate_cmd
+  action: {name: locate, args: {clean: '{in:a}', warm: '{in:b}'}}
+  inputs: {a: samples/drift/ci/48245-build-clean, b: samples/drift/ci/48247-nightly-clean}
+  expected:
+  - {compare: regex, value: '(?im)^(?=.*trajectory\.c\.o)(?=.*(command|cmd|flag|hash|RC_TRACE)).*$'}
+  how_they_know: the nightly's trajectory.c.o differs because of its compile flags, and the drift report gives no reason or blames something else
+- id: s4.slowest
+  rule_id: R_slowest
+  severity: minor
+  action: {name: steps, args: {a: '{in:a}', b: '{in:b}'}}
+  inputs: {a: samples/drift/ci/48245-build-clean, b: samples/drift/ci/48247-nightly-clean}
+  expected:
+  - {compare: contains, value: kinematics.c.o}
+  how_they_know: kinematics.c.o is the slowest compile in the day build's log (861 ms) and the slowest list misses it
+- id: s4.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

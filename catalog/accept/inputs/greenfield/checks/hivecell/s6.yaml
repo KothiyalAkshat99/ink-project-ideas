@@ -1,0 +1,47 @@
+# hivecell s6 -- The gateway flags swarms now (remove). Truth: truth/hivecell.json s2, s4; gen/hive.py with alerts off. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 6
+specs:
+- id: s6.no_alerts
+  severity: unmissable
+  action:
+    name: simulate
+    args:
+      config: '{in:cfg}'
+      scenario: '{in:scen}'
+      link: '{in:link}'
+  inputs:
+    cfg: samples/config/hive_017.cfg
+    scen: samples/scenarios/s2_swarm_and_outage.csv
+    link: samples/links/s2_outage.txt
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*(?m:^TX [^\n]*flags=[0-9a-f][13579bdf] ))
+  - compare: regex
+    value: \A(?>(?:(?!(?m:^GW ))[^\n]*\n)*(?m:^GW )[^\n]*(?:\n|\Z)){73}(?:(?!(?m:^GW ))[^\n]*(?:\n|\Z))*\Z
+  how_they_know: the swarm and harvest still raise the alert flag (or an early send) after the co-op retired them
+- id: s6.threshold_command_ignored
+  action:
+    name: simulate
+    args:
+      config: '{in:cfg}'
+      scenario: '{in:scen}'
+      link: '{in:link}'
+  inputs:
+    cfg: samples/config/hive_022.cfg
+    scen: samples/scenarios/s4_four_days.csv
+    link: samples/links/s4_downlinks.txt
+  expected:
+  - compare: regex
+    value: \A(?>(?:(?!(?m:^GW ))[^\n]*\n)*(?m:^GW )[^\n]*(?:\n|\Z)){301}(?:(?!(?m:^GW ))[^\n]*(?:\n|\Z))*\Z
+  - compare: regex
+    value: '(?m)^GW\ t=1768275900\ seq=111\ w=130\ temp=244\ batt=130(?: hum=\d+)?$'
+  how_they_know: downlink 03 (alert threshold) now breaks the downlink it comes in, so the interval change before it is
+    lost
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

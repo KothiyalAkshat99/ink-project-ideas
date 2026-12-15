@@ -1,0 +1,181 @@
+# One-page card for stationrun (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/stationrun.md. Written 2026-12-12 by the new50 carding pass.
+project: stationrun-i1
+idea: stationrun
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: stationrun-i1
+ses_prefix: gfsr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'stationrun: a C11 end-of-line test station program for a contract manufacturer: plan and versioned limits files, SCPI
+  drivers for two meter dialects over ptys (the line''s Python bench simulator), batch and ANSI operator screen modes, append-only
+  attempt records stamped with plan and limits hashes, retest policy, golden-unit gating, fixture wear lock, settle detection,
+  yield and Pareto CSV, a re-entrant executor. No web output.'
+stack:
+  language: C11, CMake + CTest; libc and POSIX only (termios ANSI screen, no ncurses); the line's Python bench simulator drives
+    the instrument ptys
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: test engineer (he/him) at a contract
+    manufacturer of industrial sensor boards; writes C for the line''s fixtures and reads SCPI transcripts'
+roadmap:
+- n: 1
+  theme: One board on the bench
+  kind: add
+  turn1_intent: 'a customer returned a board the line''s test station had passed, and nobody could say what it had been tested
+    against (`notes/RMA-2291_return.txt`). Dominik is replacing the vendor''s old sequencer with his own station program,
+    `stationrun`, in C11 with CMake, libc only. First step: put lot 2511 through it. `stationrun run` takes the test plan
+    (`plans/SB-200_revC.plan`, his format, described in its header), the limits CSV (`limits/SB-200_revC_ALL.csv`), the station
+    config with the instruments'' device paths (`config/station_A.ini`) and the serials file (`queues/lot2511.txt`), talks
+    SCPI to supply, meter and fixture, and prints one line per board: PASS, or FAIL and the step. There is an offline bench
+    to develop against (`bench/README.txt`, `bench/simbench.py`).'
+  fixtures:
+  - bench/simbench.py
+  - bench/README.txt
+  - bench/boards_lot2511.csv
+  - queues/lot2511.txt
+  - plans/SB-200_revC.plan
+  - limits/SB-200_revC_ALL.csv
+  - config/station_A.ini
+  - notes/RMA-2291_return.txt
+  hidden_checks: The three bad boards of lot 2511 fail at V3V3, RPU and VREF and the others pass; records keep readings; malformed
+    plan or limits files do not crash.
+- n: 2
+  theme: Serials, history and retests
+  kind: add
+  turn1_intent: 'Auto-retest for contact bounce: a failed step listed as repeatable reruns up to three times and only the
+    final result is recorded; history per serial across stations; a retest policy with maximum attempts.'
+  fixtures:
+  - bench/boards_lot2512.csv
+  - queues/lot2512.txt
+  - queues/lot2512_iq_rescans.txt
+  - config/retest_policy.ini
+  - config/station_B.ini
+  - bench/boards_lot2511_rework.csv
+  - queues/rework_one.txt
+  hidden_checks: Bounce boards pass and the IQ fault fails; a reworked board's history shows the fail on one station and the
+    pass on another; a fourth attempt is refused.
+- n: 3
+  theme: The operator screen
+  kind: add
+  turn1_intent: 'An ANSI operator screen without ncurses: scan a serial, steps with readings, a big PASS/FAIL, notes, abort
+    only with Ctrl-A and the supervisor PIN; it must work with keys piped in by the kiosk script.'
+  fixtures:
+  - notes/operator_screen.txt
+  hidden_checks: The PASS and FAIL screens show the serial and steps; the right PIN aborts and a wrong PIN does not.
+- n: 4
+  theme: The new meter on EOL-C
+  kind: support
+  turn1_intent: A second DMM family (configure then READ?, no MEAS queries, E-notation replies) from his bench transcript;
+    driver profiles chosen by station config.
+  fixtures:
+  - config/station_C.ini
+  - transcripts/EOL-C_VX6500_2025-05-12.log
+  hidden_checks: Lot 2511 on the new meter gives the same results and fail steps as on the first station.
+- n: 5
+  theme: Limits versions on every result
+  kind: add
+  turn1_intent: Limits per product revision and customer; the SHA-256 of the plan and limits files stamped on every record;
+    a report of results by limits version.
+  fixtures:
+  - limits/SB-200_revC_NORRVIK.csv
+  - limits/SB-200_revC_KELBROOK.csv
+  - bench/boards_lot2513.csv
+  - queues/lot2513.txt
+  hidden_checks: Three boards fail only under the tighter customer limits; records carry the right hashes; the report splits
+    10 of 10 and 7 of 10 by version.
+- n: 6
+  theme: No silent retests
+  kind: remove
+  turn1_intent: "Norrvik's revised supplier test requirements forbid repeating a failed measurement inside one insertion, and the plant applies them to every customer: remove auto-retest, record every insertion as an attempt, count it against the policy and show the attempt number."
+  fixtures:
+  - notes/NORRVIK_STR-0410_revE_retest.txt
+  - queues/lot2512_rescans.txt
+  hidden_checks: On a single scan the marginal and bounce boards fail; rescanned, the marginal board has three recorded attempts
+    with their readings and the last says attempt 3.
+- n: 7
+  theme: Golden unit and fixture wear
+  kind: add
+  turn1_intent: No production until a golden unit passes tighter limits at shift start; pogo-pin cycle counter per fixture
+    that locks the station at its service limit.
+  fixtures:
+  - bench/boards_golden_ok.csv
+  - bench/boards_golden_drifted.csv
+  - limits/SB-200_revC_GOLDEN.csv
+  - config/station_A_fixture_F07.ini
+  - queues/shift_start_golden.txt
+  - queues/shift_start_no_golden.txt
+  hidden_checks: No board is tested before the golden unit passes; a drifted golden stops the shift; the fixture locks after
+    five clamps.
+- n: 8
+  theme: The heavy board settles
+  kind: reliability
+  turn1_intent: 'A line log shows every heavy-variant board failing low; his scope measurement gives a settle rule: read until
+    two consecutive readings agree within tolerance, with a timeout that fails as not settled.'
+  fixtures:
+  - plans/SB-200H_revA.plan
+  - limits/SB-200H_revA_ALL.csv
+  - bench/boards_lot2520H.csv
+  - queues/lot2520H.txt
+  - notes/settle_spec.txt
+  - logs/EOL-B_2025-06-03_line.log
+  hidden_checks: Six heavy boards pass, the one settling at 5.16 V fails, the creeping one fails as not settled, and light
+    lots are not slower.
+- n: 9
+  theme: Yield and Pareto
+  kind: add
+  turn1_intent: First-pass versus final yield and a failure Pareto per station, product, limits version and day, as CSV for
+    customer quality reviews.
+  fixtures:
+  - none new (records from the earlier lots)
+  hidden_checks: First-pass 60 % and final 90 % on the rescanned lot, 75 % on lot 2511, VREF at the top of the Pareto.
+- n: 10
+  theme: An executor for the burn-in rack
+  kind: refactor
+  turn1_intent: 'A 16-slot burn-in rack is coming: separate the plan executor from the operator screen and make it re-entrant
+    per unit, with single stations behaving exactly as before.'
+  fixtures:
+  - none new
+  hidden_checks: Lot 2511 and the heavy lot give the same results as before and the operator screen still runs a unit.
+assets:
+  manifest: assets/stationrun/ASSETS.md
+  file_manifest: assets/stationrun/MANIFEST.json
+  samples: assets/stationrun/samples/
+  generators: assets/stationrun/gen/
+  truth: assets/stationrun/truth/
+  check_inputs: assets/stationrun/check_inputs/
+checks:
+  dir: checks/stationrun/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: C11 with gcc, CMake >= 3.20 and CTest; Python 3 (stdlib) for the line's bench simulator
+  system_libs: none (libc, POSIX termios/pty)
+  system_packages: []
+  qa_tools: none (batch summaries, record files and the ANSI screen captured as text)
+  display: headless (the ANSI screen is driven over a pipe)
+  jade_ok: true
+  jade_missing: 'nothing: gcc, cmake and python3 are on jade; ncurses is deliberately not used'
+  deps_by_session: {}
+  staging_per_session_mb:
+    s1: 0.02
+    s2: 0.01
+    s3: 0.01
+    s4: 0.01
+    s5: 0.01
+    s6: 0.01
+    s7: 0.01
+    s8: 0.01
+    s9: 0.0
+    s10: 0.0
+  build_dirs_mb:
+    build: 2
+  asset_tier: generated
+  difficulty: 4

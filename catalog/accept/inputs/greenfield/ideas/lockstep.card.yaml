@@ -1,0 +1,202 @@
+# One-page card for lockstep (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/lockstep.md. Written 2026-12-14 by the next50 carding pass.
+project: lockstep-i1
+idea: lockstep
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: lockstep-i1
+ses_prefix: gfls
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'lockstep: a Rust deterministic RTS simulation core for a two-person studio in Krakow: Q16.16 units with movement,
+  blocked tiles, combat with xorshift damage and attack-move, an FNV-1a state hash, a no-floats lint gate, lockstep peers
+  over a seeded simulated lossy link with resends and duplicate suppression, v1 text and v2 binary replays, a divergence finder
+  for QA hash logs, a spatial grid for 2,000 units under a counted budget, and removal of pause. No web output.'
+stack:
+  language: Rust 1.100 stable (cargo --offline, no crates); a sim crate without floats, a net crate and a CLI
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: co-founder and programmer (she/her)
+    in Krakow; knows RTS design and lockstep in theory, has always had floats and an engine underneath'
+hard_milestones:
+  s3:
+  - H10
+  s5:
+  - H5
+  s7:
+  - H3
+  s9:
+  - H12
+roadmap:
+- n: 1
+  theme: Fixed-point units that move
+  kind: add
+  hard: []
+  turn1_intent: 'Kasia and Bartek''s two-person studio is making a small RTS for up to four players, and every player''s
+    machine has to compute the same battle, which the engine''s float maths cannot promise. So she starts `lockstep`, the
+    simulation core rewritten in Rust on integers only, std only, headless. First slice is marching: only the movement and
+    stop rules of `notes/sim_rules.txt` (no combat yet). `lockstep run scenarios/courtyard.scn commands/courtyard.cmds --ticks
+    300 --dump units.csv` plays the commands and writes where every unit ended (id,owner,kind,x,y,hp,order, with x and y
+    as raw Q16.16, kind and order by name).'
+  fixtures:
+  - scenarios/courtyard.scn
+  - commands/courtyard.cmds
+  - notes/sim_rules.txt
+  - notes/state_hash.txt
+  hidden_checks: The courtyard and a held-back map give the truth hashes and final units.
+- n: 2
+  theme: Combat, random rolls and two players
+  kind: add
+  hard: []
+  turn1_intent: Soldiers attack with range and cooldown, damage rolls from xorshift32, dead units are removed at the end
+    of the tick, and each player has a command file. She follows it with the state hash every 50 ticks (`--hash-every`,
+    `notes/state_hash.txt`).
+  fixtures:
+  - scenarios/skirmish.scn
+  - commands/skirmish_p1.cmds
+  - commands/skirmish_p2.cmds
+  hidden_checks: The skirmish's hashes every 50 ticks and its survivors equal truth.
+- n: 3
+  theme: The open-sea desync
+  kind: reliability
+  hard:
+  - H10
+  turn1_intent: 'Two machines disagree from tick 1 on a 4096-tile map: no floating point anywhere in the simulation crate,
+    enforced by a lint gate, and integer square roots.'
+  fixtures:
+  - scenarios/open_sea.scn
+  - commands/open_sea.cmds
+  - notes/desync_2026-03.txt
+  hidden_checks: 'Hard (H10): tick 1 and 400 per-tick hashes on the open-sea map equal truth (a planted move where an f64
+    square root rounds to the wrong integer), a held-back large map matches, and the lint exits 0 on the project and non-zero
+    when a function using f64 is added to the simulation crate.'
+- n: 4
+  theme: Two peers in lockstep
+  kind: add
+  hard: []
+  turn1_intent: Commands scheduled at tick plus delay, peers that run a tick only with every peer's inputs, a netsim of two
+    peers, v1 text replays, and pause and resume.
+  fixtures:
+  - scenarios/ford.scn
+  - commands/ford_peer1.cmds
+  - commands/ford_peer2.cmds
+  - commands/ford_pause_peer1.cmds
+  - notes/lockstep_net.txt
+  hidden_checks: Both peers end with the truth hash, the recorded replay matches, and a run with pause and resume matches.
+- n: 5
+  theme: Four players on bad Wi-Fi
+  kind: add
+  hard:
+  - H5
+  turn1_intent: 'Four peers over a seeded lossy, reordering, duplicating link: resend until acknowledged, drop late copies,
+    never apply an input twice, same hashes as a perfect link.'
+  fixtures:
+  - scenarios/crossroads.scn
+  - commands/crossroads_peer1.cmds
+  - commands/crossroads_peer2.cmds
+  - commands/crossroads_peer3.cmds
+  - commands/crossroads_peer4.cmds
+  - notes/four_peers_lossy.txt
+  hidden_checks: 'Hard (H5): four peers over 800 ticks at three loss, latency and seed settings, on a perfect link, and a
+    held-back command set with delay 5 all end with the truth hash on every peer.'
+- n: 6
+  theme: QA's desync reports
+  kind: support
+  hard: []
+  turn1_intent: The publisher's QA sent replays with per-tick hash logs from their build; find where each first differs from
+    the studio's build.
+  fixtures:
+  - replays/qa/replay1_ford.lsr1
+  - replays/qa/replay1_ford.qa.log
+  - notes/qa_desyncs.txt
+  hidden_checks: The first divergent tick is reported for the two replays that diverge, and no divergence for the third.
+- n: 7
+  theme: Replay format v2
+  kind: refactor
+  hard:
+  - H3
+  turn1_intent: A compact binary replay format becomes the recording format while every v1 replay still plays to its final
+    hash and converts to exact v2 bytes.
+  fixtures:
+  - replays/skirmish_2026-05-05.lsr2
+  - notes/replay_v2.txt
+  hidden_checks: 'Hard (H3): the v2 replay plays, three v1 replays (one with delay 2, one from QA) reach their final hashes,
+    two conversions give the truth sha256, and a converted replay plays.'
+- n: 8
+  theme: Attack-move and counters
+  kind: add
+  hard: []
+  turn1_intent: Attack-move with nearest-enemy-in-sight targeting by distance then id, and --stats counters for pair checks.
+  fixtures:
+  - scenarios/valley.scn
+  - commands/valley_p1.cmds
+  - commands/valley_p2.cmds
+  - notes/attack_move.txt
+  hidden_checks: The valley battle's hashes and survivors equal truth and the stats line is printed.
+- n: 9
+  theme: Two thousand units
+  kind: optimise
+  hard:
+  - H12
+  turn1_intent: A spatial index for target searches that keeps the sequential-update results bit-identical in a 2,000-unit
+    battle, within a pair-check budget.
+  fixtures:
+  - scenarios/plains_2000.scn
+  - commands/plains_p1.cmds
+  - commands/plains_p2.cmds
+  hidden_checks: 'Hard (H12): the plains battle''s hashes equal truth, and the stats show at most 39,236 pair checks in any
+    tick and 5,376,268 in all (4 times the reference grid).'
+- n: 10
+  theme: Pause comes out
+  kind: remove
+  hard: []
+  turn1_intent: After griefing in a playtest, two QA desyncs and the publisher's guidelines, pause and resume leave commands,
+    protocol, replays and CLI; files using them are refused naming the first offending tick.
+  fixtures:
+  - notes/pause_removed.txt
+  - replays/ford_pause_2026-04-09.lsr1
+  hidden_checks: v1 and v2 replays with pause and a command file with pause are refused, and replays without pause still match.
+assets:
+  manifest: assets/lockstep/ASSETS.md
+  file_manifest: assets/lockstep/MANIFEST.json
+  samples: assets/lockstep/samples/
+  generators: assets/lockstep/gen/
+  truth: assets/lockstep/truth/
+  check_inputs: assets/lockstep/check_inputs/
+checks:
+  dir: checks/lockstep/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust 1.100.1 stable with clippy, cargo --offline (no crates); x86_64-unknown-linux-gnu only
+  system_libs: none
+  system_packages: []
+  qa_tools: cargo clippy (for the lint gate)
+  display: headless
+  jade_ok: true
+  jade_missing: 'nothing expected: Rust 1.100.1 is on jade; confirm clippy is installed with the toolchain'
+  deps_by_session: {}
+  staging_per_session_mb:
+    s1: 0.1
+    s2: 0.1
+    s3: 0.1
+    s4: 0.1
+    s5: 0.1
+    s6: 0.1
+    s7: 0.1
+    s8: 0.1
+    s9: 0.1
+    s10: 0.1
+  staging_note: all inputs are small committed files
+  build_dirs_mb:
+    vendor: 0
+    target: 120
+  peak_memory_check: none
+  asset_tier: generated
+  difficulty: 4

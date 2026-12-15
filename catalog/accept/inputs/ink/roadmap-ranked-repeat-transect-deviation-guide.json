@@ -1,0 +1,65 @@
+{
+  "project": "ranked-repeat-transect-deviation-guide",
+  "about": "I run the park's permanent vegetation transects. Seasonal surveyors walk them with Garmin handhelds, and last year three 'changes' were people walking 40 m off line in mist, so I am writing an offline Go tool that measures every walk against the line, finds drift and signal gaps, matches quadrats and builds next season's guide.",
+  "persona": "Monitoring officer at an upland national park authority who checks seasonal surveyors' GPS tracks and builds her own Go tool",
+  "empty": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Load transects and a track",
+      "goals": "last year's report showed \"change\" on three transects that turned out to be surveyors walking 40 m off line in mist, so Morag wants a Go command-line tool, `transectkit`, that checks the seasonal staff's GPS tracks against the park's permanent transects. Start: read the transect definitions (`survey/transects.csv`, markers M0–M5 in WGS84) and Ali's GPX from T14 (`survey/tracks/2026/T14_2026-06-18.gpx`, Garmin GPSMAP 67), project both to UTM zone 30N and print for each fix the metres along the line from M0 and the metres off it, + to the right looking from M0 to M5 (her notes in `survey/README_field.txt`). Lines bend at markers. cobra is in `vendor/`, no internet, nothing else; the projection written in the project so she can compare it with the park GIS.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (Q) — which zone and why 30N, and how accurate the projection is at the park's edge (explain only)\n- turn 3 (B? (fallback M)) — at the bend near M2 the offsets jump by a few metres\n- turn 4 (M) — print the offset side as L/R as well as the sign\n- turn 5 (add) — before looking at 3,600 lines she wants to know whether it is the right walk: a short summary of a track, how many fixes, start and end time, length walked\n- turn 6 (T) — does T14's M5 come out at 500 m along (the GIS says 500.0)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Drift",
+      "goals": "flag where the surveyor was more than 10 m off the line for more than 20 m along it, as the manual extract (`survey/survey_manual_extract.txt`, 4.5) says: each stretch from–to in metres along the line and on which side. Ali's T14 walk is the one to try it on.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the 14 m wander near 360 m shows as drift\n- turn 3 (Q) — is \"20 m along\" measured along the line or along the walk (explain only)\n- turn 4 (add) — she has to talk it through with the surveyor: per stretch the largest offset and where it was, when it began and how many minutes it lasted, and the same as a CSV for the season file\n- turn 5 (T) — during a quadrat stop inside a drift, does it stay one stretch\n- turn 6 (wrap) — README part on drift",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Bad fixes",
+      "goals": "Fixes with hdop over 4 or fewer than 5 satellites count neither as drift nor as on the line; report how many were not trusted.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Reverse walks",
+      "goals": "some surveyors walk end to start (manual 4.3 allows it), and T31 in `survey/tracks/2026/` was walked M5 → M0. Positions along the line must still come from M0, and left and right must mean the same as for a walk from M0 to M5, so that both can be compared.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — T31's drift shows on the left though she was right of the line\n- turn 3 (Q) — how direction is decided when the start is noisy (explain only)\n- turn 4 (add) — the report says which way the line was walked, forward or reverse, and where somebody turned round halfway and covered a part twice it says so, with the metres along where it happened\n- turn 5 (wrap) — README part on reverse walks",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Signal gaps",
+      "goals": "More than 60 s without fixes is a gap, not a straight walk; coverage as the manual defines it.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Quadrats",
+      "goals": "the quadrats are only worth comparing if they were taken where they should be. The surveyors mark each one as a waypoint (named like `T14Q03`, files in `survey/waypoints/`), and there is a planned stop every 50 m along the line. Match each waypoint to its planned stop, give its metres along, and flag it when it is not at its stop.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — Q05a and Q05b come out as one quadrat\n- turn 3 (Q) — how far from its stop a quadrat may be before it is flagged (explain)\n- turn 4 (add) — what was found there is in the data sheet (`survey/datasheets/quadrats_2026.csv`, typed in Excel): put each row with its waypoint, its notes and date carried along, mark quadrats taken during a drift, and list rows without a waypoint and waypoints without a row\n- turn 5 (T) — T22Q08 is reported, not silently re-assigned to Q07\n- turn 6 (wrap) — README part on quadrats",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Review screen",
+      "goals": "A keyboard-only terminal review screen for the bothy laptop (pick a transect, scroll stretches and flags) with a scripted-keys test mode.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Compare years",
+      "goals": "T14 was walked in 2024, 2025 and 2026 (`survey/tracks/2024/`, `2025/`, `2026/`), and last year's \"change\" may only be where people walked. Put the three walks side by side: the mean offset from the line per 50 m and year.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the tool only takes one track\n- turn 3 (B? (fallback Q)) — 2024's waypoints are inside the track file, 2026's in a separate file\n- turn 4 (add) — the change report may only use quadrats taken in the same place: which quadrats are comparable between all the years by the manual (4.7), and for the others in which year and why not\n- turn 5 (Q) — does an untrusted fix count in a bin mean (explain)\n- turn 6 (M) — the bins should start at 0 m and be labelled by their start\n- turn 7 (wrap) — README part on comparisons",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Whole season",
+      "goals": "the whole archive is on the laptop now: all 60 transects × 2024–2026 in `survey/season/<year>/` (1 s tracks, 180 files, about 120 MB). She wants one coverage table from it, a row per transect and year in that order.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — it has to run on the field laptop after every upload: the whole season in eight seconds at most, with the time before and after\n- turn 3 (B? (fallback Q)) — two runs list the transects in a different order\n- turn 4 (Q) — where the time goes now (explain only)\n- turn 5 (refactor) — the season, review screen and CLI share one pass loader\n- turn 6 (wrap) — README part on the season run",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Guide pack",
+      "goals": "One guide per transect for next season (markers, trouble spots where people drifted in two of three years, quadrat stops) and the README for the seasonal staff.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

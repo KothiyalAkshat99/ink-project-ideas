@@ -1,0 +1,90 @@
+# grainsettle s6 -- Crop-year schedules and a ledger (refactor). Hand-written 2026-12-12 (new50). Truth files under assets/grainsettle/truth/.
+session: 6
+rules:
+  R_cy_missing: 'Turn 2-4: a ticket whose crop year has no schedule loaded is refused naming the crop year, never settled on another year''s schedule.'
+  R_reprint: 'Turn 3-5: statements are stored when issued and reprint byte for byte the same later.'
+specs:
+- id: s6.wheat_2026_schedule
+  severity: unmissable
+  action:
+    name: worksheet
+    args:
+      tickets: ['{in:w1}', '{in:w3}']
+      schedules: ['{in:sch25}', '{in:sch26}']
+  inputs: {sch25: samples/coop/schedules/cy2025.txt, sch26: samples/coop/schedules/cy2026.txt, w1: samples/coop/scale/2026-07-wheat/E1.csv, w3: samples/coop/scale/2026-07-wheat/E3.csv}
+  expected: {compare: csv-equal, truth: truth/s6_worksheet_wheat_2026.csv}
+  how_they_know: July 2026 wheat must use the board's 2026 test-weight and damage rates; 43901 at 57.5 lb is 7 cents now, not 5
+- id: s6.crop_year_boundary
+  action:
+    name: worksheet
+    args:
+      tickets: ['{in:b2}']
+      schedules: ['{in:sch25}', '{in:sch26}']
+  inputs: {sch25: samples/coop/schedules/cy2025.txt, sch26: samples/coop/schedules/cy2026.txt, b2: samples/coop/scale/2026-08-31/E2.csv}
+  expected:
+  - {compare: csv-equal, truth: truth/s6_worksheet_boundary.csv}
+  - {compare: regex, value: '(?m)^E2,24409,CORN,918\.57,0(\.00?)?,2\.32,'}
+  - {compare: regex, value: '(?m)^E2,24410,CORN,842\.86,0(\.00?)?,5\.22,'}
+  how_they_know: old-crop corn on August 31 is 2025 corn; from September 1 the 2026 drying and handling rates apply
+- id: s6.week_unchanged
+  action:
+    name: worksheet
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch26}', '{in:sch25}']
+      corrections: ['{in:corr}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, sch26: samples/coop/schedules/cy2026.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv}
+  expected: {compare: csv-equal, truth: truth/s3_worksheet_week_corrected.csv}
+  how_they_know: with both schedules loaded, last October's settlements must come out exactly as they were issued
+- id: s6.gl_export
+  action:
+    name: gl_export
+    args:
+      gl_map: '{in:gl}'
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, gl: samples/coop/accounting/gl_map.txt}
+  expected: {compare: csv-equal, truth: truth/s6_gl_week.csv}
+  how_they_know: 'the accountant''s trial balance for the week: corn purchases $263,128.49, drying income $12,573.77'
+- id: s6.missing_crop_year
+  rule_id: R_cy_missing
+  action:
+    name: worksheet_report
+    args:
+      tickets: ['{in:w1}']
+      schedules: ['{in:sch25}']
+  inputs: {w1: samples/coop/scale/2026-07-wheat/E1.csv, sch25: samples/coop/schedules/cy2025.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '2026'}
+  how_they_know: with only the 2025 schedule loaded, the 2026 wheat quietly settles on last year's discounts
+- id: s6.reprint_same
+  rule_id: R_reprint
+  action:
+    name: statement_reprint
+    args:
+      member: '1008'
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv}
+  expected: {compare: same-as, spec: s4.statement_net}
+  how_they_know: a member asks for a copy of his October statement; the reprint differs from the one he got

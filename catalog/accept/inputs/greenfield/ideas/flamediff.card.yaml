@@ -1,0 +1,186 @@
+# One-page card for flamediff (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/flamediff.md. Written 2026-12-14 by the next50 carding pass (w3).
+project: flamediff-i1
+idea: flamediff
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: flamediff-i1
+ses_prefix: gffd
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'flamediff: a Rust offline profiler for a Shenzhen robot vacuum''s main MCU: firmware sample dumps (v1, v2, ring snapshots)
+  symbolized against ELF32 ARM builds with DWARF (Thumb bit, return address minus 1, inline chains), folded stacks, top and
+  per-line tables, phases, build diffs by function, a soak-dump cache, streaming 2 GB, and a build-id symbol store. Hard milestones:
+  H18@s3, H13@s5, H3@s7, H6@s9. No web output.'
+stack:
+  language: Rust 1.100 (stable), Cargo; gimli (read-only, no default features) for DWARF; ELF parsing, dump formats, folding,
+    tables, diffs and the symbol store hand-written; crates vendored with cargo vendor
+  deps_by_session:
+    s2:
+    - gimli 0.31.1
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Chen Yu (they/them), junior performance
+    engineer in Shenzhen between firmware and test teams; knows perf on Linux, new to what ARM firmware puts in an ELF; trusts
+    the first matching symbol and reads whole files into memory'
+roadmap:
+- n: 1
+  theme: Folded stacks from a v1 dump
+  kind: add
+  turn1_intent: 'Chen Yu sits between the robot vacuum''s firmware team and the testers who say a build "feels slow". The
+    main MCU samples itself, but its dumps are raw addresses and no Linux profiler reads them. They want `flamediff`, a Rust
+    tool (std only for now, no network), that turns a dump plus the build''s ELF into something the team can look at. First
+    step: folded stacks for the flame graph scripts, from the 1.4.2 stall test (`dumps/stall_test_1.4.2.vprf`, `elf/vac_main_1.4.2.elf`).
+    The dump format is in `notes/dump_format_v1.txt`, the output in the folded stacks part of `notes/folded_and_top.txt`;
+    only that part for now.'
+  fixtures:
+  - elf/vac_main_1.4.2.elf
+  - dumps/stall_test_1.4.2.vprf
+  - notes/dump_format_v1.txt
+  - notes/folded_and_top.txt
+  hidden_checks: All folded stacks of the stall test match. That includes the emergency-stop stack, whose return address is
+    the first byte of the next function. No mapping symbols appear, and the top rows match.
+- n: 2
+  theme: Build diffs and hot lines
+  kind: add
+  turn1_intent: Compare two builds' dumps by function name, show the hottest source lines from the DWARF line table, and add
+    an option folding interrupt samples into one stack.
+  fixtures:
+  - dumps/nav_soak_1.4.2.vprf
+  - dumps/nav_soak_1.5.0.vprf
+  - elf/vac_main_1.5.0.elf
+  - notes/build_diff.txt
+  hidden_checks: Diff rows and the order of the biggest regressions match, the top source lines match, and the folded-interrupt
+    output matches.
+- n: 3
+  theme: The factory soak
+  kind: optimise
+  hard:
+  - H18
+  turn1_intent: A 10-million-sample factory soak dump must give identical numbers (folded stacks and top table) quickly, with
+    a stats line counting lookups that reach the DWARF data.
+  fixtures:
+  - soak/factory_soak_1.5.0.vprf (generated)
+  - notes/factory_soak.txt
+  hidden_checks: Folded stacks and top table for the soak dump match, the sample count is exact, and DWARF lookups stay at
+    or below the number of distinct addresses in the dump.
+- n: 4
+  theme: Cleaning phases
+  kind: add
+  turn1_intent: Per-phase top functions using the main board's phase log in Shenzhen local time against the dump's UTC epoch.
+  fixtures:
+  - dumps/carpet_run_1.5.0.vprf
+  - dumps/carpet_run_1.5.0.phases.log
+  - notes/phases.txt
+  hidden_checks: Per-phase tables, including samples before the first phase, match exactly.
+- n: 5
+  theme: Inlined frames
+  kind: add
+  hard:
+  - H13
+  turn1_intent: The 1.6.0 release inlines small helpers; show inline chains from the debug info as frames, add a per-line
+    view of a function, and compare builds by plain function name.
+  fixtures:
+  - dumps/release_1.6.0.vprf
+  - elf/vac_main_1.6.0.elf
+  - notes/inlining_1.6.0.txt
+  hidden_checks: Folded stacks with nested inline chains match, per-line views attribute inlined time to the right call lines,
+    and the 1.5.0 to 1.6.0 diff no longer blames the callers.
+- n: 6
+  theme: Field returns
+  kind: reliability
+  turn1_intent: 'Ring-buffer snapshots from repaired units: wrapped rings, second-source boards with alias addresses, a half-written
+    last sample and an unknown engineering build.'
+  fixtures:
+  - rma/unit_0412_revA.vprf
+  - rma/unit_0533_revC.vprf
+  - rma/unit_0610_revC.vprf
+  - rma/unit_0702_revB.vprf
+  - notes/field_returns.txt
+  hidden_checks: The three readable snapshots fold exactly, the torn record is reported, and the unknown build is refused
+    with its build id.
+- n: 7
+  theme: Dump format v2 next to v1
+  kind: support
+  hard:
+  - H3
+  turn1_intent: Firmware 2.x writes a denser dump format with per-task stack reuse, phase and overflow records; every v1 dump
+    must read exactly as before.
+  fixtures:
+  - dumps/release_2.0.0.vprf
+  - elf/vac_main_2.0.0.elf
+  - notes/dump_format_v2.txt
+  hidden_checks: v2 stacks, phases and lost samples match, and the v1 release, rev C ring and stall dumps give unchanged output.
+- n: 8
+  theme: ISR folding out
+  kind: remove
+  turn1_intent: The interrupt-folding option is removed after it hid a lidar DMA regression; scripts passing it get a clear
+    error.
+  fixtures:
+  - notes/isr_folding_decision.txt
+  hidden_checks: The option is refused and plain output is unchanged.
+- n: 9
+  theme: The weekend soak
+  kind: optimise
+  hard:
+  - H6
+  turn1_intent: A 2 GB weekend soak dump in the v2 format on a shared box that gives a job 256 MB.
+  fixtures:
+  - soak/weekend_soak_2.0.0.vprf (generated)
+  - notes/weekend_soak.txt
+  hidden_checks: Folded stacks, top table and sample count for the 2 GB dump match, with peak memory under 256 MB.
+- n: 10
+  theme: A symbol store
+  kind: refactor
+  turn1_intent: With more builds in the field, the dump's build id picks the ELF from a folder tree instead of a path given
+    by hand.
+  fixtures:
+  - store/
+  - field/
+  - notes/symbol_store.txt
+  hidden_checks: Field dumps from four builds fold exactly through the store, an unknown build is refused, and explicit ELF
+    paths still work.
+assets:
+  manifest: assets/flamediff/ASSETS.md
+  file_manifest: assets/flamediff/MANIFEST.json
+  samples: assets/flamediff/samples/
+  generators: assets/flamediff/gen/
+  truth: assets/flamediff/truth/
+  check_inputs: assets/flamediff/check_inputs/
+checks:
+  dir: checks/flamediff/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust 1.100.1 stable (cargo, x86_64-unknown-linux-gnu std only); gimli vendored with cargo vendor, built --offline
+  system_libs: none
+  system_packages: []
+  qa_tools: none (the ELFs are pre-built and committed; no ARM toolchain needed)
+  display: headless
+  jade_ok: true
+  jade_missing: 'nothing (s3 and s9 need 2.3 GB of generated dumps: python3 -I gen/build_all.py --big, about 2.5 minutes)'
+  deps_by_session:
+    s2:
+    - gimli 0.31.1 (default-features = false, features read, std)
+  test_hooks: fold/top CLI on a dump + ELF (s1 turn 1); --stats with samples= dwarf_lookups= (s3 turn 1); lines --function
+    (s5 turn 1); torn= in stats (s6 turn 1); lost= in stats (s7 turn 1); --store (s10 turn 1)
+  staging_per_session_mb:
+    s1: 0.9
+    s2: 1.8
+    s3: 175
+    s4: 1.1
+    s5: 1.0
+    s6: 0.3
+    s7: 0.6
+    s8: 0.0
+    s9: 2147
+    s10: 0.8
+  build_dirs_mb:
+    target: 120
+  asset_tier: generated
+  difficulty: 5

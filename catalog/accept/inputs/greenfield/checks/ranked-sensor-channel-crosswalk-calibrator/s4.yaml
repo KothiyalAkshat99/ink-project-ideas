@@ -1,0 +1,58 @@
+# chanmap s4 -- Gain and offset (add). Hand-written 2026-12-11. Truth: truth/chanmap_truth.json (key s4.cal.*).
+# Gains are fitted through the settled values (last 3 s of each point, the bench notes' rule); the whole-window mean
+# gives about 43 bar/V because the window includes the pump-up. Tolerances are tight on purpose: last November's values
+# (cal_2025-11.ini, which the product may carry over for channels not in the run) must not pass.
+session: 4
+rules:
+  R_clip: 'Turn 5: a point where the channel touches full scale (+10 V) in its settle window is left out of the fit and named.'
+  R_tc_cal: 'Turn 4: the dry-well run for the thermocouples, same INI.'
+specs:
+- id: s4.gain_p1
+  severity: unmissable
+  action: {name: calibrate, args: {capture: '{in:cap}', points: '{in:pts}', old_ini: '{in:old}'}}
+  inputs: {cap: samples/bench/2026-04-15/cal_p_0415.cap, pts: samples/bench/2026-04-15/deadweight_0415.csv, old: samples/bench/cal/cal_2025-11.ini}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s4.cal.P1.gain, tol: 0.01, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: P1's gain is not about 40.11 bar/V - the window mean includes the pump-up (it gives about 43)
+- id: s4.offset_p3
+  action: {name: calibrate, args: {capture: '{in:cap}', points: '{in:pts}', old_ini: '{in:old}'}}
+  inputs: {cap: samples/bench/2026-04-15/cal_p_0415.cap, pts: samples/bench/2026-04-15/deadweight_0415.csv, old: samples/bench/cal/cal_2025-11.ini}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s4.cal.P3.offset, tol: 0.02, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: P3 at zero pressure reads half a bar off after the new calibration
+- id: s4.gain_p3
+  action: {name: calibrate, args: {capture: '{in:cap}', points: '{in:pts}', old_ini: '{in:old}'}}
+  inputs: {cap: samples/bench/2026-04-15/cal_p_0415.cap, pts: samples/bench/2026-04-15/deadweight_0415.csv, old: samples/bench/cal/cal_2025-11.ini}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s4.cal.P3.gain, tol: 0.01, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: P3 reads 300 bar wrong against the dead-weight tester
+- id: s4.ini_format
+  severity: unmissable
+  action: {name: calibrate, args: {capture: '{in:cap}', points: '{in:pts}', old_ini: '{in:old}'}}
+  inputs: {cap: samples/bench/2026-04-15/cal_p_0415.cap, pts: samples/bench/2026-04-15/deadweight_0415.csv, old: samples/bench/cal/cal_2025-11.ini}
+  expected:
+  - {compare: contains, value: ['[General]', '[AI2]', 'Sensor=P3', 'Serial=S20-1121733', 'Gain=', 'Offset=']}
+  - {compare: not-contains, value: ['Gain=40,', 'Gain=39,', 'Offset=-0,', 'Offset=0,']}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: Kalibracja.vi refuses the new INI (missing sections or serials, or decimal commas)
+- id: s4.clipped_point_dropped
+  rule_id: R_clip
+  action: {name: calibrate, args: {capture: '{in:cap}', points: '{in:pts}', old_ini: '{in:old}'}}
+  inputs: {cap: samples/bench/2026-04-15/cal_p_0415.cap, pts: samples/bench/2026-04-15/deadweight_0415.csv, old: samples/bench/cal/cal_2025-11.ini}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s4.cal.P2.gain, tol: 0.02, match: any}
+  - {compare: regex, of: all, value: '(?i)(400|point 6|clip|full.?scale|saturat)'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: P2 reads 0.2 % high everywhere; at 400 bar its input was pinned at +10 V and that point was used anyway
+- id: s4.tc_gain
+  rule_id: R_tc_cal
+  action: {name: calibrate, args: {capture: '{in:cap}', points: '{in:pts}', old_ini: '{in:old}'}}
+  inputs: {cap: samples/bench/2026-04-15/cal_tc_0415.cap, pts: samples/bench/2026-04-15/drywell_0415.csv, old: samples/bench/cal/cal_2025-11.ini}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s4.cal.T4.gain, tol: 0.04, match: any}
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s4.cal.T3.offset, tol: 0.05, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the thermocouples read a degree off against the reference PRT in the well at 150 degC

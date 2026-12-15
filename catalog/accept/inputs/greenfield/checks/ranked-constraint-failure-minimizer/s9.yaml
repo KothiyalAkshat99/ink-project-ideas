@@ -1,0 +1,35 @@
+# sketchmin s9 -- Nearly collinear (optimise, X3). Hand-written 2026-12-11 (phase 2). Truth: truth/sketches.json (s9.*).
+session: 9
+rules:
+  R_fast_412: 'Turn 4: minimising the 412 file takes under 5 s, same witness.'
+specs:
+- id: s9.strip_a_tolerance_dependent
+  severity: unmissable
+  action: {name: diagnose, args: {file: '{in:a}'}}
+  inputs: {a: samples/sketches/customers/strip_a.FCStd}
+  expected: {compare: regex, of: all, value: '(?i)tolerance[ -]?dependent'}
+  notes: truth s9.strip_a (fails at 1e-10, solves at 1e-6; least-squares residual 1.25e-7 mm)
+  how_they_know: strip_a is red on one PC and fine on another; the tool gives a plain yes or no without saying it depends on the precision
+- id: s9.strip_b_plain_conflict
+  action: {name: diagnose, args: {file: '{in:b}'}}
+  inputs: {b: samples/sketches/customers/strip_b.FCStd}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, value: [dl_ab, dl_bc, rozstaw]}
+  how_they_know: strip_b is 0.02 mm short of reaching and red everywhere; the tool does not name the three lengths
+- id: s9.strip_b_not_labelled
+  severity: minor
+  action: {name: diagnose, args: {file: '{in:b}'}}
+  inputs: {b: samples/sketches/customers/strip_b.FCStd}
+  expected: {compare: not-contains, of: all, value: [tolerance-dependent, tolerance dependent], ignore_case: true}
+  how_they_know: strip_b is red at every precision setting, yet the tool calls it tolerance-dependent
+- id: s9.minimize_412_fast
+  rule_id: R_fast_412
+  timeout: 120
+  action: {name: minimize, args: {file: '{in:c}'}}
+  inputs: {c: samples/sketches/customers/customer-412.FCStd}
+  expected:
+  - {compare: timing, max_seconds: 8}
+  - {compare: contains, truth: truth/sketches.json, key: s4.customer_412.witness}
+  notes: Piotr asks for 5 s on the bench PC; 8 s allows a busy check host
+  how_they_know: the 412-constraint plate still takes more than a few seconds, or the faster run gives a different witness

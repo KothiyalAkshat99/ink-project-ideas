@@ -1,0 +1,65 @@
+{
+  "project": "ranked-git-history-rehearsal",
+  "about": "I am an integration engineer at an embedded Linux vendor and every month I backport upstream driver patch series onto our BSP branches. git am -3 stops halfway and I lose an afternoon finding out why. I am writing a Rust CLI that rehearses a mailing-list series in a throwaway worktree with the system git: status per patch, hunk dependencies, missing upstream bases, minimal picks, conflicts explained, saved resolutions, two branches at once with a small terminal summary, crash-safe resume, and a package my reviewer can replay to the same tree.",
+  "persona": "Integration engineer at an embedded Linux vendor who builds her own patch-series rehearsal tool in Rust",
+  "empty": "Start with a Cargo binary crate named backportctl whose main prints its version, with one unit test and the vendored crates configured for offline builds.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Read the series",
+      "goals": "Tamar loses an afternoon every month to `git am -3` stopping halfway, and wants her own Rust command-line tool, `backportctl`, to rehearse upstream patch series before they touch a BSP branch. First move: read the v2 thread she saved (`backport/series/ksusb-ep0-gadget-fixes-v2.mbox`) and list its patches in number order with subject, author and files, and where each file's base blob stands relative to `bsp-5.15` in her repo (`backport/ksusb.bundle`).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the list shows 13 patches, the last one with no files\n- turn 4 (add) — the author column says Søren for everything; use the real author (the in-body From: line), names decoded",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Dry run in a worktree",
+      "goals": "rehearse the series onto `bsp-5.15` in a throwaway worktree, applying each patch in number order: *clean* if it applies as it is (offsets fine, no fuzz), *3-way* if it only goes in with git's 3-way fallback, otherwise *fail*, and the rehearsal goes on without it. One line per patch, then the final tree id. `bsp-5.15`, her HEAD and her index must not move, and nothing the rehearsal creates outlives it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — after the dry run git log bsp-5.15 shows commits she never made\n- turn 4 (add) — a quick check without a worktree: each patch alone against the tip",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Hunk dependencies",
+      "goals": "\"Patch 7 fails unless patch 4 is in.\" Work out hunk-level dependencies across the series from the patches themselves: hunk H of patch B *needs* an earlier patch A when H removes or changes a line that A added. Give, per patch and hunk, the patches it needs and which of their lines, numbered as in the file right after that patch was applied (patches in between shift lines).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — it says patch 7 needs lines 214–215 of patch 4; patch 4 has nothing there\n- turn 3 (M) — patch 4 does not apply without patch 2 either: its context has the new call\n- turn 4 (add) — she wants to look at it in xdot: a Graphviz dot file, nodes named by patch number, an arrow from a patch to each patch it needs\n- turn 6 (C? (fallback T)) — it claims 10 needs 5 because both touch gadget.c",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Missing bases",
+      "goals": "two patches reference blobs her repo does not have. With the upstream bundle Kestrel published (`backport/upstream/ksusb-upstream-2026-11-30.bundle`), stop before applying any patch whose base for some file is nowhere in `bsp-5.15` (even if it would apply by offset), and name the upstream commits it probably needs: in upstream, the commits that changed that file after the last version `bsp-5.15` has, up to and including the commit that produced the base. The rest of the rehearsal goes on as before.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — patch 3 \"applied clean\" in s2 though its debugfs.c never existed here\n- turn 3 (B? (fallback Q)) — the range for debugfs.c lists only one commit\n- turn 4 (M) — do not fetch upstream into our repo; read the bundle on its own\n- turn 5 (add) — her manager asks how far behind they are: from the cover letter's base-commit:, list the upstream commits that bsp-5.15 lacks, grouped by the files this series touches",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Cherry-pick request",
+      "goals": "product wants only the security fix, patch 9 (\"bound the data stage by the ep0 buffer\"), on `bsp-5.15` this week. Give the minimal set of earlier patches it needs (everything it needs, transitively, by the s3 rules, context included) in a valid order, and rehearse just that set onto `bsp-5.15` with the same statuses and tree report.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the subset {4, 7, 9} fails on patch 4\n- turn 4 (add) — product also asks about patch 12",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Conflicts explained",
+      "goals": "when a patch conflicts with Carmelix's own changes, show the conflicting block with both sides: the lines `bsp-5.15` has, each with the commit (short id and subject) that introduced it, and the lines the patch wants, with the patch number and subject. The rehearsal output points to it, or an `explain` view per patch.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — every line of the block is blamed on her own commit\n- turn 4 (add) — patch 11 only says \"does not apply\"; show where and who\n- turn 5 (C? (fallback T)) — it says patch 2 conflicted with Omer's change",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Saved resolutions",
+      "goals": "patch 5 will conflict with Carmelix's 200 ms every time this series is rehearsed, and she has already fixed it by hand once (`backport/handfix/0005-gadget.c`: upstream's poll helper, our 200 ms). Record that file as the resolution of patch 5 for `drivers/ksusb/gadget.c` in a store she keeps next to the series, and use it in the next rehearsals: patch 5 then shows as resolved and the rest goes on from there.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the second rehearsal stops at patch 5 again\n- turn 3 (add) — she has read the result and wants to approve it: keep the approved tree id, and have every later rehearsal say whether it ends on the approved tree or, if not, which files differ\n- turn 4 (M (X)) — Omer moved bsp-5.15 and the old fix would wipe his module parameter: a saved fix counts only while the file it was made for is byte-identical; otherwise call it stale and stop on that patch\n- turn 6 (add) — she needs to see and clean the store: list every saved fix with patch, file and whether it still fits bsp-5.15 and bsp-5.10, show one as a diff against the plain patch, drop one",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Two branches and a summary screen",
+      "goals": "she rehearses the same series for `bsp-5.15` and `bsp-5.10` at once from one clone (two terminals); they must not touch each other: separate worktrees, separate state, no shared lock that makes one fail, neither branch moves. ratatui and crossterm are in `vendor/` now too.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the second run says \"rehearsal already in progress\" or uses the other's worktree\n- turn 4 (add) — a screen with both branches, and a text dump for the ticket",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Abort and resume",
+      "goals": "rehearsals get long and her laptop goes to sleep or gets unplugged in the middle of them. First: `--stop-after N` ends a rehearsal after patch N but keeps its worktree and its state on disk, and `resume` picks it up from there in a new process and ends exactly where a straight run ends.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — sometimes she just wants it gone: abort removes a stopped rehearsal, its worktree, state and anything it created, and leaves her branch, HEAD and index alone\n- turn 3 (reliability) — last night the battery died in the middle of patch 4 and left it half-applied in the worktree's index: resume has to cope with that too\n- turn 4 (L? (fallback Q)) — she kills it with Ctrl-C during a big run: what state is it in\n- turn 5 (add) — three rehearsals are lying around and she has lost track: status lists the unfinished ones with branch, last patch and age, and resume refuses, saying why, when the branch has moved since the start",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Replay package for review",
+      "goals": "Omer reviews every backport and wants to run her rehearsal himself instead of reading about it. Pack a finished rehearsal, with everything it needs to run again, into one folder she can hand over, and let him `replay` that folder in a fresh clone of the BSP repo and end on the tree she approved.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (remove) — drop the old --no-worktree quick mode: nobody uses it and it confuses Omer; whoever types it is told it is gone and what to run instead\n- turn 3 (B? (fallback Q)) — Omer's replay looks for /home/tamar/backport/series/...\n- turn 4 (M (X)) — Omer's clone is newer than hers: the replay must not claim success; it has to say that it did not reach the approved tree, on which patch, and what changed underneath\n- turn 5 (add) — Omer trusts git, not hand edits: for each patch with a saved fix, the replay shows him what Tamar changed compared with the patch as mailed, and which Carmelix commit made it necessary",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

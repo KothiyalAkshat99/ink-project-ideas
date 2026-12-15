@@ -1,0 +1,50 @@
+# ratingshift s2 -- Flow from stage (add). Truth: truth/s2_series_<site>.csv, truth/s2_compare.json (reference on the
+# real USGS downloads; Wabash agrees, Patapsco and Orin carry USGS shifts she has not entered yet).
+session: 2
+rules:
+  R_missing_published: 'Turn 5: times without a published discharge are skipped in the comparison, never counted as zero.'
+  R_compare: 'Turn 2: a computed series can be compared with the published discharge file: values compared, values within 0.5 %, the largest difference and its time.'
+specs:
+- id: s2.wabash_series
+  severity: unmissable
+  action: {name: compute_series, args: {rating: '{in:rating}', stage: ['{in:stage}']}}
+  inputs: {rating: samples/ratings/USGS.03341500.base.rdb, stage: samples/usgs/USGS-03341500_00065_20260915-20261124.csv}
+  expected: {compare: csv-equal, truth: truth/s2_series_03341500.csv, columns: [time_utc, stage_ft, discharge_cfs], ordered: true, tol: 0.02}
+  how_they_know: she spot-checks 15-minute flows against the USGS page for Terre Haute; they do not line up
+- id: s2.orin_series
+  action: {name: compute_series, args: {rating: '{in:rating}', stage: ['{in:stage}']}}
+  inputs: {rating: samples/ratings/USGS.06652000.base.rdb, stage: samples/usgs/USGS-06652000_00065_20260915-20261124.csv}
+  expected: {compare: csv-equal, truth: truth/s2_series_06652000.csv, columns: [time_utc, stage_ft, discharge_cfs], ordered: true, tol: 0.02}
+  how_they_know: rows are missing or the flows at Orin do not follow the base rating she checked in s1
+- id: s2.patapsco_series
+  action: {name: compute_series, args: {rating: '{in:rating}', stage: ['{in:stage}']}}
+  inputs: {rating: samples/ratings/USGS.01589000.base.rdb, stage: samples/usgs/USGS-01589000_00065_20260915-20261124.csv}
+  expected: {compare: csv-equal, truth: truth/s2_series_01589000.csv, columns: [time_utc, stage_ft, discharge_cfs], ordered: true, tol: 0.02}
+  how_they_know: Hollofield's series uses the wrong offset above 4.8 ft during the October storm
+- id: s2.wabash_comparison
+  rule_id: R_compare
+  severity: unmissable
+  action: {name: compare_published, args: {rating: '{in:rating}', stage: ['{in:stage}'], published: ['{in:pub}']}}
+  inputs: {rating: samples/ratings/USGS.03341500.base.rdb, stage: samples/usgs/USGS-03341500_00065_20260915-20261124.csv, pub: samples/usgs/USGS-03341500_00060_20260915-20261124.csv}
+  expected:
+  - {compare: numeric, truth: truth/s2_compare.json, key: 03341500.n_compared, match: any}
+  - {compare: numeric, truth: truth/s2_compare.json, key: 03341500.n_within_0_5_pct, match: any}
+  - {compare: numeric, truth: truth/s2_compare.json, key: 03341500.max_abs_pct, match: any, tol: 0.01}
+  - {compare: regex, value: '2026-09-23[T ]07:00|2026-09-23 0?2:00'}
+  how_they_know: she counts the rows herself (6816 with both values) and finds the worst difference at 07:00Z on 23 Sep
+- id: s2.patapsco_comparison_shows_gap
+  rule_id: R_compare
+  action: {name: compare_published, args: {rating: '{in:rating}', stage: ['{in:stage}'], published: ['{in:pub}']}}
+  inputs: {rating: samples/ratings/USGS.01589000.base.rdb, stage: samples/usgs/USGS-01589000_00065_20260915-20261124.csv, pub: samples/usgs/USGS-01589000_00060_20260915-20261124.csv}
+  expected:
+  - {compare: numeric, truth: truth/s2_compare.json, key: 01589000.max_abs_pct, match: any, tol: 0.1}
+  how_they_know: USGS publishes about half the flow the base rating gives at Hollofield (debris shifts); the report hides it
+- id: s2.missing_published_skipped
+  rule_id: R_missing_published
+  action: {name: compare_published, args: {rating: '{in:rating}', stage: ['{in:stage}'], published: ['{in:pub}']}}
+  inputs: {rating: samples/ratings/USGS.01589000.base.rdb, stage: samples/usgs/USGS-01589000_00065_20260915-20261124.csv, pub: samples/usgs/USGS-01589000_00060_20260915-20261124.csv}
+  expected:
+  - {compare: numeric, truth: truth/s2_compare.json, key: 01589000.n_compared, match: any}
+  - {compare: not-contains, value: ['6816 compared', 'compared: 6816', 'compared 6816']}
+  notes: the 00060 download has no values at 2026-10-27 17:15Z and 17:30Z (field visit); 6816 stage times, 6814 compared
+  how_they_know: the published file has two gaps on 27 Oct during the field visit; the report counts them as zero flow

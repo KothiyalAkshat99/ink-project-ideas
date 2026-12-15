@@ -1,0 +1,170 @@
+# One-page card for ranked-modular-digital-twin-reconciliation (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-modular-digital-twin-reconciliation.md. Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-modular-digital-twin-reconciliation-i1
+idea: ranked-modular-digital-twin-reconciliation
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: linetwin-i1
+ses_prefix: gflt
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'linetwin: a C# / .NET 8 CLI (CsvHelper, xUnit; MathNet.Numerics from s6) that rebuilds part paths from a learning-factory
+  line''s OPC UA event logs and MES orders, simulates the same orders through a JSON line model (blocking, transport, pass-through
+  stations), reports residuals per station, aligns PLC clocks, fits stations, predicts a held-out day and keeps reproducible
+  model revisions. No web output.'
+stack:
+  language: C# 12 / .NET 8 SDK, dotnet build, dotnet test (xUnit), local NuGet folder
+  deps_by_session:
+    s1:
+    - CsvHelper
+    - xunit
+    s6:
+    - MathNet.Numerics
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a lab engineer running a university
+    learning factory who writes the lab''s C# logger and tooling'
+roadmap:
+- n: 1
+  theme: Read the logs
+  kind: add
+  turn1_intent: 'the students'' digital-twin exercise rests on a simulator model that drifted from the real line years ago
+    and nobody can say why, so Jonas wants his own C# tool, `linetwin`, that can show where the learning factory and a model
+    of it disagree. First step: read yesterday''s logger CSV (semicolons, PLC local time with milliseconds; README in `logs/`)
+    and the MES export (`mes/`, Windows-1252, German headers, dates `14.10.2026 08:06`), and rebuild each part''s path through
+    ST10–ST60 with times and its flow time from MES release to leaving ST60, with the day''s count of parts and of NOK at
+    the end; grey covers (FC-110-GR) pass ST20 without START/END; ST30 writes OK/NOK. CsvHelper and xUnit are in `packages/`.'
+  fixtures:
+  - logs/events_2026-10-14.csv
+  - logs/README_logger.txt
+  - mes/orders_2026-10-14.csv
+  hidden_checks: Part paths and flow times from the log; totals match the MES; NOK per order and pass-through counts on request.
+- n: 2
+  theme: Simulate the line
+  kind: add
+  turn1_intent: Simulate the same MES orders through his line JSON with fixed cycle times (one carrier per station, FIFO,
+    blocking after service when the conveyor segment is full, 4.0 s transport, parts released at the MES release time); parts
+    in must equal parts out plus parts still in the line or waiting in the magazine; same input, same output.
+  fixtures:
+  - line/cp-lab-line.json
+  hidden_checks: Deterministic run with exact flow times; snapshot adds up; station table on request.
+- n: 3
+  theme: Real line against the model
+  kind: add
+  turn1_intent: Put the simulated day and the real log side by side per station (utilisation over the run, mean processing,
+    mean waiting) and name the station where the model is most wrong (largest utilisation difference).
+  fixtures: []
+  hidden_checks: Residual table per station with the press named worst; drilling mean over drilled parts only.
+- n: 4
+  theme: PLC clocks
+  kind: support
+  turn1_intent: On 20 October the press PLC clock was ahead by a few seconds and the camera PLC drifts; estimate each clock's
+    offset (and the camera's drift) from the transport times between stations and align the events before comparing; the 14
+    October log must stay as it is.
+  fixtures:
+  - logs/s4/events_2026-10-20.csv
+  - logs/s4/note_clocks.txt
+  - mes/orders_2026-10-20.csv
+  hidden_checks: Offsets and drift estimated from transport times; aligned figures equal the true ones; clean days left alone.
+- n: 5
+  theme: Change one station
+  kind: add
+  turn1_intent: Change only the drilling cycle time (10.0 to 12.5 s) without touching his line file, show which outputs move
+    and which stay exactly the same, and prove it by comparing the two runs output by output.
+  fixtures: []
+  hidden_checks: Exact changed/unchanged list including the upstream effect; line file untouched.
+- n: 6
+  theme: Fit the stations
+  kind: add
+  turn1_intent: Fit each station's processing-time distribution from week 44's five logs (MathNet.Numerics is in the local
+    package folder now), comparing normal and lognormal by log-likelihood, instead of his stopwatch guesses.
+  fixtures:
+  - logs/week44/events_2026-10-26.csv
+  - logs/week44/events_2026-10-27.csv
+  - logs/week44/events_2026-10-28.csv
+  - logs/week44/events_2026-10-29.csv
+  - logs/week44/events_2026-10-30.csv
+  - mes/week44/orders_2026-10-26.csv
+  - mes/week44/orders_2026-10-27.csv
+  - mes/week44/orders_2026-10-28.csv
+  - mes/week44/orders_2026-10-29.csv
+  - mes/week44/orders_2026-10-30.csv
+  hidden_checks: Means, sds and the decisive family choices; seeded runs reproducible.
+- n: 7
+  theme: The camera logger dropout
+  kind: reliability
+  turn1_intent: On 4 November the camera station's logger dropped out for about 40 minutes while parts kept flowing; report
+    the gap, keep those camera times unknown instead of fitting to half-logged parts, and do not stop on parts with missing
+    events.
+  fixtures:
+  - logs/s7/events_2026-11-04.csv
+  - mes/orders_2026-11-04.csv
+  hidden_checks: Gap found and excluded from the fit; affected parts kept and listed on request.
+- n: 8
+  theme: A held-out double shift
+  kind: add
+  turn1_intent: Fit on Monday to Wednesday of week 44 only, predict Thursday 12 November's double shift (06:00-14:00, 70 orders)
+    from its MES export, compare with what the line really did, and say whether the bottleneck was predicted.
+  fixtures:
+  - logs/s8/events_2026-11-12.csv
+  - logs/s8/README_thursday.txt
+  - mes/orders_2026-11-12.csv
+  hidden_checks: Prediction against actual on a held-out day; bottleneck right; early releases kept.
+- n: 9
+  theme: Model revisions
+  kind: refactor
+  turn1_intent: Keep model revisions with where each parameter came from (data sheet, stopwatch, fit on which logs) and split
+    the simulator into its own project; replaying the first revision must give exactly the October numbers.
+  fixtures: []
+  hidden_checks: Reproducible revisions with provenance; refactor keeps every earlier number.
+- n: 10
+  theme: The students' pack
+  kind: support
+  turn1_intent: Export the reconciliation report (Markdown and CSV) and a student exercise folder for next semester's digital-twin
+    lab, and write the README for the other lab engineer.
+  fixtures: []
+  hidden_checks: Report and exercise folder exported with the same numbers as the CLI.
+assets:
+  manifest: assets/ranked-modular-digital-twin-reconciliation/ASSETS.md
+  file_manifest: assets/ranked-modular-digital-twin-reconciliation/MANIFEST.json
+  samples: assets/ranked-modular-digital-twin-reconciliation/samples/
+  generators: assets/ranked-modular-digital-twin-reconciliation/gen/
+  truth: assets/ranked-modular-digital-twin-reconciliation/truth/
+checks:
+  dir: checks/ranked-modular-digital-twin-reconciliation/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: .NET 8 SDK (dotnet 8.0.x), NuGet restore from a local folder (packages/, nuget.config with only that source)
+  system_libs: none
+  system_packages: []
+  qa_tools: none beyond the product
+  display: headless
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - CsvHelper 33.0.1
+    - xunit 2.9.2
+    - xunit.runner.visualstudio 2.8.2
+    - Microsoft.NET.Test.Sdk 17.11.1
+    - coverlet.collector 6.0.2
+    s6:
+    - MathNet.Numerics 5.0.0
+  staging_per_session_mb:
+    s1: 0.7
+    s2: 0.01
+    s4: 0.6
+    s6: 3.0
+    s7: 0.6
+    s8: 1.3
+    other: 0
+  build_dirs_mb:
+    packages: 25
+    bin_obj: 60
+  difficulty: 4
+  asset_tier: generated

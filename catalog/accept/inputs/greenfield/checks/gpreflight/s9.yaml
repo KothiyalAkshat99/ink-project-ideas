@@ -1,0 +1,94 @@
+# gpreflight s9. Hand-written 2026-12-12 (new50 card); numbers come from truth/ (QA reference gen/gref.py).
+# The removed preview is not called here (an adapter may list it unsupported); its s5 specs accept the removal message.
+session: 9
+rules:
+  R_breakthrough: 'Turn 4: warn when a tool goes below the stock bottom, with how far and the line, unless the setup sheet
+    says through_ok.'
+specs:
+- id: s9.deepest_per_tool
+  severity: unmissable
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op1_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+  - compare: regex
+    of: all
+    value: (?im)^.*\bT0?1\b.*-0?\.625
+  - compare: regex
+    of: all
+    value: (?im)^.*\bT0?2\b.*-0?\.05\b
+  how_they_know: 'what the setters looked at the picture for: T1 goes to Z-0.625, the chamfer mill to Z-0.05'
+- id: s9.deepest_drill
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op2.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op2_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+    compare: regex
+    of: all
+    value: (?im)^.*\bT0?5\b.*-0?\.85\b
+  how_they_know: 'the #7 drill bottoms at Z-0.85'
+- id: s9.breakthrough_warned
+  rule_id: R_breakthrough
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/posts/6120-01_housing_op3.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/6120-01_op3_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+  - compare: regex
+    of: all
+    value: \bT0?19\b
+  - compare: numeric
+    value: 0.15
+    match: any
+    tol: 0.002
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*32\b(?!\.\d)
+  how_they_know: the 1/2 drill goes to Z-1.4 in a 1.25 thick blank - 0.15 into whatever is under it
+- id: s9.parallels_no_warning
+  rule_id: R_breakthrough
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/posts/6120-01_housing_op3.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/6120-01_op3_parallels_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+    compare: not-contains
+    of: all
+    value:
+    - '0.15'
+    - '0.150'
+  how_they_know: the same job on spread parallels (through_ok) must not warn

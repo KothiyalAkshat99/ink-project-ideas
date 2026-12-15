@@ -1,0 +1,31 @@
+VPRF version 2 -- firmware 2.x (firmware team wiki page)
+
+2.x writes a denser dump. Version 1 dumps from units in the field must still be read the same as before.
+
+Header
+  0  4   magic "VPRF"
+  4  2   version = 2
+  6  2   header_len
+  8  20  build_id
+  28 4   sample_hz
+  32 8   epoch_ms
+  40 1   board_rev
+  41 1   flags (0)
+  42 1   n_tasks
+  43 1   reserved
+  44 4   flash_base (0x08000000)
+  48 ..  task names: n_tasks times (u8 length, bytes)
+
+Records start with a kind byte. ULEB128 = unsigned LEB128 (7 bits per byte, low first, high bit = more).
+  0x01 sample:   uleb tick_delta (ms since the previous record of any kind), u8 task, uleb pc_hw,
+                 u8 reuse, u8 n_new, n_new x uleb ret_hw
+                 pc = flash_base + 2*pc_hw. Return addresses are stored without the Thumb bit:
+                 ret = flash_base + 2*ret_hw. The stack (innermost first) is the n_new new return addresses followed
+                 by the outermost `reuse` return addresses of the previous sample of the same task.
+  0x02 phase:    uleb tick_delta, u8 length, name. The firmware now marks cleaning phases itself; a phase lasts
+                 until the next phase record. Samples before the first phase record are phase "boot".
+  0x03 overflow: uleb tick_delta, uleb lost. The buffer overflowed and `lost` samples were dropped; the tick of the
+                 next record already includes them.
+
+When a v2 dump has phase records, the per-phase table uses them, with no log file needed. Report lost samples in
+--stats as lost=<n>.

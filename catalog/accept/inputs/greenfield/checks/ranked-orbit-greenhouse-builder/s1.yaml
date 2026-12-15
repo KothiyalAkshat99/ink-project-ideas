@@ -1,0 +1,95 @@
+# ringfarm s1 -- Ring model (add). Truth: truth/ringfarm.json (values written into the specs).
+session: 1
+rules:
+  R_ring_order: 'Turn 3: print the sockets in ring order (by angle), not file order.'
+  R_json: "Turn 5: the same listing as JSON (--json)."
+specs:
+- id: s1.neighbours_0
+  severity: unmissable
+  action:
+    name: sockets
+    args:
+      level: '{in:level}'
+  inputs:
+    level: samples/levels/l03.ron
+  expected:
+    any_of:
+    - compare: regex
+      value: (?im)^\W*(?:socket\s*|s)?0\b[^\n]*?(?<![\d.])1(?![\d])[^\n]*?(?<![\d.])5(?![\d])
+    - compare: regex
+      value: (?im)^\W*(?:socket\s*|s)?0\b[^\n]*?(?<![\d.])5(?![\d])[^\n]*?(?<![\d.])1(?![\d])
+  how_they_know: socket 0 sits between 5 and 1 on the ring and the tool lists other neighbours
+- id: s1.neighbours_4
+  severity: unmissable
+  action:
+    name: sockets
+    args:
+      level: '{in:level}'
+  inputs:
+    level: samples/levels/l03.ron
+  expected:
+    any_of:
+    - compare: regex
+      value: (?im)^\W*(?:socket\s*|s)?4\b[^\n]*?(?<![\d.])3(?![\d])[^\n]*?(?<![\d.])5(?![\d])
+    - compare: regex
+      value: (?im)^\W*(?:socket\s*|s)?4\b[^\n]*?(?<![\d.])5(?![\d])[^\n]*?(?<![\d.])3(?![\d])
+  how_they_know: socket 4 sits between 3 (the hatch) and 5; file order puts 4 after 1
+- id: s1.neighbours_2
+  action:
+    name: sockets
+    args:
+      level: '{in:level}'
+  inputs:
+    level: samples/levels/l03.ron
+  expected:
+    any_of:
+    - compare: regex
+      value: (?im)^\W*(?:socket\s*|s)?2\b[^\n]*?(?<![\d.])1(?![\d])[^\n]*?(?<![\d.])3(?![\d])
+    - compare: regex
+      value: (?im)^\W*(?:socket\s*|s)?2\b[^\n]*?(?<![\d.])3(?![\d])[^\n]*?(?<![\d.])1(?![\d])
+  how_they_know: socket 2's neighbours are 1 and 3
+- id: s1.hatch
+  action:
+    name: sockets
+    args:
+      level: '{in:level}'
+  inputs:
+    level: samples/levels/l03.ron
+  expected:
+    compare: regex
+    value: (?im)^\W*(?:socket\s*|s)?3\b[^\n]*hatch
+  how_they_know: socket 3 is the airlock hatch and is not marked as such
+- id: s1.order
+  rule_id: R_ring_order
+  action:
+    name: sockets
+    args:
+      level: '{in:level}'
+  inputs:
+    level: samples/levels/l03.ron
+  expected:
+    compare: regex
+    value: (?s)(?<![\d.])0\b.*?\n\W*(?:socket\s*|s)?1\b.*?\n\W*(?:socket\s*|s)?2\b.*?\n\W*(?:socket\s*|s)?3\b.*?\n\W*(?:socket\s*|s)?4\b.*?\n\W*(?:socket\s*|s)?5\b
+  how_they_know: sockets printed in file order (0, 1, 4, 5, 2, 3) instead of round the ring
+- id: s1.json
+  rule_id: R_json
+  action:
+    name: sockets
+    args:
+      level: '{in:level}'
+      json: true
+  inputs:
+    level: samples/levels/l03.ron
+  expected:
+    compare: regex
+    value: '(?s)^\s*[\[{].*\"neighbou?rs\"\s*:'
+  how_they_know: no JSON listing
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails
+  timeout: 1800

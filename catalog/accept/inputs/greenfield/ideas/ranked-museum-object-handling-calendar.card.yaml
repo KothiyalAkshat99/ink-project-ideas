@@ -1,0 +1,164 @@
+# One-page card for ranked-museum-object-handling-calendar (objmove) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-museum-object-handling-calendar.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: objmove-i1
+idea: ranked-museum-object-handling-calendar
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: objmove-i1
+ses_prefix: gfom
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'objmove: an offline Go CLI (cobra, BurntSushi/toml; bubbletea + lipgloss terminal planner from s6) that turns a museum
+  CMS export into two-leg object moves, schedules them on a working calendar with prerequisites, 48 h case conditioning, two
+  crews, an art lift and a gantry (one stated serial rule, so plans are unique), checks the opening deadline and critical
+  path, routes objects through doors and lifts that fit, re-plans around confirmed bookings, answers where an object was from
+  plan history and scanner logs, and exports the approved schedule. No web output.'
+stack:
+  language: Go 1.23 (go.mod), vendored modules, GOTOOLCHAIN=local, CGO_ENABLED=0, go test
+  deps_by_session:
+    s1:
+    - github.com/spf13/cobra v1.8.1
+    - github.com/BurntSushi/toml v1.4.0
+    s6:
+    - github.com/charmbracelet/bubbletea v1.2.4
+    - github.com/charmbracelet/lipgloss v1.0.0
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Elif Demir, 42, collections information
+    manager at a city museum, runs the CMS exports and location barcodes, writes Go (scanner sync service), single binaries
+    for the registrar''s Windows PC'
+roadmap:
+- n: 1
+  theme: Moves from the CMS
+  kind: add
+  turn1_intent: Two moves per object from the CMS export (store to TS-1, TS-1 to case) with stable ids.
+  fixtures:
+  - install/cms-export.csv
+  hidden_checks: 92 moves; trailing-space id; missing dims; mm and diam. parsed; ids stable on reorder.
+- n: 2
+  theme: Prerequisites
+  kind: add
+  turn1_intent: Earliest starts from prerequisites and 48 h conditioning on the working calendar.
+  fixtures:
+  - install/install-tasks.toml
+  hidden_checks: Earliest-start CSV; 48 h lag; plinths first; cycle refused.
+- n: 3
+  theme: Crews and kit
+  kind: add
+  turn1_intent: Schedule with two crews, an art lift and a gantry using her serial rule.
+  fixtures:
+  - install/crews.toml
+  hidden_checks: Unique plan; heavy = both crews; one gantry; no Friday afternoon; stable.
+- n: 4
+  theme: Will we open on time
+  kind: add
+  turn1_intent: Deadline check, shortfall in working hours, critical path.
+  fixtures: []
+  hidden_checks: 6 h late; finish 18 Oct 14:00; critical path; Excel export.
+- n: 5
+  theme: Routes
+  kind: support
+  turn1_intent: Route moves through doors and lifts that fit; kit from the route.
+  fixtures:
+  - install/building.toml
+  hidden_checks: No-route + no-dims objects; passenger lift; yard route; plan with routes.
+- n: 6
+  theme: Planner screen
+  kind: add
+  turn1_intent: Bubble Tea planner by day and crew; keyboard moves saved to the plan.
+  fixtures: []
+  hidden_checks: Saved move; exact new time; refused move; day view.
+- n: 7
+  theme: Two orders compared
+  kind: add
+  turn1_intent: 'Two orders are on the table for the install, and she wants both worked out before she argues for one: "big
+    objects first" against "by gallery" (her keys: plinths, cases, then moves by weight down / by gallery and case, lighting
+    last; id breaks ties). Make a plan in either order and put the two side by side with when each finishes.'
+  fixtures: []
+  hidden_checks: Both plans; dwell hours; same finish.
+- n: 8
+  theme: Late loan
+  kind: support
+  turn1_intent: Re-plan around the late crate keeping confirmed bookings fixed.
+  fixtures:
+  - install/lender-email-2027-10-05.txt
+  - install/confirmed-bookings.csv
+  hidden_checks: Replan; confirmed kept; unpack after arrival; changed list.
+- n: 9
+  theme: Where was it
+  kind: reliability
+  turn1_intent: Location at any moment from plan history and scanner log; flag gaps.
+  fixtures:
+  - install/scanner-log-2027-10.csv
+  hidden_checks: Four location answers; three gap objects.
+- n: 10
+  theme: Hand to the registrar
+  kind: handover
+  turn1_intent: The plan is approved and goes to the registrar. Export the schedule for her with case, crew and time references,
+    and mark every task for a case that the conservator has not approved yet (install/conservation-signoffs.csv) as PROVISIONAL,
+    so nobody reads it as fixed.
+  fixtures:
+  - install/conservation-signoffs.csv
+  hidden_checks: Export CSV; provisional cases; Excel export removed.
+assets:
+  manifest: assets/ranked-museum-object-handling-calendar/ASSETS.md
+  file_manifest: assets/ranked-museum-object-handling-calendar/MANIFEST.json
+  samples: assets/ranked-museum-object-handling-calendar/samples/
+  generators: assets/ranked-museum-object-handling-calendar/gen/
+  truth: assets/ranked-museum-object-handling-calendar/truth/
+  check_inputs: assets/ranked-museum-object-handling-calendar/check_inputs/
+checks:
+  dir: checks/ranked-museum-object-handling-calendar/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: go
+    version: '>= 1.23 (GOTOOLCHAIN=local)'
+    tools:
+    - go mod vendor (tester, before s1 and s6)
+    - go test
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      go:
+      - github.com/spf13/cobra@v1.8.1
+      - github.com/spf13/pflag@v1.0.5
+      - github.com/inconshreveable/mousetrap@v1.1.0
+      - github.com/BurntSushi/toml@v1.4.0
+    s6:
+      go:
+      - github.com/charmbracelet/bubbletea@v1.2.4
+      - github.com/charmbracelet/lipgloss@v1.0.0
+      - github.com/charmbracelet/x/ansi@v0.4.5
+      - github.com/charmbracelet/x/term@v0.2.1
+      - github.com/muesli/termenv@v0.15.2
+      - github.com/muesli/ansi@v0.0.0-20230316100256-276c6243b2f6
+      - github.com/muesli/cancelreader@v0.2.2
+      - github.com/erikgeiser/coninput@v0.0.0-20211004153227-1c3628e74d0f
+      - github.com/lucasb-eyer/go-colorful@v1.2.0
+      - github.com/mattn/go-isatty@v0.0.20
+      - github.com/mattn/go-localereader@v0.0.1
+      - github.com/mattn/go-runewidth@v0.0.16
+      - github.com/rivo/uniseg@v0.4.7
+      - github.com/aymanbagabas/go-osc52/v2@v2.0.1
+      - golang.org/x/sys@v0.26.0
+      - golang.org/x/sync@v0.8.0
+    s2-s5, s7-s10:
+      go: []
+  check_host_tools:
+  - go >= 1.23
+  display: headless (Bubble Tea planner driven by piped keys and a --dump of the view; no terminal needed)
+  staging_per_session_mb: 0.1
+  build_dirs_mb:
+    vendor: 14
+    gocache: 150
+  difficulty: 3
+  asset_tier: generated

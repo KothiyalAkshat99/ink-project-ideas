@@ -1,0 +1,56 @@
+# powercut (ranked-deterministic-fault-scheduler) s7 -- Background erase (add). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 7
+specs:
+- id: s7.blocking_drops
+  severity: unmissable
+  action:
+    name: gc_timing
+    args:
+      schedule: '{in:g}'
+      mode: blocking
+  inputs: &id001
+    g: samples/bench/schedules/gc_erase.json
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s7.blocking.drops
+  how_they_know: with today's blocking erase the sensor loses samples during every erase
+- id: s7.background_drops
+  severity: unmissable
+  action:
+    name: gc_timing
+    args:
+      schedule: '{in:g}'
+      mode: background
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)\b0 (samples )?drop|drop\w*\W{0,5}0\b|no (samples? )?drop
+  how_they_know: with erase suspend no sample may be dropped
+- id: s7.background_latency
+  action:
+    name: gc_timing
+    args:
+      schedule: '{in:g}'
+      mode: background
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s7.background.max_latency_us
+    tol: 1
+  how_they_know: the worst sample-to-commit latency with suspend
+- id: s7.erase_done
+  action:
+    name: gc_timing
+    args:
+      schedule: '{in:g}'
+      mode: background
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s7.background.erase_done_us.14
+    tol: 1
+  how_they_know: the last erase finishes later than 1545000 us because of the suspends

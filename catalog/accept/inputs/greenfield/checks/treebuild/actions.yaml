@@ -1,0 +1,102 @@
+# Abstract user actions for treebuild. Hand-written 2026-12-11 (enrichment batch 3, port).
+# Trees are read with HIS script tools/nwkcheck.py (input `nwkcheck`): the adapter saves the tree the product wrote to a
+# file and runs `python3 <nwkcheck> <tree> <flags...> --only <key>`; the result is that output.
+actions:
+  distance_matrix:
+    does: asks for the distance matrix of an alignment under a model, the way he would for the thesis
+    args:
+      alignment: absolute path of the aligned FASTA/PHYLIP file
+      model: p, jc, k2p, tn93, f81, poisson, kimura_protein
+      gamma: optional gamma alpha, or empty
+      deletion: optional pairwise or complete, or empty
+      min_overlap: optional minimum shared sites, or empty
+      format: csv or phylip
+    result: the matrix exactly as written (CSV with a header row of taxon names, or the PHYLIP square text), followed
+      by any warnings
+  alignment_info:
+    does: asks for the summary of an alignment (taxa, sites, variable and informative sites, base composition), and
+      for duplicate haplotypes when asked
+    args:
+      alignment: absolute path of the alignment
+      duplicates: true to also ask for identical-sequence groups
+    result: the summary as printed
+  tree_check:
+    does: builds or transforms a tree with the product (NJ, UPGMA, ML, bootstrap, reroot, prune, consensus) and reads
+      the written Newick with his nwkcheck script
+    args:
+      task: one of nj, upgma, ml, bootstrap, jackknife, reroot_outgroup, reroot_midpoint, prune, consensus,
+        class_command
+      input: absolute path of the alignment, matrix CSV, tree or tree-set file
+      model: optional distance or likelihood model, or empty
+      extra: optional mapping of task details (columns_file, seed, threads, onto, outgroup_file, outgroup_taxon,
+        drop list, kind, threshold, alpha, line), or empty
+      nwkcheck: absolute path of his checking script
+      flags: list of nwkcheck flags (e.g. ["--pair", "A", "B"] or ["--split", "X,Y"] or ["--splits"])
+      only: the nwkcheck key to print, or empty for all lines
+    result: nwkcheck's output on the tree the product wrote; if the product failed, everything it printed
+  tree_messages:
+    does: runs the same tree tasks as tree_check but keeps everything the product printed (stdout, stderr), and the
+      Newick text itself
+    args:
+      task: as in tree_check
+      input: absolute path of the input
+      model: optional model, or empty
+      extra: optional mapping as in tree_check, or empty
+      stream: all, or stdout (only what went to standard output, e.g. when he redirects the tree into a file)
+    result: the printed text
+  align_sequences:
+    does: aligns raw reads, optionally adding new reads to an existing alignment or filtering gappy columns
+    args:
+      sequences: absolute path of the reads
+      add_to: optional absolute path of an existing alignment, or empty
+      max_gap_fraction: optional column gap threshold, or empty
+      part: fasta (the aligned FASTA) or messages (what it printed)
+    result: the requested part
+  draw_tree:
+    does: draws a tree as an SVG picture, optionally coloured by a groups CSV or as a cladogram
+    args:
+      tree: absolute path of the Newick tree
+      groups: optional absolute path of the groups CSV, or empty
+      cladogram: true or false
+    result: the SVG text followed by any printed warnings
+  protein_tools:
+    does: translates coding DNA with the vertebrate mitochondrial code, or scores a protein pair or alignment with a
+      substitution matrix file
+    args:
+      task: translate or align_protein
+      input: absolute path of the DNA or protein FASTA
+      matrix: optional absolute path of the substitution matrix file, or empty
+    result: the FASTA output, followed by anything printed
+  likelihood:
+    does: computes the log-likelihood of a fixed tree under a model, or the model comparison table
+    args:
+      alignment: absolute path of the alignment
+      tree: absolute path of the tree
+      model: jc, k2p, hky, hky+g4, or table for the comparison table
+      kappa: optional fixed kappa, or empty
+      alpha: optional fixed alpha, or empty
+      optimise: true to optimise branch lengths and parameters on the fixed topology
+    result: the printed lnL line or table
+  compare_trees:
+    does: asks the product how different two trees are (Robinson-Foulds, branch score)
+    args:
+      a: absolute path of the first tree file (line 1 is used unless line is given)
+      b: absolute path of the second tree file
+      line: optional 1-based line of the first file, or empty
+    result: the printed comparison
+  class_batch:
+    does: puts class exercise files into a fresh class folder and runs the class batch mode on it, choosing the folder
+      by flag, by environment variable, or both (flag pointing to the right folder, variable to a wrong one), then
+      reads one output
+    args:
+      files: list of absolute paths of the files to copy in
+      locate: flag, env or both
+      part: summary (resumen.md), svg, matrix_csv, matrix_md, error (each for the file named in `which`), or
+        messages (what the run printed)
+      which: the input file name the part belongs to, or empty for summary/messages
+    result: the requested file's text or the printed messages
+  nj_steps:
+    does: runs the step-by-step NJ teaching mode on a distance matrix
+    args:
+      matrix: absolute path of the matrix CSV
+    result: the printed steps

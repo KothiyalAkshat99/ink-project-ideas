@@ -1,0 +1,187 @@
+# One-page card for ratingshift (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ratingshift.md. Written 2026-12-12 (new50 #46).
+project: ratingshift-i1
+idea: ratingshift
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: ratingshift-i1
+ses_prefix: gfhy
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'ratingshift: an offline C11 program (CMake + CTest, libm; cJSON vendored from s3, ncurses from s10) that turns
+  15-minute stage into a defensible discharge record: USGS RDB ratings with logarithmic expansion, offsets and
+  breakpoints; stage-variable shifts with hold/prorate in time; rating history; published rounding; field measurements
+  with measured shifts; Campbell TOA5 logger files with staff-gage corrections; approvals that lock periods; the state
+  exchange file; an append-only workspace with history; incremental recompute for 45 stations; a terminal review screen.
+  Checked against real USGS ratings, measurements and published flows. No web output.'
+stack:
+  language: C11 (gcc >= 11 or clang >= 14), CMake >= 3.20 + CTest, libm; cJSON 1.7.18 vendored from s3; ncursesw from s10
+  deps_by_session:
+    s1: [libc, libm]
+    s3: [cJSON 1.7.18 (third_party/cJSON, vendored source)]
+    s10: [ncursesw 6.x (system, libncurses-dev)]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: hydrographer and records lead
+    at a nine-person water-resources consultancy in Loveland, Colorado, fluent in C from logger tooling, replacing a 1998
+    Fortran records program'
+roadmap:
+- n: 1
+  theme: Ratings in
+  kind: add
+  turn1_intent: Read USGS RDB base ratings (logarithmic expansion with offsets, breakpoint segments), discharge for typed
+    stages, and the expanded table at 0.01 ft as CSV.
+  fixtures: [ratings/USGS.03341500.base.rdb, ratings/USGS.01589000.base.rdb, ratings/USGS.06652000.base.rdb, stations/CG-07/ratings/CG-07.r3.rdb]
+  hidden_checks: Wabash expansion equals the USGS expanded table; Patapsco 4.79/4.80/4.81 switch offset; CG-07 breakpoint
+    at 1.60; out-of-rating stages refused; a falling rating refused.
+- n: 2
+  theme: Flow from stage
+  kind: add
+  turn1_intent: 'The rating numbers hold, so now a record: the 15-minute discharge series from the USGS gage-height downloads
+    in `usgs/` (OGC API CSV, times in UTC) with each site''s base rating, written as CSV (time, stage, discharge, flag). She
+    starts with Terre Haute and wants the other two gauges to run the same way.'
+  fixtures: [usgs/USGS-03341500_00065_20260915-20261124.csv, usgs/USGS-03341500_00060_20260915-20261124.csv, usgs/USGS-01589000_00065_20260915-20261124.csv,
+    usgs/USGS-01589000_00060_20260915-20261124.csv, usgs/USGS-06652000_00065_20260915-20261124.csv, usgs/USGS-06652000_00060_20260915-20261124.csv]
+  hidden_checks: series equal truth; Wabash 6816 compared, 6815 within 0.5 %, max 0.513 % at 2026-09-23 07:00Z; Patapsco
+    max 129.6 %; two missing published values skipped.
+- n: 3
+  theme: Measurements and shifts
+  kind: add
+  turn1_intent: 'Terre Haute fits the base rating and the other two gauges do not, so she needs the field measurements. First:
+    read the USGS field-measurement downloads (`usgs/…_field-measurements.json`, GeoJSON; the ReferencePrimary readings are
+    not used) and list every measurement with its gage height, measured and rated discharge, % difference, measured shift
+    and whether it lies outside its band (Excellent 2, Good 5, Fair/Poor/unrated 8 %). cJSON is vendored in `third_party/cJSON/`
+    now.'
+  fixtures: [usgs/USGS-03341500_field-measurements.json, usgs/USGS-01589000_field-measurements.json, usgs/USGS-06652000_field-measurements.json,
+    shifts/reference_shifts.txt]
+  hidden_checks: measurement tables equal truth (63/96/138 rows, no-rating rows); -0.175 ft on 27 Oct at Patapsco; hold
+    shifts do not prorate; auto-shift adds the 2026 shifts in truth.
+- n: 4
+  theme: The reviewer's note
+  kind: reliability
+  turn1_intent: 'The State Engineer''s Office reviewer read her comparison files and wants published rounding before the office
+    accepts anything (`review/seo_note_2026-12-01.txt`, point 1). First step is that point only: a `--publish` option for
+    the rated discharges she types and for a computed series, with or without her shift file. Point 2, the overlapping downloads,
+    is the next step.'
+  fixtures: [usgs/USGS-03341500_00065_20261120-20261212.csv, usgs/USGS-03341500_00060_20261120-20261212.csv, usgs/USGS-01589000_00065_20261120-20261212.csv,
+    usgs/USGS-01589000_00060_20261120-20261212.csv, usgs/USGS-06652000_00065_20261120-20261212.csv, usgs/USGS-06652000_00060_20261120-20261212.csv,
+    review/seo_note_2026-12-01.txt]
+  hidden_checks: 8497 unique times per site; published series equal truth exactly; Wabash identical to USGS for all 6399
+    values from 6 Oct; rounding edges.
+- n: 5
+  theme: Rating 4 and approvals
+  kind: add
+  turn1_intent: 'Her own gauge CG-07 got rating 4 after the 12-13 June flood scoured the sill (BEGIN 2026-06-14 09:00 MST
+    in the file), and the program knows only one rating per station. First: a station folder (`stations/CG-07/`: ratings/,
+    shifts.txt, processed stage CSV in MST) computed with the rating in effect at each time. Shifts belong to a rating and
+    do not carry over to the next one.'
+  fixtures: [stations/CG-07/ratings/CG-07.r4.rdb, stations/CG-07/shifts.txt, stations/CG-07/CG-07_stage_2026-04-01_2026-09-30.csv,
+    stations/CG-07/measurements_2026.csv]
+  hidden_checks: CG-07 series equal truth; 14 Jun 08:45 MST on rating 3, 09:00 on rating 4 with no shift; sensor gap missing;
+    edit inside the approved quarter refused; outside saved; reopen with reason logged.
+- n: 6
+  theme: Logger files and the state exchange
+  kind: support
+  turn1_intent: 'She wants to stop going through the awk step between the logger and the record. First: the station reads
+    the CR1000X downloads directly (`stations/CG-07/logger/`, TOA5, MST; gage height = `Depth_ft` + the sensor offset in `station.ini`),
+    and October-November is computed from them with the fall shifts in `shifts_fall.txt`. Times the logger has no value for
+    stay empty in the series.'
+  fixtures: [stations/CG-07/logger/CR1000X_CG07_Stage15_20261028.dat, stations/CG-07/logger/CR1000X_CG07_Stage15_20261130.dat,
+    stations/CG-07/visits.csv, stations/CG-07/station.ini, stations/CG-07/shifts_fall.txt, stations/CG-07/measurements_2026-fall.csv,
+    exchange/SEO_exchange_format_rev2025-03.txt]
+  hidden_checks: Oct-Nov series equal truth; corrections +0.0096/+0.03/+0.04; battery gap and NAN missing; exchange file
+    equal truth with A/P/M and 80 values on 9 Nov (MST days).
+- n: 7
+  theme: One workspace for 45 stations
+  kind: refactor
+  turn1_intent: 'The town''s utility contract moves all 45 stations to `ratingshift` from January, and reading every input
+    file on each run will not carry that. First: a workspace that holds a station as an append-only journal (ratings, shifts,
+    staff-gage corrections, approvals) plus its stage, and an import that takes today''s station folder into it. CG-07''s
+    October-November record from the logger files, corrections and fall shifts must come out of the workspace unchanged, and
+    so must the published Terre Haute series from the two overlapping downloads.'
+  fixtures: [stations/CG-07/shift_revision_2026-11-18.txt]
+  hidden_checks: workspace series equal s6 truth; revision applied equals truth; history keeps +0.03 and +0.02; October
+    approval survives import; reference outputs unchanged.
+- n: 8
+  theme: Shifts are signed
+  kind: remove
+  turn1_intent: 'The water commissioner''s review (`review/commissioner_review_2026-11-30.txt`) found shifts in the reference-gauge
+    file that the program had made by itself, one of them +0.53 ft at Terre Haute. First: take the automatic shift option
+    out, and let the `auto` lines already in shift files and in the workspace stop counting; they stay there as drafts. Her
+    check is Terre Haute with `shifts/reference_shifts_2026-11.txt`: published series from both downloads, identical to the
+    USGS values again from 6 October. How a draft gets reviewed comes after that.'
+  fixtures: [shifts/reference_shifts_2026-11.txt, review/commissioner_review_2026-11-30.txt]
+  hidden_checks: drafts ignored (Wabash equals s4 again, identical to USGS from 6 Oct); --auto-shift refused; a signed
+    draft counts; measured shift column kept.
+- n: 9
+  theme: The whole network
+  kind: optimise
+  turn1_intent: 'All 45 stations are in `network/N-01 … N-45` (rating, shifts, 2020-2025 stage; 9.5 M values). First: import
+    the whole network into a workspace and print the network summary, values computed and mean discharge per station. It runs
+    on the office machine while others work on it, so a minute or two and under 1 GB.'
+  fixtures: [network/, network_edit/N-17_shift_2025-08-14.txt]
+  hidden_checks: summary equals truth in < 120 s and < 1 GB; after the N-17 edit only N-17 changes; the report names the
+    recompute window from 2025-04-21 (the prorating predecessor); repeatable.
+- n: 10
+  theme: Shift review screen
+  kind: add
+  turn1_intent: 'The monthly shift meeting needs one page per station. First the page itself as text, `--snapshot`, 100×30,
+    so she can paste it into the station analysis: the measurements (date, GH, Q, % difference, suggested shift, rated), the
+    shift timeline under each rating (hold/prorate, signed or draft) and the approved-through date. She starts with CG-07
+    from the workspace.'
+  fixtures: []
+  hidden_checks: snapshot shows ratings 3.0/4.0 and the 14 Jun change, the fall measurements' % differences, approved
+    through 2026-10-31; a draft added from the 19 Nov measurement shows as draft.
+assets:
+  manifest: assets/ratingshift/ASSETS.md
+  file_manifest: assets/ratingshift/MANIFEST.json
+  samples: assets/ratingshift/samples/
+  generators: assets/ratingshift/gen/
+  truth: assets/ratingshift/truth/
+checks:
+  dir: checks/ratingshift/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: c
+    version: C11, gcc >= 11 (or clang >= 14), CMake >= 3.20, CTest
+    tools:
+    - cmake
+    - make or ninja
+  system_packages:
+  - libncurses-dev (s10 only; ncursesw 6.x headers + libs)
+  system_libs:
+  - libm
+  - libncursesw (s10)
+  jade_ok: false
+  jade_note: s1-s9 need only gcc/cmake, which jade has; s10's ncurses headers are assumed missing on jade (no sudo).
+    Run s10 on a machine with libncurses-dev, or vendor ncurses there.
+  deps_by_session:
+    s1:
+      system: [libc, libm]
+    s3:
+      vendored:
+      - cJSON 1.7.18 (https://github.com/DaveGamble/cJSON, tag v1.7.18, MIT; cJSON.c + cJSON.h placed in third_party/cJSON/ by the tester)
+    s10:
+      system:
+      - libncurses-dev 6.4 (Debian/Ubuntu package; ncursesw)
+    s2, s4-s9: {}
+  check_host_tools:
+  - cmake + gcc (build the snapshot)
+  display: headless
+  staging_per_session_mb:
+    s1: 0.01
+    s2: 4.3
+    s3: 5.1
+    s4-s8: 6.5
+    s9-s10: 215
+  build_dirs_mb:
+    build: 5
+  difficulty: 4
+  asset_tier: real

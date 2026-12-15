@@ -1,0 +1,173 @@
+# redline s4 -- S4 — Keep the firm's formatting (change, X1)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 4
+rules:
+  R_ignore_formatting: a switch that hides formatting changes for the partner who only reads wording
+specs:
+- id: s4.accepted_spa_firm
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s4/spa_firm_v4.docx
+    new: samples/docs/s4/spa_firm_v5.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: spa_firm.new_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: spa_firm.old_only
+  how_they_know: accepting every change in the spa_firm redline must give the new draft's wording
+- id: s4.accepted_spa_firm2
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s4/spa_firm2_v5.docx
+    new: samples/docs/s4/spa_firm2_v6.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: spa_firm2.new_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: spa_firm2.old_only
+  how_they_know: accepting every change in the spa_firm2 redline must give the new draft's wording
+- id: s4.accepted_spa_terms1
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s4/spa_terms1_v1.docx
+    new: samples/docs/s4/spa_terms1_v2.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: spa_terms1.new_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: spa_terms1.old_only
+  how_they_know: accepting every change in the spa_terms1 redline must give the new draft's wording
+- id: s4.accepted_spa_terms2
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s4/spa_terms2_v1.docx
+    new: samples/docs/s4/spa_terms2_v2.docx
+  expected:
+  - compare: contains
+    truth: truth/check/diff.json
+    key: spa_terms2.new_only
+  - compare: not-contains
+    truth: truth/check/diff.json
+    key: spa_terms2.old_only
+  how_they_know: accepting every change in the spa_terms2 redline must give the new draft's wording
+- id: s4.bold_only_is_format_change
+  rule_id: null
+  severity: unmissable
+  action:
+    name: redline_part
+    args: &id001
+      old: '{in:old}'
+      new: '{in:new}'
+      part: word/document.xml
+  inputs: &id002
+    old: samples/docs/s4/spa_firm_v4.docx
+    new: samples/docs/s4/spa_firm_v5.docx
+  expected:
+  - compare: regex
+    value: <w:rPrChange\b
+  - compare: regex
+    value: \A(?![\s\S]*<w:delText[^>]*>[^<]*Completion Date)
+  how_they_know: '''Completion Date'' was only made bold in 1.1; the lawyers must see a formatting change, not the term
+    deleted and typed again'
+- id: s4.placeholder_keeps_highlight
+  rule_id: null
+  severity: major
+  action:
+    name: redline_part
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: <w:r\b(?:(?!</w:r>)[\s\S])*<w:highlight w:val=\"yellow\"/>(?:(?!</w:r>)[\s\S])*<w:delText[^>]*>[^<]*\[●\]
+  how_they_know: the struck-out [●] placeholder in 3.1 must still be yellow, as in the firm's draft
+- id: s4.fonts_and_fields_kept
+  rule_id: null
+  severity: major
+  action:
+    name: redline_part
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: contains
+    value: Garamond
+  - compare: regex
+    value: <w:instrText[^>]*>\s*PAGE\b
+  - compare: regex
+    value: \A(?![\s\S]*<w:t(?:\s[^>]*)?>[^<]*(?:PAGE\s*\\\*|REF _Ref))
+  how_they_know: the Spanish quote stays in Garamond and the page number still works; she must never read 'PAGE \* MERGEFORMAT'
+    as text in clause 2
+- id: s4.paragraph_format_tracked
+  rule_id: null
+  severity: major
+  action:
+    name: redline_part
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      part: word/document.xml
+  inputs:
+    old: samples/docs/s4/spa_firm2_v5.docx
+    new: samples/docs/s4/spa_firm2_v6.docx
+  expected:
+  - compare: regex
+    value: (?:<w:pPrChange\b[\s\S]*?){3}
+  - compare: regex
+    value: <w:pPrChange\b(?:(?!</w:pPrChange>)[\s\S])*<w:pStyle w:val=\"Heading2\"/>
+  how_they_know: '5.1 was justified, 5.2 indented and the clause-5 heading moved to Heading 3: three tracked paragraph changes,
+    the heading change remembering Heading 2'
+  notes: truth_s4_enrich spa_firm2.format_only
+- id: s4.ignore_formatting
+  rule_id: R_ignore_formatting
+  severity: major
+  action:
+    name: redline_part
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      part: word/document.xml
+      options:
+        ignore_formatting: true
+  inputs:
+    old: samples/docs/s4/spa_firm2_v5.docx
+    new: samples/docs/s4/spa_firm2_v6.docx
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*<w:(?:rPrChange|pPrChange)\b)
+  - compare: regex
+    value: <w:delText[^>]*>[^<]*\[●\]
+  how_they_know: 'with the switch the partner reads wording only: no formatting changes, but the placeholder replacement
+    is still there'

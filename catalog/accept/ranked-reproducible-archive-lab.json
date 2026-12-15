@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "id": "ranked-reproducible-archive-lab",
+  "collection": "shortlist",
+  "title": "archdiff: reproducible release archives and archive diff",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I ship gateway firmware as tar.gz, SWUpdate .swu and zip archives, and two CI builds of the same tag do not match. I am writing a small C tool that packs our release trees reproducibly, tells me exactly which member, field or byte differs (or that only the container does), and exports evidence for a customer audit.",
+  "persona": "Release engineer for embedded Linux gateways who must prove firmware archives rebuild bit for bit and writes C for the device",
+  "stack": {
+    "language": "C",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build && cmake --build build -j",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake C17 project and an executable that prints the project name, plus a ctest smoke test.",
+    "dependencies": {
+      "1": [
+        "miniz 3.0.2 (third_party/miniz",
+        "setup tree)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Build a tar",
+      "kind": "add",
+      "intent": "Pack CI build 7781 (content tree plus its mtree with owners, modes, times and symlinks) into a tar.gz that tar -x turns back into the same tree.",
+      "fixtures": "release/build-7781/; release/README_kasia.txt",
+      "check": "The archive's listing matches the mtree for all 29 entries, including symlinks, a name with a space and an empty file; GNU tar lists it."
+    },
+    {
+      "theme": "Entry order",
+      "kind": "add",
+      "intent": "The same build with mtree entries in another order must give a byte-identical archive; sort canonically.",
+      "fixtures": "release/build-7781/rootfs.rerun.mtree",
+      "check": "The rerun mtree and a hidden mtree without /set lines give the same bytes; entries are in byte order."
+    },
+    {
+      "theme": "Timestamps and owners",
+      "kind": "add",
+      "intent": "builds 7781 and 7782 are the same tag but their archives still differ. What may be evened out is agreed with the customer in `release/normalise.conf`. Start with the `mtime` line only: read it from the file, and a time newer than SOURCE_DATE_EPOCH becomes SOURCE_DATE_EPOCH. Nothing else in an entry may change, and without a policy packing stays as it is.",
+      "fixtures": "release/build-7782/; release/normalise.conf",
+      "check": "Both builds converge byte for byte; the older vendor file keeps its time; var/lib/gateway keeps gw."
+    },
+    {
+      "theme": "Modes",
+      "kind": "reliability",
+      "intent": "someone touched modes in build 7790 (`release/build-7790/`) and nobody noticed until the image was on a gateway. A setuid or setgid file must never sneak into a release again: refuse to pack and name the file. A clean build like 7781 packs as before.",
+      "fixtures": "release/build-7790/",
+      "check": "Exactly the four odd entries of build 7790; setuid refused; hidden setgid and script cases caught; the clean build is quiet."
+    },
+    {
+      "theme": "Diff two archives",
+      "kind": "add",
+      "intent": "CI made two tarballs of the same tag, 7781 and 7782 (`release/ci/`), and they differ; diffoscope won't run on the build agent. Write `archdiff diff`: one row per member that isn't the same on both sides, saying what differs: the content with the first differing byte, the time, the mode, the owner, or that it exists on one side only.",
+      "fixtures": "release/ci/",
+      "check": "Six member rows with offsets 1702 and 65; order and gzip header only as container differences."
+    },
+    {
+      "theme": "Compression vs payload",
+      "kind": "add",
+      "intent": "two of her gzip experiments in `release/ci/pairs/`, level-a and level-b, hold exactly the same members and still have different sha256 sums, and the diff has nothing to say about it. It should name the reason: the compression itself, or the time and file name in the gzip header as in the header pair.",
+      "fixtures": "release/ci/pairs/",
+      "check": "Level, header and hidden OS-byte pairs are container-only; a one-second member mtime is still a member difference."
+    },
+    {
+      "theme": "cpio for .swu",
+      "kind": "support",
+      "intent": "what the customer really installs is a SWUpdate `.swu`, a cpio archive (newc) with the images in it. The two for builds 7781 and 7782 are in `release/swu/`. Read that format and let `archdiff diff` compare them like the tarballs: members, then what belongs only to the container, such as inode and device numbers.",
+      "fixtures": "release/swu/",
+      "check": "The flipped byte in rootfs.ext4.gz at 20481 and the sw-description change are found; inode and device numbers are container-only; packed .swu starts with sw-description."
+    },
+    {
+      "theme": "Zip and cross-format",
+      "kind": "support",
+      "intent": "the Windows service tool ships its defaults as a zip that 7-Zip makes on the Windows agent: `release/service-tool/gw-service-tool-defaults_4.2.0_build7781.zip`. Is it the same tree as the 7781 tar.gz? Let `archdiff diff` compare the two, show the real differences per member, and say separately what a zip simply can't hold. The agent runs on Warsaw time.",
+      "fixtures": "release/service-tool/",
+      "check": "Four member rows (CRLF file, two links stored as files, an entry without Unix mode) and no DOS-time false alarms; zip packs reproducibly."
+    },
+    {
+      "theme": "Recipe and big bundle",
+      "kind": "optimise",
+      "intent": "the full rootfs bundles are something else: `release/bundles/` has 7781 and 7782 as plain tars, about 114 MB and 25,800 members each, and the diff takes 40 seconds and half a gigabyte. The same answer has to come in a few seconds, and within 128 MB, because it must also run on the gateway itself.",
+      "fixtures": "release/bundles/",
+      "check": "Rebuild gives the same bytes; the bundle diff finds only the extra plugin in 6 s or less and 128 MB."
+    },
+    {
+      "theme": "Evidence for the customer",
+      "kind": "support",
+      "intent": "the customer's security team wants its proof for 4.2.0. Put it into one folder: the archive packed under the agreed policy (times and owners), its recipe, and a SHA256SUMS that plain `sha256sum -c` accepts on their side.",
+      "fixtures": "none new",
+      "check": "SHA256SUMS verifies and the recipe is present; --no-sort is rejected; packing is unchanged."
+    }
+  ]
+}

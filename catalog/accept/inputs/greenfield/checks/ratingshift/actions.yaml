@@ -1,0 +1,152 @@
+# Abstract user actions for ratingshift. Hand-written 2026-12-12 (new50 #46).
+# Renata's files sit next to the project in ratings/, usgs/, shifts/, stations/, review/, exchange/, network/,
+# network_edit/; actions name them by absolute path. Units: ft and ft^3/s. Times in results: UTC, ISO 8601 with Z
+# (2026-10-07T00:15:00Z). Where an action works on a station folder or a workspace, the adapter copies the given
+# station folder into its out dir first, so every run starts from the same files.
+actions:
+  rated_discharge:
+    does: gives the discharge of a rating for the stages she types
+    args:
+      rating: absolute path of an RDB rating file
+      stages: list of stages in ft (numbers)
+      publish: optional true to print published (rounded) discharges
+    result: CSV with the header stage_ft,discharge_cfs,flag, one row per stage in the order given; discharge empty and
+      flag "out of rating" when the stage is outside the table; flag empty otherwise
+  expand_rating:
+    does: prints the rating expanded at a stage step, from its first to its last table stage
+    args:
+      rating: absolute path of an RDB rating file
+      step: stage step in ft (0.01)
+    result: CSV with the header stage_ft,discharge_cfs, one row per step, stage 2 decimals
+  check_rating:
+    does: asks the product to read a rating and say whether it can use it
+    args:
+      rating: absolute path of an RDB rating file
+    result: stdout and stderr as printed; the exit code is the product's
+  compute_series:
+    does: computes the 15-minute discharge series of a USGS reference gauge from her downloads
+    args:
+      rating: absolute path of the base rating
+      stage: list of absolute paths of gage-height downloads (00065), older first
+      shifts: optional absolute path of a shift file
+      publish: optional true for published (rounded) values
+    result: CSV with the header time_utc,stage_ft,discharge_cfs, one row per time sorted by time; discharge empty when
+      the stage is missing or out of rating
+  compare_published:
+    does: computes the series like compute_series and compares it with the USGS published discharge
+    args:
+      rating: absolute path of the base rating
+      stage: list of absolute paths of gage-height downloads (00065)
+      published: list of absolute paths of discharge downloads (00060)
+      shifts: optional absolute path of a shift file
+      publish: optional true to compare published (rounded) values
+      since: optional UTC time; compare only from then on
+    result: the comparison report as printed (counts compared, within 0.5 %, identical, largest difference and when)
+  measurement_table:
+    does: lists the field measurements against a rating
+    args:
+      rating: absolute path of the base rating (USGS reference gauges)
+      measurements: absolute path of the USGS field-measurement GeoJSON download
+    result: CSV with the header time_utc,gage_height_ft,measured_cfs,rated_cfs,pct_diff,measured_shift_ft,rated,status,
+      one row per discharge measurement sorted by time; status ok, outside band, out of rating or no rating
+  auto_shift:
+    does: runs the automatic shift option on a copy of her shift file (s3 feature; removed in s8)
+    args:
+      rating: absolute path of the base rating
+      measurements: absolute path of the field-measurement GeoJSON
+      shifts: absolute path of her shift file (copied first)
+    result: the lines the run added to the copied shift file, followed by the product's output; the exit code is the
+      product's
+  station_series:
+    does: computes a station folder's discharge series (ratings with history, shifts, stage or logger files,
+      corrections) for a period
+    args:
+      station: absolute path of the station folder (stations/CG-07), copied first
+      from: first local day (YYYY-MM-DD, MST)
+      to: last local day (YYYY-MM-DD, MST)
+      logger: optional true to read the raw logger files with visit corrections instead of the processed stage CSV
+      extra_shifts: optional absolute path of more shift lines to add first (shifts_fall.txt)
+    result: CSV with the header time_utc,stage_ft,discharge_cfs, one row per 15-minute time of the period sorted by
+      time; empty discharge when missing
+  station_measurements:
+    does: lists a station folder's measurement log against the rating in effect at each measurement
+    args:
+      station: absolute path of the station folder
+      log: absolute path of the measurement log CSV
+    result: CSV with the same header as measurement_table
+  gh_correction:
+    does: prints the gage-height correction the product applies at given MST times
+    args:
+      station: absolute path of the station folder
+      times: list of local times (YYYY-MM-DDTHH:MM, MST)
+    result: CSV with the header time_mst,correction_ft
+  approve_then_edit:
+    does: approves a period of a station, then tries to save a shift line, all in one copied station folder or
+      workspace
+    args:
+      station: absolute path of the station folder
+      approve_from: first day of the approved period (YYYY-MM-DD)
+      approve_to: last day of the approved period
+      by: initials
+      shift_line: absolute path of a file holding the shift line to save
+      reopen_reason: optional; when given, the period is reopened with this reason before the edit
+    result: stdout and stderr of the edit attempt (and of the reopen, if any), then the station's approval log as
+      printed; the exit code is the edit's
+  export_exchange:
+    does: approves October, then writes the State Engineer's exchange file for a period from the logger files
+    args:
+      station: absolute path of the station folder
+      from: first day
+      to: last day
+      extra_shifts: optional absolute path of more shift lines (shifts_fall.txt)
+    result: the text of the exchange file it wrote
+  workspace_series:
+    does: creates a workspace, imports the station folder (with its logger files, visits, fall shifts and an October
+      approval), optionally applies her revision, and computes the station series from the workspace
+    args:
+      station: absolute path of the station folder
+      from: first day
+      to: last day
+      revise: optional true to apply the 28 Oct shift revision from her note first
+    result: CSV with the header time_utc,stage_ft,discharge_cfs as in station_series
+  workspace_history:
+    does: imports the station folder into a new workspace, applies the revision, then prints the shift history
+    args:
+      station: absolute path of the station folder
+    result: the history as printed
+  workspace_locked_edit:
+    does: imports the station folder (October approved) into a workspace, then tries to save a shift effective inside
+      October
+    args:
+      station: absolute path of the station folder
+    result: stdout and stderr of the edit attempt; the exit code is the edit's
+  sign_and_compute:
+    does: imports a shift file with automatic (draft) shifts, signs one draft with initials and a reason, and
+      computes the published series
+    args:
+      rating: absolute path of the base rating
+      stage: list of gage-height downloads
+      shifts: absolute path of the shift file
+      sign: optional UTC effective time of the draft to sign (as in the file)
+    result: CSV with the header time_utc,stage_ft,discharge_cfs (published values)
+  network_summary:
+    does: imports the whole network folder and prints the per-station summary; with an edit, applies the shift edit
+      after the first computation and prints the summary again from the product's recompute
+    args:
+      network: absolute path of network/
+      edit: optional absolute path of a shift edit to apply after the first computation
+    result: CSV with the header station,n_values,mean_cfs, one row per station sorted by station (the last summary
+      printed when an edit is given)
+  network_edit_report:
+    does: like network_summary with an edit, but returns what the product says about the recompute after the edit
+    args:
+      network: absolute path of network/
+      edit: absolute path of the shift edit
+    result: the product's output for the edit and recompute step (stdout and stderr)
+  review_snapshot:
+    does: builds the CG-07 workspace (fall data, October approved) and prints the review screen as text
+    args:
+      station: absolute path of the station folder
+      add_draft_from: optional measurement date (YYYY-MM-DD); the adapter types the product's keys to add a draft
+        shift from that measurement before the snapshot
+    result: the snapshot text

@@ -1,0 +1,70 @@
+# Abstract user actions for collateralloc. Hand-written 2026-12-12 (new50 carding pass, round 2).
+# Kaisa's files sit in the project folder (inventory/, obligations/, schedules/, state/, notes/, scale/). Every action
+# starts from a FRESH working folder: it loads the schedules given (the Eurosystem table and categories, the two
+# agreements; from s5 also the Nordhavn amendment), the positions and the obligations for the plan date, and optionally
+# a yesterday plan, then does what it says. Money in EUR; daily cost = market value x bps / 10,000 / 360.
+# Shared setup args: positions, obligations, date (yyyy-mm-dd), schedules (list of absolute paths); optional yesterday.
+actions:
+  eligibility:
+    does: after the shared setup, prints for one position its eligibility, haircut and value after haircut for every
+      obligation (with the rule when not eligible), or with no ISIN the capacity per obligation
+    args:
+      setup: the shared setup args
+      isin: optional ISIN
+    result: the listing
+  plan:
+    does: after the shared setup, plans the day with the given allocator and options, saves it, and prints the plan
+      (lines per obligation with nominal, value and cost), the total daily cost, the objective if any, shortfalls,
+      changed lines versus yesterday, and limit breaches
+    args:
+      setup: the shared setup args
+      allocator: optional greedy | optimiser (omit = the product's default)
+      sticky: optional true
+      no_limits: optional true (optimiser without concentration limits)
+      pins: optional list of "ISIN:OBLIGATION"
+      settings: optional absolute path of a settings file
+    result: stdout and stderr (exit code kept)
+  next_day:
+    does: plans day 1 with the given options and saves it, then plans day 2 from day 1's saved plan and prints day 2's
+      plan with the substitution report
+    args:
+      setup: the shared setup args (day 1)
+      positions2: absolute path of day 2 positions
+      obligations2: absolute path of day 2 obligations
+      date2: yyyy-mm-dd
+      sticky: optional true
+    result: day 2's output
+  limits_report:
+    does: after the shared setup, plans with the given allocator and prints the concentration report (share per issuer
+      or type per agreement and any breach)
+    args:
+      setup: the shared setup args
+      allocator: greedy | optimiser
+    result: the report
+  whatif:
+    does: after the shared setup, plans the base with the optimiser, then runs a downgrade scenario (issuer to credit
+      quality step) and prints the scenario result and its diff against the base
+    args:
+      setup: the shared setup args
+      issuer: issuer name
+      cqs: new credit quality step
+    result: the scenario output (exit code kept)
+  scale_solve:
+    does: loads the 5,000 positions and 40 obligations, solves cold once (saving the plan as yesterday), then solves the
+      same day warm from it and returns ONE of the runs (cold or warm) so its time is that solve's time
+    args:
+      setup: the shared setup args (positions and obligations are the scale files)
+      which: cold | warm
+    result: the chosen run's output with its objective
+  grid_dump:
+    does: after the shared setup, opens the TUI from a key script (its scripted mode, no terminal needed);
+      pins the given bonds, re-plans, optionally selects one bond so its explain pane is open, and dumps the screen
+    args:
+      setup: the shared setup args
+      pins: optional list of "ISIN:OBLIGATION" pinned from the TUI before re-planning
+      select: optional ISIN to select (opens its explain pane)
+    result: the dumped screen text, ANSI codes stripped
+  run_tests:
+    does: runs the test suite (mvn -o -q test)
+    args: {}
+    result: the full test output

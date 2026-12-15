@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "id": "ranked-student-proof-branch-explorer",
+  "collection": "shortlist",
+  "title": "fitchmark: natural-deduction proof checker and marker",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I teach the first-year logic course from forall x: Calgary. Students hand in Fitch-style proofs as text files through Moodle and my three TAs mark the same proof differently, so I am writing an offline Rust checker that never calls a correct proof wrong, explains each bad line, compares resubmissions and fills the Moodle gradebook.",
+  "persona": "Philosophy lecturer who runs a 180-student first-year logic course on Moodle and builds her own proof checker in Rust",
+  "stack": {
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a cargo binary crate whose main prints the project name, vendored crates under vendor/ with .cargo/config.toml, and one passing unit test.",
+    "dependencies": {
+      "1": [
+        "clap 4.5.23 (derive)",
+        "serde 1.0.215 (derive)",
+        "serde_json 1.0.133"
+      ],
+      "9": [
+        "csv 1.3.1",
+        "zip 0.6.6 (default-features = false, features: deflate)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Parse proofs",
+      "kind": "add",
+      "intent": "Start a checker for her students' natural-deduction proofs: read last year's PS2 proofs in the course notation and print each back as a structure listing in proper symbols, refusing unreadable lines with their number.",
+      "fixtures": "logic/notation.txt; logic/ps2/",
+      "check": "Nested subproofs 2–6 and 3–5; sibling cases 4–5 and 6–7 never merged; A → B → C refused naming line 7/15; tight bars read; canonical A → (B ∧ C)."
+    },
+    {
+      "theme": "Check rules",
+      "kind": "add",
+      "intent": "now the real thing: last week's batch in `logic/ps2_batch2/` has to be checked, not only read. Go through a proof line by line against the basic-rules table in her summary `logic/rules_ch15.txt` and say the proof is fine or which line is the first bad one. A correct proof must never be called wrong. Only the lines for now; when a proof counts as finished is a separate question.",
+      "fixtures": "logic/rules_ch15.txt; logic/ps2_batch2/",
+      "check": "Six correct proofs (reversed citations, ∨I on the left, IP, X) stay correct; bad lines 8, 4, 3, 6; an open subproof and a missing conclusion are caught; four hidden variants."
+    },
+    {
+      "theme": "Explain",
+      "kind": "add",
+      "intent": "students need to know *why* a line is wrong, and her three TAs each say it differently. Take the first bad line and explain it the way her examples in `logic/ta_feedback_ps2.txt` do: the line and its rule, the cited lines with their formulas, and what the rule needed, in one sentence a first-year understands.",
+      "fixtures": "logic/ta_feedback_ps2.txt",
+      "check": "Theo's line 4 shows A ↔ B and →E; correct proofs get no error words; line 5 rests on 1, 2, 3, line 6 on 1, 2, line 7 on 1."
+    },
+    {
+      "theme": "Scope errors",
+      "kind": "reliability",
+      "intent": "the commonest real mistake in problem set 3 is citing a line that isn't available: one inside a subproof that is already closed, one further down, or the line itself. Twelve such proofs are in `logic/ps3_scope/`. Start with the single-line citations: catch them at the right line and say which of the three it is.",
+      "fixtures": "logic/ps3_scope/",
+      "check": "Twelve scope proofs at the right line and category (incl. the sibling case and a range inside a closed subproof); two hidden; correct proofs stay correct."
+    },
+    {
+      "theme": "Rule sets by week",
+      "kind": "add",
+      "intent": "what a student may use depends on the teaching week, and the TAs keep forgetting. Her `logic/course_plan.txt` says which rules are open in which week. Check a proof for a given week: a rule that isn't allowed yet is refused at its line, saying so. Problem set 4 in `logic/ps4/` uses rules nobody may touch in week 3. Only the gate for now, the derived rules themselves come after.",
+      "fixtures": "logic/course_plan.txt; logic/ps4/",
+      "check": "MT and DeM proofs refused under week 3 at lines 3, 3, 2 and accepted under week 5; the no-premise LEM proof works; MT on the antecedent refused."
+    },
+    {
+      "theme": "Resubmissions",
+      "kind": "add",
+      "intent": "students may hand in a wrong proof a second time, and a TA should see at a glance whether it helped. `logic/ps4_resub/` has pairs (attempt1 / attempt2). For one pair show all bad lines of each attempt, not only the first, and whether the old mistake is FIXED or STILL WRONG.",
+      "fixtures": "logic/ps4_resub/",
+      "check": "Six pairs get the right status and line; a proof with two bad lines lists both."
+    },
+    {
+      "theme": "First-order logic",
+      "kind": "add",
+      "intent": "problem set 6 (`logic/ps6/`) is the first with first-order logic, and the checker can't even read it. Teach it predicates, names, variables and the quantifiers as the hand-out writes them, and the two easy rules from her summary, ∀E and ∃I. The rules with a fresh name come after that. Everything propositional must keep working, the derived rules too.",
+      "fixtures": "logic/ps6/",
+      "check": "Five correct proofs pass; ∀I on a premise name, ∃E with the name in the conclusion or a premise, and a mixed ∀E are refused at the right line; two hidden proofs."
+    },
+    {
+      "theme": "Messy input",
+      "kind": "support",
+      "intent": "half of problem set 5 bounces because students type their own way: `->E`, `&E`, `<->e`, `pr` and `as` in lower case, `MP` when they mean →E, next to the keyboard symbols the hand-out allows. A batch is in `logic/ps5_messy/`. Read what they mean, and keep every listing and message in the proper symbols and rule names.",
+      "fixtures": "logic/ps5_messy/",
+      "check": "Eight messy correct proofs pass; the ASCII proof with a wrong →E fails at line 5; the listing shows → and ∨."
+    },
+    {
+      "theme": "Moodle batch",
+      "kind": "add",
+      "intent": "the real workflow at last: Moodle's \"Download all submissions\" zip for problem set 5 and its grading worksheet are in `logic/moodle/`, with the sheet `problems_ps5.txt` (four problems, week 6, so DS and LEM are in play). Each student's `.txt` holds all four proofs. Fill the worksheet's Grade column with full points for correct proofs; the half-points rule waits until that works. No submission, or a file it can't read like somebody's .docx, stays empty. csv and zip are in `vendor/` now.",
+      "fixtures": "logic/moodle/PHIL1-VT26-Problem set 5-submissions.zip; logic/moodle/Grades-PHIL1-VT26-Problem set 5.csv; logic/moodle/problems_ps5.txt",
+      "check": "Grades 10, 8.5 and 4 for three picked students; no submission and the .docx left blank; 31 feedback files; feedback names 5.4 line 4."
+    },
+    {
+      "theme": "Speed and handover",
+      "kind": "optimise",
+      "intent": "next autumn it is 400 students, and a TA timed last week's PS7 download: far too slow. It is in `logic/moodle/`, 400 participants, sheet `problems_ps7.txt`, five problems with the last one using ∃E. It must mark in a few seconds, with the same grades (half points included) and the same feedback files as before, and the same bytes on a rerun.",
+      "fixtures": "logic/moodle/PHIL1-HT26-Problem set 7-submissions.zip; logic/moodle/Grades-PHIL1-HT26-Problem set 7.csv; logic/moodle/problems_ps7.txt; logic/stress/ta_generated_5000.txt",
+      "check": "400 submissions in ≤ 5 s with sampled grades matching; same bytes twice; the stress proof's line 5,002 in ≤ 2 s; scope and ∃E regressions hold."
+    }
+  ]
+}

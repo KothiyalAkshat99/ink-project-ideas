@@ -1,0 +1,226 @@
+# ranked-publication-errata-dependency-map: one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Roadmap is extracted from ideas/ranked-publication-errata-dependency-map.md (the source of truth); model/machine are chosen at init.
+project: erratum-g1
+idea: ranked-publication-errata-dependency-map
+model: null
+machine: null
+sessions: 10
+folder: erratum
+ses_prefix: gfer
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: Errata manager for an AsciiDoc handbook series kept in Git
+about: 'erratum: a TypeScript CLI on Node 20+ for a technical publisher''s production editor: indexes three AsciiDoc editions
+  of a hydraulics handbook (includes, CSV tables, anchors, printed section numbers), turns reader reports into corrections
+  in a hand-editable YAML register, finds every use of an error in every edition under the house matching rules (tables, captions,
+  xref link text, derived lbf·ft values, never the 58 N·m JIC fitting or part no. 58-1204), groups multi-place change sets,
+  keeps competing wordings until approval, reports status per printing, follows a moved and renamed passage through the edition-3
+  Git history, applies a 30-fix reprint batch across a 12-title series in seconds, and writes the AsciiDoc errata page and
+  the printer''s change list.
+
+  '
+stack:
+  language: TypeScript 5.6 on Node 20+ (jade Node 22), npm with an offline cache vendor/npm-cache, vitest, tsc to dist/
+  deps_by_session:
+    s1:
+    - commander 12.1.0
+    - yaml 2.6.1
+    - vitest 2.1.8
+    - typescript 5.6.3
+    - '@types/node 20.17.10'
+    s8:
+    - system git (child_process)
+  not_used:
+  - asciidoctor.js
+  - isomorphic-git
+  - nodegit
+  - simple-git
+  - any web framework or HTML renderer
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: 'Ingrid Solberg, 42, production editor at a small technical publisher in Oslo that publishes engineering handbooks
+    in three editions with print-on-demand reprints; maintains the AsciiDoc build scripts in TypeScript, reads diffs, knows
+    Git well. Her errata process is a CSV log and memory. Fictional.
+
+    '
+roadmap:
+- n: 1
+  theme: Index the editions
+  kind: add
+  turn1_intent: 'Ingrid wants a TypeScript CLI `erratum` next to the books she keeps in Git. A maintenance fitter reported that the M12 bolt torque in the Hydraulic Assembly Handbook is wrong, and the wrong value had been copied into two later editions, a table, a caption and the appendix; her errata process today is a CSV log and memory. Before a correction can be tied to a place, the tool has to know the places. First: index edition 1 (books/hydraulic-assembly-handbook/ed1): every anchored passage (sections, tables, figures) with its anchor id, kind, printed section number and the file and line it really sits in. books/ASCIIDOC-SUBSET.txt says what the house uses of AsciiDoc. commander, yaml, vitest and typescript are in the npm cache; no internet, nothing else.'
+  deps_before: commander 12.1.0, yaml 2.6.1, vitest 2.1.8, typescript 5.6.3, @types/node 20.17.10 in `vendor/npm-cache` with
+    a committed package-lock.json.
+  fixtures: '`books/hydraulic-assembly-handbook/ed1/`, `ed2/`, `ed3/` (book.adoc, chapter .adoc files, tables/*.csv, images/*.svg),
+    `books/ASCIIDOC-SUBSET.txt`.'
+  hidden_checks: 'Anchor counts: ed1 25, ed2 29, ed3 28; ids only in ed2/ed3: app-quick-ref, ch-fluids, sec-fluid-viscosity,
+    sec-fluid-cleanliness; ch-seals not in ed3; 24 ids in all three editions.; Section numbers: sec-bolt-torque 2.2 (ed1),
+    3.2 (ed2), 4.2 (ed3); sec-backup-rings 5.2 / 6.2 / 5.4; the quick reference is appendix A (not chapter 8).; ed3''s `[#sec-backup-rings]`
+    shorthand indexed like `[[id]]`.; file:line points into the chapter file, not book.adoc (sec-bolt-torque in ed1 is bolted-joints.adoc:13).;
+    A QA edition with a duplicate anchor (sec-hose-selection twice) and an include of a missing CSV → both reported with file:line,
+    the rest indexed.; `npx vitest run` passes offline.'
+  check_specs: checks/ranked-publication-errata-dependency-map/s1.yaml
+- n: 2
+  theme: Reports to corrections
+  kind: add
+  turn1_intent: 'Ingrid''s errata live in an old CSV log and in her inbox; she wants one register, errata/errata.yaml, started from what she has: the old log (errata/errata-log-2019-2024.csv) and this year''s reader reports (errata/reader-reports-2025.csv), listed with each entry on the passage it is about. Readers cite the edition and the printed section number, so the index has to turn that into the anchor.'
+  deps_before: none new.
+  fixtures: '`errata/errata-log-2019-2024.csv`, `errata/reader-reports-2025.csv`, `errata/MATCHING.txt`.'
+  hidden_checks: 'R-0101 (ed3 4.2) and R-0102 (ed2 3.2) both map to sec-bolt-torque; R-0103 (ed3 A, the quick reference row)
+    is the same error → one correction E-2025-01 carrying R-0101, R-0102, R-0103.; R-0104 cites ed3 section 9.4 (does not
+    exist) → unresolved, listed with its quoted text.; R-0105 (ed2 6.2, "Teflon") → the existing E-2023-02 from the old log,
+    not a new correction.; R-0106 (ed3 6.1) → sec-flushing (a new correction, no fix chosen yet).; Old log imported: E-2021-01
+    (ed1 3.1 → sec-hose-selection), E-2023-01 (ed2 7.2 → sec-pressure-test), E-2023-02 (ed2 6.2 → sec-backup-rings).; A hand
+    comment in errata.yaml survives an `add` (yaml document round-trip).'
+  check_specs: checks/ranked-publication-errata-dependency-map/s2.yaml
+- n: 3
+  theme: Find every use
+  kind: add
+  turn1_intent: 'the M12 torque error is one correction now (E-2025-01, three reader reports: 58 N·m should be 85 N·m), and before Ingrid writes to the authors she has to know everywhere it sits: `erratum find E-2025-01` over all three editions, each use as edition, file:line, anchor and kind, by rules 1 to 4 of errata/MATCHING.txt.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: 'ed1: bolted-joints.adoc:17 (text), tables/torque-metric.csv:5 (M12 row, class 8.8 N·m), bolted-joints.adoc:34
+    (caption of fig-flange-sequence), flanges.adoc:8 (xref link text).; ed2: the same four + appendix-quick-reference.adoc:8;
+    ed3: the same with flanges-and-seals.adoc:8 for the xref.; The CSV cell location is the CSV file and line, not the include
+    line in the chapter.; The commissioning chapter''s plain `<<sec-bolt-torque>>` (no value) is listed as a reference, not
+    as a use.; E-2021-01: ed1 hoses.adoc:8 and tables/hose-2sn.csv:4; ed2 only the table (the 2021 fix missed it); ed3 none.'
+  check_specs: checks/ranked-publication-errata-dependency-map/s3.yaml
+- n: 4
+  theme: Decoys and derived values
+  kind: reliability, X2
+  turn1_intent: 'before the list goes to the authors Ingrid has to trust it. 58 stands all over the books in places that have nothing to do with the M12 bolt: the -10 JIC fitting really is 58 N·m, the flushing relief is 58 bar, the seal kit is part no. 58-1204, the fluid limit is 58 °C, and none of those may ever be flagged. She wants to see it for herself: `erratum find E-2025-01 --explain` also lists every other 58 and the rule that keeps it out.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: 'Not flagged (ed3): tables/jic-torque.csv:5, appendix-quick-reference.adoc:10 (JIC row), hoses.adoc:9 (58
+    bar), hoses.adoc:23 and flanges-and-seals.adoc:28 (58-1204), fluids.adoc:8 (58 °C).; Derived: bolted-joints.adoc:17 (43
+    lbf·ft) and tables/torque-metric.csv:5 (lbf·ft column) in every edition, with the right value 63 lbf·ft.; Unit spellings
+    N·m, Nm, N m are one unit (MATCHING rule 1); the lbf·ft column is found by its header.; E-2025-01 use count unchanged
+    by the decoy rules (ed1 4, ed2 5, ed3 5 places).'
+  check_specs: checks/ranked-publication-errata-dependency-map/s4.yaml
+- n: 5
+  theme: One change, several places
+  kind: add, X2
+  turn1_intent: 'the 2023 psi → bar correction (E-2023-01) was only half done: somebody fixed ed2''s caption and nobody saw the rest. Ingrid wants one correction to hold several places as a change set, so that `erratum find E-2023-01` gives for every edition the sentence, the table header in the included CSV and the figure caption of the pressure test, whichever still say psi.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: 'E-2023-01 ed1: commissioning.adoc:14 (sentence), tables/test-pressure.csv:1 (header), commissioning.adoc:25
+    (caption); ed2: :14 and the header; ed3: the header only.; "14.5 psi" in the units section (sec-units) is not part of
+    the change.; Applying the change set on a copy changes exactly those places; a copy with the header file made read-only
+    → the whole change refused, nothing written.; Re-running find after applying → no places left.'
+  check_specs: checks/ranked-publication-errata-dependency-map/s5.yaml
+- n: 6
+  theme: Competing wordings
+  kind: add, X3
+  turn1_intent: 'the flushing sentence (R-0106, ed3 6.1) has two proposed rewordings, one from a service engineer and one from the author, and Ingrid cannot decide yet. Until she does, the correction has to keep both: read the two proposals with their rationale from errata/flushing-proposals.txt and show them under the correction, each next to the sentence as it is printed now.'
+  deps_before: none new.
+  fixtures: '`errata/flushing-proposals.txt`.'
+  hidden_checks: 'Two proposals stored on one correction for sec-flushing, each with text and rationale; status proposed.;
+    Approving B → A marked superseded; approving A afterwards → refused (one approved wording per span).; Dry run after approval:
+    commissioning.adoc:7–8 replaced as one sentence (the line break does not split it), new text "the cleanliness code required
+    by the pump maker"; appendix-quick-reference.adoc:12 → 17/15/12.; The other 18/16/13 nowhere else changed.'
+  check_specs: checks/ranked-publication-errata-dependency-map/s6.yaml
+- n: 7
+  theme: Status per printing
+  kind: add, X3
+  turn1_intent: 'a reader asked which printing has the torque right, and Ingrid could not say. errata/printings.csv lists every printing with its date, whether it is in print, and the date up to which approved corrections went in. Every correction that is approved carries its fix and its approval date (E-2025-01: 85 N·m, 2025-10-20); from that she wants `erratum status`: per correction and printing, fixed or still open.'
+  deps_before: none new.
+  fixtures: '`errata/printings.csv`.'
+  hidden_checks: 'E-2021-01: ed2 p2 "listed fixed, still wrong" (table row), ed3 p1/p2 fixed; ed1 printings out of print.;
+    E-2023-01: ed2 p2, ed3 p1, ed3 p2 listed fixed, still wrong.; E-2023-02: ed2 p2 listed fixed, still wrong; ed3 fixed.;
+    E-2025-01 (approved 2025-10-20): open in ed2 p2, ed3 p1, ed3 p2.; Out-of-print printings never show open.'
+  check_specs: checks/ranked-publication-errata-dependency-map/s7.yaml
+- n: 8
+  theme: Follow moved passages
+  kind: support, X1
+  turn1_intent: 'edition 3 now lives in Git (repos/hydraulic-handbook-ed3.bundle, to be cloned into the project), and after E-2025-01 was approved the author moved the torque section into a new Assembly data chapter. The correction still points at the old place. `erratum follow E-2025-01` should find through the history, with the system git and no Git library, where the passage went: which commit moved it, and the file, line and anchor it has now.'
+  deps_before: none new (system git).
+  fixtures: '`repos/hydraulic-handbook-ed3.bundle`.'
+  hidden_checks: 'History: 3 commits; the move is 689d723 (2025-11-03, "Move torque data into a new Assembly data chapter").;
+    sec-bolt-torque → sec-assembly-torque, now assembly.adoc:7, section 4.1.; Uses after the move: assembly.adoc:11 (text
+    + derived), tables/torque-metric.csv:5, bolted-joints.adoc:20 (caption), appendix-quick-reference.adoc:8.; Broken xrefs:
+    flanges-and-seals.adoc:8 (with the wrong value) and commissioning.adoc:15.; Works on a clone with the network off; no
+    git config needed.'
+  check_specs: checks/ranked-publication-errata-dependency-map/s8.yaml
+- n: 9
+  theme: The reprint batch
+  kind: optimise
+  turn1_intent: 'the whole series is being reprinted: series/ holds 12 titles × 3 editions that share the house chapters, so the M12 error is in most of them, and errata/reprint-batch-2026.yaml has the 30 approved fixes. Before anything is touched Ingrid wants a dry run of the batch: per fix, in approval order, whether it would apply and in how many files, and which fixes are duplicates of an earlier one.'
+  deps_before: none new.
+  fixtures: '`series/` (541 files), `errata/reprint-batch-2026.yaml`.'
+  hidden_checks: '30 fixes: 28 applied, B-28 and B-29 skipped as duplicates (of B-11 and B-04), B-30 applied after B-13.;
+    99 files and 132 lines changed; the hydraulic-assembly-handbook ed3 torque row becomes `M12,85,63,120,89`.; Titles without
+    an M12 fix (e.g. hydraulic-fault-finding) keep `M12,58,43,120,89`.; Spot values after the batch = reference (one per fixed
+    procedure step).; Dry run + write of the whole batch < 5 s; a second `--write` reports 0 changes.'
+  check_specs: checks/ranked-publication-errata-dependency-map/s9.yaml
+- n: 10
+  theme: Errata page + printer list
+  kind: remove / support
+  turn1_intent: 'readers who own a wrong handbook should be able to look it up: Ingrid wants a public errata page for it, written by `erratum publish` as an AsciiDoc file that the publisher''s website build picks up. Grouped by edition, an entry for each approved correction that is in that edition, under the section number as printed there, with what it says and what it should say.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: 'Errata page: one entry per correction per edition where it has uses (E-2025-01 in ed1/ed2/ed3, E-2021-01
+    ed1/ed2, E-2023-01 ed1/ed2/ed3, E-2023-02 ed1/ed2), with printed section numbers (4.2 for ed3).; Printer list ed3 = the
+    E-2025-01 and E-2023-01 places (file:line, wrong → right).; Written twice → byte-identical.; `erratum report --csv` →
+    non-zero exit, message names `publish`.; README commands run as written.'
+  check_specs: checks/ranked-publication-errata-dependency-map/s10.yaml
+assets:
+  manifest: assets/ranked-publication-errata-dependency-map/ASSETS.md
+  index: assets/ranked-publication-errata-dependency-map/MANIFEST.json
+  samples: assets/ranked-publication-errata-dependency-map/samples/
+  check_inputs: assets/ranked-publication-errata-dependency-map/check_inputs/
+  generators: assets/ranked-publication-errata-dependency-map/gen/
+  truth: assets/ranked-publication-errata-dependency-map/truth/
+  placement: samples/sN/* -> project root before turn 1 of session N (s1, s2, s6, s7, s8, s9); earlier files stay; check_inputs
+    never staged
+checks:
+  dir: checks/ranked-publication-errata-dependency-map/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (47 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: node
+    version: '>=20 (jade 22)'
+    tools:
+    - node
+    - npm
+    - npx
+    - git
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      npm:
+      - commander 12.1.0
+      - yaml 2.6.1
+      - vitest 2.1.8
+      - typescript 5.6.3
+      - '@types/node 20.17.10'
+    s8:
+      system:
+      - git (already on jade)
+  vendored: 'vendor/npm-cache/ with the full lockfile tree (vitest pulls vite + esbuild linux-x64): ≈ 30 MB before s1'
+  system_libs: []
+  check_host_tools:
+  - python3
+  - git
+  display: none
+  network: none
+  staging_mb_per_session:
+    s1: 0.03
+    s2: 0.01
+    s3: 0
+    s4: 0
+    s5: 0
+    s6: 0.01
+    s7: 0.01
+    s8: 0.01
+    s9: 0.33
+    s10: 0
+  project_disk_mb: ≈ 120 (vendor ≈ 30, node_modules ≈ 80, dist < 2, books + series < 1)
+  peak_ram_mb: 512
+  difficulty: 4
+  asset_tier: generated

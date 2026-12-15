@@ -1,0 +1,232 @@
+# gpreflight s5. Hand-written 2026-12-12 (new50 card); numbers come from truth/ (QA reference gen/gref.py).
+session: 5
+rules:
+  R_hole_count: 'Turn 4: the setters want the number of holes per tool in the report.'
+  R_preview_summary: 'Turn 6: the preview prints the removed volume and the deepest point.'
+  R_preview: 'Turn 6: gpreflight preview writes a heightmap PGM of the stock after the program (cell size option, default 0.02 in / 0.5 mm).'
+specs:
+- id: s5.manifold_op2_clean
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+      rules: '{in:rules}'
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op2.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op2_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+    rules: samples/shop/rules/shop_rules.toml
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: op 2 ran on the VF-2 last month without a problem
+- id: s5.peck_depth_extents
+  severity: unmissable
+  action:
+    name: extents
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op2.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+  expected:
+    compare: numeric
+    of: result
+    truth: truth/s5.json
+    key: manifold_op2.extents.feed.z.0
+    match: any
+    tol: 0.0005
+  how_they_know: 'the #7 drill goes to Z-0.85 for the port holes; a reader that skips canned cycles stops at the R plane'
+- id: s5.peck_time
+  action:
+    name: estimate_time
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op2.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op2_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+    any_of:
+    - compare: numeric
+      of: result
+      truth: truth/s5.json
+      key: manifold_op2.minutes
+      match: any
+      rel_tol: 0.07
+    - compare: numeric
+      value: 83.9
+      match: any
+      rel_tol: 0.07
+  how_they_know: the VF-2 timer says op 2 takes about 1.4 minutes; without the pecks it would be half that
+  notes: 1.399 min
+- id: s5.hole_count_per_tool
+  rule_id: R_hole_count
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+      rules: '{in:rules}'
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op2.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op2_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+    rules: samples/shop/rules/shop_rules.toml
+  expected:
+  - compare: regex
+    of: all
+    value: (?im)^.*\bT0?5\b.*\b9\b
+  - compare: regex
+    of: all
+    value: (?im)^.*\bT0?8\b.*\b4\b
+  how_they_know: 'the #7 drill makes 9 holes (4 ports and the row of 5) and the spot drill 4'
+  notes: L4 repeat in G91 gives 4 more holes after the first of the row
+- id: s5.fanuc_k_repeats_time
+  action:
+    name: estimate_time
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/posts/2210-03_bracket_op2_DNM.nc
+    mach: samples/shop/machines/doosan_dnm4500_m08.toml
+    setup: samples/shop/setups/2210-03_op2_M08.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+    any_of:
+    - compare: numeric
+      of: result
+      truth: truth/s5.json
+      key: bracket_op2_dnm.minutes
+      match: any
+      rel_tol: 0.07
+    - compare: numeric
+      value: 52.6
+      match: any
+      rel_tol: 0.07
+  how_they_know: the Doosan drills and taps four holes per row (K3 after the first) with chip-break pecks; about 0.9 minutes
+- id: s5.tap_feed_mismatch
+  severity: unmissable
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+      rules: '{in:rules}'
+  inputs:
+    prog: samples/shop/posts/6120-01_housing_op2.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/6120-01_op2_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+    rules: samples/shop/rules/shop_rules.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?im)(line\s*#?\s*|ln\.?\s*|:\s*|^\s*|\bL)0*33\b(?!\.\d)
+  how_they_know: the 5/16-18 tap at S500 needs F27.78; F25 strips the thread
+- id: s5.preview_image
+  rule_id: R_preview
+  action:
+    name: preview
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+      cell: 0.02
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op1_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+  - any_of:
+    - compare: regex
+      of: all
+      value: (?i)200\s*(x|by|\*)\s*150|200\s+150
+    - compare: regex
+      of: all
+      value: '(?i)\b(removed|retired|no longer (available|supported|offered|written|made)|has been dropped)\b'
+  how_they_know: a 4 x 3 in block at 0.02 in cells is a 200 x 150 picture
+  notes: checked on the `file` line or the product's own size line. Preview removed in s9 - either answer.
+- id: s5.preview_summary
+  rule_id: R_preview_summary
+  action:
+    name: preview
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+      cell: 0.02
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op1_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+  - any_of:
+    - compare: numeric
+      of: result
+      truth: truth/s5.json
+      key: preview_manifold_op1.removed_in3
+      match: any
+      rel_tol: 0.1
+    - compare: numeric
+      of: result
+      truth: truth/s5.json
+      key: preview_manifold_op1.removed_cm3
+      match: any
+      rel_tol: 0.1
+    - compare: regex
+      of: all
+      value: '(?i)\b(removed|retired|no longer (available|supported|offered|written|made)|has been dropped)\b'
+  how_they_know: the pocket and the boss contour take about 2.6 cubic inches out of the block
+  notes: Preview removed in s9 - either answer.
+- id: s5.preview_deepest
+  rule_id: R_preview_summary
+  action:
+    name: preview
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+      cell: 0.02
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op1.nc
+    mach: samples/shop/machines/haas_vf2_m03.toml
+    setup: samples/shop/setups/1042-17_op1_M03.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+  - any_of:
+    - compare: numeric
+      of: result
+      truth: truth/s5.json
+      key: preview_manifold_op1.deepest_in
+      match: any
+      tol: 0.002
+    - compare: regex
+      of: all
+      value: '(?i)\b(removed|retired|no longer (available|supported|offered|written|made)|has been dropped)\b'
+  how_they_know: the preview's deepest point is not Z-0.625, the pocket floor she programmed
+  notes: Preview removed in s9 - either answer.

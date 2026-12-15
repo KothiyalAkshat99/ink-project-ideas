@@ -1,0 +1,37 @@
+# harvestsim s9 -- Retire the watch view (remove). The view was asked for in s2 (turn-1 ask and turn 3).
+# s2.watch_frame accepts a clear removal message from s9 (or is skipped if the adapter lists watch_frame as unsupported);
+# no s9 spec calls the removed command.
+session: 9
+rules:
+  R_map_warn: 'Turn 3: a map block in an old scenario file is ignored with a one-line warning, never an error.'
+  R_summary: 'Turn 2: summary SCEN writes a short Markdown day summary with the same numbers as the KPIs.'
+specs:
+- id: s9.map_block_warns
+  rule_id: R_map_warn
+  action: {name: run_report, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/unruh-cart.json}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: regex, of: all, value: '(?i)\bmap\b'}
+  how_they_know: her s2 files still carry map blocks; they either stop loading or the leftover goes unmentioned
+- id: s9.map_block_kpis_unchanged
+  action: {name: run_kpi, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/unruh-cart.json}
+  expected: {compare: regex, value: '(?m)^ALL,delivered_bu,4800(\.0+)?\s*$'}
+  how_they_know: the cart scenario stopped working after the clean-up
+- id: s9.summary_markdown
+  rule_id: R_summary
+  severity: unmissable
+  action: {name: summary, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/unruh-one-truck.json}
+  expected:
+  - {compare: regex, value: '(?m)^#{1,3} \S'}
+  - {compare: regex, value: '\b105(\.0+)?\b'}
+  - {compare: regex, value: '(?is)(T1.{0,60}\b4\b|\b4\b.{0,30}loads)'}
+  how_they_know: the summary she texts the family must show the same 105 minutes and four loads as the KPI table
+- id: s9.no_escape_codes
+  severity: minor
+  action: {name: run_kpi, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/unruh-two-trucks.json}
+  expected: {compare: not-contains, value: "\e["}
+  how_they_know: the evening job's log file from Task Scheduler is full of colour codes

@@ -1,0 +1,127 @@
+# ranked-release-dependency-simulator s2 -- What will bump (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 2
+rules:
+  R_bad_changeset: bad changeset files
+specs:
+- id: s2.counts
+  rule_id: null
+  severity: unmissable
+  action:
+    name: st_task
+    args:
+      task: bumps
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: numeric
+    value: 30
+  - compare: regex
+    value: (?i)major\D{0,20}6\b
+  - compare: regex
+    value: (?i)minor\D{0,20}2\b
+  - compare: regex
+    value: (?i)patch\D{0,20}22\b
+  how_they_know: '30 packages released: 6 major, 2 minor, 22 patch'
+- id: s2.peer_major
+  rule_id: null
+  severity: unmissable
+  action:
+    name: st_task
+    args:
+      task: bumps
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+      options:
+        package: '@carambola/react'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: 10\.0\.0
+  - compare: regex
+    value: (?i)peer
+  how_they_know: '@carambola/react goes to 10.0.0: its peer tokens 6.0.0 leaves ^5.4.2'
+- id: s2.charts
+  rule_id: null
+  severity: major
+  action:
+    name: st_task
+    args:
+      task: bumps
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+      options:
+        package: '@carambola/charts'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: 4\.0\.0
+  how_they_know: 'charts'' own changeset is minor, but its peer react goes major: 4.0.0'
+- id: s2.dependents
+  rule_id: null
+  severity: major
+  action:
+    name: st_task
+    args:
+      task: bumps
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: dashboard[^\n]*1\.8\.1
+  - compare: regex
+    value: form[^\n]*4\.1\.1
+  - compare: regex
+    value: storybook-addon[^\n]*2\.0\.0
+  - compare: not-contains
+    value:
+    - codemods@3.0.2
+    - a11y@2.3.1
+  how_they_know: patch bumps reach dependents through dependencies; codemods (dev only) and a11y stay
+- id: s2.ignored
+  rule_id: null
+  severity: minor
+  action:
+    name: st_task
+    args:
+      task: bumps
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)docs[^\n]*(private|ignored|skipped)|(private|ignored)[^\n]*docs
+  how_they_know: 'odd-docs-note names a private, ignored package: warned, not released'
+- id: s2.bad_changesets
+  rule_id: R_bad_changeset
+  severity: minor
+  action:
+    name: st_task
+    args:
+      task: bumps
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+      extra_changesets: '{in:bad}'
+  inputs:
+    s1: samples/s1
+    s2: samples/s2
+    bad: check_inputs/bad-changesets
+  expected:
+  - compare: no-crash
+  - compare: regex
+    value: (?i)sliders
+    of: all
+  - compare: regex
+    value: (?i)(front.?matter|parse|invalid|broken-frontmatter)
+    of: all
+  how_they_know: a changeset for an unknown package and one with broken front matter are reported

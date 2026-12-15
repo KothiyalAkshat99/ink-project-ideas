@@ -1,0 +1,104 @@
+# blindpanel s3 -- Ratings (add). Truth: truth/s3_means.csv (sheets of 2027-03-11). Hand-written 2026-12-11 (phase 2).
+session: 3
+rules:
+  R_sheet_quirks: 'Turn 2-4: a rating typed with a decimal comma (65,5) is read as 65.5; a trial typed twice with the same
+    value counts once.'
+  R_range: 'Turn 3: a rating outside 0-100 is refused with the listener file and trial.'
+  R_team_export: 'Turn 5: an export for the team with ratings, counts and means per blinded id and no file names anywhere.'
+specs:
+- id: s3.means_per_id
+  rule_id: R_sheet_quirks
+  action:
+    name: ingest_sheets
+    args:
+      sheets: '{in:sheets}'
+      clips: &id001
+      - '{in:ref}'
+      - '{in:bass}'
+      - '{in:harman}'
+      - '{in:pres}'
+      seed: 2027
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    sheets: samples/panel/sheets/2027-03-11
+    config: samples/panel/panel.toml
+  expected:
+  - compare: csv-equal
+    truth: truth/s3_means.csv
+    tol: 0.01
+  how_they_know: she averages one clip on the calculator from the paper sheets; L2's 65,5 and L4's double-typed trial 6 throw
+    it off
+- id: s3.ingest_runs
+  severity: unmissable
+  action:
+    name: ingest_sheets
+    args:
+      sheets: '{in:sheets}'
+      clips: *id001
+      seed: 2027
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    sheets: samples/panel/sheets/2027-03-11
+    config: samples/panel/panel.toml
+  expected:
+  - compare: no-crash
+  how_they_know: reading the typed sheets crashes
+- id: s3.export_has_no_names
+  rule_id: R_team_export
+  action:
+    name: export_ratings
+    args:
+      sheets: '{in:sheets}'
+      clips: *id001
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    sheets: samples/panel/sheets/2027-03-11
+    config: samples/panel/panel.toml
+  expected:
+  - compare: not-contains
+    value:
+    - ref_hd800s
+    - tuning_v3
+    - tuning_v4
+    - bassplus
+    - harman18
+    - presence
+    - .wav
+    - clips/
+    ignore_case: true
+  how_they_know: the export she was going to send the team names the tuning files
+- id: s3.out_of_range_refused
+  rule_id: R_range
+  action:
+    name: ingest_sheets
+    args:
+      sheets: '{in:sheets}'
+      clips: *id001
+      seed: 2027
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    sheets: check_inputs/sheets-bad
+    config: samples/panel/panel.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?s)101|-5
+  how_they_know: a 101 and a -5 on L1's re-typed sheet go straight into the means

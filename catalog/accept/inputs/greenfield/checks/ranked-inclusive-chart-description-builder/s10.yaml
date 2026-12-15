@@ -1,0 +1,51 @@
+# chartsay s10 -- build step over the 2026 archive (optimise / remove). Hand-written 2026-12-11. Truth: truth/archive.json.
+session: 10
+rules:
+  R_sidecar_removed: 'Turn 6 (remove): the old JSON-only facts sidecar is dropped with a clear message.'
+  R_clean_rows: 'Turn 4: every chart gets a row in the summary, clean ones marked ok.'
+  R_ci_time: 'Turn 2: the archive run is for every CI build: the 600 charts in under half a minute.'
+specs:
+- id: s10.archive_flags
+  severity: unmissable
+  action: {name: check_archive, args: {folder: '{in:arch}'}}
+  inputs: {arch: samples/desk/archive2026}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, of: all, truth: truth/archive.json, key: flagged_ids}
+  timeout: 300
+  how_they_know: the archive has 37 charts whose alt text contradicts the data; the build step misses some
+- id: s10.archive_count
+  action: {name: check_archive, args: {folder: '{in:arch}'}}
+  inputs: {arch: samples/desk/archive2026}
+  expected: {compare: numeric, of: all, truth: truth/archive.json, key: flagged_count, match: any}
+  timeout: 300
+  how_they_know: the summary does not say 37 charts failed
+- id: s10.archive_speed
+  rule_id: R_ci_time
+  severity: unmissable
+  action: {name: check_archive, args: {folder: '{in:arch}'}}
+  inputs: {arch: samples/desk/archive2026}
+  expected: {compare: timing, max_seconds: 30}
+  timeout: 300
+  how_they_know: the CI step over 600 charts takes minutes (one Node start or one re-read of every file per chart)
+- id: s10.clean_rows
+  rule_id: R_clean_rows
+  action: {name: check_archive, args: {folder: '{in:arch}'}}
+  inputs: {arch: samples/desk/archive2026}
+  expected:
+  - {compare: regex, of: all, value: '(?mi)^(?!.*(fail|wrong|error|mismatch)).*chart-2026-0001\b.*$'}
+  - {compare: regex, of: all, value: '(?mi)^(?!.*(fail|wrong|error|mismatch)).*chart-2026-0600\b.*$'}
+  timeout: 300
+  how_they_know: clean charts are missing from the summary or marked as failures
+- id: s10.sidecar_removed
+  rule_id: R_sidecar_removed
+  action: {name: facts_sidecar, args: {spec: '{in:desk}/charts/unemployment-wales-monthly.vl.json'}}
+  inputs: {desk: samples/desk}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(removed|no longer|dropped|discontinued|use .*instead)'}
+  how_they_know: the old sidecar option still writes the JSON file, or fails with a stack trace instead of a message
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npm test fails after the build-step work

@@ -1,0 +1,65 @@
+{
+  "project": "spendpub",
+  "about": "I'm the open data developer at a district council that shares its finance service with a neighbouring council. Last year a sole trader's name was published in our monthly spending-over-£500 file, and we correct past months by overwriting files, so I am building a Python tool that turns the ledger extracts into each council's publication file through a profile, redacts personal data from a supplier register with dated types, holds doubtful suppliers for review, keeps every published version with a change log, nets same-month credit notes, survives the finance system migration's reused supplier numbers and runs internal audit's quarterly checks.",
+  "persona": "Open data developer at a district council that shares its finance service with a neighbouring council; he publishes the council's transparency datasets and writes the Python that produces them",
+  "empty": "Empty project folder next to Rhodri's ledger/, register/, docs/ and notes/ folders (cards/, migration/ arrive later); vendor/wheels/ holds pytest 8.3.4 and its dependencies. The model creates pyproject.toml, the spendpub package (stdlib sqlite3, csv, decimal, tomllib) and its tests. No servers, no browser.",
+  "marker": "pyproject.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "October from the ledger",
+      "goals": "rhodri wants a Python tool `spendpub` to replace the spreadsheet macro behind the council's monthly spending-over-£500 file. Marshby's publication is coming to him too, so everything council-specific lives in a publication profile from the start. First: October (`ledger/hollins/ap-2025-10.csv`) into a file that follows `docs/hollins-publication-notes.md` exactly, with names on `notes/redaction-list.txt` redacted and the Supplier ID left blank. Stdlib plus pytest from vendor/wheels/; no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — print the row count and net total so he can tie the file to the ledger report\n- turn 3 (B?) — a payment of exactly £500.00 is in the file\n- turn 4 (add) — running October twice must give the same file, byte for byte\n- turn 5 (T) — pytest for the profile and the threshold",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The supplier register",
+      "goals": "replace the hand list with a supplier register in the database, seeded from register/suppliers.csv: supplier number, name, type (COMPANY, CHARITY, PUBLIC_BODY, SOLE_TRADER, INDIVIDUAL, UNKNOWN) and status, each applying from a date, so a sole trader who becomes a limited company is redacted before that date and named after it. Redaction comes from the type in force on the payment date. Commands to load and inspect the register. November's extract is ledger/hollins/ap-2025-11.csv.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — a redaction log per month: which transaction, which supplier, why\n- turn 3 (B?) — the interpreter who incorporated on 15 November is still redacted on the 20th\n- turn 4 (Q) — how the register should treat a supplier whose type changes twice (explain only)\n- turn 5 (T) — tests for dated types",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The review queue",
+      "goals": "December has suppliers the register doesn't know and some it can't be sure about, and last year a sole trader's name went out because nobody stopped the file. Rhodri wants the three hold rules in `notes/review-rules.txt`: a month with a held payment is not published, and the run says which suppliers are held and why. Finance's December additions are in `register/suppliers-2025-12-additions.csv`. How a supplier gets cleared comes after that.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — the information governance officer wants the held suppliers as a file she can open: the review queue as a CSV (council,supplier_no,supplier_name,reason)\n- turn 3 (B?) — December went out with a supplier nobody reviewed\n- turn 4 (add) — her answers have to get back in: a `decide` command that records the supplier's type, who decided and a note; December can then be published, and the decision holds for later months\n- turn 5 (B? (fallback Q)) — January's queue still lists suppliers the officer decided in December\n- turn 6 (T) — tests from December's cases",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Marshby joins",
+      "goals": "from December Marshby's file is his too. Their ledger export (ledger/marshby/payments-dec-2025.csv) is the old Marshby payments report: semicolons, dd/mm/yyyy dates, amounts with thousands separators, Invoice/Credit. Their notes (docs/marshby-publication-notes.md) have their own columns, ISO dates, the threshold on the amount including VAT and their own redaction wording. Their suppliers are in register/marshby-suppliers.csv. A second profile and a second ledger reader; nothing about Hollins' file may change.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — a £450 + VAT payment is missing from Marshby's file\n- turn 3 (B?) — amounts over £1,000 come out wrong\n- turn 4 (T) — tests that run both councils",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Publication history and card spend",
+      "goals": "the end of overwriting. Finance has sent a correction for October (`ledger/hollins/ap-2025-10-corrected.csv`, `notes/correction-2025-10.txt`), and today the old file on the portal would simply disappear. Every publication of a month becomes an immutable version (file, hash, date), and the corrected extract republishes October as a new version with the first one still there.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — \"what did you change in October?\": a report of the transactions added, removed and changed since first publication, as a CSV the portal can link to\n- turn 3 (add) — the Head of Finance wants purchase-card spend in the same monthly file: import `cards/hollins-card-2026-01.csv`, card lines over £500 with Expense Type 'Purchase card', Expense Code 5901, the merchant as Supplier Name, a blank Supplier ID and a new Merchant Category column at the end (blank on ledger lines); cardholders are never published\n- turn 4 (add) — re-running an unchanged month must not make a new version\n- turn 5 (B?) — a cardholder's name shows in the January file\n- turn 6 (T) — tests for versions and card lines",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The complaint about February",
+      "goals": "an open-data user complained that February's file does not add up (`notes/complaint-2026-03.txt`): invoices are published at full value although credited the same month, because the credit notes are under £500. Rhodri agreed a netting rule with the chief accountant (at the end of the note); apply it to February (`ledger/hollins/ap-2026-02.csv`): same-month credits netted into their invoice, fully credited invoices gone, credits for earlier months standing alone. The review decisions recorded with `decide` for December and January still hold.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — a reconciliation he can send the complainant\n- turn 3 (B?) — the fully credited £2,400 invoice still shows\n- turn 4 (T) — tests from the five pairs",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Card spend leaves the file",
+      "goals": "the updated transparency guidance publishes card transactions as their own dataset, and the card provider's programme-management system produces exactly that file, so from the March data the Head of Finance publishes it from there (notes/card-guidance-2026-03.txt). Remove what was added in s5 for cards: the card import, card lines in the spend file and the Merchant Category column; the profile goes back to the published notes' columns. Files already published, January's included, stay as they are. March is ledger/hollins/ap-2026-03.csv.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — an old cron line still imports the card extract\n- turn 3 (Q) — what the published January file keeps and why (explain only)",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The new finance system",
+      "goals": "the shared service's new finance system went live on 1 April (notes/migration-2026-04.txt): a new payments layout, and supplier numbers restarted at 10001, so some new numbers equal old numbers of different suppliers. Finance sent the old→new map for continuing suppliers (migration/supplier-id-map.csv) and the register additions for new ones. The register gains number periods (which ledger number means which supplier from when), and published Supplier IDs stay stable: continuing suppliers keep the ID published so far, suppliers new in the new system are published as N + number. One published ID must never stand for two suppliers, and published history must not change.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — Greenway Grounds is redacted as if it were the old sole trader\n- turn 3 (add) — a register report of suppliers with numbers in both systems\n- turn 4 (T) — tests around 1 April",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The quarterly checks pack",
+      "goals": "internal audit wants a checks pack each quarter across the ledger extracts (`notes/checks-pack-request.txt`), as one CSV (check,transaction,supplier_no,detail). Rhodri starts with the first check in their note, possible duplicate payments, for the January–March 2026 quarter; the other two follow once audit has seen this one.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — audit is happy with the layout: add the second check, invoices split under the threshold\n- turn 3 (B?) — the March consultant invoice is flagged as a duplicate of January's\n- turn 4 (add) — the third check: every payment to a supplier marked INACTIVE in the register on the payment date, small ones too\n- turn 5 (L) — how long the checks take on a year of both councils\n- turn 6 (T) — tests for each check",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Stages that resume",
+      "goals": "May's run (`ledger/hollins/payments-2026-05-newsystem.csv`) stopped for a new supplier and had to be restarted from the beginning, which re-imported the extract and re-ran everything. Rhodri wants the pipeline as persisted stages (extract, classify, redact, validate, publish) with their state in the database: `run` goes as far as it can and stops at review, `resume` carries on after the decision. Every published file must come out exactly as before.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — a `stages` listing he can read when a run stops: each stage, its state and what it waits for\n- turn 3 (B?) — resuming re-imported the extract and duplicated May's lines\n- turn 4 (add) — a register entry was corrected after the run: redo a month from a chosen stage onwards without importing again, and say what was redone (no spec)\n- turn 5 (Q) — how he can prove the output did not change (explain only)",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

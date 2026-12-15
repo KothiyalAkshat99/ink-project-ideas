@@ -1,0 +1,180 @@
+# adjusterdesk s3 -- Reserves, authority and time (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/adjusterdesk.json.
+session: 3
+rules:
+  R_signoff: 'Turn 3: recommendations above an adjuster''s authority wait in a list until a partner signs them off; only
+    then the reserve changes.'
+  R_history: 'Turn 4: the reserve history of a case: initial, each revision with who, when and why, and the sign-off.'
+  R_costs: 'Turn 5: time and expenses per case from the timesheet export.'
+specs:
+- id: s3.pending
+  rule_id: R_signoff
+  severity: unmissable
+  action:
+    name: reserves
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      reserves:
+      - '{in:r4}'
+      approvals:
+      - ref: HBL-31200429
+        by: KA
+        at: 2025-04-30T16:00
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    r4: samples/reserves/recommendations_2025-04.csv
+    r5: samples/reserves/recommendations_2025-05.csv
+  expected:
+  - compare: contains
+    truth: truth/adjusterdesk.json
+    key: s3.pending_0430
+  - compare: not-contains
+    value:
+    - HBL-31200429
+  - compare: not-contains
+    value:
+    - HBL-31200457
+  how_they_know: recommendations above an adjuster's authority are not waiting for a partner, or the one Kieran signed off
+    still is
+- id: s3.pending_not_effective
+  action:
+    name: case_show
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      reserves:
+      - '{in:r4}'
+      ref: HBL-31200401
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    r4: samples/reserves/recommendations_2025-04.csv
+    r5: samples/reserves/recommendations_2025-05.csv
+  expected:
+  - compare: regex
+    value: 3,?100
+  - compare: regex
+    value: 18,?500
+  how_they_know: Amir's 18,500 recommendation replaced the 3,100 reserve without sign-off, or the case does not show it
+    waiting
+- id: s3.history
+  rule_id: R_history
+  action:
+    name: reserve_history
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      reserves:
+      - '{in:r4}'
+      approvals:
+      - ref: HBL-31200429
+        by: KA
+        at: 2025-04-30T16:00
+      ref: HBL-31200429
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    r4: samples/reserves/recommendations_2025-04.csv
+    r5: samples/reserves/recommendations_2025-05.csv
+  expected:
+  - compare: regex
+    value: 42,?000
+  - compare: regex
+    value: \bTW\b
+  how_they_know: the signed-off 42,000 reserve or who signed it is missing from the history
+- id: s3.costs
+  rule_id: R_costs
+  action:
+    name: case_costs
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      timesheets:
+      - '{in:t4}'
+      ref: HBL-31200427
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    t4: samples/timesheets/time_2025-04.csv
+    t5: samples/timesheets/time_2025-05.csv
+    t6: samples/timesheets/time_2025-06.csv
+  expected:
+  - compare: numeric
+    truth: truth/adjusterdesk.json
+    key: s3.time_case_hours_apr
+    tol: 0.001
+  - compare: numeric
+    truth: truth/adjusterdesk.json
+    key: s3.time_case_miles_apr
+    tol: 0.001
+  how_they_know: the hours or miles on a case do not add up to the April timesheet
+- id: s3.regress_sla
+  action:
+    name: sla_report
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      events:
+      - '{in:ev4}'
+      now: 2025-04-30T17:00
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    ev4: samples/diary/events_2025-04.csv
+    ev5: samples/diary/events_2025-05.csv
+    ev6: samples/diary/events_2025-06.csv
+  expected:
+  - compare: regex
+    value: NGM-77004135[^\n]*(?i:\b(breach\w*|late|missed)\b)
+  - compare: regex
+    value: \A(?![\s\S]*NGM-77004143[^\n]*(?i:\b(breach\w*|late|missed|overdue)\b))
+  how_they_know: the Scottish calendar result changed after the reserve work
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test ./... fails

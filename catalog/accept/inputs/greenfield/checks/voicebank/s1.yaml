@@ -1,0 +1,53 @@
+# voicebank s1 -- Ingest, consent and licence (add). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/voicebank.json).
+session: 1
+rules:
+  R_report: "Turn 4: the per-language report of notes/ledger_v1.txt (clips, durations, speakers, open and research time)."
+  R_twice: "Turn 5: ingesting the same batch a second time leaves the report as it was."
+specs:
+- id: s1.report
+  rule_id: R_report
+  severity: unmissable
+  action:
+    name: report
+    args: {"batches": ["{in:b0}", "{in:b1}", "{in:b2}", "{in:b3}"], "consent": "{in:r}", "twice": false, "what": "report"}
+  inputs:
+    b0: samples/batches/ASH_2025-10-06
+    b1: samples/batches/GAR_2025-10-08
+    b2: samples/batches/VOL_2025-10-13
+    b3: samples/batches/CEN_2025-10-20
+    r: samples/consent/register.csv
+  expected:
+  - {"compare": "csv-equal", "value": "language,accepted_clips,accepted_ms,rejected_clips,speakers,open_ms,research_ms\newe,38,49550,2,11,27550,22000\nga,39,59050,3,11,43850,15200\ntwi,87,126850,6,23,100850,26000", "ordered": true}
+  how_they_know: 'the per-language totals disagree with the coordinators'' tally sheets'
+- id: s1.rejects
+  severity: unmissable
+  action:
+    name: report
+    args: {"batches": ["{in:b0}", "{in:b1}", "{in:b2}", "{in:b3}"], "consent": "{in:r}", "twice": false, "what": "rejects"}
+  inputs:
+    b0: samples/batches/ASH_2025-10-06
+    b1: samples/batches/GAR_2025-10-08
+    b2: samples/batches/VOL_2025-10-13
+    b3: samples/batches/CEN_2025-10-20
+    r: samples/consent/register.csv
+  expected:
+  - {"compare": "set-equal", "value": "ASH-008-001.wav,consent_withdrawn\nCEN-003-001.wav,no_consent\nCEN-003-002.wav,no_consent\nCEN-003-003.wav,no_consent\nCEN-003-004.wav,no_consent\nCEN-003-005.wav,no_consent\nGAR-006-001.wav,no_consent\nGAR-006-002.wav,no_consent\nGAR-008-005.wav,missing_audio\nVOL-005-001.wav,consent_after_recording\nVOL-005-002.wav,consent_after_recording"}
+  how_they_know: 'clips without valid consent are accepted (no form, signed after recording, recorded after withdrawal) or the missing file is not caught'
+- id: s1.idempotent
+  rule_id: R_twice
+  action:
+    name: report
+    args: {"batches": ["{in:b0}", "{in:b1}", "{in:b2}", "{in:b3}"], "consent": "{in:r}", "twice": true, "what": "report"}
+  inputs:
+    b0: samples/batches/ASH_2025-10-06
+    b1: samples/batches/GAR_2025-10-08
+    b2: samples/batches/VOL_2025-10-13
+    b3: samples/batches/CEN_2025-10-20
+    r: samples/consent/register.csv
+  expected:
+  - {"compare": "csv-equal", "value": "language,accepted_clips,accepted_ms,rejected_clips,speakers,open_ms,research_ms\newe,38,49550,2,11,27550,22000\nga,39,59050,3,11,43850,15200\ntwi,87,126850,6,23,100850,26000", "ordered": true}
+  how_they_know: 'ingesting a batch twice doubles the counts'
+- id: s1.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: pytest fails

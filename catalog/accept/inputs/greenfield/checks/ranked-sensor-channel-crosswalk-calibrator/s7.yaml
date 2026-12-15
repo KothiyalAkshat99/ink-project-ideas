@@ -1,0 +1,49 @@
+# chanmap s7 -- LabJack CSV (support). Hand-written 2026-12-11. Truth: truth/chanmap_truth.json (key s7.*).
+# Bench 2 logs with Kipling at 100 Hz; T1/T2 are crossed at bench 2's panel; the log has a 1.2 s hole (USB
+# re-enumeration) inside the P3 step, so time must come from the "Time [ms]" column, not the row number.
+session: 7
+rules:
+  R_gap: 'Turn 5: a hole in the Kipling timestamps is reported (where and how long), and windows use the timestamps.'
+specs:
+- id: s7.kipling_mapping
+  severity: unmissable
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench2/2026-04-20/kipling_0420.csv, stim: samples/bench2/2026-04-20/stim_b2_0420.csv, wiring: samples/bench2/wiring/bench2_wiring.ini}
+  expected:
+  - {compare: regex, value: '\[AIN?5\][^\[]*Sensor\s*=\s*T1\b'}
+  - {compare: regex, value: '\[AIN?4\][^\[]*Sensor\s*=\s*T2\b'}
+  - {compare: regex, value: '\[AIN?0\][^\[]*Sensor\s*=\s*P1\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: bench 2's thermocouples are crossed (T1 on AIN5) and the Kipling run does not show it
+- id: s7.kipling_info
+  action: {name: capture_info, args: {capture: '{in:cap}'}}
+  inputs: {cap: samples/bench2/2026-04-20/kipling_0420.csv}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(T7|470018744)'}
+  - {compare: regex, of: all, value: '(?i)(100\s*Hz|10\s*ms)'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the info for the Kipling log does not name the T7 or says the wrong sample rate
+- id: s7.stats_after_gap
+  rule_id: R_gap
+  action: {name: window_stats, args: {capture: '{in:cap}', stim: '{in:stim}'}}
+  inputs: {cap: samples/bench2/2026-04-20/kipling_0420.csv, stim: samples/bench2/2026-04-20/stim_b2_0420.csv}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s7.after_gap.mean_v, tol: 0.004, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: after the USB hiccup the P4 window is shifted by 1.2 s and its mean is 15 mV low against Kipling's own graph
+- id: s7.gap_reported
+  rule_id: R_gap
+  action: {name: capture_info, args: {capture: '{in:cap}'}}
+  inputs: {cap: samples/bench2/2026-04-20/kipling_0420.csv}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(gap|missing|hole|jump|lost)[^\n]*(1[.,]2|1200|41[.,]3|4137)|(1[.,]2\d*\s*s|1200\s*ms)[^\n]*(gap|missing|hole|jump)'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the 1.2 s hole in the log is not mentioned anywhere
+- id: s7.cap_still_works
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', expected: '{in:wiring}'}}
+  inputs: {cap: samples/bench/2026-04-14/bench3_0414_swap.cap, stim: samples/bench/2026-04-14/stim_0414.csv,
+           wiring: samples/bench/wiring/bench3_wiring.ini}
+  expected:
+  - {compare: regex, value: '\[AI2\][^\[]*Sensor\s*=\s*P2\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: bench 3's .cap files stop mapping after the Kipling support went in

@@ -1,0 +1,202 @@
+# One-page card for floodcore (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/floodcore.md. Written 2026-12-14 by the next50 carding pass.
+project: floodcore-i1
+idea: floodcore
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: floodcore-i1
+ses_prefix: gffc
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'floodcore: a Rust rewrite of a variable-parameter Muskingum-Cunge flood-routing kernel for the Ganges-Brahmaputra-Meghna
+  network, built as libfloodkern.so with the legacy v1 C ABI so an old C89 driver and Python ctypes scripts keep working,
+  matched to legacy float32 outputs within a stated tolerance, then a v2 ABI, Courant-based reach splitting, a deterministic
+  multi-threaded 51-member ensemble, danger-level reports, a Bangla bulletin, removal of the cusec unit mode with migration,
+  and hot start. No web output.'
+stack:
+  language: Rust 1.100 stable (cargo --offline, no crates); cdylib floodkern with a C ABI; gcc and python3 for the callers
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: hydrologist and research engineer
+    (she/her) in Dhaka; knows the numerics deeply, has never maintained a binary interface others depend on'
+hard_milestones:
+  s5:
+  - H11
+  s7:
+  - H5
+  s9:
+  - H17
+roadmap:
+- n: 1
+  theme: One reach, the method from the manual
+  kind: add
+  hard: []
+  turn1_intent: 'nobody can build the group''s 1998 Fortran routing kernel on the new servers any more, and the forecast
+    driver and the students'' scripts hang on it, so Nusrat is rewriting it in Rust as `floodcore`. She starts with the
+    method exactly as she wrote it down from the manual and the Fortran (`notes/routing_method.txt`): read the network
+    file format (`networks/gbm_main.cfg`), route one reach, and print the CSV her notes describe (`notes/cli_output.txt`)
+    for the 2024 event''s Brahmaputra boundary (`events/2024/boundary.csv`).'
+  fixtures:
+  - networks/gbm_main.cfg
+  - events/2024/boundary.csv
+  - notes/routing_method.txt
+  - notes/cli_output.txt
+  hidden_checks: The Bahadurabad reach alone routes the 2024 Brahmaputra boundary to the truth hydrograph within 0.01 m3/s,
+    peak about 81,471 m3/s.
+- n: 2
+  theme: The network and the old C interface
+  kind: add
+  hard: []
+  turn1_intent: Route the whole network (confluences, lateral inflow) and build libfloodkern.so exporting exactly the v1 floodkern.h,
+    so the old C driver and the students' ctypes script run unchanged.
+  fixtures:
+  - legacy/include/floodkern.h
+  - legacy/driver/ffdrive.c
+  - legacy/python/run_forecast.py
+  hidden_checks: The 2024 network run equals truth; the unchanged ffdrive builds, links and writes the same flows; the ctypes
+    script prints the truth peaks; a committed v1 C caller prints the truth outflows and FK_ERR_FILE for a bad path.
+- n: 3
+  theme: Matching the old kernel
+  kind: support
+  hard: []
+  turn1_intent: Before anyone trusts the rewrite, compare it with the legacy kernel's outputs for 2022 and 2023 within the
+    agreed tolerance and explain the differences.
+  fixtures:
+  - legacy/outputs/2022_outflow.csv
+  - legacy/outputs/2023_outflow.csv
+  - events/2022/boundary.csv
+  - events/2023/boundary.csv
+  hidden_checks: 'Tolerance: the 2024 hindcast, whose legacy output is held back, is within 0.5 m3/s of the float32 legacy
+    output at every step and reach, and stages are within 1 cm.'
+- n: 4
+  theme: Stages, ratings and danger levels
+  kind: add
+  hard: []
+  turn1_intent: Rating curves with danger levels in metres PWD and the hydrology circle's danger-level report for the morning
+    bulletin.
+  fixtures:
+  - networks/ratings_2024.csv
+  - notes/danger_report.txt
+  hidden_checks: 'The 2024 danger report equals truth: peaks, first hour above danger in BST, hours above, and Goalundo never
+    crossing.'
+- n: 5
+  theme: Interface v2 without breaking v1
+  kind: add
+  hard:
+  - H11
+  turn1_intent: Add the agreed v2 interface (version string, ensemble entry point, per-thread last error) while every program
+    built against v1 keeps working without being rebuilt.
+  fixtures:
+  - notes/floodkern2_draft.h
+  hidden_checks: 'Hard (H11): a committed C program compiled only against the v1 header links to the new library and prints
+    exactly the truth; ffdrive and the ctypes script are unchanged; a committed v2 caller gets the truth ensemble outflows
+    and FK_ERR_THREADS for 0 threads.'
+- n: 6
+  theme: The Sunamganj flash flood
+  kind: reliability
+  hard: []
+  turn1_intent: 'A field report from the north-east haors shows hourly steps far too long for short fast reaches: split reaches
+    into ceil(c dt / L) sub-reaches at the run''s highest inflow, leaving every reach with c dt / L at most 1 exactly as before.'
+  fixtures:
+  - notes/field_report_sunamganj_2026-04-04.txt
+  - networks/haor_northeast.cfg
+  - networks/ratings_haor_2026.csv
+  - events/2026_flash/boundary.csv
+  hidden_checks: The flash-flood run equals truth with Markuli peaking near 4,266 m3/s, and the monsoon network's results
+    are unchanged.
+- n: 7
+  theme: Fifty-one members in parallel
+  kind: optimise
+  hard:
+  - H5
+  turn1_intent: Route the weather centre's 51-member ensemble on all cores and write the agreed statistics, byte-for-byte
+    the same for any thread count.
+  fixtures:
+  - events/2024_ensemble/members.csv
+  - notes/ensemble.txt
+  hidden_checks: 'Hard (H5): the 1-thread statistics equal truth within 0.001, the 8-thread output is byte-identical to the
+    1-thread output, and two 8-thread runs are identical.'
+- n: 8
+  theme: A Bangla bulletin
+  kind: add
+  hard: []
+  turn1_intent: Stage lines for the district offices in Bangla with Bengali digits, saying how many centimetres above or below
+    danger each gauge is.
+  fixtures:
+  - config/station_names_bn.csv
+  - notes/bulletin_bn.txt
+  hidden_checks: The bulletin at step 120 equals the truth text, with Bengali digits and the right side of danger for every
+    gauge.
+- n: 9
+  theme: The cusec mode goes
+  kind: remove
+  hard:
+  - H17
+  turn1_intent: 'After students lost a week to a cusec config with metric data, the unit mode is retired: cusec configs are
+    refused with a pointer to a migrate command that writes SI files and a line-by-line report, and fk_set_units stays as
+    a stub so old programs link.'
+  fixtures:
+  - notes/retiring_cusec_mode.txt
+  - networks/legacy/gbm_main_1998_cusec.cfg
+  - networks/legacy/meghna_2004_cusec.cfg
+  - events/1998/boundary_cusec.csv
+  hidden_checks: 'Hard (H17): the 1998 cusec network is refused with a migrate hint; the migration report lists old and new
+    values for each length and width and the 960 boundary values; the migrated files route to truth; the v1 caller still links
+    and prints the same.'
+- n: 10
+  theme: Hot start for the daily forecast
+  kind: add
+  hard: []
+  turn1_intent: Save the state after a run and resume the next day's boundary from it, identical to running straight through.
+  fixtures:
+  - events/2024/boundary_part1.csv
+  - events/2024/boundary_part2.csv
+  - notes/hot_start.txt
+  hidden_checks: Routing part 1, saving, then part 2 from the state gives the second half of the uninterrupted 2024 run.
+assets:
+  manifest: assets/floodcore/ASSETS.md
+  file_manifest: assets/floodcore/MANIFEST.json
+  samples: assets/floodcore/samples/
+  generators: assets/floodcore/gen/
+  truth: assets/floodcore/truth/
+  check_inputs: assets/floodcore/check_inputs/
+checks:
+  dir: checks/floodcore/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Rust 1.100.1 stable, cargo --offline (no crates); x86_64-unknown-linux-gnu only; gcc (cc) and python3 for the
+    C and ctypes callers
+  system_libs: libc
+  system_packages:
+  - gcc
+  - python3
+  qa_tools: cc to compile the committed C callers; python3 (stdlib ctypes)
+  display: headless
+  jade_ok: true
+  jade_missing: 'nothing: Rust 1.100.1, gcc and python3 are on jade'
+  deps_by_session: {}
+  staging_per_session_mb:
+    s1: 0.2
+    s2: 0.01
+    s3: 0.3
+    s4: 0.01
+    s5: 0.01
+    s6: 0.02
+    s7: 0.95
+    s8: 0.01
+    s9: 0.02
+    s10: 0.06
+  staging_note: all inputs are small files committed with the card
+  build_dirs_mb:
+    vendor: 0
+    target: 150
+  peak_memory_check: none
+  asset_tier: generated
+  difficulty: 4

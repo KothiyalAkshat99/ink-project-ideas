@@ -1,0 +1,27 @@
+# ossreturn s10 -- Four years of history; incremental imports; correction run (optimise). Load under samples/big/ (gitignored, generated).
+session: 10
+rules:
+  R_reimport: "Turn 3: importing an unchanged export again does nothing; a changed one replaces only its own lines."
+specs:
+- id: s10.big_time
+  severity: unmissable
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "output"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s10_big.scr"}
+  expected:
+  - {compare: "timing", max_seconds: 300}
+  notes: "1014915 order lines over 12 quarters"
+  timeout: 900
+  how_they_know: "rebuilding the ledger and the correction run take most of an hour"
+- id: s10.no_spurious_corrections
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "corrections:pending"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s10_big.scr"}
+  expected: {compare: "regex", value: "(?m)\\A(?![\\s\\S]*^\\s*[A-Z]{2}\\s*[,;]\\s*20\\d\\d-?Q\\d)"}
+  notes: "the October 2025 rule file only changes Finland from September 2024; the history ends June 2024, so no corrections"
+  timeout: 900
+  how_they_know: "the correction run over 2021-2024 produced corrections although no rate changed for those quarters"
+- id: s10.reimport_noop
+  rule_id: R_reimport
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "return:2022Q1"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s10_reimport.scr"}
+  expected: {compare: "csv-equal", truth: "truth/s10/return_2022Q1.csv", header: "skip", tol: 0.005}
+  how_they_know: "importing the unchanged Q1 2022 export a second time doubled the quarter"

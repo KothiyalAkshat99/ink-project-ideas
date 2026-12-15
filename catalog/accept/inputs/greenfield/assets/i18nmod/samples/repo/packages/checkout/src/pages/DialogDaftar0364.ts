@@ -1,0 +1,14 @@
+// checkout/pages/DialogDaftar0364.ts
+// Dibuat oleh tim checkout. Jangan ubah format tanpa diskusi.
+import { t } from '../i18n';
+
+const fmtRp = (n: number): string => 'Rp' + Math.round(n).toLocaleString('id-ID');
+const tracker = { t: (event: string): string => event };
+
+export function renderDialogDaftar0364(items: { name: string; qty: number; price: number }[], total: number, status: string): string[] {
+  const lines: string[] = [];
+  lines.push(t('checkout.error.caption', { amount: fmtRp(total) }));
+  lines.push(t('checkout.dialog.title'));
+  return lines;
+}
+

@@ -1,0 +1,374 @@
+{
+  "version": 1,
+  "id": "asrun",
+  "title": "asrun: TV as-run reconciliation and make-goods (traffic schedules vs two playout systems' logs, broadcast days, breaks, make-good proposals, rate-card value, group delivery, affidavits)",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#41",
+  "about": "I'm a broadcast operations engineer at a company running five thematic cable channels. Master control's as-run logs and the traffic schedules disagree every day and sales hears about missed spots from the advertisers, I want a TypeScript tool of our own that reconciles what each channel actually aired against the schedule, proposes make-goods under the sales rules, puts a rate-card value on what went wrong and reports delivery per advertiser across the group, so we find the problems before the advertisers do.",
+  "persona": "Broadcast operations engineer at a company running five thematic cable channels; they look after master control's systems and write TypeScript tools for the operations team",
+  "stack": {
+    "language": "TypeScript 5.6 on Node.js 22",
+    "marker": "package.json",
+    "build": "npm ci --offline --cache vendor/npm-cache && npx tsc -p .",
+    "test": "node --test dist/",
+    "starter": "Empty project folder next to Jules's traffic/, asrun/, sales/, docs/ and notes/ folders; vendor/npm-cache/ holds typescript and @types/node. The model creates package.json, tsconfig.json, the asrun CLI (node:sqlite for the store, a hand-written terminal day view on node:readline and ANSI codes) and node:test tests. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "typescript 5.6.3 (dev)",
+        "@types/node 22.10.2 (dev)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Kids: what aired",
+      "kind": "add",
+      "intent": "sales keeps hearing about missed spots from the advertisers, so Jules is building asrun, a TypeScript command-line tool that reconciles what each channel actually aired against the traffic schedule and finds the problems first. Start with Kids, the simplest channel (traffic/KID/, asrun/KID/, 2-8 March, layouts in docs/): one command for one day that finds each scheduled spot in master control's log and writes the per-spot file described in docs/reconciliation-rules.md. Only the scheduled spots for now. The TypeScript compiler and Node typings are in vendor/npm-cache/; Node's built-ins (node:sqlite, node:test) for the rest. No internet.",
+      "fixtures": "`traffic/KID/`, `asrun/KID/`, `docs/traffic-export.md`, `docs/asrun-playout-a.md`, `docs/reconciliation-rules.md`",
+      "check": "Kids' reconciliation for 5 March and a held-out Kids day equal the truth; missed rows have empty actual and offset; the unscheduled commercial is listed; identical bytes on a second run.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "list commercials that played but were never scheduled",
+          "check": "unscheduled"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a copy that plays twice in an hour is matched to the wrong slot",
+          "check": "one-to-one"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "sales wants just the missed spots of a day with advertiser and product, and whether master control's log has the spot as skipped or has nothing at all",
+          "check": "missed list (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "running a day twice must give the same file",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "node:test tests from the week",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "The first week of Cooking and Motoring",
+      "kind": "reliability",
+      "intent": "Jules ran asrun on Cooking's first week (traffic/CKG, asrun/CKG, 9-15 March) and every spot after midnight came out missed, which cannot be true. Master control answered (notes/mcr-first-week.txt): the two sides count days differently. Make a Cooking day come out right from 06:00 until the channel closes, small hours included, starting with Monday 9 March, and leave Kids exactly as it was.",
+      "fixtures": "`traffic/CKG/`, `traffic/MTR/`, `asrun/CKG/`, `asrun/MTR/`, `notes/mcr-first-week.txt`",
+      "check": "Cooking's 9 March equals the truth with all 32 small-hours spots aired and written as 24:xx; a held-out Cooking night and Motoring's 11 March equal the truth; Kids unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "Motoring has the same nights (traffic/MTR, asrun/MTR), and nobody wants to run fourteen days by hand: one command for a week and a list of channels that writes every day's file and prints a night-by-night table of aired, early, late, missed and unscheduled, the worst nights marked (R_mtr_week)",
+          "check": "week run, summary"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a spot at 02:58 matched to the next broadcast day's 06:00 copy",
+          "check": "day boundary"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "Jules runs this at 07:00, when the log with last night's small hours is sometimes not there yet: such a day is reported as incomplete with the hours that are not covered, its spots are not called missed, and when the log arrives a second run finishes only the days that were open",
+          "check": "late logs (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests across midnight",
+          "check": "tests"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: broadcast days",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Breaks",
+      "kind": "add",
+      "intent": "a list of spots does not tell master control what went wrong on air; they think in breaks. Sales and traffic agreed what to look at per break (docs/break-rules.md). Build that: one command for a channel and a day that writes the break report the note describes, first for Cooking on 10 March.",
+      "fixtures": "`docs/break-rules.md`",
+      "check": "Cooking's 10 March break and spot-issue files equal the truth; Motoring's short copy and truncation are told apart; Motoring's break file equals the truth.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a 40-second spot that ran 30 seconds is called truncated",
+          "check": "short copy"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "traffic can only swap a wrong copy once, so they want it per copy and not per airing: over a week and all channels, each house ID whose copy has the wrong length, booked and real length, every airing so far, and the airings still to come in the schedules that are already in",
+          "check": "wrong copies over a week (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "when a day runs late, master control asks where it began: follow the offset through the day's breaks and programmes, name the programme or break where it jumped and by how much, when it was made up again, and which breaks were cut or dropped to get there",
+          "check": "delay trace from programme events (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests for each issue",
+          "check": "tests"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: the break report",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Day view and make-goods",
+      "kind": "add",
+      "intent": "for every missed spot sales owes the advertiser another one, and today someone hunts for a free break by hand. Let asrun propose them for Cooking's week of 9-15 March: from the avails (traffic/CKG/avails_2026-03-09_to_2026-03-22.csv) and sales/competitors.csv, under sales' own rules in docs/makegood-rules.md, one proposals file for the week. Proposals only for now.",
+      "fixtures": "`traffic/CKG/avails_2026-03-09_to_2026-03-22.csv`, `sales/competitors.csv`, `docs/makegood-rules.md`, `docs/traffic-import-format.md`",
+      "check": "Cooking's week of proposals places MG0309-001..003 in the right breaks and proposes all 18; booking two writes their import lines; the day view lists every advertiser with a missed spot.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "sales wants to look before they decide: a terminal day view of one channel's day, grouped by advertiser, discrepancies highlighted, with the proposal next to each missed spot, the keyboard to move between advertisers and to page through days, and a --snapshot mode that prints one frame (R_day_view)",
+          "check": "day view"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "two make-goods proposed into the same break overfill it",
+          "check": "capacity"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "nobody wants to type accepted proposals into traffic again: sales accepts by proposal id and asrun books them straight into the traffic system's import file (docs/traffic-import-format.md); what is already booked is not proposed or booked twice (R_book)",
+          "check": "auto-booking, X2 planted"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "a Brightline make-good lands next to a Morrow spot",
+          "check": "competitors"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests for placement",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: make-goods",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "The second playout system",
+      "kind": "support",
+      "intent": "Documentaries and Classic Films moved to the new playout centre in April, and asrun cannot read a line of what its software writes (docs/asrun-playout-b.md). Week 16, 13-19 April, is in for all five channels. Read the new logs next to the old ones, so that a day of Documentaries or Classic Films reconciles with the same command and the same file as a day of Kids.",
+      "fixtures": "`asrun/DOC/`, `asrun/CLS/`, `traffic/DOC/`, `traffic/CLS/`, `docs/asrun-playout-b.md`",
+      "check": "Documentaries' 14 April, Classic Films' 16 April and a held-out Documentaries day equal the truth; Kids (playout A) unchanged in the same week.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "every Documentaries spot is an hour early",
+          "check": "BST"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "spots between 00:00 and 01:00 local are missed",
+          "check": "UTC dates"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "more channels will move, and old weeks still have to be read: one small table says which playout system a channel is on and since which broadcast day, a day across the move takes each part from the right system, and a log in the wrong format for its channel is named instead of giving an empty day",
+          "check": "systems by date (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the new centre keeps its own clock, and a clock that is off looks like two hundred late spots: per channel and day the usual offset of everything that played, a warning when a whole day sits off by the same amount, the two systems side by side for the week, and the spots that are late beyond that",
+          "check": "clock check (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests with both formats",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: playout systems",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "No more auto-booking",
+      "kind": "remove",
+      "intent": "two make-goods that asrun booked by itself landed inside a programme Copperpan Cookware sponsors with kitchen exclusivity, and the sponsor invoked the clause (the story is in notes/sponsorship-clash.txt). asrun cannot see sponsorship deals, so it must not book any more. Take the booking out of asrun, the command and everything behind it; asrun proposes, sales confirms in traffic. What sales gets to work with comes next.",
+      "fixtures": "`notes/sponsorship-clash.txt`",
+      "check": "The week's proposals file equals the truth with the programme column; nothing is written under traffic-import/. The s4 booking spec accepts a clear removal message from here on.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "sales works through the proposals by hand now: the file names the programme each proposed break sits in, and next to it comes a worklist where sales marks every proposal confirmed or declined with a reason; asrun reads it back, keeps what is confirmed and proposes the next break outside that programme for what is declined (R_programme)",
+          "check": "proposals, worklist"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a cron line still calls the booking command",
+          "check": "clean refusal"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the Head of Sales wants to know what else is out there: go through every booking asrun ever wrote to traffic-import/ and list it with the programme it landed in, who sponsors that programme as far as the billboards in the schedule show it, and whether it has aired, the ones in a sponsored programme first",
+          "check": "audit of past bookings (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what sales should look at before confirming (explain only)",
+          "check": "handover"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: proposals, not bookings",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Money at risk",
+      "kind": "add",
+      "intent": "sales wants money, not counts (notes/rate-card-request.txt): value every discrepancy at rate card (sales/ratecard-2026.csv) less the advertiser's contract discount (sales/contract-discounts.csv) and produce a weekly money-at-risk report per advertiser across all five channels for Monday's meeting. First week: 2026-W16.",
+      "fixtures": "`sales/ratecard-2026.csv`, `sales/contract-discounts.csv`, `notes/rate-card-request.txt`",
+      "check": "The week-16 money-at-risk report equals the truth per advertiser and gives the week's total.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "a total line at the bottom, and below each advertiser in a second file the spots behind the amount with how each value came about, so sales can answer an agency on the phone (R_total)",
+          "check": "total, breakdown"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a 40-second spot is valued like a 30",
+          "check": "pro rata"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "there are fewer free seconds than missed spots, so sales wants to spend them where the money is: put a value on the make-good proposals (Cooking's week of 9-15 March is the one with avails), show what can still be won back in the free breaks and what is lost, and rank the proposals sales should confirm first",
+          "check": "money against avails (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests from the rate card",
+          "check": "tests"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README: valuation",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Billboards and promos",
+      "kind": "refactor",
+      "intent": "sponsors want proof that their billboards ran where they bought them, right before the programme, and so far asrun only knows commercials. Reconcile the billboards of a channel's day with the same command (`--type billboards`) by the billboard rules in notes/promos-and-billboards.txt, Motoring's 12 March first. The promos in that note come afterwards. Spot results must not change by a byte.",
+      "fixtures": "`notes/promos-and-billboards.txt`",
+      "check": "Motoring's 12 March billboards and Cooking's 10 March promos equal the truth; the misplaced billboard is flagged; Cooking's 11 March spot file unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a billboard that ran a minute early shows as aired",
+          "check": "placement"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the promotions team wants its half of the note: promos reconciled for a day, and over a week which campaigns moved the most and which promos hardly ran at all (R_promos)",
+          "check": "promos"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "three event types have left the matcher full of special cases: one matcher and a policy per type (window, statuses, what counts as right, whether it has a value or a make-good), so that a fourth type is a new policy and nothing else, with every file of the past weeks byte-identical before and after",
+          "check": "generalised matcher (no spec of its own; earlier checks run as regressions)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "how they can be sure the spot files did not change (explain only)",
+          "check": "golden files"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests per policy",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: event types",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "The group view",
+      "kind": "add",
+      "intent": "the commercial director sees five channels and five sets of files, and wants one report per week for the whole group: per advertiser, the spots booked, delivered and missed with their values, and the make-goods still owed, that is missed minus what sales has confirmed in traffic (sales/makegoods-confirmed-2026-w16.csv). Week 2026-W16 first.",
+      "fixtures": "`sales/makegoods-confirmed-2026-w16.csv`, `docs/affidavit-v1.md`",
+      "check": "The week-16 group report equals the truth; Meridian Bank's and Ironbridge Motors' affidavits equal the truth exactly.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the agencies ask for proof as well: an affidavit of broadcast per advertiser and week in the layout they receive today (docs/affidavit-v1.md) (R_affidavit)",
+          "check": "affidavit"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "an advertiser on two channels appears twice",
+          "check": "grouping"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "one week says little: the weeks on file side by side per advertiser, with the share delivered, the change and the make-goods owed running up over the weeks, weeks with days missing marked as such, and the advertisers that get worse at the top",
+          "check": "several weeks (no spec)"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "how long a quarter of group reports takes",
+          "check": "timing hint"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: group reporting",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Affidavit format 2",
+      "kind": "support",
+      "intent": "Harbour Media Agency wants affidavits in their format 2 from May (docs/affidavit-v2.md): different header lines, break and position, UTC aired times, booked and aired seconds. Agencies not on format 2 keep receiving v1 exactly as before, so the format version has to be explicit.",
+      "fixtures": "`docs/affidavit-v2.md`",
+      "check": "Format 2 affidavits for Meridian Bank and Ironbridge Motors equal the truth; Meridian's v1 is unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "aired_utc is local time in summer",
+          "check": "UTC"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "someone still runs every affidavit by hand: a small list says which agency has which advertisers and which format it gets, and one run writes the week's affidavits for all of them into a folder per agency, names the advertisers no agency covers, and never overwrites one that has already gone out",
+          "check": "per-agency delivery (no spec)"
+        },
+        {
+          "when": "turn 4 (wrap)",
+          "intent": "README: affidavit formats",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

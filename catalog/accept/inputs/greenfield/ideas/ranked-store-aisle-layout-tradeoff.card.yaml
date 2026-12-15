@@ -1,0 +1,255 @@
+# ranked-store-aisle-layout-tradeoff (aislesim): one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-store-aisle-layout-tradeoff.md. Written 2026-12-11 (Phase 2).
+project: aislesim-i1
+idea: ranked-store-aisle-layout-tradeoff
+model: null
+machine: null
+sessions: 10
+folder: aislesim-i1
+ses_prefix: gfasl
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: 'aislesim: store layout walk and queue trade-offs'
+about: 'aislesim: a Python 3.12 CLI (vendored ezdxf + shapely, networkx from s2, matplotlib from s3) for a grocery space-planning
+  analyst: reads AutoCAD 2010 DXF store plans (mm, blocks on layer 0, switched-off layers), walkable area and aisle widths,
+  shopper and roll-cage walks with squared 300/500 mm offsets, blocked aisle sections, a hand-written discrete-event checkout
+  simulation (express, SCO bank, outages, lane spill), accessible-route clearance audits, reproducible scenarios, POS-based
+  till-rate calibration and an A-vs-B decision pack (CSV + PNG). No web output.'
+stack:
+  language: Python 3.12, .venv from vendored manylinux cp312 wheels, pyproject console script aislesim, pytest
+  deps_by_session:
+    s1:
+    - ezdxf 1.4.5
+    - shapely 2.2.0
+    - pytest 8.4.2
+    s2:
+    - networkx 3.7
+    s3:
+    - matplotlib 3.11.2
+  not_used:
+  - simpy
+  - any pedestrian/crowd simulator
+  - geopandas
+  - scipy
+  - any web framework
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a space-planning analyst at a regional
+    grocery chain who scripts her analyses in Python and checks them against hand-worked cases'
+roadmap:
+- n: 1
+  theme: Floor plan in
+  kind: support
+  turn1_intent: 'Wants her own Python tool `aislesim` for store layout studies: walking, aisle room and checkout queues
+    for the layouts Store Design proposes, with every number traceable. First slice: read store 112''s floor plan (`store112/cad/store112_salesfloor_A_rev-C.dxf`,
+    their layer list in `store112/notes/design_team_layers.txt`) and print the walkable floor in m² and every aisle (the
+    `AISLE n` labels) with its clear width in metres. ezdxf, shapely and pytest are in `vendor/wheels`, no internet.'
+  fixtures:
+  - store112/cad/store112_salesfloor_A_rev-C.dxf
+  - store112/cad/store112_salesfloor_B_proposal.dxf
+  - store112/notes/design_team_layers.txt
+  hidden_checks: Walkable area 797.99 m2 (789.49 if the switched-off layer is counted, which is wrong); aisle widths 2.0-2.4
+    m with 1.5 m in aisle 7; narrowest 1.10 and 1.25 m; layout B 812.83 m2.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s1.yaml
+- n: 2
+  theme: Shopper walks
+  kind: add
+  turn1_intent: 'Wants walking distances measured the way she does by hand (`store112/notes/how_i_measure_walks.txt`: 300
+    mm off every fixture and wall, corners squared, shortest straight lines). Points are in `store112/routes/waypoints.toml`
+    in metres (the drawing is in mm). First one: door → bakery counter → till 3, which she made about 45 m with the scale
+    rule. networkx was added to the project for the routing graph.'
+  fixtures:
+  - store112/routes/waypoints.toml
+  - store112/notes/how_i_measure_walks.txt
+  hidden_checks: Door-bakery-till 3 is 44.91 m (rounded offsets give 44.39 and fail); door-till 1 14.06 m; door-dairy-checkout
+    56.40 m; goods-in-till 6 21.72 m; an unknown point is named.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s2.yaml
+- n: 3
+  theme: Parked cages
+  kind: add
+  turn1_intent: At 07:00 on Saturday the night fill and a dairy delivery leave kit in the aisles (`store112/routes/cages_sat_0700.csv`).
+    She thinks the roll cage in aisle 4 blocks it. Wants to know which aisle sections (aisle number + north or south half)
+    are blocked for shoppers with trolleys under the rules in `store112/notes/roll_cage_spec.txt`, and a PNG of the plan
+    with the blocked sections hatched for the night-fill lead. matplotlib was added to the project for the pictures.
+  fixtures:
+  - store112/routes/cages_sat_0700.csv
+  - store112/notes/roll_cage_spec.txt
+  hidden_checks: Sections 3S (0.88 m left) and 4N (0.80 m) blocked, 4S open; a point in 4N is unreachable; cage route goods-in
+    to aisle 3 front 31.69 m open, 32.64 m with the kit.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s3.yaml
+- n: 4
+  theme: Checkout queues
+  kind: add
+  turn1_intent: 'Simulate the Saturday front end from `store112/pos/arrivals_sat_2026-10-17.csv` (832 baskets reaching the
+    tills, 09:00–13:00) with the tills in `store112/pos/tills_A.toml` (five manned, till 6 express ≤ 10 items), following
+    her rules in `store112/notes/queue_rules.txt`. She worked two small cases by hand (`store112/pos/handworked/case_a_*`,
+    `case_b_*`) and the tool must match them exactly before she trusts Saturday. Print customers, mean and 90th-percentile
+    wait, the longest wait, and per till: served, mean wait, longest queue. Hand-written event code, no simulation package.'
+  fixtures:
+  - store112/pos/arrivals_sat_2026-10-17.csv
+  - store112/pos/tills_A.toml
+  - store112/pos/handworked/case_a_arrivals.csv
+  - store112/pos/handworked/case_a_tills.toml
+  - store112/pos/handworked/case_b_arrivals.csv
+  - store112/pos/handworked/case_b_tills.toml
+  - store112/notes/queue_rules.txt
+  hidden_checks: Case A mean wait 26.33 s (max 84); case B 42.8 s (max 166); Saturday 832 baskets mean 65.31 s, nearest-rank
+    p90 183 s; a bad time on line 214 is named.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s4.yaml
+- n: 5
+  theme: Two layouts
+  kind: add
+  turn1_intent: 'The design team proposes layout B (`store112/cad/store112_salesfloor_B_proposal.dxf`), and the first argument
+    will be about the tills: 5–6 make way for a six-unit self-checkout bank (`store112/pos/tills_B.toml`: one shared queue,
+    card/contactless only, ≤ 20 items, joined while fewer than 6 wait). Run the same Saturday arrivals through B''s tills
+    and print the same waits as for A.'
+  fixtures:
+  - store112/cad/store112_salesfloor_B_proposal.dxf
+  - store112/routes/departments_A.toml
+  - store112/routes/departments_B.toml
+  - store112/routes/baskets_sat_sample.csv
+  - store112/pos/tills_B.toml
+  hidden_checks: Mean walk A 83.79 m vs B 86.52 m; mean wait A 65.31 s vs B 29.46 s; B p90 112 s; walk p90 124.92 / 123.35
+    m.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s5.yaml
+- n: 6
+  theme: Accessible routes
+  kind: add
+  turn1_intent: 'The accessibility audit: the four routes in `store112/routes/accessible_routes.toml` checked against `store112/notes/clearance-rules.md`
+    (1200 mm clear; a pinch point no longer than 1 m may go down to 1000 mm; narrower than 1000 mm is not accessible). For
+    each route: pass/fail, the narrowest clear width and where.'
+  fixtures:
+  - store112/notes/clearance-rules.md
+  - store112/routes/accessible_routes.toml
+  hidden_checks: R1 fails at the 1.10 m bakery corridor (4 m long); R2 passes with a 1.10 m column pinch; R3 passes at 1.25
+    m; R4 passes with 1.10 m pinches; layout B R1 passes at 1.40 m.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s6.yaml
+- n: 7
+  theme: A till goes down
+  kind: add
+  turn1_intent: On the Saturday till 2's scanner failed 11:10–11:20 and till 5 went on break 12:30–12:45 (`store112/pos/till_events_sat_2026-10-17.csv`,
+    the POS export). Replay the day with those events under the front-end manager's policy (`store112/notes/till_outage_policy.txt`)
+    and show how the waits change, and where the queues spill out of the lanes into the front aisle (`store112/notes/front_end_spacing.txt`).
+  fixtures:
+  - store112/pos/till_events_sat_2026-10-17.csv
+  - store112/notes/till_outage_policy.txt
+  - store112/notes/front_end_spacing.txt
+  hidden_checks: Mean wait 90.22 s, p90 245 s with the events; till 1 spills into the aisle for 2213 s, up to 3.3 m; the no-events
+    run stays 65.31 s.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s7.yaml
+- n: 8
+  theme: Keep the variants
+  kind: refactor
+  turn1_intent: She keeps losing which drawing, tills file and parameters went with which run. Wants named scenarios ("approved",
+    "rejected", "outage") that keep their inputs and parameters, and that she can reopen months later, in a fresh process,
+    and rerun exactly.
+  fixtures:
+  - store112/cad/store112_salesfloor_A_rev-C.dxf
+  - store112/pos/tills_A.toml
+  - store112/pos/arrivals_sat_2026-10-17.csv
+  - store112/pos/till_events_sat_2026-10-17.csv
+  hidden_checks: A saved scenario reruns to 90.22 s, byte-identical twice; a revised drawing behind it is flagged, not silently
+    used.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s8.yaml
+- n: 9
+  theme: Calibrate staffing
+  kind: add
+  turn1_intent: 'The service-time defaults (12 s + 3 s/item + tender) came from the front-end manager, not data. Fit per
+    till a start time and seconds per item, plus one contactless and one cash offset relative to card shared by all tills,
+    by least squares on the POS export (`store112/pos/pos_transactions_sat_2026-10-17.csv`, completed sales only: status
+    OK). numpy is already in the project and may be used for the fit.'
+  fixtures:
+  - store112/pos/pos_transactions_sat_2026-10-17.csv
+  - store112/pos/observed_queue_counts_2026-10-17.csv
+  hidden_checks: Till 4 4.5565 s/item, cash +25.50 s, contactless -12.74 s, 832 completed sales used; fitted Saturday mean
+    39.14 s; defaults over-count till 3 by 1.0.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s9.yaml
+- n: 10
+  theme: Decision pack
+  kind: support
+  turn1_intent: 'The regional ops director wants something to read in two minutes before the refit board (`store112/notes/ops_director_request.txt`).
+    Start with the numbers: one metrics CSV with the basket sample''s walk mean and p90, the Saturday wait mean and p90
+    and the walkable area, for A, for B and the change. Finance will re-run it in March and must get the same file.'
+  fixtures:
+  - store112/notes/ops_director_request.txt
+  hidden_checks: CSV walk 83.79 / 86.52 m, wait 65.31 / 29.46 s, area 797.99 / 812.83 m2, failing routes 1 / 0; two PNGs;
+    a second run gives identical files.
+  check_specs: checks/ranked-store-aisle-layout-tradeoff/s10.yaml
+assets:
+  manifest: assets/ranked-store-aisle-layout-tradeoff/ASSETS.md
+  file_manifest: assets/ranked-store-aisle-layout-tradeoff/MANIFEST.json
+  samples: assets/ranked-store-aisle-layout-tradeoff/samples/
+  generators: assets/ranked-store-aisle-layout-tradeoff/gen/
+  truth: assets/ranked-store-aisle-layout-tradeoff/truth/
+  check_inputs: assets/ranked-store-aisle-layout-tradeoff/check_inputs/ (never staged)
+  placement: samples/store112/ -> store112/ next to the project before s1 (all sessions use it; gitignored)
+checks:
+  dir: checks/ranked-store-aisle-layout-tradeoff/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: python
+    version: '3.12'
+    tools:
+    - venv
+    - pip
+  system_libs: []
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - ezdxf==1.4.5
+    - shapely==2.2.0
+    - numpy==2.5.5
+    - fonttools==4.69.1
+    - pyparsing==3.3.3
+    - typing_extensions==4.16.0
+    - pytest==8.4.2
+    - iniconfig==2.1.0
+    - pluggy==1.6.0
+    - packaging==26.0
+    - pygments==2.19.2
+    s2:
+    - networkx==3.7
+    s3:
+    - matplotlib==3.11.2
+    - contourpy==1.4.0
+    - cycler==0.12.1
+    - kiwisolver==1.5.1
+    - pillow==12.1.1
+    - python-dateutil==2.9.0.post0
+    - six==1.17.0
+    s4: []
+    s5: []
+    s6: []
+    s7: []
+    s8: []
+    s9: []
+    s10: []
+  vendored: 'vendor/wheels: ~35 MB in s1 (numpy, shapely, ezdxf, fonttools, pytest), +networkx 2 MB in s2, +matplotlib set
+    ~15 MB in s3 (manylinux x86_64 cp312)'
+  qa_tools:
+  - file (PNG type and size)
+  display: headless
+  display_note: matplotlib Agg backend (MPLBACKEND=Agg); no window anywhere
+  network: none
+  staging_per_session_mb:
+    s1: 0.3
+    s2: 0.3
+    s3: 0.3
+    s4: 0.3
+    s5: 0.3
+    s6: 0.3
+    s7: 0.3
+    s8: 0.3
+    s9: 0.3
+    s10: 0.3
+  project_disk_mb: ~250 (.venv ~190, wheels ~50)
+  peak_ram_mb: 1024
+  difficulty: 3
+  asset_tier: generated

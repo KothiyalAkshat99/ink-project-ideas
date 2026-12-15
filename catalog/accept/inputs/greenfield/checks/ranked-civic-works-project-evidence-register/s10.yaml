@@ -1,0 +1,144 @@
+# ranked-civic-works-project-evidence-register s10 -- Final estimate + audit packet (support / remove)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 10
+rules:
+  R_packet: "Turn 5: the audit packet folder, every paid quantity with its reports, the change orders, decisions and estimate history; written twice it is the same."
+  R_overrun: 'Turn 4: an over/underrun table per item for the close-out letter.'
+  R_old_import: 'Turn 3: the old per-file import command is removed and tells scripts to use the folder import.'
+specs:
+- id: s10.final_estimate
+  rule_id: null
+  severity: unmissable
+  action:
+    name: pay_task
+    args:
+      task: estimate
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 8
+        final: true
+      setup: &id001
+      - import: '{in:s2}/dwr/2026-04'
+      - import: '{in:s2}/dwr/2026-05'
+      - paid_from_workbook: '{in:s3}/estimates/Estimate_01_workbook_export.csv'
+      - paid_from_workbook: '{in:s3}/estimates/Estimate_02_workbook_export.csv'
+      - apply_cos: '{in:s5}/change_orders/CO_log.csv'
+      - pay_estimate: 3
+      - import: '{in:s6}/dwr/2026-06'
+      - import: '{in:s7}/dwr/2026-07'
+      - subcontractors: '{in:s7}/contract/approved_subcontractors.csv'
+      - import: '{in:s8}/dwr/2026-08'
+      - resolve:
+          keep: 114-0209
+          drop: 114-0212
+          reason: Okafor was on the paver
+      - resolve:
+          keep: 114-0229
+          drop: 114-0233
+          reason: Okafor was on the paver
+      - pay_estimate: 4
+      - pay_estimate: 5
+      - pay_estimate: 6
+      - pay_estimate: 7
+      - import: '{in:s9}/dwr_export_2026'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s5: samples/s5
+    s6: samples/s6
+    s7: samples/s7
+    s8: samples/s8
+    s9: samples/s9
+  expected:
+  - compare: numeric
+    value: 4734679.15
+    tol: 0.005
+  - compare: numeric
+    value: 187053.04
+    tol: 0.005
+  - compare: numeric
+    value: 256391.29
+    tol: 0.005
+  how_they_know: 'final Estimate 8: $4,734,679.15 of work, retainage $187,053.04 released, $256,391.29 due'
+  timeout: 300
+- id: s10.audit_packet
+  rule_id: R_packet
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: audit
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options: {}
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: contains
+    value:
+    - 441E50300
+    - 611E10320
+    - 114-0212
+  - compare: numeric
+    value: 7180.0
+    tol: 0.005
+  - compare: numeric
+    value: 1950
+    tol: 0.5
+  how_they_know: the packet shows each paid quantity with its reports; the dropped reports appear in the decisions
+  timeout: 300
+- id: s10.packet_twice
+  rule_id: R_packet
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: audit
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options: {}
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: writing the packet again gives the same files
+  timeout: 300
+- id: s10.old_import_removed
+  rule_id: R_old_import
+  severity: minor
+  action:
+    name: pay_task
+    args:
+      task: old_import
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      files:
+      - '{in:s2}/dwr/2026-04/DWR_114-0001_2026-04-06_DO.csv'
+      options: {}
+  inputs: *id002
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    value: (?i)import
+    of: all
+  how_they_know: the old per-file import is gone and says which command replaced it
+- id: s10.overrun_table
+  rule_id: R_overrun
+  severity: minor
+  action:
+    name: pay_task
+    args:
+      task: overrun
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options: {}
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: numeric
+    truth: truth/s10.json
+    key: final_qty.203E10000
+    tol: 0.05
+  - compare: numeric
+    value: 130.0
+    tol: 0.05
+  how_they_know: 'close-out over/underrun table: excavation 8,866.0 CY, 130.0 % of contract'
+  timeout: 300

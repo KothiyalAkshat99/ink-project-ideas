@@ -1,0 +1,105 @@
+# nettingrun s5 -- The agreement, and yen (reliability). Hand-written 2026-12-12. Truth: truth/nettingrun.json.
+session: 5
+rules:
+  R_residual_line: 'Turn 3: the netting centre''s rounding difference is its own report line.'
+specs:
+- id: s5.jp01_jpy
+  severity: unmissable
+  action:
+    name: run_cycle
+    args:
+      month: 2025-04
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      new_entities: '{in:ne}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-04.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    ne: samples/notes/new_entities_2025.csv
+  expected:
+  - compare: numeric
+    truth: truth/nettingrun.json
+    key: s5.jp01_settle_jpy
+    tol: 0
+  - compare: regex
+    value: \A(?![\s\S]*66[ ,.]?526[ ,.]?360[.,]\d)
+  how_they_know: JP01's yen settlement has decimals or a different amount; the bank rejects it
+- id: s5.nl01
+  action:
+    name: run_cycle
+    args:
+      month: 2025-04
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      new_entities: '{in:ne}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-04.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    ne: samples/notes/new_entities_2025.csv
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s5.net_eur.NL01
+    tol: 0.005
+  how_they_know: NL01's April position does not carry the rounding residual
+- id: s5.residual_line
+  rule_id: R_residual_line
+  action:
+    name: run_cycle
+    args:
+      month: 2025-04
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      new_entities: '{in:ne}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-04.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    ne: samples/notes/new_entities_2025.csv
+  expected:
+    compare: regex
+    value: (?i)(residual|rounding|difference)[^\n]*-\s?0[.,]01\b
+  how_they_know: the report has no line showing the 0.01 the netting centre absorbed
+- id: s5.se01_sek
+  action:
+    name: run_cycle
+    args:
+      month: 2025-04
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      new_entities: '{in:ne}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-04.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    ne: samples/notes/new_entities_2025.csv
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s5.settle_local.SE01
+    tol: 0.005
+  how_they_know: SE01's SEK settlement is not rounded per the agreement
+- id: s5.march_kept
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s4.net_eur.FR03
+    tol: 0.02
+  how_they_know: March's FR03 position changed
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

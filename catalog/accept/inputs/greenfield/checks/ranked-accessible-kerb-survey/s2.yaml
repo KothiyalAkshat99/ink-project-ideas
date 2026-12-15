@@ -1,0 +1,77 @@
+# s2 -- Measurements and units (add). Truth: truth/truth.json (s2).
+session: 2
+rules: {R_gradient_ratio: 'Turn 4 (add): gradients typed as 1:N on the old form become percent (1:12 = 8.33 %).'}
+specs:
+- id: s2.over_count
+  severity: unmissable
+  action:
+    name: over_limit
+    args:
+      files: ['{in:w13a}', '{in:w13b}']
+      streets: '{in:st}'
+  inputs: {w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson, st: samples/kerbs/streets.csv}
+  expected: {compare: regex, value: '(?i)\b19\b[^\n]{0,40}(approach|over|above|flag|exceed)|(approach|over|above|flag|exceed)[^\n]{0,40}\b19\b'}
+  how_they_know: she ticked 19 approaches over 6 mm on the printed sheets of both tablets
+- id: s2.cm_converted
+  action:
+    name: over_limit
+    args:
+      files: ['{in:w13a}', '{in:w13b}']
+      streets: '{in:st}'
+  inputs: {w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson, st: samples/kerbs/streets.csv}
+  expected:
+    compare: contains
+    value: [DK-0233, DK-0240, DK-0243, DK-0230]
+  how_they_know: Zofia typed 1,2 (cm) at DK-0233 and 0.65 at DK-0243; both are over 6 mm and missing from the list
+- id: s2.boundary_not_over
+  action:
+    name: over_limit
+    args:
+      files: ['{in:w13a}', '{in:w13b}']
+      streets: '{in:st}'
+  inputs: {w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson, st: samples/kerbs/streets.csv}
+  expected:
+    compare: not-contains
+    value: [DK-0235, DK-0221, DK-0236, DK-0232]
+  how_they_know: 'DK-0235 was typed 0.6 cm and DK-0221 6 mm: exactly at the limit, not over it, yet they are flagged'
+- id: s2.unknown_not_zero
+  action:
+    name: crossing
+    args:
+      files: ['{in:w13a}', '{in:w13b}']
+      streets: '{in:st}'
+      ref: DK-0238
+  inputs: {w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: regex, value: '(?i)(unknown|not measured|no (value|measurement|reading)|missing|n/?m|blank|null)'}
+  how_they_know: the van was parked on DK-0238's kerb so nothing was measured; the tool shows 0 mm as if it were flush
+- id: s2.typed_kept
+  action:
+    name: crossing
+    args:
+      files: ['{in:w13a}', '{in:w13b}']
+      streets: '{in:st}'
+      ref: DK-0233
+  inputs: {w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: contains, value: '1,2'}
+  - {compare: numeric, truth: truth/truth.json, key: s2.ap.DK-0233_A.mm, match: any, tol: 0.05}
+  how_they_know: the record should still show what Zofia typed (1,2) next to the 12 mm
+- id: s2.gradient_ratio
+  rule_id: R_gradient_ratio
+  action:
+    name: crossing
+    args:
+      files: ['{in:w13a}', '{in:w13b}']
+      streets: '{in:st}'
+      ref: DK-0237
+  inputs: {w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s2.ap.DK-0237_B.grad, match: any, tol: 0.05}
+  how_they_know: DK-0237's far side was typed 1:10, which is 10 %, and the tool shows 1 or nothing
+- id: s2.tests_pass
+  action:
+    name: run_tests
+    args: {}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npm test fails

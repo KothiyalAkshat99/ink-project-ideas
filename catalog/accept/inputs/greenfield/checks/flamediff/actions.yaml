@@ -1,0 +1,70 @@
+# Abstract user actions for flamediff. Hand-written 2026-12-14 (next50 carding pass, w3).
+# Chen Yu's files sit in the project folder: elf/ (firmware ELFs), dumps/, notes/, soak/ (s3, s9; generated),
+# rma/ (s6), store/ and field/ (s10). Reports are text or CSV with a header; the adapter sorts folded lines and
+# picks CSV rows and columns by name, and those are the only normalisations it applies.
+actions:
+  fold:
+    does: writes folded stacks for one dump with the given ELF (or with the symbol store when store is set) and
+      returns the folded lines sorted by byte value
+    args:
+      dump: sample dump file
+      elf: firmware ELF, or empty when store is used
+      store: symbol store folder, or empty
+      fold_isr: true to ask for the interrupt-folding option, else false
+    result: folded lines (stack count) sorted by byte value; when the run fails, exit=<status> and the messages instead
+  top:
+    does: writes the top table for one dump (by function, or by source line) and returns the first n rows of the
+      chosen columns
+    args:
+      dump: sample dump file
+      elf: firmware ELF
+      by: function or line
+      n: number of rows
+      columns: list of column names after the first column
+    result: CSV with header, first n rows in the product's order
+  phases:
+    does: writes the per-phase top table for one dump, with a phase log or with the phases recorded in the dump,
+      and returns it
+    args:
+      dump: sample dump file
+      elf: firmware ELF
+      log: phase log file, or empty
+    result: CSV phase,function,self,self_pct in the product's order
+  lines:
+    does: writes the per-line view of one function for one dump and returns it
+    args:
+      dump: sample dump file
+      elf: firmware ELF
+      function: function name
+    result: CSV line,samples sorted by line
+  diff:
+    does: compares two dumps of two builds by function and returns the rows for the chosen functions, plus the
+      first k function names in the product's order
+    args:
+      base_dump: dump of the base build
+      base_elf: ELF of the base build
+      new_dump: dump of the new build
+      new_elf: ELF of the new build
+      functions: list of function names whose rows to return
+      k: how many leading function names to list
+    result: 'a line order=<f1>,<f2>,... then CSV function,base_self_pct,new_self_pct,delta for the chosen functions
+      (sorted by name)'
+  stats:
+    does: runs fold with the stats option on one dump and returns one counter from the stats line
+    args:
+      dump: sample dump file
+      elf: firmware ELF
+      field: samples, dwarf_lookups, torn or lost
+    result: the counter's value
+  refuse:
+    does: runs fold on a dump whose build matches neither the given ELF nor anything in the store, and returns
+      the messages and exit status
+    args:
+      dump: sample dump file
+      elf: firmware ELF, or empty
+      store: symbol store folder, or empty
+    result: messages and exit=<status>
+  run_tests:
+    does: runs the project's own test suite (cargo test --offline)
+    args: {}
+    result: the test output and exit status

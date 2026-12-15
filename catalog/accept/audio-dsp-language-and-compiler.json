@@ -1,0 +1,897 @@
+{
+  "version": 1,
+  "id": "audio-dsp-language-and-compiler",
+  "title": "Audio DSP language and compiler",
+  "collection": "long-horizon",
+  "source": "https://github.com/ParichayMago/ink-project-ideas/blob/main/large-projects/systems.md#33-audio-dsp-language-and-compiler",
+  "about": "patchc: an interpreter and compiler for her own signal-processing patch notation, with offline render to WAV, sample-accurate events, hot reload in a live desktop window (headless mode for checks), spectral blocks, voices, diagnostics, a host library and a versioned patch library. Sample-rate semantics, stateful feedback, code generation, real-time allocation and hot reload constrain the language.",
+  "persona": "DSP engineer who writes instrument patches in her own notation and tests every change on a small, repeatable example with her own measuring script",
+  "stack": {
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake C++ executable and a CTest smoke test that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "CLI11",
+        "doctest",
+        "nlohmann/json"
+      ],
+      "3": [
+        "system C++ compiler at runtime"
+      ],
+      "5": [
+        "SDL2 (system)",
+        "Dear ImGui"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Language and evaluator",
+      "kind": "add",
+      "intent": "Ines has written synth and filter patches in her own notation on paper for years (`patches/NOTATION.md`), and no existing DSP language runs it as she means it, sample by sample. She wants `patchc`, a C++ program of her own that does. First move: the plain test oscillator `patches/s1/sine440.dsp`. Implement only as much of the notation as that patch uses, evaluate it once per sample, and have `patchc render patch.dsp -o out.wav` write one second of 32-bit float WAV at 48 kHz, which she measures with `tools/wavstat.py`.",
+      "fixtures": "patches/NOTATION.md, patches/s1/sine440.dsp, delay1.dsp, gain_half.dsp, echo.dsp; audio/impulse_48k.wav, impulse_48k_1s.wav, tone_1k_48k.wav, silence_48k.wav; tools/wavstat.py.",
+      "check": "sine440 first samples within 1e-4, 440 Hz, RMS 0.3536; z1 puts an impulse at sample 1; gain 0.5 peaks a 0.8 tone at 0.4; echo taps 0.5 at 4800 and 0.25 at 9600; silence stays silent; parse errors name the line.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "patches that process a file: `--in input.wav`, with `patches/s1/delay1.dsp` on an impulse and `patches/s1/gain_half.dsp` on her 1 kHz tone",
+          "check": "input, `z1`, gain"
+        },
+        {
+          "when": "turn 5 (add+T)",
+          "intent": "`patches/s1/echo.dsp` uses its own past output (feedback): on the impulse she expects three taps",
+          "check": "feedback + delay"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "the render length is hers to choose: given seconds, or the length of the input when there is one",
+          "check": "CLI"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "she left a dangling `+` in a patch and got nothing useful back: a mistake in a patch must give an error that names the line",
+          "check": "parse errors"
+        },
+        {
+          "when": "If the opening check passes",
+          "intent": "Let me hear a parameter change in a running oscillator.",
+          "check": "Check measured frequency before and after a pitch change."
+        },
+        {
+          "when": "If the note changes pitch with block size",
+          "intent": "Keep oscillator state continuous across block boundaries.",
+          "check": "Compare frequency and phase across two block-size choices."
+        },
+        {
+          "when": "Pitch responds correctly to a parameter edit",
+          "intent": "Make a feedback path’s delay understandable.",
+          "check": "Send an impulse and locate echoes at known sample offsets."
+        },
+        {
+          "when": "A feedback delay is measurable",
+          "intent": "Point to the expression that has an invalid channel count.",
+          "check": "Connect mono and stereo under an unsupported operation."
+        },
+        {
+          "when": "Invalid channel counts point to the expression",
+          "intent": "Reopen a patch with the same starting state.",
+          "check": "Compare the first block of a deterministic oscillator."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can I audition a literal gain change?",
+          "check": "Halve a constant-gain patch. Output amplitude halves."
+        },
+        {
+          "when": "Output amplitude halves",
+          "intent": "What happens if we set gain to zero?",
+          "check": "Set gain to zero. Finite input renders silence."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we halve a constant-gain patch? I expected this result — output amplitude halves.",
+          "check": "Keep the original input and rerun the smallest failing step after the repair. Confirm that output amplitude halves."
+        },
+        {
+          "when": "Finite input renders silence",
+          "intent": "Can we restore unity?",
+          "check": "Restore unity. Output matches the original sample values."
+        },
+        {
+          "when": "Output matches the original sample values",
+          "intent": "Let’s keep a regression for the turn-four change alongside this case. It should catch a change where we restore unity and lose the expected result.",
+          "check": "On the earlier fixture, repeat the turn-four check. Connect mono and stereo under an unsupported operation. Then use the newer fixture to restore unity and confirm that output matches the original sample values."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me a three-level gain patch with known reference samples.",
+          "check": "Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — output amplitude halves, finite input renders silence, and output matches the original sample values."
+        }
+      ]
+    },
+    {
+      "theme": "Signal graphs and modules",
+      "kind": "add",
+      "intent": "Ines keeps copying the same small filter into her bigger instruments. She wants to write it once and use it several times: the `module` blocks of `patches/NOTATION.md`. First move: `patches/s2/two_onepoles.dsp`, the same one-pole in the left and in the right channel, on `audio/impulse_l0_r2400_stereo.wav` (an impulse in the left at 0, in the right at 2400).",
+      "fixtures": "patches/s2/two_onepoles.dsp, audio/impulse_l0_r2400_stereo.wav.",
+      "check": "Left decays 0.1, 0.09, 0.081; right stays exactly silent until its impulse at 2400 and then answers 0.1, 0.09; the left tail is undisturbed.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the right channel rings before its impulse",
+          "check": "shared state"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "with several instances she loses track of what feeds what: print the graph of a patch, every signal and module instance with its inputs, its delays and the feedback loops, as text and as a Graphviz file",
+          "check": "graph of instances"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "a module inside a module (two levels)",
+          "check": "nesting"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "she wants to hear inside: name any signals, also inside one instance (such as the `y` of the left filter), and get each of them as its own WAV next to the normal render",
+          "check": "taps per instance"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "how instance state is stored (explanation only)",
+          "check": "X2 seed"
+        },
+        {
+          "when": "If the opening check passes",
+          "intent": "Give each copy its own controls.",
+          "check": "Change cutoff in one and compare both outputs."
+        },
+        {
+          "when": "If one filter hears the other instance’s impulse",
+          "intent": "Keep module state private to its instance.",
+          "check": "Excite one copy and check silence in the other."
+        },
+        {
+          "when": "Both filter copies have independent state",
+          "intent": "Explain a feedback loop with no delay.",
+          "check": "Form an algebraic cycle and inspect the source locations."
+        },
+        {
+          "when": "The invalid cycle has a useful explanation",
+          "intent": "Keep module names clear through nesting.",
+          "check": "Inspect a parameter in two identically named child instances."
+        },
+        {
+          "when": "Nested instance names are distinguishable",
+          "intent": "Save the graph and render the impulse again.",
+          "check": "Compare sample count, channel order and both impulse responses."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can two patch instances keep independent delay memory?",
+          "check": "Feed an impulse to one delay instance. Only its output rings."
+        },
+        {
+          "when": "Only its output rings",
+          "intent": "Help me swap input connections.",
+          "check": "Swap input connections. Later input excites the other instance."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we feed an impulse to one delay instance? I expected this result — only its output rings.",
+          "check": "Record the discrepancy and retry the same steps after the fix. Confirm that only its output rings."
+        },
+        {
+          "when": "Later input excites the other instance",
+          "intent": "Next I want to clear one instance.",
+          "check": "Clear one instance. The other retains its pending tail."
+        },
+        {
+          "when": "The other retains its pending tail",
+          "intent": "Can we compare the turn-five example with what happens when we clear one instance? I want to be able to repeat both on the next build.",
+          "check": "On the earlier fixture, repeat the turn-five check. Compare sample count, channel order and both impulse responses. Then use the newer fixture to clear one instance and confirm that the other retains its pending tail."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Show which delay instance owns each impulse tail.",
+          "check": "Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — only its output rings, later input excites the other instance, and the other retains its pending tail."
+        }
+      ]
+    },
+    {
+      "theme": "Compiler backend",
+      "kind": "add",
+      "intent": "The evaluator is fine for small patches, but the 64-section test bank she is building takes far too long in it. She wants a second way to run a patch: `--engine compiled` generates C++, builds a shared object with the system compiler and loads it, with the same samples as the evaluator. Start with one filter, `patches/s3/biquad_lp.dsp`, on the impulse and on `audio/noise_10s_48k.wav`; the bank comes after.",
+      "fixtures": "patches/s3/biquad_lp.dsp, patches/s3/bank64.dsp, audio/noise_10s_48k.wav, audio/impulse_48k.wav.",
+      "check": "Biquad impulse response equals the reference within 1e-6 in both engines; filtered-noise RMS identical with blocks of 1, 64 and 1000; bank64 renders 10 s of noise compiled within a minute.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "compiled and evaluated differ after sample 63",
+          "check": "block boundaries (X1)"
+        },
+        {
+          "when": "turn 3 (L)",
+          "intent": "now the bank: `patches/s3/bank64.dsp` on the 10 seconds of noise must render compiled in a few seconds, and then on 10 minutes of noise without eating the memory",
+          "check": "speed"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a host will hand her patches small pieces, not whole files: `--block N` renders in blocks of that size, and 1, 64 and 1000 must give the same file",
+          "check": "state across blocks"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "compiled two_onepoles from s2",
+          "check": "modules in codegen"
+        },
+        {
+          "when": "turn 6 (W? (fallback T))",
+          "intent": "the speed fix uses float history and drifts",
+          "check": "precision"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "every render waits for the compiler again: keep the built patch and reuse it until the patch, the program or the compiler changes; show which were reused and let her clear them",
+          "check": "build cache"
+        },
+        {
+          "when": "If the opening check passes",
+          "intent": "Show where interpreted and compiled outputs first disagree.",
+          "check": "Compare a fixed input stream sample by sample."
+        },
+        {
+          "when": "If compiled output has an extra sample of delay",
+          "intent": "Align the evaluator and compiler on the first impulse.",
+          "check": "Compare the first differing sample across several block sizes."
+        },
+        {
+          "when": "The first differing sample can be localized",
+          "intent": "Keep state across odd block sizes.",
+          "check": "Render the same filter in blocks of 1, 63 and 256."
+        },
+        {
+          "when": "Different block boundaries preserve state",
+          "intent": "Make optimizations individually comparable.",
+          "check": "Toggle one optimization and inspect timing and numerical tolerance."
+        },
+        {
+          "when": "One optimization can be measured in isolation",
+          "intent": "Export a standalone offline render.",
+          "check": "Reopen its output and compare rate, duration and waveform with the evaluator."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can I compare compiler output with the evaluator?",
+          "check": "Render a fixed impulse through both paths. Samples agree within stated precision."
+        },
+        {
+          "when": "Samples agree within stated precision",
+          "intent": "Can we change block size?",
+          "check": "Change block size. Output length and event order stay fixed."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we render a fixed impulse through both paths? I expected this result — samples agree within stated precision.",
+          "check": "Repeat the turn-six test from its starting state. Confirm that samples agree within stated precision."
+        },
+        {
+          "when": "Output length and event order stay fixed",
+          "intent": "I’d also like to add a constant-foldable expression.",
+          "check": "Add a constant-foldable expression. Evaluated and compiled results still agree."
+        },
+        {
+          "when": "Evaluated and compiled results still agree",
+          "intent": "Can we keep a regression case for what happens when we add a constant-foldable expression? I’d like it exercised alongside the opening example.",
+          "check": "On the earlier fixture, repeat the turn-one check. Compile the same stateful filter and compare output with the interpreter on impulses, silence, and several block sizes. Then use the newer fixture to add a constant-foldable expression and confirm that evaluated and compiled results still agree."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me an evaluator and compiler sample comparison at two block sizes.",
+          "check": "Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — samples agree within stated precision, output length and event order stay fixed, and evaluated and compiled results still agree."
+        }
+      ]
+    },
+    {
+      "theme": "Control events",
+      "kind": "add",
+      "intent": "So far a patch just runs; now she wants to play it. Notes and parameter changes come from an event list (format at the end of `patches/NOTATION.md`) and must land on exactly the sample she writes. First in the evaluator: `patches/s4/synth.dsp` with `events/s4/block_events.txt` (a note at 37, gain changes at 100 and 130).",
+      "fixtures": "patches/s4/synth.dsp, events/s4/block_events.txt, events/s4/same_sample.txt.",
+      "check": "Onset at 37 or 38; gain steps exactly at 100 and 130 (samples 98-102 and 128-132 within 1e-4) in both engines with 256-sample blocks; two events at one sample apply in file order (0.75 wins).",
+      "followups": [
+        {
+          "when": "turn 2 (add (X))",
+          "intent": "the same list with `--engine compiled`, in blocks of 256: the changes must fall on the same samples, not at the start of the block",
+          "check": "X1"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "same-sample events in the wrong order",
+          "check": "tie order"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a fade is two hundred `set` lines today: a new event that moves a parameter from where it is to a value over so many samples, also when a `set` or another ramp interrupts it, the same in both engines",
+          "check": "ramps"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what happens to an event past the end (explanation only)",
+          "check": "edge"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "events + module instances",
+          "check": "params per instance"
+        },
+        {
+          "when": "If the opening check passes",
+          "intent": "Define what happens to equal-time events.",
+          "check": "Reverse their insertion order and inspect documented ordering."
+        },
+        {
+          "when": "If automation moves to a block edge",
+          "intent": "Honor the scheduled offset inside that block.",
+          "check": "Place an event halfway through a block and inspect the actual change sample."
+        },
+        {
+          "when": "Equal-time event ordering is clear",
+          "intent": "Let me ramp a parameter instead of stepping it.",
+          "check": "Observe adjacent samples through the transition."
+        },
+        {
+          "when": "Ramps behave differently from steps",
+          "intent": "Keep late events visible when they miss a deadline.",
+          "check": "Inject one late event and inspect the reported timing."
+        },
+        {
+          "when": "Late events remain observable",
+          "intent": "Repeat the phrase at another block size.",
+          "check": "Compare note onsets and automation boundaries in samples."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Let me place two events inside one audio block.",
+          "check": "Schedule two gain steps at distinct offsets. Each starts at its own sample."
+        },
+        {
+          "when": "Each starts at its own sample",
+          "intent": "Now I’d like to place both at the same offset.",
+          "check": "Place both at the same offset. The declared tie order determines the result."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we schedule two gain steps at distinct offsets? I expected this result — each starts at its own sample.",
+          "check": "Capture the failing case, then repeat it once after the change. Confirm that each starts at its own sample."
+        },
+        {
+          "when": "The declared tie order determines the result",
+          "intent": "Now help me split the audio block between events.",
+          "check": "Split the audio block between events. Output samples stay equivalent."
+        },
+        {
+          "when": "Output samples stay equivalent",
+          "intent": "Can we keep the turn-three example working when we split the audio block between events? Give me a repeatable check for both.",
+          "check": "On the earlier fixture, repeat the turn-three check. Observe adjacent samples through the transition. Then use the newer fixture to split the audio block between events and confirm that output samples stay equivalent."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Mark the event sample positions before and after splitting the block.",
+          "check": "Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — each starts at its own sample, the declared tie order determines the result, and output samples stay equivalent."
+        }
+      ]
+    },
+    {
+      "theme": "Live replacement",
+      "kind": "add",
+      "intent": "Edit a filter during a sustained note: hot reload that keeps filter memory by name and keeps playing when an edit fails; a headless live session records the audio and exports the state JSON.",
+      "fixtures": "patches/s5/lp_v1.dsp, lp_v2.dsp, lp_v3_broken.dsp, events/s5/hold_note.txt.",
+      "check": "No sample step above 0.05 around the reload at 24000; after the broken v3 at 36000 the v2 level continues within 2 %; the state JSON lists v1, v2 and the v3 error with its line; the screenshot is a PNG of at least 640x360.",
+      "followups": [
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the broken patch silences the output; and a failed reload must say on which line the error is",
+          "check": "error isolation"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "now the desktop window: the patch, a scope, the reload log and parameter sliders (also settable in headless mode), saving the patch file reloads it, and `--screenshot` writes the scope as a PNG without a display; SDL2 and Dear ImGui were added to the project (`third_party/imgui`, system SDL2)",
+          "check": "GUI + params, headless screenshot"
+        },
+        {
+          "when": "If the opening check passes",
+          "intent": "Keep the old patch sounding through a compile error.",
+          "check": "Introduce an incomplete expression while recording output."
+        },
+        {
+          "when": "If a failed edit silences the running patch",
+          "intent": "Keep the last successfully compiled patch active.",
+          "check": "Record through a syntax error and the following corrected edit."
+        },
+        {
+          "when": "An invalid edit leaves audio running",
+          "intent": "Tell me which state can carry into a replacement.",
+          "check": "Rename or resize a delay and inspect the migration result."
+        },
+        {
+          "when": "State migration is understandable",
+          "intent": "Make the transition between two valid patches audible on demand.",
+          "check": "Compare hard switch and fade on a sustained tone."
+        },
+        {
+          "when": "The switch between valid patches sounds intentional",
+          "intent": "Replay a saved edit sequence offline.",
+          "check": "Check continuity, sample count and recovery after the failing edit."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can a replacement preserve a ringing delay?",
+          "check": "Reload a compatible patch during a tail. The tail continues under the stated migration rule."
+        },
+        {
+          "when": "The tail continues under the stated migration rule",
+          "intent": "What happens if we change the delay state shape?",
+          "check": "Change the delay state shape. The migration decision is reported."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we reload a compatible patch during a tail? I expected this result — the tail continues under the stated migration rule.",
+          "check": "Keep the original input and rerun the smallest failing step after the repair. Confirm that the tail continues under the stated migration rule."
+        },
+        {
+          "when": "The migration decision is reported",
+          "intent": "Can we reload the original patch again?",
+          "check": "Reload the original patch again. The host remains able to produce valid audio."
+        },
+        {
+          "when": "The host remains able to produce valid audio",
+          "intent": "Let’s keep a regression for the turn-four change alongside this case. It should catch a change where we reload the original patch again and lose the expected result.",
+          "check": "On the earlier fixture, repeat the turn-four check. Compare hard switch and fade on a sustained tone. Then use the newer fixture to reload the original patch again and confirm that the host remains able to produce valid audio."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me an audio trace across a compatible and incompatible reload.",
+          "check": "Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — the tail continues under the stated migration rule, the migration decision is reported, and the host remains able to produce valid audio."
+        }
+      ]
+    },
+    {
+      "theme": "Spectral processing",
+      "kind": "add",
+      "intent": "She wants frequency-domain effects in her own notation, not in another program: the `spectral(...) { ... }` block of `patches/NOTATION.md`. Before she changes any bin, a block that changes nothing has to give her signal back: `patches/s6/identity_spectral.dsp` on `audio/tone_1500_48k.wav`, same pitch, same level.",
+      "fixtures": "patches/s6/identity_spectral.dsp, audio/tone_1500_48k.wav, audio/tone_1523_48k.wav.",
+      "check": "The identity block returns 1500 Hz at RMS 0.3536 within 1 %; the spectrum of 1500 Hz peaks in bin 32; the 1523 Hz tone shows bins 32 and 33.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the identity is 1.5× louder",
+          "check": "window normalisation"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "she wants to see what is in a file: `patchc spectrum` prints the strongest bins of a WAV with frequency and level; she tries the 1500 Hz tone and `audio/tone_1523_48k.wav`, which falls between two bins",
+          "check": "spectrum, leakage"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "now a real effect: inside the block she wants to work on the bins, silence everything below a level (a noise gate per bin) and cut above a frequency, with both as parameters she can change by events",
+          "check": "bin operations"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "latency of the spectral block (explanation only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "spectral block inside a module",
+          "check": "modules + spectral"
+        },
+        {
+          "when": "turn 7 (M)",
+          "intent": "a rectangular window option",
+          "check": "windows"
+        },
+        {
+          "when": "The reconstructed tone retains frequency and level",
+          "intent": "Isolate a frequency band.",
+          "check": "Mix two known tones. Only the selected band remains."
+        },
+        {
+          "when": "If the output pulses at frame boundaries",
+          "intent": "Show window overlap and normalization.",
+          "check": "Compare an impulse near two neighboring block boundaries."
+        },
+        {
+          "when": "Only the selected band remains",
+          "intent": "Change transform size.",
+          "check": "Inspect latency and resolution. Both changes are reported."
+        },
+        {
+          "when": "Both changes are reported",
+          "intent": "Process two channels independently.",
+          "check": "Use different channel tones. No unintended crossfeed appears."
+        },
+        {
+          "when": "No unintended crossfeed appears",
+          "intent": "Render an identity round-trip.",
+          "check": "Measure reconstruction error and delay on a deterministic sweep."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can I inspect spectral leakage.",
+          "check": "Analyze a bin-centered sine. Its strongest bin matches the tone."
+        },
+        {
+          "when": "Its strongest bin matches the tone",
+          "intent": "Help me shift the tone half a bin.",
+          "check": "Shift the tone half a bin. Energy spreads across neighboring bins."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we analyze a bin-centered sine? I expected this result — its strongest bin matches the tone.",
+          "check": "Record the discrepancy and retry the same steps after the fix. Confirm that its strongest bin matches the tone."
+        },
+        {
+          "when": "Energy spreads across neighboring bins",
+          "intent": "Next I want to change the window.",
+          "check": "Change the window. The measured sidelobes change with the window."
+        },
+        {
+          "when": "The measured sidelobes change with the window",
+          "intent": "Can we compare the turn-five example with what happens when we change the window? I want to be able to repeat both on the next build.",
+          "check": "On the earlier fixture, repeat the turn-five check. Measure reconstruction error and delay on a deterministic sweep. Then use the newer fixture to change the window and confirm that the measured sidelobes change with the window."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Prepare two windowed spectra with the input tone and bin centers marked.",
+          "check": "Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — its strongest bin matches the tone, energy spreads across neighboring bins, and the measured sidelobes change with the window."
+        }
+      ]
+    },
+    {
+      "theme": "Polyphonic voice allocation",
+      "kind": "add",
+      "intent": "Play chords through a patch written for one note: voices, note ids, release and stealing.",
+      "fixtures": "patches/s7/voice.dsp, events/s7/three_notes.txt, events/s7/steal.txt.",
+      "check": "220 and 330 Hz each at 0.3 in the first chord; after note 1 is released, 440 takes its voice while 330 keeps sounding and 220 is gone; with all voices busy the oldest note is stolen.",
+      "followups": [
+        {
+          "when": "Three independent pitch states sound",
+          "intent": "Repeat a pitch before releasing it.",
+          "check": "Inspect voice assignments. Both note lifetimes follow the declared policy."
+        },
+        {
+          "when": "If releasing one note silences the whole chord",
+          "intent": "Trace note identity to voice ownership.",
+          "check": "Release the middle pitch and inspect the remaining outputs."
+        },
+        {
+          "when": "Both note lifetimes follow the declared policy",
+          "intent": "Give this patch a fixed voice budget.",
+          "check": "Exceed the limit. The stolen voice is identifiable."
+        },
+        {
+          "when": "The stolen voice is identifiable",
+          "intent": "Keep release tails audible.",
+          "check": "Release the chord. Each envelope finishes predictably."
+        },
+        {
+          "when": "Each envelope finishes predictably",
+          "intent": "Replay a MIDI fixture.",
+          "check": "Compare allocations and rendered onset positions."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Let me reuse a voice after note release.",
+          "check": "Fill a two-voice patch. Both note IDs are active."
+        },
+        {
+          "when": "Both note IDs are active",
+          "intent": "Can we release one note before playing a third?",
+          "check": "Release one note before playing a third. The freed voice serves the third note."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we fill a two-voice patch? I expected this result — both note IDs are active.",
+          "check": "Repeat the turn-six test from its starting state. Confirm that both note IDs are active."
+        },
+        {
+          "when": "The freed voice serves the third note",
+          "intent": "I’d also like to send the old note’s final release.",
+          "check": "Send the old note’s final release. The newer note keeps sounding."
+        },
+        {
+          "when": "The newer note keeps sounding",
+          "intent": "Can we keep a regression case for what happens when we send the old note’s final release? I’d like it exercised alongside the opening example.",
+          "check": "On the earlier fixture, repeat the turn-one check. Trigger three distinct notes. Three independent pitch states sound. Then use the newer fixture to send the old note’s final release and confirm that the newer note keeps sounding."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Show the note-to-voice assignment as the released voice is reused.",
+          "check": "Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — both note IDs are active, the freed voice serves the third note, and the newer note keeps sounding."
+        }
+      ]
+    },
+    {
+      "theme": "Patch diagnostics",
+      "kind": "add",
+      "intent": "In the middle of a render a patch suddenly gave unusable output and cost her an afternoon of reading: `patches/s8/bad_log.dsp` with `events/s8/bad_depth.txt`. When that happens `patchc render` should tell her where it began: the first value that is not a number or not finite, with the name of the signal, the channel and the sample. The healthy channel must render as always.",
+      "fixtures": "patches/s8/bad_log.dsp, events/s8/bad_depth.txt.",
+      "check": "The report names node shape, the second channel and sample 12000; channel 0 keeps RMS 0.212 with no non-finite values; guard mode still names the node; the report is the same twice.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the report blames `right` not `shape`",
+          "check": "attribution"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "on stage she cannot stop for it: an option that puts 0 in place of such values, keeps playing and still reports where they came from, in both engines",
+          "check": "guard"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "most bad patches are not broken, just too loud or off centre: a table per named signal with peak, RMS, offset from zero and the first sample above full scale, so she sees which one starts it",
+          "check": "levels per signal"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "diagnostics in the live window state JSON",
+          "check": "diag + GUI"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "cost of checking every node (explanation only)",
+          "check": "design"
+        },
+        {
+          "when": "The first invalid numeric node and time are reported",
+          "intent": "Watch a signal without changing its sound.",
+          "check": "Add a probe. Output samples remain unchanged."
+        },
+        {
+          "when": "If every downstream node is blamed",
+          "intent": "Locate the earliest invalid operation.",
+          "check": "Compare a clean oscillator with one invalid control expression."
+        },
+        {
+          "when": "Output samples remain unchanged",
+          "intent": "Limit visualization overhead.",
+          "check": "Reduce the probe rate. Audio continues with bounded work."
+        },
+        {
+          "when": "Audio continues with bounded work",
+          "intent": "Trace clipped peaks to their inputs.",
+          "check": "Sum two signals. The first clipped sample is attributable."
+        },
+        {
+          "when": "The first clipped sample is attributable",
+          "intent": "Export a short diagnostic trace.",
+          "check": "Reproduce the numeric fault from its captured controls."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can diagnostics identify the bad channel?",
+          "check": "Feed a nonfinite value into one channel. The affected node and channel are named."
+        },
+        {
+          "when": "The affected node and channel are named",
+          "intent": "Now I’d like to bypass that input.",
+          "check": "Bypass that input. The neighboring channel remains healthy."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we feed a nonfinite value into one channel? I expected this result — the affected node and channel are named.",
+          "check": "Capture the failing case, then repeat it once after the change. Confirm that the affected node and channel are named."
+        },
+        {
+          "when": "The neighboring channel remains healthy",
+          "intent": "Now help me restore a finite value.",
+          "check": "Restore a finite value. The same block renders without the diagnostic."
+        },
+        {
+          "when": "The same block renders without the diagnostic",
+          "intent": "Can we keep the turn-three example working when we restore a finite value? Give me a repeatable check for both.",
+          "check": "On the earlier fixture, repeat the turn-three check. Reduce the probe rate. Audio continues with bounded work. Then use the newer fixture to restore a finite value and confirm that the same block renders without the diagnostic."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me the first affected channel and the clean block after repair.",
+          "check": "Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — the affected node and channel are named, the neighboring channel remains healthy, and the same block renders without the diagnostic."
+        }
+      ]
+    },
+    {
+      "theme": "Native host integration",
+      "kind": "add",
+      "intent": "A musician friend wants to use one of her patches inside his own desktop host. First move: `patchc build patch.dsp -o libpatch.so` makes a shared library with a small C interface, just enough to create a patch, process N frames and destroy it, and a little test host proves it: `patchhost libpatch.so in.wav out.wav --block 256` streams a file through. She tries `patches/s9/stereo_gain.dsp` on the 44.1 kHz file `audio/stereo_44k1_1000.wav`.",
+      "fixtures": "patches/s9/stereo_gain.dsp, audio/stereo_44k1_1000.wav.",
+      "check": "1000 frames in, 1000 out at 44.1 kHz in stereo; peaks halved and quartered; the last frame after a 232-frame block is exact (no stale tail); the host prints channels and rate.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the last block writes 256 frames",
+          "check": "X3"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the host's rate is ignored (48 kHz assumed)",
+          "check": "rate"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "his host has knobs and a keyboard: through the C interface he must be able to list the parameters with their defaults, set one and send notes at a frame inside a block; `patchhost` takes an event list like `patchc render` and gives the same samples",
+          "check": "ABI params and events"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "his host has to know what it loads: channels, sample rate and latency come from the library and `patchhost` prints them; for `patches/s6/identity_spectral.dsp` it uses the latency to line the output up with the input",
+          "check": "queries, latency compensation"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "he puts the same patch on two tracks: several copies in one process, each with its own memory and parameters and run from different threads, with a small C example and header he can build without her program",
+          "check": "instances, header"
+        },
+        {
+          "when": "turn 7 (O? (fallback T))",
+          "intent": "compiled renders from s3 changed",
+          "check": "regression"
+        },
+        {
+          "when": "Audio passes with declared channels and rate",
+          "intent": "Expose named parameters.",
+          "check": "Automate one control. Its unit and range match the patch."
+        },
+        {
+          "when": "If the first block is silent unexpectedly",
+          "intent": "Inspect initialization and latency reporting.",
+          "check": "Compare the host’s first impulse with standalone rendering."
+        },
+        {
+          "when": "Its unit and range match the patch",
+          "intent": "Save host session state.",
+          "check": "Reopen. The patch and settings are restored."
+        },
+        {
+          "when": "The patch and settings are restored",
+          "intent": "Change the device sample rate.",
+          "check": "Replay a reference tone. Pitch remains correct."
+        },
+        {
+          "when": "Pitch remains correct",
+          "intent": "Test two simultaneous instances.",
+          "check": "Compare independent states through a saved session."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can a host process a short final block?",
+          "check": "Send fewer frames than the usual block size. Exactly those frames are written."
+        },
+        {
+          "when": "Exactly those frames are written",
+          "intent": "What happens if we follow it with a full silent block?",
+          "check": "Follow it with a full silent block. No stale tail samples leak from unused storage."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we send fewer frames than the usual block size? I expected this result — exactly those frames are written.",
+          "check": "Keep the original input and rerun the smallest failing step after the repair. Confirm that exactly those frames are written."
+        },
+        {
+          "when": "No stale tail samples leak from unused storage",
+          "intent": "Can we change sample rate between sessions?",
+          "check": "Change sample rate between sessions. The reported patch rate matches the host."
+        },
+        {
+          "when": "The reported patch rate matches the host",
+          "intent": "Let’s keep a regression for the turn-four change alongside this case. It should catch a change where we change sample rate between sessions and lose the expected result.",
+          "check": "On the earlier fixture, repeat the turn-four check. Replay a reference tone. Pitch remains correct. Then use the newer fixture to change sample rate between sessions and confirm that the reported patch rate matches the host."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me a host fixture with a short final block and a following silent block.",
+          "check": "Have a second reviewer replay turns six through eight from the same starting state. Use the handoff to verify all three observations — exactly those frames are written, no stale tail samples leak from unused storage, and the reported patch rate matches the host."
+        }
+      ]
+    },
+    {
+      "theme": "Patch library evolution",
+      "kind": "add",
+      "intent": "Her patches share modules by copy and paste, and each time she improves one, older music changes or breaks. She wants a patch library with versions: modules live in a folder (`library/filters/onepole/1.0`, `1.1`), a patch says which one it was written for with the `uses` line of her notation, and it keeps getting exactly that one. First move: `patches/s10/warm_lead.dsp` renders from the library; patches without `uses` stay as they are.",
+      "fixtures": "patches/s10/warm_lead.dsp, patches/s10/warm_lead_old.preset, library/filters/onepole/1.0/onepole.dsp, library/filters/onepole/1.1/onepole.dsp.",
+      "check": "warm_lead renders at the reference level with onepole 1.1; the old preset maps cutoff_hz 1200 to cutoff and says so; the package renders the same alone; the s1 sine still has RMS 0.3536.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "her old preset `patches/s10/warm_lead_old.preset` was saved with onepole 1.0, where `cutoff` was still `cutoff_hz`: presets load, and an old name goes to the new one with a note, never silently dropped",
+          "check": "mapping"
+        },
+        {
+          "when": "turn 3 (O? (fallback T))",
+          "intent": "s1 patches still render the same",
+          "check": "regression"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the friend does not have her library: pack a patch with the modules and the preset it needs into one folder that renders on a machine without the library",
+          "check": "package"
+        },
+        {
+          "when": "turn 5 (outside)",
+          "intent": "the musician friend installs the package on a clean folder",
+          "check": "handover"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "before she publishes a new version of a module: render every patch that uses it with the old and the new one, and list which ones sound different, from what sample and by how much",
+          "check": "version comparison"
+        },
+        {
+          "when": "turn 7 (Q)",
+          "intent": "what is still fragile (explanation only)",
+          "check": "honesty"
+        },
+        {
+          "when": "A clean installation renders its reference tone",
+          "intent": "Introduce a compatible control.",
+          "check": "Open an older preset. Existing values survive."
+        },
+        {
+          "when": "If the wrong module revision loads",
+          "intent": "Show the resolved module identities.",
+          "check": "Install two revisions and inspect the recorded dependency."
+        },
+        {
+          "when": "Existing values survive",
+          "intent": "Deprecate a parameter visibly.",
+          "check": "Load its older name. Migration is reported."
+        },
+        {
+          "when": "Migration is reported",
+          "intent": "Compare two library releases.",
+          "check": "Render the same fixture. Intentional sound differences are attributable."
+        },
+        {
+          "when": "Intentional sound differences are attributable",
+          "intent": "Restore the older release.",
+          "check": "Reload its locked dependency set and compare the output."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can I migrate a renamed patch parameter?",
+          "check": "Load a preset using the old parameter name. Its mapped value is visible."
+        },
+        {
+          "when": "Its mapped value is visible",
+          "intent": "Help me load a preset missing the field.",
+          "check": "Load a preset missing the field. The documented default applies."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we load a preset using the old parameter name? I expected this result — its mapped value is visible.",
+          "check": "Record the discrepancy and retry the same steps after the fix. Confirm that its mapped value is visible."
+        },
+        {
+          "when": "The documented default applies",
+          "intent": "Next I want to resave the migrated preset.",
+          "check": "Resave the migrated preset. Reopening preserves the mapped value."
+        },
+        {
+          "when": "Reopening preserves the mapped value",
+          "intent": "Can we compare the turn-five example with what happens when we resave the migrated preset? I want to be able to repeat both on the next build.",
+          "check": "On the earlier fixture, repeat the turn-five check. Reload its locked dependency set and compare the output. Then use the newer fixture to resave the migrated preset and confirm that reopening preserves the mapped value."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Prepare a migrated preset with the old and new parameter names identified.",
+          "check": "Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — its mapped value is visible, the documented default applies, and reopening preserves the mapped value."
+        }
+      ]
+    }
+  ]
+}

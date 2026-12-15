@@ -1,0 +1,94 @@
+# Abstract user actions for dockproof (ranked-damaged-parcel-photo-sequence). Hand-written 2026-12-11 (phase 2).
+# Sanne's files are in claims/ next to the project; actions name them by absolute path. Every action works on a fresh
+# case store: the adapter imports what the action lists, in the order given, then asks its question.
+actions:
+  import_photos:
+    does: imports a photo folder against the WMS scan export (optionally with the handheld clock list) and lists where
+      every photo landed
+    args:
+      photos: absolute path of the photo folder
+      scans: absolute path of the scan export CSV
+      devices: optional absolute path of the handheld clock list (s7 on)
+    result: CSV with the header sscc,checkpoint,photo, one row per photo; checkpoint is the WMS name (INBOUND_DOCK,
+      PUTAWAY, PICK, OUTBOUND, CARRIER_HANDOVER), UNMATCHED (sscc empty) when it belongs to no scan, AMBIGUOUS (sscc
+      empty) when it could belong to more than one parcel
+  parcel_timeline:
+    does: prints one parcel's timeline (checkpoints in order with local scan time, photos and the checkpoint's evidence
+      status) after importing the given files
+    args:
+      photos: absolute path of the photo folder
+      scans: absolute path of the scan export CSV
+      sscc: the 18-digit SSCC
+      codes: optional list of absolute paths of coding CSVs, imported in order
+      devices: optional absolute path of the handheld clock list
+    result: CSV with the header checkpoint,scan_time_local,photos,status (photos space-separated; status as the product
+      words it, e.g. OK, DAMAGED, NO_EVIDENCE, DISPUTED)
+  first_damage:
+    does: computes the first-damage call for every parcel after importing photos, scans, coding files (and optionally
+      clocks, late photos, recorded decisions)
+    args:
+      photos: absolute path of the photo folder
+      scans: absolute path of the scan export CSV
+      codes: list of absolute paths of coding CSVs, imported in order
+      devices: optional absolute path of the handheld clock list
+      late: optional absolute path of a folder of late photos (imported right after the day's photos, before the coding files)
+    result: CSV with the header sscc,first_damage,last_ok,certainty; first_damage NONE when no damage, last_ok NONE when
+      no checkpoint before it is evidenced OK; certainty CERTAIN, UNCERTAIN, DISPUTED or - (before the product has
+      the idea)
+  import_codes:
+    does: imports a coding CSV (photo, code, coder, coded_at, note) into a case that already has the day's photos
+    args:
+      photos: absolute path of the photo folder
+      scans: absolute path of the scan export CSV
+      codes: absolute path of the coding CSV
+    result: stdout and stderr of the import; the exit code is the product's
+  photo_views:
+    does: shows every coder's view of one photo (who coded what, when)
+    args:
+      photos: absolute path of the photo folder
+      scans: absolute path of the scan export CSV
+      codes: list of absolute paths of coding CSVs, imported in order
+      photo: the photo file name
+    result: the views as printed
+  view_snapshot:
+    does: opens the claims-desk window on one parcel without a screen (headless), saves a PNG of the timeline view and
+      the view's state export (JSON)
+    args:
+      photos: absolute path of the photo folder
+      scans: absolute path of the scan export CSV
+      sscc: the 18-digit SSCC
+    result: the state JSON text; the PNG is an output file
+  redact_probe:
+    does: redacts one photo with the desk's marks, then runs the QA probe (check-time tool) on the redacted copy and
+      prints the original's sha256 afterwards
+    args:
+      photo: absolute path of the photo
+      marks: absolute path of the marks CSV
+      probe: absolute path of jpegprobe.py (check-time tool, not the product)
+      region: x y w h of the marked box, as given to the probe
+    result: the probe output (size, image_mean, region_mean, gps, datetime_original) then `sha256 <hex>` of the original
+  decisions_status:
+    does: imports everything including the recorded decisions and the late photos, then lists the decisions that are
+      stale
+    args:
+      photos: absolute path of the photo folder
+      scans: absolute path of the scan export CSV
+      codes: list of coding CSVs
+      devices: absolute path of the handheld clock list
+      decisions: absolute path of the claims-desk decisions CSV
+      late: absolute path of the late-photo folder (imported right after the day's photos)
+    result: the stale-decision report as printed (sscc, what was decided, what the evidence says now)
+  export_packet:
+    does: exports the carrier claim packet for one parcel and reads it back (zip listing, SHA256SUMS, withheld list,
+      timeline, and the QA probe over every JPEG in the packet)
+    args:
+      photos: absolute path of the photo folder
+      scans: absolute path of the scan export CSV
+      codes: list of coding CSVs
+      devices: absolute path of the handheld clock list
+      labels: absolute path of the label close-up folder
+      marks: absolute path of the marks CSV
+      claim: claim number
+      sscc: the 18-digit SSCC
+      probe: absolute path of jpegprobe.py (check-time tool)
+    result: "the zip listing, then each text file in the packet, then for each JPEG: its name and the probe output"

@@ -1,0 +1,450 @@
+{
+  "version": 1,
+  "id": "cuelite",
+  "title": "cuelite: an unattended lighting playback engine for a museum's foyer and facade (show files, a cue stack with exact crossfades, Art-Net output, sandboxed Lua effects from visiting designers with counted work, a schedule on Berlin's calendar and the district's light permit, an edit console with undo, show format 2 with 16-bit channels, several stacks in one show)",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#48",
+  "about": "I am a lighting programmer in Berlin and look after the permanent lighting installation of a museum of industrial culture in a converted boiler house: the foyer, the main hall and the lit facade on the canal. It runs unattended for months, and visiting designers bring Lua effects for each exhibition; at one opening a guest script froze the whole building. I am writing the playback engine in C with Lua 5.4 built in from source: show files in a text format I can keep in git, a cue stack with exact integer crossfades, ArtDmx to the Art-Net nodes, a simulated clock so I can render any stretch of a show and compare frames byte for byte, a sandbox in which a bad script is stopped without touching anything else, effects hosted without wasted work on a small box, a schedule that knows Berlin's holidays, summer time and the district's light permit, an edit console with real undo, a second show format for 16-bit moving heads that leaves old shows alone, and later two stacks in one show.",
+  "persona": "Lighting programmer (twelve years on desks, writes C tools, knows Lua and Art-Net) looking after a museum's permanent installation in Berlin; knows DMX, patching and fades better than the code",
+  "stack": {
+    "language": "C11 (GCC 13, make) with Lua 5.4.7 vendored as source and built into the program",
+    "marker": "Makefile",
+    "build": "make",
+    "test": "make test",
+    "starter": "Empty project folder next to Jonas's docs/ (SHOW, PLAYBACK, ARTNET), shows/foyer.show, scripts/foyer-evening.txt and third_party/lua-5.4.7/ (the official Lua 5.4.7 source: Makefile, README, src/) with LUA-LICENSE.txt; notes/, effects/, guest/ and further docs and shows arrive with their sessions. No internet, no system Lua. The model creates the Makefile, src/ and tests/. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "Lua 5.4.7 (vendored source, MIT)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Show files, the stack and Art-Net",
+      "kind": "add",
+      "intent": "Jonas is writing `cuelite`, a small, dependable playback engine in C for the lights of the museum's permanent installation, to replace their weekend Python prototype: the installation runs unattended for months, with nobody in the building at 2 a.m. to press GO. GCC and make only, offline. Nobody can check 44 frames a second by eye, so the first step is the test render: `cuelite render SHOW --frames N --clock sim --out FRAMES` reads shows/foyer.show as docs/SHOW.md says and writes the frames of one GO at frame 0. From docs/PLAYBACK.md that needs only the clock, the crossfade and the frame layout for now.",
+      "fixtures": "`docs/SHOW.md`, `docs/PLAYBACK.md`, `docs/ARTNET.md`, `shows/foyer.show`, `scripts/foyer-evening.txt`, `third_party/lua-5.4.7/`, `third_party/LUA-LICENSE.txt`",
+      "check": "The foyer for 600 frames and with an evening script (GO during a fade, BACK, GOTO 4.5, GO past the last cue, a missing cue) gives the truth's frames, channels on every frame and log; a second two-universe show likewise; ArtDmx dumps byte for byte with the sequence wrapping 255 to 1; a show with an unknown fixture refused naming line 34; the README carries the Art-Net credit.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "an evening is more than one GO: `--script FILE` on render with GO, BACK and GOTO as docs/PLAYBACK.md says, starting with scripts/foyer-evening.txt (R_script)",
+          "check": "cue stack, scripts"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a fade from 0 to 255 over 2.5 s is at 127 where the old desk showed 128",
+          "check": "rounding half away from zero"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "GO in the middle of the 10 s fade jumped back to the old cue's levels before fading",
+          "check": "fade from current output"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`--log FILE`: which cue started at which frame, and which commands were ignored and why, so an evening can be read back (R_log)",
+          "check": "log"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the building's nodes speak Art-Net: ArtDmx exactly as docs/ARTNET.md says, `--artnet FILE` on render dumping the packets back to back, `cuelite run SHOW --artnet-to ADDRESS` as the live mode, the Artistic Licence credit in the README (R_artnet)",
+          "check": "packets"
+        },
+        {
+          "when": "turn 7 (B?)",
+          "intent": "the node logs a sequence jump after packet 255",
+          "check": "wrap to 1, never 0"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "tests that render short shows and compare frames",
+          "check": "tests"
+        },
+        {
+          "when": "turn 9 (wrap)",
+          "intent": "README: the format, the commands, the Art-Net credit",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Lua effects",
+      "kind": "add",
+      "intent": "the museum lets visiting designers bring lighting effects, so cues must be able to run Lua: the 5.4.7 in third_party/ compiled into the engine, and the house effects in effects/ playing in shows/hall.show with scripts/hall-rehearsal.txt. From docs/EFFECTS.md that is the `effect` line, what the script sees and the `frame` call for now; first Jonas wants to see the wave, the chase and the candles move in the rendered frames.",
+      "fixtures": "`docs/EFFECTS.md`, `effects/`, `shows/hall.show`, `scripts/hall-rehearsal.txt`",
+      "check": "The hall rehearsal (flicker, wave, chase and breathe, fades out of effects, BACK restarting effects) gives the truth's frames, effect channels and log with print lines (after s8: without them); a second hall show with an effect that does not compile gives the truth's frames and the stop line at its cue's start.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "going back to the wave cue continued the chase where it had stopped",
+          "check": "fresh state per start"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a designer wants to see what their effect is doing: `print` from a script goes to the log of the render as docs/EFFECTS.md says, in order with the cue lines (R_print)",
+          "check": "print lines in `--log`"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "one broken script must not take the render down: a script that does not compile, has no `frame` or raises an error is stopped for its cue as docs/EFFECTS.md says, its channels back on the cue's levels, with a line in the log (R_stop)",
+          "check": "stop on error"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "designers have no show file at home: `cuelite try SCRIPT --count N --seconds S [key=value ...]` runs one effect on its own over N fixtures and draws the levels in the terminal, a row per tenth of a second, with `--csv FILE` for every frame (no spec)",
+          "check": "an effect without a show"
+        },
+        {
+          "when": "turn 6 (B?)",
+          "intent": "a designer's `out[i] = \"200\"` lit the fixture",
+          "check": "numbers only"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests rendering each house effect on a small show",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README: writing an effect",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Guest scripts cannot hurt the show",
+      "kind": "add",
+      "intent": "at the Glut opening one guest designer's script froze the whole building (notes/glut-opening.txt; the scripts are in guest/ as sent). The museum will go on letting guests bring scripts, so the engine has to survive them as docs/SANDBOX.md says. Jonas tests it the way they test everything: render shows/glut.show with scripts/glut.txt on the simulated clock, read the stop lines in the log, and expect every frame of the well-behaved effects as if the bad ones were not there.",
+      "fixtures": "`docs/SANDBOX.md`, `notes/glut-opening.txt`, `guest/`, `shows/glut.show`, `scripts/glut.txt`",
+      "check": "HARD H11: the Glut show of guest scripts (a spinning loop, a pcall-wrapped loop, a 2 MB string inside pcall, os.execute, a 2-million-entry table, load, a script replacing math.sin, NaN and string values) and a second guest show give the truth's frames, a channel of every group on every frame, and stop lines with the truth's frame and reason (instructions, memory, error).",
+      "hard": [
+        "H11"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "patient.lua still runs forever even though the hook fires",
+          "check": "pcall cannot catch the stop"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Jonas cannot read every script before every opening: `cuelite vet guest/*.lua` runs each script on its own for a minute of frames and prints one line per script: passes or the stop reason and frame, the most instructions any `frame` call took and the memory peak, each as a share of its limit (no spec)",
+          "check": "vetting before an opening"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a script can be legal and still ugly at 20:00 with guests in the room: commands `HALT NAME` and `RESUME NAME` in scripts and in `cuelite run` take one effect out by hand (its channels on the cue's levels, a line in the log) and bring it back, without touching the cue or the other effects (no spec)",
+          "check": "stopping one effect by hand"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "greedy.lua is never stopped: its pcall gets false and it carries on",
+          "check": "refused allocation stops it"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "why the budget is in instructions and not in milliseconds (explain only)",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "a test per guest script",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README: what guest designers may and may not do",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "The facade box at 100 %",
+      "kind": "optimise",
+      "intent": "the facade (shows/facade.show, 96 bars) puts the box in the cellar at 100 % and visitors film the stutter (notes/pi-load.txt). Jonas wants exactly the same frames with the Lua side doing only the effects' own work. The measure is `--stats` on render as docs/STATS.md says, over scripts/facade-night.txt (4,400 frames), and the targets are the note's: at most 12,000,000 instructions and 40,000 allocations.",
+      "fixtures": "`docs/STATS.md`, `notes/pi-load.txt`, `shows/facade.show`, `scripts/facade-night.txt`",
+      "check": "HARD H12: the facade night (96 bars, 4 universes, 4,400 frames on the simulated clock) and a second facade show give the truth's frames, and the product's --stats report at most 12,000,000 Lua instructions and 40,000 allocations for each (efficient host 9.2M / 6.8k, naive 26.5M / 1.3M).",
+      "hard": [
+        "H12"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the counters say 0 instructions for a show with effects",
+          "check": "the hook counts"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "after the change, the comet on row 3 is one frame behind",
+          "check": "same frames"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the totals do not say whom to write to: `--stats-by effect` lists each effect of the show with its frames, instructions, allocations and worst frame, heaviest first (no spec)",
+          "check": "cost per effect"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "Jonas compares renders by checksum and learns only that they differ: `cuelite compare SHOW A B` reads two frame files and names the first frame, fixture and channel that differ with both values, then how many frames differ per fixture; exit 1 when they differ (no spec)",
+          "check": "comparing two renders"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "where the allocations went (explain only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: the counters and comparing renders",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Opening hours, holidays and the permit",
+      "kind": "support",
+      "intent": "nobody presses GO in the building, and the museum office keeps its hours by the Berlin calendar (notes/opening-hours.txt): shows get the schedule section of docs/SCHEDULE.md. First only reading and listing it: `cuelite schedule SHOW --from D --to D` prints the events, caps included, for shows/museum.show, so Jonas can go through March and October with the office before anything plays by itself.",
+      "fixtures": "`docs/SCHEDULE.md`, `notes/opening-hours.txt`, `notes/permit-2026.txt`, `shows/museum.show`",
+      "check": "Schedule listings for March 2026, October 2026, spring 2027 and Christmas to New Year equal truth (8 March, Easter holidays, the missing and repeated 02:30); rendering from 21:59:50 on 8 March gives the truth's frames, capped facade and log; the spring and autumn change nights and a Monday-morning restart give the truth's log and frames.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "8 March 2026 opened at 10:00 like any Sunday",
+          "check": "holiday replaces weekday rules"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now it plays: `render ... --at INSTANT` as docs/SCHEDULE.md says, the schedule starting the cues, and the engine coming up as after a power cut; Jonas starts with the night the clocks change and a Monday morning (R_at)",
+          "check": "schedule drives the stack, restart"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the district office's permit (notes/permit-2026.txt): between 22:00 and 06:00 the facade really stays under the cap of the schedule section, whatever cue or effect runs (R_cap)",
+          "check": "cap on the output"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "after the cap the late look jumped instead of fading",
+          "check": "fades from the stack's own values"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the box in the cellar: `cuelite run` follows the schedule on the real clock, comes up in the right look after a power cut, still takes typed commands, and prints at start what it restored and the next three events (no spec)",
+          "check": "live schedule"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests for the Easter-based holidays of 2026 and 2027",
+          "check": "calendar"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README: the schedule",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Undo on the console",
+      "kind": "add",
+      "intent": "on the night of 9 June a guest designer deleted cue 12 and changed nine more before anyone noticed, and there was no way back (notes/night-edit.txt). Jonas wants an edit console where every change can be undone back to the start of the session: `cuelite edit SHOW` as docs/EDITING.md says. They test it with `--script FILE`: a few hundred random edits, undo all the way, SAVE, and an empty git diff.",
+      "fixtures": "`docs/EDITING.md`, `notes/night-edit.txt`",
+      "check": "HARD H1: 1,500 random edits then undo all and SAVE give the original foyer bytes and the truth's answers; a mixed edit/save/undo/redo file gives the truth's show, answers and frames; hall edits with effect lines and 400 edits with 250 undos on a second show give the truth's files.",
+      "hard": [
+        "H1"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "undoing a DELETE put the cue back without its effect lines",
+          "check": "whole-cue undo"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "on 9 June only cue 12 was wrong and the nine other changes were good: `RESTORE CUE` brings one cue back as it was when the session started, also when it was deleted, as one step that can itself be undone (no spec)",
+          "check": "one cue back, the rest kept"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "somebody closed the laptop in the middle of an edit: the console keeps a journal next to the show, and the next `cuelite edit SHOW` offers to take the unsaved session up again with its undo history; SAVE and a clean end clear it, and a show changed on disk since then is not overwritten (no spec)",
+          "check": "recovery after a crash"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "an UNDO after a refused command took back the edit before it",
+          "check": "refused commands are not steps"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "before saving, the designer wants to see what the night changed: `CHANGES` lists per cue what is added, deleted or different from the file at the start, level by level with old and new value (no spec)",
+          "check": "session changes"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "a test with random edits and undo-all",
+          "check": "property test"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README: the console",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "The annex nodes stay dark",
+      "kind": "reliability",
+      "intent": "the new nodes in the annex get packets and stay dark, and the foyer node has been complaining since they were added: the installer's report is in notes/node-report.txt, the patch in shows/annex.show. Jonas wants the packets of that show right, for every universe in it, as docs/ARTNET.md describes them; they check it on the `--artnet` dump of a render.",
+      "fixtures": "`notes/node-report.txt`, `shows/annex.show`",
+      "check": "The annex packets (subnet 1, net 1, net 127 subnet 15 uni 15) are byte for byte the truth's, packet headers around frame 255 show per-universe sequences and the right SubUni/Net bytes; annex frames and hall packets equal truth.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "D9 at the top of the address space gets net 0",
+          "check": "15-bit Port-Address"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "next time Jonas wants to find such a fault alone: `cuelite packets FILE` reads an ArtDmx dump and prints per Port-Address (net, subnet, uni) the packets, sequence jumps, zero sequences and wrong lengths, and exits 1 when anything is wrong (no spec)",
+          "check": "a packet checker"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the installer asks for a patch sheet: `cuelite patch SHOW` prints per universe the Port-Address in both notations, every fixture with its type and slots in address order, the free ranges, and fixtures that overlap (no spec)",
+          "check": "patch sheet"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "to find which node is which from the ladder: `cuelite run SHOW --artnet-to ADDRESS --identify UNIVERSE` blinks that universe at full once a second and leaves the others dark until stopped; with `--clock sim --artnet FILE` it can be tested without a network (no spec)",
+          "check": "identify mode"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests for the packet header of every annex universe",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "changelog entry",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Effects stop writing to the log",
+      "kind": "remove",
+      "intent": "the facade box's SD card died, the second one this year, of effect prints nobody reads (notes/sd-card.txt). Jonas and the technical director decided that effects no longer write to the log; `print` in a script has to stay harmless, and the cue lines and stop lines stay in the log.",
+      "fixtures": "`notes/sd-card.txt`",
+      "check": "The hall logs have no print lines and keep cue and stop lines; hall frames unchanged; the Glut log keeps every stop line.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the chase effect is now stopped with an error because print is nil",
+          "check": "print stays callable"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the old logs (31 GB on the dead card) still hold the stop lines Jonas needs: `cuelite trim-log OLD --out NEW` drops the effects' print lines in one pass without loading the file, keeps the rest in order, and says how many lines and bytes each effect had written (no spec)",
+          "check": "old logs cleaned up"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "nothing may ever fill a card again: `cuelite run` gets a log that turns over at a size and keeps a fixed number of old files, never losing the newest lines, with the total limit printed at start (no spec)",
+          "check": "bounded log"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests that a script printing every frame leaves the log and the frames alone",
+          "check": "tests"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "changelog entry; EFFECTS.md, the README and the tests no longer mention print logging",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Moving heads and show format 2",
+      "kind": "support",
+      "intent": "the new gallery has eight moving heads whose dimmer, pan and tilt are 16-bit, and the designers want percent and named looks (notes/gallery-heads.txt), so there is a show format 2. First the engine plays it: shows/gallery.show rendered as the list of changes in docs/SHOW2.md says. Every format 1 show must go on playing exactly as before; Jonas renders the old ones against frames from before the change.",
+      "fixtures": "`docs/SHOW2.md`, `notes/gallery-heads.txt`, `shows/gallery.show`",
+      "check": "HARD H16: the format 2 gallery (16-bit channels, percent, palettes, an effect on a 16-bit dimmer) gives the truth's frames and 16-bit values; the upgraded foyer and hall equal truth and the upgraded foyer plays the s1 frames; the format 1 hall and the old evening script give their earlier frames; a format 3 show is refused.",
+      "hard": [
+        "H16"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a slow 16-bit fade still steps at the bottom",
+          "check": "16-bit fades"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "an old show becomes format 2 only when Jonas says so: `cuelite upgrade OLD --out NEW` writes a format 1 show as format 2 as docs/SHOW2.md says, and the result plays the same frames (R_upgrade)",
+          "check": "upgrade"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the designers edit the gallery on site: the console works on format 2 shows, with `#N`, percent and palette names as levels in SET, errors for levels out of range per channel width, undo as before, and SAVE in the format the show was read in (no spec)",
+          "check": "console on format 2"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "the guest editor cannot open the foyer after an edit",
+          "check": "save in the show's own format"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests rendering every format 1 show against stored frames",
+          "check": "old shows"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: format 2 and upgrading",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "One box for foyer and facade",
+      "kind": "refactor",
+      "intent": "the foyer and the facade have had a box each, and the door lights in both shows fight each other; the museum wants one box (notes/one-engine.txt). First move: shows/house.show, one show with a foyer and a facade stack, renders with both stacks playing at once and meeting on the door as docs/STACKS.md says, driven by GO, BACK and GOTO from one script. Scripts written for one stack still work. The stack names in the log can wait.",
+      "fixtures": "`docs/STACKS.md`, `notes/one-engine.txt`, `shows/house.show`",
+      "check": "The two-stack house show gives the truth's frames, log with stack names and door channels (HTP, per-stack fades); a script without stack names drives the first stack with the truth's frames and log.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the facade's fade started from the foyer's door level",
+          "check": "per-stack fade start"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "one log and one schedule for both: log lines name the stack as docs/STACKS.md says, `at` rules can start a cue of a named stack, and `cuelite schedule`, `--at` and the restart after a power cut work per stack (R_stacklog)",
+          "check": "log and schedule with stacks"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "two show files exist and somebody has to make them one: `cuelite merge A.show B.show --stacks foyer,facade --out NEW` writes one format 2 show with a stack from each, the same fixtures at the same address merged, clashing names or addresses refused with both lines named (no spec)",
+          "check": "two shows into one"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the console on a show with stacks: `STACK NAME` chooses the stack the following edits mean, COPY can go from one stack to the other, and undo crosses stacks in the order things were typed (no spec)",
+          "check": "editing stacks"
+        },
+        {
+          "when": "turn 6 (B?)",
+          "intent": "the old foyer script now does nothing",
+          "check": "default stack"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README: stacks",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

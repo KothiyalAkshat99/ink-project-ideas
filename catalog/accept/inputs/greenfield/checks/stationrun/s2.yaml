@@ -1,0 +1,125 @@
+# stationrun s2 -- Serials, history and retests (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/stationrun.json.
+session: 2
+rules:
+  R_retest_limit: 'Turn 3: a serial already tested max_attempts times on any station is refused.'
+specs:
+- id: s2.auto_retest
+  severity: unmissable
+  timeout: 300
+  action:
+    name: run_lot
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b12}'
+      queue: '{in:q12}'
+      dmm: A
+      policy: '{in:pol}'
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+    b12: samples/bench/boards_lot2512.csv
+    q12: samples/queues/lot2512.txt
+    pol: samples/config/retest_policy.ini
+    stB: samples/config/station_B.ini
+    rw: samples/bench/boards_lot2511_rework.csv
+    qrw: samples/queues/rework_one.txt
+    qiq: samples/queues/lot2512_iq_rescans.txt
+  expected:
+  - any_of:
+    - compare: regex
+      value: SB2-25-004202[^\n]*\bPASS\b
+    - compare: regex
+      value: SB2-25-004202[^\n]*\bFAIL\b[^\n]*\bV5\b|SB2-25-004202[^\n]*\bV5\b[^\n]*\bFAIL\b
+  - any_of:
+    - compare: regex
+      value: SB2-25-004205[^\n]*\bPASS\b
+    - compare: regex
+      value: SB2-25-004205[^\n]*\bFAIL\b[^\n]*\bRPU\b|SB2-25-004205[^\n]*\bRPU\b[^\n]*\bFAIL\b
+  - compare: regex
+    value: SB2-25-004209[^\n]*\bFAIL\b
+  how_they_know: boards that bounce on the first contact fail, or the IQ fault (never repeated) passes
+  notes: 'auto-retest is removed in s6: from then on the bounce boards fail their first insertion at V5 / RPU, so
+    either answer passes for them; the IQ board fails either way'
+- id: s2.history
+  timeout: 300
+  action:
+    name: unit_history
+    args:
+      runs:
+      - station: '{in:stA}'
+        plan: '{in:plan}'
+        limits: '{in:lim}'
+        profile: '{in:b11}'
+        queue: '{in:q11}'
+        dmm: A
+        policy: ''
+      - station: '{in:stB}'
+        plan: '{in:plan}'
+        limits: '{in:lim}'
+        profile: '{in:rw}'
+        queue: '{in:qrw}'
+        dmm: A
+        policy: ''
+      serial: SB2-25-004104
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+    b12: samples/bench/boards_lot2512.csv
+    q12: samples/queues/lot2512.txt
+    pol: samples/config/retest_policy.ini
+    stB: samples/config/station_B.ini
+    rw: samples/bench/boards_lot2511_rework.csv
+    qrw: samples/queues/rework_one.txt
+    qiq: samples/queues/lot2512_iq_rescans.txt
+  expected:
+  - compare: regex
+    value: EOL-A[^\n]*FAIL
+  - compare: regex
+    value: EOL-B[^\n]*PASS
+  how_they_know: the reworked board's history does not show the fail on EOL-A and the pass on EOL-B
+- id: s2.retest_limit
+  rule_id: R_retest_limit
+  timeout: 300
+  action:
+    name: run_lot
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b12}'
+      queue: '{in:qiq}'
+      dmm: A
+      policy: '{in:pol}'
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+    b12: samples/bench/boards_lot2512.csv
+    q12: samples/queues/lot2512.txt
+    pol: samples/config/retest_policy.ini
+    stB: samples/config/station_B.ini
+    rw: samples/bench/boards_lot2511_rework.csv
+    qrw: samples/queues/rework_one.txt
+    qiq: samples/queues/lot2512_iq_rescans.txt
+  expected:
+    compare: regex
+    value: (?i)SB2-25-004209[^\n]*(refus|limit|max|exceed|blocked|not allowed|no more)
+  how_they_know: the board with the IQ fault is tested a fourth time
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails

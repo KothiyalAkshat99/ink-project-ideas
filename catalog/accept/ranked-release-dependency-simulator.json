@@ -1,0 +1,387 @@
+{
+  "version": 1,
+  "id": "ranked-release-dependency-simulator",
+  "collection": "shortlist",
+  "title": "Release-train planner for a pnpm and Changesets monorepo",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I run release trains for our design-system monorepo; I want my own offline TypeScript tool that reads the workspace and pending changesets and tells me every package's next version, a safe publish order, which pinned ranges break, the release calendar, what a slipped package delays and what missing CI artifacts block.",
+  "persona": "Release engineer on a fintech design-system team who plans pnpm + Changesets release trains",
+  "stack": {
+    "language": "TypeScript 5.6 / Node 22",
+    "marker": "package.json",
+    "build": "npm ci --offline && npm run build",
+    "test": "npx vitest run",
+    "starter": "Empty project folder with Mateus's ds-monorepo/ snapshot and vendor/npm-cache (commander, semver, typescript, @types/node, vitest); an .npmrc points npm at the cache offline; the model creates package.json, tsconfig.json, src/, test/.",
+    "dependencies": {
+      "1": [
+        "commander 12.1.0",
+        "semver 7.6.3",
+        "@types/semver 7.5.8",
+        "typescript 5.6.3",
+        "@types/node 22.10.2",
+        "vitest 2.1.8"
+      ],
+      "2": [
+        "yaml 2.6.1",
+        "gray-matter 4.0.3"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read the workspace",
+      "kind": "add",
+      "intent": "Mateus releases a design system whose packages depend on each other, and nobody can say what can still ship on Thursday if one of them slips a week; last quarter a component went out before its tokens dependency and broke two apps. So he wants a TypeScript CLI on Node, shiptrain, that can answer that. First, point it at the design-system repo snapshot (ds-monorepo/, package.json files only): list packages, versions and internal dependency ranges including peer and dev deps, and which are private. npm packages come from the vendored cache; no internet.",
+      "fixtures": "`ds-monorepo/` (package.json files, `pnpm-workspace.yaml`, `.changeset/config.json`).",
+      "check": "38 packages (packages/ and tooling/ from pnpm-workspace.yaml), 3 private.; button: react `workspace:^`, tokens `^5.2.0` (explicit pin), icons-react `workspace:^`, test-utils dev.; hooks' peer `react ^18.2.0` is the external React, not `@carambola/react`.; vitest passes offline.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "tooling/ packages missing",
+          "check": "workspace globs"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "reverse dependencies; what counts as internal",
+          "check": "model"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "range kind shown (workspace / explicit)",
+          "check": "detail"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "scan + JSON",
+          "check": "output"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README and tests",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "What will bump",
+      "kind": "add",
+      "intent": "read the pending changesets (.changeset/*.md) and give each package's next version, including dependents that get patch bumps because their deps changed and majors forced by peer ranges (rules as in the changesets docs his team follows: patch for dependents, major when a peer leaves its range, dev deps never, private and ignored packages never).",
+      "fixtures": "`ds-monorepo/.changeset/brave-tokens-rename.md` … `odd-docs-note.md`.",
+      "check": "30 released: 6 major, 2 minor, 22 patch.; @carambola/react 10.0.0 (peer tokens 6.0.0 leaves ^5.4.2); charts 4.0.0 although its own changeset is minor; storybook-addon 2.0.0; dashboard 1.8.1; codemods and a11y unchanged.; docs changeset warned (private, ignored); unknown package and broken front matter reported.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "react only gets a patch",
+          "check": "peer rule"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why charts goes major; explanation",
+          "check": "cascade"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "cause shown per package",
+          "check": "provenance"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "bumps + scan",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (C? (fallback L))",
+          "intent": "its claim that codemods is bumped",
+          "check": "dev rule"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Publish order",
+      "kind": "add",
+      "intent": "a valid publish order: a package must never go out before something it needs at the new version; ties alphabetical so the order is stable.",
+      "fixtures": "none new.",
+      "check": "Order starts hooks, i18n, tokens, icons, motion, theme, react; button after react and icons-react; dashboard after table and charts.; button's prerequisites are react and icons-react, not tokens (its ^5.2.0 pin does not take 6.0.0).; Dev edges (react ↔ test-utils) ignored; 30 steps.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "order changes between runs",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "does a pin that rejects the new version still constrain order; explanation",
+          "check": "prerequisites"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "`--ignore-peers` what-if flag",
+          "check": "option"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "order + bumps",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Broken ranges",
+      "kind": "support",
+      "intent": "button pins tokens@^5 but tokens is going to 6.0: find every range the new versions break and say which changeset causes it.",
+      "fixtures": "none new.",
+      "check": "avatar → icons `~6.3.0` (quiet-icons-sprite); button → tokens `^5.2.0` and charts → tokens `^5.0.0` (brave-tokens-rename); form → datepicker `2.9.1` exact (calm-datepicker-fix).; Not broken: dropdown → menu `~2.5.0` (2.5.1); storybook-addon's dev range.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "workspace ranges reported as broken",
+          "check": "protocol"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "tilde vs caret on 0.x and 6.x; explanation",
+          "check": "semver"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "root changeset, not the cascade step",
+          "check": "cause"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "check + order",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Release calendar",
+      "kind": "add",
+      "intent": "release windows are Tue and Thu 10:00 (São Paulo); put the train on the calendar with the QA hold per bump from release-policy.yaml (now in the repo).",
+      "fixtures": "`ds-monorepo/release-policy.yaml`.",
+      "check": "i18n (patch) Tue 3 Mar; hooks (minor, 2-day hold) Thu 5 Mar; majors and everything after them Tue 10 Mar.; badge (patch) waits for react: 10 Mar. Times shown at 10:00 São Paulo (−03:00).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "a dependent lands before its prerequisite's window",
+          "check": "constraints"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "hold counted from train start or from approval; explanation",
+          "check": "policy"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "policy file replaces flags",
+          "check": "config"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "calendar + order",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Something slips",
+      "kind": "add",
+      "intent": "icons 7.0 slips to next week (not before Mon 16 Mar): what can still ship Thursday, what is blocked, and why.",
+      "fixtures": "none new.",
+      "check": "13 packages move to Tue 17 Mar (icons, icons-react, button, select, menu, dropdown, toast, modal, pagination, table, stepper, form, dashboard).; avatar (pinned ~6.3.0), charts, badge keep 10 Mar; hooks still ships Thu 5 Mar.; form's explanation: icons → icons-react → select / button.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "avatar delayed though its pin rejects icons 7",
+          "check": "prerequisites only"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what \"blocked\" means vs \"later\"; explanation",
+          "check": "wording"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "chain explanation per delayed package",
+          "check": "why"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "slip + calendar",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (O? (fallback L))",
+          "intent": "s4's range check changed after the refactor",
+          "check": "regression"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Cycles",
+      "kind": "support",
+      "intent": "react and test-utils depend on each other through the test util: report cycles with their edges, and break one only if it has a dev edge, as the policy says. A colleague's branch (branches/table-pagination-merge) makes pagination depend on table.",
+      "fixtures": "`branches/table-pagination-merge/`.",
+      "check": "Main: react → test-utils (dev) → react: reported, broken at the dev edge, planning continues.; Branch: table ↔ pagination via dependencies: error with the edges, non-zero exit, no plan.; codemods → react (dev) is not a cycle.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the branch hangs or overflows",
+          "check": "detection"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why dev edges can be broken; explanation",
+          "check": "policy"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "exit code 2 for production cycles",
+          "check": "CI"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "cycles + order",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Built but not uploaded",
+      "kind": "reliability",
+      "intent": "CI built charts but the tarball upload failed (ci/artifacts-2026-03-10.json): treat a missing artifact as blocking its dependents even if the version is approved.",
+      "fixtures": "`ds-monorepo/ci/artifacts-2026-03-10.json`.",
+      "check": "Blocked: charts (upload failed), dashboard (needs charts), tooltip (tarball is 2.8.0, plan says 2.8.1).; 27 publishable; card, layout, table not blocked.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "tooltip passes because a tarball exists",
+          "check": "version check"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "block dependents or publish them with the old dep; explanation",
+          "check": "policy"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "blocked reasons in plain words",
+          "check": "reporting"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "artifacts + calendar",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (W? (fallback M))",
+          "intent": "gating broke slips",
+          "check": "regression"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Big workspace",
+      "kind": "optimise",
+      "intent": "the platform team wants it on their 900-package repo (platform-monorepo/): under 3 s, same answers as on ours.",
+      "fixtures": "`platform-monorepo/`.",
+      "check": "540 released (10 major, 33 minor, 497 patch); 5 broken explicit ranges; 2 dev-only cycles, no error.; Order (ends with pkg-899) in under 3 s.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the bump cascade is quadratic and takes 20 s",
+          "check": "algorithm"
+        },
+        {
+          "when": "turn 3 (L)",
+          "intent": "where the time goes; measurements",
+          "check": "limits"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "same output format on both repos",
+          "check": "consistency"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "bumps + check + order at scale",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Release worksheet",
+      "kind": "support",
+      "intent": "export the worksheet with the order, dates, blocked items and exact prerequisites for each step; keep last train's plan (trains/2026-02-17.plan.json) reproducible; write the doc for the on-call release manager; remove the old `--ignore-peers` flag.",
+      "fixtures": "`ds-monorepo/trains/2026-02-17.plan.json`.",
+      "check": "Worksheet: 30 steps; button on 10 Mar after react and icons-react.; Byte-identical when exported twice; the February plan re-exports with its 28 steps.; `--ignore-peers` gone with a message.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "dates shift with the run time",
+          "check": "reproducibility"
+        },
+        {
+          "when": "turn 3 (remove)",
+          "intent": "`--ignore-peers` goes",
+          "check": "removal"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "saved plan with input hashes",
+          "check": "provenance"
+        },
+        {
+          "when": "turn 5 (outside)",
+          "intent": "the on-call doc in Markdown",
+          "check": "handover"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

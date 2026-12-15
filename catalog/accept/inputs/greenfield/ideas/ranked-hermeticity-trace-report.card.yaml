@@ -1,0 +1,145 @@
+# One-page card for ranked-hermeticity-trace-report (product: leakcheck), shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths relative to catalog/accept/inputs/greenfield/.
+# Idea: ideas/ranked-hermeticity-trace-report.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: leakcheck-i1
+idea: ranked-hermeticity-trace-report
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: leakcheck-i1
+ses_prefix: gflc
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'leakcheck: a Go CLI (stdlib; errgroup from s9) that reads strace -f logs of a CMake/Ninja firmware build,
+  rebuilds the process tree, attributes every read to its Ninja target, compares with build.ninja and depfiles,
+  resolves path aliases and symlinks, separates ccache traffic, diffs two runners, reports partial coverage of cut
+  traces, indexes big traces and exports the evidence chain. Offline, no web.'
+stack:
+  language: Go 1.27 (GOTOOLCHAIN=local), modules vendored, CGO_ENABLED=0, go test
+  deps_by_session:
+    s9: [golang.org/x/sync v0.10.0]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a release engineer for a C
+    firmware SDK built with CMake and Ninja on GitLab CI, who writes Go for the team''s CI helpers'
+roadmap:
+- n: 1
+  theme: Parse strace
+  kind: support
+  turn1_intent: >-
+    two "identical" CI builds gave different `sensord` binaries because the vendor's compiler wrapper quietly read a
+    config file on one runner. She wants `leakcheck`, a Go CLI that shows from strace logs what the SDK build reads
+    behind Ninja's back. Start with `traces/adc_o.strace` (strace of building one object): list every path opened,
+    with pid, syscall, flags and result. How she captured it is at the top of `traces/README_leakcheck.txt`; the
+    counting rules there are for later. No internet; standard library only.
+  fixtures: [traces/adc_o.strace, traces/README_leakcheck.txt]
+  hidden_checks: The 48 opens exact including the 3 split across unfinished/resumed lines; ENOENT probes kept.
+- n: 2
+  theme: Process tree
+  kind: add
+  turn1_intent: >-
+    one object was the easy case: in `traces/build_small.strace` ninja runs several jobs at once, and the compiler
+    driver forks cc1 and as. For every ninja target, list the files it read, as full paths; which reads count and
+    whose they are is in the README, and `traces/build_small_build/` has the `ninja -t commands` output and the
+    build.ninja excerpt.
+  fixtures: [traces/build_small.strace, traces/build_small_build/]
+  hidden_checks: The 129 (target, path) reads exact; ninja's own reads not attributed; s1 unchanged.
+- n: 3
+  theme: Declared inputs
+  kind: add
+  turn1_intent: >-
+    compare each target's reads with what it declared: its inputs in build.ninja plus its depfile. Report only the
+    undeclared ones; system and pinned toolchain paths and temp files the target wrote itself do not count (rules in
+    the README).
+  fixtures: [traces/build_small_build/]
+  hidden_checks: Only the vendor-cc defaults.ini per object and the linker script's INCLUDE; a hidden -j4 trace too.
+- n: 4
+  theme: Path aliases
+  kind: add
+  turn1_intent: >-
+    another configuration (`traces/build_relpaths.strace`) runs commands with relative paths and its depfiles are
+    half relative: `../include/x.h`, `/work/sdk/include/x.h`, `./../include/x.h` are one file. Collapse them so only
+    real leaks remain.
+  fixtures: [traces/build_relpaths.strace, traces/build_relpaths_build/]
+  hidden_checks: build_relpaths gives only defaults.ini for 6 objects and the ld script; build_small unchanged.
+- n: 5
+  theme: Symlinks
+  kind: add
+  turn1_intent: >-
+    on runner gl-sdk-03 the toolchain dir in the workspace is a link to `/opt/...` and the vendor-cc config dir is a
+    link too (`traces/runner_symlinks.txt`). Show the real path that was read, and treat the toolchain reached
+    through the link as the toolchain.
+  fixtures: [traces/build_symlinked.strace, traces/build_symlinked_build/, traces/runner_symlinks.txt]
+  hidden_checks: The config read reported under /srv/runner-config; nothing from /work/sdk/toolchain flagged.
+- n: 6
+  theme: Cache vs input
+  kind: add
+  turn1_intent: >-
+    the team put ccache in front (`traces/build_ccache.strace`). ccache reads its own dir constantly; classify cache
+    traffic separately from real source reads, and keep showing the real leaks.
+  fixtures: [traces/build_ccache.strace, traces/build_ccache_build/]
+  hidden_checks: Undeclared only on the 2 misses and the link; cache reads per target 3/1/3/3/1.
+- n: 7
+  theme: Two environments
+  kind: add
+  turn1_intent: >-
+    the same build ran on two runners (`traces/runnerA_build.strace`, `traces/runnerB_build.strace`) with different
+    workspace roots and TMPDIR. Diff their undeclared reads without false positives from the renamed roots.
+  fixtures: [traces/runnerA_build.strace, traces/runnerB_build.strace, traces/runnerA_build_build/, traces/runnerB_build_build/]
+  hidden_checks: Six rows, all defaults.ini, all only on runner B.
+- n: 8
+  theme: Truncated traces
+  kind: support
+  turn1_intent: >-
+    CI killed strace mid-build (`traces/build_truncated.strace`). Report which targets have partial coverage instead
+    of guessing; a cut last line must not crash.
+  fixtures: [traces/build_truncated.strace, traces/build_truncated_build/]
+  hidden_checks: log.c.o and main.c.o partial, the other 6 objects complete, the link not started; no crash on the
+    cut line.
+- n: 9
+  theme: Big traces
+  kind: optimise
+  turn1_intent: >-
+    the full SDK trace is huge (`traces/big/sdk_full.strace`, 133 MB here; 3 GB on the release branch). Index it
+    once so per-target queries are quick, and the answers match a direct scan exactly.
+  fixtures: [traces/big/]
+  hidden_checks: Three targets' reads exact; index equals scan; indexing the 133 MB trace in 30 s or less.
+- n: 10
+  theme: Evidence for the ticket
+  kind: support
+  turn1_intent: >-
+    she is opening the ticket with the vendor and needs proof they cannot argue with: for the defaults.ini read in
+    crc.c.o (`build_small`), show as text which file was read, for which target, and every process from ninja down
+    to the one that read it, each with pid and program.
+  fixtures: [traces/build_small.strace, traces/build_small_build/]
+  hidden_checks: The text has ninja's pid, the wrapper's pid and vcc image, and the path; the JSON has the command.
+assets:
+  manifest: assets/ranked-hermeticity-trace-report/ASSETS.md
+  file_manifest: assets/ranked-hermeticity-trace-report/MANIFEST.json
+  samples: assets/ranked-hermeticity-trace-report/samples/
+  check_inputs: assets/ranked-hermeticity-trace-report/check_inputs/
+  generators: assets/ranked-hermeticity-trace-report/gen/
+  truth: assets/ranked-hermeticity-trace-report/truth/
+checks:
+  dir: checks/ranked-hermeticity-trace-report/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.27 (GOTOOLCHAIN=local), modules vendored with go mod vendor, CGO_ENABLED=0
+  system_libs: none
+  system_packages: []
+  qa_tools: python3 (stdlib) to generate the s9 big trace at staging
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 1, s9-s10: 139}
+  build_dirs_mb:
+    vendor: 1
+    gocache: 200
+  deps_by_session:
+    s1-s8: {go: []}
+    s9: {go: [golang.org/x/sync@v0.10.0]}
+    s10: {go: []}
+  difficulty: 3
+  asset_tier: generated

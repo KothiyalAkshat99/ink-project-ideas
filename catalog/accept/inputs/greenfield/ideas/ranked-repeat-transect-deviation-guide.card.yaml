@@ -1,0 +1,135 @@
+# One-page card for ranked-repeat-transect-deviation-guide (product: transectkit), shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths relative to catalog/accept/inputs/greenfield/.
+# Idea: ideas/ranked-repeat-transect-deviation-guide.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: transectkit-i1
+idea: ranked-repeat-transect-deviation-guide
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: transectkit-i1
+ses_prefix: gftk
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'transectkit: a Go CLI (cobra; Bubble Tea, Lip Gloss and Bubbles from s7) that checks repeat vegetation transect
+  walks from Garmin GPSMAP 67 GPX against the permanent lines in UTM 30N: per-fix along/offset, drift stretches,
+  untrusted fixes, reverse walks, signal gaps and coverage, quadrat matching, a terminal review screen, year
+  comparisons, a whole-season table and a guide pack per transect. Offline, no web.'
+stack:
+  language: Go 1.27 (GOTOOLCHAIN=local), modules vendored, CGO_ENABLED=0, go test
+  deps_by_session:
+    s1: [github.com/spf13/cobra v1.9.1]
+    s7: [github.com/charmbracelet/bubbletea v1.3.4, github.com/charmbracelet/lipgloss v1.1.0, github.com/charmbracelet/bubbles v0.20.0]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a monitoring officer at an
+    upland national park authority who checks seasonal surveyors'' GPS tracks and writes Go for the park''s tools'
+roadmap:
+- n: 1
+  theme: Load transects and a track
+  kind: add
+  turn1_intent: 'last year''s report showed "change" on three transects that turned out to be surveyors walking 40 m off
+    line in mist, so Morag wants a Go command-line tool, `transectkit`, that checks the seasonal staff''s GPS tracks against
+    the park''s permanent transects. Start: read the transect definitions (`survey/transects.csv`, markers M0–M5 in WGS84)
+    and Ali''s GPX from T14 (`survey/tracks/2026/T14_2026-06-18.gpx`, Garmin GPSMAP 67), project both to UTM zone 30N and
+    print for each fix the metres along the line from M0 and the metres off it, + to the right looking from M0 to M5 (her
+    notes in `survey/README_field.txt`). Lines bend at markers. cobra is in `vendor/`, no internet, nothing else; the projection
+    written in the project so she can compare it with the park GIS.'
+  fixtures: [survey/transects.csv, survey/tracks/2026/T14_2026-06-18.gpx, survey/README_field.txt]
+  hidden_checks: All 3,665 fixes within 0.5 m of the UTM truth on a bent line; an unknown transect id is refused.
+- n: 2
+  theme: Drift
+  kind: add
+  turn1_intent: 'flag where the surveyor was more than 10 m off the line for more than 20 m along it, as the manual extract
+    (`survey/survey_manual_extract.txt`, 4.5) says: each stretch from–to in metres along the line and on which side. Ali''s
+    T14 walk is the one to try it on.'
+  fixtures: [survey/survey_manual_extract.txt]
+  hidden_checks: T14 has one stretch at about 171-243 m on the right; the 14 m wander near 360 m is not flagged.
+- n: 3
+  theme: Bad fixes
+  kind: support
+  turn1_intent: Fixes with hdop over 4 or fewer than 5 satellites count neither as drift nor as on the line; report how
+    many were not trusted.
+  fixtures: [survey/tracks/2026/T22_2026-06-20.gpx]
+  hidden_checks: T22 keeps only its real stretch at about 297-345 m left, with 88 untrusted fixes; T14 unchanged.
+- n: 4
+  theme: Reverse walks
+  kind: add
+  turn1_intent: some surveyors walk end to start (manual 4.3 allows it), and T31 in `survey/tracks/2026/` was walked M5
+    → M0. Positions along the line must still come from M0, and left and right must mean the same as for a walk from M0
+    to M5, so that both can be compared.
+  fixtures: [survey/tracks/2026/T31_2026-06-24.gpx]
+  hidden_checks: T31 offsets match the truth; its stretch is at about 56-109 m on the right; a hidden reverse walk with
+    stretches on both sides is right.
+- n: 5
+  theme: Signal gaps
+  kind: reliability
+  turn1_intent: More than 60 s without fixes is a gap, not a straight walk; coverage as the manual defines it.
+  fixtures: [survey/tracks/2026/T09_2026-06-26.gpx]
+  hidden_checks: T09 coverage about 49.2 % with two gaps (not 98 %); T14 about 80.8 % and T22 about 76.3 %.
+- n: 6
+  theme: Quadrats
+  kind: add
+  turn1_intent: the quadrats are only worth comparing if they were taken where they should be. The surveyors mark each one
+    as a waypoint (named like `T14Q03`, files in `survey/waypoints/`), and there is a planned stop every 50 m along the
+    line. Match each waypoint to its planned stop, give its metres along, and flag it when it is not at its stop.
+  fixtures: [survey/waypoints/, survey/datasheets/quadrats_2026.csv]
+  hidden_checks: T14 Q05a and Q05b stay two rows; T22Q08, marked 40 m early, is flagged.
+- n: 7
+  theme: Review screen
+  kind: add
+  turn1_intent: A keyboard-only terminal review screen for the bothy laptop (pick a transect, scroll stretches and flags)
+    with a scripted-keys test mode.
+  fixtures: [survey/tracks/2026/]
+  hidden_checks: Scripted keys show T14's drift at about 171 m; q exits cleanly; the CLI output is unchanged.
+- n: 8
+  theme: Compare years
+  kind: add
+  turn1_intent: 'T14 was walked in 2024, 2025 and 2026 (`survey/tracks/2024/`, `2025/`, `2026/`), and last year''s "change"
+    may only be where people walked. Put the three walks side by side: the mean offset from the line per 50 m and year.'
+  fixtures: [survey/tracks/2024/, survey/tracks/2025/]
+  hidden_checks: Per-bin means match within 0.5 m; comparable quadrats are Q01-Q03 and Q06-Q08.
+- n: 9
+  theme: Whole season
+  kind: optimise
+  turn1_intent: 'the whole archive is on the laptop now: all 60 transects × 2024–2026 in `survey/season/<year>/` (1 s tracks,
+    180 files, about 120 MB). She wants one coverage table from it, a row per transect and year in that order.'
+  fixtures: [survey/season/]
+  hidden_checks: The 180-row table matches within 0.5 %; it runs in 8 s or less and gives the same bytes twice.
+- n: 10
+  theme: Guide pack
+  kind: support
+  turn1_intent: One guide per transect for next season (markers, trouble spots where people drifted in two of three
+    years, quadrat stops) and the README for the seasonal staff.
+  fixtures: [survey/season/]
+  hidden_checks: 60 guides; T14 warns about 150-250 m and T04 about 300-350 m; T02 has none; marker positions present.
+assets:
+  manifest: assets/ranked-repeat-transect-deviation-guide/ASSETS.md
+  file_manifest: assets/ranked-repeat-transect-deviation-guide/MANIFEST.json
+  samples: assets/ranked-repeat-transect-deviation-guide/samples/
+  check_inputs: assets/ranked-repeat-transect-deviation-guide/check_inputs/
+  generators: assets/ranked-repeat-transect-deviation-guide/gen/
+  truth: assets/ranked-repeat-transect-deviation-guide/truth/
+checks:
+  dir: checks/ranked-repeat-transect-deviation-guide/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.27 (GOTOOLCHAIN=local), modules vendored with go mod vendor, CGO_ENABLED=0
+  system_libs: none
+  system_packages: []
+  qa_tools: python3 (stdlib) to regenerate the season archive at staging
+  display: headless (the s7 review screen is driven by its scripted-keys mode; no terminal emulator needed)
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 5, s9-s10: 126}
+  build_dirs_mb:
+    vendor: 14
+    gocache: 250
+  deps_by_session:
+    s1: {go: [github.com/spf13/cobra@v1.9.1, github.com/spf13/pflag@v1.0.6, github.com/inconshreveable/mousetrap@v1.1.0]}
+    s2-s6: {go: []}
+    s7: {go: [github.com/charmbracelet/bubbletea@v1.3.4, github.com/charmbracelet/lipgloss@v1.1.0, github.com/charmbracelet/bubbles@v0.20.0]}
+    s8-s10: {go: []}
+  difficulty: 3
+  asset_tier: generated

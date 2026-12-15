@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "id": "furnaced",
+  "title": "furnaced - furnace run supervisor with recipe and pyrometry registers",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#21",
+  "about": "I am the heat-treat process engineer at a fastener supplier with five furnaces. We are adding a night shift with no engineer on site, and today recipes are unversioned controller programs, calibration and survey due dates are in a binder, and run records are recorder printouts. I want a C daemon that follows every run on the recorder's own data against an approved recipe version, times the guaranteed soak on the load thermocouples, refuses runs on overdue instruments or surveys, and answers questions about past runs over a socket.",
+  "persona": "Heat-treat process engineer (she/her) at a fastener supplier with five furnaces; former controls engineer who writes C",
+  "stack": {
+    "language": "C11, CMake + CTest; libc and POSIX only (Unix-domain socket daemon and client)",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder with her recipes/, recorder/ exports and notes/; the model creates the CMake project. No network.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "A recipe language",
+      "kind": "add",
+      "intent": "The plant is adding a night shift that will run the furnaces with no engineer on site, while recipes are controller programs nobody versions and run records are recorder printouts. Kerstin wants `furnaced`, a C11 daemon (CMake, nothing beyond libc) that follows every run and refuses to start what should not start. Recipes come first: `furnacectl recipe check FILE` reads a recipe in her draft language (`notes/recipe_language.txt`) and says everything that is wrong with it. Her own four are in `recipes/`.",
+      "fixtures": "notes/recipe_language.txt; recipes/Q-4140-HARDEN_v2.rcp; recipes/Q-4140-HARDEN_v3.rcp; recipes/Q-1045-HARDEN_v1.rcp; recipes/T-4140-TEMPER_v1.rcp",
+      "check": "Her good recipes check clean; a broken one is rejected on version, approval, class, band and duplicate soak; the v2 to v3 diff shows setpoint and soak changes; the register lists versions with approval."
+    },
+    {
+      "theme": "Following a run",
+      "kind": "add",
+      "intent": "A daemon that replays a furnace's recorder export (the recorder's timestamps are the clock) against the active recipe and writes a run record with segment timings and soak start and end; a socket CLI for status, start, abort and listing runs.",
+      "fixtures": "recorder/F2/RX210_F2_2025-05-06_L25-0412.csv",
+      "check": "The light F2 load soaks from about 07:10 for an hour; the recorder gap is noted; listing runs shows the load and recipe version; a damaged recorder file does not kill the daemon."
+    },
+    {
+      "theme": "Instruments and refusals",
+      "kind": "add",
+      "intent": "An instrument register with calibration due dates, corrections and recorder channels; runs are refused when a required instrument is overdue, unless an override reason is recorded.",
+      "fixtures": "register/instruments.csv; recorder/F3/RX210_F3_2025-05-06_L25-0415.csv",
+      "check": "The F3 run is refused naming the overdue load thermocouple; with an override it runs and keeps the reason; furnaces with instruments in date are not refused."
+    },
+    {
+      "theme": "The coldest thermocouple",
+      "kind": "reliability",
+      "intent": "A dense basket came out soft in the centre; the old controller timed the soak from the first load thermocouple. Her written rule: the soak starts when the coldest load thermocouple enters the band.",
+      "fixtures": "recorder/F1/RX210_F1_2025-05-07_L25-0431.csv; notes/F1_L25-0431_hardness.txt",
+      "check": "The dense F1 load soaks from 07:28 to 08:13, not from 06:44; the light F2 load is unchanged."
+    },
+    {
+      "theme": "Deviations during soak",
+      "kind": "add",
+      "intent": "Band excursions during the soak are logged in the run record with start, length and thermocouple, and the soak is extended by the time the load was out of band, as the old controllers do.",
+      "fixtures": "recorder/F2/RX210_F2_2025-05-12_L25-0477.csv",
+      "check": "The door-opening run's soak is extended to 08:18 and its excursion from 07:36 is in the record."
+    },
+    {
+      "theme": "Survey register",
+      "kind": "add",
+      "intent": "Survey logger files give each furnace's uniformity and class against her generic tolerances, with due dates; furnaces with too low a class or an overdue survey cannot start recipes that need a class; no survey yet is only a warning.",
+      "fixtures": "register/furnace_classes.txt; surveys/F2_survey_2025-03-18.csv; surveys/F4_survey_2025-04-22.csv; surveys/F5_survey_2024-12-03.csv; recorder/F4/RX210_F4_2025-05-14_L25-0502.csv; recorder/F4/RX210_F4_2025-05-14_L25-0503.csv; recorder/F5/RX210_F5_2025-05-14_L25-0504.csv",
+      "check": "F2 is class A, F4 class C and F5 overdue; F4 refuses the hardening recipe and runs the temper; F5 is refused; F1 with no survey still runs."
+    },
+    {
+      "theme": "The old controller's programs",
+      "kind": "support",
+      "intent": "Translate the old controller's program listing into recipes, with a report of every segment that has no equivalent.",
+      "fixtures": "legacy/F5_controller_programs.txt",
+      "check": "Both programs' guaranteed soaks come out as recipe soaks with their temperatures, times and bands; the jump, slave-rate ramp and cycle count are reported."
+    },
+    {
+      "theme": "No more extended soaks",
+      "kind": "remove",
+      "intent": "A customer's new purchase-order terms forbid extending, resuming or restarting a soak; applied to every customer, the soak extension goes and an excursion makes the load nonconforming.",
+      "fixtures": "notes/PO_clause_Arnholt_Rail.txt",
+      "check": "The door-opening load is NONCONFORMING with its excursion kept and its soak no longer extended; clean runs are not nonconforming."
+    },
+    {
+      "theme": "Run queries and certificate data",
+      "kind": "add",
+      "intent": "Run-record queries over the socket by part number, recipe version, furnace, instrument and deviation status, and a certificate data CSV per load.",
+      "fixtures": "register/loads.csv",
+      "check": "Queries by instrument, part and deviation return exactly the right loads; the certificate CSV has the part, PO, recipe, soak times and load thermocouple range."
+    },
+    {
+      "theme": "A second site's recorders",
+      "kind": "refactor",
+      "intent": "A second site with another logger brand: recorder input becomes pluggable adapters with channel maps, and one daemon supervises several furnaces; existing furnaces behave as before.",
+      "fixtures": "siteB/B1/DLX8_B1_20250602.txt; siteB/B1_channel_map.txt",
+      "check": "The second site's furnace soaks from 08:12 to 09:12 and the F2 run supervised alongside is unchanged."
+    }
+  ]
+}

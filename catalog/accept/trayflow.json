@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "id": "trayflow",
+  "title": "trayflow: sterile services tray turnaround planner for a contract decontamination unit",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#34",
+  "about": "I am the process engineer at a contract sterile services unit that reprocesses instrument trays for an acute hospital, an orthopaedic centre and soon a day-surgery unit; I want an offline Go CLI that turns tomorrow's theatre lists, the tracking system's returns and status exports and our machine and roster data into a plan: which load and packer each set gets, when it is ready, which van takes it and which cases will be short, with cooling and steriliser rules, what-ifs for the night lead, same-day returns, loan kits, a five-site tender model and bench capacity instead of names.",
+  "persona": "Process engineer at a privately run sterile services unit (ex food-packaging line engineer who writes Go), planning tray turnaround for three surgical sites",
+  "stack": {
+    "language": "Go (jade toolchain, GOTOOLCHAIN=local, >= 1.22), modules vendored",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
+    "starter": "Empty Go module folder next to Rhys's sterile/ folder; vendor/ holds github.com/spf13/cobra v1.8.1 (with spf13/pflag v1.0.5 and inconshreveable/mousetrap v1.1.0); gopkg.in/yaml.v3 v3.0.1 is added before s6. The model creates go.mod and the `trayflow` command. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "github.com/spf13/cobra v1.8.1",
+        "github.com/spf13/pflag v1.0.5",
+        "github.com/inconshreveable/mousetrap v1.1.0"
+      ],
+      "6": [
+        "gopkg.in/yaml.v3 v3.0.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Tomorrow's tray demand",
+      "kind": "add",
+      "intent": "wants a Go CLI `trayflow` that plans the unit's tray turnaround so Colne stops finding a hip set on the cooling racks at 07:30. First: from tomorrow's theatre lists (sterile/lists/2026-03-11_norbridge.csv, a comma export, and sterile/lists/2026-03-11_colne.csv, Colne's semicolon export) with the catalogue and mapping in sterile/catalogue/, count uses per tray type against the sets owned and show the shortfall. Only cobra is vendored; the planning PC has no outside network.",
+      "fixtures": "`sterile/sites.csv`, `sterile/catalogue/trays.csv`, `sterile/catalogue/procedure_trays.csv`, `sterile/lists/2026-03-11_norbridge.csv`, `sterile/lists/2026-03-11_colne.csv`",
+      "check": "Demand table equals truth (27 tray types; lumbar decompression takes 2 basic sets); ORTH-POWER 12/9/3 and OPH-CATARACT 15/10/5; ORTH-BASIC 14/14/0 (Colne codes with trailing spaces); the cancelled Colne row is not counted (ORTH-ARTHRO 4); FESS-REV is reported with line 30; trays per site per van equal truth; a start time 0860 and a row dated 12/03 are reported.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "the Colne file comes out empty or counts the cancelled arthroscopy",
+          "check": "separators + status"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "which van each tray must catch (latest van arriving by start minus set-up) and trays per van per site",
+          "check": "van rule"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a list row with a procedure the mapping does not know: say which file and line",
+          "check": "FESS-REV line 30"
+        }
+      ]
+    },
+    {
+      "theme": "The unit as stages and machines",
+      "kind": "add",
+      "intent": "model the unit: receipt and sort 15 min, washer-disinfectors with capacity in wash units (55 min), inspect and pack (minutes per tray type), steam sterilisers with capacity in STU (70 min), cooling 30 min (sterile/unit/machines.csv, stages.csv). For the sets the tracking system expects back today (sterile/returns/2026-03-10_due_back.csv) print the earliest each could be ready if nothing ever waited, and a workload summary per stage.",
+      "fixtures": "`sterile/unit/machines.csv`, `sterile/unit/stages.csv`, `sterile/returns/2026-03-10_due_back.csv`, `sterile/store/2026-03-10_1200_shelf.csv`, `sterile/store/out_for_repair.txt`",
+      "check": "Earliest-ready table equals truth (135 sets; ENT-SINUS/04 at 20:45); workload 135 sets, 164 wash units, 158 STU; pack minutes split by competency (orthopaedic 1372, general 973, ophthalmic 198); at least 21 washer and 16 steriliser loads.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "pack minutes per competency, because only some packers do ortho",
+          "check": "split"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why \"earliest ready\" is not a plan (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "at least how many washer and steriliser loads the returns need",
+          "check": "capacity bound"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "hour by hour through the night: how many sets would stand at each stage if nothing ever waited, against what the machines can take, so he sees where the queue will build",
+          "check": "stage load per hour (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests for the stage arithmetic",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Planning the night: loads and packers",
+      "kind": "add",
+      "intent": "the real plan for the night from 2026-03-10 12:00: sets claim tomorrow's uses (shelf first, then in return order); every queue serves the set with the earliest van to catch; a washer or steriliser starts a load once free; each set goes to an on-shift packer from sterile/unit/roster_2026-03-10.csv who holds the competency and can finish before the shift ends. Show the plan per set with coverage per case tray: ok by start minus set-up, late before the start, missed after it or with no van left, shortfall with no set.",
+      "fixtures": "`sterile/unit/roster_2026-03-10.csv`",
+      "check": "Coverage equals truth (124 uses: 114 ok, 1 late, 1 missed, 8 shortfall); CV-77336, CV-77356, CV-77388 ORTH-POWER short; CV-77379 ORTH-POWER missed; CV-77327 ORTH-POWER late; plan ready times equal truth (ties: longest waiting, then barcode; lowest staff code); packer work lists equal truth (ORTH-HIP-PRIM/05 by T12 at 23:30); the report names the missed and short cases.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "ties: same urgency → longest waiting, then barcode; lowest staff code first",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 3 (B? fallback L)",
+          "intent": "an ortho tray shows a general-only packer",
+          "check": "competency"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "per-packer work list for each shift, in start order",
+          "check": "work lists (removed in s10)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why CV-77379's power tray misses (explain only)",
+          "check": "late-shift ortho gap"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a page the night lead can phone from: every missed, late and short case with its tray, the theatre and start time, and what held the set up",
+          "check": "case report"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests: a load never exceeds capacity; a packer never overlaps",
+          "check": "invariants"
+        }
+      ]
+    },
+    {
+      "theme": "Warm trays from Colne",
+      "kind": "reliability",
+      "intent": "Colne's theatre manager reports warm hip sets and a wet reamer tray on the 11th (`sterile/reports/colne_theatre_report_2026-03-12.txt`). Rhys has weighed every tray type since (`sterile/catalogue/tray_weights_2026-03.csv`), and the Authorising Engineer's answer at the end of the report sets new rules: cooling time by tray mass, and the heaviest trays only on ST3's extended-dry program. Plan the 11th again under those rules. Ties as before: longest-waiting set, then barcode, lowest staff code. (New information, not a defect: s3 followed its rules.)",
+      "fixtures": "`sterile/catalogue/tray_weights_2026-03.csv`, `sterile/reports/colne_theatre_report_2026-03-12.txt`",
+      "check": "Coverage equals truth (112 ok, 2 late, 2 missed); CV-77322's ORTH-HIP-PRIM now missed; steriliser loads equal truth with every set of a 10 kg+ type on ST3; ORTH-HIP-PRIM/05 in the 01:23 ST3 load and ready 03:48; plan equals truth; without the weights file the s3 plan is unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "list every steriliser load with its start, its sets and the program it runs (P7 or standard), so the Authorising Engineer can check them",
+          "check": "load list, P7 loads"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a reamer tray still in an ST1 load",
+          "check": "constraint applied in load building"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a \"what changed\" list against the earlier plan (cases whose status changed)",
+          "check": "diff"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why one hip now misses its van (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "Colne wants to know what each tray on their racks went through: for one site and day, per case tray the mass, the program, when it left the steriliser, how long it cooled and which van it caught",
+          "check": "site tray record (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Replanning from the 23:00 status",
+      "kind": "add",
+      "intent": "the noon plan is stale by the time the night lead starts. At 23:00 the tracking system can export where every set is (`sterile/status/2026-03-10_2300_status.csv`: stage, since when, which machine or packer). Replan the rest of the night from that: what runs or is being packed finishes when it should, queued sets keep their place, quarantined sets are out, and sets still expected come when the export says.",
+      "fixtures": "`sterile/status/2026-03-10_2300_status.csv`",
+      "check": "Coverage from the status equals truth (111 ok, 2 late, 2 missed, 9 shortfall: the quarantined basic set leaves CV-77388 short); plan equals truth (74 passes); `show ORTH-ARTHRO/02` says 2026-03-11 12:55; an unknown barcode ORTH-HIP-PRIM/09 in the export is reported.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "people phone all night asking for one set: save the plan in a local state folder, and let `trayflow show SET` answer \"when is ORTH-ARTHRO/02 ready\" without reading everything again",
+          "check": "state folder, show"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a washer load that started 22:40 is planned as if it started now",
+          "check": "running loads"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "an unknown barcode in the export: say so",
+          "check": "validation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a handover sheet from the saved plan for the next two hours: per machine the load to start and when, per packer the next sets, and the sets that must not slip or they lose their van",
+          "check": "handover sheet (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "What-ifs for the night lead",
+      "kind": "add",
+      "intent": "ST3 has its annual revalidation in the small hours and the night lead asks what that does to tomorrow. Rhys wrote it down as a scenario file, `sterile/whatif/st3_revalidation.yaml` (yaml.v3 is vendored now): a machine is down for a window and no load may run into it. Run it against the saved 23:00 plan and show the coverage per case under the scenario.",
+      "fixtures": "`sterile/whatif/st3_revalidation.yaml`, `sterile/whatif/colne_van_late.yaml`, `sterile/whatif/extra_trauma.yaml`, `sterile/whatif/colne_extra_trauma_list.csv`",
+      "check": "Comparison equals truth (base 111/2/2/9, ST3 revalidation 106/3/6/9, van late 102/13/0/9, extra trauma 115/2/2/15); the ST3 scenario's coverage equals truth; the saved plan's coverage after the what-ifs equals the s5 truth; a scenario naming ST4 is refused naming ST4.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "after the ST3 what-if, `show` reports the scenario's times",
+          "check": "read-only base"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a second kind, a van that leaves late (`colne_van_late.yaml`), and one table that puts every scenario next to the saved plan: ok, late, missed, shortfall",
+          "check": "van delay, comparison"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "Colne may add a trauma list in the afternoon: scenarios with an extra list (`extra_trauma.yaml`), in the same table",
+          "check": "extra list"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a scenario naming a machine we don't have must stop",
+          "check": "validation"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "bad nights come together: run two or three scenario files as one night, ST3 down and the van late, and list the cases that only fail because of the combination",
+          "check": "combined scenarios (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Kelsall: one engine, same-day returns",
+      "kind": "refactor",
+      "intent": "Kelsall Day Surgery joins on 16 March. Its morning sets are collected at noon and must go out again on the 16:00 van for the evening list, and the planner can't do that: for it everything is back before the plan begins. Rework the planning run so a set can return during it and claim a use again on arrival, then plan 18 March for all three sites. Kelsall's files are `sterile/sites_from_2026-03-16.csv`, its catalogue, mapping and weights (`*_kelsall.csv`), and its own list layout with planned end times.",
+      "fixtures": "`sterile/sites_from_2026-03-16.csv`, `sterile/catalogue/trays_kelsall.csv`, `sterile/catalogue/procedure_trays_kelsall.csv`, `sterile/catalogue/tray_weights_kelsall.csv`, `sterile/lists/2026-03-18_norbridge.csv`, `sterile/lists/2026-03-18_colne.csv`, `sterile/lists/2026-03-18_kelsall.csv`, `sterile/returns/2026-03-17_due_back.csv`, `sterile/store/2026-03-17_1200_shelf.csv`, `sterile/unit/roster_2026-03-17.csv`",
+      "check": "All s3-s6 checks still pass; 18 March coverage equals truth (122 ok, 2 late, 6 missed, 9 shortfall); plan equals truth (160 passes; KDS-CATARACT/03 out in the morning and again at 15:44); K10261 cataract ok via the midday return; K10268 and K10270 missed; K10279 hand shortfall.",
+      "followups": [
+        {
+          "when": "turn 2 (refactor)",
+          "intent": "replan and what-if still carry their own copy of the old loop: move both onto the new core, and the 11 March plans and what-ifs must come out byte-identical",
+          "check": "one core, behaviour kept"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a set that comes back at noon is given to a case whose van has already left",
+          "check": "claims"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why only four of the six evening cataracts make it (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a report of the sets that go out twice in a day: which cases each serves, when it came back, every wait in between, and how many minutes were left to its van",
+          "check": "same-day reuse report (no spec)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "Rhys wants an argument for the staffing meeting: a scenario that adds a packer with a given competency for a few hours, tried on the afternoon of the 18th",
+          "check": "staffing scenario (no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests: a set never claims a use whose van has gone",
+          "check": "claims"
+        }
+      ]
+    },
+    {
+      "theme": "Loan kits",
+      "kind": "support",
+      "intent": "revision hips at Colne use loan kits from suppliers. `sterile/loans/2026-03-18_loan_manifest.csv` gives each loan tray a delivery window, and `loans/goods_in_procedure.txt` says how long goods-in takes. Bring these trays into the plan for the 18th: each one arrives at the latest time of its window, goes through goods-in and then the normal stages, and only ever serves its own booking.",
+      "fixtures": "`sterile/loans/2026-03-18_loan_manifest.csv`, `sterile/loans/goods_in_procedure.txt`",
+      "check": "Loan table equals truth (both RSTEM trays ok; ACET-1 missed, flagged at risk; PEN-EXTRACT-1 missed even on the earliest arrival); coverage equals truth; a manifest line without a window is refused naming LN-ARD-RSTEM-1.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a loan tray served another revision case",
+          "check": "booking-only"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "at-risk flag from the two ends of the window: makes its case on the earliest arrival but not on the latest",
+          "check": "flags"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a manifest line with no window goes back to the supplier",
+          "check": "validation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "turn it around for the phone calls: per loan tray the latest arrival that would still make its case, next to the window the supplier promised, sorted by who to call first",
+          "check": "latest workable arrival (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Tender modelling at scale",
+      "kind": "optimise",
+      "intent": "the company is bidding to supply two more hospitals, and the bid team wants answers while they sit in the meeting. The tender sample day is in `sterile/tender/`: five sites, 1,150 tray uses, 955 sets through 14 washers and 12 sterilisers. Planning it has to take under two seconds, with the plans of the 11th and the 18th unchanged.",
+      "fixtures": "`sterile/tender/sites.csv`, `sterile/tender/trays.csv`, `sterile/tender/procedure_trays.csv`, `sterile/tender/tray_weights.csv`, `sterile/tender/lists_2026-04-22.csv`, `sterile/tender/machines.csv`, `sterile/tender/roster.csv`, `sterile/tender/due_back.csv`, `sterile/tender/shelf.csv`",
+      "check": "The tender plan runs in under 10 s and 500 MB on a busy check host; coverage equals truth (1047 ok, 103 shortfall) and the report totals say so; two runs give identical bytes; the 11 and 18 March truths are unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "where the time goes now, from a pprof profile (explain only)",
+          "check": "profile"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the report ends with totals per status, and per site",
+          "check": "totals"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "two runs differ in row order",
+          "check": "map iteration"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "how small can the bid be: try the day with fewer washers and sterilisers, one step at a time, and show the smallest set of machines at which no more cases go late or missed than with all of them",
+          "check": "machine sweep (no spec)"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "the sweep takes too long for a meeting: run its plans in parallel, with the same bytes as one after the other",
+          "check": "parallel runs (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Benches, not names",
+      "kind": "remove",
+      "intent": "from May the e-roster decides who packs, and trayflow no longer needs to know (`sterile/unit/eroster_note.txt`). Take the named staff allocation and the per-packer work lists out, and plan from the e-roster's bench export instead (`sterile/unit/bench_capacity_2026-03-17.csv`: benches per shift with their competency mix). Try it on the 18th.",
+      "fixtures": "`sterile/unit/bench_capacity_2026-03-17.csv`, `sterile/unit/eroster_note.txt`",
+      "check": "The capacity plan's coverage equals truth (132 ok, 4 missed, 7 shortfall: the night ortho bench saves the PEN extraction set and Kelsall's morning hand sets); plan equals truth; no staff names in any report; the s3 work-list checks accept a clear removal message instead of the lists; an old roster still plans with a notice, and earlier coverage truths are unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a name still shows in the report header",
+          "check": "cleanup"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "old plans must still be replayable: an old roster file counts as benches in staff-code order and gives the same plan, with a notice that the names are dropped",
+          "check": "migration"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what the night ortho bench changed on the 18th (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 5 (remove)",
+          "intent": "the state folders of the past months still hold plans with names in them: a command that rewrites saved plans without names, says what it changed, and can be run twice",
+          "check": "saved-plan clean-up (no spec)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "bench use for the workforce lead: per shift and competency how busy the benches were, and the sets that waited only because no bench with the right competency was free",
+          "check": "bench use (no spec)"
+        }
+      ]
+    }
+  ]
+}

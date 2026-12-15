@@ -1,0 +1,34 @@
+# blockplan s8 -- Quarterly plan versions (add). Truth: truth/s8_diff_q1_q2.csv, s8_april_main_services.csv, s8_notes.json.
+session: 8
+rules:
+  R_approved_immutable: 'Turn 5: an approved plan version cannot be edited; changes go into a new draft.'
+  R_plan_diff: 'Turn 3: the difference between two plan versions: sessions and hours per week gained or lost per service.'
+specs:
+- id: s8.diff_q1_q2
+  rule_id: R_plan_diff
+  severity: unmissable
+  action: {name: plan_diff, args: {base: ['{in:t1}', '{in:td}'], new: ['{in:t2}', '{in:td}']}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, t2: samples/theatres/template_2026Q2_draft.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv}
+  expected: {compare: csv-equal, truth: truth/s8_diff_q1_q2.csv, columns: [service, delta_sessions, delta_hours]}
+  notes: unchanged services show 0
+  how_they_know: the TUG minutes say Urology gains three sessions (12 hours); the diff says something else
+- id: s8.april_by_version
+  severity: unmissable
+  action: {name: service_utilisation, args: {templates: ['{in:t1}', '{in:t2}'], cases: ['{in:ca}', '{in:cb}'], releases: ['{in:ra}', '{in:rb}'], from: '2026-04-01', to: '2026-04-30', effective: ['2026-01-01={in:t1}', '2026-04-13={in:t2}']}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, t2: samples/theatres/template_2026Q2_draft.csv, ca: samples/theatres/cases/theatre_cases_2026-04a.csv, cb: samples/theatres/cases/theatre_cases_2026-04b.csv, ra: samples/theatres/releases/release_log_2026-04a.csv, rb: samples/theatres/releases/release_log_2026-04b.csv}
+  expected: {compare: csv-equal, truth: truth/s8_april_main_services.csv, columns: [service, allocated_min, used_min, utilisation_pct], tol: 0.1}
+  how_they_know: April shows Urology's new Tuesday TH3 lists as other-specialty time
+- id: s8.uro_april_allocated
+  action: {name: service_utilisation, args: {templates: ['{in:t1}', '{in:t2}'], cases: ['{in:ca}', '{in:cb}'], releases: ['{in:ra}', '{in:rb}'], from: '2026-04-01', to: '2026-04-30', effective: ['2026-01-01={in:t1}', '2026-04-13={in:t2}']}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, t2: samples/theatres/template_2026Q2_draft.csv, ca: samples/theatres/cases/theatre_cases_2026-04a.csv, cb: samples/theatres/cases/theatre_cases_2026-04b.csv, ra: samples/theatres/releases/release_log_2026-04a.csv, rb: samples/theatres/releases/release_log_2026-04b.csv}
+  expected: {compare: regex, value: '(?m)^"?URO"?\s*,\s*9840\s*,'}
+  notes: 8160 if Q1 were applied all month (truth/s8_notes.json)
+  how_they_know: Urology got three extra sessions from 13 April; its April allocation has not grown
+- id: s8.approved_locked
+  rule_id: R_approved_immutable
+  action: {name: edit_approved, args: {template: '{in:t2}'}}
+  inputs: {t2: samples/theatres/template_2026Q2_draft.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)approved|locked|read.?only|cannot|new draft'}
+  how_they_know: the coordinator changed a block in the approved Q2 plan and nothing stopped her

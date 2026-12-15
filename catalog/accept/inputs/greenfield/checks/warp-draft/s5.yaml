@@ -1,0 +1,67 @@
+# warp-draft s5 -- S5 Load a weaving interchange file (support, X1). Hand-written 2026-12-11. Truth: truth/s5.json.
+session: 5
+rules:
+  R_keep_unknown: 'Turn 5: sections it does not understand (PRIVATE ..., unknown ones) are kept when writing the WIF back.'
+  R_liftplan: 'Turn 2: WIF files with a liftplan and no treadling (dobby looms) open in every view.'
+  R_sinking: 'Turn 3: a WIF from a sinking-shed loom (Rising Shed=false) gives the cloth as woven, not its negative.'
+  R_wif_out: 'Turn 4: wif out writes a WIF that re-imports to the same grid, title and notes.'
+specs:
+- id: s5.rosepath_grid
+  severity: unmissable
+  action: {name: wif_import, args: {wif: '{in:rp}', show: grid}}
+  inputs: {rp: samples/wif/rosepath.wif}
+  expected: {compare: contains, truth: truth/s5.json, key: rosepath_grid}
+  how_they_know: the rosepath from the guild sample book does not look like the printed one
+- id: s5.liftplan_grid
+  rule_id: R_liftplan
+  action: {name: wif_import, args: {wif: '{in:lp}', show: grid}}
+  inputs: {lp: samples/wif/dobby-liftplan.wif}
+  expected: {compare: contains, truth: truth/s5.json, key: liftplan_grid}
+  how_they_know: the dobby sampler (a liftplan, no treadles) fails or comes out empty
+- id: s5.sinking_shed
+  rule_id: R_sinking
+  action: {name: wif_import, args: {wif: '{in:sk}', show: grid}}
+  inputs: {sk: samples/wif/sinking-shed.wif}
+  expected:
+  - {compare: contains, truth: truth/s5.json, key: sinking_grid}
+  - {compare: not-contains, truth: truth/s5.json, key: sinking_rising_wrong_grid}
+  how_they_know: the countermarch friend's twill comes out as its negative
+- id: s5.odd_sections_named
+  action: {name: wif_import, args: {wif: '{in:odd}', show: info}}
+  inputs: {odd: samples/wif/odd-sections.wif}
+  expected: {compare: contains, of: all, truth: truth/s5.json, key: odd_sections_unsupported}
+  how_they_know: the file has a private loom section and a threading-colours section and the tool says nothing about them
+- id: s5.odd_sections_grid
+  action: {name: wif_import, args: {wif: '{in:odd}', show: grid}}
+  inputs: {odd: samples/wif/odd-sections.wif}
+  expected: {compare: contains, truth: truth/s5.json, key: odd_grid}
+  how_they_know: the CRLF file with a 0-65535 palette does not show the same twill as her own sampler
+- id: s5.broken_names_threading
+  action: {name: wif_import, args: {wif: '{in:broken}', show: grid}}
+  inputs: {broken: samples/wif/broken.wif}
+  expected:
+  - {compare: regex, of: all, value: 'THREADING'}
+  - {compare: exit-code, value: nonzero}
+  how_they_know: a WIF without its threading section is shown as an empty cloth instead of an error naming the section
+- id: s5.palette_scaled
+  action: {name: wif_import, args: {wif: '{in:rp}', show: info}}
+  inputs: {rp: samples/wif/rosepath.wif}
+  expected:
+    any_of:
+    - {compare: contains, value: '#c9a227', ignore_case: true}
+    - {compare: regex, value: '201\D{1,3}162\D{1,3}39'}
+  how_they_know: the gold weft (palette range 0-999) comes out dark or wrong
+- id: s5.round_trip
+  rule_id: R_wif_out
+  action: {name: wif_import, args: {wif: '{in:rp}', show: round_trip}}
+  inputs: {rp: samples/wif/rosepath.wif}
+  expected:
+  - {compare: contains, truth: truth/s5.json, key: rosepath_grid}
+  - {compare: contains, value: ['Rosepath runner', 'Rosepath on opposites']}
+  how_they_know: after writing the WIF back and reading it again the title, notes or the pattern are lost
+- id: s5.keep_unknown_sections
+  rule_id: R_keep_unknown
+  action: {name: wif_import, args: {wif: '{in:odd}', show: round_trip}}
+  inputs: {odd: samples/wif/odd-sections.wif}
+  expected: {compare: contains, of: all, value: ['PRIVATE WEAVEIT LOOM', '8-shaft table loom']}
+  how_they_know: the friend's private loom section is gone from the file she sends back

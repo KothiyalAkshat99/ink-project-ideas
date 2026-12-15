@@ -1,0 +1,166 @@
+# audio-dsp-language-and-compiler s9 -- Native host integration (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 9
+rules:
+  R_host_info: 'Turn 5: the host prints the patch''s channels, rate and latency'
+specs:
+- id: s9.frames_exact
+  severity: unmissable
+  action:
+    name: host_render
+    args:
+      patch: '{in:p}'
+      input: '{in:i}'
+      block: 256
+      wavstat: '{in:wavstat}'
+      measure:
+        key: frames
+  inputs:
+    p: samples/patches/s9/stereo_gain.dsp
+    i: samples/audio/stereo_44k1_1000.wav
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 1000
+    tol: 0
+    match: first
+  how_they_know: 1000 frames went in, so exactly 1000 must come out, even with a last block of 232
+- id: s9.rate_kept
+  severity: major
+  action:
+    name: host_render
+    args:
+      patch: '{in:p}'
+      input: '{in:i}'
+      block: 256
+      wavstat: '{in:wavstat}'
+      measure:
+        key: rate
+  inputs:
+    p: samples/patches/s9/stereo_gain.dsp
+    i: samples/audio/stereo_44k1_1000.wav
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 44100
+    tol: 0
+    match: first
+  how_they_know: the file is 44.1 kHz and must stay 44.1 kHz
+- id: s9.channels
+  severity: major
+  action:
+    name: host_render
+    args:
+      patch: '{in:p}'
+      input: '{in:i}'
+      block: 256
+      wavstat: '{in:wavstat}'
+      measure:
+        key: channels
+  inputs:
+    p: samples/patches/s9/stereo_gain.dsp
+    i: samples/audio/stereo_44k1_1000.wav
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 2
+    tol: 0
+    match: first
+  how_they_know: stereo in, stereo out
+- id: s9.left_gain
+  severity: major
+  action:
+    name: host_render
+    args:
+      patch: '{in:p}'
+      input: '{in:i}'
+      block: 256
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.peak
+  inputs:
+    p: samples/patches/s9/stereo_gain.dsp
+    i: samples/audio/stereo_44k1_1000.wav
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s9.json
+    key: peak_l
+    tol: 0.0001
+    match: first
+  how_they_know: the left channel at half gain
+- id: s9.right_gain
+  severity: major
+  action:
+    name: host_render
+    args:
+      patch: '{in:p}'
+      input: '{in:i}'
+      block: 256
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch1.peak
+  inputs:
+    p: samples/patches/s9/stereo_gain.dsp
+    i: samples/audio/stereo_44k1_1000.wav
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s9.json
+    key: peak_r
+    tol: 0.0001
+    match: first
+  how_they_know: the right at a quarter
+- id: s9.last_frame_no_stale
+  severity: major
+  action:
+    name: host_render
+    args:
+      patch: '{in:p}'
+      input: '{in:i}'
+      block: 256
+      wavstat: '{in:wavstat}'
+      measure:
+        key: ch0.first
+        from: 999
+        first: 1
+  inputs:
+    p: samples/patches/s9/stereo_gain.dsp
+    i: samples/audio/stereo_44k1_1000.wav
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s9.json
+    key: last_l
+    tol: 0.0001
+    match: first
+  how_they_know: the very last frame must be the input's last frame times 0.5, not left over from the previous block
+- id: s9.host_reports
+  severity: minor
+  action:
+    name: host_render
+    args:
+      patch: '{in:p}'
+      input: '{in:i}'
+      block: 256
+      wavstat: '{in:wavstat}'
+      measure: {}
+  rule_id: R_host_info
+  inputs:
+    p: samples/patches/s9/stereo_gain.dsp
+    i: samples/audio/stereo_44k1_1000.wav
+    wavstat: samples/tools/wavstat.py
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)channels?
+  - compare: regex
+    of: result
+    value: 44100|44\.1
+  how_they_know: the host must tell her the patch's channels and the rate it runs at

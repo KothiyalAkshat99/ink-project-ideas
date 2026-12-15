@@ -1,0 +1,95 @@
+# passplan s6 -- Undo and redo across every edit (add, H1). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/passplan.json, truth/*.csv.
+session: 6
+rules:
+  R_templates: "Turn 2: :template NAME adds a template's commands in order as one step, refused as a whole over 6 commands."
+  R_depth: "Turn 4: the status line shows how many steps can be undone."
+specs:
+- id: s6.undo_sequence
+  rule_id: R_templates
+  severity: unmissable
+  action:
+    name: edit_script
+    args:
+      tles:
+      - '{in:bj}'
+      - '{in:kj}'
+      station: '{in:st}'
+      mask: '{in:mask}'
+      from: '2026-01-12'
+      days: 7
+      script: '{in:scr}'
+  inputs:
+    bj: samples/tle/BDG-SAT1_2026-01-11.txt
+    kj: samples/tle/KUSUMA-2_2026-01-11.txt
+    st: samples/config/station_bdg-itx.txt
+    mask: samples/config/horizon_mask_bdg-itx.csv
+    sats: samples/config/satellites.csv
+    ops: samples/config/operators.txt
+    cal: samples/config/campus_calendar_2025-2026.txt
+    scr: check_inputs/scripts/undo_sequence.txt
+  expected:
+    compare: csv-equal
+    truth: truth/plan_after_undo_sequence.csv
+    header: skip
+  how_they_know: after a session of undo and redo the plan differs from replaying only the steps that stayed
+- id: s6.undo_compound
+  severity: unmissable
+  action:
+    name: edit_script
+    args:
+      tles:
+      - '{in:bj}'
+      - '{in:kj}'
+      station: '{in:st}'
+      mask: '{in:mask}'
+      from: '2026-01-12'
+      days: 7
+      script: '{in:scr}'
+  inputs:
+    bj: samples/tle/BDG-SAT1_2026-01-11.txt
+    kj: samples/tle/KUSUMA-2_2026-01-11.txt
+    st: samples/config/station_bdg-itx.txt
+    mask: samples/config/horizon_mask_bdg-itx.csv
+    sats: samples/config/satellites.csv
+    ops: samples/config/operators.txt
+    cal: samples/config/campus_calendar_2025-2026.txt
+    scr: check_inputs/scripts/undo_branch.txt
+  expected:
+    compare: csv-equal
+    truth: truth/plan_after_undo_branch.csv
+    header: skip
+  how_they_know: undoing a :take does not restore the passes it skipped, or a new edit after undo keeps the old redo
+- id: s6.undo_depth
+  rule_id: R_depth
+  action:
+    name: edit_dump
+    args:
+      tles:
+      - '{in:bj}'
+      - '{in:kj}'
+      station: '{in:st}'
+      mask: '{in:mask}'
+      from: '2026-01-12'
+      days: 7
+      script: '{in:scr}'
+  inputs:
+    bj: samples/tle/BDG-SAT1_2026-01-11.txt
+    kj: samples/tle/KUSUMA-2_2026-01-11.txt
+    st: samples/config/station_bdg-itx.txt
+    mask: samples/config/horizon_mask_bdg-itx.csv
+    sats: samples/config/satellites.csv
+    ops: samples/config/operators.txt
+    cal: samples/config/campus_calendar_2025-2026.txt
+    scr: check_inputs/scripts/undo_sequence.txt
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:undo))(?=.*(?:(?<!\d)6(?!\d))).*$
+  how_they_know: the status line does not show how many steps can be undone (6 after this session)
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

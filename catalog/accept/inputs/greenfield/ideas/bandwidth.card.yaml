@@ -1,0 +1,189 @@
+# One-page card for bandwidth (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/bandwidth.md. Written 2026-12-14 by the next50 carding pass.
+project: bandwidth-i1
+idea: bandwidth
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: bandwidth-i1
+ses_prefix: gfbw
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'bandwidth: a Go NetFlow v9 / IPFIX collector and biller for a community ISP cooperative on the Khumbu trail: capture
+  replay, templates scoped per router, Nepal-time day and night usage, Bikram Sambat billing months from a shipped table,
+  crash-safe idempotent ingest, IPFIX beside v9, lodge address ranges, a month of flows under 256 MB peak RSS and the accountant''s
+  lakh-grouped import. No web output.'
+stack:
+  language: 'Go 1.22+ standard library only (net, encoding/binary, bufio, os, sync, time); go test; go.mod with no requirements
+    (vendor/ stays empty); no cobra, no YAML, no database library: the store is the program''s own append-only files'
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: co-founder and network engineer
+    of a community ISP cooperative in Namche Bazaar, Solukhumbu'
+roadmap:
+- n: 1
+  theme: Reading what the routers send
+  kind: add
+  turn1_intent: 'Pemba is starting `bandwidth`, one small Go program she can read end to end, to count the cooperative''s traffic and bill its households and lodges from it: the collectors she knows count bytes but know nothing of her subscribers or their bundles, and billing scripts glued to an export are where the mistakes creep in. Before she bills anyone she has to trust the counting. First step: decode the NetFlow v9 datagrams that `flowcap` saved on the collector (`captures/namche_2025-07-20.bwcap`, format in `notes/collector.md`) and print the bytes per 10.x address, so she can hold them against the counters in RouterOS. The Namche, Syangboche and Khumjung routers are in this night''s capture.'
+  fixtures:
+  - captures/namche_2025-07-20.bwcap
+  - notes/collector.md
+  - data/sites.csv
+  hidden_checks: Per-address byte totals for the Namche night exactly (Syangboche's first 20 data flowsets come before its
+    template and must be dropped). A truncated capture and a non-NetFlow datagram do not crash the decoder.
+- n: 2
+  theme: Subscribers, day and night
+  kind: add
+  turn1_intent: Subscribers, sites and bundles from data/. A store the collector appends to, and a daily report per account
+    of day bytes and night bytes. Nepal time, the night window 23:00-06:00 is free, and a flow belongs to its end time. Only
+    the subscriber's own village router counts, never the Lukla core, and traffic between two of the cooperative's own addresses
+    is free.
+  fixtures:
+  - data/subscribers.csv
+  - data/bundles.csv
+  - notes/billing.md
+  hidden_checks: 'The Namche night''s daily report exactly: the dates split at midnight Nepal time (18:15 UTC), and the 23:00
+    and 06:00 boundaries apply in Nepal time.'
+- n: 3
+  theme: Forty routers in one capture
+  kind: add
+  turn1_intent: A whole day from all 40 village routers plus the Lukla core in one capture. She asks for a collector daemon
+    on UDP 2055 with a replay command that sends a capture to it, a --workers flag to decode on several cores, and lost datagrams
+    per router. A firmware upgrade rebooted Kyangjuma at 13:00, and one old router's uptime counter wrapped.
+  fixtures:
+  - captures/khumbu_2025-07-22.bwcap
+  - captures/khumbu_2025-07-22_shuffled.bwcap
+  hidden_checks: 'H5: the day''s usage for 600 accounts exactly from the capture and from a capture with the routers interleaved
+    in another order. All 40 routers use template 256 with source id 0 in two layouts. The Lukla core''s 5,090 copies must
+    not count. Kyangjuma changes layout after its reboot and Pheriche''s uptime wraps. 1 and 8 decoding workers both give
+    the truth. Lost datagrams per router exactly (5 missing from four routers; a reboot and the uptime wrap are not losses).
+    A live replay to the daemon does not crash it.'
+  hard:
+  - H5
+- n: 4
+  theme: Bikram Sambat billing months
+  kind: support
+  turn1_intent: Bills per BS month from the month table she ships for BS 2080-2085, prorated from the connection's start,
+    with overage above the day quota and the board's Ashar decision to roll unused quota over (at most half a quota). She
+    asks for a command that prints a BS month's AD dates so she can check it against the calendar on the office wall. Dates
+    outside the table are refused.
+  fixtures:
+  - data/bs_months_2080_2085.csv
+  - captures/namche_shrawan_2082.bwcap
+  - notes/bs_billing.md
+  hidden_checks: 'H9: first and last AD day of ten BS months exactly (Ashar 2082 has 32 days). Shrawan 2082 bills exactly
+    with rollover: flows ending at 00:00 on 1 Shrawan Nepal time count in Shrawan, 72 connections started mid-month are prorated,
+    and 3 heavy users pay overage. Ashar and Bhadra bills exactly. A bill for BS 2086 is refused.'
+  hard:
+  - H9
+- n: 5
+  theme: Load-shedding in Namche
+  kind: reliability
+  turn1_intent: 'Ang''s note: the collector died twice in the load-shedding, and after the restart a replayed morning billed
+    three lodges twice. Ingest must survive being killed at any moment, and data it already holds must never count again.
+    She asks for an environment-variable hook that kills the collector right after datagram k is stored, so she can test it
+    on her laptop.'
+  fixtures:
+  - notes/namche_2082-05-02.txt
+  hidden_checks: The 22 July capture ingested twice gives the day's usage once. Killed right after datagram 1, 9,000 and 17,873
+    and run again on the same capture, the usage is exactly the truth.
+- n: 6
+  theme: IPFIX next to NetFlow v9
+  kind: support
+  turn1_intent: 'Twelve routers moved to RouterOS 7.16 with IPFIX export: templates per observation domain, MikroTik enterprise
+    fields, variable-length fields and options records. The other 28 stay on NetFlow v9 and must bill exactly as before.'
+  fixtures:
+  - captures/khumbu_2025-08-20_ipfix.bwcap
+  - notes/ipfix.md
+  hidden_checks: 'H16: the mixed day''s usage exactly. Lost IPFIX records counted from the record sequence (2 on Deboche).
+    The all-v9 22 July day and the first Namche capture give exactly what they gave before.'
+  hard:
+  - H16
+- n: 7
+  theme: No more rollover
+  kind: remove
+  turn1_intent: The board stopped the rollover from Bhadra on. Lodges saved quota for the trekking season and then flooded
+    the backhaul, and the treasurer cannot reconcile bills that depend on last month. Rollover comes out of the billing code,
+    the flags and the help.
+  fixtures:
+  - notes/board_2082-06-01.txt
+  hidden_checks: Shrawan's bills are quota plus overage only; the help no longer mentions rollover.
+- n: 8
+  theme: Lodge accounts with address ranges
+  kind: refactor
+  turn1_intent: Lodges now have dozens of guest devices, and one Khumjung lodge has a separate staff account inside its range.
+    Accounts own CIDR ranges, the most specific range wins, and accounts.csv replaces the one-address-per-subscriber model.
+    Old subscribers.csv files still load.
+  fixtures:
+  - data/accounts.csv
+  - notes/lodge_accounts.md
+  hidden_checks: The 22 July usage per account with accounts.csv exactly (the Khumjung staff /30 inside the lodge's /29 is
+    its own account). Shrawan bills for the 585 accounts exactly. subscribers.csv still gives the old usage.
+- n: 9
+  theme: A whole month on the collector box
+  kind: optimise
+  turn1_intent: Billing all of Shrawan from the month's capture (about 1 GB, 18.7 million flow records) swaps the 512 MB collector
+    box to death. Stream the capture, keep only per-account totals, and report progress.
+  fixtures:
+  - captures/shrawan_2082.bwcap (made by gen/build_all.py --month, not committed)
+  hidden_checks: 'H6: the month''s bills for 585 accounts exactly; peak RSS of the ingest and billing at most 256 MB.'
+  hard:
+  - H6
+- n: 10
+  theme: The accountant's import
+  kind: add
+  turn1_intent: The cooperative's accountant in Salleri imports one line per bill. The line has the BS date of the month's
+    last day, the account and name, and the amount in rupees with lakh grouping. Fields are separated by semicolons, and a
+    JAMMA line with the month's total comes last.
+  fixtures:
+  - notes/accounting_export.md
+  hidden_checks: Shrawan's import file exactly (the JAMMA line 9,92,468.04); the whole month's file with its total 12,91,148.24.
+hard_milestones:
+- H5@s3
+- H9@s4
+- H16@s6
+- H6@s9
+assets:
+  manifest: assets/bandwidth/ASSETS.md
+  file_manifest: assets/bandwidth/MANIFEST.json
+  samples: assets/bandwidth/samples/
+  generators: assets/bandwidth/gen/
+  truth: assets/bandwidth/truth/
+  check_inputs: assets/bandwidth/check_inputs/
+checks:
+  dir: checks/bandwidth/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.22+ (standard library only), go test
+  system_libs: none
+  system_packages: []
+  qa_tools: none
+  display: headless
+  jade_ok: true
+  deps_by_session: {}
+  staging_per_session_mb:
+    s1: 0.15
+    s2: 0.04
+    s3: 3.0
+    s4: 1.6
+    s5: 0.01
+    s6: 1.4
+    s7: 0.01
+    s8: 0.04
+    s9: 1030
+    s10: 0.01
+  staging_note: the s9 month capture (1.03 GB) is generated on the machine by gen/build_all.py --month (about 60 s, numpy)
+    and is not committed; everything else is committed
+  build_dirs_mb:
+    bin: 6
+    go build cache: 150
+  ram_note: s9 checks the product's peak RSS <= 256 MB on a 1 GB input; the generator itself peaks near 1.5 GB while writing
+    the month; s3 decodes with 8 workers (the check compares outputs, not time); s3 live replay uses localhost UDP 39055
+  difficulty: 4
+  asset_tier: real + generated (nepali-datetime BS table, Apache-2.0; generated captures; reference decoder and biller)

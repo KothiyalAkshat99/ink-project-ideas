@@ -1,0 +1,103 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 9c14f9c..c0ee1b9 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,9 @@
+ # Changelog
+ 
++## Unreleased
++
++- CR-2304: occlusion tests moved to test/occlusion/; state after acknowledge.
++
+ ## r3.1 (2026-10-26)
+ 
+ - Release r3.1 for the design freeze build.
+diff --git a/project.yml b/project.yml
+index 3379ad1..a1c1174 100644
+--- a/project.yml
++++ b/project.yml
+@@ -8,10 +8,12 @@
+   :test:
+     - +:test/**
+     - -:test/support
++    - -:test/occlusion/support
+   :source:
+     - src/**
+   :support:
+     - test/support
++    - test/occlusion/support
+ 
+ :defines:
+   :test:
+diff --git a/src/occlusion.c b/src/occlusion.c
+index f2e0db6..43afd96 100644
+--- a/src/occlusion.c
++++ b/src/occlusion.c
+@@ -106,11 +106,15 @@ occl_state_t occl_evaluate(void)
+ }
+ 
+ /*
+- * Current monitor state.
++ * Current monitor state; an acknowledged alarm returns the monitor to idle (CR-2304).
+  * Implements: SRS-040, SRS-041
+  */
+ occl_state_t occl_get_state(void)
+ {
++    if ((s_state == OCCL_STATE_ALARM) && !alarm_is_active(ALARM_OCCLUSION_DOWNSTREAM))
++    {
++        s_state = OCCL_STATE_IDLE;
++    }
+     return s_state;
+ }
+ 
+diff --git a/test/support/fake_pressure.c b/test/occlusion/support/fake_pressure.c
+similarity index 100%
+rename from test/support/fake_pressure.c
+rename to test/occlusion/support/fake_pressure.c
+diff --git a/test/support/fake_pressure.h b/test/occlusion/support/fake_pressure.h
+similarity index 100%
+rename from test/support/fake_pressure.h
+rename to test/occlusion/support/fake_pressure.h
+diff --git a/test/test_occlusion.c b/test/occlusion/test_occlusion_downstream.c
+similarity index 84%
+rename from test/test_occlusion.c
+rename to test/occlusion/test_occlusion_downstream.c
+index 2842e74..1365b20 100644
+--- a/test/test_occlusion.c
++++ b/test/occlusion/test_occlusion_downstream.c
+@@ -1,5 +1,5 @@
+ /*
+- * test_occlusion.c - Unity tests (Ceedling)
++ * test_occlusion_downstream.c - Unity tests (Ceedling), downstream occlusion
+  */
+ #include "unity.h"
+ #include "occlusion.h"
+@@ -51,6 +51,7 @@ void test_occl_alarm_after_confirm_samples(void)
+     occl_evaluate();
+     occl_evaluate();
+     TEST_ASSERT_EQUAL(OCCL_STATE_ALARM, occl_evaluate());
++    TEST_ASSERT_TRUE(alarm_is_active(ALARM_OCCLUSION_DOWNSTREAM));
+ }
+ 
+ /* Verifies: SRS-040 */
+@@ -75,20 +76,6 @@ void test_occl_baseline_from_first_sample(void)
+     TEST_ASSERT_EQUAL(OCCL_STATE_IDLE, occl_get_state());
+ }
+ 
+-/* Verifies: SRS-047 */
+-void test_occl_baseline_after_door_open(void)
+-{
+-    fake_pressure_set_mmhg(80U);
+-    occl_reset_baseline();
+-    occl_on_door_open();
+-    fake_pressure_set_mmhg(500U);
+-    occl_evaluate();
+-    occl_evaluate();
+-    occl_evaluate();
+-    occl_evaluate();
+-    TEST_ASSERT_EQUAL(OCCL_STATE_IDLE, occl_get_state());
+-}
+-
+ /* Verifies: SRS-040, SRS-022 */
+ void test_occl_state_after_alarm_clear(void)
+ {

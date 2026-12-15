@@ -1,0 +1,137 @@
+# One-page card for ranked-reproducible-archive-lab (product: archdiff), shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths relative to catalog/accept/inputs/greenfield/.
+# Idea: ideas/ranked-reproducible-archive-lab.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: archdiff-i1
+idea: ranked-reproducible-archive-lab
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: archdiff-i1
+ses_prefix: gfad
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'archdiff: a C17 command-line tool (CMake, vendored miniz for deflate) that packs firmware release trees into
+  bit-for-bit reproducible tar.gz, SWUpdate .swu (cpio newc) and zip archives from a tree plus its bsdtar-style mtree,
+  applies an agreed normalisation policy, audits modes, and explains why two archives differ (member, field, first
+  byte, or container only); recipes, streaming diff of rootfs-sized bundles and an evidence export. Offline, no web.'
+stack:
+  language: C17, CMake >= 3.20, gcc 13, ctest
+  deps_by_session:
+    s1: [miniz 3.0.2 (third_party/miniz, setup tree)]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a release engineer for
+    embedded Linux gateways (Yocto, SWUpdate) who writes C for the device''s daemons'
+roadmap:
+- n: 1
+  theme: Build a tar
+  kind: add
+  turn1_intent: Pack CI build 7781 (content tree plus its mtree with owners, modes, times and symlinks) into a tar.gz
+    that tar -x turns back into the same tree.
+  fixtures: [release/build-7781/, release/README_kasia.txt]
+  hidden_checks: The archive's listing matches the mtree for all 29 entries, including symlinks, a name with a space and
+    an empty file; GNU tar lists it.
+- n: 2
+  theme: Entry order
+  kind: add
+  turn1_intent: The same build with mtree entries in another order must give a byte-identical archive; sort canonically.
+  fixtures: [release/build-7781/rootfs.rerun.mtree]
+  hidden_checks: The rerun mtree and a hidden mtree without /set lines give the same bytes; entries are in byte order.
+- n: 3
+  theme: Timestamps and owners
+  kind: add
+  turn1_intent: 'builds 7781 and 7782 are the same tag but their archives still differ. What may be evened out is agreed
+    with the customer in `release/normalise.conf`. Start with the `mtime` line only: read it from the file, and a time newer
+    than SOURCE_DATE_EPOCH becomes SOURCE_DATE_EPOCH. Nothing else in an entry may change, and without a policy packing
+    stays as it is.'
+  fixtures: [release/build-7782/, release/normalise.conf]
+  hidden_checks: Both builds converge byte for byte; the older vendor file keeps its time; var/lib/gateway keeps gw.
+- n: 4
+  theme: Modes
+  kind: reliability
+  turn1_intent: 'someone touched modes in build 7790 (`release/build-7790/`) and nobody noticed until the image was on a
+    gateway. A setuid or setgid file must never sneak into a release again: refuse to pack and name the file. A clean build
+    like 7781 packs as before.'
+  fixtures: [release/build-7790/]
+  hidden_checks: Exactly the four odd entries of build 7790; setuid refused; hidden setgid and script cases caught; the
+    clean build is quiet.
+- n: 5
+  theme: Diff two archives
+  kind: add
+  turn1_intent: 'CI made two tarballs of the same tag, 7781 and 7782 (`release/ci/`), and they differ; diffoscope won''t
+    run on the build agent. Write `archdiff diff`: one row per member that isn''t the same on both sides, saying what differs:
+    the content with the first differing byte, the time, the mode, the owner, or that it exists on one side only.'
+  fixtures: [release/ci/]
+  hidden_checks: Six member rows with offsets 1702 and 65; order and gzip header only as container differences.
+- n: 6
+  theme: Compression vs payload
+  kind: add
+  turn1_intent: 'two of her gzip experiments in `release/ci/pairs/`, level-a and level-b, hold exactly the same members
+    and still have different sha256 sums, and the diff has nothing to say about it. It should name the reason: the compression
+    itself, or the time and file name in the gzip header as in the header pair.'
+  fixtures: [release/ci/pairs/]
+  hidden_checks: Level, header and hidden OS-byte pairs are container-only; a one-second member mtime is still a member
+    difference.
+- n: 7
+  theme: cpio for .swu
+  kind: support
+  turn1_intent: 'what the customer really installs is a SWUpdate `.swu`, a cpio archive (newc) with the images in it. The
+    two for builds 7781 and 7782 are in `release/swu/`. Read that format and let `archdiff diff` compare them like the tarballs:
+    members, then what belongs only to the container, such as inode and device numbers.'
+  fixtures: [release/swu/]
+  hidden_checks: The flipped byte in rootfs.ext4.gz at 20481 and the sw-description change are found; inode and device
+    numbers are container-only; packed .swu starts with sw-description.
+- n: 8
+  theme: Zip and cross-format
+  kind: support
+  turn1_intent: 'the Windows service tool ships its defaults as a zip that 7-Zip makes on the Windows agent: `release/service-tool/gw-service-tool-defaults_4.2.0_build7781.zip`.
+    Is it the same tree as the 7781 tar.gz? Let `archdiff diff` compare the two, show the real differences per member, and
+    say separately what a zip simply can''t hold. The agent runs on Warsaw time.'
+  fixtures: [release/service-tool/]
+  hidden_checks: Four member rows (CRLF file, two links stored as files, an entry without Unix mode) and no DOS-time
+    false alarms; zip packs reproducibly.
+- n: 9
+  theme: Recipe and big bundle
+  kind: optimise
+  turn1_intent: 'the full rootfs bundles are something else: `release/bundles/` has 7781 and 7782 as plain tars, about 114
+    MB and 25,800 members each, and the diff takes 40 seconds and half a gigabyte. The same answer has to come in a few
+    seconds, and within 128 MB, because it must also run on the gateway itself.'
+  fixtures: [release/bundles/]
+  hidden_checks: Rebuild gives the same bytes; the bundle diff finds only the extra plugin in 6 s or less and 128 MB.
+- n: 10
+  theme: Evidence for the customer
+  kind: support
+  turn1_intent: 'the customer''s security team wants its proof for 4.2.0. Put it into one folder: the archive packed under
+    the agreed policy (times and owners), its recipe, and a SHA256SUMS that plain `sha256sum -c` accepts on their side.'
+  fixtures: []
+  hidden_checks: SHA256SUMS verifies and the recipe is present; --no-sort is rejected; packing is unchanged.
+assets:
+  manifest: assets/ranked-reproducible-archive-lab/ASSETS.md
+  file_manifest: assets/ranked-reproducible-archive-lab/MANIFEST.json
+  samples: assets/ranked-reproducible-archive-lab/samples/
+  check_inputs: assets/ranked-reproducible-archive-lab/check_inputs/
+  generators: assets/ranked-reproducible-archive-lab/gen/
+  truth: assets/ranked-reproducible-archive-lab/truth/
+checks:
+  dir: checks/ranked-reproducible-archive-lab/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: gcc 13 (C17), CMake >= 3.20, ctest; miniz 3.0.2 amalgamation staged as setup tree third_party/miniz/
+  system_libs: none (libc only)
+  system_packages: []
+  qa_tools: GNU tar 1.35 and sha256sum on the check host; python3 stdlib (tarfile, zipfile) in the adapter
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 3, s9-s10: 230}
+  build_dirs_mb:
+    cmake_build: 15
+  setup_trees: {third_party/miniz: 'miniz 3.0.2 release amalgamation (miniz.c, miniz.h, LICENSE), MIT, from
+      https://github.com/richgel999/miniz/releases/tag/3.0.2, fetched once by the operator'}
+  deps_by_session:
+    s1: {c: [miniz 3.0.2 (vendored amalgamation)]}
+    s2-s10: {c: []}
+  difficulty: 4
+  asset_tier: generated

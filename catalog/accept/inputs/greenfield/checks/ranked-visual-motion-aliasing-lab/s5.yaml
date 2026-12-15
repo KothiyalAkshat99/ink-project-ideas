@@ -1,0 +1,34 @@
+# strobekit s5 -- Dropped and held frames (support). Truth: truth/s5_playback.json. 50 fps clip on a 60 Hz output:
+# one natural repeat every six vsyncs is cadence, not a fault.
+session: 5
+rules:
+  R_jump: 'Turn 3: show how far the wheel appears to jump at each skip (mod the spoke symmetry).'
+specs:
+- id: s5.dropped_frames
+  action: {name: playback_report, args: {log: '{in:log}', timeline: '{in:t}'}}
+  inputs: {log: samples/motion/playback_log.csv, t: samples/motion/wheel.yaml}
+  expected:
+  - {compare: regex, value: '(?i)\b314\b'}
+  - {compare: regex, value: '(?i)\b376\b'}
+  - {compare: regex, value: '(?i)\b434\b'}
+  how_they_know: source frames 314, 376-377 and 433-434 never reached the wall; the operators saw the stutters
+- id: s5.held_vsyncs
+  action: {name: playback_report, args: {log: '{in:log}', timeline: '{in:t}'}}
+  inputs: {log: samples/motion/playback_log.csv, t: samples/motion/wheel.yaml}
+  expected: {compare: contains, value: ['1204708', '1204783', '1204850']}
+  how_they_know: the frame stuck for three refreshes around 8.7 s is not reported as held
+- id: s5.cadence_not_flagged
+  severity: minor
+  action: {name: playback_report, args: {log: '{in:log}', timeline: '{in:t}'}}
+  inputs: {log: samples/motion/playback_log.csv, t: samples/motion/wheel.yaml}
+  expected: {compare: not-contains, value: ['1204331', '1204337', '1204343']}
+  notes: natural 50-on-60 repeats (one every six vsyncs) must not be reported as holds
+  how_they_know: the report lists a hundred holds; 50 on 60 always repeats one frame in six
+- id: s5.jump_seen_backwards
+  rule_id: R_jump
+  action: {name: playback_report, args: {log: '{in:log}', timeline: '{in:t}'}}
+  inputs: {log: samples/motion/playback_log.csv, t: samples/motion/wheel.yaml}
+  expected:
+  - {compare: regex, value: '-1\.80*\b'}
+  - {compare: regex, value: '\b19\.80*\b'}
+  how_they_know: a two-frame skip moves the wheel 43.2 degrees, which with 8 spokes looks like a 1.8 degree twitch back

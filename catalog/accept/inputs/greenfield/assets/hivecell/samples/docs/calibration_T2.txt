@@ -1,0 +1,14 @@
+Calibration for the T2 load cells (the 200 kg cells from the second supplier)
+
+These cells drift with temperature, so their config has two more fields:
+  cell = T2
+  tco_q12   offset drift: counts per 1/16 degC, Q12 (signed)
+  tcs_q24   span drift: relative change of gpc per 1/16 degC, Q24 (signed)
+With t16 the temperature in 1/16 degC and d = t16 - 400 (25.0 degC):
+  off   = offset + floor(tco_q12 * d / 4096)
+  gpc   = floor(gpc_q16 * (16777216 + tcs_q24 * d) / 16777216)
+  grams = floor(((raw - off) * gpc + 32768) / 65536)
+  weight_10g = floor((grams + 5) / 10), clamped as before
+All 64-bit integer arithmetic, floor towards minus infinity at every step, in this order. The co-op's bench
+calculator does exactly this; its table is the truth, byte for byte. cell = T1 (or no cell line) keeps the old
+formula.

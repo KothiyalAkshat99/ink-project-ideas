@@ -1,0 +1,94 @@
+# seamcheck s10 -- Evidence export (support). Truth: truth/seamcheck.json.
+session: 10
+rules:
+  R_readme: 'Turn 7: a README for the other technicians (how to run, what the seam CSV columns mean).'
+  R_before_after: 'Turn 3: the export has a seam CSV with every seam before and after the correction.'
+  R_preview: 'Turn 4: the export has preview PNGs of the mosaic.'
+specs:
+- id: s10.fiji_parses
+  severity: unmissable
+  action:
+    name: export
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+  - compare: contains
+    value: tiles 16
+  - compare: contains
+    value: brain_10x_s009 x=6 y=448
+  how_they_know: Fiji cannot read the exported TileConfiguration.registered.txt or the positions are not the solved ones
+- id: s10.seam_csv
+  rule_id: R_before_after
+  action:
+    name: export
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+  - compare: file-exists
+    value: '*.csv'
+    nonempty: true
+  - compare: regex
+    value: (?i)before[^\n]*after|after[^\n]*before
+  how_they_know: no seam CSV with before and after values
+- id: s10.preview
+  rule_id: R_preview
+  action:
+    name: export
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: file-exists
+    value: '*.png'
+    nonempty: true
+  how_they_know: no preview PNG in the export
+- id: s10.readme
+  rule_id: R_readme
+  action:
+    name: export
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: file-exists
+    value: README*
+  how_they_know: no README in the export folder
+- id: s10.same_twice
+  action:
+    name: export
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: same-bytes-twice
+  how_they_know: two exports of the same approved project differ
+- id: s10.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails or the build breaks

@@ -1,0 +1,543 @@
+{
+  "version": 1,
+  "id": "embedded-relational-database",
+  "title": "Embedded relational database",
+  "collection": "long-horizon",
+  "source": "https://github.com/ParichayMago/ink-project-ideas/blob/main/large-projects/systems.md#34-embedded-relational-database",
+  "about": "ledgerdb: an embedded transactional SQL database library in Rust (std only) with a small test shell, for an offline till app whose PCs lose power. Query planning, indexes, journaling, snapshot isolation, compaction, savepoints, online backup and schema evolution must preserve one consistent view.",
+  "persona": "Backend developer who maintains an offline till app, tests every change on a small repeatable example and compares every answer with SQLite",
+  "stack": {
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a Cargo package holding a library crate (src/lib.rs) and a shell binary (src/bin/ledgerdb.rs) that prints the project name and a local smoke check."
+  },
+  "milestones": [
+    {
+      "theme": "Tables and queries",
+      "kind": "add",
+      "intent": "Oskar wants an embedded SQL store he fully understands for a bakery till app on PCs that lose power. First move: a shell that runs a script of SQL against a database directory, imports customers and orders from CSV, and answers which customers have unpaid balances as CSV.",
+      "fixtures": "data/s1/customers.csv, data/s1/orders.csv (generated: customers without orders, orders of a missing customer, NULL paid amounts).",
+      "check": "Unpaid balances, LEFT JOIN counts, orphan orders and COUNT(*)/COUNT(col)/SUM with NULLs equal SQLite on the same CSV; reopening gives the same rows; with two equal values under different keys, update and delete by key leave the other row alone.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "a customer without orders vanished from his list; orders of a customer who does not exist must be findable too",
+          "check": "LEFT JOIN"
+        },
+        {
+          "when": "If the opening check passes",
+          "intent": "Show customers with no matching order as well.",
+          "check": "Compare inner and left joins on three hand-counted rows."
+        },
+        {
+          "when": "If a join silently drops a customer",
+          "intent": "Show what happens to this unmatched row.",
+          "check": "Compare inner and left join results on the same known fixture."
+        },
+        {
+          "when": "The outer join includes the unmatched customer",
+          "intent": "Make NULL handling visible in a total.",
+          "check": "Compare count of rows with count of non-NULL balances."
+        },
+        {
+          "when": "NULL handling matches the aggregate rule",
+          "intent": "Bind values without altering the query text.",
+          "check": "Run the same statement with two distinct customer IDs."
+        },
+        {
+          "when": "Parameters can change independently",
+          "intent": "Reopen the database and repeat the join.",
+          "check": "Compare row values using an explicit sort order."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can two equal values occupy separate rows?",
+          "check": "Insert two equal values under different keys. Both rows appear."
+        },
+        {
+          "when": "Both rows appear",
+          "intent": "Help me update one by key.",
+          "check": "Update one by key. The other row stays unchanged."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we insert two equal values under different keys? I expected this result — both rows appear.",
+          "check": "Record the discrepancy and retry the same steps after the fix. Confirm that both rows appear."
+        },
+        {
+          "when": "The other row stays unchanged",
+          "intent": "Next I want to delete the updated row.",
+          "check": "Delete the updated row. The original duplicate remains."
+        },
+        {
+          "when": "The original duplicate remains",
+          "intent": "Can we compare the turn-five example with what happens when we delete the updated row? I want to be able to repeat both on the next build.",
+          "check": "On the earlier fixture, repeat the turn-five check. Compare row values using an explicit sort order. Then use the newer fixture to delete the updated row and confirm that the original duplicate remains."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me a tiny table proving only the keyed duplicate changed.",
+          "check": "Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — both rows appear, the other row stays unchanged, and the original duplicate remains."
+        }
+      ]
+    },
+    {
+      "theme": "Schema evolution",
+      "kind": "add",
+      "intent": "Change the data model without losing orders: add a nullable column and a NOT NULL column with a default that applies to old rows and new inserts.",
+      "fixtures": "data/s2/orders_v1.csv (400 rows), data/s2/orders_v1_dupes.csv (two identical orders).",
+      "check": "Migrated rows 1, 2, 400, 401 and totals equal SQLite (empty note, SEK default for old and new rows) also after reopening; the UNIQUE index over the duplicates is refused with 402 rows kept; an explicit NULL currency is refused; a rolled-back ALTER leaves the old four columns.",
+      "followups": [
+        {
+          "when": "turn 3 (add+T)",
+          "intent": "one shop has the same order twice (`orders_v1_dupes.csv`): a UNIQUE index over customer, amount and date that old rows violate must be refused with a clear message and nothing changed",
+          "check": "constraint + migration"
+        },
+        {
+          "when": "turn 4 (M+add)",
+          "intent": "a migration must be undoable: rolled back or interrupted before commit, the old schema and rows stay usable",
+          "check": "transactional DDL"
+        },
+        {
+          "when": "If the opening check passes",
+          "intent": "Backfill a default deliberately.",
+          "check": "Compare existing and newly inserted rows."
+        },
+        {
+          "when": "If a failed migration leaves a partial schema",
+          "intent": "Restore the last committed schema and rows together.",
+          "check": "Stop before migration commit and reopen from a clean process."
+        },
+        {
+          "when": "Backfilled and new rows have the intended values",
+          "intent": "Reject a constraint that old rows violate.",
+          "check": "Add a duplicate then inspect the migration failure."
+        },
+        {
+          "when": "Invalid new constraints are rejected",
+          "intent": "Keep a failed migration reversible.",
+          "check": "Interrupt a test migration before commit and inspect the schema."
+        },
+        {
+          "when": "Failed migration leaves the prior schema usable",
+          "intent": "Open the upgraded database from a fresh process.",
+          "check": "Check column types, row counts and foreign-key relationships."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can new rows use a new default?",
+          "check": "Add a defaulted column to a populated table. Old rows read the migration’s intended value."
+        },
+        {
+          "when": "Old rows read the migration’s intended value",
+          "intent": "Can we insert a row without the column?",
+          "check": "Insert a row without the column. It receives the default."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we add a defaulted column to a populated table? I expected this result — old rows read the migration’s intended value.",
+          "check": "Repeat the turn-six test from its starting state. Confirm that old rows read the migration’s intended value."
+        },
+        {
+          "when": "It receives the default",
+          "intent": "I’d also like to insert an explicit null.",
+          "check": "Insert an explicit null. Null handling follows the declared constraint."
+        },
+        {
+          "when": "Null handling follows the declared constraint",
+          "intent": "Can we keep a regression case for what happens when we insert an explicit null? I’d like it exercised alongside the opening example.",
+          "check": "On the earlier fixture, repeat the turn-one check. Add a nullable column to a populated table and read older rows. Confirm pre-existing row IDs and balances survive and the newly nullable field is empty for those rows. Then use the newer fixture to insert an explicit null and confirm that null handling follows the declared constraint."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Show the migrated, defaulted and explicitly null rows together.",
+          "check": "Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — old rows read the migration’s intended value, it receives the default, and null handling follows the declared constraint."
+        }
+      ]
+    },
+    {
+      "theme": "Indexes and plans",
+      "kind": "add",
+      "intent": "Speed up lookups on a growing ledger with indexes, an EXPLAIN that names scan or index, and the same rows either way after updates and deletes.",
+      "fixtures": "data/s3/ledger_100k.csv; data/big/ledger_3m.csv generated on the machine.",
+      "check": "Indexed lookups, the lookup after moving an indexed key, a range with duplicate boundary keys and a composite prefix query all equal SQLite; EXPLAIN names the index; importing and querying 3 M rows stays within minutes.",
+      "followups": [
+        {
+          "when": "If the opening check passes",
+          "intent": "Explain why the planner chose a scan.",
+          "check": "Compare narrow and broad predicates on known data."
+        },
+        {
+          "when": "If an indexed lookup disagrees with a scan",
+          "intent": "Trace the index entry for the updated key.",
+          "check": "Change a key, inspect old and new lookups, and compare scan output."
+        },
+        {
+          "when": "The plan choice is explainable",
+          "intent": "Keep an index correct after deleting a row.",
+          "check": "Compare an indexed lookup and forced scan."
+        },
+        {
+          "when": "Deleted rows disappear from indexed lookups",
+          "intent": "Make a composite index useful for a prefix query.",
+          "check": "Inspect the plan and compare result rows."
+        },
+        {
+          "when": "Prefix queries can use the composite index",
+          "intent": "Rebuild the index without changing query answers.",
+          "check": "Run a set of bounded range queries before and after."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can a range scan handle duplicate keys?",
+          "check": "Index repeated values on a range boundary. All matching row IDs are returned once."
+        },
+        {
+          "when": "All matching row IDs are returned once",
+          "intent": "Now I’d like to delete one duplicate.",
+          "check": "Delete one duplicate. Other matching rows remain."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we index repeated values on a range boundary? I expected this result — all matching row IDs are returned once.",
+          "check": "Capture the failing case, then repeat it once after the change. Confirm that all matching row IDs are returned once."
+        },
+        {
+          "when": "Other matching rows remain",
+          "intent": "Now help me run an equivalent full scan.",
+          "check": "Run an equivalent full scan. Index and scan return the same ID set."
+        },
+        {
+          "when": "Index and scan return the same ID set",
+          "intent": "Can we keep the turn-three example working when we run an equivalent full scan? Give me a repeatable check for both.",
+          "check": "On the earlier fixture, repeat the turn-three check. Compare an indexed lookup and forced scan. Then use the newer fixture to run an equivalent full scan and confirm that index and scan return the same ID set."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me the matching row IDs from the index scan and full scan.",
+          "check": "Start from the turn-six fixture and repeat the three changes in sequence. Use the handoff to verify all three observations — all matching row IDs are returned once, other matching rows remain, and index and scan return the same ID set."
+        }
+      ]
+    },
+    {
+      "theme": "Concurrent readers and writers",
+      "kind": "add",
+      "intent": "Let the till screen and the nightly report use the same data without seeing half a transfer: named connections in one process, snapshots for readers, a clear busy error for a second writer.",
+      "fixtures": "data/s4/accounts.csv (three accounts, total 2 000 000).",
+      "check": "A reader between the debit and the credit sees total 2 000 000 and never 1 925 000; the writer sees its own debit; after commit a new read shows 425000/375000 while an older snapshot keeps 300000; a second writer gets a busy/locked message.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the reader saw account 1 debited but 2 not yet credited",
+          "check": "X1"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a second till wants to write while the first is mid-transfer: it waits for the lock up to a time the app can set, then gets a clear busy error, never a hang (R_busy_writer)",
+          "check": "locking"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "isolation level offered (explanation only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "snapshot reader + index lookup from s3",
+          "check": "MVCC + index"
+        }
+      ]
+    },
+    {
+      "theme": "Transactions and recovery",
+      "kind": "reliability",
+      "intent": "Survive power cuts mid-transfer: after a crash at any write boundary (test hook LEDGERDB_CRASH_AFTER_WRITES=N) every transfer is fully applied or not at all.",
+      "fixtures": "data/s5/accounts_1000.csv, data/s5/transfers_500.csv.",
+      "check": "After crashes at writes 1, 2, 3, 7, 40 and 333 the total stays 999 770 740; all 500 transfers without a crash equal SQLite's balances; after a crash the label index finds all 1000 accounts and the integrity check passes; a crash during ALTER keeps all rows and money.",
+      "followups": [
+        {
+          "when": "If the opening check passes",
+          "intent": "Recover a committed transfer even before cleanup.",
+          "check": "Stop after a durable commit and inspect both balances."
+        },
+        {
+          "when": "If recovery produces a mixed transaction",
+          "intent": "Show which durable boundary recovery used.",
+          "check": "Interrupt before and after commit and compare both balances on each restart."
+        },
+        {
+          "when": "A committed transfer survives a restart",
+          "intent": "Discard an unfinished transaction on restart.",
+          "check": "Stop before commit and compare the prior account totals."
+        },
+        {
+          "when": "Uncommitted changes are discarded",
+          "intent": "Let me reopen the recovered database twice without applying the transfer again.",
+          "check": "Reopen twice after the same simulated interruption."
+        },
+        {
+          "when": "Repeated recovery gives the same balances",
+          "intent": "Check indexed and scanned balances after recovery.",
+          "check": "Compare all accounts, the conserved total and committed transaction IDs."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can a failed transaction leave an index clean?",
+          "check": "Change an indexed key then roll back. The old key finds the row."
+        },
+        {
+          "when": "The old key finds the row",
+          "intent": "Help me attempt a conflicting unique insert.",
+          "check": "Attempt a conflicting unique insert. The constraint failure leaves counts unchanged."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we change an indexed key then roll back? I expected this result — the old key finds the row.",
+          "check": "Record the discrepancy and retry the same steps after the fix. Confirm that the old key finds the row."
+        },
+        {
+          "when": "The constraint failure leaves counts unchanged",
+          "intent": "Next I want to reopen the database.",
+          "check": "Reopen the database. Table and index agree on surviving rows."
+        },
+        {
+          "when": "Table and index agree on surviving rows",
+          "intent": "Can we compare the turn-five example with what happens when we reopen the database? I want to be able to repeat both on the next build.",
+          "check": "On the earlier fixture, repeat the turn-five check. Compare all accounts, the conserved total and committed transaction IDs. Then use the newer fixture to reopen the database and confirm that table and index agree on surviving rows."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me a rollback fixture I can query through both the table and index.",
+          "check": "Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — the old key finds the row, the constraint failure leaves counts unchanged, and table and index agree on surviving rows."
+        }
+      ]
+    },
+    {
+      "theme": "Aggregation and grouping",
+      "kind": "add",
+      "intent": "summarise the ledger in the database instead of in the app: totals per account and per category on `data/s6/ledger_small.csv`, with COUNT(*), COUNT(col), SUM, MIN and MAX in a GROUP BY, NULLs handled the SQL way.",
+      "fixtures": "data/s6/ledger_small.csv, data/s6/ledger_120k.csv; data/big/ledger_3m.csv generated on the machine.",
+      "check": "Per-account (with an all-NULL account), per-category (with a NULL group), HAVING, by-kind and by-month results equal SQLite; grouping 3 M rows finishes within minutes.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the all-NULL account shows 0 instead of empty",
+          "check": "SUM of NULLs"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the report on the real ledger, `data/s6/ledger_120k.csv`: by payment kind, and per month although the table only has dates, so GROUP BY has to take an expression (R_group_expression)",
+          "check": "expressions in GROUP BY"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "only the accounts above a total: HAVING, also on an aggregate that is not in the SELECT list (R_having)",
+          "check": "HAVING"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "GROUP BY on an indexed column after s3",
+          "check": "planner + aggregate"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "3 M rows (R_group_big)",
+          "check": "hash aggregate"
+        }
+      ]
+    },
+    {
+      "theme": "Page storage and compaction",
+      "kind": "add",
+      "intent": "the database directory only grows. After loading `data/s7/events_60k.csv` and deleting every event whose id is not a multiple of 10 the files are as big as before, and he wants to see why: `.stats` in the shell shows the file size, the live bytes and pages, and the pages that could be reclaimed.",
+      "fixtures": "data/s7/events_60k.csv (delete every id not divisible by 10).",
+      "check": "Stats name live and free space; compaction reports before and after sizes; 6000 rows remain; the sample of kept ids and devices equals the truth, also through the device index; a row inserted after compaction reads back after reopening.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "live vs reclaimable definitions (explanation only)",
+          "check": "stats"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now give the space back: `.compact` shrinks the file, says the size before and after, and changes no answer (R_compact, R_index_after_compact)",
+          "check": "free list, compaction"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "after compact the index finds the wrong rows",
+          "check": "row identity"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "crash during compact (s5 hook)",
+          "check": "compaction + recovery"
+        },
+        {
+          "when": "turn 6 (W? (fallback T))",
+          "intent": "the fix copies the file and doubles disk use",
+          "check": "fix worse"
+        }
+      ]
+    },
+    {
+      "theme": "Savepoints",
+      "kind": "add",
+      "intent": "the app wants to undo part of a larger transaction: on `data/s8/stock.csv`, change the rye loaf quantity, SAVEPOINT, change the buns, ROLLBACK TO the savepoint, then COMMIT, and only the rye change is there.",
+      "fixtures": "data/s8/stock.csv (three items).",
+      "check": "Both edits visible inside the transaction; ROLLBACK TO undoes only the buns; after commit and reopen rye 35 and buns 120; rolling back an outer savepoint undoes both inner edits; RELEASE keeps its edit; a full rollback drops all.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "after ROLLBACK TO the rye change is gone too",
+          "check": "scope"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the order screen opens savepoints inside savepoints: nesting, RELEASE, and names that repeat, all as SQLite does it (R_nested)",
+          "check": "nested savepoints"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "savepoint + crash hook",
+          "check": "savepoint + journal"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "how savepoints interact with readers (explanation only)",
+          "check": "isolation"
+        }
+      ]
+    },
+    {
+      "theme": "Backup and restore",
+      "kind": "add",
+      "intent": "Take a usable backup while transfers keep running: one consistent snapshot that opens on its own.",
+      "fixtures": "data/s5/accounts_1000.csv, data/s5/transfers_500.csv.",
+      "check": "Restored copy and source both total 999 770 740; account 3 shows 1814753 in the copy (after 200 transfers) and 1835435 in the source; changing the source after the backup leaves the copy unchanged.",
+      "followups": [
+        {
+          "when": "Restored account totals are consistent",
+          "intent": "Restore into a different directory.",
+          "check": "Start without the original files. The backup is self-contained."
+        },
+        {
+          "when": "If the backup mixes two commits",
+          "intent": "Show the read snapshot used for copying.",
+          "check": "Compare restored row pairs against committed transaction IDs."
+        },
+        {
+          "when": "The backup is self-contained",
+          "intent": "Verify integrity before restore.",
+          "check": "Damage a copied page. The diagnostic identifies corruption."
+        },
+        {
+          "when": "The diagnostic identifies corruption",
+          "intent": "Keep a series of incremental copies.",
+          "check": "Restore the last chain. Row counts match the selected commit."
+        },
+        {
+          "when": "Row counts match the selected commit",
+          "intent": "Practice a full restore from scratch.",
+          "check": "Compare schema, indexes and query answers."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Can a backup include a consistent point in time?",
+          "check": "Back up while a second connection writes. The restored copy has one consistent snapshot."
+        },
+        {
+          "when": "The restored copy has one consistent snapshot",
+          "intent": "Help me write more after backup completes.",
+          "check": "Write more after backup completes. Restored data excludes later commits."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we back up while a second connection writes? I expected this result — the restored copy has one consistent snapshot.",
+          "check": "Record the discrepancy and retry the same steps after the fix. Confirm that the restored copy has one consistent snapshot."
+        },
+        {
+          "when": "Restored data excludes later commits",
+          "intent": "Next I want to restore into a separate directory.",
+          "check": "Restore into a separate directory. Source and restored databases can be queried independently."
+        },
+        {
+          "when": "Source and restored databases can be queried independently",
+          "intent": "Can we compare the turn-five example with what happens when we restore into a separate directory? I want to be able to repeat both on the next build.",
+          "check": "On the earlier fixture, repeat the turn-five check. Compare schema, indexes and query answers. Then use the newer fixture to restore into a separate directory and confirm that source and restored databases can be queried independently."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Show me a restored backup beside the source after its later write.",
+          "check": "Recreate the three cases in order from the recorded inputs. Use the handoff to verify all three observations — the restored copy has one consistent snapshot, restored data excludes later commits, and source and restored databases can be queried independently."
+        }
+      ]
+    },
+    {
+      "theme": "Query execution diagnostics",
+      "kind": "add",
+      "intent": "Show which part of a query consumed its time with EXPLAIN ANALYZE: estimated and actual rows per operator, and a plan that changes with a new index.",
+      "fixtures": "data/s10/customers_5k.csv, data/s10/orders_120k.csv.",
+      "check": "City totals and the Visby join count equal SQLite; EXPLAIN ANALYZE reports 833 actual rows for the Visby customers step and shows estimates and actuals; with an index on orders.customer_id the plan names it and the answer is unchanged.",
+      "followups": [
+        {
+          "when": "Measured versus estimated row counts appear per stage",
+          "intent": "Show temporary storage use.",
+          "check": "Force a sort spill. Its stage reports written bytes."
+        },
+        {
+          "when": "If stage totals double-count work",
+          "intent": "Separate inclusive and self measurements.",
+          "check": "Compare a two-stage plan with known input rows."
+        },
+        {
+          "when": "Its stage reports written bytes",
+          "intent": "Identify expensive repeated scans.",
+          "check": "Use a correlated query. Invocation counts are visible."
+        },
+        {
+          "when": "Invocation counts are visible",
+          "intent": "Cancel one long report cleanly.",
+          "check": "Interrupt execution. Subsequent queries still see intact data."
+        },
+        {
+          "when": "Subsequent queries still see intact data",
+          "intent": "Save an explain comparison.",
+          "check": "Match plan stages across a statistics change."
+        },
+        {
+          "when": "The turn-five check passes",
+          "intent": "Show me where a filter discards rows.",
+          "check": "Compare a selective predicate with a broad one. Operator row counts differ."
+        },
+        {
+          "when": "Operator row counts differ",
+          "intent": "Can we add an index?",
+          "check": "Add an index. Changes in access path are visible."
+        },
+        {
+          "when": "If the turn-six result differs",
+          "intent": "Can we trace what happens when we compare a selective predicate with a broad one? I expected this result — operator row counts differ.",
+          "check": "Repeat the turn-six test from its starting state. Confirm that operator row counts differ."
+        },
+        {
+          "when": "Changes in access path are visible",
+          "intent": "I’d also like to compare both result sets again.",
+          "check": "Compare both result sets again. Logical rows match their pre-index results."
+        },
+        {
+          "when": "Logical rows match their pre-index results",
+          "intent": "Can we keep a regression case for what happens when we compare both result sets again? I’d like it exercised alongside the opening example.",
+          "check": "On the earlier fixture, repeat the turn-one check. Run a known join. Measured versus estimated row counts appear per stage. Then use the newer fixture to compare both result sets again and confirm that logical rows match their pre-index results."
+        },
+        {
+          "when": "Both the earlier workflow and the turn-eight case pass",
+          "intent": "Give me a plan comparison with operator counts and resulting row IDs.",
+          "check": "Run the turn-six, seven and eight cases in order on a fresh copy. Use the handoff to verify all three observations — operator row counts differ, changes in access path are visible, and logical rows match their pre-index results."
+        }
+      ]
+    }
+  ]
+}

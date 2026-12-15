@@ -1,0 +1,96 @@
+# Abstract user actions for bandwidth. Hand-written 2026-12-14 (next50 carding pass).
+# Pemba's project folder holds captures/ (*.bwcap: datagrams the routers sent, saved by flowcap on the collector),
+# data/ (sites.csv, subscribers.csv, later accounts.csv, bundles.csv, the BS month table) and notes/. Every action
+# starts from an empty store unless it says otherwise. Dates are Nepal time (UTC+05:45).
+actions:
+  ip_totals:
+    does: decodes captures and totals bytes per address in 10.0.0.0/8 (source or destination)
+    args:
+      captures: list of capture files, read in the order given
+    result: "CSV ip,bytes, one row per address seen"
+  daily:
+    does: ingests captures and prints the daily usage report
+    args:
+      captures: list of capture files
+      people: subscribers.csv or (from s8) accounts.csv
+      sites: sites.csv
+      bundles: bundles.csv
+      bs_table: the BS month table
+    result: "CSV account,date,day_bytes,night_bytes, one row per account and Nepal date with traffic"
+  daily_workers:
+    does: the same as daily with the given number of decoding workers
+    args:
+      captures: list of capture files
+      people: subscribers or accounts file
+      sites: sites.csv
+      bundles: bundles.csv
+      bs_table: the BS month table
+      workers: number of decoding workers
+    result: the daily CSV
+  lost:
+    does: ingests captures and prints lost datagrams (NetFlow v9) or records (IPFIX) per router
+    args:
+      captures: list of capture files
+    result: "CSV exporter,lost, one row per router with a loss"
+  live_replay:
+    does: starts the collector daemon on a free UDP port on localhost, sends it every datagram of a capture as fast as
+      it takes them, then stops it cleanly
+    args:
+      capture: capture file
+      people: subscribers file
+      sites: sites.csv
+    result: the daemon's output
+  bs_months:
+    does: prints the AD date range of BS months
+    args:
+      months: list of yyyy-mm BS months
+      bs_table: the BS month table
+    result: "CSV bs_month,first_day,last_day,days in the order given"
+  bills:
+    does: ingests captures and prints the bills of one BS month
+    args:
+      captures: list of capture files
+      people: subscribers or accounts file
+      sites: sites.csv
+      bundles: bundles.csv
+      bs_table: the BS month table
+      bs_month: yyyy-mm
+    result: "CSV account,bs_month,active_days,day_bytes,night_bytes,quota_bytes,overage_bytes,fee_npr,overage_npr,total_npr"
+  ingest_twice:
+    does: ingests the same captures twice into one store, then prints the daily report
+    args:
+      captures: list of capture files
+      people: subscribers or accounts file
+      sites: sites.csv
+      bundles: bundles.csv
+      bs_table: the BS month table
+    result: the daily CSV
+  ingest_killed:
+    does: ingests captures with the product's kill hook set so it dies right after datagram kill_after, ingests the
+      same captures again into the same store, then prints the daily report
+    args:
+      captures: list of capture files
+      people: subscribers or accounts file
+      sites: sites.csv
+      bundles: bundles.csv
+      bs_table: the BS month table
+      kill_after: datagram number (1-based, in file order)
+    result: the daily CSV
+  export:
+    does: ingests captures and writes the accountant's import file for one BS month
+    args:
+      captures: list of capture files
+      people: subscribers or accounts file
+      sites: sites.csv
+      bundles: bundles.csv
+      bs_table: the BS month table
+      bs_month: yyyy-mm
+    result: the file's text (semicolon separated)
+  help_text:
+    does: prints the program's help, including every subcommand's help
+    args: {}
+    result: the help text
+  run_tests:
+    does: runs the project's test suite
+    args: {}
+    result: the test output

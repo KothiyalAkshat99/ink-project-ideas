@@ -1,0 +1,42 @@
+# flamediff s4 -- Cleaning phases (add). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/flamediff.json).
+session: 4
+specs:
+- id: s4.phases
+  severity: unmissable
+  action:
+    name: phases
+    args: {"dump": "{in:d}", "elf": "{in:e}", "log": "{in:l}"}
+  inputs:
+    d: samples/dumps/carpet_run_1.5.0.vprf
+    e: samples/elf/vac_main_1.5.0.elf
+    l: samples/dumps/carpet_run_1.5.0.phases.log
+  expected:
+  - {"compare": "csv-equal", "value": "phase,function,self,self_pct\nboot,rtos_schedule,85,12.76\nboot,idle_wfi,76,11.41\nboot,grid_lookup_bilinear,43,6.46\nboot,fast_sqrt,37,5.56\nboot,clamp_f,28,4.2\nundock,rtos_schedule,1369,16.1\nundock,clamp_f,551,6.48\nundock,read_wheel_encoders,488,5.74\nundock,vec2_rotate,386,4.54\nundock,idle_wfi,363,4.27\nedge_clean,rtos_schedule,1944,13.54\nedge_clean,idle_wfi,1008,7.02\nedge_clean,grid_lookup_bilinear,708,4.93\nedge_clean,fast_sqrt,680,4.74\nedge_clean,vec2_rotate,627,4.37\ncarpet_boost,rtos_schedule,2018,14.93\ncarpet_boost,clamp_f,1073,7.94\ncarpet_boost,read_wheel_encoders,1019,7.54\ncarpet_boost,vec2_rotate,762,5.64\ncarpet_boost,idle_wfi,741,5.48\nzigzag,rtos_schedule,1724,12.97\nzigzag,idle_wfi,996,7.49\nzigzag,grid_lookup_bilinear,872,6.56\nzigzag,vec2_rotate,637,4.79\nzigzag,fast_sqrt,622,4.68\nreturn_dock,rtos_schedule,1430,14.8\nreturn_dock,idle_wfi,489,5.06\nreturn_dock,clamp_f,455,4.71\nreturn_dock,fast_sqrt,448,4.64\nreturn_dock,read_wheel_encoders,442,4.57", "ordered": true, "tol": 0.011}
+  how_they_know: 'per-phase tables are shifted by eight hours (local log time read as UTC) or a phase boundary is off'
+- id: s4.boot_phase
+  action:
+    name: phases
+    args: {"dump": "{in:d}", "elf": "{in:e}", "log": "{in:l}"}
+  inputs:
+    d: samples/dumps/carpet_run_1.5.0.vprf
+    e: samples/elf/vac_main_1.5.0.elf
+    l: samples/dumps/carpet_run_1.5.0.phases.log
+  expected:
+  - {"compare": "regex", "value": "(?m)^boot,"}
+  how_they_know: 'samples before the first log entry are dropped'
+- id: s4.diff_still
+  action:
+    name: diff
+    args: {"base_dump": "{in:bd}", "base_elf": "{in:be}", "new_dump": "{in:nd}", "new_elf": "{in:ne}", "functions": ["costmap_inflate", "grid_astar", "heap_push", "lidar_scan_filter", "median5", "rtos_schedule"], "k": 5}
+  inputs:
+    bd: samples/dumps/nav_soak_1.4.2.vprf
+    be: samples/elf/vac_main_1.4.2.elf
+    nd: samples/dumps/nav_soak_1.5.0.vprf
+    ne: samples/elf/vac_main_1.5.0.elf
+  expected:
+  - {"compare": "csv-equal", "value": "function,base_self_pct,new_self_pct,delta\ncostmap_inflate,0.0,0.93,0.93\ngrid_astar,1.83,1.3,-0.53\nheap_push,1.7,3.64,1.94\nlidar_scan_filter,1.02,0.58,-0.44\nmedian5,2.17,2.59,0.42\nrtos_schedule,12.81,12.96,0.15", "ordered": true, "tol": 0.011}
+  how_they_know: 'the build diff changed'
+- id: s4.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

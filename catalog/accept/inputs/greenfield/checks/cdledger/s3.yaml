@@ -1,0 +1,66 @@
+# cdledger s3 -- Liquids, units and exact quantities (add, HARD H10). Truth: docs/UNITS.md via gen/cdmodel.py (Fractions; never floats).
+session: 3
+rules:
+  R_totals: 'Turn 3: `cdl totals` gives the mg per location and drug as docs/UNITS.md says.'
+specs:
+- id: s3.april_balance
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s3-april.cdl', replay: '-', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s3_april_balance.csv, ordered: true, header: compare}
+  how_they_know: "after April (5,700 records with mL, mg and microgram doses) a balance is not exact (float drift like 37.349999999999994) or strengths are mixed"
+- id: s3.april_totals
+  rule_id: R_totals
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s3-april.cdl', replay: '-', show: "totals"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s3_april_totals.csv, ordered: true, header: compare}
+  how_they_know: "the mg totals per location and drug are wrong (concentration, ampoule content, micrograms or patches mishandled)"
+- id: s3.april_checks
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s3-april.cdl', replay: '-', show: "checks"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s3_april_checks.csv, ordered: true, header: compare}
+  how_they_know: "liquid stock checks that match the balance exactly are reported as discrepancies (binary floating point), or real ones are missed"
+- id: s3.april_checks_line
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s3-april.cdl', replay: '-', show: "checks_line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_april_checks_line.txt}
+  how_they_know: "the count of discrepancies in April is wrong"
+- id: s3.days_balance
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '-', replay: '{in:ci}/replays/s3-days', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected:
+    any_of:
+    - {compare: csv-equal, truth: truth/s3_days_balance.csv, ordered: true, header: compare}
+    - {compare: csv-equal, truth: truth/s3_days_balance_after_s8.csv, ordered: true, header: compare}
+  how_they_know: "appending two days of liquid batches gives balances other than the exact ones"
+  notes: 'PIN witnessing is removed in s8: from then on the PIN-witnessed batches of this replay are refused with E_PIN (truth *_after_s8 from gen/cdmodel.py)'
+- id: s3.days_totals
+  rule_id: R_totals
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '-', replay: '{in:ci}/replays/s3-days', show: "totals"}}
+  inputs: {ci: check_inputs}
+  expected:
+    any_of:
+    - {compare: csv-equal, truth: truth/s3_days_totals.csv, ordered: true, header: compare}
+    - {compare: csv-equal, truth: truth/s3_days_totals_after_s8.csv, ordered: true, header: compare}
+  how_they_know: "mg totals after the two days differ"
+  notes: 'PIN witnessing is removed in s8: from then on the PIN-witnessed batches of this replay are refused with E_PIN (truth *_after_s8 from gen/cdmodel.py)'
+- id: s3.unit_refusals
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s3-april.cdl', replay: '{in:ci}/bad/s3', show: "appends"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s3_bad_codes.txt}
+  how_they_know: "0.125 mL, an unmeasurable mg or microgram dose, mg of a tablet, wasted capsules, methadone tablets, an overdraw by 0.01 mL or a concentrate dose on a ward holding only the ordinary solution is accepted (or exact conversions refused)"
+- id: s3.after_conversions_balance
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s3-april.cdl', replay: '{in:ci}/bad/s3', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s3_after_ok_balance.csv, ordered: true, header: compare}
+  how_they_know: "7.5 mg, 82.5 mg and 1500 microgram are not turned into exactly 3.75, 82.5 and 0.15 mL, or emptying a bottle to 0 fails"
+- id: s3.after_conversions_totals
+  rule_id: R_totals
+  action: {name: replay, args: {reg: '{in:ci}/regs/s3', register: '{in:ci}/registers/s3-april.cdl', replay: '{in:ci}/bad/s3', show: "totals"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s3_after_ok_totals.csv, ordered: true, header: compare}
+  how_they_know: "the totals after the exact conversions differ"

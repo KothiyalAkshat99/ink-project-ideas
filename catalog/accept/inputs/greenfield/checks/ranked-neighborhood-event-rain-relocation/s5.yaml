@@ -1,0 +1,38 @@
+# wetplan s5 -- Volunteers (support). Truth: truth/s5_coverage.json. Rota traps: a duplicated blue row, a red row in
+# 2pm/7.15pm, a "Stewards - red " team name with case/space drift, a green volunteer marked CANCELLED.
+session: 5
+rules:
+  R_centre_marshal: 'Turn 2-4: every occupied centre room also needs one person from the centre team (fire marshal).'
+specs:
+- id: s5.red_fully_covered
+  action: {name: coverage, args: {plan: '{in:plan}', rooms: '{in:rooms}', rota: '{in:rota}', profile: light, team: red}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv, rota: samples/fest/rota-export.csv}
+  expected: {compare: not-contains, value: ['12:55', '14:20', '15:20', '16:40', '18:00']}
+  notes: red is covered all day when the 2pm-7.15pm row and the "Stewards - red " row are read; any red shortage window
+    would name one of these activity start times
+  how_they_know: red has seven stewards on and needs at most four at once; the report says red is short
+- id: s5.blue_short_for_folk_and_poetry
+  action: {name: coverage, args: {plan: '{in:plan}', rooms: '{in:rooms}', rota: '{in:rota}', profile: light, team: blue}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv, rota: samples/fest/rota-export.csv}
+  expected: {compare: regex, value: '15[:.]?15[\s\S]{0,40}16[:.]?00'}
+  notes: the duplicated blue row (re-confirmed 02/07) must count once; otherwise the gap disappears
+  how_they_know: only two blue stewards are on in the afternoon (one is listed twice) and folk dance plus poetry need three
+- id: s5.green_short_after_cancellation
+  action: {name: coverage, args: {plan: '{in:plan}', rooms: '{in:rooms}', rota: '{in:rota}', profile: light, team: green}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv, rota: samples/fest/rota-export.csv}
+  expected: {compare: regex, value: '12[:.]?00[\s\S]{0,40}14[:.]?00'}
+  how_they_know: one green steward is marked CANCELLED and the market, dog show and inflatables need ten between 12:00 and 14:00
+- id: s5.centre_marshals_short
+  rule_id: R_centre_marshal
+  action: {name: coverage, args: {plan: '{in:plan}', rooms: '{in:rooms}', rota: '{in:rota}', profile: light, team: centre}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv, rota: samples/fest/rota-export.csv}
+  expected:
+  - {compare: regex, value: '15[:.]?20[\s\S]{0,40}16[:.]?00[\s\S]{0,40}\b3\b'}
+  - {compare: regex, value: '11[:.]?30[\s\S]{0,40}11[:.]?40[\s\S]{0,40}\b3\b'}
+  how_they_know: with six rooms in use at 15:30 the centre team of three cannot put a marshal in each and run the tea dance
+- id: s5.dry_day_centre_fine
+  rule_id: R_centre_marshal
+  action: {name: coverage, args: {plan: '{in:plan}', rooms: '{in:rooms}', rota: '{in:rota}', profile: dry, team: centre}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv, rota: samples/fest/rota-export.csv}
+  expected: {compare: not-contains, value: ['14:00', '14:30', '15:00', '15:30']}
+  how_they_know: on a dry day the centre team only has the exhibition and the tea dance; the report says they are short

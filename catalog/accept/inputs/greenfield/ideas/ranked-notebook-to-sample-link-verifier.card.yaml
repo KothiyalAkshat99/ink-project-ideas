@@ -1,0 +1,108 @@
+# One-page card for fieldlink (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-notebook-to-sample-link-verifier.md.
+# Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-notebook-to-sample-link-verifier-i1
+idea: ranked-notebook-to-sample-link-verifier
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: fieldlink-i1
+ses_prefix: gfnl
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'fieldlink: a TypeScript/Node 22 CLI (commander, csv-parse; @inquirer/prompts from s3, luxon from s7,
+  csv-stringify from s8) that links ODK Collect field notes (ODK Central CSV exports from two tablets) to the vials the
+  lab scanned after a freshwater survey in southern Chile: exact and partial labels, a scriptable terminal review,
+  a reset tablet clock inferred from Garmin waypoints, resubmissions, missing vs discarded, Chile DST, consent, a
+  replayable decision log and a Darwin Core occurrence register. No web output.'
+stack:
+  language: TypeScript 5.7 on Node 22 (ESM), tsc build, vitest
+  deps_by_session:
+    s1: [commander, csv-parse, typescript, '@types/node', vitest]
+    s3: ['@inquirer/prompts']
+    s7: [luxon, '@types/luxon']
+    s8: [csv-stringify]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a field and collections
+    technician at a university natural-history museum in Valdivia who writes TypeScript for the museum''s data-entry
+    scripts and publishes to GBIF'
+roadmap:
+- {n: 1, theme: Load notes and vials, kind: add, fixtures: [campana-otono-2026/odk/tablet-A.csv, campana-otono-2026/odk/tablet-B.csv, campana-otono-2026/intake/recepcion_2026-04-08.csv],
+   turn1_intent: A tool linking field notes to returned vials; first, read both exports and the intake list; list and count notes and vials.,
+   hidden_checks: 137 notes (68/69) incl. a two-line comment; 131 vials from 134 scans; per-stream counts; reordered rows keep ids.}
+- {n: 2, theme: Exact links, kind: add, fixtures: [campana-otono-2026/odk/tablet-A.csv, campana-otono-2026/odk/tablet-B.csv, campana-otono-2026/intake/recepcion_2026-04-08.csv, campana-otono-2026/trip/trip_notes.md],
+   turn1_intent: Link by the rules in her trip notes; one line per vial.,
+   hidden_checks: CRU-26-003-A exact; lowercase label exact; CAL-26-008-C conflict; bag-date typo mismatch; VAL-26-047-C no note; CAL-26-027-A by time; deterministic.}
+- {n: 3, theme: Partial codes and review, kind: support, fixtures: [campana-otono-2026/trip/streams.csv],
+   turn1_intent: "Notes often carry only the end of the code (`017-B`), and stream numbers repeat across basins, so those vials are still open. First step: the \"Partial labels\" rule of her trip notes. A note with one candidate links, the others are held and their candidates ranked by distance to each stream's point in `trip/streams.csv`, with the metres. Going through the held ones together comes after that.",
+   hidden_checks: 4 held notes ranked by distance; CAL-26-023-A and CRU-26-040-C unique; decisions file gives 3 reviewed; piped answers work.}
+- {n: 4, theme: The tablet that went back to 2019, kind: support, fixtures: [campana-otono-2026/trip/crewB_gpsmap66s_2026-04.gpx],
+   turn1_intent: "Nineteen vials come out as date mismatches because tablet B's clock went back to 2019 after the flat battery. Crew B's Garmin marked a waypoint on arrival at every stream (`trip/crewB_gpsmap66s_2026-04.gpx`), and her trip notes say how to get the real times back from it (\"Tablet B's clock\"). First step: do that, and link those notes on the day they were really taken.",
+   hidden_checks: 5 anchors, offset 228901695 s; CAL-26-014-A inferred 2026-04-03 09:26 and linked; VAL-26-041-A linked without a waypoint.}
+- {n: 5, theme: Duplicates and corrections, kind: add, fixtures: [campana-otono-2026/odk/tablet-A.csv, campana-otono-2026/odk/tablet-B.csv],
+   turn1_intent: "Crews resubmit a form to fix a value, and those vials now stand as conflicts. A later note from the same tablet with the same label, within 50 m of the first note's GPS and within 3 hours of the previous one, is a correction: the notes are one event at the first note's time, and the later values win. The vial line gets the event's depth and its note ids. Two notes that don't fit that stay a conflict.",
+   hidden_checks: CAL-26-008-B one event with 53 cm; CRU-26-021-C in the reset segment merged; CAL-26-008-C stays a conflict.}
+- {n: 6, theme: Missing vs discarded, kind: add, fixtures: [campana-otono-2026/trip/descartes.csv],
+   turn1_intent: "Some notes have a full code and no vial in the boxes. Ignacio asks every time whether he should keep looking. First step: such a note is \"missing\", unless the field notebook's discard log (`trip/descartes.csv`) has its label; then it is \"discarded\", with the reason written there.",
+   hidden_checks: CAL-26-029-B and VAL-26-043-D missing; CRU-26-033-A and VAL-26-006-C discarded; CAL-26-011-B flagged.}
+- {n: 7, theme: Chile time, kind: support, fixtures: [campana-otono-2026/trip/trip_notes.md],
+   turn1_intent: "All the night vials from tablet A say date mismatch: that tablet was on UTC, tablet B on a fixed GMT-03:00 that did not follow the change of hour, and the bags carry Chile time (trip notes, \"Time in Chile\"). First step: a note's day is its date in America/Santiago, and the vials link on that. luxon is now in `node_modules`.",
+   hidden_checks: 7 tablet-A night vials linked; CAL-26-038-D on 5 April; CAL-26-040-A shown 10:27 -04:00.}
+- {n: 8, theme: Release only consented records, kind: add, fixtures: [campana-otono-2026/trip/streams.csv],
+   turn1_intent: "Write a release CSV of linked vials from consented streams only (vials flagged \"discarded but returned\" held back too) with Darwin Core column names.",
+   hidden_checks: no CAL-26-019, VAL-26-047 or CRU-26-051 rows; CAL-26-011-B withheld; reasons listed.}
+- {n: 9, theme: Interrupted review, kind: reliability, fixtures: [campana-otono-2026/odk/tablet-B_reexport_2026-04-14.csv],
+   turn1_intent: "Her laptop died in the middle of a review and the answers were gone. First step: every answer is on disk the moment it is given, appended to a decision log and never rewritten, whether it was typed, piped in or came from a decisions file. A later run without any answers starts from exactly the decisions that were saved.",
+   hidden_checks: reopen keeps her picks; re-export links VAL-26-012-A exactly and reports the stale decision; damaged log tail skipped.}
+- {n: 10, theme: Darwin Core register, kind: remove, fixtures: [campana-otono-2026/],
+   turn1_intent: "The register goes to the museum's IPT this week, and everything in it has to rest on evidence. Her old by-time trick doesn't: it is a guess. First step: take it out. The vials it linked become \"no note\", and nothing else in the links changes.",
+   hidden_checks: CAL-26-008-B row 0.53 m and 09:46 -03:00 with both ids; inferred eventDates; withheld and by-time vials absent.}
+assets:
+  manifest: assets/ranked-notebook-to-sample-link-verifier/ASSETS.md
+  file_manifest: assets/ranked-notebook-to-sample-link-verifier/MANIFEST.json
+  samples: assets/ranked-notebook-to-sample-link-verifier/samples/
+  check_inputs: assets/ranked-notebook-to-sample-link-verifier/check_inputs/
+  generators: assets/ranked-notebook-to-sample-link-verifier/gen/
+  truth: assets/ranked-notebook-to-sample-link-verifier/truth/
+checks:
+  dir: checks/ranked-notebook-to-sample-link-verifier/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Node 22 (npm 10), TypeScript 5.7 via node_modules, ESM; npm ci --offline from the dependency pack
+  system_libs: none
+  system_packages: []
+  qa_tools: coreutils (truncate) only
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s10: 1}
+  build_dirs_mb: {node_modules: 45, dist: 1}
+  difficulty: 2
+  asset_tier: generated
+  deps_by_session:
+    s1:
+    - commander@12.1.0
+    - csv-parse@5.6.0
+    - typescript@5.7.2 (dev)
+    - '@types/node@22.10.2 (dev)'
+    - undici-types@6.20.0 (via @types/node)
+    - vitest@2.1.8 (dev)
+    - vite@5.4.11 (via vitest)
+    - esbuild@0.21.5 (via vite; prebuilt @esbuild/linux-x64@0.21.5)
+    - rollup@4.28.1 (via vite; prebuilt @rollup/rollup-linux-x64-gnu@4.28.1)
+    - '@vitest/expect@2.1.8, @vitest/runner@2.1.8, @vitest/snapshot@2.1.8, @vitest/spy@2.1.8, @vitest/utils@2.1.8 (via vitest)'
+    - chai@5.1.2, tinypool@1.0.2, magic-string@0.30.14, pathe@1.1.2 (via vitest)
+    s3:
+    - '@inquirer/prompts@7.2.1'
+    - '@inquirer/core@10.1.2, @inquirer/type@3.0.2, @inquirer/select@4.0.4, @inquirer/input@4.1.1, @inquirer/confirm@5.1.1 (via prompts)'
+    - mute-stream@2.0.0, signal-exit@4.1.0, yoctocolors-cjs@2.1.2, ansi-escapes@4.3.2 (via @inquirer/core)
+    s7:
+    - luxon@3.5.0
+    - '@types/luxon@3.4.2 (dev)'
+    s8:
+    - csv-stringify@6.5.2
+  deps_note: direct packages are pinned exactly in package.json; transitive versions listed are the ones the
+    offline pack's package-lock.json must resolve to (the lockfile is authoritative when the pack is built).

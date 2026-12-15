@@ -1,0 +1,169 @@
+# One-page card for ranked-paper-folding-clearance-simulator (creasecheck) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml +
+# machine_needs). Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-paper-folding-clearance-simulator.md. Written 2026-12-11
+# by the phase 2 enrichment pass.
+project: creasecheck-i1
+idea: ranked-paper-folding-clearance-simulator
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: creasecheck-i1
+ses_prefix: gfcc
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'creasecheck: a C++17 CLI (CMake, GoogleTest, Eigen from s2) for a folding-carton plant''s structural packaging engineer.
+  It reads DXF dielines with CUT and CREASE layers, builds panels and the hinge tree, folds by sequence sheets with signed
+  target angles and a board-thickness pivot rule, detects panel interpenetration with its onset angle, compares fold orders,
+  handles reverse scores and pre-breaks, saves prototypes with reproducible OBJ output, flags clearances that are uncertain
+  over the mill''s caliper range, and writes per-step SVG fold proofs. No web output.'
+stack:
+  language: C++17, CMake + Ninja, GoogleTest 1.15.2 (vendored), Eigen 3.4.0 from s2 (vendored); offline
+  deps_by_session:
+    s1:
+    - GoogleTest 1.15.2 (vendored)
+    s2:
+    - Eigen 3.4.0 (vendored)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: structural packaging engineer at
+    a folding-carton plant (DXF dielines, board specs, fold sequence sheets), writes C++ for CNC-table utilities'
+roadmap:
+- n: 1
+  theme: Load a dieline
+  kind: support
+  turn1_intent: 'new tuck-end and crash-lock boxes keep jamming on the folder-gluer, because the plant''s CAD unfolds at
+    zero thickness and 400 µm board does not; Elif wants her own C++ command-line checker, `creasecheck`, that the sample
+    room can run on every revision. First: read `dielines/sleeve4.dxf` (panels from the CUT outline split by CREASE lines,
+    labels on ANNO) and print which panels each hinge joins. GoogleTest is in `third_party/`.'
+  fixtures:
+  - dielines/sleeve4.dxf
+  - rules/FOLDING_RULES.md
+  hidden_checks: Hinge/panel pairs match by label, including an unseen file whose outline is separate LINEs.
+- n: 2
+  theme: One fold
+  kind: add
+  turn1_intent: 'the sample room writes every fold down on a sheet (`sequences/fs_sleeve_one.txt`: the base panel, then one
+    crease and its angle per step). Have `creasecheck` fold the dieline by such a sheet, as if the board had no thickness
+    for now, and print where the control points in `dielines/sleeve4_control_points.csv` end up. Which way plus and minus
+    turn is in `rules/FOLDING_RULES.md`. Eigen is now in `third_party/`.'
+  fixtures:
+  - dielines/sleeve4_control_points.csv
+  - sequences/fs_sleeve_one.txt
+  - boards/boards.csv
+  hidden_checks: Control points match within 0.01 mm, including a mountain fold on an unseen dieline.
+- n: 3
+  theme: Board thickness
+  kind: add
+  turn1_intent: 'on real board the folded panels do not sit where the zero-thickness fold puts them. Give the fold a caliper:
+    the same one-crease sheet on 350 µm and 600 µm board (`boards/boards.csv`), with the crease turning about the face that
+    `rules/FOLDING_RULES.md` names.'
+  fixtures:
+  - sequences/fs_sleeve_closed.txt
+  hidden_checks: Control points match for 350 and 600 micron board and for the closed tube on the sheet's board.
+- n: 4
+  theme: Clash detection
+  kind: add
+  turn1_intent: 'the tuck-end sample (`dielines/tuck3.dxf`) jams when the sample room folds it by sheet A (`sequences/fs_tuck3_A.txt`):
+    the top panel seems to hit the dust flap. Go through the sheet on its own board and say after each step which panels overlap;
+    what counts as an overlap is in `rules/FOLDING_RULES.md`.'
+  fixtures:
+  - dielines/tuck3.dxf
+  - sequences/fs_tuck3_A.txt
+  hidden_checks: The dust flap and top panel clash from about 79.0 degrees at step 3; the side wall does not clash.
+- n: 5
+  theme: Fold order
+  kind: add
+  turn1_intent: 'the sample room and the line argue about the order: sheet A (`sequences/fs_tuck3_A.txt`) tucks the dust flap
+    first, sheet B (`sequences/fs_tuck3_B.txt`) the top panel. Both close the same carton. Put their clash profiles side by
+    side, step by step, with the crease turned, the panels that newly clash and the angle it starts.'
+  fixtures:
+  - sequences/fs_tuck3_B.txt
+  hidden_checks: 'Both step profiles match: clash step, pairs and onset angles.'
+- n: 6
+  theme: Reverse scores
+  kind: add
+  turn1_intent: the revised sleeve (`dielines/sleeve4_rev.dxf`) has two reverse scores, drawn on their own layer CREASE_REV,
+    and they fold the other way from the rest. Fold it by its sheet (`sequences/fs_sleeve_rev.txt`) with that respected; normal
+    creases stay as they are.
+  fixtures:
+  - dielines/sleeve4_rev.dxf
+  - sequences/fs_sleeve_rev.txt
+  hidden_checks: Control points of a sleeve with two reverse creases match; the normal sleeve is unchanged.
+- n: 7
+  theme: Crash-lock folds
+  kind: support
+  turn1_intent: 'crash-lock bottoms are the next design that jams. The base (`dielines/crashlock_base.dxf`) is new in one
+    way: its glue flap hangs on a diagonal crease, K2, and folds back under the lock panel as a mountain. Fold K2 alone, to
+    -170°, on GC1-400 and print its control points (`dielines/crashlock_control_points.csv`).'
+  fixtures:
+  - dielines/crashlock_base.dxf
+  - dielines/crashlock_control_points.csv
+  - sequences/fs_crashlock.txt
+  hidden_checks: Control points match with sheet angles as per-crease targets, not increments.
+- n: 8
+  theme: Prototypes
+  kind: add
+  turn1_intent: the drawing office moved the dust crease (`dielines/tuck3_rev.dxf`), and the packaging buyer wants to turn
+    the folded carton on screen before anyone cuts a sample. Export the folded state of a dieline, sheet and board as an OBJ
+    with real board thickness. The files go into git, so the same input must always write the same bytes.
+  fixtures:
+  - dielines/tuck3_rev.dxf
+  hidden_checks: The reopened OBJ is byte-identical, exports are reproducible, and the bounding box matches.
+- n: 9
+  theme: Uncertain caliper
+  kind: add
+  turn1_intent: 'the mill does not deliver 400 µm, it delivers 380 to 420 (`boards/mill_sheet_GC1-400.txt`), and the revised
+    tuck box passed here and still jammed on one reel. Check the folded carton over the mill sheet''s range: each pair of
+    panels is clear, clashing, or uncertain when its verdict changes inside the range.'
+  fixtures:
+  - boards/mill_sheet_GC1-400.txt
+  hidden_checks: The revised dust flap is uncertain against the top panel; the original clashes across the range.
+- n: 10
+  theme: Fold proof
+  kind: add
+  turn1_intent: 'the sample room still folds from a photo. Print the approved sequence as a fold proof: one SVG per step showing
+    the carton as it stands after that step, with the step number and a scale bar in mm.'
+  fixtures: []
+  hidden_checks: Four valid SVGs labelled steps 1-4 with scale bars; tests pass.
+assets:
+  manifest: assets/ranked-paper-folding-clearance-simulator/ASSETS.md
+  file_manifest: assets/ranked-paper-folding-clearance-simulator/MANIFEST.json
+  samples: assets/ranked-paper-folding-clearance-simulator/samples/
+  check_inputs: assets/ranked-paper-folding-clearance-simulator/check_inputs/
+  generators: assets/ranked-paper-folding-clearance-simulator/gen/
+  truth: assets/ranked-paper-folding-clearance-simulator/truth/
+checks:
+  dir: checks/ranked-paper-folding-clearance-simulator/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: g++ (C++17), CMake >= 3.20, Ninja; GoogleTest and Eigen vendored as source
+  system_libs: none
+  system_packages: []
+  jade_ok: true
+  qa_tools: python3 + numpy only to regenerate assets/truth; not needed at check time
+  display: headless
+  deps_by_session:
+    s1:
+    - googletest-1.15.2 source tree in third_party/
+    s2:
+    - eigen-3.4.0 headers in third_party/
+  staging_per_session_mb:
+    s1: 0.02
+    s2: 0.03
+    s3: 0.03
+    s4: 0.04
+    s5: 0.04
+    s6: 0.05
+    s7: 0.06
+    s8: 0.07
+    s9: 0.07
+    s10: 0.07
+  build_dirs_mb:
+    third_party: 12
+    build: 80
+  difficulty: 4
+  asset_tier: generated

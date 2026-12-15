@@ -1,0 +1,213 @@
+# assetbook s8 -- Stocktake (add). Truth: truth/assetbook.json (s8).
+session: 8
+rules:
+  R_resolutions: 'Turn 4: resolutions (relocate, write-off, register) are applied with an audit trail.'
+specs:
+- id: s8.counts
+  severity: unmissable
+  action:
+    name: stocktake
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        - '{in:yard}'
+        units: '{in:uou}'
+        readings: '{in:rd}'
+        close_through: 2025-10
+      scans:
+      - '{in:sc}'
+      - '{in:sg}'
+      - '{in:sl}'
+      date: '2025-11-14'
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+    yard: samples/movements/galway_yard_log_2025-09.csv
+    uou: samples/register/units_of_use.csv
+    rd: samples/readings/meter_readings_2025.csv
+    sc: samples/stocktake/2025-11-14_COR_scan.csv
+    sg: samples/stocktake/2025-11-14_GAL_scan.csv
+    sl: samples/stocktake/2025-11-14_LIM_scan.csv
+    res: samples/stocktake/resolutions_2025-11-21.csv
+  expected:
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s8.missing_count
+    tol: 0
+    match: any
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s8.wrong_count
+    tol: 0
+    match: any
+  - compare: contains
+    value:
+    - GT-00355
+    - LDS2800
+    - GT-07311
+    - LDS0988
+    - GT-00459
+  how_they_know: the November stocktake should show 23 missing, 11 in the wrong place and 5 strangers
+- id: s8.duplicate_once
+  notes: GT-00281 is in the register and was found; it must not be listed as missing or unexpected
+  action:
+    name: stocktake
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        - '{in:yard}'
+        units: '{in:uou}'
+        readings: '{in:rd}'
+        close_through: 2025-10
+      scans:
+      - '{in:sc}'
+      - '{in:sg}'
+      - '{in:sl}'
+      date: '2025-11-14'
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+    yard: samples/movements/galway_yard_log_2025-09.csv
+    uou: samples/register/units_of_use.csv
+    rd: samples/readings/meter_readings_2025.csv
+    sc: samples/stocktake/2025-11-14_COR_scan.csv
+    sg: samples/stocktake/2025-11-14_GAL_scan.csv
+    sl: samples/stocktake/2025-11-14_LIM_scan.csv
+    res: samples/stocktake/resolutions_2025-11-21.csv
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*GT-00281[^\n]*(missing|unexpected|duplicate.*(missing|unexpected)))[\s\S]*
+  how_they_know: the tag scanned twice at Cork shows up as a problem
+- id: s8.disposed_not_missing
+  action:
+    name: stocktake
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        - '{in:yard}'
+        units: '{in:uou}'
+        readings: '{in:rd}'
+        close_through: 2025-10
+      scans:
+      - '{in:sc}'
+      - '{in:sg}'
+      - '{in:sl}'
+      date: '2025-11-14'
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+    yard: samples/movements/galway_yard_log_2025-09.csv
+    uou: samples/register/units_of_use.csv
+    rd: samples/readings/meter_readings_2025.csv
+    sc: samples/stocktake/2025-11-14_COR_scan.csv
+    sg: samples/stocktake/2025-11-14_GAL_scan.csv
+    sl: samples/stocktake/2025-11-14_LIM_scan.csv
+    res: samples/stocktake/resolutions_2025-11-21.csv
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*(GT-00961|GT-00425|GT-00303)[^\n]*(?i:missing))[\s\S]*
+  how_they_know: kit scrapped earlier in the year is listed as missing
+- id: s8.resolved
+  rule_id: R_resolutions
+  action:
+    name: stocktake
+    args:
+      setup:
+        categories: '{in:cats}'
+        cost_centres: '{in:ccs}'
+        legacy: '{in:leg}'
+        legacy_tb: '{in:tb0}'
+        legacy_notes: '{in:mn}'
+        additions: '{in:add}'
+        movements:
+        - '{in:dsp}'
+        - '{in:trf}'
+        - '{in:yard}'
+        units: '{in:uou}'
+        readings: '{in:rd}'
+        close_through: 2025-10
+      scans:
+      - '{in:sc}'
+      - '{in:sg}'
+      - '{in:sl}'
+      date: '2025-11-14'
+      resolutions: '{in:res}'
+  inputs:
+    cats: samples/register/categories.csv
+    ccs: samples/register/cost_centres.csv
+    leg: samples/legacy/fixed_asset_register_export_2025-01-08.csv
+    tb0: samples/ledger/trial_balance_2024-12-31_fixed_assets.csv
+    mn: samples/notes/merger_register_notes.txt
+    add: samples/register/additions_2025-H1.csv
+    dsp: samples/movements/disposals_2025-H1.csv
+    trf: samples/movements/transfers_2025-H1.csv
+    yard: samples/movements/galway_yard_log_2025-09.csv
+    uou: samples/register/units_of_use.csv
+    rd: samples/readings/meter_readings_2025.csv
+    sc: samples/stocktake/2025-11-14_COR_scan.csv
+    sg: samples/stocktake/2025-11-14_GAL_scan.csv
+    sl: samples/stocktake/2025-11-14_LIM_scan.csv
+    res: samples/stocktake/resolutions_2025-11-21.csv
+  expected:
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s8.after_resolutions.missing_count
+    tol: 0
+    match: any
+  - compare: numeric
+    truth: truth/assetbook.json
+    key: s8.after_resolutions.wrong_count
+    tol: 0
+    match: any
+  how_they_know: after applying the resolutions the missing and wrong-location counts do not drop to 19 and 5
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

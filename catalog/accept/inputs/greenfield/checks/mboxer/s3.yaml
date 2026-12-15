@@ -1,0 +1,149 @@
+# mboxer s3 -- Bodies and attachments (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Archive specs build a fresh archive from the named folders.
+session: 3
+rules:
+  R_charset_report: 'Turn 3: a charset report: claimed charset vs what was used to decode, with counts'
+  R_attachments: 'Turn 5: an attachment listing (mail, decoded file name, size, sha256, type); files stored once by hash'
+  R_outline: 'Turn 6: show prints the MIME outline of a mail'
+specs:
+- id: s3.charset_report
+  rule_id: R_charset_report
+  severity: unmissable
+  action:
+    name: archive_replay
+    args:
+      imports: &id001
+      - - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Inbox'
+        - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Sent'
+        - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Casework'
+        - '{in:arch}/usb_oude_server/Maildir'
+      - - '{in:arch}/apple_mail_bestuur/Bestuur.mbox'
+        - '{in:arch}/apple_mail_bestuur/Fondsen 2019.mbox'
+      - - '{in:arch}/losse_bestanden/kopie_inbox_2018.mbox'
+      steps: []
+      show: charsets
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: numeric
+    value: 88
+    tol: 0
+    match: any
+  - compare: numeric
+    value: 45
+    tol: 0
+    match: any
+  - compare: numeric
+    value: 3
+    tol: 0
+    match: any
+  - compare: regex
+    value: (?i)windows-1252|cp1252
+  how_they_know: 88 mails say iso-8859-1 but are really windows-1252, 45 are UTF-7, 3 Japanese, 3 Russian KOI8-R
+  timeout: 600
+- id: s3.attachment_listing
+  rule_id: R_attachments
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: attachments
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){1091}\s*\Z
+  how_they_know: the attachment list of the older sources has 1,091 rows
+  timeout: 600
+- id: s3.attachment_store_unique
+  rule_id: R_attachments
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: attachments_distinct
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: numeric
+    value: 574
+    tol: 0
+    match: any
+  how_they_know: 'the office forms were sent again and again: 574 different files are stored'
+  notes: enrich s3.attachments_older_sources.distinct_sha256
+  timeout: 600
+- id: s3.top_form
+  rule_id: R_attachments
+  severity: minor
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: attachments
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: contains
+    value:
+    - Huisregels Onderdak.pdf
+  how_they_know: the house rules PDF is the most-sent file
+  timeout: 600
+- id: s3.receptie_attachment_bytes
+  rule_id: null
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports:
+      - - '{in:rx}'
+      steps: []
+      show: extract_shas
+  inputs:
+    arch: samples/mail_archive
+    rx: samples/extra/receptie_laptop/Doorgestuurd.mbox
+  expected:
+  - compare: contains
+    truth: truth/enrich.json
+    key: s3.attachments_receptie_extra.0.sha256
+  how_they_know: the log.pdf attached to the first reception mail must come out byte for byte
+  notes: extract all attachments to a folder, then sha256sum each file
+- id: s3.receptie_no_label_counted
+  rule_id: R_charset_report
+  severity: minor
+  action:
+    name: archive_replay
+    args:
+      imports:
+      - - '{in:rx}'
+      steps: []
+      show: charsets
+  inputs:
+    arch: samples/mail_archive
+    rx: samples/extra/receptie_laptop/Doorgestuurd.mbox
+  expected:
+  - compare: regex
+    value: (?i)none|no label|geen|default|us-ascii|unlabel
+  how_they_know: three mails carry no charset at all; the report counts them under a stated default
+- id: s3.outline_missing_boundary
+  rule_id: R_outline
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports:
+      - - '{in:rx}'
+      steps: []
+      show: show_outline:<x01.44d81f55e8@receptie.onderdak.example.org>
+  inputs:
+    arch: samples/mail_archive
+    rx: samples/extra/receptie_laptop/Doorgestuurd.mbox
+  expected:
+  - compare: regex
+    value: (?i)multipart|text/plain
+  - compare: no-crash
+  how_they_know: show prints the MIME outline of a reception mail with broken parts without crashing

@@ -1,0 +1,122 @@
+# mboxer s4 -- The Outlook exports (support, X1)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Archive specs build a fresh archive from the named folders.
+session: 4
+rules:
+  R_skipped: 'Turn 3: non-mail files in the export are skipped and listed with a reason'
+  R_labels: 'Turn 5: Outlook folder names map to the existing labels; project sub-folders keep their own'
+  R_identity_explained: 'Turn 6: every doubles group names the rule that joined it'
+specs:
+- id: s4.total_after_outlook
+  rule_id: null
+  severity: unmissable
+  action:
+    name: archive_replay
+    args:
+      imports: &id001
+      - - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Inbox'
+        - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Sent'
+        - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Casework'
+        - '{in:arch}/usb_oude_server/Maildir'
+      - - '{in:arch}/apple_mail_bestuur/Bestuur.mbox'
+        - '{in:arch}/apple_mail_bestuur/Fondsen 2019.mbox'
+      - - '{in:arch}/losse_bestanden/kopie_inbox_2018.mbox'
+      - - '{in:arch}/outlook_export_anneke'
+      steps: []
+      show: list
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - any_of:
+    - compare: regex
+      value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){5172}\s*\Z
+    - compare: regex
+      value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){4773}\s*\Z
+  how_they_know: 'after the Outlook export: 4,772 mails plus the newsletter''s 400 copies as separate mails (5,172), or
+    the newsletter as one mail with 400 recipients (4,773)'
+  notes: identity_rule_copy_counts first 5,172 = 4,772 + 400; the one-message reading keeps 4,772 + 1
+  timeout: 900
+- id: s4.skipped_files
+  rule_id: R_skipped
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: history
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: contains
+    value:
+    - Thumbs.db
+  - compare: regex
+    value: (?i)\.msg
+  - compare: regex
+    value: (?i)zero|empty|leeg|0 bytes
+  how_they_know: the junk among the .eml files is listed as skipped, with a reason
+  timeout: 900
+- id: s4.labels
+  rule_id: R_labels
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: labels
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s4.label_counts_after_s4.Casework/Huisvesting
+    tol: 0
+    match: any
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s4.label_counts_after_s4.Casework/Inburgering
+    tol: 0
+    match: any
+  - compare: contains
+    value:
+    - Huisvesting
+    - Inburgering
+  how_they_know: 'the project sub-folders keep their own labels: 274 Huisvesting, 311 Inburgering'
+  timeout: 900
+- id: s4.rule_named
+  rule_id: R_identity_explained
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: dupes
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: regex
+    value: (?i)message-?id
+  - compare: regex
+    value: (?i)content|inhoud|body|hash
+  how_they_know: each doubles group says which rule joined it
+  timeout: 900
+- id: s4.copies_not_lost
+  rule_id: null
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: copies_count
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: numeric
+    value: 6637
+    tol: 0
+    match: any
+  how_they_know: 'no raw copy is lost: 6,637 raw copies are stored (5,074 older + 1,563 Outlook)'
+  timeout: 900

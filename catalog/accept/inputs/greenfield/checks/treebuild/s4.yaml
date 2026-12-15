@@ -1,0 +1,159 @@
+# treebuild s4 -- Bootstrap (add, X3 setup)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 4
+rules:
+  R_seed: 'Turn 5: bootstrap with a seed is reproducible regardless of thread count'
+  R_onto: 'Turn 4: supports can be counted onto a given published tree'
+specs:
+- id: s4.support_strong
+  severity: unmissable
+  action:
+    name: tree_check
+    args:
+      task: bootstrap
+      input: '{in:inp}'
+      model: k2p
+      extra: &id001
+        columns_file: '{in:cols}'
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --split
+      - TM536_Puyehue,TM682_Mehuin
+      only: split.support
+  inputs:
+    inp: samples/data/s4/frogs60.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+    cols: samples/data/s4/cols.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 100
+    tol: 0.5
+    match: first
+  how_they_know: with his 100 fixed column lists the TM536+TM682 pair is in every replicate
+- id: s4.support_mid
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: bootstrap
+      input: '{in:inp}'
+      model: k2p
+      extra: *id001
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --split
+      - TM452_Chiloe,TM536_Puyehue,TM682_Mehuin
+      only: split.support
+  inputs:
+    inp: samples/data/s4/frogs60.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+    cols: samples/data/s4/cols.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 89
+    tol: 0.5
+    match: first
+  how_they_know: the Chiloe-Puyehue-Mehuin trio is in 89 of the 100 replicates
+- id: s4.support_weak
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: bootstrap
+      input: '{in:inp}'
+      model: k2p
+      extra: *id001
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --split
+      - TM087_Huilo-Huilo,TM423_Cordillera_Pelada,TM741_San_Martin
+      only: split.support
+  inputs:
+    inp: samples/data/s4/frogs60.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+    cols: samples/data/s4/cols.txt
+  expected:
+  - compare: numeric
+    of: result
+    value: 32
+    tol: 0.5
+    match: first
+  how_they_know: a weak trio is only in 32 replicates
+- id: s4.seed_threads_1
+  severity: minor
+  action:
+    name: tree_check
+    args:
+      task: bootstrap
+      input: '{in:inp}'
+      model: k2p
+      extra:
+        seed: 42
+        threads: 1
+        replicates: 200
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --splits
+      only: ''
+  rule_id: R_seed
+  inputs:
+    inp: samples/data/s4/frogs60.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: the same seed must give the same supports every time
+- id: s4.seed_threads_4
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: bootstrap
+      input: '{in:inp}'
+      model: k2p
+      extra:
+        seed: 42
+        threads: 4
+        replicates: 200
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --splits
+      only: ''
+  rule_id: R_seed
+  inputs:
+    inp: samples/data/s4/frogs60.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: same-as
+    spec: s4.seed_threads_1
+  how_they_know: 4 threads must give exactly what 1 thread gave with the same seed
+- id: s4.onto_contradicted
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: bootstrap
+      input: '{in:inp}'
+      model: k2p
+      extra:
+        columns_file: '{in:cols}'
+        onto: '{in:pub}'
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --split
+      - TM148_Pucon,TM187_Cordillera_Pelada,TM191_Cordillera_Pelada,TM295_San_Martin,TM927_Contulmo,TM939_Mehuin
+      only: split.support
+  rule_id: R_onto
+  inputs:
+    inp: samples/data/s4/frogs60.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+    cols: samples/data/s4/cols.txt
+    pub: samples/data/s4/published.nwk
+  expected:
+  - compare: numeric
+    of: result
+    value: 18
+    tol: 0.5
+    match: first
+  how_they_know: on the published tree the swapped clade is only supported by 18 replicates

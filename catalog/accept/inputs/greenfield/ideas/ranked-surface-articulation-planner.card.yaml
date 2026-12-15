@@ -1,0 +1,167 @@
+# One-page card for ranked-surface-articulation-planner (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-surface-articulation-planner.md. Written 2026-12-11 by the phase-2 enrichment pass.
+project: ranked-surface-articulation-planner-i1
+idea: ranked-surface-articulation-planner
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: flatpanel-i1
+ses_prefix: gffp
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'flatpanel: a C++20 CLI (doctest; Eigen 3.4 from s4) that reads Rhino OBJ exports of boat covers, unrolls developable
+  panels exactly, flattens domed ones by LSCM with strain maps, pairs seams, adds allowances and notches, eases mismatched
+  seams, compares seam layouts by strain and fabric, and writes R12 DXF for the cutter plus SVG previews. No web output.'
+stack:
+  language: C++20, CMake 3.28, GCC 13 or newer, doctest, ctest
+  deps_by_session:
+    s1:
+    - doctest
+    s4:
+    - eigen
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a patterning engineer at a marine
+    canvas loft who writes the loft''s C++ cutter post-processor'
+roadmap:
+- n: 1
+  theme: Read the panels
+  kind: add
+  turn1_intent: 'Rhys is building `flatpanel`, a small C++ tool that turns the loft''s 3D boat-cover panels into flat cut patterns. Flattening today goes through an expensive per-seat plug-in on one PC that gives no numbers he can check, and seam mismatches still show up as puckers on the boat; he wants a tool he controls. First scope: load the spray hood OBJ that Rhino 8 exported (the job sheet next to it gives the export settings), list each panel with its area in m², vertex and triangle counts, and which panels share an edge with the 3-D length of each shared seam. Rhino writes each object with its own vertex block, quads and normals; SCAN_REF_GUNWALE is a reference polyline, not a panel. doctest is in `third_party/`; no geometry libraries, he wants to read every line. Files in `models/s1/`.'
+  fixtures:
+  - models/s1/hood_v3.obj
+  - models/s1/hood_v3.mtl
+  - models/s1/jobsheet_hood_v3.txt
+  - models/s1/three_panels.obj
+  hidden_checks: Four panels with the right areas; seams found across separate vertex copies (1325.9 / 1099.2 mm); the reference
+    polyline ignored; the no-normals test file loads.
+- n: 2
+  theme: Unroll the developable panels
+  kind: add
+  turn1_intent: Unroll the near-cylindrical side, top and back panels exactly (lengths and area kept) and write one R12 DXF
+    per panel for the Eastman cutter (closed POLYLINE, millimetres); refuse a panel that is not developable instead of forcing
+    it flat. The winch cover in models/s2/ is domed.
+  fixtures:
+  - models/s2/winch_cover.obj
+  - patterns/2019/hood_side_port.dxf
+  hidden_checks: Unrolled areas and outlines equal the 3-D ones; R12 closed polylines; domed gores refused with a reason;
+    2019 pattern compared on request.
+- n: 3
+  theme: Pair the seams
+  kind: add
+  turn1_intent: For every shared seam print both panels, the 3-D length and the flattened length on each side, with the difference;
+    the re-export from Rhino 8 shuffled the vertex order, uses g groups and has SIDE_S with its normals pointing inward, and
+    the answers must not change. Files in models/s3/.
+  fixtures:
+  - models/s3/hood_v3_reexport.obj
+  - models/s3/hood_v3_splittop.obj
+  hidden_checks: Same seam lengths after shuffled vertices, g groups and an inward-facing panel; the split top's centre seam
+    found; CSV on request.
+- n: 4
+  theme: Flatten the domed top
+  kind: add
+  turn1_intent: The v4 hood has a domed crown on the TOP; flatten it by least-squares conformal mapping (Eigen is now in third_party/),
+    scale the flat pattern so its area equals the 3-D area, report the worst edge strain in percent and write a strain map
+    SVG; the side panels still unroll exactly. File in models/s4/.
+  fixtures:
+  - models/s4/hood_v4_dome.obj
+  hidden_checks: LSCM with area scaling (TOP 1.3676 m2, worst strain 1.06 %); SVG strain map; sides still exact; seam mismatch
+    shown on request.
+- n: 5
+  theme: Seam allowance and notches
+  kind: add
+  turn1_intent: Add the allowances from patterns/seam_types.csv (25 mm welded, 15 mm sewn, 40 mm hem on free edges) as the
+    knife line on layer CUT, keep the sew line on layer PEN, and put notches as short LINEs on layer NOTCH every 300 mm along
+    each seam from its aft/port end on both panels, so the sewers can line panels up.
+  fixtures:
+  - patterns/seam_types.csv
+  hidden_checks: Cut areas from the allowance table; sew line kept; notch counts match across each seam; hem and labels on
+    request.
+- n: 6
+  theme: Bad meshes from the scan
+  kind: reliability
+  turn1_intent: Scans and quick Rhino clean-ups give holes, flipped faces, stray fins, broken face indices and zero-area slivers;
+    check a model before flattening, say which panel and what is wrong, exit with an error and write no cut file; the clean
+    hood must still pass. Files in models/s6/.
+  fixtures:
+  - models/s6/hood_scan_hole.obj
+  - models/s6/hood_flipped.obj
+  - models/s6/hood_nonmanifold.obj
+  - models/s6/hood_badindex.obj
+  - models/s6/hood_degenerate.obj
+  - models/s6/README_scans.txt
+  hidden_checks: Five damaged files refused with panel and problem; clean file passes; line numbers and fix-flips on request.
+- n: 7
+  theme: Ease the mismatched seams
+  kind: add
+  turn1_intent: On the four-bow bimini the flattened panels' shared edges differ; print the worst seam mismatch, ease seams
+    over 3 mm by adjusting the longer side's pattern edge, list what was changed, and leave seams under the threshold alone.
+    File in models/s7/.
+  fixtures:
+  - models/s7/bimini_4bow.obj
+  hidden_checks: Worst mismatch 4.9 mm found and eased below 1 mm; only seams over the threshold changed; threshold option
+    on request.
+- n: 8
+  theme: Compare two seam layouts
+  kind: add
+  turn1_intent: The same cockpit cover split two ways (seven narrow panels or three wide ones); for each layout show the worst
+    strain, the fabric used on the chosen roll from materials/rolls.csv (long extent along the roll, up to two panels side
+    by side inside the selvedges, allowances included) and say which wins on what.
+  fixtures:
+  - models/s8/cockpit_cover_A.obj
+  - models/s8/cockpit_cover_B.obj
+  - models/s8/layout_note.txt
+  - materials/rolls.csv
+  hidden_checks: Fabric metres and worst strain per layout; trade-off stated; seam length on request.
+- n: 9
+  theme: The 14 m yacht cover
+  kind: optimise
+  turn1_intent: A winter cover for a 14 m ketch with about 200,000 triangles takes forever; list, check and flatten all eight
+    panels in well under a minute and keep memory sane on the 8 GB cutter PC, with the same answers as before.
+  fixtures:
+  - models/s9/yacht_cover_14m.obj
+  - models/s9/README_yacht_cover.txt
+  hidden_checks: Big cover flattened fast with the same answers; memory bounded; parallel output deterministic.
+- n: 10
+  theme: Round trip and the second patterner
+  kind: support
+  turn1_intent: Re-read the DXF the tool wrote and check it still matches the saved pattern, so a hand edit on the cutter
+    PC is caught; output must be byte-identical run to run; write the guide so the second patterner can use the tool.
+  fixtures: []
+  hidden_checks: Verify catches a 4 mm hand edit; deterministic output; earlier sessions still pass.
+assets:
+  manifest: assets/ranked-surface-articulation-planner/ASSETS.md
+  file_manifest: assets/ranked-surface-articulation-planner/MANIFEST.json
+  samples: assets/ranked-surface-articulation-planner/samples/
+  generators: assets/ranked-surface-articulation-planner/gen/
+  truth: assets/ranked-surface-articulation-planner/truth/
+  check_inputs: assets/ranked-surface-articulation-planner/check_inputs/
+checks:
+  dir: checks/ranked-surface-articulation-planner/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: GCC 13+ (C++20), CMake 3.28+, ctest; header-only libraries vendored in third_party/
+  system_libs: none
+  system_packages: []
+  qa_tools: python3 (stdlib) for check_inputs/dxfstat.py and dxf_nudge.py on the check host
+  display: headless
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - doctest 2.4.11 (single header doctest.h, MIT), vendored as third_party/doctest/doctest.h
+    s4:
+    - Eigen 3.4.0 (header-only, MPL-2.0), vendored as third_party/eigen-3.4.0/
+  staging_per_session_mb:
+    s1-s8: 1
+    s9: 16
+    s10: 0
+  build_dirs_mb:
+    third_party: 9
+    build: 60
+  difficulty: 4
+  asset_tier: generated

@@ -1,0 +1,44 @@
+# aislesim s10 -- Decision pack (handover / support). Hand-written 2026-12-11. One metrics CSV + before/after PNGs, reproducible.
+session: 10
+rules:
+  R_pictures: "Turn 3: before/after plan PNGs in the pack."
+  R_routes_in_pack: "Turn 4: the accessible-route result (routes failing per layout) goes into the metrics CSV."
+specs:
+- id: s10.pack_walk_wait
+  severity: unmissable
+  action: {name: decision_pack, args: {plan_a: '{in:pa}', plan_b: '{in:pb}', departments_a: '{in:da}', departments_b: '{in:db}', waypoints: '{in:wp}', baskets: '{in:bk}', arrivals: '{in:arr}', tills_a: '{in:ta}', tills_b: '{in:tb}', routes: '{in:rt}', rules: '{in:rules}'}}
+  inputs: &pk {pa: samples/store112/cad/store112_salesfloor_A_rev-C.dxf, pb: samples/store112/cad/store112_salesfloor_B_proposal.dxf, da: samples/store112/routes/departments_A.toml, db: samples/store112/routes/departments_B.toml, wp: samples/store112/routes/waypoints.toml, bk: samples/store112/routes/baskets_sat_sample.csv, arr: samples/store112/pos/arrivals_sat_2026-10-17.csv, ta: samples/store112/pos/tills_A.toml, tb: samples/store112/pos/tills_B.toml, rt: samples/store112/routes/accessible_routes.toml, rules: samples/store112/notes/clearance-rules.md}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s10.metrics.mean_walk_m.0, tol: 0.3, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s10.metrics.mean_walk_m.1, tol: 0.3, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s10.metrics.mean_wait_s.1, tol: 0.15, match: any}
+  how_they_know: the director's sheet disagrees with the A-vs-B numbers she already showed (walk 83.8 vs 86.5 m, wait 65 vs 29 s)
+- id: s10.pack_area
+  action: {name: decision_pack, args: {plan_a: '{in:pa}', plan_b: '{in:pb}', departments_a: '{in:da}', departments_b: '{in:db}', waypoints: '{in:wp}', baskets: '{in:bk}', arrivals: '{in:arr}', tills_a: '{in:ta}', tills_b: '{in:tb}', routes: '{in:rt}', rules: '{in:rules}'}}
+  inputs: *pk
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s1.walkable_m2_A, tol: 0.5, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s1.walkable_m2_B, tol: 0.5, match: any}
+  how_they_know: the floor gained by B (about 15 m2) is missing or wrong in the director's table
+- id: s10.pack_pictures
+  rule_id: R_pictures
+  action: {name: decision_pack, args: {plan_a: '{in:pa}', plan_b: '{in:pb}', departments_a: '{in:da}', departments_b: '{in:db}', waypoints: '{in:wp}', baskets: '{in:bk}', arrivals: '{in:arr}', tills_a: '{in:ta}', tills_b: '{in:tb}', routes: '{in:rt}', rules: '{in:rules}'}}
+  inputs: *pk
+  expected: {compare: regex, value: '(?s)PNG image data.*PNG image data'}
+  how_they_know: there are no before/after plan pictures in the pack
+- id: s10.pack_reproducible
+  action: {name: decision_pack, args: {plan_a: '{in:pa}', plan_b: '{in:pb}', departments_a: '{in:da}', departments_b: '{in:db}', waypoints: '{in:wp}', baskets: '{in:bk}', arrivals: '{in:arr}', tills_a: '{in:ta}', tills_b: '{in:tb}', routes: '{in:rt}', rules: '{in:rules}'}}
+  inputs: *pk
+  expected: {compare: same-bytes-twice}
+  how_they_know: finance re-ran the pack and got files that differ from hers
+- id: s10.pack_routes
+  rule_id: R_routes_in_pack
+  action: {name: decision_pack, args: {plan_a: '{in:pa}', plan_b: '{in:pb}', departments_a: '{in:da}', departments_b: '{in:db}', waypoints: '{in:wp}', baskets: '{in:bk}', arrivals: '{in:arr}', tills_a: '{in:ta}', tills_b: '{in:tb}', routes: '{in:rt}', rules: '{in:rules}'}}
+  inputs: *pk
+  expected: {compare: regex, value: '(?im)^[^\n]*(access|route)[^\n]*\b1\b[^\n]*\b0\b'}
+  notes: one accessible route fails in A (R1 bakery), none in B; the row should read 1 then 0
+  how_they_know: the director's sheet doesn't say that A has one failing accessible route and B none
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: pytest fails on the handover build

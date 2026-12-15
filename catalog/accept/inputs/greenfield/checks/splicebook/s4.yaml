@@ -1,0 +1,60 @@
+# splicebook s4 -- Circuit trace and loss budget (add). Hand-written 2026-12-12. Truth: truth/s4.json (gen/osp.py trace + loss_budget).
+session: 4
+rules:
+  R_down_trace: 'Turn 5: from an OLT port down to every customer it feeds (for an outage call).'
+  R_route02: 'Turn 6: the west road (route02 + the contractor sheets) traces too.'
+  R_budget: 'Turn 2: a paper loss budget for a customer at 1310 and 1490 nm by osp/loss_assumptions.txt, with a warning under
+    the wanted margin.'
+specs:
+- id: s4.trace_up
+  severity: unmissable
+  action: {name: trace, args: {folders: ['{in:osp}', '{in:r1}'], account: '40114'}}
+  inputs: {osp: samples/osp, r1: samples/osp/route01}
+  expected:
+  - {compare: contains, value: [OLT1 1/1/1, CL-0104, CL-0103, CL-0102, CL-0101]}
+  how_they_know: 40114 is on SP-0104-1; its trace must run CL-0104, CL-0103, CL-0102, CL-0101 to OLT1 1/1/1 (truth/s4.json gainer)
+- id: s4.loss_1310_rules
+  rule_id: R_budget
+  severity: unmissable
+  action: {name: loss_budget, args: {folders: ['{in:osp}', '{in:r1}'], account: '40114', assumptions: '{in:la}'}}
+  inputs: {osp: samples/osp, r1: samples/osp/route01, la: samples/osp/loss_assumptions.txt}
+  expected: {compare: numeric, value: 22.217, tol: 0.05, match: any}
+  how_they_know: 'her paper budget for 40114 at 1310 nm is 22.22 dB: the -0.04 gainer counts as the 0.10 default and the measured 0.00 counts as zero, as the loss file says'
+  notes: truth/s4.json gainer.loss.1310; using -0.04 gives 22.08, treating 0.00 as unrecorded gives 22.32
+- id: s4.loss_1490
+  rule_id: R_budget
+  action: {name: loss_budget, args: {folders: ['{in:osp}', '{in:r1}'], account: '40114', assumptions: '{in:la}'}}
+  inputs: {osp: samples/osp, r1: samples/osp/route01, la: samples/osp/loss_assumptions.txt}
+  expected: {compare: numeric, value: 21.306, tol: 0.05, match: any}
+  how_they_know: the 1490 nm downstream figure is missing or wrong (her calculator says 21.31 dB)
+- id: s4.low_margin_flagged
+  rule_id: R_budget
+  action: {name: loss_budget, args: {folders: ['{in:osp}', '{in:r1}'], account: '40132', assumptions: '{in:la}'}}
+  inputs: {osp: samples/osp, r1: samples/osp/route01, la: samples/osp/loss_assumptions.txt}
+  expected:
+  - {compare: numeric, value: 25.182, tol: 0.05, match: any}
+  - {compare: numeric, value: 2.818, tol: 0.05, match: any}
+  - {compare: regex, value: '(?i)(below|under|less than|re-?splice|fail|warn|low|short|not enough|insufficient)'}
+  how_they_know: 40132 (1.6 km drop and the 1.20 dB splice) has only 2.8 dB margin against the 3 dB she wants; it should be flagged for the re-splice list
+- id: s4.gap_stops_at_closure
+  action: {name: trace, args: {folders: ['{in:osp}', '{in:r1}'], account: '40145'}}
+  inputs: {osp: samples/osp, r1: samples/osp/route01}
+  expected:
+  - {compare: contains, value: [CL-0106, DST-0106-2]}
+  - {compare: not-contains, value: OLT1 1/1/}
+  how_they_know: 40145 is in service but the records have no express for DST-0106-2 fibre 2 in CL-0106; the trace must stop there and say so, not crash or invent a port
+- id: s4.down_from_port
+  rule_id: R_down_trace
+  action: {name: trace, args: {folders: ['{in:osp}', '{in:r1}'], port: OLT1 1/1/3}}
+  inputs: {osp: samples/osp, r1: samples/osp/route01}
+  expected:
+  - {compare: contains, value: ['40135', '40136', '40137', '40138', '40139', '40140', '40141', '40142', '40143', '40144']}
+  - {compare: not-contains, value: ['40145', '40146', '40114']}
+  how_they_know: an outage on OLT1 1/1/3 should list the ten customers of CL-0106 and SP-0107-1 and not the two the records cannot reach
+  notes: truth/s4.json down_1_1_3
+- id: s4.route02_traces
+  rule_id: R_route02
+  action: {name: trace, args: {folders: ['{in:osp}', '{in:r2}'], legacy: '{in:sh}', account: '41203'}}
+  inputs: {osp: samples/osp, r2: samples/osp/route02, sh: samples/osp/legacy/contractor_2022}
+  expected: {compare: contains, value: [OLT1 1/1/5, CL-0202, CL-0201]}
+  how_they_know: a west-road customer imported from the contractor sheets does not trace to OLT1 1/1/5

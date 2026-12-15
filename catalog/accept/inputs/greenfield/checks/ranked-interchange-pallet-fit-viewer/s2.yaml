@@ -1,0 +1,125 @@
+# palletplan s2 -- Layers on a pallet (add). Truth: truth/palletplan.json; plans measured by check_inputs/plancheck.py.
+session: 2
+rules:
+  R_deterministic: 'Turn 3: the same orders give the same plan file, byte for byte.'
+  R_pallet_count: 'Turn 4: no more pallets than a simple layer-by-SKU build would use.'
+specs:
+- id: s2.no_overlap
+  severity: unmissable
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-12.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^overlap 0$
+  - compare: regex
+    value: (?m)^overhang 0$
+  how_they_know: cartons overlap or stick out over the pallet edge in the plan
+- id: s2.height_weight
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-12.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^height 0$
+  - compare: regex
+    value: (?m)^weight 0$
+  how_they_know: a pallet is above 1800 mm or over its weight limit
+- id: s2.support
+  severity: unmissable
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-12.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^support 0$
+  how_they_know: a carton floats or stands on less than 70 % of its base
+- id: s2.all_placed
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-12.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^missing 0$
+  - compare: regex
+    value: (?m)^extra 0$
+  how_they_know: ordered cartons are missing from the plan (the split case travels as a whole case)
+- id: s2.same_bytes
+  rule_id: R_deterministic
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-12.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: same-bytes-twice
+  how_they_know: two runs give different plans
+- id: s2.count
+  rule_id: R_pallet_count
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-12.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: regex
+    value: (?m)^pallets (1|2|3|4|5|6|7|8|9|10|11)$
+  how_they_know: the day takes more than 11 pallets; a simple column build needs 11
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

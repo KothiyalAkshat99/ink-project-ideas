@@ -1,0 +1,41 @@
+# sunspec-commission s9 -- One write at a time (remove: the s5 bulk apply goes after the Kingsway near miss).
+# Hand-written 2026-12-12. Truth: truth/truth.json sheet_kingsway_on_bench, writes_s5 (40233 = 123.WMaxLimPct).
+session: 9
+rules:
+  R_log_engineer: 'Turn 5 (reliability): the write log names the engineer who confirmed, and logs only confirmed writes.'
+  R_plan: 'Turn 3 (add): plan lists, read-only, what differs from the sheet and the set commands that would fix it.'
+specs:
+- id: s9.plan_is_read_only
+  rule_id: R_plan
+  action: {name: plan_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/kingsway-primary.yaml}
+  expected:
+  - {compare: regex, value: '"write_requests": 0\b'}
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bWMaxLimPct\b)(?=[^\n]*\b100(\.0)?\b)(?=[^\n]*\b60(\.0)?\b)'}
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bWMaxLim_Ena\b)(?=[^\n]*\bENABLED\b)'}
+  how_they_know: the plan for Kingsway misses the export-limit lines, or running it changed the inverter
+- id: s9.bare_y_does_not_write
+  severity: unmissable
+  action: {name: set_point, args: {emulator: '{in:qa}', device: '{in:bench}', point: 123.WMaxLimPct, value: '60', answer: 'y'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv}
+  expected: {compare: regex, value: '"write_requests": 0\b'}
+  how_they_know: she typed y out of habit and the export limit changed
+- id: s9.no_does_not_write
+  action: {name: set_point, args: {emulator: '{in:qa}', device: '{in:bench}', point: 123.WMaxLimPct, value: '60', answer: 'no'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv}
+  expected: {compare: regex, value: '"write_requests": 0\b'}
+  how_they_know: answering no still wrote the setting
+- id: s9.yes_writes_one
+  action: {name: set_point, args: {emulator: '{in:qa}', device: '{in:bench}', point: 123.WMaxLimPct, value: '60', answer: 'yes'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv}
+  expected:
+  - {compare: regex, value: '"addr": 40233, "fc": (6|16), "unit": "[^"]*", "value": 600\}'}
+  - {compare: regex, value: '"write_requests": 1\b'}
+  - {compare: contains, of: all, value: AX20T2318K0457}
+  how_they_know: a confirmed write did not happen, wrote more than one register block, or the prompt did not show which inverter
+- id: s9.log_names_engineer
+  rule_id: R_log_engineer
+  action: {name: set_point, args: {emulator: '{in:qa}', device: '{in:bench}', point: 123.WMaxLimPct, value: '60', answer: 'yes', engineer: R. Okonjo}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv}
+  expected: {compare: contains, value: Okonjo}
+  how_they_know: the ops manager can't see in the write log who confirmed the change

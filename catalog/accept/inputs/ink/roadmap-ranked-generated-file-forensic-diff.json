@@ -1,0 +1,65 @@
+{
+  "project": "ranked-generated-file-forensic-diff",
+  "about": "I maintain the build for our robot arm monorepo; I want my own offline Rust tool that tells me why generated files differ between two builds, which commit, input or generator release caused each real change, proves it by replaying the change, and writes a report I can attach to the toolchain ticket.",
+  "persona": "Build maintainer at a robotics company who writes the team's build tooling in Rust and chases remote-cache misses",
+  "empty": "Empty project folder with Viktor's r4-codegen/ checkout copy, two CI build trees and docs/, plus vendor/ (cargo vendor of serde, serde_json, sha2, walkdir) and .cargo/config.toml pointing at it; the model creates Cargo.toml and src/.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Inventory",
+      "goals": "since the toolchain bump the remote-cache hit rate of the robot arm monorepo has dropped from about 90 % to 60 %, and diffoscope only shows that generated files differ, not what caused it. So Viktor wants a Rust CLI of his own, gendrift, that gets from a changed file to its cause. First he wants to know what is in a build: read the team's gen-manifest.json (docs/gen-manifest.md) in the two CI trees builds/build-a and build-b and say how many generated files each generator, with its version, wrote, and the total. Crates are vendored; no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+Q) — per-artifact view: one generated file with its generator, version and input hashes; what \"input\" means for msgbind (R_artifact)\n- turn 3 (add) — the source files a build was generated from, each listed once (R_inputs)\n- turn 4 (B? (fallback Q)) — protoc inputs counted twice / headers counted as sources\n- turn 5 (M) — verify output hashes against the files\n- turn 6 (T) — summary + JSON\n- turn 7 (wrap) — README and tests",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Classify diffs",
+      "goals": "compare build-a and build-b by the team's classes (docs/diff-classes.md): one header differs only by the embedded \"Generated on\" timestamp, another by a real line; classify them separately.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — every msggen header shows as content\n- turn 3 (Q) — why the workspace path busts the cache; explanation\n- turn 4 (M) — strongest class wins\n- turn 5 (T) — classes + line diff\n- turn 6 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Map to inputs",
+      "goals": "two outputs share config/robot.yaml: every content change must link to the inputs whose hash changed and to the r4-codegen commit that changed them (r4-codegen.bundle has the history between the two builds' source revs).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — msgs.rs has \"no changed input\"\n- turn 3 (Q) — commits between two revs touching a path; explanation\n- turn 4 (M) — report joint_limits as \"input changed, output same\"\n- turn 5 (T) — classes + attribution\n- turn 6 (C? (fallback L)) — its claim that the README commit changed outputs\n- turn 7 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Generator revisions",
+      "goals": "ci-2318 (builds/build-c) is the same source commit built with msggen 2.4 (docs note): attribute the formatting changes to the generator release, not the inputs.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — s3 assumed every content change has a changed input\n- turn 3 (B? (fallback Q)) — the formatting changes are reported as content\n- turn 4 (Q) — is the enum reorder formatting or content; explanation\n- turn 5 (M) — causes listed per generator release\n- turn 6 (T) — classes + causes\n- turn 7 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Replay one change",
+      "goals": "re-run the generators from the manifest commands with only limits.yaml replaced (changes/limits-elbow-160.yaml) and confirm only its outputs differ. Work on a scratch copy of r4-codegen/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — replay wrote into r4-codegen/\n- turn 3 (add) — only re-run generators that read the changed input\n- turn 4 (M) — SOURCE_DATE_EPOCH set so replays are byte-stable\n- turn 5 (T) — replay + classes\n- turn 6 (W? (fallback L)) — the scratch-copy fix broke relative command paths\n- turn 7 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Missing provenance",
+      "goals": "build-e comes from the new Bazel-style manifest emitter: some generated files have no entry. List them explicitly as having no provenance; don't guess.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the shim is listed as a msggen output\n- turn 3 (Q) — which folders count as generated; explanation\n- turn 4 (M) — exit code for CI\n- turn 5 (T) — gaps + diff\n- turn 6 (wrap) — README",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Clean vs warm",
+      "goals": "the same commit built clean and with a warm remote cache (builds/build-clean, build-warm): there's a stale dependency in the cache. Find the first differing stage and the entry responsible.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — it picks msgs.rs (stage 2) first\n- turn 3 (Q) — how a cache entry can carry the wrong key; explanation\n- turn 4 (M) — show the stale input hash next to the current one\n- turn 5 (T) — stages + attribution\n- turn 6 (O? (fallback L)) — s2 classes changed after a refactor\n- turn 7 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Smallest witness",
+      "goals": "build-f was built with three changed inputs (changes/wrist3/): for each content difference find the smallest set of those inputs that still reproduces it, by replaying subsets.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — greedy removal finds robot.yaml alone for params_table\n- turn 3 (Q) — oracle: content-equal or byte-equal; explanation\n- turn 4 (M) — metadata differences do not need witnesses\n- turn 5 (T) — witness + replay\n- turn 6 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Large tree",
+      "goals": "the full fleet trees from CI (ci-artifacts/*.tar.gz, about 3,000 outputs each): scan them fast, then rescan incrementally after one edit and get exactly the same result as a full scan.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — incremental misses an edit made within the same second\n- turn 3 (L) — how far does it scale; measurements\n- turn 4 (M) — cache keyed on size + hash, not mtime only\n- turn 5 (T) — scan + attribution\n- turn 6 (wrap) — README",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Review report",
+      "goals": "a Markdown + JSON report for the toolchain-bump ticket (build-b vs build-c): one generator bug (enum renumbering) and one intentional change (banner and indentation), with relative links so it works in a copied folder; README for the next maintainer.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — links are absolute\n- turn 3 (add) — per-file diff pages\n- turn 4 (outside) — the ticket system wants JSON in a fixed shape\n- turn 5 (M) — group by cause\n- turn 6 (wrap) — README",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

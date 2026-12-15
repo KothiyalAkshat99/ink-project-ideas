@@ -1,0 +1,107 @@
+# grainsettle s5 -- Storage and delayed price (add). Hand-written 2026-12-12 (new50). Truth files under assets/grainsettle/truth/.
+session: 5
+rules:
+  R_overdraw: 'Turn 2-4: a pricing request for more bushels than the member has open is refused naming the member and the bushels available.'
+  R_accrual_report: 'Turn 3-5: an accrual report of storage and delayed-price charges on the lots still open on a date.'
+specs:
+- id: s5.priced_dp
+  severity: unmissable
+  action:
+    name: price_stored
+    args:
+      kind: D
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      bids: ['{in:bids25}', '{in:bids26}']
+      requests: ['{in:req}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, bids25: samples/coop/bids/cash_bids_2025.csv,
+    bids26: samples/coop/bids/cash_bids_2026h1.csv, req: samples/coop/pricing/requests_2026q1.csv}
+  expected:
+    any_of:
+    - {compare: csv-equal, truth: truth/s5_priced_dp.csv}
+    - {compare: regex, of: all, value: '(?i)storage[\s\S]{0,200}(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken
+        out)|(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken out)[\s\S]{0,200}storage'}
+  how_they_know: the delayed-price members priced in the first quarter; their checks are off by the service charge
+  notes: 'kind=D: only delayed-price rows are returned; after the s9 removal a product may refuse to re-run a quarter that priced storage lots,
+    with a message'
+- id: s5.priced_storage
+  action:
+    name: price_stored
+    args:
+      kind: S
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      bids: ['{in:bids25}', '{in:bids26}']
+      requests: ['{in:req}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, bids25: samples/coop/bids/cash_bids_2025.csv,
+    bids26: samples/coop/bids/cash_bids_2026h1.csv, req: samples/coop/pricing/requests_2026q1.csv}
+  expected:
+    any_of:
+    - {compare: csv-equal, truth: truth/s5_priced_storage.csv}
+    - {compare: regex, of: all, value: '(?i)storage[\s\S]{0,200}(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken
+        out)|(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken out)[\s\S]{0,200}storage'}
+  how_they_know: storage bushels priced in the first quarter carry storage from January 1 at a tenth of a cent a day
+  notes: 'from s9 paid storage is removed (board minutes 2026-08-25): a clear message is then the right answer'
+- id: s5.accrual_storage
+  rule_id: R_accrual_report
+  action:
+    name: storage_accrual
+    args:
+      as_of: '2026-01-31'
+      kind: S
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      bids: ['{in:bids25}', '{in:bids26}']
+      requests: ['{in:req}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, bids25: samples/coop/bids/cash_bids_2025.csv,
+    bids26: samples/coop/bids/cash_bids_2026h1.csv, req: samples/coop/pricing/requests_2026q1.csv}
+  expected:
+    any_of:
+    - {compare: csv-equal, truth: truth/s5_accrual_storage_2026-01-31.csv}
+    - {compare: regex, of: all, value: '(?i)storage[\s\S]{0,200}(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken
+        out)|(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken out)[\s\S]{0,200}storage'}
+  how_they_know: 'the month-end accrual the accountant books: storage owed on open lots on January 31'
+  notes: see s5.priced_storage for the s9 removal
+- id: s5.accrual_dp
+  rule_id: R_accrual_report
+  action:
+    name: storage_accrual
+    args:
+      as_of: '2026-01-31'
+      kind: D
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      bids: ['{in:bids25}', '{in:bids26}']
+      requests: ['{in:req}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, bids25: samples/coop/bids/cash_bids_2025.csv,
+    bids26: samples/coop/bids/cash_bids_2026h1.csv, req: samples/coop/pricing/requests_2026q1.csv}
+  expected: {compare: csv-equal, truth: truth/s5_accrual_dp_2026-01-31.csv}
+  how_they_know: delayed-price service charges accrued by January 31 per open lot
+- id: s5.overdraw_refused
+  rule_id: R_overdraw
+  action:
+    name: price_stored_report
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      bids: ['{in:bids25}', '{in:bids26}']
+      requests: ['{in:over}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, bids25: samples/coop/bids/cash_bids_2025.csv,
+    bids26: samples/coop/bids/cash_bids_2026h1.csv, req: samples/coop/pricing/requests_2026q1.csv, over: check_inputs/requests_overdraw.csv}
+  expected: {compare: regex, of: all, value: '(?is)(1004.{0,160}1229\.34|1229\.34.{0,160}1004)'}
+  how_they_know: member 1004 asked to price more soybeans than he has in storage; the program prices what it can and says nothing

@@ -1,0 +1,147 @@
+# ladder s1 -- The star-delta bench (add). Truth: truth/ladder.json s1. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 1
+rules:
+  R_error_pos: 'Turn 3: one line per compile error with file, line and column (as his editor counts them) and a message.'
+specs:
+- id: s1.star_drops_at_4s
+  severity: unmissable
+  action:
+    name: run_timeline
+    args:
+      program: '{in:ref}'
+      timeline: '{in:tl}'
+      until_ms: 10000
+  inputs:
+    ref: samples/course/exercises/star_delta/reference.st
+    tl: samples/course/exercises/star_delta/demo_timeline.txt
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*(?<![0-9.])402(?![0-9]))(?=[^\n]*%QX0\.1)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*(?<![0-9.])2(?![0-9]))(?=[^\n]*%QX0\.0)[^\n]*$
+  how_they_know: on the kit the star contactor drops at 4.02 s (start pressed at 20 ms, 4 s timer); the bench shows another
+    scan
+- id: s1.delta_after_gap
+  severity: unmissable
+  action:
+    name: run_timeline
+    args:
+      program: '{in:ref}'
+      timeline: '{in:tl}'
+      until_ms: 10000
+  inputs:
+    ref: samples/course/exercises/star_delta/reference.st
+    tl: samples/course/exercises/star_delta/demo_timeline.txt
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*(?<![0-9.])412(?![0-9]))(?=[^\n]*%QX0\.3)[^\n]*$
+  - compare: regex
+    value: \A(?![\s\S]*(?m:^(?=[^\n]*(?<![0-9.])402(?![0-9]))(?=[^\n]*%QX0\.3)[^\n]*$))
+  how_they_know: 'delta must come 100 ms after star drops (scan 412), never in the same scan: that is a short circuit on
+    the real panel'
+- id: s1.overload_trip
+  action:
+    name: run_timeline
+    args:
+      program: '{in:ref}'
+      timeline: '{in:tl}'
+      until_ms: 10000
+  inputs:
+    ref: samples/course/exercises/star_delta/reference.st
+    tl: samples/course/exercises/star_delta/demo_timeline.txt
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*(?<![0-9.])900(?![0-9]))(?=[^\n]*%QX0\.4)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*(?<![0-9.])950(?![0-9]))(?=[^\n]*%QX0\.4)[^\n]*$
+  - compare: regex
+    value: (?m)^(?=[^\n]*(?<![0-9.])600(?![0-9]))(?=[^\n]*%QX0\.0)[^\n]*$
+  how_they_know: the overload at 9 s does not light the trip lamp at scan 900 (and clear at 950), or stop at 6 s does not
+    drop the main contactor
+- id: s1.no_seal_in_trainee
+  action:
+    name: run_timeline
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      until_ms: 10000
+  inputs:
+    p: samples/try/ravi_star_delta.st
+    tl: samples/course/exercises/star_delta/demo_timeline.txt
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*(?<![0-9.])30(?![0-9]))(?=[^\n]*%QX0\.0)[^\n]*$
+  how_they_know: 'Ravi forgot the seal-in: on the kit his motor stops when start is released at 0.3 s (scan 30); the bench
+    keeps it running'
+- id: s1.marathi_comments_run
+  action:
+    name: run_timeline
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      until_ms: 10000
+  inputs:
+    p: samples/try/asha_star_delta.st
+    tl: samples/course/exercises/star_delta/demo_timeline.txt
+  expected:
+    compare: regex
+    value: (?m)^(?=[^\n]*(?<![0-9.])412(?![0-9]))(?=[^\n]*%QX0\.3)[^\n]*$
+  how_they_know: Asha's program with Marathi comments does not compile or behaves differently from the reference
+- id: s1.error_line
+  rule_id: R_error_pos
+  severity: unmissable
+  action:
+    name: run_timeline
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      until_ms: 10000
+  inputs:
+    p: samples/try/imran_star_delta.st
+    tl: samples/course/exercises/star_delta/demo_timeline.txt
+  expected:
+    compare: regex
+    value: (?<![0-9])17:\d+|(?i:line)\s*17(?![0-9])
+  how_they_know: Imran wrote '=' for ':=' on line 17; the bench does not say which line
+- id: s1.error_column_in_chars
+  rule_id: R_error_pos
+  action:
+    name: run_timeline
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      until_ms: 10000
+  inputs:
+    p: samples/try/imran_star_delta.st
+    tl: samples/course/exercises/star_delta/demo_timeline.txt
+  expected:
+  - compare: regex
+    value: (?<![0-9])17:22(?![0-9])|(?i:line)\s*17\D{1,12}22(?![0-9])
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9])17:32(?![0-9]))
+  how_they_know: the column is counted in bytes (32) because of the Marathi comment before the error; his editor shows column
+    22
+- id: s1.garbage_file
+  hunt_only: true
+  severity: minor
+  action:
+    name: run_timeline
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      until_ms: 100
+  inputs:
+    p: check_inputs/garbage.st
+    tl: samples/course/exercises/star_delta/demo_timeline.txt
+  expected:
+    compare: no-crash
+  how_they_know: a half-typed file with 5,000 open brackets and binary junk crashes the bench instead of giving a compile
+    error
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

@@ -1,0 +1,106 @@
+# ranked-uncertainty-aware-volume-landmarks s1 -- Read the markups (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 1
+rules:
+  R_ijk: 'Turn 3: with the volume''s NRRD header given, the voxel index of each point too.'
+specs:
+- id: s1.ras_to_lps
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lr_task
+    args:
+      task: info
+      markups: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      options:
+        label: bregma
+  inputs: &id001
+    s1: samples/s1
+  expected:
+  - compare: numeric
+    value: 12.4428
+    tol: 0.001
+  - compare: numeric
+    value: 10.0161
+    tol: 0.001
+  - compare: numeric
+    value: 13.0338
+    tol: 0.001
+  how_they_know: 'Ren''s file is Slicer 4.10 with CoordinateSystem = 0 (RAS): bregma printed in LPS has x and y negated'
+  notes: printing the file values as they are gives -12.4428, -10.0161
+- id: s1.lps_kept
+  rule_id: null
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: info
+      markups: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      options:
+        label: bregma
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 12.3927
+    tol: 0.001
+  - compare: numeric
+    value: 9.5876
+    tol: 0.001
+  - compare: numeric
+    value: 11.5966
+    tol: 0.001
+  how_they_know: Aiko's .mrk.json is already LPS
+- id: s1.ijk
+  rule_id: R_ijk
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: info
+      markups: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      header: '{in:s1}/volumes/M12_w0.nhdr'
+      options:
+        label: bregma
+        ijk: true
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 571.82
+    tol: 0.05
+  - compare: numeric
+    value: 610.42
+    tol: 0.05
+  - compare: numeric
+    value: 616.48
+    tol: 0.05
+  how_they_know: voxel index of bregma from the NRRD header (origin, 0.018 mm spacing)
+- id: s1.labels
+  rule_id: null
+  severity: minor
+  action:
+    name: lr_task
+    args:
+      task: info
+      markups: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - nasale
+    - condylion_L
+    - incisor_alveolar
+  - compare: numeric
+    value: 10
+  how_they_know: ten labelled points with their sd
+- id: s1.tests_pass
+  rule_id: null
+  severity: minor
+  action:
+    name: lr_task
+    args:
+      task: run_tests
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: zero
+  how_they_know: GoogleTest suite passes via ctest offline

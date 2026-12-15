@@ -1,0 +1,71 @@
+# Abstract user actions for palletplan (ranked-interchange-pallet-fit-viewer). Hand-written 2026-12-11 (phase 2).
+# Liam's files are copied into the project as wms/ (order exports), master/ (SKU master, pallets.json), plans/ and
+# notes/. Plans are measured by check_inputs/plancheck.py (never staged), which reads the plan CSV the tool writes
+# (columns pallet, pallet_type, order, sku, drop, x_mm, y_mm, z_mm, len_mm, wid_mm, hgt_mm; given in the s2 ask).
+actions:
+  order_summary:
+    does: reads the order export, SKU master and pallet templates and prints per order line the carton dimensions,
+      weight and carton count, per order totals, and the pallet limits
+    args:
+      orders: absolute path of the WMS order export (semicolons)
+      skus: absolute path of the SKU master CSV
+      pallets: absolute path of pallets.json
+    result: stdout and stderr as printed
+  plan:
+    does: builds pallets for the orders (route-aware from s6) and writes the plan CSV, then measures it with
+      plancheck.py against the same SKU master, pallets and orders
+    args:
+      orders: absolute path of the order export
+      skus: absolute path of the SKU master to use
+      pallets: absolute path of pallets.json
+      plancheck: absolute path of check_inputs/plancheck.py
+    result: the tool's output, then '== plancheck ==' and plancheck's lines (pallets, cartons, one count per rule,
+      missing, missing_skus, cog_max_mm, cog_over_100, violations_total)
+  view_screenshot:
+    does: plans the orders, opens the viewer headless (Avalonia.Headless) on the first pallet, renders a frame to PNG
+      (top view per layer; side view when asked) and measures it with pngstat.py
+    args:
+      orders: absolute path of the order export
+      skus: absolute path of the SKU master
+      pallets: absolute path of pallets.json
+      pngstat: absolute path of check_inputs/pngstat.py
+      side: optional true for the side view
+    result: the tool's output then pngstat's lines (size, grey_levels, colour_pixels, overlay, hues)
+  cog:
+    does: computes the centre of gravity of each pallet in a plan file (cartons only) and its distance from the pallet
+      centre
+    args:
+      plan: absolute path of a plan CSV
+      skus: absolute path of the SKU master
+      pallets: absolute path of pallets.json
+    result: stdout and stderr as printed
+  check_plan:
+    does: checks an existing plan file against the rules with the given SKU master and lists what is broken per
+      pallet (including centre of gravity over 100 mm)
+    args:
+      plan: absolute path of a plan CSV
+      skus: absolute path of the SKU master
+      pallets: absolute path of pallets.json
+    result: stdout and stderr as printed
+  compare:
+    does: plans the orders twice, fewest pallets and easiest unloading, prints the comparison per route, and measures
+      both plan files with plancheck.py
+    args:
+      orders: absolute path of the order export
+      skus: absolute path of the SKU master
+      pallets: absolute path of pallets.json
+      plancheck: absolute path of check_inputs/plancheck.py
+    result: the tool's output, then '== fewest ==' with plancheck's lines and '== easiest ==' with plancheck's lines
+  export_roundtrip:
+    does: plans the orders, exports the loader sheet, imports it, exports again, and prints 'first <sha256>' and
+      'again <sha256>' of the two sheets; optionally appends the first sheet's header and the export folder listing
+    args:
+      orders: absolute path of the order export
+      skus: absolute path of the SKU master
+      pallets: absolute path of pallets.json
+      show: optional true to append the sheet header, the output files and the project README under "== README =="
+    result: the hash lines (and the header and file list)
+  run_tests:
+    does: runs the project's own tests (dotnet test)
+    args: {}
+    result: exit code and output

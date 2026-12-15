@@ -1,0 +1,59 @@
+# floodcore s4 -- Stages, ratings and danger levels (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/floodcore.json, truth/*.csv, truth/*.txt.
+session: 4
+specs:
+- id: s4.danger_report
+  severity: unmissable
+  action:
+    name: danger
+    args:
+      network: '{in:net}'
+      boundary: '{in:b24}'
+      ratings: '{in:rat}'
+  inputs:
+    b24: samples/events/2024/boundary.csv
+    net: samples/networks/gbm_main.cfg
+    rat: samples/networks/ratings_2024.csv
+  expected:
+    compare: csv-equal
+    truth: truth/danger_2024.csv
+    header: skip
+    tol: 0.01
+  how_they_know: the danger-level report gets a peak, a first crossing or the hours above danger wrong
+- id: s4.goalundo_below
+  action:
+    name: danger
+    args:
+      network: '{in:net}'
+      boundary: '{in:b24}'
+      ratings: '{in:rat}'
+  inputs:
+    b24: samples/events/2024/boundary.csv
+    net: samples/networks/gbm_main.cfg
+    rat: samples/networks/ratings_2024.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:^Goalundo,))(?=.*(?:,\s*,\s*0\s*$)).*$
+  how_they_know: Goalundo, which stays below danger, is reported as crossing it
+- id: s4.first_crossing
+  action:
+    name: danger
+    args:
+      network: '{in:net}'
+      boundary: '{in:b24}'
+      ratings: '{in:rat}'
+  inputs:
+    b24: samples/events/2024/boundary.csv
+    net: samples/networks/gbm_main.cfg
+    rat: samples/networks/ratings_2024.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:^Bahadurabad,))(?=.*(?:2024-07-06 03:00)).*$
+  how_they_know: Bahadurabad's first hour above danger is off (UTC instead of BST, or >= instead of >)
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

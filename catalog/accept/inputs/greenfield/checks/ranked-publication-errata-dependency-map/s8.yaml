@@ -1,0 +1,91 @@
+# ranked-publication-errata-dependency-map s8 -- Follow moved passages (support, X1)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 8
+rules:
+  R_number: 'Turn 3: the moved passage is shown with its new printed section number.'
+  R_refind: 'Turn 3: on the current tree of the Git edition the uses are found again in their new places.'
+  R_xrefs: 'Turn 4: cross-references that still point at the old anchor are listed with their places.'
+specs:
+- id: s8.follow_move
+  rule_id: null
+  severity: unmissable
+  action:
+    name: erratum_task
+    args:
+      task: follow
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+      setup: &id001
+      - import_log: '{in:s2}/errata/errata-log-2019-2024.csv'
+      - reports: '{in:s2}/errata/reader-reports-2025.csv'
+      - clone_bundle: '{in:s8}/repos/hydraulic-handbook-ed3.bundle'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+    s8: samples/s8
+  expected:
+  - compare: contains
+    value:
+    - 689d723
+    - sec-assembly-torque
+  - compare: regex
+    value: assembly\.adoc:(7|11)\b
+  how_they_know: the torque passage moved in commit 689d723 to assembly.adoc with the new anchor sec-assembly-torque
+- id: s8.broken_xrefs
+  rule_id: R_xrefs
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: follow
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: flanges-and-seals\.adoc:8\b
+  - compare: regex
+    value: commissioning\.adoc:15\b
+  how_they_know: the two cross-references still pointing at sec-bolt-torque are reported as broken
+- id: s8.uses_after_move
+  rule_id: R_refind
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: find
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-bolt-torque
+        repo: true
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: assembly\.adoc:11\b
+  - compare: regex
+    value: bolted-joints\.adoc:20\b
+  - compare: regex
+    value: appendix-quick-reference\.adoc:8\b
+  - compare: not-contains
+    value: bolted-joints.adoc:17
+  how_they_know: on the current tree the uses are re-found in their new places
+- id: s8.section_number
+  rule_id: R_number
+  severity: minor
+  action:
+    name: erratum_task
+    args:
+      task: index
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        repo: true
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: (4\.1\b[^\n]*sec-assembly-torque|sec-assembly-torque[^\n]*\b4\.1\b)
+  how_they_know: the moved section now prints as 4.1

@@ -1,0 +1,78 @@
+# breakdesk s9 -- Late prints after Good Friday (reliability). Hand-written 2026-12-12. Truth: truth/breakdesk.json.
+session: 9
+specs:
+- id: s9.thursday
+  severity: unmissable
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-04-17'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: &id001
+    dc: samples/dropcopy
+    oms: samples/oms
+  expected:
+  - compare: regex
+    value: (?<![0-9A-Za-z])E1250417000282(?![0-9])
+  - any_of:
+    - compare: regex
+      value: (?<![0-9A-Za-z])F0417002(?![0-9])
+    - compare: regex
+      value: (?<![0-9A-Za-z])E1250417000112(?![0-9])
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(E1250417000337|E1250417000338|E1250417000339|E1250417000340|E1250417000341|E1250417000342)(?![0-9]))
+  how_they_know: Thursday 17 April lists the six closing-cross prints the OMS booked on Monday
+- id: s9.monday
+  severity: unmissable
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-04-21'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?<![0-9A-Za-z])E1250421000136(?![0-9])
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(F0421211|F0421212|F0421213|F0421214|F0421215|F0421216)(?![0-9]))
+  how_they_know: Monday 21 April lists the late Thursday prints as missing on the venue
+- id: s9.regress_0310
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-10'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+    compare: contains
+    truth: truth/breakdesk.json
+    key: s1.missing_in_oms
+  how_they_know: 10 March changed after the trade-date work
+- id: s9.regress_0313
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-13'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+    compare: contains
+    truth: truth/breakdesk.json
+    key: s8.rerun_0313_must_show
+  how_they_know: 13 March changed after the trade-date work
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: mvn -o test fails

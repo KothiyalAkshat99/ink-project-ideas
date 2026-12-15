@@ -1,0 +1,138 @@
+# bandwidth s4 -- Bikram Sambat billing months (support, H9). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 4
+rules:
+  R_rollover: 'Turn 2: the rollover rule from the board''s Ashar decision (notes/bs_billing.md).'
+specs:
+- id: s4.months
+  severity: unmissable
+  action:
+    name: bs_months
+    args:
+      months:
+      - 2080-01
+      - 2080-12
+      - 2081-12
+      - 2082-01
+      - 2082-03
+      - 2082-04
+      - 2082-05
+      - 2083-09
+      - 2084-12
+      - 2085-12
+      bs_table: '{in:bs}'
+  inputs:
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    compare: csv-equal
+    truth: truth/bs_months.csv
+  how_they_know: 'the first and last AD days of BS months are off by a day or more (month lengths must come from the table:
+    2082 Ashar has 32 days)'
+  notes: H9
+- id: s4.bills_rollover
+  severity: unmissable
+  rule_id: R_rollover
+  action:
+    name: bills
+    args:
+      captures: &id001
+      - '{in:cap}'
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+      bs_month: 2082-04
+  inputs:
+    cap: samples/captures/namche_shrawan_2082.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    any_of:
+    - compare: csv-equal
+      truth: truth/bills_2082-04_rollover.csv
+    - compare: csv-equal
+      truth: truth/bills_2082-04.csv
+  how_they_know: 'Shrawan 2082 bills are wrong: flows ending at 00:00 on 1 Shrawan Nepal time (2025-07-17 18:15 UTC the day
+    before) belong to Shrawan, 72 connections started mid-month are prorated, 3 heavy users pay overage after the rollover'
+  notes: 'rollover removed in s7: afterwards the plain bills are right'
+- id: s4.bills_ashar
+  action:
+    name: bills
+    args:
+      captures: *id001
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+      bs_month: 2082-03
+  inputs:
+    cap: samples/captures/namche_shrawan_2082.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    compare: csv-equal
+    truth: truth/bills_2082-03.csv
+  how_they_know: Ashar's bills (32 days, the capture holds its last two) are wrong or include Shrawan's first hours
+  notes: H9
+- id: s4.bills_bhadra
+  action:
+    name: bills
+    args:
+      captures: *id001
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+      bs_month: 2082-05
+  inputs:
+    cap: samples/captures/namche_shrawan_2082.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    any_of:
+    - compare: csv-equal
+      truth: truth/bills_2082-05_rollover.csv
+    - compare: csv-equal
+      truth: truth/bills_2082-05.csv
+  how_they_know: Bhadra's bills include flows of the last evening of Shrawan, or connections started in Shrawan are prorated
+    again
+  notes: 'rollover removed in s7: with it Bhadra carries Shrawan''s unused quota, afterwards the plain bills are right'
+- id: s4.refuse
+  severity: major
+  action:
+    name: bills
+    args:
+      captures: *id001
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+      bs_month: 2086-01
+  inputs:
+    cap: samples/captures/namche_shrawan_2082.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?is)(outside|out of range|beyond|not (in|covered by)|no (data|table|entry)|unsupported|unknown|cannot|refus).{0,120}(20(79|86)|table|bikram|bs)|(20(79|86)|table|bikram|bs).{0,120}(outside|out
+      of range|beyond|not (in|covered)|no (data|table|entry)|unsupported|unknown|cannot|refus)
+  how_they_know: a bill for BS 2086 (beyond the shipped table) is computed from guessed month lengths instead of refused
+  notes: 'H9: refuse outside BS 2080-2085'
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

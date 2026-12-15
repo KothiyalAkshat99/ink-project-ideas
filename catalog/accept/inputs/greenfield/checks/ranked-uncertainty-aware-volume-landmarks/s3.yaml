@@ -1,0 +1,76 @@
+# ranked-uncertainty-aware-volume-landmarks s3 -- Weights (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 3
+rules: {}
+specs:
+- id: s3.weighted_t
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lr_task
+    args:
+      task: fit
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      model: rigid
+      options:
+        weights: sd
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: numeric
+    value: -0.6831
+    tol: 0.002
+  - compare: numeric
+    value: 0.4384
+    tol: 0.002
+  - compare: numeric
+    value: -1.4428
+    tol: 0.002
+  - compare: numeric
+    value: 6.5109
+    tol: 0.01
+  how_they_know: 'weights 1/sd^2 from the description column: translation and angle move'
+- id: s3.sloppy_pulls_less
+  rule_id: null
+  severity: major
+  action:
+    name: lr_task
+    args:
+      task: fit
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      model: rigid
+      options:
+        weights: sd
+        residuals: true
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: bregma\D{0,40}0\.01[0-9]
+  - compare: regex
+    value: condylion_L\D{0,40}0\.1[01]
+  how_they_know: bregma now fits to 0.014 mm; condylion_L (sd 0.35) is allowed 0.11
+- id: s3.weighted_rms
+  rule_id: null
+  severity: minor
+  action:
+    name: lr_task
+    args:
+      task: fit
+      fixed: '{in:s1}/landmarks/M12_w0_aiko.mrk.json'
+      moving: '{in:s1}/landmarks/M12_w4_ren.fcsv'
+      model: rigid
+      options:
+        weights: sd
+  inputs: *id001
+  expected:
+  - any_of:
+    - compare: numeric
+      value: 0.04293
+      tol: 0.002
+    - compare: numeric
+      value: 0.10847
+      tol: 0.002
+  how_they_know: weighted RMS 0.043 (plain RMS 0.108)

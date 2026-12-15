@@ -1,0 +1,134 @@
+# glasshouse s1 -- Level files (add). Hand-written 2026-12-11 (Phase 2). Truth: truth/checks.json (flat), truth/truth.json.
+session: 1
+rules:
+  R_validate: 'Turn 3 (add): validate a level file or a whole folder; every broken file is named with what is wrong and
+    where, and the exit code is non-zero.'
+  R_convert_v2: 'Turn 5 (add): convert the good prototypes to the v2 format in notes/level_format_v2.txt.'
+specs:
+- id: s1.show_proto_01
+  severity: unmissable
+  action:
+    name: show_level
+    args:
+      file: '{in:lv}'
+  inputs:
+    lv: samples/levels/proto/proto_01.json
+  expected:
+    compare: contains
+    truth: truth/checks.json
+    key: s1_grid_proto_01
+  how_they_know: the Potting Shed grid does not look like the level in the game
+- id: s1.show_proto_05
+  action:
+    name: show_level
+    args:
+      file: '{in:lv}'
+  inputs:
+    lv: samples/levels/proto/proto_05.json
+  expected:
+    compare: contains
+    truth: truth/checks.json
+    key: s1_grid_proto_05
+  how_they_know: 'the Lemon House prints upside down: the brick wall is at the bottom'
+- id: s1.show_proto_04
+  action:
+    name: show_level
+    args:
+      file: '{in:lv}'
+  inputs:
+    lv: samples/levels/proto/proto_04.json
+  expected:
+    compare: contains
+    truth: truth/checks.json
+    key: s1_grid_proto_04
+  how_they_know: the file with the byte-order mark does not open
+- id: s1.show_proto_06
+  action:
+    name: show_level
+    args:
+      file: '{in:lv}'
+  inputs:
+    lv: samples/levels/proto/proto_06.json
+  expected:
+    compare: contains
+    truth: truth/checks.json
+    key: s1_grid_proto_06
+  how_they_know: the file with a / at the end and minutes in quotes does not open
+- id: s1.validate_folder
+  rule_id: R_validate
+  action:
+    name: validate_levels
+    args:
+      path: '{in:d}'
+  inputs:
+    d: samples/levels/proto
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: '(?mi)proto_07.*\brow\D{0,3}[34]\b|\brow\D{0,3}[34]\b.*proto_07'
+  - compare: regex
+    of: all
+    value: '(?mi)proto_08.*(orchid|4\s*,\s*3|pier|\bF\b)'
+  - compare: regex
+    of: all
+    value: '(?mi)proto_09.*(agave|420|300|need|burn)'
+  - compare: regex
+    of: all
+    value: '(?mi)proto_10.*(\bX\b|''X''|\"X\"|unknown tile)'
+  how_they_know: 'the four broken prototype files are not all named with what is wrong (short row 4, orchid on the pier, agave
+    420 > 300 min, tile X)'
+  notes: one finding per broken file on the same line as its file name; values from truth s1.invalid
+- id: s1.validate_good_file
+  rule_id: R_validate
+  action:
+    name: validate_levels
+    args:
+      path: '{in:lv}'
+  inputs:
+    lv: samples/levels/proto/proto_02.json
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: a good prototype file (proto_02, the Fernery) is reported as broken
+- id: s1.convert_hours
+  rule_id: R_convert_v2
+  action:
+    name: convert_level
+    args:
+      file: '{in:lv}'
+  inputs:
+    lv: samples/levels/proto/proto_03.json
+  expected:
+  - compare: regex
+    value: '"min_hours"\s*:\s*5\.30*\b'
+  - compare: regex
+    value: '"max_hours"\s*:\s*7\.80*\b'
+  - compare: contains
+    value: '"palm"'
+  how_they_know: 'the converted Palm Walk has the palm''s 318/468 minutes wrong (should be 5.3 and 7.8 hours)'
+  notes: proto_03 = w1-03 Palm Walk; values from truth s1.convert_hours.proto_03.palm
+- id: s1.convert_bottom_left
+  rule_id: R_convert_v2
+  action:
+    name: convert_level
+    args:
+      file: '{in:lv}'
+  inputs:
+    lv: samples/levels/proto/proto_05.json
+  expected:
+  - compare: regex
+    value: '"WWWWWWWWW"[\s\S]*"F\.\.\.P\.\.\.F"'
+  - compare: regex
+    value: '"id"\s*:\s*"agave"[\s\S]{0,200}?"at"\s*:\s*\[\s*4\s*,\s*5\s*\]'
+  how_they_know: the converted Lemon House has the wall at the bottom or the agave in the wrong cell
+  notes: agave sits at (4,5) north-up; the proto file gives y=0 from the bottom
+- id: s1.tests_pass
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

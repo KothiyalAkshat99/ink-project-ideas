@@ -1,0 +1,162 @@
+# One-page card for ranked-actuator-backlash-visualization (lashmeter) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-actuator-backlash-visualization.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: lashmeter-i1
+idea: ranked-actuator-backlash-visualization
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: lashmeter-i1
+ses_prefix: gflm
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'lashmeter: an offline C11 CLI (CMake, Unity tests; cJSON from s9) that aligns TwinCAT Scope and Keyence LK-Navigator
+  logs, finds reversals, estimates ball-screw lost motion per reversal/load with a tolerance, rejects bumped sweeps, marks
+  sensor gaps uncertain, predicts and validates BACKLASH_X in 0.1 um units, stores calibrations with their settings, and writes
+  an SVG plot and a report. No web output.'
+stack:
+  language: C11, gcc 13, CMake 3.20+, ctest; Unity and cJSON vendored
+  deps_by_session:
+    s1:
+    - Unity v2.6.0 (vendored)
+    s9:
+    - cJSON v1.7.18 (vendored)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Rafael Moreno, 38, calibration
+    technician at a gantry-cell integrator, writes C for PLC-side helpers, uses a Keyence LK-G5000 laser and TwinCAT Scope
+    View'
+roadmap:
+- n: 1
+  theme: Read the logs
+  kind: support
+  turn1_intent: 'wants a small C tool `lashmeter` for the cell 3 backlash job. First: three forward/back sweeps of the X
+    axis are in `cal/x_sweeps/`: the controller''s TwinCAT Scope export (commanded position every 4 ms) and the Keyence
+    laser log (200 Hz, its own wall-clock times). Line them up by time and print time, commanded, measured and direction,
+    measured as X position using the zero and direction in `setup.txt`. Unity is in `third_party/` for tests; no internet,
+    nothing else; it has to build with plain CMake on the shop laptop.'
+  fixtures:
+  - cal/x_sweeps/ctrl_x_sweep1.csv
+  - cal/x_sweeps/ctrl_x_sweep2.csv
+  - cal/x_sweeps/ctrl_x_sweep3.csv
+  - cal/x_sweeps/lk_x_sweep1.csv
+  - cal/x_sweeps/lk_x_sweep2.csv
+  - cal/x_sweeps/lk_x_sweep3.csv
+  - cal/x_sweeps/setup.txt
+  hidden_checks: Spot rows; sensor sign/zero; Y not X; full overlap; LibreOffice re-save.
+- n: 2
+  theme: Find reversals
+  kind: add
+  turn1_intent: find where the commanded X direction flips in each sweep; he marked them by eye in `cal/reversal_marks.txt`
+    and they should agree within a tenth of a second.
+  fixtures:
+  - cal/reversal_marks.txt
+  hidden_checks: Reversal times; positions; feed hold ignored.
+- n: 3
+  theme: Measure deadband
+  kind: add
+  turn1_intent: 'estimate the slack at each reversal and for the axis, in mm. His rule: compare the error (measured − commanded)
+    on the leg leaving the reversal, from 1 to 6 mm past it, with the error on the leg arriving, from 5 to 0.5 mm before
+    it; the difference is the lost motion; the axis value is the mean.'
+  fixtures: []
+  hidden_checks: Estimate 0.144; all sweeps; no window slip; tolerance.
+- n: 4
+  theme: Repeat sweeps
+  kind: add
+  turn1_intent: 'five repeat sweeps in `cal/x_repeat/`; somebody bumped the sensor bracket in one. Find it and leave it
+    out of the estimate: a sweep goes if any of its reversals is more than 0.02 mm from the median of all of them.'
+  fixtures:
+  - cal/x_repeat/
+  hidden_checks: x_rep4 flagged; estimate 0.1439; reason names reversal 2.
+- n: 5
+  theme: Load dependence
+  kind: add
+  turn1_intent: the same axis with the 8 kg servo gripper (`cal/x_sweeps_8kg/`); keep the estimates separate per load (the
+    load is in each controller header).
+  fixtures:
+  - cal/x_sweeps_8kg/
+  hidden_checks: 2 kg 0.144, 8 kg 0.165, no pooling.
+- n: 6
+  theme: Gaps
+  kind: support
+  turn1_intent: 'the laser lost the target right at one reversal (`cal/x_dropout/`). Mark that reversal uncertain instead
+    of inventing a number: a window with less than 80 % of its samples gives no value and stays out of the estimate.'
+  fixtures:
+  - cal/x_dropout/
+  hidden_checks: Reversal 2 uncertain; estimate 0.1654; +FFFFFFF handled.
+- n: 7
+  theme: Compensation preview
+  kind: add
+  turn1_intent: given the measured value, predict the residual lost motion if `BACKLASH_X` is set to a value, and for the
+    value in the controller now (`cal/cell_params_x.ini`); X only.
+  fixtures:
+  - cal/cell_params_x.ini
+  hidden_checks: Residuals; 1439 in 0.1 um; overcompensation sign.
+- n: 8
+  theme: Held-out validation
+  kind: reliability
+  turn1_intent: 'a separate run with compensation on (`cal/x_validation/`, `BACKLASH_X` 1300 in the header): check the predicted
+    residual against what was measured.'
+  fixtures:
+  - cal/x_validation/
+  hidden_checks: Measured 0.0142 vs predicted 0.0139; header units; PASS.
+- n: 9
+  theme: Stored calibrations
+  kind: add
+  turn1_intent: save each calibration with its controller settings (feed, accel, load, the `BACKLASH_X` then); after the
+    feed change (`cal/x_sweeps_fast/`, 2400 mm/min) replaying March's comparison must use March's settings. cJSON is now
+    in `third_party/`.
+  fixtures:
+  - cal/x_sweeps_fast/
+  hidden_checks: Replay uses old settings; fast 0.150; list with feeds.
+- n: 10
+  theme: Verification plot
+  kind: handover
+  turn1_intent: 'the job is nearly handed over, and the customer''s engineer wants to see the result rather than read numbers:
+    an SVG plot of raw and corrected error against position, axes in mm, the same file on every run.'
+  fixtures: []
+  hidden_checks: SVG structure and units; stable bytes; report content.
+assets:
+  manifest: assets/ranked-actuator-backlash-visualization/ASSETS.md
+  file_manifest: assets/ranked-actuator-backlash-visualization/MANIFEST.json
+  samples: assets/ranked-actuator-backlash-visualization/samples/
+  generators: assets/ranked-actuator-backlash-visualization/gen/
+  truth: assets/ranked-actuator-backlash-visualization/truth/
+  check_inputs: assets/ranked-actuator-backlash-visualization/check_inputs/
+checks:
+  dir: checks/ranked-actuator-backlash-visualization/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: c
+    version: gcc 13 / C11
+    tools:
+    - cmake 3.20+
+    - ctest
+    - make or ninja
+  system_packages: []
+  system_libs:
+  - libm
+  jade_ok: true
+  deps_by_session:
+    s1:
+      vendored_c:
+      - ThrowTheSwitch/Unity v2.6.0 (unity.c, unity.h, unity_internals.h)
+    s9:
+      vendored_c:
+      - DaveGamble/cJSON v1.7.18 (cJSON.c, cJSON.h)
+    s2-s8,s10:
+      vendored_c: []
+  check_host_tools:
+  - gcc
+  - cmake
+  display: headless
+  staging_per_session_mb: 2.2
+  build_dirs_mb:
+    build: 2
+  difficulty: 3
+  asset_tier: generated

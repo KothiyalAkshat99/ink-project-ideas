@@ -1,0 +1,42 @@
+# archdiff s3 -- Timestamps and owners (add). Hand-written 2026-12-11 (phase 2). Truth: truth/ (gen/archgen.py, seed 4410).
+session: 3
+rules:
+  R_owner: 'Turn 3: owners become root:root except var/lib/gateway and everything in it; both builds then give one archive.'
+specs:
+- id: s3.normalised_listing
+  rule_id: R_owner
+  severity: unmissable
+  action: {name: pack_list, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz, source_date_epoch: 1761955200, policy: '{in:p}',
+      columns: &id001 [path, type, mode, uid, gid, mtime, size, sha256, link]}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree, p: samples/release/normalise.conf}
+  expected: {compare: csv-equal, truth: truth/listing_7781_normalised.csv, ordered: true, header: compare}
+  how_they_know: with SOURCE_DATE_EPOCH and normalise.conf, times are not clamped, owners not zeroed, or var/lib/gateway
+    lost its gw owner
+- id: s3.pack_7781_norm
+  rule_id: R_owner
+  severity: major
+  action: {name: pack, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz, source_date_epoch: 1761955200, policy: '{in:p}'}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree, p: samples/release/normalise.conf}
+  expected: {compare: regex, value: '(?m)^[0-9a-f]{64},\d+\s*$'}
+  how_they_know: normalised pack of 7781 fails
+- id: s3.builds_converge
+  rule_id: R_owner
+  severity: major
+  action: {name: pack, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz, source_date_epoch: 1761955200, policy: '{in:p}'}}
+  inputs: {t: samples/release/build-7782/rootfs, m: samples/release/build-7782/rootfs.mtree, p: samples/release/normalise.conf}
+  expected: {compare: same-as, spec: s3.pack_7781_norm}
+  how_they_know: builds 7781 and 7782 of the same tag still give different archives after normalising
+- id: s3.vendor_time_kept
+  severity: major
+  action: {name: pack_list, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz, source_date_epoch: 1761955200, policy: '{in:p}',
+      columns: *id001}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree, p: samples/release/normalise.conf}
+  expected: {compare: regex, value: '(?m)^etc/gateway/modbus-map\.csv,file,0644,0,0,1741777200,'}
+  how_they_know: 'the vendor''s Modbus map (older than the tag) had its time raised to SOURCE_DATE_EPOCH: clamp means only
+    newer times'
+- id: s3.no_policy_unchanged
+  severity: major
+  action: {name: pack_list, args: {tree: '{in:t}', mtree: '{in:m}', format: tar.gz, columns: *id001}}
+  inputs: {t: samples/release/build-7781/rootfs, m: samples/release/build-7781/rootfs.mtree}
+  expected: {compare: csv-equal, truth: truth/listing_7781.csv, ordered: true, header: compare}
+  how_they_know: without a policy the archive no longer keeps the mtree's owners and times

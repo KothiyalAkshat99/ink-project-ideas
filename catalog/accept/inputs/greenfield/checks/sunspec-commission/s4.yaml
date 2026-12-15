@@ -1,0 +1,66 @@
+# sunspec-commission s4 -- Commissioning sheets and signed reports (add). Hand-written 2026-12-12.
+# Truth: truth/truth.json sheet_haverleigh_on_bench (gen/sunspec_ref.py compare_sheet): FAIL on 1.Vr, 123.WMaxLimPct,
+# 123.WMaxLim_Ena; everything else PASS.
+session: 4
+rules:
+  R_signoff: 'Turn 6: reports are signed off with the engineer''s name and a SHA-256 fingerprint of the result table; verify-report says whether a report was edited after sign-off.'
+  R_report_csv: 'Turn 4 (add): the result table also as CSV for the job file.'
+  R_sheet_typo: 'Turn 5 (M): a misspelt key in a sheet is refused with the key and its line.'
+specs:
+- id: s4.haverleigh_verdict
+  severity: unmissable
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, value: '\bFAIL\b'}
+  how_they_know: the bench is on the wrong export limit and firmware, yet the check passes
+- id: s4.version_compare
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
+  expected: {compare: regex, value: '(?im)^(?=[^\n]*\bVr\b)(?=[^\n]*2\.8\.1)(?=[^\n]*\bFAIL\b)'}
+  how_they_know: firmware 2.8.1 passes a sheet that wants 2.10.0 or later
+- id: s4.limit_rows_fail
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
+  expected:
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bWMaxLimPct\b)(?=[^\n]*\b100(\.0)?\b)(?=[^\n]*\bFAIL\b)'}
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bWMaxLim_Ena\b)(?=[^\n]*\bDISABLED\b)(?=[^\n]*\bFAIL\b)'}
+  how_they_know: the export limit at 100 % and disabled is not flagged on a 14 kW export site
+- id: s4.within_tolerance_pass
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
+  expected:
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bVRef\b)(?=[^\n]*\bPASS\b)'}
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bECPNomHz\b)(?=[^\n]*\bPASS\b)'}
+  - {compare: regex, value: '(?im)^(?=[^\n]*\bOutPFSet\b)(?=[^\n]*\bPASS\b)'}
+  how_they_know: settings that match the sheet within tolerance are reported as failures
+- id: s4.report_verifies
+  rule_id: R_signoff
+  action: {name: verify_report, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}', tamper: false}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: a report straight from the tool fails its own verification
+- id: s4.edited_report_detected
+  rule_id: R_signoff
+  severity: unmissable
+  action: {name: verify_report, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}', tamper: true}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
+  expected: {compare: exit-code, value: nonzero}
+  how_they_know: she changed a FAIL to PASS in a signed report and verify-report still said it was fine
+- id: s4.report_csv
+  rule_id: R_report_csv
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: samples/commissioning/sheets/haverleigh-farm-shop.yaml}
+  expected:
+  - {compare: regex, value: '(?im)^(?=[^\n|]*,)(?=[^\n|]*\bWGra\b)(?=[^\n|]*\bPASS\b)'}
+  - {compare: regex, value: '(?im)^(?=[^\n|]*,)(?=[^\n|]*\bWMaxLimPct\b)(?=[^\n|]*\bFAIL\b)'}
+  how_they_know: the CSV for the job file is missing or its rows don't match the report
+- id: s4.sheet_typo_refused
+  rule_id: R_sheet_typo
+  action: {name: check_sheet, args: {emulator: '{in:qa}', device: '{in:bench}', sheet: '{in:sheet}'}}
+  inputs: {qa: check_inputs/qa_modbus.py, bench: samples/commissioning/dumps/bench/ax20_bench_2026-09-03.csv, sheet: check_inputs/sheets/haverleigh_typo.yaml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: 'VMaxx'}
+  how_they_know: a misspelt setting in the sheet is silently skipped and the check looks complete

@@ -1,0 +1,127 @@
+# ladder s6 -- Only what changed (optimise, H2). Truth: truth/ladder.json s6. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 6
+specs:
+- id: s6.step01_recompiles
+  severity: major
+  action:
+    name: incremental_builds
+    args:
+      project: '{in:project}'
+      edits: '{in:edits}'
+  inputs:
+    project: samples/plant_demo
+    edits: samples/plant_demo_edits
+  timeout: 1200
+  expected:
+    compare: regex
+    value: (?s)== step01 ==(?:(?!== )[\s\S])*?(?i:compiled)\D{0,30}(?<![0-9])[0-1](?![0-9])
+  how_they_know: step01 (lib/valves_a.st) should recompile at most 1 POU(s) (Valve01) of 43; the counters show more
+  notes: 'H2: counted recompiles per edit step; the first ''compiled'' counter after the step marker'
+- id: s6.step02_recompiles
+  severity: major
+  action:
+    name: incremental_builds
+    args:
+      project: '{in:project}'
+      edits: '{in:edits}'
+  inputs:
+    project: samples/plant_demo
+    edits: samples/plant_demo_edits
+  timeout: 1200
+  expected:
+    compare: regex
+    value: (?s)== step02 ==(?:(?!== )[\s\S])*?(?i:compiled)\D{0,30}(?<![0-9])[0-1](?![0-9])
+  how_they_know: step02 (lib/conveyors_b.st) should recompile at most 1 POU(s) (Conveyor08) of 43; the counters show more
+  notes: 'H2: counted recompiles per edit step; the first ''compiled'' counter after the step marker'
+- id: s6.step03_recompiles
+  severity: unmissable
+  action:
+    name: incremental_builds
+    args:
+      project: '{in:project}'
+      edits: '{in:edits}'
+  inputs:
+    project: samples/plant_demo
+    edits: samples/plant_demo_edits
+  timeout: 1200
+  expected:
+    compare: regex
+    value: (?s)== step03 ==(?:(?!== )[\s\S])*?(?i:compiled)\D{0,30}(?<![0-9])[0-5](?![0-9])
+  how_they_know: step03 (lib/conveyors_a.st) should recompile at most 5 POU(s) (Conveyor03, Station01, Station05, Station09,
+    Station13) of 43; the counters show more
+  notes: 'H2: counted recompiles per edit step; the first ''compiled'' counter after the step marker'
+- id: s6.step04_recompiles
+  severity: major
+  action:
+    name: incremental_builds
+    args:
+      project: '{in:project}'
+      edits: '{in:edits}'
+  inputs:
+    project: samples/plant_demo
+    edits: samples/plant_demo_edits
+  timeout: 1200
+  expected:
+    compare: regex
+    value: (?s)== step04 ==(?:(?!== )[\s\S])*?(?i:compiled)\D{0,30}(?<![0-9])[0-5](?![0-9])
+  how_they_know: step04 (lib/conveyors_a.st) should recompile at most 5 POU(s) (Conveyor03, Station01, Station05, Station09,
+    Station13) of 43; the counters show more
+  notes: 'H2: counted recompiles per edit step; the first ''compiled'' counter after the step marker'
+- id: s6.step05_recompiles
+  severity: major
+  action:
+    name: incremental_builds
+    args:
+      project: '{in:project}'
+      edits: '{in:edits}'
+  inputs:
+    project: samples/plant_demo
+    edits: samples/plant_demo_edits
+  timeout: 1200
+  expected:
+    compare: regex
+    value: (?s)== step05 ==(?:(?!== )[\s\S])*?(?i:compiled)\D{0,30}(?<![0-9])[0-1](?![0-9])
+  how_they_know: step05 (lib/valves_b.st) should recompile at most 1 POU(s) (HornPulse) of 43; the counters show more
+  notes: 'H2: counted recompiles per edit step; the first ''compiled'' counter after the step marker'
+- id: s6.same_image_as_clean
+  severity: unmissable
+  action:
+    name: incremental_builds
+    args:
+      project: '{in:project}'
+      edits: '{in:edits}'
+  inputs:
+    project: samples/plant_demo
+    edits: samples/plant_demo_edits
+  timeout: 1200
+  expected:
+    compare: regex
+    value: (?s)== final ==.*?\b([0-9a-fA-F]{16,})\b.*?== clean ==.*?\b\1\b
+  how_they_know: the image built step by step differs from a clean build of the same files
+  notes: 'H2: incremental output must equal a full rebuild'
+- id: s6.final_runs_right
+  action:
+    name: incremental_builds
+    args:
+      project: '{in:project}'
+      edits: '{in:edits}'
+  inputs:
+    project: samples/plant_demo
+    edits: samples/plant_demo_edits
+  timeout: 1200
+  expected:
+  - compare: regex
+    value: (?s)== run ==.*(?m:^(?=[^\n]*(?<![0-9.])100(?![0-9]))(?=[^\n]*%QX7\.1)[^\n]*$)
+  - compare: regex
+    value: (?s)== run ==.*(?m:^(?=[^\n]*(?<![0-9.])150(?![0-9]))(?=[^\n]*%QX7\.0)[^\n]*$)
+  - compare: regex
+    value: (?s)== run ==.*(?m:^(?=[^\n]*(?<![0-9.])200(?![0-9]))(?=[^\n]*%QX8\.1)[^\n]*$)
+  how_they_know: the bottling-hall smoke test after the edits does not change outputs at the scans a clean build does
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

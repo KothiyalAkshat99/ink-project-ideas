@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "id": "cdledger",
+  "title": "cdledger: a tamper-evident controlled-drugs register for a hospital pharmacy (hash-chained entries, witness signatures with .NET ECDsa, signed checkpoints, exact quantities in mL and mg, corrections by dated note, crash-safe appends, an inspectors' verify naming the first bad entry, the night the clocks go back, two hospitals on one register)",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#38",
+  "about": "I am the pharmacy systems developer for a Scottish health board's pharmacy service in Edinburgh. The CD accountable officer has approved an electronic register to replace the bound controlled-drugs books on five pilot areas, provided every entry is attributable and unalterable, corrections are dated notes and entries are made on the day, as regs 19 and 20 of the Misuse of Drugs Regulations 2001 require in Scotland. The ward tablets already sign each entry with the nurse's and the witness's badge keys. I am writing the register itself in F# on .NET 8: an append-only hash-chained file sealed by signed checkpoints, batches accepted all or nothing with refusal codes, exact balances per drug and strength in counts and mL at a concentration with mg totals, register pages and shift handover reports, crash-safe appends, a verify the health board's CD inspection team can run on a copy to find the exact first bad line, correct handling of the night the clocks go back, and later a second hospital on the same register.",
+  "persona": "Pharmacy systems developer (F# on .NET, former hospital pharmacy technician) for a Scottish health board's pharmacy service in Edinburgh; knows the Misuse of Drugs Regulations and the board's CD policy",
+  "stack": {
+    "language": "F# 8 on .NET 8 SDK, xUnit, local NuGet folder feed",
+    "marker": "*.fsproj / *.sln",
+    "build": "dotnet build -c Release --source ./packages",
+    "test": "dotnet test --source ./packages",
+    "starter": "Empty project folder next to Fiona's docs/ (REGISTER, BATCH, RULES, VERIFY, REPORTS), reg/ (the pilot register folder without a register) and batches/2026-03-02/; notes/, exports/, training/ and further docs arrive with their sessions. packages/ holds the NuGet closure of xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1 and FSharp.Core 8.0.400. No internet. The model creates the solution, src/ and tests/. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "xunit 2.9.2",
+        "xunit.runner.visualstudio 2.8.2",
+        "Microsoft.NET.Test.Sdk 17.11.1",
+        "FSharp.Core 8.0.400"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "The register and its chain",
+      "kind": "add",
+      "intent": "The board's accountable officer has approved an electronic register in place of the paper controlled-drugs books on five pilot areas, on condition that nothing in it can be altered unseen, so Fiona is building it: `cdl` (F# on .NET 8, offline, packages from packages/). First slice, only `cdl append` and the register.cdl format in docs/REGISTER.md: a batch file from a ward tablet (layout in docs/BATCH.md) becomes hash-chained records at the end of the register in reg/. CDL_NOW sets the clock. The two days in batches/2026-03-02/ are clean, so the refusal codes and the reports can wait.",
+      "fixtures": "`docs/REGISTER.md`, `docs/BATCH.md`, `docs/RULES.md`, `docs/VERIFY.md`, `docs/REPORTS.md`, `reg/`, `batches/2026-03-02/`",
+      "check": "Three days of five pilot areas replayed: every append's line, the balances (ISSUE and RETURN move stock both ways), the checks CSV and line, and verify OK on the product's own register equal truth; 14 bad batches refused at the right line and code with nothing written; a 10-file verify corpus gives the truth's line, seq and reason.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a note with a bar in it broke the line into eighteen fields",
+          "check": "escaping"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the pharmacy wants to see what each area holds: `cdl balance` as docs/REPORTS.md says",
+          "check": "balances, both effects"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "an issue to Ward 118 raised the ward's stock but not the pharmacy's",
+          "check": "both effects"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "now the bad batches: refuse at the first bad line with the codes of docs/BATCH.md and the roles of docs/RULES.md, nothing written, also when stock runs out on the third line",
+          "check": "refusal order, all or nothing"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the charge nurses do a stock check every shift: `cdl checks` with the numbers docs/REPORTS.md asks for",
+          "check": "stock checks"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "the CD inspector will ask how they know nobody edited the file: `cdl verify` as docs/VERIFY.md says",
+          "check": "tamper evidence"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "xUnit tests built from the two days in batches/",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Witness signatures and checkpoints",
+      "kind": "add",
+      "intent": "the ward tablets sign every entry with the badge keys of the person and the witness, and the register should prove who did what. First step, `cdl append` only: check both signatures on every line over the statement docs/SIGNING.md describes (.NET's own ECDsa), and refuse the batch with E_SIG like the other codes in docs/BATCH.md. `cdl balance` after a signed week must still be right. training/ has staff keys for tests. The host's checkpoints, verify and the agency nurses come once this works.",
+      "fixtures": "`docs/SIGNING.md`, `notes/agency-witness.txt`, `exports/staff-2026-03-09.csv`, `exports/register-key.pem`, `exports/register.pub`, `training/`",
+      "check": "A signed week with agency PIN witnesses appended with one signed checkpoint per batch and verified; seven E_SIG batches refused; a PIN-witnessed night dose accepted (after s8: E_PIN); a 10-file signature corpus (KEY, SIG_BY, SIG_WIT, SEQ) at exact lines; (rule) the unsealed March register still verifies.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "signatures fail on every entry with a percent sign in the note",
+          "check": "statement bytes escaped"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "seal every batch: a checkpoint signed with the register host's key after its entries, as docs/SIGNING.md says (exports/register-key.pem and register.pub go into reg/)",
+          "check": "checkpoints, seq ranges"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the night nurse manager's mail (notes/agency-witness.txt): agency nurses have no badge and witness with `PIN`; take the 9 March staff export (exports/staff-2026-03-09.csv) and accept them where SIGNING.md allows it",
+          "check": "PIN only for AGY, only as witness"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`cdl verify` version 2 of docs/SIGNING.md: keys, both signatures and the checkpoints, with the first bad record named",
+          "check": "KEY, SIG_BY, SIG_WIT"
+        },
+        {
+          "when": "turn 6 (B?)",
+          "intent": "verify rejects the March register because it has no checkpoints",
+          "check": "old registers valid"
+        },
+        {
+          "when": "turn 7 (L)",
+          "intent": "why the checkpoint signs the previous hash and not the batch's entries (explain only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "tests signing with the training keys",
+          "check": "tests"
+        }
+      ]
+    },
+    {
+      "theme": "Liquids at a concentration",
+      "kind": "add",
+      "intent": "liquids go electronic on 1 April (notes/liquids-audit.txt; exports/formulary-2026-04.csv goes into reg/). Oral liquids are kept in mL at a stated strength, nurses send the dose in mL, mg or microgram, and what is drawn up and not given is WASTE. Fiona wants those entries taken as the strength, quantity and WASTE parts of docs/UNITS.md say, with `cdl balance` and `cdl checks` exact to the last 0.01 mL: last year's spreadsheet turned float rounding into 33 false discrepancies on one ward. batches/2026-04-01/ has two days of liquid batches. Signatures, checkpoints and PIN witnesses stay as docs/SIGNING.md has them.",
+      "fixtures": "`docs/UNITS.md`, `notes/liquids-audit.txt`, `exports/formulary-2026-04.csv`, `batches/2026-04-01/`",
+      "check": "HARD H10: April (5,700 records with mL, mg and microgram doses) gives exact balances, mg totals and stock checks (a binary-float version gets 7 balance cells and 23 checks wrong); two days replayed from empty equal truth; eight unit and strength refusals; exact conversions to 3.75, 82.5 and 0.15 mL and a bottle emptied to 0.",
+      "hard": [
+        "H10"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Ward 6's check of 37.35 mL came out as a discrepancy of -0.000000000000007",
+          "check": "exact arithmetic"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the accountable officer asks in mg, not bottles: `cdl totals` per location and drug, as the last part of docs/UNITS.md says",
+          "check": "mg content, patches left out"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "5 mg of concentrate went down as 2.5 mL",
+          "check": "concentration per product"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "the totals counted fentanyl patches as 25 mg each",
+          "check": "patches have no mg"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the quarterly return (notes/liquids-audit.txt) needs movement as well as stock: for two dates, a CSV of mg received, issued, given, wasted, returned and destroyed per location and drug, that adds up with the opening and closing totals",
+          "check": "exact flows that reconcile"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "when a liquid check is out the ward manager has to find out why: for each discrepancy list the entries of that product at that location since the last check that agreed, with who made and who witnessed them",
+          "check": "discrepancy trail"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "property tests: mg to mL and back for every liquid strength",
+          "check": "conversions"
+        }
+      ]
+    },
+    {
+      "theme": "What the inspection asked for",
+      "kind": "support",
+      "intent": "the inspection officer's first finding of 12 May (notes/inspection-may-2026.txt): staff have no way to put a wrong entry right except asking pharmacy to \"fix it\", and nothing may be altered. Fiona wants corrections by dated note: the CORRECT entry in the first section of docs/CORRECTIONS.md, appended like any other entry and counted in `cdl balance`. The other findings follow one at a time.",
+      "fixtures": "`docs/CORRECTIONS.md`, `notes/inspection-may-2026.txt`",
+      "check": "Four register pages of a May fortnight with 41 corrections, its balances and three shift reports equal truth; bad corrections (a check, a later entry, another product, no reason, negative stock) and late or future entries refused, two valid corrections accepted; (rule) a second correction counts from the first; the corrected page.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "correcting an issue changed the ward's page but not the pharmacy's",
+          "check": "correction effects both sides"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "finding 2, two batches came in four days late: entries not made on the day or the next are refused, as \"On the day\" in docs/CORRECTIONS.md says",
+          "check": "E_LATE, refusal order"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "a second correction of the same dose was applied on top of the first",
+          "check": "latest correction"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "finding 3: the inspector wants to read a page as in the bound book: `cdl page` for one product at one location with a running balance (docs/CORRECTIONS.md)",
+          "check": "pages with corrections, offsets"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "finding 4: the wards want a handover report at 08:00 and 20:00: `cdl shift` (docs/CORRECTIONS.md)",
+          "check": "shift rows and hours"
+        },
+        {
+          "when": "turn 7 (Q)",
+          "intent": "what the inspector will see on Ward 118's tapentadol page (read it, explain)",
+          "check": "use"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "tests for the on-the-day edges (midnight, the day before, five minutes ahead)",
+          "check": "edges"
+        }
+      ]
+    },
+    {
+      "theme": "A batch survives the host going down",
+      "kind": "reliability",
+      "intent": "the host restarted during Ward 6's night batch and left half a batch and a torn last line (notes/host-restart.txt). Fiona wants `cdl append` to survive that the way the note asks: whatever moment the host stops, `cdl verify` is OK straight afterwards with the register either without the batch or with all of it and its checkpoint, and sending the batch again finishes the job without doubling it. The note's kill switch (CDL_KILL_AT, with `--stats` giving the number of write steps) is there to prove it.",
+      "fixtures": "`notes/host-restart.txt`",
+      "check": "HARD H4: for every write step k of a 60-entry night batch, a 53-entry day batch and the opening batch into an empty register, a kill at k leaves verify OK with the before or after counts and appending again ends on the truth's balances; every k really kills; a re-sent batch is E_DUPBATCH and changes nothing; write_steps reported.",
+      "hard": [
+        "H4"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a kill between the entries and the checkpoint left a batch with no checkpoint that the next append sealed with its own",
+          "check": "batch boundary"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "in the morning nobody could tell whether the ward's batch had gone in: list the batches in the register with id, time, location, number of entries, seq range and whether a checkpoint seals them, and look one up by id",
+          "check": "what is in the register"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "two wards send at the same minute at handover: two appends on one register must both end up whole, one after the other, and a lock left behind by a stopped host must not block the next one",
+          "check": "concurrent appends, stale lock"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "the first append into an empty folder left an empty register.cdl that verify rejected",
+          "check": "creation"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "after a restart the tablets have a queue waiting: append a whole folder of batches in order, skip the ones already in the register, stop at the first refusal and say what went in, what was skipped and what is left; run it again and it carries on",
+          "check": "resumable queue"
+        },
+        {
+          "when": "turn 7 (L)",
+          "intent": "which write steps are dangerous and what the program does on the next start (explain only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "a test that sweeps every k of one of their own batches",
+          "check": "sweep"
+        }
+      ]
+    },
+    {
+      "theme": "A register of 21,000 records",
+      "kind": "optimise",
+      "intent": "the register has 21,000 records and `cdl balance` takes 40 seconds on Ward 6's PC, because everything rereads the whole file (notes/growth.txt). Start with the balance: once the program has run on a register, a later balance reads at most 1,000 records of register.cdl, also after a new batch has gone in, and `--stats` shows `records_read`. The register stays the only record: side files that are missing or damaged are rebuilt, and no balance changes. Page, append and verify have their own targets, for later.",
+      "fixtures": "`notes/growth.txt`",
+      "check": "On a 21,000-record register: balance, a four-month page and verify (under 400 MB peak) equal truth; after a warm-up, append-then-balance and append each read at most 1,000 records; balance after the next night equals truth; truncated side files change nothing; (rule) a register replaced behind the product's back is answered from the new file or refused.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "after a restore from backup the balance still showed yesterday's numbers",
+          "check": "staleness"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now the append, nearly as slow at handover: the stock, duplicate and correction checks must not reread the register either, same 1,000-record limit",
+          "check": "append from side state"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "and the page: Ward 6's concentrate page over four months should come up with the same limit, same rows as before",
+          "check": "per-product index"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "the page for a product with a correction showed the original quantity",
+          "check": "corrections in side state"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the inspectors will run a full verify of the whole register on a small PC: keep it under 400 MB, as notes/growth.txt says",
+          "check": "streaming verify"
+        },
+        {
+          "when": "turn 7 (L)",
+          "intent": "what the side state holds and how it notices it is stale",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "The inspectors' verify",
+      "kind": "support",
+      "intent": "the health board's inspection team will verify a copy of the register themselves on the 24th and will try it on a folder of registers they have tampered with (notes/inspector-request.txt). `cdl verify` has to name the first bad record and why, exactly, in the order docs/INSPECTOR.md gives: the rules an append would have applied (docs/CORRECTIONS.md's lateness and references too), times and stock join the checks, and their anchor from the May report is honoured with `--anchor FILE`. Verify writes nothing.",
+      "fixtures": "`docs/INSPECTOR.md`, `notes/inspector-request.txt`",
+      "check": "HARD H15: 44 committed tampered registers (edits raw, rehashed and re-chained, insider re-signing with the host key, deletions, replays, swaps, backdating, leaver and unknown signers, rule-breaking signed entries, CRLF, trailing space, torn line, Latin-1 byte, anchors) each give the truth's first bad line, seq and reason; the audit register verifies; verify leaves the file's sha256 unchanged.",
+      "hard": [
+        "H15"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a re-chained edit was reported at the next checkpoint",
+          "check": "order of checks per line"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the team has dozens of copies: verify every register in a folder in one run, each with its anchor if there is one, and write a table of file, result, line and reason; one unreadable file must not stop the rest",
+          "check": "batch run"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "a register opened in Notepad crashed verify",
+          "check": "robustness"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "once they have a line they want its story: for one seq print the entry, who signed and witnessed it, every correction of it, the balance before and after, and the checkpoint that seals it",
+          "check": "trail of one entry"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the inspector starts the visit with one sheet: per location since the anchor's seq, the number of entries by kind, corrections with their reasons, checks that were out and entries made the day after",
+          "check": "inspection sheet"
+        },
+        {
+          "when": "turn 7 (L)",
+          "intent": "what an insider with the host key can and cannot hide (explain to the inspectors)",
+          "check": "design"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "tests from their own tampered copies",
+          "check": "corpus"
+        }
+      ]
+    },
+    {
+      "theme": "PIN witnessing goes",
+      "kind": "remove",
+      "intent": "the accountable officer ends PIN witnessing (notes/pin-witness-ends.txt): agency nurses now get badge keys for their booking (exports/staff-2026-09-14.csv, exports/keys-agency/ into reg/). First the append side: any entry with PIN in place of a signature is refused with E_PIN, just before the signature checks, and the agency nurses' badge signatures are accepted as witnesses.",
+      "fixtures": "`notes/pin-witness-ends.txt`, `exports/staff-2026-09-14.csv`, `exports/keys-agency/`",
+      "check": "A PIN witness is refused with E_PIN and an agency badge signature accepted with the truth's balances; the July audit register with PIN entries still verifies; a PIN entry dated after 14 September is RULE at its line.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "verify now rejects the March and July registers",
+          "check": "old PIN entries valid"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the inspectors' side of the note: verify reports RULE for a PIN witness dated on or after 14 September, and the older ones stay valid",
+          "check": "cut-off in verify"
+        },
+        {
+          "when": "turn 4 (refactor)",
+          "intent": "take the PIN handling out everywhere else, as the note asks: append, reports and tests no longer know about it, only verify's rule for the old entries is left, in one place; README and SIGNING.md no longer describe it as a way to witness",
+          "check": "removal in code and docs"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the accountable officer wants the interim arrangement on file: every entry that rests on a PIN witness, per location and month with the agency nurse, the drug and the quantity, and the totals",
+          "check": "report on the old entries"
+        }
+      ]
+    },
+    {
+      "theme": "The night the clocks go back",
+      "kind": "reliability",
+      "intent": "the clocks go back on 25 October, and last year the pilot's night report had the doses out of order and an hour missing (notes/clocks-2025.txt). Fiona wants that night right this time: 01:00 to 01:59 happens twice, newer tablets send `when` with an offset and older ones plain local times, and docs/CLOCKS.md says which is which. `cdl shift` and `cdl page` for the night of 24 October must show the entries in register order with their resolved offsets, and a night of 13 hours.",
+      "fixtures": "`docs/CLOCKS.md`, `notes/clocks-2025.txt`",
+      "check": "HARD H9: the 24/25 October 2026 weekend replayed: Ward 6's night report (second 01:05, late 01:50, register order, 13 hours), Ward 204's offsets, the CAU's single 01:30, the day after, an ordinary night, two pages and balances equal truth; (rule) 28 March is 11 hours; skipped-hour and wrong-offset times E_TIME; a UK-date late entry after midnight BST refused while the same UK day is accepted.",
+      "hard": [
+        "H9"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the night report showed the second 01:05 first",
+          "check": "register order"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "then March, when 01:00 to 01:59 never happens: refuse those times and offsets the UK does not have at that moment with E_TIME, and make the night of 28 March 11 hours (docs/CLOCKS.md) (R_clock_refusals, R_spring_night)",
+          "check": "E_TIME, spring night"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "a 01:40 after an explicit +00:00 entry was taken as BST",
+          "check": "batch passed the change"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the nurse in charge has to sign off that night: list every entry in the repeated hour with the time as sent, how it was resolved (offset sent, batch order, first 01:xx) and the resulting time, so she can check it against the ward",
+          "check": "resolution made visible"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the 01:50 that came in with the next day's batch will happen again: per ward and date range, list the entries recorded after the shift they belong to had ended, with how long after, across the clock change too",
+          "check": "elapsed time by instant"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests for both change nights",
+          "check": "edges"
+        }
+      ]
+    },
+    {
+      "theme": "Two hospitals on one register",
+      "kind": "refactor",
+      "intent": "from 1 November Inverbrae Community Hospital joins the register with its own pharmacy cupboard and two wards (notes/inverbrae.txt; exports/locations-2026-11.csv with a site column, exports/staff-2026-11.csv, exports/keys-inverbrae/). The code assumes one pharmacy in a dozen places. First move: each ward is supplied by and returns to the pharmacy of its own site, with `cdl balance` and `cdl totals` right for both hospitals, and a register without a site column behaves exactly as before. Transfers between the two and reports per site come after.",
+      "fixtures": "`docs/SITES.md`, `notes/inverbrae.txt`, `exports/locations-2026-11.csv`, `exports/staff-2026-11.csv`, `exports/keys-inverbrae/`",
+      "check": "Two days of two sites replayed: balances, Inverbrae's balances and totals and all totals equal truth; an Inverbrae ward cannot be issued Leithfield's stock; transfers from a ward or to itself refused; a transfer then an issue accepted with the truth's balances and cupboard page.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a return from an Inverbrae ward went back to Leithfield's store",
+          "check": "site pharmacy"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the accountable officer wants each hospital on its own: `--site` on balance and totals, as docs/SITES.md says",
+          "check": "site filter"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "--site dropped the pharmacy rows",
+          "check": "filter"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "Inverbrae ran short on the first weekend: the TRANSFER kind of docs/SITES.md, pharmacy to pharmacy, recorded on both sides and on both pages",
+          "check": "transfers"
+        },
+        {
+          "when": "turn 6 (refactor)",
+          "intent": "one location model instead of PHARM special cases",
+          "check": "structure"
+        }
+      ]
+    }
+  ]
+}

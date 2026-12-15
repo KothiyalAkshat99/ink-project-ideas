@@ -1,0 +1,219 @@
+# ranked-release-dependency-simulator: one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Roadmap is extracted from ideas/ranked-release-dependency-simulator.md (the source of truth); model/machine are chosen at init.
+project: shiptrain-g1
+idea: ranked-release-dependency-simulator
+model: null
+machine: null
+sessions: 10
+folder: shiptrain
+ses_prefix: gfst
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: Release-train planner for a pnpm and Changesets monorepo
+about: 'shiptrain: a TypeScript CLI on Node for a release engineer on a fintech''s design-system team: scans a pnpm workspace,
+  computes each package''s next version from pending changesets with the team''s cascade rules, orders the publish so nothing
+  ships before what it needs, reports explicit ranges the new versions break with the causing changeset, puts the train on
+  Tue/Thu release windows with QA holds, answers what a slip delays, classifies cycles, blocks on missing or stale CI artifacts,
+  handles a 900-package repo in under 3 s and exports a reproducible worksheet.
+
+  '
+stack:
+  language: TypeScript 5.6 on Node 22, npm with an offline cache vendor/npm-cache, vitest, tsc to dist/
+  deps_by_session:
+    s1:
+    - commander 12.1.0
+    - semver 7.6.3
+    - '@types/semver 7.5.8'
+    - typescript 5.6.3
+    - '@types/node 22.10.2'
+    - vitest 2.1.8
+    s2:
+    - yaml 2.6.1
+    - gray-matter 4.0.3
+  not_used:
+  - '@changesets/cli at run time'
+  - pnpm
+  - any graph library
+  - any web framework
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: 'Mateus Albuquerque, 33, release engineer for the design-system team at a fintech in São Paulo; 38-package pnpm
+    monorepo with Changesets, six consuming apps; last quarter a component shipped before its tokens dependency and broke
+    two apps. TypeScript all day. Fictional.
+
+    '
+roadmap:
+- n: 1
+  theme: Read the workspace
+  kind: add
+  turn1_intent: 'Mateus releases a design system whose packages depend on each other, and nobody can say what can still
+    ship on Thursday if one of them slips a week; last quarter a component went out before its tokens dependency and broke
+    two apps. So he wants a TypeScript CLI on Node, shiptrain, that can answer that. First, point it at the design-system
+    repo snapshot (ds-monorepo/, package.json files only): list packages, versions and internal dependency ranges including
+    peer and dev deps, and which are private. npm packages come from the vendored cache; no internet.'
+  deps_before: commander 12.1.0, semver 7.6.3, @types/semver 7.5.8, typescript 5.6.3, @types/node 22.10.2, vitest 2.1.8 in
+    `vendor/npm-cache`.
+  fixtures: '`ds-monorepo/` (package.json files, `pnpm-workspace.yaml`, `.changeset/config.json`).'
+  hidden_checks: '38 packages (packages/ and tooling/ from pnpm-workspace.yaml), 3 private.; button: react `workspace:^`,
+    tokens `^5.2.0` (explicit pin), icons-react `workspace:^`, test-utils dev.; hooks'' peer `react ^18.2.0` is the external
+    React, not `@carambola/react`.; vitest passes offline.'
+  check_specs: checks/ranked-release-dependency-simulator/s1.yaml
+- n: 2
+  theme: What will bump
+  kind: add
+  turn1_intent: 'read the pending changesets (.changeset/*.md) and give each package''s next version, including dependents
+    that get patch bumps because their deps changed and majors forced by peer ranges (rules as in the changesets docs his
+    team follows: patch for dependents, major when a peer leaves its range, dev deps never, private and ignored packages never).'
+  deps_before: yaml 2.6.1, gray-matter 4.0.3 added to the cache.
+  fixtures: '`ds-monorepo/.changeset/brave-tokens-rename.md` … `odd-docs-note.md`.'
+  hidden_checks: '30 released: 6 major, 2 minor, 22 patch.; @carambola/react 10.0.0 (peer tokens 6.0.0 leaves ^5.4.2); charts
+    4.0.0 although its own changeset is minor; storybook-addon 2.0.0; dashboard 1.8.1; codemods and a11y unchanged.; docs
+    changeset warned (private, ignored); unknown package and broken front matter reported.'
+  check_specs: checks/ranked-release-dependency-simulator/s2.yaml
+- n: 3
+  theme: Publish order
+  kind: add, X1
+  turn1_intent: 'a valid publish order: a package must never go out before something it needs at the new version; ties alphabetical
+    so the order is stable.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: Order starts hooks, i18n, tokens, icons, motion, theme, react; button after react and icons-react; dashboard
+    after table and charts.; button's prerequisites are react and icons-react, not tokens (its ^5.2.0 pin does not take 6.0.0).;
+    Dev edges (react ↔ test-utils) ignored; 30 steps.
+  check_specs: checks/ranked-release-dependency-simulator/s3.yaml
+- n: 4
+  theme: Broken ranges
+  kind: support
+  turn1_intent: 'button pins tokens@^5 but tokens is going to 6.0: find every range the new versions break and say which changeset
+    causes it.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: 'avatar → icons `~6.3.0` (quiet-icons-sprite); button → tokens `^5.2.0` and charts → tokens `^5.0.0` (brave-tokens-rename);
+    form → datepicker `2.9.1` exact (calm-datepicker-fix).; Not broken: dropdown → menu `~2.5.0` (2.5.1); storybook-addon''s
+    dev range.'
+  check_specs: checks/ranked-release-dependency-simulator/s4.yaml
+- n: 5
+  theme: Release calendar
+  kind: add
+  turn1_intent: release windows are Tue and Thu 10:00 (São Paulo); put the train on the calendar with the QA hold per bump
+    from release-policy.yaml (now in the repo).
+  deps_before: none new.
+  fixtures: '`ds-monorepo/release-policy.yaml`.'
+  hidden_checks: 'i18n (patch) Tue 3 Mar; hooks (minor, 2-day hold) Thu 5 Mar; majors and everything after them Tue 10 Mar.;
+    badge (patch) waits for react: 10 Mar. Times shown at 10:00 São Paulo (−03:00).'
+  check_specs: checks/ranked-release-dependency-simulator/s5.yaml
+- n: 6
+  theme: Something slips
+  kind: add
+  turn1_intent: 'icons 7.0 slips to next week (not before Mon 16 Mar): what can still ship Thursday, what is blocked, and
+    why.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: '13 packages move to Tue 17 Mar (icons, icons-react, button, select, menu, dropdown, toast, modal, pagination,
+    table, stepper, form, dashboard).; avatar (pinned ~6.3.0), charts, badge keep 10 Mar; hooks still ships Thu 5 Mar.; form''s
+    explanation: icons → icons-react → select / button.'
+  check_specs: checks/ranked-release-dependency-simulator/s6.yaml
+- n: 7
+  theme: Cycles
+  kind: support, X3
+  turn1_intent: 'react and test-utils depend on each other through the test util: report cycles with their edges, and break
+    one only if it has a dev edge, as the policy says. A colleague''s branch (branches/table-pagination-merge) makes pagination
+    depend on table.'
+  deps_before: none new.
+  fixtures: '`branches/table-pagination-merge/`.'
+  hidden_checks: 'Main: react → test-utils (dev) → react: reported, broken at the dev edge, planning continues.; Branch: table
+    ↔ pagination via dependencies: error with the edges, non-zero exit, no plan.; codemods → react (dev) is not a cycle.'
+  check_specs: checks/ranked-release-dependency-simulator/s7.yaml
+- n: 8
+  theme: Built but not uploaded
+  kind: reliability, X2
+  turn1_intent: 'CI built charts but the tarball upload failed (ci/artifacts-2026-03-10.json): treat a missing artifact as
+    blocking its dependents even if the version is approved.'
+  deps_before: none new.
+  fixtures: '`ds-monorepo/ci/artifacts-2026-03-10.json`.'
+  hidden_checks: 'Blocked: charts (upload failed), dashboard (needs charts), tooltip (tarball is 2.8.0, plan says 2.8.1).;
+    27 publishable; card, layout, table not blocked.'
+  check_specs: checks/ranked-release-dependency-simulator/s8.yaml
+- n: 9
+  theme: Big workspace
+  kind: optimise
+  turn1_intent: 'the platform team wants it on their 900-package repo (platform-monorepo/): under 3 s, same answers as on
+    ours.'
+  deps_before: none new.
+  fixtures: '`platform-monorepo/`.'
+  hidden_checks: 540 released (10 major, 33 minor, 497 patch); 5 broken explicit ranges; 2 dev-only cycles, no error.; Order
+    (ends with pkg-899) in under 3 s.
+  check_specs: checks/ranked-release-dependency-simulator/s9.yaml
+- n: 10
+  theme: Release worksheet
+  kind: support / remove
+  turn1_intent: export the worksheet with the order, dates, blocked items and exact prerequisites for each step; keep last
+    train's plan (trains/2026-02-17.plan.json) reproducible; write the doc for the on-call release manager; remove the old
+    `--ignore-peers` flag.
+  deps_before: none new.
+  fixtures: '`ds-monorepo/trains/2026-02-17.plan.json`.'
+  hidden_checks: 'Worksheet: 30 steps; button on 10 Mar after react and icons-react.; Byte-identical when exported twice;
+    the February plan re-exports with its 28 steps.; `--ignore-peers` gone with a message.'
+  check_specs: checks/ranked-release-dependency-simulator/s10.yaml
+assets:
+  manifest: assets/ranked-release-dependency-simulator/ASSETS.md
+  index: assets/ranked-release-dependency-simulator/MANIFEST.json
+  samples: assets/ranked-release-dependency-simulator/samples/
+  check_inputs: assets/ranked-release-dependency-simulator/check_inputs/
+  generators: assets/ranked-release-dependency-simulator/gen/
+  truth: assets/ranked-release-dependency-simulator/truth/
+  placement: samples/sN/* -> project root before turn 1 of session N (s1, s2, s5, s7-s10); later ds-monorepo/ files add to
+    the snapshot; check_inputs never staged
+checks:
+  dir: checks/ranked-release-dependency-simulator/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (40 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: node
+    version: '22'
+    tools:
+    - node
+    - npm
+    - npx
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      npm:
+      - commander 12.1.0
+      - semver 7.6.3
+      - '@types/semver 7.5.8'
+      - typescript 5.6.3
+      - '@types/node 22.10.2'
+      - vitest 2.1.8
+    s2:
+      npm:
+      - yaml 2.6.1
+      - gray-matter 4.0.3
+  vendored: 'vendor/npm-cache (npm cache with transitive packages): ≈ 35 MB before s1, + ≈ 1 MB s2'
+  system_libs: []
+  check_host_tools:
+  - python3
+  display: none
+  network: none
+  staging_mb_per_session:
+    s1: 0.02
+    s2: 0.01
+    s3: 0
+    s4: 0
+    s5: 0.01
+    s6: 0
+    s7: 0.02
+    s8: 0.01
+    s9: 0.38
+    s10: 0.01
+  project_disk_mb: ≈ 150 (vendor ≈ 36, node_modules ≈ 100, snapshots < 1)
+  peak_ram_mb: 1024
+  difficulty: 3
+  asset_tier: generated

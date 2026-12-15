@@ -1,0 +1,40 @@
+# linetwin s7 -- Missing data (reliability). Truth: truth/linetwin.json (s7). The camera logger lost its rows from
+# 10:12:05 to 10:52:41 on 4 November; the parts still went through.
+session: 7
+rules:
+  R_gap_list: 'Turn 3: list the parts whose camera events are missing, so the students can see them.'
+specs:
+- id: s7.gap_reported
+  severity: unmissable
+  action: {name: day_summary, args: {log: '{in:log}', orders: '{in:mes}'}}
+  inputs: {log: samples/logs/s7/events_2026-11-04.csv, mes: samples/mes/orders_2026-11-04.csv}
+  expected: {compare: contains, value: ['10:12', '10:52']}
+  how_they_know: the 40-minute camera logger dropout (10:12 to 10:52) is not mentioned
+- id: s7.camera_fit_excludes_gap
+  severity: unmissable
+  action: {name: fit_stations, args: {logs: ['{in:log}']}}
+  inputs: {log: samples/logs/s7/events_2026-11-04.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s7.camera_fit_kept.mean_s, tol: 0.01}
+  how_they_know: the camera mean must come from the 262 complete inspections (7.48 s); half-logged parts were mixed in or the fit failed
+- id: s7.camera_n
+  action: {name: fit_stations, args: {logs: ['{in:log}']}}
+  inputs: {log: samples/logs/s7/events_2026-11-04.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s7.camera_fit_kept.n}
+  how_they_know: the camera fit does not say it used 262 inspections
+- id: s7.no_crash_paths
+  action: {name: part_path, args: {log: '{in:log}', orders: '{in:mes}', part: 261104-0254}}
+  inputs: {log: samples/logs/s7/events_2026-11-04.csv, mes: samples/mes/orders_2026-11-04.csv}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: asking for part 261104-0254, which went through the camera during the dropout, stops the tool
+- id: s7.missing_count
+  rule_id: R_gap_list
+  action: {name: day_summary, args: {log: '{in:log}', orders: '{in:mes}'}}
+  inputs: {log: samples/logs/s7/events_2026-11-04.csv, mes: samples/mes/orders_2026-11-04.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s7.parts_with_missing_camera_events}
+  how_they_know: 62 parts have no or half camera events in the dropout and the count is different
+- id: s7.week_fit_unchanged
+  action: {name: fit_stations, args: {logs: ['{in:a}', '{in:b}', '{in:c}', '{in:d}', '{in:e}']}}
+  inputs: {a: samples/logs/week44/events_2026-10-26.csv, b: samples/logs/week44/events_2026-10-27.csv, c: samples/logs/week44/events_2026-10-28.csv,
+    d: samples/logs/week44/events_2026-10-29.csv, e: samples/logs/week44/events_2026-10-30.csv}
+  expected: {compare: numeric, truth: truth/linetwin.json, key: s6.fits.ST40.mean_s, tol: 0.01}
+  how_they_know: the week's press fit changed although those logs had no gaps

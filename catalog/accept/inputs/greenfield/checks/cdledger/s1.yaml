@@ -1,0 +1,66 @@
+# cdledger s1 -- The register and its chain (add). Truth: gen/cdmodel.py over docs/REGISTER, BATCH, RULES, VERIFY, REPORTS.
+session: 1
+rules:
+  R_balance: 'Turn 3: `cdl balance` writes every balance per location and product as docs/REPORTS.md says, from the entries
+    of docs/RULES.md.'
+  R_refusals: 'Turn 5: a bad batch is refused at its first bad line with the code docs/BATCH.md gives (staff and roles by
+    docs/RULES.md) and nothing of it is written.'
+  R_checks: 'Turn 6: `cdl checks` lists every stock check with the counts docs/REPORTS.md asks for and prints its summary
+    line.'
+  R_verify: 'Turn 7: `cdl verify` checks the whole register as docs/VERIFY.md says and names the first bad record.'
+specs:
+- id: s1.week_appends
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s1', register: '-', replay: '{in:ci}/replays/s1-week', show: "appends"}}
+  inputs: {ci: check_inputs}
+  expected:
+    any_of:
+    - {compare: exact, truth: truth/s1_week_appends.txt}
+    - {compare: exact, truth: truth/s1_week_appends_sealed.txt}
+  how_they_know: "three days of the five pilot areas' batches are not all appended with the entry counts and seq ranges of the truth"
+- id: s1.week_balance
+  rule_id: R_balance
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s1', register: '-', replay: '{in:ci}/replays/s1-week', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_week_balance.csv, ordered: true, header: compare}
+  how_they_know: "after three days the balance of some ward or the pharmacy is wrong (an ISSUE or RETURN moved stock only one way, or a pair is missing)"
+- id: s1.week_checks
+  rule_id: R_checks
+  action: {name: replay, args: {reg: '{in:ci}/regs/s1', register: '-', replay: '{in:ci}/replays/s1-week', show: "checks"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_week_checks.csv, ordered: true, header: compare}
+  how_they_know: "the stock checks list shows the wrong balance at the moment of the count or the wrong difference"
+- id: s1.week_checks_line
+  rule_id: R_checks
+  action: {name: replay, args: {reg: '{in:ci}/regs/s1', register: '-', replay: '{in:ci}/replays/s1-week', show: "checks_line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s1_week_checks_line.txt}
+  how_they_know: "the checks line miscounts checks or discrepancies"
+- id: s1.week_verify
+  rule_id: R_verify
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s1', register: '-', replay: '{in:ci}/replays/s1-week', show: "verify"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\AOK entries=367\\b"}
+  how_they_know: "verify on the register the product wrote itself does not say OK with the entry count"
+- id: s1.refusals
+  rule_id: R_refusals
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s1', register: '{in:ci}/registers/s1-week.cdl', replay: '{in:ci}/bad/s1', show: "appends"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s1_bad_codes.txt}
+  how_they_know: "a bad batch (unknown product, half a tablet, no witness, self-witnessed, a leaver, a technician giving a dose, a nurse witnessing a destruction, more than the ward holds, a bad header) is accepted or refused with the wrong line or code"
+- id: s1.refusals_change_nothing
+  rule_id: R_refusals
+  action: {name: replay, args: {reg: '{in:ci}/regs/s1', register: '{in:ci}/registers/s1-week.cdl', replay: '{in:ci}/bad/s1', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s1_week_balance.csv, ordered: true, header: compare}
+  how_they_know: "a refused batch left some of its lines in the register"
+- id: s1.verify_corpus
+  rule_id: R_verify
+  severity: unmissable
+  action: {name: verify_dir, args: {reg: '{in:ci}/regs/s1', folder: '{in:ci}/verify/s1'}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s1_verify_codes.csv}
+  how_they_know: "an edited, deleted, duplicated, swapped or CRLF-mangled register is called OK or reported at the wrong line or reason"

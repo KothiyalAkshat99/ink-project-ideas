@@ -1,0 +1,177 @@
+# invoicer s4 -- S4 — Phases, final invoice, Storno (add, X2)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Every spec starts from a fresh data store (replay_office).
+session: 4
+rules:
+  R_project_statement: 'Turn 8: a billing statement per project: agreed fee, invoiced so far, cancelled, remaining.'
+  R_partial_correction: 'Turn 6: a partial correction document for an invoice where only one line was wrong: the difference only, referring to the original.'
+  R_storno: 'Turn 3: a Storno for a wrong invoice: its own number, the amounts mirrored, a reference to the original, which stays in the year list.'
+specs:
+- id: s4.final_deducts_progress
+  rule_id: null
+  severity: unmissable
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: &id001
+      - take_over: '{in:office}/s4/schule_projekt.txt'
+      - final: '{in:office}/s4/schluss_entwurf.txt'
+        date: 05.05.2026
+      show: pdf_text:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    truth: truth/truth.json
+    key: s4.remaining_net
+    tol: 0.005
+  - compare: numeric
+    truth: truth/truth.json
+    key: s4.remaining_vat
+    tol: 0.005
+  how_they_know: 'the final invoice: fee 84.000,00 minus the progress invoices leaves 31.500,00 net and 5.985,00 VAT'
+- id: s4.final_shows_deducted_vat
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: pdf_text:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    truth: truth/truth.json
+    key: s4.progress_vat.2026-003
+    tol: 0.005
+  - compare: numeric
+    truth: truth/truth.json
+    key: s4.progress_vat.2026-005
+    tol: 0.005
+  - compare: numeric
+    truth: truth/truth.json
+    key: s4.progress_vat.2026-009
+    tol: 0.005
+  how_they_know: each deducted instalment is shown with its own VAT (2.394,00, 3.591,00, 3.990,00)
+- id: s4.cancelled_not_deducted
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: pdf_text:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s4.project_statement.invoiced_net_live
+    tol: 0.005
+  how_they_know: 'the deducted progress nets add up to 52.500,00: the cancelled 2026-004 (19.800,00) is not deducted'
+  notes: 'schule_projekt: 2026-004 cancelled by 2026-006'
+- id: s4.storno_new_number
+  rule_id: R_storno
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - take_over: '{in:office}/s4/rechnung_2026-010.txt'
+      - storno: 2026-010
+        date: 05.05.2026
+      show: pdf_text:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - 2026-010
+  - compare: numeric
+    value: '-1816.00'
+    tol: 0.005
+  how_they_know: the Storno has its own number, refers to 2026-010 and mirrors its amounts negatively
+- id: s4.partial_correction
+  rule_id: R_partial_correction
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - take_over: '{in:office}/s4/rechnung_2026-010.txt'
+      - correct: 2026-010
+        request: '{in:office}/s4/korrektur_wunsch.txt'
+        date: 05.05.2026
+      show: pdf_text:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - 2026-010
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s4.partial_correction.net
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s4.partial_correction.vat
+    tol: 0.005
+  how_they_know: 'only the difference of the wrong line: −190,00 net and −36,10 VAT, referring to 2026-010'
+- id: s4.project_statement
+  rule_id: R_project_statement
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - take_over: '{in:office}/s4/schule_projekt.txt'
+      show: statement:P-SCHULE
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s4.project_statement.fee_net
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s4.project_statement.invoiced_net_live
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s4.project_statement.remaining_net
+    tol: 0.005
+  how_they_know: 'the school statement: fee 84.000,00, invoiced 52.500,00 (cancelled ones not counted), remaining 31.500,00'
+- id: s4.issued_stays_in_list
+  rule_id: R_storno
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - take_over: '{in:office}/s4/rechnung_2026-010.txt'
+      - storno: 2026-010
+        date: 05.05.2026
+      show: list:2026
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - 2026-010
+  - any_of:
+    - compare: numeric
+      value: '1816.00'
+      tol: 0.005
+    - compare: numeric
+      value: '2161.04'
+      tol: 0.005
+  how_they_know: the cancelled invoice is still in the list with its original amount; only a Storno cancels it

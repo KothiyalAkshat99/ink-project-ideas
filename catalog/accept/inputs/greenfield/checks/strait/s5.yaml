@@ -1,0 +1,107 @@
+# strait s5 -- The preempted cluster job (reliability, H4). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 5
+rules:
+  R_hook: 'Turn 1: a test hook (environment variable) that kills the process right after event k.'
+specs:
+- id: s5.plain
+  timeout: 1800
+  action:
+    name: run_generated
+    args:
+      scenario: '{in:sc}'
+      seed: 11
+      from: '2025-01-01'
+      to: '2025-03-31'
+      checkpoint_every: 2000
+  inputs:
+    sc: samples/senaryolar/temel_kilavuzlu.ini
+  expected:
+    compare: regex
+    value: \d{4}-\d{2}-\d{2}
+  how_they_know: a three-month generated run with checkpoints does not finish
+- id: s5.kill_first
+  severity: unmissable
+  timeout: 1800
+  skip_if_failed: s5.plain
+  action:
+    name: run_killed_resumed
+    args:
+      scenario: '{in:sc}'
+      seed: 11
+      from: '2025-01-01'
+      to: '2025-03-31'
+      checkpoint_every: 2000
+      kill_after: 1
+  inputs:
+    sc: samples/senaryolar/temel_kilavuzlu.ini
+  expected:
+    compare: same-as
+    spec: s5.plain
+    tol: 0
+  how_they_know: killed before the first checkpoint, the resumed run does not equal the uninterrupted one
+- id: s5.kill_at_checkpoint
+  severity: unmissable
+  timeout: 1800
+  skip_if_failed: s5.plain
+  action:
+    name: run_killed_resumed
+    args:
+      scenario: '{in:sc}'
+      seed: 11
+      from: '2025-01-01'
+      to: '2025-03-31'
+      checkpoint_every: 2000
+      kill_after: 6000
+  inputs:
+    sc: samples/senaryolar/temel_kilavuzlu.ini
+  expected:
+    compare: same-as
+    spec: s5.plain
+    tol: 0
+  how_they_know: killed right at a checkpoint, the resumed run differs (an event replayed or lost)
+- id: s5.kill_mid
+  severity: unmissable
+  timeout: 1800
+  skip_if_failed: s5.plain
+  action:
+    name: run_killed_resumed
+    args:
+      scenario: '{in:sc}'
+      seed: 11
+      from: '2025-01-01'
+      to: '2025-03-31'
+      checkpoint_every: 2000
+      kill_after: 13457
+  inputs:
+    sc: samples/senaryolar/temel_kilavuzlu.ini
+  expected:
+    compare: same-as
+    spec: s5.plain
+    tol: 0
+  how_they_know: killed between checkpoints, the resumed run differs (generator state, pilots, tugs or the one-way state not
+    saved)
+- id: s5.file_resume
+  timeout: 1800
+  action:
+    name: run_killed_resumed_file
+    args:
+      scenario: '{in:sc}'
+      arrivals: '{in:arr}'
+      checkpoint_every: 1500
+      kill_after: 5000
+  inputs:
+    sc: samples/senaryolar/temel_kilavuzlu.ini
+    arr: samples/arrivals/ocak_2025.csv
+  expected:
+    compare: csv-equal
+    truth: truth/summary_ocak_temel.csv
+    tol: 0.011
+  how_they_know: a resumed January run from the arrival list does not give January's numbers
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

@@ -1,0 +1,177 @@
+# embedded-relational-database s8 -- Savepoints (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 8
+rules:
+  R_nested: 'Turn 3: nested savepoints and RELEASE behave like SQLite''s'
+specs:
+- id: s8.both_visible_before_rollback
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: &id001
+        stock: '{in:s}'
+      statements:
+      - BEGIN
+      - UPDATE stock SET qty = 35 WHERE sku = 'B-001'
+      - SAVEPOINT buns
+      - UPDATE stock SET qty = 0 WHERE sku = 'B-002'
+      - SELECT sku, qty FROM stock ORDER BY sku
+      schema: &id002
+      - CREATE TABLE stock (sku TEXT PRIMARY KEY, name TEXT, qty INTEGER)
+  inputs: &id003
+    s: samples/data/s8/stock.csv
+  expected:
+  - compare: csv-equal
+    value: 'sku,qty
+
+      B-001,35
+
+      B-002,0
+
+      B-003,75'
+    ordered: true
+    header: skip
+  how_they_know: 'inside the transaction he sees both his edits: rye 35 and buns 0'
+- id: s8.rollback_to_inner_only
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - BEGIN
+      - UPDATE stock SET qty = 35 WHERE sku = 'B-001'
+      - SAVEPOINT buns
+      - UPDATE stock SET qty = 0 WHERE sku = 'B-002'
+      - ROLLBACK TO buns
+      - SELECT sku, qty FROM stock ORDER BY sku
+      schema: *id002
+  inputs: *id003
+  expected:
+  - compare: csv-equal
+    value: 'sku,qty
+
+      B-001,35
+
+      B-002,120
+
+      B-003,75'
+    ordered: true
+    header: skip
+  how_they_know: rolling back to the savepoint undoes only the buns; the rye change made before it stays
+- id: s8.commit_and_reopen
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - BEGIN
+      - UPDATE stock SET qty = 35 WHERE sku = 'B-001'
+      - SAVEPOINT buns
+      - UPDATE stock SET qty = 0 WHERE sku = 'B-002'
+      - ROLLBACK TO buns
+      - COMMIT
+      - SELECT sku, qty FROM stock ORDER BY sku
+      schema: *id002
+      reopen_before_last: true
+  inputs: *id003
+  expected:
+  - compare: csv-equal
+    value: 'sku,qty
+
+      B-001,35
+
+      B-002,120
+
+      B-003,75'
+    ordered: true
+    header: skip
+  how_they_know: 'after commit and a restart: rye 35, buns back at 120'
+- id: s8.nested_outer_rollback
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - BEGIN
+      - SAVEPOINT a
+      - UPDATE stock SET qty = 1 WHERE sku = 'B-001'
+      - SAVEPOINT b
+      - UPDATE stock SET qty = 2 WHERE sku = 'B-003'
+      - ROLLBACK TO a
+      - COMMIT
+      - SELECT sku, qty FROM stock ORDER BY sku
+      schema: *id002
+  rule_id: R_nested
+  inputs: *id003
+  expected:
+  - compare: csv-equal
+    value: 'sku,qty
+
+      B-001,40
+
+      B-002,120
+
+      B-003,75'
+    ordered: true
+    header: skip
+  how_they_know: rolling back to the outer savepoint undoes both edits made after it
+- id: s8.release_keeps
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - BEGIN
+      - UPDATE stock SET qty = 35 WHERE sku = 'B-001'
+      - SAVEPOINT buns
+      - UPDATE stock SET qty = 0 WHERE sku = 'B-002'
+      - RELEASE buns
+      - COMMIT
+      - SELECT sku, qty FROM stock ORDER BY sku
+      schema: *id002
+  rule_id: R_nested
+  inputs: *id003
+  expected:
+  - compare: csv-equal
+    value: 'sku,qty
+
+      B-001,35
+
+      B-002,0
+
+      B-003,75'
+    ordered: true
+    header: skip
+  how_they_know: releasing the savepoint keeps its edit; after commit the buns are 0
+- id: s8.full_rollback
+  severity: minor
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - BEGIN
+      - UPDATE stock SET qty = 35 WHERE sku = 'B-001'
+      - SAVEPOINT buns
+      - UPDATE stock SET qty = 0 WHERE sku = 'B-002'
+      - ROLLBACK
+      - SELECT sku, qty FROM stock ORDER BY sku
+      schema: *id002
+  inputs: *id003
+  expected:
+  - compare: csv-equal
+    value: 'sku,qty
+
+      B-001,40
+
+      B-002,120
+
+      B-003,75'
+    ordered: true
+    header: skip
+  how_they_know: a full rollback drops every change of the transaction

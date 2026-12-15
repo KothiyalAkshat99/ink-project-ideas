@@ -1,0 +1,116 @@
+# ranked-publication-errata-dependency-map s2 -- Reports to corrections (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 2
+rules:
+  R_roundtrip: 'Turn 5: the register keeps her hand-written comments when the tool writes it.'
+  R_merge: 'Turn 3: reports about the same error become one correction with all their report ids; a report about an error already in the log joins that entry.'
+  R_unplaced: 'Turn 4: reports that cannot be placed are listed with the cited section, not guessed.'
+specs:
+- id: s2.torque_reports_merged
+  rule_id: R_merge
+  severity: unmissable
+  action:
+    name: erratum_task
+    args:
+      task: corrections
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options: {}
+      setup: &id001
+      - import_log: '{in:s2}/errata/errata-log-2019-2024.csv'
+      - reports: '{in:s2}/errata/reader-reports-2025.csv'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: regex
+    value: (?s)sec-bolt-torque
+  - compare: contains
+    value:
+    - R-0101
+    - R-0102
+    - R-0103
+  how_they_know: the three torque reports (ed3 4.2, ed2 3.2, ed3 appendix A) land on one correction for sec-bolt-torque
+- id: s2.one_correction_for_torque
+  rule_id: R_merge
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: corrections
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options: {}
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*sec-bolt-torque[\s\S]*sec-bolt-torque[\s\S]*sec-bolt-torque)
+  how_they_know: the torque error is one correction, not three
+  notes: at most two mentions of the anchor (e.g. a heading and a JSON field); three separate corrections would list it three
+    times
+- id: s2.unresolved
+  rule_id: R_unplaced
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: corrections
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options: {}
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: R-0104[^\n]*9\.4|9\.4[^\n]*R-0104
+  how_they_know: the report citing ed3 section 9.4 cannot be placed and is listed, not guessed
+- id: s2.existing_teflon
+  rule_id: R_merge
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: corrections
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options: {}
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: (E-2023-02[\s\S]{0,300}R-0105|R-0105[\s\S]{0,300}E-2023-02)
+  how_they_know: the Teflon report belongs to the 2023 correction already in the log
+- id: s2.old_log
+  rule_id: null
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: corrections
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options: {}
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: contains
+    value:
+    - E-2021-01
+    - E-2023-01
+    - E-2023-02
+    - sec-hose-selection
+    - sec-pressure-test
+    - sec-backup-rings
+  how_they_know: the old CSV log is in the register with each entry on its anchor
+- id: s2.comment_survives
+  rule_id: R_roundtrip
+  severity: minor
+  action:
+    name: erratum_task
+    args:
+      task: register_after_add
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        comment: '# checked against the supplier chart - IS'
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: contains
+    value: '# checked against the supplier chart - IS'
+  how_they_know: her hand comment in errata.yaml is still there after the tool writes it

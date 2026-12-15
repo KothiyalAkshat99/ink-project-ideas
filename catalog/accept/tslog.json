@@ -1,0 +1,381 @@
+{
+  "version": 1,
+  "id": "tslog",
+  "title": "tslog: a crash-consistent time-series store for SD-card river loggers in the Apuseni, with a host CLI (retention ring, seek by time, per-channel CSV, fsck after brown-outs, legacy v2 cards and their migration, hydrological days, 2 GB cards in 64 MB, a bounded power-up check, 4096-byte blocks, stitching a station's cards)",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#31",
+  "about": "I am a retired kernel developer in Cluj and I run the data side of a volunteer association with a dozen river, spring and cave stations in the Apuseni mountains. Our loggers write my own v3 format to SD cards: a ring of self-describing blocks with channels of timestamped readings. After a winter of brown-outs that tore blocks on three cards, I am writing one C library the firmware and the PC share, and a CLI that reads, repairs and exports cards: retention ring, seek by time, per-channel CSV, an fsck I can prove keeps every committed record whichever write tears (the tool tears its own writes on request), the old v2 text cards with Romanian legal time until they are migrated, hydrological days for our partner group, 2 GB cards in 64 MB, a power-up check that stays cheap on 4 GB cards, 4096-byte blocks for the new loggers, and one series stitched from a station's cards.",
+  "persona": "Retired kernel developer (31 years on block drivers and filesystems) in Cluj-Napoca who designed the loggers' card format and firmware for a volunteer hydrology association in the Apuseni; reads Romanian field notes, writes English docs",
+  "stack": {
+    "language": "C11 (GCC 13), CMake 3.28 + Ninja",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -G Ninja && cmake --build build",
+    "test": "ctest --test-dir build",
+    "starter": "Empty project folder next to Mihai's docs/ (FORMAT, CLI, STATIONS), cards/, channels/ and import/; legacy/, torn/, field/, cards-4k/, history/, notes/ and the later docs arrive with their sessions. libc only, no package manager, no internet. The model creates CMakeLists.txt, src/, tests/. No servers, no browser.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "The card format on the PC",
+      "kind": "add",
+      "intent": "after a winter of brown-outs at the stations Mihai wants the loggers' SD cards handled on the PC by the same small C library that can go back into the logger firmware, one implementation of his format instead of two: libtslog (C11, CMake and Ninja, libc only, no allocation in the core path), with a `tslog` command on top of it. First step: `tslog info CARD`, so he can see what is on a card image that a volunteer brought back. The card format is in docs/FORMAT.md, the exact output in the `info` part of docs/CLI.md, and three cards from the field are in cards/. No internet.",
+      "fixtures": "`docs/FORMAT.md`, `docs/CLI.md`, `docs/STATIONS.md`, `cards/`, `channels/apuseni.chan`, `import/rachitele-2026-04-01.csv`",
+      "check": "Info of two field cards (one wrapped) equals the truth; the cedilla-named card prints Mărișel; level, negative air temperature, rain and battery series of three cards equal the truth; a fresh card with a day and a half appended in two goes gives back its records; a 68-block card after 9,000 records keeps exactly the newest blocks; a file going back in time (line 302) and one naming an unknown channel (line 151) are refused with exit 2 and nothing written.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Mărișel shows up as Mărişel next to the partners' list",
+          "check": "name rule"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the series themselves: `extract` as in docs/CLI.md, one channel of a card to a CSV",
+          "check": "extract, decimals"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the Albac card's series starts in the middle and jumps back (wrapped ring read from position 0)",
+          "check": "ring order"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`mkfs`, so he can make a fresh card on the PC from a channels file without a logger",
+          "check": "fresh card"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "`append`, filling blocks the way the logger does; a CSV that goes back in time or names an unknown channel is refused by line and nothing is written",
+          "check": "writer, retention, refusals"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "a CTest that round-trips a generated day through mkfs, append and extract",
+          "check": "round trip"
+        },
+        {
+          "when": "turn 8 (Q)",
+          "intent": "why does the format put seq in every block instead of a head pointer in the superblock (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "Old cards and looking up a time",
+      "kind": "add",
+      "intent": "the Someș group wants the 2019-2021 series and half of it is on v2 cards (notes/legacy-cards.txt): `info` and `extract` must take a legacy folder wherever they take a card, read as docs/LEGACY.md says (old encoding, decimal comma, per-local-day files, Romanian legal time with its repeated and missing hours, torn last lines and odd files ignored), with the same outputs.",
+      "fixtures": "`docs/LEGACY.md`, `docs/RANGES.md`, `legacy/`, `notes/legacy-cards.txt`",
+      "check": "Two legacy folders' info and series equal the truth (the repeated October hour in UTC order, the nonexistent March readings and a torn last line dropped); a check-only folder with a README, a channel-7 line and a garbled line; ranges on a 2 MB card and on the wrapped card equal the truth, and an hour reads at most 64 blocks; a whole-card extract counts honestly.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the Scărișoara level has the night of 26 October an hour off",
+          "check": "repeated hour"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "`--from` on the wrapped Albac card returns nothing",
+          "check": "search on a wrapped ring"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "`--to` alone as well, and a range before the oldest record just starts at the oldest",
+          "check": "open ranges"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "a test that counts the blocks read for one hour of a long card",
+          "check": "read bound"
+        }
+      ]
+    },
+    {
+      "theme": "Brown-outs: torn writes and fsck",
+      "kind": "add",
+      "intent": "January's brown-outs tore three cards (notes/iarna-2026.txt), and Mihai wants a writer he can prove survives a brown-out at any point. First step: that proof for `append`. With `--sync-every N` the records it has reported `synced` are on the card for good; because he cannot pull a battery on the PC, writing commands tear their own block writes on demand (the \"Syncs\" and \"The tear hook\" parts of docs/FSCK.md, `--stats` gives him the number of writes to try); and a first `tslog fsck CARD` brings the torn card back to its last good record. He will tear every write of an append, then fsck, then extract. The full fsck report comes after that.",
+      "fixtures": "`docs/FSCK.md`, `torn/arieseni-2026-01-17.img`, `notes/iarna-2026.txt`",
+      "check": "HARD H4: for every block write k of a 200-record append with syncs every 25, on a plain card (nothing of the torn block written) and on a card about to wrap (200 bytes written), fsck then extract gives a probe series 1..n with n at least the last synced count, the older level series unchanged, and every k really torn (exit 75); fsck reports of four torn cards and their series equal the truth; a second fsck is clean.",
+      "hard": [
+        "H4"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "tearing the 9th write loses probe values 51-75 that had been synced",
+          "check": "in-place rewrite of a synced block"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now the cards from the field, such as torn/arieseni-2026-01-17.img: the fsck report of docs/FSCK.md, so he sees what each card lost and whether the superblock pair, a torn oldest block or a hole was the trouble",
+          "check": "fsck report on real damage"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the Mărișel card (copy B torn) is still refused",
+          "check": "superblock pair"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`info` and `extract` on a torn card nobody has repaired yet: skip the bad blocks instead of stopping, and say on stderr how many",
+          "check": "readers on damaged cards"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "which writes of an append are dangerous and why (explain only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "a volunteer's card is evidence: a look before the repair that writes nothing and lists the blocks fsck would drop, with their times as far as they can be read (no spec)",
+          "check": "read-only check"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "a CTest that sweeps every k of his own append",
+          "check": "sweep"
+        }
+      ]
+    },
+    {
+      "theme": "Hydrological days for the Someș group",
+      "kind": "support",
+      "intent": "the Someș group compares the Arieș stations with the national network and needs daily values in hydrological days, 07 to 07 local time, as on the old reading sheets (notes/grup-somes.txt). First step: `tslog daily CARD --channel NAME --csv OUT` for a v3 card, the whole card, with the days and columns of docs/DAILY.md. The old folders and the choice of days come later.",
+      "fixtures": "`docs/DAILY.md`, `notes/grup-somes.txt`",
+      "check": "Daily summaries (07:00-07:00 local) of three cards and two legacy folders equal the truth: 23- and 25-hour days, counter sums, means rounded half away from zero from integers, an inclusive day range.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the mean of a frosty day is -3.40 where the group's sheet says -3.41",
+          "check": "rounding away from zero, integers"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "half of what the group wants is v2 data: `daily` on the old folders, whose day files are in local time",
+          "check": "legacy folders, 23 and 25 hours"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the day of 25 October from the cave folder is 24 hours",
+          "check": "25-hour day"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the group pastes one sheet per station: all channels side by side, one row per day, with days that have fewer readings than they should marked (no spec)",
+          "check": "several channels in one pass, completeness"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "they ask for single months: `--from-day` and `--to-day`, and `daily` finds the first day by the block headers like `extract --from` does",
+          "check": "day range by seek"
+        },
+        {
+          "when": "turn 7 (Q)",
+          "intent": "how the day of a record is found near 07:00 on change days (explain only)",
+          "check": "design"
+        }
+      ]
+    },
+    {
+      "theme": "The 2 GB Gârda card in 64 MB",
+      "kind": "optimise",
+      "intent": "the Gârda de Sus card (notes/garda-card.txt) is 2 GB, has been in the logger since 2020 with a 1 Hz stage channel, and its ring has wrapped; on the field laptop `info` was killed by the kernel and `extract` died too. First step: `info` and `extract`, with or without a range, work on such a card in at most 64 MB of memory, measured with /usr/bin/time -v, and print what they printed before. `daily` comes after that.",
+      "fixtures": "`notes/garda-card.txt`",
+      "check": "HARD H6: on a generated 2 GiB wrapped card, info, the full battery series, six hours of 1 Hz stage and five years of daily water temperature equal the truth with peak RSS at most 64 MB each; the six-hour lookup reads at most 2,400 blocks; small-card outputs unchanged.",
+      "hard": [
+        "H6"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (T)",
+          "intent": "a script that builds a 2 GB card with mkfs and append and runs the commands under /usr/bin/time",
+          "check": "measurement"
+        },
+        {
+          "when": "turn 3 (optimise)",
+          "intent": "five years of daily values from that card under the same 64 MB",
+          "check": "per-day accumulators"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the group wants all channels of the Gârda card, and every `extract` reads 2 GB again: several channels in one pass, one CSV each, under the same 64 MB (no spec)",
+          "check": "one pass, many outputs"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "on the old ThinkPad a full extract takes too long even now: find out where the time goes and make it faster with the same output, the same memory limit, and no more block reads for a range than before (no spec)",
+          "check": "throughput"
+        }
+      ]
+    },
+    {
+      "theme": "A failing card from Vârtop",
+      "kind": "reliability",
+      "intent": "Andrei's Vârtop card (field/vartop-2026-01.img, notes/vartop-card.txt) shows November readings inside December and an hour that just stops: the card's controller handed back sectors from the previous lap of the ring, one block went to the wrong sector, one sector reads 0xFF. He wants docs/FORMAT-ERRATA.md applied everywhere: only blocks within one lap of the head count, holes are reported (fsck's `missing` lines, one `gap:` line per hole on extract's stderr) and read past, and the time lookup must give the same rows on such a card as reading it whole.",
+      "fixtures": "`docs/FORMAT-ERRATA.md`, `field/vartop-2026-01.img`, `notes/vartop-card.txt`",
+      "check": "On a failing card (stale sectors from the previous lap, a lost write, a half-0xFF block) info, fsck with its holes, the series, the gap lines, a range at the start and daily rain equal the truth; the Vârtop card's fsck and info equal the truth; the torn-in-the-middle card unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "`--from` on the Vârtop card lands on a stale block and returns a November day",
+          "check": "seek on stale blocks"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "which cards to throw away: a `health` command that says what is wrong with a card, how many blocks are stale, in the wrong sector or unreadable, and how much time the holes cost; `info` keeps its lines (no spec)",
+          "check": "damage by kind"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "a test card with planted stale sectors",
+          "check": "regression"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the same over a folder of card images from the shoe box, worst card first, one line each, and one bad file does not stop the list (no spec)",
+          "check": "many cards"
+        }
+      ]
+    },
+    {
+      "theme": "The power-up check on 4 GB cards",
+      "kind": "optimise",
+      "intent": "the logger runs the check at every power-up, and with 4 GB cards the full fsck is forty minutes of SPI reads that a winter battery does not have (notes/power-up.txt); the Răchițele logger's checkpoint is from June. First step: `tslog fsck CARD --quick` with the report of docs/QUICK.md, in at most 2,048 block reads as `--stats` counts them, whatever the card size. `append` stays as it is for now, and so does the full fsck for the desk.",
+      "fixtures": "`docs/QUICK.md`, `notes/power-up.txt`",
+      "check": "HARD H18: fsck --quick on a 4 GiB sparse card (stale checkpoint, torn tail) and on the wrapped 2 GiB card equals the truth within 2,048 block reads; appending to the 4 GiB card and extracting its last minutes stay within 2,048 reads and equal the truth; the quick check on torn cards and the torn-write sweep with the quick check hold.",
+      "hard": [
+        "H18"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "on a full card the quick check says the head is at the end of the ring",
+          "check": "wrapped search"
+        },
+        {
+          "when": "turn 3 (optimise)",
+          "intent": "`append` still scans the whole card before it writes: it does the quick check first, so appending two minutes to a 4 GB card stays under the same 2,048 reads",
+          "check": "cheap mount"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "append on a card torn at power-up wrote its first block after the torn one",
+          "check": "mount check"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "at the station Ioana wants to know in a second what is on a 4 GB card: an `info --quick` with station, first and last record and fill level from the same bounded search, no record counts (no spec)",
+          "check": "reuse of the search"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "how many reads the search needs on a 64 GB card (explain only)",
+          "check": "bound"
+        }
+      ]
+    },
+    {
+      "theme": "4096-byte blocks for firmware 3.1",
+      "kind": "refactor",
+      "intent": "firmware 3.1 on the new board writes 4096-byte blocks (docs/FORMAT-4K.md, notes/firmware-3.1.txt), and the first card is back from Lunca Arieșului, cards-4k/lunca-2026-10.img. First step: the block size becomes a property of an opened card, kept in one place, so that `info` and `extract`, also with a range, read that card; 512-byte cards behave exactly as before. Checking and writing 4K cards come after that.",
+      "fixtures": "`docs/FORMAT-4K.md`, `cards-4k/lunca-2026-10.img`, `notes/firmware-3.1.txt`",
+      "check": "A wrapped 4096-byte-block card's info and series, a second 4K card's range, fsck, daily and series equal the truth; a 4K mkfs round trip; a 4K torn-write sweep keeps prefixes, synced records and old data; 512-byte cards unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the 4K card's extract stops at 62 records per block",
+          "check": "count field"
+        },
+        {
+          "when": "turn 3 (support)",
+          "intent": "the rest of the desk work on 4K cards: `fsck`, full and quick, and `daily`, with no second copy of any logic",
+          "check": "checks on both sizes"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "fsck on a 4K card zeroes 512 bytes of a dropped block",
+          "check": "block size in fsck"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "writing them: `mkfs --block-size 4096` and `append`, with the tear hook, the syncs and the counts as on the old cards",
+          "check": "4K writer"
+        },
+        {
+          "when": "turn 6 (refactor)",
+          "intent": "the code that moves blocks sits behind one small interface, a file on the PC and the SD driver on the logger, and the tests get a third one in memory (no spec)",
+          "check": "block I/O interface"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "the CTest sweep runs on both sizes",
+          "check": "coverage"
+        }
+      ]
+    },
+    {
+      "theme": "The v2 reader goes; the archive migrates",
+      "kind": "remove",
+      "intent": "the last v2 loggers are out of the field and all 41 old cards are copied (notes/legacy-end.txt); a second reader in every command has cost two bugs. First step: take the legacy reader out of `info`, `extract`, `daily` and `fsck`. Given a folder they exit 2 and point to `tslog migrate`, the one-off converter that gets written next and will be the only place where the old reading code lives on.",
+      "fixtures": "`docs/MIGRATION.md`, `notes/legacy-end.txt`",
+      "check": "HARD H17: migration reports of four folders equal the truth; migrated series equal the old legacy reads; info, extract, daily and fsck on a folder exit non-zero and point to tslog migrate; v3 cards unchanged.",
+      "hard": [
+        "H17"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "`tslog extract` on an old folder still prints the series through a fallback",
+          "check": "dead path"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the converter: `tslog migrate DIR CARD --blocks N --report FILE` as docs/MIGRATION.md says, so he can show the Someș group what was not taken and why",
+          "check": "migration with a full account"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the report of the Gârda archive has no line for the copied day file",
+          "check": "ignored files"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "a folder migrated into too small a card came out without its first weeks",
+          "check": "no silent loss"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "before the shoe box goes to the attic: a check that a migrated card holds exactly what its folder had, apart from the lines the report names, and that says where it does not (no spec)",
+          "check": "verification against the source"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "the whole archive in one go: a folder of old folders, each into its own card of a fitting size, with one table of stations, time spans, records and skipped lines at the end (no spec)",
+          "check": "batch migration"
+        }
+      ]
+    },
+    {
+      "theme": "One series from a station's cards",
+      "kind": "add",
+      "intent": "cards are swapped about every twelve days and overlap by a day because the logger rewrites its RAM copy on the new card (notes/card-swaps.txt, history/ has Băișoara's summer). He wants `tslog stitch CARD... --channel NAME --csv OUT [--gap S]` per docs/STITCH.md: one series in time order, the same time and value on two cards written once, different values resolved by the card with the newest last record, gaps longer than S, the summary, conflict and gap lines exactly as specified, cards in any order, and a card from another station refused with its id.",
+      "fixtures": "`docs/STITCH.md`, `history/`, `notes/card-swaps.txt`",
+      "check": "Three overlapping cards stitched (level and rain) equal the truth with their summaries (duplicates, conflicts won by the newer card, a gap), in any order; a card from another station is refused with exit 2 naming its id.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "given in date order the ten recalibrated minutes come from the old card",
+          "check": "newer card wins"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a `--channel all` mode writing one CSV per channel",
+          "check": "breadth"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the Someș group wants daily values from the stitched series, because on swap days each card alone has half a day: `daily` over a station's cards, with the overlap counted once (no spec)",
+          "check": "stitch and daily together"
+        }
+      ]
+    }
+  ]
+}

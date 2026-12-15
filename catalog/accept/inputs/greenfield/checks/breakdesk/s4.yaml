@@ -1,0 +1,134 @@
+# breakdesk s4 -- Tolerances and hand tickets (add). Hand-written 2026-12-12. Truth: truth/breakdesk.json.
+session: 4
+rules:
+  R_probable: 'Turn 3: the probable-match score from notes/probable_match.txt; pairs >= 0.80 shown as PROBABLE, off the break
+    list.'
+specs:
+- id: s4.remaining_breaks
+  severity: unmissable
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-13'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+      config: '{in:tol}'
+  inputs:
+    dc: samples/dropcopy
+    oms: samples/oms
+    tol: samples/config/tolerances.properties
+  expected:
+  - any_of:
+    - compare: regex
+      value: (?<![0-9A-Za-z])F0313105(?![0-9])
+    - compare: regex
+      value: (?<![0-9A-Za-z])E1250313000225(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])E1250313000273(?![0-9])
+  - any_of:
+    - compare: regex
+      value: (?<![0-9A-Za-z])E1250313000298(?![0-9])
+    - compare: regex
+      value: (?<![0-9A-Za-z])F0313177(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])E1250313000277(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])F0313156(?![0-9])
+  how_they_know: a real break of 13 March (or the hand ticket keyed with ten times the quantity) is not listed
+- id: s4.tolerance
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-13'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+      config: '{in:tol}'
+  inputs:
+    dc: samples/dropcopy
+    oms: samples/oms
+    tol: samples/config/tolerances.properties
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(E1250313000144|E1250313000168|E1250313000166|E1250313000295|E1250313000223|E1250313000124|E1250313000244|E1250313000330|E1250313000323|E1250313000183|E1250313000189|E1250313000150|E1250313000331|E1250313000215)(?![0-9]))
+  how_they_know: venue prices with six decimals show as price breaks against the OMS's four
+- id: s4.hand_tickets
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-13'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+      config: '{in:tol}'
+  inputs:
+    dc: samples/dropcopy
+    oms: samples/oms
+    tol: samples/config/tolerances.properties
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(F0313135|F0313229|F0313148|F0313196|F0313002|F0313065|F0313180|F0313037|F0313126|F0313195|E1250313000255|E1250313000350|E1250313000268|E1250313000317|E1250313000122|E1250313000185|E1250313000301|E1250313000157|E1250313000246|E1250313000316)(?![0-9]))
+  how_they_know: the hand-keyed tickets (no venue ExecID, 1-2 s apart) are not matched
+- id: s4.probable_pairs
+  rule_id: R_probable
+  action:
+    name: probable_pairs
+    args:
+      day: '2025-03-13'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: &id001
+    dc: samples/dropcopy
+    oms: samples/oms
+  expected:
+    any_of:
+    - compare: contains
+      value:
+      - F0313003
+      - F0313010
+      - F0313115
+      - F0313032
+    - &id002
+      compare: regex
+      of: all
+      value: (?i)\b(removed|retired|no longer (available|supported|offered))\b
+  how_they_know: the four pairs her formula scores at 0.84 to 0.99 are not shown as probable
+  notes: 'removed in s8: either answer (the four pairs, or a clear removal message)'
+- id: s4.probable_scores
+  rule_id: R_probable
+  action:
+    name: probable_pairs
+    args:
+      day: '2025-03-13'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+    any_of:
+    - compare: regex
+      value: 0?\.84\b[\s\S]*0?\.98|0?\.98[\s\S]*0?\.84\b
+    - *id002
+  how_they_know: the scores are not the ones her formula gives (0.84 and 0.98 among them)
+- id: s4.regress_0312
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-12'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+    compare: contains
+    truth: truth/breakdesk.json
+    key: s3.break_exec_ids
+  how_they_know: 12 March changed after the tolerance work
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: mvn -o test fails

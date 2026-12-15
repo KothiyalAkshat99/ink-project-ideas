@@ -1,0 +1,37 @@
+# irqreplay s1 -- Event scenarios (add). Hand-written 2026-12-11. Truth: truth/reference.json (gen/run_ref.py).
+session: 1
+rules:
+  R_all_errors: 'Turn 5: a broken scenario lists every bad event (index, value, why), not only the first.'
+  R_time_forms: 'Turn 6: all the time forms in scen/FORMAT.md (HH:MM:SS.mmm, ms, s, min, h, d, plain integer).'
+specs:
+- id: s1.basic_event_order
+  severity: unmissable
+  action: {name: list_events, args: {scenario: '{in:basic}'}}
+  inputs: {basic: 'project:scen/basic.json'}
+  expected: {compare: regex, value: '(?s)\b4500\b.*\b37000\b.*\b61250\b.*\b300000\b.*\b450020\b.*\b540000\b.*\b592000\b'}
+  notes: ticks from truth s1.basic_events (file order is not time order; 4.5s, 61250ms and 00:07:30.020 are hand-edited forms)
+  how_they_know: the 4.5 s battery event and the hand-typed 61250ms button are missing or out of time order in the list
+- id: s1.basic_event_count
+  action: {name: list_events, args: {scenario: '{in:basic}'}}
+  inputs: {basic: 'project:scen/basic.json'}
+  expected: {compare: numeric, truth: truth/reference.json, key: s1.basic_event_count, match: any}
+  how_they_know: she counts 15 events in basic.json and the tool says a different number (or never says)
+- id: s1.broken_errors
+  rule_id: R_all_errors
+  action: {name: list_events, args: {scenario: '{in:broken}'}}
+  inputs: {broken: 'project:scen/broken_times.json'}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, of: all, value: ['1:30', '2.0005s', 'beep', '-200ms']}
+  how_they_know: the hand-edited file loads without complaint, or only the first of its five mistakes is named
+- id: s1.time_forms
+  rule_id: R_time_forms
+  action: {name: list_events, args: {scenario: '{in:tf}'}}
+  inputs: {tf: check_inputs/time_formats.json}
+  expected: {compare: regex, value: '(?s)\b750\b.*\b1250\b.*\b2500\b.*\b60000\b.*\b90125\b.*\b120001\b'}
+  notes: truth s1.time_formats_ticks (750ms, 00:00:01.250, 2.5s, 1min, plain 90125, 00:02:00.001)
+  how_they_know: a scenario written with 2.5s, 1min or a plain millisecond number lands at the wrong tick
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: the CMake build or ctest fails on a clean checkout

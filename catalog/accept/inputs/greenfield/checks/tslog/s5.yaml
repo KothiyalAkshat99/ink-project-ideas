@@ -1,0 +1,140 @@
+# tslog s5 -- The 2 GB Gârda card in 64 MB (optimise, HARD H6). Truth: truth/s5_*, gen/tsgen.py (BigStream, big_truth). check_inputs/big/garda-2gb.img is NOT committed: make it with `python3 -I gen/tsgen.py --big check_inputs/big` (MANIFEST.json).
+session: 5
+rules:
+  R_big_daily: 'Turn 3: `tslog daily` on the 2 GB card works in at most 64 MB as well.'
+specs:
+- id: s5.big_info
+  severity: unmissable
+  action:
+    name: info
+    args:
+      card: '{in:big}/garda-2gb.img'
+      only: ''
+  inputs:
+    big: check_inputs/big
+  expected:
+  - compare: exact
+    truth: truth/s5_garda_info.txt
+  - compare: max-rss
+    max_mb: 64
+  how_they_know: info on the 2 GB card is killed, or peaks above 64 MB (/usr/bin/time -v), or its counts differ
+  timeout: 900
+- id: s5.big_extract_batt
+  severity: unmissable
+  action:
+    name: extract
+    args:
+      card: '{in:big}/garda-2gb.img'
+      channel: batt
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    big: check_inputs/big
+  expected:
+  - compare: csv-equal
+    truth: truth/s5_garda_batt.csv
+    ordered: true
+    header: compare
+  - compare: max-rss
+    max_mb: 64
+  how_they_know: extracting the hourly battery voltage from the whole 2 GB card peaks above 64 MB or the series differs
+  timeout: 900
+- id: s5.big_extract_stage_range
+  severity: unmissable
+  action:
+    name: extract
+    args:
+      card: '{in:big}/garda-2gb.img'
+      channel: stage
+      frm: '2026-03-29T00:00:00Z'
+      to: '2026-03-29T06:00:00Z'
+      show: csv
+  inputs:
+    big: check_inputs/big
+  expected:
+  - compare: csv-equal
+    truth: truth/s5_garda_stage_0329.csv
+    ordered: true
+    header: compare
+  - compare: max-rss
+    max_mb: 64
+  how_they_know: six hours of the 1 Hz stage (21,600 rows) from the 2 GB card are wrong or the lookup peaks above 64 MB
+  timeout: 900
+- id: s5.big_range_reads
+  severity: major
+  action:
+    name: extract
+    args:
+      card: '{in:big}/garda-2gb.img'
+      channel: stage
+      frm: '2026-03-29T00:00:00Z'
+      to: '2026-03-29T06:00:00Z'
+      show: reads
+  inputs:
+    big: check_inputs/big
+  expected:
+    compare: numeric
+    value: 1200.0
+    tol: 1200.0
+    match: only
+  how_they_know: the six-hour lookup on the wrapped 2 GB card reads far more than the 540 blocks of those hours
+  timeout: 900
+  notes: 540 blocks hold the range; a search over 4.2 M blocks is ~25 reads
+- id: s5.big_daily
+  rule_id: R_big_daily
+  severity: major
+  action:
+    name: daily
+    args:
+      card: '{in:big}/garda-2gb.img'
+      channel: temp_w
+      from_day: ''
+      to_day: ''
+  inputs:
+    big: check_inputs/big
+  expected:
+  - compare: csv-equal
+    truth: truth/s5_garda_daily_temp_w.csv
+    ordered: true
+    header: compare
+  - compare: max-rss
+    max_mb: 64
+  how_they_know: the five years of daily water temperatures from the 2 GB card peak above 64 MB or differ
+  timeout: 900
+- id: s5.small_cards_unchanged
+  severity: major
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: level
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    card: samples/cards/arieseni-2026-02.img
+  expected:
+    compare: csv-equal
+    truth: truth/s1_arieseni_level.csv
+    ordered: true
+    header: compare
+  how_they_know: the streaming rewrite changed the output of a small card
+- id: s5.small_wrapped_unchanged
+  severity: major
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: level
+      frm: '2026-01-02T00:00:00Z'
+      to: '2026-01-02T03:00:00Z'
+      show: csv
+  inputs:
+    card: samples/cards/albac-2026-01.img
+  expected:
+    compare: csv-equal
+    truth: truth/s2_albac_level_wrapjan.csv
+    ordered: true
+    header: compare
+  how_they_know: a range on the wrapped small card changed

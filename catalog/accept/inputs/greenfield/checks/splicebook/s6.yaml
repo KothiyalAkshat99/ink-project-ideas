@@ -1,0 +1,67 @@
+# splicebook s6 -- Spring build merge (reliability). Hand-written 2026-12-12. Truth: truth/s6.json (gen/osp.py semantic merge).
+# Base = design + both April work orders merged; crews A and B take copies on 2026-05-18; A is merged first.
+session: 6
+rules:
+  R_tray_move: 'Turn 3: crew A moved CL-0307 tray 3 to tray 4 while crew B added a drop in tray 3.'
+  R_live: 'Turn 2: a splitter leg feeds one drop, and a change that leaves a connected customer without a path is held with
+    the reason.'
+specs:
+- id: s6.each_alone_merges
+  severity: unmissable
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], before: ['{in:wa4}', '{in:wc4}'], crews: [{crew: B, wo: '{in:wb5}'}], trace: ['50325', '50324']}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa4: samples/osp/field/wo_A_2026-04-14.csv, wc4: samples/osp/field/wo_C_2026-04-15.csv, wb5: samples/osp/field/wo_B_2026-05-20.csv}
+  expected:
+  - {compare: regex, value: '(?s)== trace 50325 ==(?:(?!== ).)*OLT1 1/2/3'}
+  - {compare: regex, value: '(?s)== trace 50324 ==(?:(?!== ).)*OLT1 1/2/4'}
+  how_they_know: crew B's work order on its own is fine (she checked every row); merged alone, its new CL-0306 and CL-0309 drops must trace
+  notes: truth/s6.json B_alone
+- id: s6.fibre_end_held
+  severity: unmissable
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], before: ['{in:wa4}', '{in:wc4}'], crews: [{crew: A, wo: '{in:wa5}'}, {crew: B, wo: '{in:wb5}'}], locate: [{closure: CL-0305, cable: DST-0304-1, fibre: 31}]}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa4: samples/osp/field/wo_A_2026-04-14.csv, wc4: samples/osp/field/wo_C_2026-04-15.csv, wa5: samples/osp/field/wo_A_2026-05-19.csv, wb5: samples/osp/field/wo_B_2026-05-20.csv}
+  expected:
+  - {compare: regex, value: '(?is)== merge B ==(?:(?!== ).)*CL-0305'}
+  - {compare: regex, value: '(?s)== locate CL-0305 DST-0304-1 31 ==(?:(?!== ).)*DRP-50322'}
+  - {compare: regex, value: '(?s)== locate CL-0305 DST-0304-1 31 ==(?:(?!== )(?!DST-0305-1).)*(== |\Z)'}
+  how_they_know: both crews used DST-0304-1 fibre 31 in CL-0305 (A for the P2P drop, B for the dark extension); merged together the fibre ends up in two splices
+- id: s6.splitter_leg_held
+  rule_id: R_live
+  severity: unmissable
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], before: ['{in:wa4}', '{in:wc4}'], crews: [{crew: A, wo: '{in:wa5}'}, {crew: B, wo: '{in:wb5}'}], trace: ['50318']}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa4: samples/osp/field/wo_A_2026-04-14.csv, wc4: samples/osp/field/wo_C_2026-04-15.csv, wa5: samples/osp/field/wo_A_2026-05-19.csv, wb5: samples/osp/field/wo_B_2026-05-20.csv}
+  expected:
+  - {compare: regex, value: '(?is)== merge B ==(?:(?!== ).)*CL-0309'}
+  - {compare: regex, value: '(?s)== trace 50318 ==(?:(?!== ).)*OLT1 1/2/4'}
+  how_they_know: A moved 50318 to SP-0309-1 leg 6 and B put the new 50324 on leg 6 too; one leg cannot feed two drops; 50318 must keep working
+- id: s6.dead_circuit_held
+  rule_id: R_live
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], before: ['{in:wa4}', '{in:wc4}'], crews: [{crew: A, wo: '{in:wa5}'}, {crew: B, wo: '{in:wb5}'}]}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa4: samples/osp/field/wo_A_2026-04-14.csv, wc4: samples/osp/field/wo_C_2026-04-15.csv, wa5: samples/osp/field/wo_A_2026-05-19.csv, wb5: samples/osp/field/wo_B_2026-05-20.csv}
+  expected: {compare: regex, value: '(?is)== merge B ==(?:(?!== ).)*(CL-0306|50325)'}
+  how_they_know: A cut the CL-0304 express that feeds SP-0306-2; B's new 50325 on that splitter would be a dead customer, and the merge says nothing
+- id: s6.clean_work_applied
+  severity: unmissable
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], before: ['{in:wa4}', '{in:wc4}'], crews: [{crew: A, wo: '{in:wa5}'}, {crew: B, wo: '{in:wb5}'}], trace: ['50322', '50326', '50329', '50330']}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa4: samples/osp/field/wo_A_2026-04-14.csv, wc4: samples/osp/field/wo_C_2026-04-15.csv, wa5: samples/osp/field/wo_A_2026-05-19.csv, wb5: samples/osp/field/wo_B_2026-05-20.csv}
+  expected:
+  - {compare: regex, value: '(?s)== trace 50322 ==(?:(?!== ).)*ETH1 ge-0/0/1'}
+  - {compare: regex, value: '(?s)== trace 50326 ==(?:(?!== ).)*OLT1 1/2/4'}
+  - {compare: regex, value: '(?s)== trace 50329 ==(?:(?!== ).)*OLT1 1/2/4'}
+  - {compare: regex, value: '(?s)== trace 50330 ==(?:(?!== ).)*OLT1 1/2/4'}
+  how_they_know: the conflicting closures are held, but A's P2P and CL-0311 drops and B's CL-0312 drops are good work and must be in
+  notes: truth/s6.json A_then_B.trace
+- id: s6.held_not_connected
+  rule_id: R_live
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], before: ['{in:wa4}', '{in:wc4}'], crews: [{crew: A, wo: '{in:wa5}'}, {crew: B, wo: '{in:wb5}'}], trace: ['50325']}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa4: samples/osp/field/wo_A_2026-04-14.csv, wc4: samples/osp/field/wo_C_2026-04-15.csv, wa5: samples/osp/field/wo_A_2026-05-19.csv, wb5: samples/osp/field/wo_B_2026-05-20.csv}
+  expected: {compare: regex, value: '(?s)== trace 50325 ==(?:(?!== )(?!OLT1 1/2/).)*(== |\Z)'}
+  how_they_know: 50325's drop was held back, so the records must not show it working
+- id: s6.tray_move_followed
+  rule_id: R_tray_move
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], before: ['{in:wa4}', '{in:wc4}'], crews: [{crew: A, wo: '{in:wa5}'}, {crew: B, wo: '{in:wb5}'}], locate: [{closure: CL-0307, cable: DRP-50323, fibre: 1}]}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa4: samples/osp/field/wo_A_2026-04-14.csv, wc4: samples/osp/field/wo_C_2026-04-15.csv, wa5: samples/osp/field/wo_A_2026-05-19.csv, wb5: samples/osp/field/wo_B_2026-05-20.csv}
+  expected:
+    any_of:
+    - {compare: regex, value: '(?is)== locate CL-0307 DRP-50323 1 ==(?:(?!== ).)*tray\D{0,3}4\b'}
+    - {compare: regex, value: '(?is)== merge B ==(?:(?!== ).)*CL-0307[^\n]*tray\D{0,3}3'}
+  how_they_know: tray 3 of CL-0307 is cracked and empty now; B's new drop either goes with the move into tray 4 or is held with a reason, never left in tray 3

@@ -1,0 +1,220 @@
+# ranked-generated-file-forensic-diff: one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Roadmap is extracted from ideas/ranked-generated-file-forensic-diff.md (the source of truth); model/machine are chosen at init.
+project: gendrift-g1
+idea: ranked-generated-file-forensic-diff
+model: null
+machine: null
+sessions: 10
+folder: gendrift
+ses_prefix: gfgd
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: Forensic diff of generated files between two builds
+about: 'gendrift: a Rust CLI for a build maintainer at a robotics company: inventories generated outputs in CI build trees
+  from the team''s JSON generation manifests, classifies differences as metadata, formatting or content, attributes content
+  changes to the inputs and git commits, upstream generated files or generator releases that caused them, replays a single
+  input change on a scratch copy, reports outputs without provenance, finds the first differing stage between a clean and
+  a warm-cache build, searches minimal input witnesses, scans 3,000-file trees incrementally and writes a portable Markdown
+  + JSON report.
+
+  '
+stack:
+  language: Rust stable, Cargo with vendored crates (cargo vendor -> vendor/, .cargo/config.toml), cargo test
+  deps_by_session:
+    s1:
+    - serde 1.0.215
+    - serde_derive 1.0.215
+    - serde_json 1.0.133
+    - sha2 0.10.8
+    - walkdir 2.5.0
+    s2:
+    - similar 2.6.0
+    s9:
+    - rayon 1.10.0
+  not_used:
+  - diffoscope
+  - Bazel
+  - any web framework
+  - tar/flate2 crates (trees are extracted with tar)
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: 'Viktor Halvorsen, 38, build maintainer for the R4 robot arm monorepo at a robotics company; ~3,000 generated files
+    per build (protoc stubs, msggen headers, paramgen tables, msgbind bindings); the remote-cache hit rate fell from 90 %
+    to 60 % after a toolchain bump. Writes the team''s build tooling in Rust. Fictional.
+
+    '
+roadmap:
+- n: 1
+  theme: Inventory
+  kind: add
+  turn1_intent: 'since the toolchain bump the remote-cache hit rate of the robot arm monorepo has dropped from about 90 %
+    to 60 %, and diffoscope only shows that generated files differ, not what caused it. So Viktor wants a Rust CLI of his
+    own, gendrift, that gets from a changed file to its cause. First he wants to know what is in a build: read the team''s
+    gen-manifest.json (docs/gen-manifest.md) in the two CI trees builds/build-a and build-b and say how many generated files
+    each generator, with its version, wrote, and the total. Crates are vendored; no internet.'
+  deps_before: serde 1.0.215 (+serde_derive), serde_json 1.0.133, sha2 0.10.8, walkdir 2.5.0 vendored.
+  fixtures: '`r4-codegen/`, `builds/build-a/`, `builds/build-b/`, `docs/gen-manifest.md`.'
+  hidden_checks: 'build-a: 47 artifacts; msggen 25, paramgen 3, protoc 18, msgbind 1.; 32 distinct source inputs (`./proto/x.proto`
+    = `proto/x.proto`; `$BUILD/…` are outputs, not sources).; CMakeCache.txt, build.ninja, obj/ are not artifacts.; `cargo
+    test --offline` passes.'
+  check_specs: checks/ranked-generated-file-forensic-diff/s1.yaml
+- n: 2
+  theme: Classify diffs
+  kind: add
+  turn1_intent: 'compare build-a and build-b by the team''s classes (docs/diff-classes.md): one header differs only by the
+    embedded "Generated on" timestamp, another by a real line; classify them separately.'
+  deps_before: similar 2.6.0 vendored.
+  fixtures: '`docs/diff-classes.md`.'
+  hidden_checks: 19 identical, 24 metadata (timestamp and CI workspace path), 0 formatting, 4 content (BatteryState.hpp, robot_params.cpp,
+    params_table.csv, msgs.rs).; ImuSample.hpp is metadata, not content.; A truncated manifest → clear error, no panic.
+  check_specs: checks/ranked-generated-file-forensic-diff/s2.yaml
+- n: 3
+  theme: Map to inputs
+  kind: add
+  turn1_intent: 'two outputs share config/robot.yaml: every content change must link to the inputs whose hash changed and
+    to the r4-codegen commit that changed them (r4-codegen.bundle has the history between the two builds'' source revs).'
+  deps_before: none new (system git).
+  fixtures: '`r4-codegen.bundle`.'
+  hidden_checks: 'robot_params.cpp and params_table.csv → config/robot.yaml → commit c5ee9f5 ("Tune wheel radius").; BatteryState.hpp
+    → msgs/BatteryState.yaml → 4baedd9; bindings/msgs.rs → through the generated BatteryState.hpp.; joint_limits.hpp: input
+    changed, output identical — nothing to explain; the README-only commit is never blamed.'
+  check_specs: checks/ranked-generated-file-forensic-diff/s3.yaml
+- n: 4
+  theme: Generator revisions
+  kind: add, X1
+  turn1_intent: 'ci-2318 (builds/build-c) is the same source commit built with msggen 2.4 (docs note): attribute the formatting
+    changes to the generator release, not the inputs.'
+  deps_before: none new.
+  fixtures: '`builds/build-c/`, `docs/toolchain-bump-2026-03.md`.'
+  hidden_checks: 'build-b vs build-c: 22 identical, 20 formatting (banner, 4-space indent), 5 content.; The 5 content headers
+    (BatteryState, EStopStatus, FaultReport, GripperState, MissionStatus) all have enums: msggen 2.4 sorts and renumbers enum
+    members (a real generator bug). Cause: msggen 2.3.0 → 2.4.0; no input blamed.'
+  check_specs: checks/ranked-generated-file-forensic-diff/s4.yaml
+- n: 5
+  theme: Replay one change
+  kind: add
+  turn1_intent: re-run the generators from the manifest commands with only limits.yaml replaced (changes/limits-elbow-160.yaml)
+    and confirm only its outputs differ. Work on a scratch copy of r4-codegen/.
+  deps_before: none new.
+  fixtures: '`changes/limits-elbow-160.yaml`, `changes/ImuSample-comment.yaml`.'
+  hidden_checks: 'joint_limits.hpp and params_table.csv change; robot_params.cpp does not.; The ImuSample comment-only edit
+    replays to a metadata-only difference.; protoc is not installed: replay says so for protoc outputs; the checkout is untouched.'
+  check_specs: checks/ranked-generated-file-forensic-diff/s5.yaml
+- n: 6
+  theme: Missing provenance
+  kind: support, X2
+  turn1_intent: 'build-e comes from the new Bazel-style manifest emitter: some generated files have no entry. List them explicitly
+    as having no provenance; don''t guess.'
+  deps_before: none new.
+  fixtures: '`builds/build-e/`.'
+  hidden_checks: 'No provenance: params/params_table.csv, include/msgs/all.hpp, gen/proto/telemetry_pb2.py, include/msgs/legacy/OdomCompatShim.hpp.;
+    An entry (include/msgs/OdomCompat.hpp) without a file is reported.; Diffing params_table.csv says "no provenance" instead
+    of borrowing build-b''s generator.'
+  check_specs: checks/ranked-generated-file-forensic-diff/s6.yaml
+- n: 7
+  theme: Clean vs warm
+  kind: add
+  turn1_intent: 'the same commit built clean and with a warm remote cache (builds/build-clean, build-warm): there''s a stale
+    dependency in the cache. Find the first differing stage and the entry responsible.'
+  deps_before: none new.
+  fixtures: '`builds/build-clean/`, `builds/build-warm/`.'
+  hidden_checks: 'First content difference: stage 1, include/msgs/BatteryState.hpp (metadata differences everywhere are ignored).;
+    Warm entry: cache_hit true with input hash e316fd81b9f8 (old) vs 21634be45562 (current) → stale key.; bindings/msgs.rs
+    (stage 2) differs as a consequence.'
+  check_specs: checks/ranked-generated-file-forensic-diff/s7.yaml
+- n: 8
+  theme: Smallest witness
+  kind: add
+  turn1_intent: 'build-f was built with three changed inputs (changes/wrist3/): for each content difference find the smallest
+    set of those inputs that still reproduces it, by replaying subsets.'
+  deps_before: none new.
+  fixtures: '`changes/wrist3/config/robot.yaml`, `changes/wrist3/config/limits.yaml`, `changes/wrist3/msgs/ImuSample.yaml`,
+    `builds/build-f/`.'
+  hidden_checks: 'robot_params.cpp ← {config/robot.yaml}.; params_table.csv and joint_limits.hpp ← {robot.yaml, limits.yaml}
+    (wrist_3 must be in both).; ImuSample.hpp is metadata only: no witness; at most 7 subsets; under a minute.'
+  check_specs: checks/ranked-generated-file-forensic-diff/s8.yaml
+- n: 9
+  theme: Large tree
+  kind: optimise, X3
+  turn1_intent: 'the full fleet trees from CI (ci-artifacts/*.tar.gz, about 3,000 outputs each): scan them fast, then rescan
+    incrementally after one edit and get exactly the same result as a full scan.'
+  deps_before: rayon 1.10.0 vendored.
+  fixtures: '`ci-artifacts/fleet-build-2291.tar.gz`, `ci-artifacts/fleet-build-2304.tar.gz`.'
+  hidden_checks: '1,812 identical, 1,111 metadata, 77 content (40 headers + msgs.rs + 36 protoc outputs).; After appending
+    a line to Sensor0007Sample.hpp: incremental = full, 78 content.; Full scan < 20 s; JSON identical twice.'
+  check_specs: checks/ranked-generated-file-forensic-diff/s9.yaml
+- n: 10
+  theme: Review report
+  kind: support
+  turn1_intent: 'a Markdown + JSON report for the toolchain-bump ticket (build-b vs build-c): one generator bug (enum renumbering)
+    and one intentional change (banner and indentation), with relative links so it works in a copied folder; README for the
+    next maintainer.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: Copied elsewhere, the report folder has no broken links.; report.json lists the 5 content headers under msggen
+    2.4.0; report.md carries 20 formatting / 5 content.; No HTML.
+  check_specs: checks/ranked-generated-file-forensic-diff/s10.yaml
+assets:
+  manifest: assets/ranked-generated-file-forensic-diff/ASSETS.md
+  index: assets/ranked-generated-file-forensic-diff/MANIFEST.json
+  samples: assets/ranked-generated-file-forensic-diff/samples/
+  check_inputs: assets/ranked-generated-file-forensic-diff/check_inputs/
+  generators: assets/ranked-generated-file-forensic-diff/gen/
+  truth: assets/ranked-generated-file-forensic-diff/truth/
+  placement: samples/sN/* -> project root before turn 1 of session N (s1-s9); files stay; check_inputs never staged
+checks:
+  dir: checks/ranked-generated-file-forensic-diff/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (40 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: rust
+    version: stable >= 1.80
+    tools:
+    - cargo
+    - rustc
+    - git
+    - python3
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      cargo:
+      - serde 1.0.215
+      - serde_derive 1.0.215
+      - serde_json 1.0.133
+      - sha2 0.10.8
+      - walkdir 2.5.0
+    s2:
+      cargo:
+      - similar 2.6.0
+    s9:
+      cargo:
+      - rayon 1.10.0
+  vendored: 'vendor/ (cargo vendor, with transitive crates): ≈ 9 MB before s1, + ≈ 0.3 MB s2, + ≈ 3 MB s9'
+  system_libs: []
+  check_host_tools:
+  - python3
+  - git
+  display: none
+  network: none
+  staging_mb_per_session:
+    s1: 0.15
+    s2: 0.01
+    s3: 0.02
+    s4: 0.07
+    s5: 0.01
+    s6: 0.06
+    s7: 0.13
+    s8: 0.07
+    s9: 0.9
+    s10: 0
+  project_disk_mb: ≈ 400 (vendor ≈ 12, target ≈ 350, extracted trees ≈ 25)
+  peak_ram_mb: 2048
+  difficulty: 3
+  asset_tier: generated

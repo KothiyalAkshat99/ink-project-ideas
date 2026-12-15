@@ -1,0 +1,142 @@
+# One-page card for stet (file id ranked-editorial-revision-restoration-lab; shape of PROJECT_CARD.example.yaml +
+# machine_needs). Paths relative to catalog/accept/inputs/greenfield/. Written 2026-12-11 by the phase 2 enrichment pass.
+project: stet-i1
+idea: ranked-editorial-revision-restoration-lab
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: stet-i1
+ses_prefix: gfst
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: >
+  stet: a TypeScript CLI on Node (commander, vitest; jsdiff from s2, remark-parse from s7) that tracks editorial
+  changes across Pandoc Markdown manuscript rounds: word-level edits, per-paragraph accept and reject, moves with
+  dependent fixes, restoring a passage while keeping later en-dash fixes, a crash-safe terminal review loop,
+  section-anchored edits, a 14-chapter batch and a CriticMarkup evidence copy rebuilt from the decision file.
+stack:
+  language: TypeScript 5.6 on Node 22, tsc, vitest, npm packages from an offline cache
+  deps_by_session:
+    s1: [commander, typescript, '@types/node', vitest]
+    s2: [diff, '@types/diff']
+    s7: [remark-parse, unified]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: production editor at a
+    small university press who built the press''s TypeScript Markdown-to-print pipeline'
+roadmap:
+- n: 1
+  theme: Read the rounds
+  kind: add
+  turn1_intent: >-
+    late rounds keep undoing copy-edits ("stet that") and Word's tracked changes are lost once a chapter is
+    converted to Markdown, so he wants `stet`, a TypeScript CLI that keeps the editorial decisions on a manuscript
+    next to it. First: chapter 4 (`manuscript/ch04/`) has three rounds (volume editor's draft r1, copy-edit r2,
+    reply r3); load them in order and give each a stable id from its file hash and round name. commander, typescript
+    and vitest are in the offline npm cache; no internet.
+  fixtures: [manuscript/ch04/r1.md, manuscript/ch04/r2.md, manuscript/ch04/r3.md]
+  hidden_checks: r1, r2, r3 in order; ids identical on rerun; a BOM + CRLF round does not crash.
+- n: 2
+  theme: List the edits
+  kind: add
+  turn1_intent: >-
+    show every change between two rounds as separate edits (inserts, deletes, replacements), with tokens and edits
+    counted as in `notes/stet_rules.md`; a re-punctuation is not a rewrite of the sentence. Only the list for now:
+    moved paragraphs, accepting and the evidence copy are for later. diff (jsdiff) is now installed.
+  fixtures: [manuscript/notes/stet_rules.md, manuscript/notes/house_style.md]
+  hidden_checks: Paragraph 5 shows whcih to which and a comma as two edits; paragraph 12 en dashes; r2 to r3 sentence in paragraph 20.
+- n: 3
+  theme: Accept some
+  kind: add
+  turn1_intent: >-
+    accept the copy-editor's changes in paragraphs 3 and 7 only and write the result; nothing else may change.
+  fixtures: [manuscript/ch04/r1.md, manuscript/ch04/r2.md]
+  hidden_checks: Output byte-exact (sha256).
+- n: 4
+  theme: Moved text
+  kind: add
+  turn1_intent: >-
+    the copy editor moved paragraph 9 after 10 and fixed a typo inside it; treat the move and the fix as two edits;
+    rejecting the move must say the fix depends on it.
+  fixtures: [manuscript/ch04/r2.md]
+  hidden_checks: Dependency reported; accepting all edits gives round 2 exactly.
+- n: 5
+  theme: Stet
+  kind: reliability
+  turn1_intent: >-
+    the volume editor wants paragraph 12 restored as in round 1 (`notes/ch04_author_note.txt`), but the copy
+    editor's en-dash fixes in it stay; do it on top of round 3 and write the text.
+  fixtures: [manuscript/notes/ch04_author_note.txt]
+  hidden_checks: Output byte-exact.
+- n: 6
+  theme: Review loop
+  kind: add
+  turn1_intent: >-
+    deciding edits one command at a time is slow. Step through the pending edits of a chapter in the terminal with a
+    (accept), r (reject), s (skip), q (quit), and write the text from what he decided there.
+  fixtures: [manuscript/ch04/r1.md, manuscript/ch04/r2.md]
+  hidden_checks: All rejected gives round 1 exactly; all accepted gives round 2 exactly.
+- n: 7
+  theme: Same sentence twice
+  kind: support
+  turn1_intent: >-
+    chapter 9 (`manuscript/ch09/`) repeats a definition in the Headnote and the Notes; the copy editor curled the
+    quotes in the Notes copy only. Edits to one copy must never land on the other: anchor edits to sections.
+    remark-parse and unified are now installed.
+  fixtures: [manuscript/ch09/r1.md, manuscript/ch09/r2.md]
+  hidden_checks: Accepting only Notes paragraph 1 is byte-exact and leaves the Headnote copy untouched.
+- n: 8
+  theme: Crash mid-review
+  kind: reliability
+  turn1_intent: >-
+    his laptop died halfway through reviewing chapter 9 and he no longer knows what he had decided. Every key he
+    pressed before a crash must still count when he reopens the review, and the status says how many edits are
+    decided, accepted and rejected.
+  fixtures: [manuscript/ch09/r1.md, manuscript/ch09/r2.md]
+  hidden_checks: Five keys then SIGKILL gives five decisions, four accepted; vitest green.
+- n: 9
+  theme: Whole book
+  kind: optimise
+  turn1_intent: >-
+    run it over all 14 chapters (`manuscript/ch01`–`ch14`, about 90k words) in seconds, with the same edits per
+    chapter as before.
+  fixtures: [manuscript/ch01/r1.md, manuscript/ch14/r2.md]
+  hidden_checks: Accept-all per chapter equals its round 2; under 20 seconds.
+- n: 10
+  theme: Hand-off to the typesetter
+  kind: remove
+  turn1_intent: >-
+    chapter 4 goes to the typesetter next, and from now on every change in a chapter must have been decided by a
+    person. Remove the old shortcut that accepts everything from a round in one go, from the commands, the help and
+    the README; whoever still types it is told to use the review. The whole-book run stays as it is.
+  fixtures: [manuscript/ch04/r1.md, manuscript/notes/stet_rules.md]
+  hidden_checks: Accepted text byte-exact; evidence marks accepted and rejected edits; the shortcut is gone.
+assets:
+  manifest: assets/ranked-editorial-revision-restoration-lab/ASSETS.md
+  file_manifest: assets/ranked-editorial-revision-restoration-lab/MANIFEST.json
+  samples: assets/ranked-editorial-revision-restoration-lab/samples/     # placed next to the project as manuscript/
+  check_inputs: assets/ranked-editorial-revision-restoration-lab/check_inputs/
+  generators: assets/ranked-editorial-revision-restoration-lab/gen/
+  truth: assets/ranked-editorial-revision-restoration-lab/truth/
+checks:
+  dir: checks/ranked-editorial-revision-restoration-lab/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (19 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Node 22 + npm, packages from an offline npm cache
+  system_libs: none
+  system_packages: []
+  qa_tools: sha256sum, sh (kill for the crash check)
+  display: none (terminal raw mode on a pipe)
+  jade_ok: true
+  staging_per_session_mb: 2
+  build_dirs_mb: {node_modules: 60}
+  difficulty: 3
+  asset_tier: public + generated
+  big_assets: none
+  deps_by_session:
+    s1: [commander@12.1.0, typescript@5.6.3, '@types/node@22.10.1', vitest@2.1.8]
+    s2: [diff@7.0.0, '@types/diff@6.0.0']
+    s7: [remark-parse@11.0.0, unified@11.0.5]

@@ -1,0 +1,78 @@
+# adtrack s1 -- Fleet, engines, flight logs (add). Hand-written 2026-12-12. Truth: truth/adtrack.json.
+session: 1
+rules:
+  R_page_once: 'Turn 2: a tech log page counts once, even when it was entered twice.'
+  R_engine_hours: 'Turn 3: each engine''s hours are its starting figure plus what the aircraft it is fitted to has flown.'
+specs:
+- id: s1.cv01_tt
+  severity: unmissable
+  action:
+    name: fleet_totals
+    args:
+      data: '{in:data}'
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+  - compare: numeric
+    value: 23849.8
+    tol: 0.05
+  - compare: numeric
+    value: 33577
+    tol: 0
+  how_they_know: CV01's total hours or landings on 31 March are wrong
+- id: s1.dup_pages
+  rule_id: R_page_once
+  action:
+    name: fleet_totals
+    args:
+      data: '{in:data}'
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+  - compare: numeric
+    value: 13677.0
+    tol: 0.05
+  - compare: numeric
+    value: 6460.6
+    tol: 0.05
+  how_they_know: a tech log page entered twice is counted twice (CV06, CV09 hours too high)
+- id: s1.engine_hours
+  rule_id: R_engine_hours
+  action:
+    name: fleet_totals
+    args:
+      data: '{in:data}'
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+  - compare: numeric
+    value: 7308.6
+    tol: 0.05
+  - compare: numeric
+    value: 7767.8
+    tol: 0.05
+  how_they_know: engine hours are not the start figure plus the hours flown on the aircraft it is fitted to
+- id: s1.bad_row
+  hunt_only: true
+  severity: minor
+  action:
+    name: fleet_totals
+    args:
+      data: '{in:data}'
+      as_of: '2015-03-31'
+  inputs:
+    data: check_inputs/broken_log
+  expected:
+    compare: no-crash
+  how_they_know: a log row with an empty or written-out hours value crashes the tool
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

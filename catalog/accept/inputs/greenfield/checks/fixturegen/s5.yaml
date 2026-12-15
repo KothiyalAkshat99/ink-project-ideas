@@ -1,0 +1,67 @@
+# fixturegen s5 -- The whole zone under a node budget (optimise, HARD H18). Truth: gen/fgmodel.py; targets from notes/full-season.txt.
+session: 5
+rules:
+  R_cost_target: 'Turn 3: the zone schedule costs under 75,000 (his hand draft costs 78,817) within the same node limit.'
+  R_budget: 'Turn 4: `--budget N` stops the search at N nodes and writes the best it has.'
+specs:
+- id: s5.full_valid
+  severity: unmissable
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/full', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "1", budget: "-", show: "check_line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\Acheck hard=0 soft=\\d+ cost=\\d+\\s*\\Z"}
+  how_they_know: "the zone season (801 games, 120 teams, five venues, zone-2026.fgc) still has hard problems by the product's own check"
+- id: s5.full_complete
+  severity: unmissable
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/full', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "1", budget: "-", show: "ids"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s5_full_ids.txt}
+  how_they_know: "the zone schedule leaves games out"
+- id: s5.full_nodes
+  severity: unmissable
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/full', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "1", budget: "-", show: "nodes"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: numeric, value: 200000, tol: 200000, match: only}
+  how_they_know: "the search reports more than 400,000 nodes (or no stats line)"
+- id: s5.full_nodes_seed2
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/full', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "2", budget: "-", show: "nodes"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: numeric, value: 200000, tol: 200000, match: only}
+  how_they_know: "with another seed the search takes more than 400,000 nodes"
+- id: s5.full_cost
+  rule_id: R_cost_target
+  severity: unmissable
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/full', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "1", budget: "-", show: "cost"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: numeric, value: 37500, tol: 37500, match: only}
+  how_they_know: "the zone schedule costs 75,000 or more (Graham's hand draft costs 78,817)"
+- id: s5.full_repeatable
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/full', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "1", budget: "-", show: "file"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: same-bytes-twice}
+  how_they_know: "the same seed gives a different zone schedule"
+- id: s5.budget_respected
+  rule_id: R_budget
+  timeout: 900
+  action: {name: schedule, args: {season: '{in:ci}/seasons/full', constraints: '{in:ci}/constraints/zone-2026.fgc', seed: "1", budget: "20000", show: "nodes"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: numeric, value: 10000, tol: 10000, match: only}
+  how_they_know: "--budget 20000 is ignored: more nodes are reported"
+- id: s5.hand_draft_line
+  severity: unmissable
+  timeout: 600
+  action: {name: check, args: {season: '{in:ci}/seasons/full', schedule: '{in:ci}/schedules/full-hand.csv', constraints: '{in:ci}/constraints/zone-2026.fgc', show: "line"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s5_hand_line.txt}
+  how_they_know: "Graham's hand draft is not judged 0 hard, 173 soft, cost 78,817"
+- id: s5.bad_draft_report
+  timeout: 600
+  action: {name: check, args: {season: '{in:ci}/seasons/full', schedule: '{in:ci}/schedules/full-bad.csv', constraints: '{in:ci}/constraints/zone-2026.fgc', show: "report"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s5_bad_report.csv, ordered: false, header: compare}
+  how_they_know: "the hand draft with 15 slips is reported with missing or extra rows"

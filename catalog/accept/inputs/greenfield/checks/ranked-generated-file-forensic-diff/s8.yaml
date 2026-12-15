@@ -1,0 +1,99 @@
+# ranked-generated-file-forensic-diff s8 -- Smallest witness (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 8
+rules: {}
+specs:
+- id: s8.robot_params
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: witness
+      b: '{in:s1}/builds/build-b'
+      src: '{in:s1}/r4-codegen'
+      target: '{in:s8}/builds/build-f'
+      change: &id001
+        config/robot.yaml: '{in:s8}/changes/wrist3/config/robot.yaml'
+        config/limits.yaml: '{in:s8}/changes/wrist3/config/limits.yaml'
+        msgs/ImuSample.yaml: '{in:s8}/changes/wrist3/msgs/ImuSample.yaml'
+      options:
+        artifact: params/robot_params.cpp
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+    s5: samples/s5
+    s6: samples/s6
+    s7: samples/s7
+    s8: samples/s8
+  expected:
+  - compare: regex
+    value: robot\.yaml
+  - compare: not-contains
+    value:
+    - limits.yaml
+    - ImuSample.yaml
+  how_they_know: robot_params.cpp needs only robot.yaml
+- id: s8.pair
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: witness
+      b: '{in:s1}/builds/build-b'
+      src: '{in:s1}/r4-codegen'
+      target: '{in:s8}/builds/build-f'
+      change: *id001
+      options:
+        artifact: params/params_table.csv
+  inputs: *id002
+  expected:
+  - compare: contains
+    value:
+    - robot.yaml
+    - limits.yaml
+  - compare: not-contains
+    value:
+    - ImuSample.yaml
+  how_they_know: params_table.csv needs both robot.yaml and limits.yaml (wrist_3 in both)
+- id: s8.all_targets
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: witness
+      b: '{in:s1}/builds/build-b'
+      src: '{in:s1}/r4-codegen'
+      target: '{in:s8}/builds/build-f'
+      change: *id001
+  inputs: *id002
+  expected:
+  - compare: contains
+    value:
+    - params/joint_limits.hpp
+    - params/params_table.csv
+    - params/robot_params.cpp
+  - compare: not-contains
+    value:
+    - ImuSample.hpp
+  how_they_know: three content targets; ImuSample.hpp is metadata only and needs no witness
+- id: s8.bounded
+  rule_id: null
+  severity: minor
+  action:
+    name: gd_task
+    args:
+      task: witness
+      b: '{in:s1}/builds/build-b'
+      src: '{in:s1}/r4-codegen'
+      target: '{in:s8}/builds/build-f'
+      change: *id001
+  inputs: *id002
+  expected:
+  - compare: timing
+    max_seconds: 60
+  how_they_know: 'at most 7 subsets of 3 inputs: well under a minute'

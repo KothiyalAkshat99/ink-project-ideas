@@ -1,0 +1,29 @@
+# bendroute s5 -- Release tails (reliability). Truth: truth/s5_pads_release.csv (Glass Pad, 1800 ms at 96 bpm =
+# ceil(1382.4) = 1383 ticks), truth/s5_pads_organ.csv (release 0).
+session: 5
+rules:
+  R_release_ceil: 'Turn 1: release ms -> ticks at the file tempo, rounded up; the channel is busy until note-off + release.'
+specs:
+- id: s5.pad_release_assignment
+  rule_id: R_release_ceil
+  action: {name: route, args: {take: '{in:take}', bends: '{in:bends}', patches: '{in:patches}', patch: Glass Pad}}
+  inputs: {take: samples/takes/pad-swells.mid, bends: samples/takes/pad-swells.bends.json, patches: samples/synths/patches.json}
+  expected: {compare: csv-equal, truth: truth/s5_pads_release.csv}
+  how_they_know: SUP-431 - the previous chord's tail bends when the next top voice glides on the same channel
+- id: s5.glide_waits_for_tail
+  action: {name: route, args: {take: '{in:take}', bends: '{in:bends}', patches: '{in:patches}', patch: Glass Pad}}
+  inputs: {take: samples/takes/pad-swells.mid, bends: samples/takes/pad-swells.bends.json, patches: samples/synths/patches.json}
+  expected:
+  - {compare: regex, value: '(?m)^12,67,3,ok'}
+  - {compare: regex, value: '(?m)^1932,64,4,ok'}
+  how_they_know: the second glide reuses channel 3 while the first glide's 1.8 s tail is still ringing
+- id: s5.organ_has_no_tail
+  action: {name: route, args: {take: '{in:take}', bends: '{in:bends}', patches: '{in:patches}', patch: Organ}}
+  inputs: {take: samples/takes/pad-swells.mid, bends: samples/takes/pad-swells.bends.json, patches: samples/synths/patches.json}
+  expected: {compare: csv-equal, truth: truth/s5_pads_organ.csv}
+  how_they_know: the organ stops dead at note-off, yet channels are held as if it had a pad release
+- id: s5.flat_tails_share
+  action: {name: route, args: {take: '{in:take}', bends: '{in:bends}', patches: '{in:patches}', patch: Glass Pad}}
+  inputs: {take: samples/takes/pad-swells.mid, bends: samples/takes/pad-swells.bends.json, patches: samples/synths/patches.json}
+  expected: {compare: regex, value: '(?m)^1920,48,2,ok'}
+  how_they_know: unbent pad notes can share with unbent tails; the next chord should stay on channel 2

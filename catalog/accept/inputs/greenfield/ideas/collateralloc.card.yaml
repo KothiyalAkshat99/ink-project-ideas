@@ -1,0 +1,215 @@
+# One-page card for collateralloc (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/collateralloc.md. Written 2026-12-12 for the new50 set (#7, round 2).
+project: collateralloc-i1
+idea: collateralloc
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: collateralloc-i1
+ses_prefix: gfcl
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'collateralloc: an offline Java 21 planner (Maven, picocli, commons-csv; Lanterna TUI from s3; ojAlgo LP from s6) that
+  allocates a bank''s bonds to Eurosystem credit, bilateral repos and margin calls under the real Eurosystem haircut table
+  (Guideline (EU) 2016/65, Table 2) and two bilateral agreements: eligibility with reasons, greedy cheapest-to-deliver, daily
+  state and substitutions, dated schedules in a small rule language, an LP with a linearised substitution penalty and concentration
+  limits, what-if scenarios, and warm-started decomposed solves for 5,000 x 40. No web output.'
+stack:
+  language: Java 21 (Temurin), Maven 3.9.9 offline, JUnit 5; picocli and commons-csv from s1, Lanterna from s3, ojAlgo from
+    s6
+  deps_by_session:
+    s1:
+    - info.picocli:picocli:4.7.6
+    - org.apache.commons:commons-csv:1.12.0
+    - org.junit.jupiter:junit-jupiter:5.11.3
+    s3:
+    - com.googlecode.lanterna:lanterna:3.1.2
+    s6:
+    - org.ojalgo:ojalgo:53.3.0
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Kaisa Lehtonen, 41, collateral
+    management engineer at a Finnish mortgage bank''s treasury, Java developer, turning a retiring allocator''s morning rules
+    into a planner'
+roadmap:
+- n: 1
+  theme: Inventory, schedules, feasibility
+  kind: add
+  turn1_intent: 'every morning two people allocate the bank''s bonds to the Eurosystem pool, the repos and the margin calls
+    by hand, and Ritva, the one who knows all the rules, retires at the end of the year. So Kaisa wants `collateralloc`, a
+    Java 21 CLI the desk can run at 08:00. First step, the Eurosystem only: load this morning''s positions (`inventory/positions_2025-10-06.csv`)
+    and the Eurosystem haircut table (`schedules/eurosystem_table2_2023-06-29.csv` with `eurosystem_categories.csv`) and show
+    for each bond the haircut and the value after haircut, or that the table does not take it. Maven runs offline; picocli,
+    commons-csv and JUnit 5 are in the local repository.'
+  fixtures:
+  - inventory/positions_2025-10-06.csv
+  - obligations/obligations_2025-10-06.csv
+  - schedules/eurosystem_table2_2023-06-29.csv
+  - schedules/eurosystem_categories.csv
+  - schedules/nordhavn_schedule_2024-03-01.txt
+  - schedules/kvarnby_schedule_2024-09-01.txt
+  hidden_checks: covered 2056 bond ECB 10.0 / Kvarnby 12.0; CQS-3 sovereign ECB 8.5; zero 2056 ECB 9.0; own issue (close link),
+    USD bond, CQS 4 named; ECB capacity 2 213 554 808.00
+- n: 2
+  theme: Morning greedy and sticky
+  kind: add
+  turn1_intent: 'Ritva has written down how she allocates in the morning (`notes/allocation_rules_from_ritva.txt`), and
+    the desk wants the machine to make the first plan of the day her way. Make her rules the allocator for every obligation
+    of the morning, under the Eurosystem table and the Nordhavn and Kvarnby agreements in `schedules/` (the Eurosystem takes
+    no own issue and only euro bonds): a plan with nominal, value and daily cost per line (market value × bps / 10 000 /
+    360), the total cost, and any shortfall named.'
+  fixtures:
+  - notes/allocation_rules_from_ritva.txt
+  - state/allocation_2025-10-03.csv
+  hidden_checks: greedy cost 4 105.22/day, 48 lines, ECB 860 000 171.34; sticky cost 4 223.45, 6 lines changed
+- n: 3
+  theme: The desk's TUI
+  kind: add
+  turn1_intent: 'the two allocators work in a terminal and will not read plan files, so the planner gets a screen: a Lanterna
+    TUI that opens the day''s plan as a grid by obligation, with bond, nominal, value, haircut and cost, and for the selected
+    bond a pane that says why it cannot go to the other obligations, the same line `explain ISIN --obligation REPO-NHB-1`
+    gives at the prompt ("not eligible for REPO-NHB-1: credit quality step 3"). Look only for now; nothing on the screen
+    changes the plan yet. Lanterna is in the local repository.'
+  fixtures:
+  - state/allocation_2025-10-03.csv
+  hidden_checks: pinned bond appears in its obligation; explain names the rule
+- n: 4
+  theme: Day to day
+  kind: add
+  turn1_intent: 'so far every plan starts from a file somebody saved by hand. Now each day''s plan is kept, and the next
+    morning starts from it: on Tuesday (`inventory/positions_2025-10-07.csv`, `obligations/obligations_2025-10-07.csv`)
+    the desk loads the new files and plans from Monday''s saved plan, with the sticky setting on as they run it every day.
+    One bond was sold on Monday evening, one is new, and the Eurosystem needs 905 M.'
+  fixtures:
+  - inventory/positions_2025-10-07.csv
+  - obligations/obligations_2025-10-07.csv
+  hidden_checks: sold XS0931048994 replaced in ECB-CREDIT; 9 lines changed; cost 4 314.44
+- n: 5
+  theme: Dated schedules
+  kind: support
+  turn1_intent: 'Nordhavn sent an amendment to its agreement (`notes/nordhavn_amendment_2025-10-08.txt`), in force from
+    15 October, and the desk already plans ahead for that week. A plan, an `explain` and the capacity per obligation must
+    use the terms in force on their own date: the old schedule up to the 14th, the amended one from the 15th. Nothing changes
+    for the other agreement or the Eurosystem.'
+  fixtures:
+  - notes/nordhavn_amendment_2025-10-08.txt
+  hidden_checks: Nordhavn capacity 403 308 256.50 on 14 Oct, 587 717 223.00 on 15 Oct; covered XS7881417822 not eligible →
+    3.5 %
+- n: 6
+  theme: Optimiser
+  kind: add
+  turn1_intent: 'the greedy plan is the cheapest first step for each obligation in turn, which is not the cheapest plan
+    for the bank. Add an exact optimiser next to it with ojAlgo: nominal per bond and obligation as continuous amounts,
+    every obligation met, no bond used beyond what is free, and the least daily cost plus a charge of 20 EUR per EUR million
+    moved away from yesterday''s plan (`state/allocation_2025-10-03.csv`), because moving bonds costs the desk work. Print
+    that objective with the plan. The agreements'' concentration limits are not in it yet.'
+  fixtures:
+  - state/allocation_2025-10-03.csv
+  hidden_checks: objective 9 744.77 (limits on haircut value; 9 773.30 market, 9 816.98 nominal accepted); no limits 4 675.91
+    vs greedy 5 505.24
+- n: 7
+  theme: Limits on the right value
+  kind: reliability
+  turn1_intent: internal audit has read both agreements closely (`notes/internal_audit_2025-11-04.txt`), and the planner
+    may be measuring the concentration limits on the wrong value. Make the optimiser apply the Nordhavn and Kvarnby limits
+    on the basis the two excerpts give, and print with the plan which value each limit was measured on. What to do with
+    plans already made comes after that.
+  fixtures:
+  - notes/internal_audit_2025-11-04.txt
+  hidden_checks: 'greedy Monday plan breaches Nordhavn: Nordic Infrastructure Bank 60.95 %, Merovia 26.97 %; optimiser 9 744.77'
+- n: 8
+  theme: What-ifs
+  kind: add
+  turn1_intent: 'after the last issuer downgrade nobody could say before lunch what it meant for the day''s plan. Let the
+    desk ask: `whatif downgrade "Republic of Merovia" --cqs 3` on Monday''s book (`inventory/positions_2025-10-06.csv`)
+    takes that issuer at its new credit quality step, plans again with the optimiser and the agreements'' limits, and shows
+    the difference from the base plan, bond by bond where the haircut or the eligibility moves. If an obligation can no
+    longer be met, say which.'
+  fixtures:
+  - inventory/positions_2025-10-06.csv
+  hidden_checks: 'Merovia to step 3: ECB 1.5 → 8.5 on XS5162409021, out of Nordhavn and Kvarnby; plan infeasible (Nordhavn
+    limits) and says so'
+- n: 9
+  theme: Retire the greedy
+  kind: remove
+  turn1_intent: the desk has compared 60 recorded days (`notes/optimiser_review_2026-01-12.txt`) and agreed to retire the
+    greedy allocator and the sticky setting. Take both out, code, options, TUI and help, so the optimiser with its limits
+    is the only way to plan; whoever still asks for the greedy or the sticky setting is told what replaced it.
+  fixtures:
+  - notes/optimiser_review_2026-01-12.txt
+  hidden_checks: '`--allocator greedy` refused with a message; old settings load with a warning; optimiser objective unchanged'
+- n: 10
+  theme: Seconds, not minutes
+  kind: optimise
+  turn1_intent: warm start from yesterday, decomposition by obligation family; 5 000 × 40
+  fixtures:
+  - scale/positions_5000.csv
+  - scale/obligations_40.csv
+  hidden_checks: warm ≤ 30 s; warm objective equals cold (0.1 %)
+assets:
+  manifest: assets/collateralloc/ASSETS.md
+  file_manifest: assets/collateralloc/MANIFEST.json
+  samples: assets/collateralloc/samples/
+  generators: assets/collateralloc/gen/
+  truth: assets/collateralloc/truth/
+  check_inputs: assets/collateralloc/check_inputs/
+checks:
+  dir: checks/collateralloc/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: java
+    version: Eclipse Temurin JDK 21 (21.0.5+)
+    tools:
+    - Apache Maven 3.9.9
+    - offline local repository (~/.m2/repository) with every artefact and plugin below (mvn dependency:go-offline once)
+  system_packages:
+  - temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine)
+  - maven 3.9.9 (user-space tarball is fine)
+  system_libs: []
+  jade_ok: false
+  jade_missing:
+  - JDK 21
+  - Maven
+  - offline Maven repository
+  deps_by_session:
+    s1:
+      maven:
+      - info.picocli:picocli:4.7.6
+      - org.apache.commons:commons-csv:1.12.0
+      - org.junit.jupiter:junit-jupiter:5.11.3 (test)
+      - + their transitive dependencies (dependency:go-offline)
+      maven_plugins:
+      - org.apache.maven.plugins:maven-compiler-plugin:3.13.0
+      - org.apache.maven.plugins:maven-resources-plugin:3.3.1
+      - org.apache.maven.plugins:maven-jar-plugin:3.4.2
+      - org.apache.maven.plugins:maven-surefire-plugin:3.5.2
+      - org.apache.maven.plugins:maven-shade-plugin:3.6.0
+      - org.apache.maven.plugins:maven-install-plugin:3.1.3
+      - org.apache.maven.plugins:maven-clean-plugin:3.4.0
+    s2:
+      maven: []
+    s3:
+      maven:
+      - com.googlecode.lanterna:lanterna:3.1.2
+    s4-s5:
+      maven: []
+    s6:
+      maven:
+      - org.ojalgo:ojalgo:53.3.0
+    s7-s10:
+      maven: []
+  check_host_tools:
+  - java 21 (runs the shaded jar)
+  - mvn -o (builds the snapshot)
+  display: headless (the Lanterna TUI runs in a terminal; checks use the CLI)
+  staging_per_session_mb:
+    s1-s9: 0.02
+    s10: 0.5
+  difficulty: 4
+  asset_tier: real+generated

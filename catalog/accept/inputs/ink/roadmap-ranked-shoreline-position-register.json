@@ -1,0 +1,65 @@
+{
+  "project": "ranked-shoreline-position-register",
+  "about": "I monitor the coast for a regional council: historical shorelines digitised from aerial photos since the 1940s and RTK walks of the dune toe. The district plan needs to know how fast each beach is retreating and how sure we are. We have no ArcGIS licence for DSAS and the QGIS plugins do not carry uncertainty through. I want a Python CLI that reads my shapefiles and GeoJSON, casts transects from an offshore baseline, measures the crossings, computes NSM, EPR and LRR with per-survey uncertainty and confidence intervals, refuses inputs on the wrong datum, keeps runs reproducible and exports tables, GeoJSON and SVG profiles for the planners.",
+  "persona": "Coastal monitoring technician at a New Zealand regional council (east coast of the North Island); geography MSc, QGIS and Python scripting, RTK surveys; careful about NZGD2000 / NZTM2000 and vertical datums",
+  "empty": "Empty project folder with Rangi's shorelines/waiorongo/ folder and a wheels/ folder holding shapely, numpy, pyshp and pytest (install with --no-index). No network, no GDAL, no pyproj.",
+  "marker": "pyproject.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Load the shorelines",
+      "goals": "He has to answer \"how fast is this beach retreating, and are we sure\" for the district plan, and the QGIS plugins drop the uncertainty, so a Python CLI of his own. Seven shorelines of Waiorongo Spit from 1943 to 2023 (six shapefiles and an RTK walk as GeoJSON); load them and list each survey date, declared CRS, vertical datum and the uncertainty written in the attributes.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the RTK GeoJSON is missing from the list\n- turn 3 (add) — oldest first by survey date\n- turn 4 (add) — vertices and length per line",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Baseline and transects",
+      "goals": "Cast transects every 25 m from his offshore baseline (land on the right of its direction), at right angles, 600 m long, ids T001 from the first vertex; write a crossings CSV (transect_id, survey_date, distance_m, x, y), one row per crossing found, distance from the baseline in metres.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — transects point out to sea\n- turn 3 (add) — start and end coordinates per transect\n- turn 4 (add) — which shorelines miss which transects",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Movement and rates",
+      "goals": "NSM, EPR and LRR per transect like DSAS reports them (negative = retreat, m and m/yr, dates as decimal years), in a rates CSV (transect_id, n_shorelines, NSM, EPR, LRR); EPR from the oldest and newest crossing.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — retreat positive\n- turn 3 (add) — the same rates as JSON\n- turn 4 (add) — LR2, r squared of the regression, per transect\n- turn 5 (add) — \"has it got faster?\": the planners want the rate for a period they choose, such as 1943 to 1975 next to the years since, on every transect that has crossings in both (no spec)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Uncertainty",
+      "goals": "Each survey has georeferencing, digitising, pixel and proxy errors (notes/survey_errors.csv); combine them in quadrature, give EPR plus-minus (ECI) and the LRR 95 % band (LCI95) with t from his table.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — ECI uses the 2023 error on T037 where 2023 has no crossing\n- turn 3 (add) — weighted regression\n- turn 4 (add) — total uncertainty per survey",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Curvy coast",
+      "goals": "At the river mouth his baseline zigzags and the spit tip recurves, so transects cross each other and some shorelines cross a transect twice; smooth the transect direction (200 m chord) and take the seaward-most crossing, saying which crossings were picked.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — T080 takes the crossing on the recurved tip (first in the file)\n- turn 3 (add) — transects that cross each other\n- turn 4 (add) — number of crossings per row",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Wrong datum",
+      "goals": "two of the Waiorongo lines do not belong with the others: a 1970s line was digitised against NZMG, and one RTK walk is on Moturiki 1953 heights. The numbers look plausible either way, so nobody noticed. First step: before any rate is computed, every file's declared horizontal CRS and vertical datum are checked against the council's rules (`notes/datum_rules.txt`), and a file that breaks one stays out.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 1975 used (coordinates look NZTM)\n- turn 3 (B? (fallback M)) — the report says that a file is out, but not whether the horizontal or the vertical rule did it\n- turn 4 (add) — the planners ask what it changes: rates with and without the held files next to each other, transect by transect, with the largest differences first (no spec)\n- turn 5 (Q) — reproject NZMG; explanation only\n- turn 6 (add) — so that this is caught when a contractor delivers: a check of a folder of new lines on its own, without a baseline, that also finds a missing or odd survey date, missing attributes and empty or broken geometry (no spec)",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Which bits are really eroding",
+      "goals": "Kauri Bay has a retreating beach and a rock headland; mark transects where change is significant at 95 % (|LRR| > LCI95) and only those.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — headland transects marked\n- turn 3 (add) — a CSV with only the significant transects\n- turn 4 (Q) — 90 %; explanation only\n- turn 5 (add) — planners think in stretches of beach, not transects: join neighbouring significant transects into stretches with start, end, length, mean and worst rate, and let him say how small a gap may be (no spec)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Missing years",
+      "goals": "the 1985 line has arrived at last (`incoming/sl_1985-01-30.*`), but the photo run covered only the western half of the spit. First step: take it into the Waiorongo rates. Each transect uses the surveys that really reached it; where 1985 was not flown it counts as not there.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 1985 extended to T060\n- turn 3 (add) — somebody will ask why two neighbours have different numbers behind them: per transect which surveys were used, and a flag where one is missing that others have\n- turn 4 (O?) — Kauri Bay changed\n- turn 5 (add) — to compare the western and the eastern half fairly: rates on only those surveys that all chosen transects have, next to the normal ones (no spec)\n- turn 6 (add) — more lines will come in one by one: a command that takes a new shoreline into an area, with all files of the shapefile, after the datum check, and refuses a date the area already has (no spec)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Re-digitised line",
+      "goals": "he re-digitised 1961 at 1:500 (`incoming/sl_1961-01-22_v2.*`) and it will replace the old line, but last month's figures are already with the planners and somebody will ask where they came from. First step: every run of the rates writes a record next to its output, with the input files and their SHA-256, the settings and a hash of the result.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — names only, no hashes\n- turn 3 (add) — `rerun RECORD` repeats a run from its record and says whether the result is the same\n- turn 4 (add) — the new 1961 is in place: re-running last month's record now names the file that changed instead of quietly giving other numbers\n- turn 5 (Q) — archive old inputs; explanation only\n- turn 6 (add) — the letter to the planners: compare two records, what differs in inputs and settings, and which transects moved by how much because of it (no spec)",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "For the planners",
+      "goals": "the district plan team wants the Waiorongo results on their own maps. First step: an export folder with the rates CSV, all columns, and a GeoJSON of the transects, one line each with its rates and bands as properties, that QGIS puts in the right place (EPSG:2193 declared, like his own files). The same inputs give the same files.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — GeoJSON without CRS\n- turn 3 (add) — a picture for the report: an SVG profile per area, the rate along the coast with its band\n- turn 4 (Q) — PDF; explanation only\n- turn 5 (add) — the question at every hearing is where the beach will be: for a year they choose, the expected shoreline position on each transect from LRR with its band, only where the change is significant, as points in a GeoJSON file of its own (no spec)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

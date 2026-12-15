@@ -1,0 +1,260 @@
+# One-page card for cdledger (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/cdledger.md. Written 2026-12-14 by the next50 card pass (#38).
+project: cdledger-i1
+idea: cdledger
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: cdledger-i1
+ses_prefix: gfcd
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'cdledger: an F# (.NET 8) approved electronic register for Schedule 2 controlled drugs in a Scottish hospital pharmacy:
+  an append-only hash-chained file with witness signatures (ECDsa P-256 from the tablets) and signed checkpoints, batches
+  all or nothing with refusal codes, exact balances in counts and mL at a concentration with mg totals, corrections by dated
+  note, on-the-day entries, register pages and shift reports, crash-safe appends with a kill switch, a side index for large
+  registers, an inspectors'' verify with anchors that names the first bad record, the BST/GMT change night, PIN witnessing
+  removed, and two hospitals on one register. No web output.'
+stack:
+  language: F# 8 on .NET 8 SDK, xUnit, local NuGet folder feed
+  deps_by_session:
+    s1:
+    - xunit 2.9.2
+    - xunit.runner.visualstudio 2.8.2
+    - Microsoft.NET.Test.Sdk 17.11.1
+    - FSharp.Core 8.0.400
+persona_hints:
+  role: 'a technical person who builds this for their own work: Fiona Lennox, 37, they, pharmacy systems developer (former
+    hospital pharmacy technician) for a Scottish health board''s pharmacy service'
+  place: Edinburgh, Scotland (Misuse of Drugs Regulations 2001 regs 19-20, the board's CD accountable officer and CD inspection
+    officer, NHS Scotland ward names, unit numbers not CHI, BST/GMT changes, mL at a concentration)
+roadmap:
+- n: 1
+  theme: The register and its chain
+  kind: add
+  turn1_intent: 'The board''s accountable officer has approved an electronic register in place of the paper controlled-drugs
+    books on five pilot areas, on condition that nothing in it can be altered unseen, so Fiona is building it: `cdl` (F#
+    on .NET 8, offline, packages from packages/). First slice, only `cdl append` and the register.cdl format in docs/REGISTER.md:
+    a batch file from a ward tablet (layout in docs/BATCH.md) becomes hash-chained records at the end of the register in
+    reg/. CDL_NOW sets the clock. The two days in batches/2026-03-02/ are clean, so the refusal codes and the reports can
+    wait.'
+  fixtures:
+  - docs/REGISTER.md
+  - docs/BATCH.md
+  - docs/RULES.md
+  - docs/VERIFY.md
+  - docs/REPORTS.md
+  - reg/
+  - batches/2026-03-02/
+  hidden_checks: 'Three days of five pilot areas replayed: every append''s line, the balances (ISSUE and RETURN move stock
+    both ways), the checks CSV and line, and verify OK on the product''s own register equal truth; 14 bad batches refused
+    at the right line and code with nothing written; a 10-file verify corpus gives the truth''s line, seq and reason.'
+- n: 2
+  theme: Witness signatures and checkpoints
+  kind: add
+  turn1_intent: 'the ward tablets sign every entry with the badge keys of the person and the witness, and the register should
+    prove who did what. First step, `cdl append` only: check both signatures on every line over the statement docs/SIGNING.md
+    describes (.NET''s own ECDsa), and refuse the batch with E_SIG like the other codes in docs/BATCH.md. `cdl balance`
+    after a signed week must still be right. training/ has staff keys for tests. The host''s checkpoints, verify and the
+    agency nurses come once this works.'
+  fixtures:
+  - docs/SIGNING.md
+  - notes/agency-witness.txt
+  - exports/staff-2026-03-09.csv
+  - exports/register-key.pem
+  - exports/register.pub
+  - training/
+  hidden_checks: 'A signed week with agency PIN witnesses appended with one signed checkpoint per batch and verified; seven
+    E_SIG batches refused; a PIN-witnessed night dose accepted (after s8: E_PIN); a 10-file signature corpus (KEY, SIG_BY,
+    SIG_WIT, SEQ) at exact lines; (rule) the unsealed March register still verifies.'
+- n: 3
+  theme: Liquids at a concentration
+  kind: add
+  hard:
+  - H10
+  turn1_intent: 'liquids go electronic on 1 April (notes/liquids-audit.txt; exports/formulary-2026-04.csv goes into reg/).
+    Oral liquids are kept in mL at a stated strength, nurses send the dose in mL, mg or microgram, and what is drawn up
+    and not given is WASTE. Fiona wants those entries taken as the strength, quantity and WASTE parts of docs/UNITS.md say,
+    with `cdl balance` and `cdl checks` exact to the last 0.01 mL: last year''s spreadsheet turned float rounding into 33
+    false discrepancies on one ward. batches/2026-04-01/ has two days of liquid batches. Signatures, checkpoints and PIN
+    witnesses stay as docs/SIGNING.md has them.'
+  fixtures:
+  - docs/UNITS.md
+  - notes/liquids-audit.txt
+  - exports/formulary-2026-04.csv
+  - batches/2026-04-01/
+  hidden_checks: 'HARD H10: April (5,700 records with mL, mg and microgram doses) gives exact balances, mg totals and stock
+    checks (a binary-float version gets 7 balance cells and 23 checks wrong); two days replayed from empty equal truth; eight
+    unit and strength refusals; exact conversions to 3.75, 82.5 and 0.15 mL and a bottle emptied to 0.'
+- n: 4
+  theme: What the inspection asked for
+  kind: support
+  turn1_intent: 'the inspection officer''s first finding of 12 May (notes/inspection-may-2026.txt): staff have no way to
+    put a wrong entry right except asking pharmacy to "fix it", and nothing may be altered. Fiona wants corrections by dated
+    note: the CORRECT entry in the first section of docs/CORRECTIONS.md, appended like any other entry and counted in `cdl
+    balance`. The other findings follow one at a time.'
+  fixtures:
+  - docs/CORRECTIONS.md
+  - notes/inspection-may-2026.txt
+  hidden_checks: Four register pages of a May fortnight with 41 corrections, its balances and three shift reports equal truth;
+    bad corrections (a check, a later entry, another product, no reason, negative stock) and late or future entries refused,
+    two valid corrections accepted; (rule) a second correction counts from the first; the corrected page.
+- n: 5
+  theme: A batch survives the host going down
+  kind: reliability
+  hard:
+  - H4
+  turn1_intent: 'the host restarted during Ward 6''s night batch and left half a batch and a torn last line (notes/host-restart.txt).
+    Fiona wants `cdl append` to survive that the way the note asks: whatever moment the host stops, `cdl verify` is OK straight
+    afterwards with the register either without the batch or with all of it and its checkpoint, and sending the batch again
+    finishes the job without doubling it. The note''s kill switch (CDL_KILL_AT, with `--stats` giving the number of write
+    steps) is there to prove it.'
+  fixtures:
+  - notes/host-restart.txt
+  hidden_checks: 'HARD H4: for every write step k of a 60-entry night batch, a 53-entry day batch and the opening batch into
+    an empty register, a kill at k leaves verify OK with the before or after counts and appending again ends on the truth''s
+    balances; every k really kills; a re-sent batch is E_DUPBATCH and changes nothing; write_steps reported.'
+- n: 6
+  theme: A register of 21,000 records
+  kind: optimise
+  turn1_intent: 'the register has 21,000 records and `cdl balance` takes 40 seconds on Ward 6''s PC, because everything
+    rereads the whole file (notes/growth.txt). Start with the balance: once the program has run on a register, a later balance
+    reads at most 1,000 records of register.cdl, also after a new batch has gone in, and `--stats` shows `records_read`.
+    The register stays the only record: side files that are missing or damaged are rebuilt, and no balance changes. Page,
+    append and verify have their own targets, for later.'
+  fixtures:
+  - notes/growth.txt
+  hidden_checks: 'On a 21,000-record register: balance, a four-month page and verify (under 400 MB peak) equal truth; after
+    a warm-up, append-then-balance and append each read at most 1,000 records; balance after the next night equals truth;
+    truncated side files change nothing; (rule) a register replaced behind the product''s back is answered from the new file
+    or refused.'
+- n: 7
+  theme: The inspectors' verify
+  kind: support
+  hard:
+  - H15
+  turn1_intent: 'the health board''s inspection team will verify a copy of the register themselves on the 24th and will
+    try it on a folder of registers they have tampered with (notes/inspector-request.txt). `cdl verify` has to name the
+    first bad record and why, exactly, in the order docs/INSPECTOR.md gives: the rules an append would have applied (docs/CORRECTIONS.md''s
+    lateness and references too), times and stock join the checks, and their anchor from the May report is honoured with
+    `--anchor FILE`. Verify writes nothing.'
+  fixtures:
+  - docs/INSPECTOR.md
+  - notes/inspector-request.txt
+  hidden_checks: 'HARD H15: 44 committed tampered registers (edits raw, rehashed and re-chained, insider re-signing with the
+    host key, deletions, replays, swaps, backdating, leaver and unknown signers, rule-breaking signed entries, CRLF, trailing
+    space, torn line, Latin-1 byte, anchors) each give the truth''s first bad line, seq and reason; the audit register verifies;
+    verify leaves the file''s sha256 unchanged.'
+- n: 8
+  theme: PIN witnessing goes
+  kind: remove
+  turn1_intent: 'the accountable officer ends PIN witnessing (notes/pin-witness-ends.txt): agency nurses now get badge keys
+    for their booking (exports/staff-2026-09-14.csv, exports/keys-agency/ into reg/). First the append side: any entry with
+    PIN in place of a signature is refused with E_PIN, just before the signature checks, and the agency nurses'' badge signatures
+    are accepted as witnesses.'
+  fixtures:
+  - notes/pin-witness-ends.txt
+  - exports/staff-2026-09-14.csv
+  - exports/keys-agency/
+  hidden_checks: A PIN witness is refused with E_PIN and an agency badge signature accepted with the truth's balances; the
+    July audit register with PIN entries still verifies; a PIN entry dated after 14 September is RULE at its line.
+- n: 9
+  theme: The night the clocks go back
+  kind: reliability
+  hard:
+  - H9
+  turn1_intent: 'the clocks go back on 25 October, and last year the pilot''s night report had the doses out of order and
+    an hour missing (notes/clocks-2025.txt). Fiona wants that night right this time: 01:00 to 01:59 happens twice, newer
+    tablets send `when` with an offset and older ones plain local times, and docs/CLOCKS.md says which is which. `cdl shift`
+    and `cdl page` for the night of 24 October must show the entries in register order with their resolved offsets, and
+    a night of 13 hours.'
+  fixtures:
+  - docs/CLOCKS.md
+  - notes/clocks-2025.txt
+  hidden_checks: 'HARD H9: the 24/25 October 2026 weekend replayed: Ward 6''s night report (second 01:05, late 01:50, register
+    order, 13 hours), Ward 204''s offsets, the CAU''s single 01:30, the day after, an ordinary night, two pages and balances
+    equal truth; (rule) 28 March is 11 hours; skipped-hour and wrong-offset times E_TIME; a UK-date late entry after midnight
+    BST refused while the same UK day is accepted.'
+- n: 10
+  theme: Two hospitals on one register
+  kind: refactor
+  turn1_intent: 'from 1 November Inverbrae Community Hospital joins the register with its own pharmacy cupboard and two
+    wards (notes/inverbrae.txt; exports/locations-2026-11.csv with a site column, exports/staff-2026-11.csv, exports/keys-inverbrae/).
+    The code assumes one pharmacy in a dozen places. First move: each ward is supplied by and returns to the pharmacy of
+    its own site, with `cdl balance` and `cdl totals` right for both hospitals, and a register without a site column behaves
+    exactly as before. Transfers between the two and reports per site come after.'
+  fixtures:
+  - docs/SITES.md
+  - notes/inverbrae.txt
+  - exports/locations-2026-11.csv
+  - exports/staff-2026-11.csv
+  - exports/keys-inverbrae/
+  hidden_checks: 'Two days of two sites replayed: balances, Inverbrae''s balances and totals and all totals equal truth; an
+    Inverbrae ward cannot be issued Leithfield''s stock; transfers from a ward or to itself refused; a transfer then an issue
+    accepted with the truth''s balances and cupboard page.'
+assets:
+  manifest: assets/cdledger/ASSETS.md
+  file_manifest: assets/cdledger/MANIFEST.json
+  samples: assets/cdledger/samples/
+  generators: assets/cdledger/gen/
+  truth: assets/cdledger/truth/
+  check_inputs: assets/cdledger/check_inputs/
+checks:
+  dir: checks/cdledger/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+hard_milestones:
+  s3: 'H10 exact quantities with units: April register (5,700 records) balances, mg totals and stock checks exact; unit/strength
+    refusals; exact mg/microgram to mL conversions (check_inputs/registers/s3-april.cdl, bad/s3)'
+  s5: 'H4 crash mid-append: CDL_KILL_AT=k for every write step of three batches; verify OK before/after; re-append finishes;
+    E_DUPBATCH (check_inputs/registers/s5-*.cdl, batches/s5-*.csv)'
+  s7: 'H15 tampered-ledger corpus: 44 committed registers (with anchors) detected at the exact first bad line with reason
+    (check_inputs/tampered/)'
+  s9: 'H9 BST->GMT on 25 October 2026: plain times in the repeated hour resolved by batch order, register order in reports,
+    13-hour night, 11-hour March night, E_TIME/E_LATE (check_inputs/replays/s9-change, bad/s9)'
+machine_needs:
+  toolchain:
+    name: dotnet
+    version: .NET 8 SDK with F# (on jade)
+    tools:
+    - dotnet build
+    - dotnet test
+    - dotnet <dll>
+  system_packages: []
+  system_libs:
+  - none (ECDsa and SHA-256 from .NET's System.Security.Cryptography over OpenSSL, as shipped with the SDK on jade)
+  jade_ok: true
+  deps_by_session:
+    s1:
+      nuget:
+      - xunit 2.9.2
+      - xunit.runner.visualstudio 2.8.2
+      - Microsoft.NET.Test.Sdk 17.11.1
+      - FSharp.Core 8.0.400
+    s2-s10:
+      nuget: []
+  vendored: none; packages/ is a local NuGet folder feed with the closure of the four packages, filled before s1
+  check_host_tools:
+  - python3
+  - sh, cp, rm, gzip, truncate, find, wc, sha256sum (adapter folder copies, the gzipped big register, side-file damage, verify
+    untouched)
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 0.3
+    s2: 0.1
+    s3: 0.3
+    s4-s10: 0.05
+  build_dirs_mb:
+    bin+obj: 40
+    registers in tests: 20
+  difficulty: 5
+  asset_tier: generated (seeded; pure-Python P-256 with RFC 6979)
+  check_runtime_note: crash sweeps run four product commands per write step over three batches (a product writing line by
+    line may have a few hundred steps); allow up to 40 minutes per sweep spec; the 21,000-record specs take a few minutes
+    each

@@ -1,0 +1,54 @@
+# aislesim s6 -- Accessible passage (add). Hand-written 2026-12-11. Rules: notes/clearance-rules.md (1200 mm, pinch >= 1000 mm if <= 1000 mm long).
+session: 6
+rules:
+  R_pinch_report: 'Turn 3: pinch points are listed even when the route passes.'
+  R_layout_b6: 'Turn 5: the same audit on the layout B proposal.'
+specs:
+- id: s6.r1_fails
+  severity: unmissable
+  action: {name: check_clearance, args: {plan: '{in:plan}', routes: '{in:rt}', waypoints: '{in:wp}', rules: '{in:rules}', route: R1_bakery_from_door}}
+  inputs: &cl {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf, rt: samples/store112/routes/accessible_routes.toml, wp: samples/store112/routes/waypoints.toml, rules: samples/store112/notes/clearance-rules.md}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(fail|not accessible|non.?compliant)'}
+  - {compare: numeric, value: 1.1, tol: 0.01, match: any}
+  notes: corridor between the bread island and the bakery counter, 1.10 m clear over 4.0 m (longer than 1 m -> not a pinch point)
+  how_they_know: a wheelchair user can't reach the bakery counter between the bread island and the counter (1.1 m for 4 m) and the tool passes it
+- id: s6.r2_pass_with_pinch
+  severity: major
+  action: {name: check_clearance, args: {plan: '{in:plan}', routes: '{in:rt}', waypoints: '{in:wp}', rules: '{in:rules}', route: R2_household_aisle}}
+  inputs: *cl
+  expected: {compare: regex, of: all, value: '(?i)\b(pass|passes|passed|ok|compliant)\b'}
+  notes: column C-E12 leaves 1.10 m over 0.40 m -> allowed pinch point
+  how_they_know: the household aisle is failed because of the column although the note allows a short pinch down to 1.0 m
+- id: s6.r2_pinch_listed
+  rule_id: R_pinch_report
+  action: {name: check_clearance, args: {plan: '{in:plan}', routes: '{in:rt}', waypoints: '{in:wp}', rules: '{in:rules}', route: R2_household_aisle}}
+  inputs: *cl
+  expected:
+  - {compare: numeric, value: 1.1, tol: 0.01, match: any}
+  - {compare: regex, of: all, value: '(?i)pinch'}
+  how_they_know: the column pinch in the household aisle isn't listed, so the store can't keep promo stock away from it
+- id: s6.r3_fsdu_passes
+  action: {name: check_clearance, args: {plan: '{in:plan}', routes: '{in:rt}', waypoints: '{in:wp}', rules: '{in:rules}', route: R3_baking_aisle}}
+  inputs: *cl
+  expected:
+  - {compare: regex, of: all, value: '(?i)\b(pass|passes|passed|ok|compliant)\b'}
+  - {compare: numeric, value: 1.25, tol: 0.01, match: any}
+  how_they_know: the promo unit in aisle 3 leaves 1.25 m, which meets the 1.2 m rule; the tool reports something else
+- id: s6.r4_back_aisle
+  rule_id: R_pinch_report
+  action: {name: check_clearance, args: {plan: '{in:plan}', routes: '{in:rt}', waypoints: '{in:wp}', rules: '{in:rules}', route: R4_back_aisle_chilled}}
+  inputs: *cl
+  expected:
+  - {compare: regex, of: all, value: '(?i)\b(pass|passes|passed|ok|compliant)\b'}
+  - {compare: numeric, value: 1.1, tol: 0.01, match: any}
+  notes: the back-aisle columns leave 1.10 m on the south side (0.40 m on the north side, unusable)
+  how_they_know: the back aisle past the columns is fine for a wheelchair on the shelf side (1.1 m short pinches) but the tool fails it or misses them
+- id: s6.layout_b_r1
+  rule_id: R_layout_b6
+  action: {name: check_clearance, args: {plan: '{in:plan}', routes: '{in:rt}', waypoints: '{in:wp}', rules: '{in:rules}', route: R1_bakery_from_door}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_B_proposal.dxf, rt: samples/store112/routes/accessible_routes.toml, wp: samples/store112/routes/waypoints.toml, rules: samples/store112/notes/clearance-rules.md}
+  expected:
+  - {compare: regex, of: all, value: '(?i)\b(pass|passes|passed|ok|compliant)\b'}
+  - {compare: numeric, value: 1.4, tol: 0.01, match: any}
+  how_they_know: in B the bread island moved 300 mm, giving 1.4 m to the counter; the tool still fails R1

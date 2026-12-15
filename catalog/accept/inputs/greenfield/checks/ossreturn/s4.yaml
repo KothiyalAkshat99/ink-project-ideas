@@ -1,0 +1,38 @@
+# ossreturn s4 -- Refunds and corrections to filed quarters (add).
+session: 4
+rules:
+  R_register: "Turn 3: a correction register (CSV) with each correction's source refunds, the declaring return and its status (open / declared)."
+  R_orig_rate: "Turn 2: a refund of a filed quarter's zloty order converts at that quarter's ECB rate, not Q1's."
+specs:
+- id: s4.q1_return
+  severity: unmissable
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "return:2025Q1"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s4_q1.scr"}
+  expected: {compare: "csv-equal", truth: "truth/s4/return_2025Q1.csv", header: "skip", tol: 0.005}
+  how_they_know: "Q1 2025 lines do not reflect same-quarter refunds"
+- id: s4.corrections
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "corrections:2025Q1"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s4_q1.scr"}
+  expected: {compare: "csv-equal", truth: "truth/s4/corrections_2025Q1.csv", header: "skip", tol: 0.005}
+  how_they_know: "refunds of 2024 orders are missing from Q1's corrections section, or use Q1's exchange rate"
+- id: s4.pl_original_rate
+  rule_id: R_orig_rate
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "corrections:2025Q1"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s4_q1.scr"}
+  expected: {compare: "numeric", truth: "truth/s4/corrections_2025Q1.csv", where: {country: PL, period: 2024Q3}, column: vat_correction_eur, tol: 0.005}
+  how_they_know: "the Polish correction for Q3 2024 is converted at Q1 2025's rate"
+- id: s4.no_same_quarter_corrections
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "corrections:2025Q1"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s4_q1.scr"}
+  expected: {compare: "regex", value: "(?m)\\A(?![\\s\\S]*^\\s*[A-Z]{2}\\s*[,;]\\s*2025-?Q1\\b)"}
+  notes: "refunds of Q1 orders reduce Q1's own lines; they are never corrections"
+  how_they_know: "refunds of January orders show up as corrections of Q1 itself"
+- id: s4.register_sources
+  rule_id: R_register
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "register"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s4_q1_filed.scr"}
+  expected:
+  - {compare: "contains", value: ["R25A00001", "R25B00030"]}
+  - {compare: "regex", value: "(?i)declared"}
+  notes: "refund ids read off refunds-2025-Q1.csv (facts.json s4.first_last_source); after Q1 is filed the corrections are declared"
+  how_they_know: "the register does not say which refunds a correction came from, or still shows them open after Q1 was filed"

@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "id": "ranked-review-code-change-alignment",
+  "title": "tracegate: traceability gate for medical-device firmware pull requests",
+  "collection": "shortlist",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am a software quality engineer at an infusion-pump maker. Every pull request to our C firmware needs a change-impact record: which requirements the change touches, which tests verify them, whether they ran and passed, and whether the changed lines were executed. I am writing one offline Go tool that reads the git diff, both exported revisions, our Polarion SRS export, the Ceedling JUnit report and the gcovr coverage file, follows renames, refuses smoke tests as sole evidence, records bench exceptions, re-reviews amended PRs, runs a whole release and writes the report the auditor reads.",
+  "persona": "Software quality engineer at an infusion-pump maker who builds her own PR traceability gate in Go",
+  "stack": {
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
+    "starter": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "github.com/spf13/cobra"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Parse the diff",
+      "kind": "add",
+      "intent": "Orla wants `tracegate`, her own Go CLI that gates the pump firmware's pull requests on traceability: each changed function tied to a requirement and a test. First move: read PR 412's diff (`evidence/prs/pr412/pr412.diff`; `base/` and `head/` sit next to it, the tool never runs git) and list the changed functions per file by the coding standard (CS-7 excerpt in `evidence/notes/`): added, deleted or modified, with added line ranges (new numbering) and removed ones (old). cobra is in `vendor/`.",
+      "fixtures": "evidence/prs/pr412/pr412.diff; evidence/prs/pr412/base/; evidence/prs/pr412/head/; evidence/notes/CS-7_traceability_tags.md",
+      "check": "Nine changed src functions; occl_get_threshold from a hunk header is not listed; the new function spans 123-141 with its comment; the deleted one 105-112 in old numbering; on request file-scope lines listed.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "it says occl_get_threshold changed; the PR never touches it",
+          "check": "hunk header context vs real function"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the new #defines and the header prototype are missing: show them as \"file scope\"",
+          "check": "file-scope lines"
+        }
+      ]
+    },
+    {
+      "theme": "Requirement tags",
+      "kind": "add",
+      "intent": "read the `Implements:` tags of the changed functions (CS-7) and the Polarion export (`evidence/srs/srs_export_2026-11-18.csv`) and say which requirements PR 412 touches: one line per requirement with id, safety class, title and the changed functions. A tag in the old revision or the new one counts (a removed tag still touches). Only `src/` counts; a changed function with no tag in either revision is \"untraced\", the auditor's finding. Ids not in the export are reported as unknown.",
+      "fixtures": "evidence/srs/srs_export_2026-11-18.csv",
+      "check": "16 ids including SRS-030 from a removed tag and unknown SRS-146; SRS-024 from a continued tag line; SRS-018 flagged obsolete; pressure_filter_sample untraced.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "SRS-024 is missing although alarm_raise lists it on the second line",
+          "check": "continuation"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "flag requirements Polarion marks Obsolete",
+          "check": "SRS status"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the other direction, for her monthly SRS meeting: over the whole head/ tree, which functions implement each requirement in the export, which approved requirements no function implements, and which tags name ids the export does not have",
+          "check": "requirement index of the tree (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Tests that verify",
+      "kind": "add",
+      "intent": "for the touched requirements, find the tests: a test is a `test_*` function under `test/` in the new revision whose `Verifies:` tag lists the id. Read the Ceedling JUnit report (`evidence/prs/pr412/junit_pr412.xml`) and give each requirement one status on its line: FAILED if any of its tests failed, VERIFIED if at least one passed, NOT RUN if it has tests but none ran (missing from the report or ignored), NO TEST if nothing verifies it; list the tests with their results.",
+      "fixtures": "evidence/prs/pr412/junit_pr412.xml",
+      "check": "SRS-046 FAILED, SRS-034 NOT RUN (ignored test), SRS-045 NO TEST, SRS-043 VERIFIED although a same-named test in another suite failed.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "SRS-043 shows FAILED; the occlusion test passed, a pressure test with the same name failed",
+          "check": "suite + name"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "show the failure message next to the failed test",
+          "check": "JUnit detail"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the test tags need a check of their own: tests with no Verifies: tag, tests that verify an id the SRS does not have or marks Obsolete, and test cases in the JUnit report that no file under test/ contains",
+          "check": "test-tag audit (no spec)"
+        },
+        {
+          "when": "turn 6 (C? (fallback T))",
+          "intent": "it says \"all occlusion requirements verified\": check SRS-045 and SRS-046",
+          "check": "claim check"
+        }
+      ]
+    },
+    {
+      "theme": "Changed lines executed",
+      "kind": "add",
+      "intent": "the auditor also asks whether the changed code ran. Use gcovr's Cobertura file (`evidence/prs/pr412/coverage_pr412.xml`; file names are relative to the workspace `<source>`): an added line in `src/` is executable if the file has a `<line>` entry for it and executed if its hits are above 0; lines without an entry (comments, braces) do not count. Per changed function: executed/executable as \"5/6\" and the line numbers that never ran. A file that is not in the coverage file has \"no coverage data\", which is neither covered nor zero.",
+      "fixtures": "evidence/prs/pr412/coverage_pr412.xml",
+      "check": "occl_evaluate 5/6 with line 112 never run; the low-rate window function 6/8; selftest change has no coverage data; requirements on unexecuted code are flagged.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the self-check change shows \"0 of 1 executed\"; it is not in the host build at all",
+          "check": "missing file"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "mark requirements whose changed code did not all run",
+          "check": "requirement flag"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the author asks which lines: write the added lines that never ran as a comment she can paste into the PR, per function, with file, line number, the source text and the condition they sit under",
+          "check": "uncovered lines as a PR comment (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Renamed tests",
+      "kind": "support",
+      "intent": "Aoife's PR 418 (files in `evidence/prs/pr418/`) moves the occlusion tests to `test/occlusion/`, and git reports the moves as renames. The review has to follow them: show which files moved where, keep the requirement links and statuses with the tests at their new place (the JUnit suite is now `test_occlusion_downstream`), and do not call a function changed that only travelled with its file.",
+      "fixtures": "evidence/prs/pr418/pr418.diff; evidence/prs/pr418/base/; evidence/prs/pr418/head/; evidence/prs/pr418/junit_pr418.xml; evidence/prs/pr418/coverage_pr418.xml",
+      "check": "Three renames, only two changed functions, moved tests not reported as removed, SRS-040/041 still VERIFIED, SRS-047 verification removed.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "it reports eight occlusion tests deleted and seven new ones",
+          "check": "path identity (X1)"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the two 100 % moves have no hunks and crash or vanish",
+          "check": "pure renames"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a section on what the PR does to the tests themselves: each test removed, added or edited, in which file, with the Verifies: ids it had before and has now, and the moved ones only counted",
+          "check": "test changes per PR (no spec)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "tell her when a requirement loses all its tests, also one whose functions the PR does not touch",
+          "check": "verification removed"
+        }
+      ]
+    },
+    {
+      "theme": "Generic tests",
+      "kind": "reliability",
+      "intent": "the boot smoke test `test_power_on_self_test_all_modules` lists 30 requirements and is now the only \"evidence\" for several of them. Team rule: a test whose `Verifies:` lists more than 8 ids is generic; a requirement whose only passing tests are generic is UNVERIFIED, not VERIFIED. A failing generic test still makes a requirement FAILED. No new files.",
+      "fixtures": "no new files",
+      "check": "SRS-021, SRS-030 and SRS-044 drop to UNVERIFIED; SRS-020 with an 8-id test stays VERIFIED; failures still count.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "SRS-030 still shows VERIFIED though only the smoke test lists it",
+          "check": "one test = evidence (X2)"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "SRS-020 dropped to UNVERIFIED; its alarm table test lists 8, which is allowed",
+          "check": "boundary"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "the what-if switch for the trend chart",
+          "check": "flag"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "how big is the problem in the whole firmware: over the head/ tree, every generic test with its number of ids, and the requirements that nothing but generic tests verifies",
+          "check": "generic-test inventory (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Manual exceptions",
+      "kind": "add",
+      "intent": "some requirements are verified on the bench by a protocol, not by a unit test. Let her record an exception (requirement, protocol, owner, date) with the PR's evidence, accepted only if the protocol in `evidence/manual/test_protocols.csv` is Released and lists the requirement, refused with the reason otherwise. An accepted exception turns NO TEST, NOT RUN or UNVERIFIED into MANUAL with protocol, owner and date; FAILED stays FAILED. Today's four: SRS-045/TP-044, SRS-044/TP-019, SRS-034/TP-031 and SRS-046/TP-052.",
+      "fixtures": "evidence/manual/test_protocols.csv",
+      "check": "SRS-045 MANUAL by TP-044 and SRS-044 by TP-019; superseded TP-031 refused; SRS-046 stays FAILED; on request the exception list keeps owner names intact.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "SRS-046 now shows MANUAL; the unit test is still red",
+          "check": "failure wins"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "TP-031 was accepted; its rev B is superseded",
+          "check": "latest revision"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "list the exceptions for the PR with owner and date (Ciarán Ó Briain recorded two on 20 Nov, Aoife Mulcahy the others): names exactly as typed",
+          "check": "listing"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "an exception can be recorded by mistake: withdraw it with a reason; the requirement goes back to the status it had, and the auditor can still see who recorded and who withdrew it, and when",
+          "check": "withdrawal with history (no spec)"
+        },
+        {
+          "when": "turn 6 (C? (fallback T))",
+          "intent": "it says \"all bench requirements covered\": check SRS-034",
+          "check": "claim check"
+        }
+      ]
+    },
+    {
+      "theme": "Amended PRs",
+      "kind": "add",
+      "intent": "the author pushed fix-ups to PR 412 after Orla had reviewed it, and she does not want to read all of it again. `evidence/prs/pr412/v2/` has the amended PR, with the interdiff from what she saw to what is there now (`pr412_v1_to_v2.diff`). First: which functions did the new commits change, by the same function rule as before.",
+      "fixtures": "evidence/prs/pr412/v2/",
+      "check": "Three functions changed since v1; the SRS-045 exception goes stale; SRS-044 kept; SRS-046 now VERIFIED; the new helper untraced; occl_evaluate 6/6.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "now the gate on what would be merged: statuses, coverage and untraced functions for v2 from its own diff, tree, JUnit and coverage files, with nothing left over from v1",
+          "check": "R_v2_gate (X3: review once)"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "she recorded exceptions against v1 and does not want to type them again: carry them over, but one whose requirement is implemented by a function the new commits changed is stale and no longer counts",
+          "check": "R_stale (decision scope)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "once the bench run has been repeated, confirm a stale exception with the new date and owner: it counts again, and both dates stay on record",
+          "check": "re-confirmation with history (no spec)"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "what did the fix-ups buy: the requirements whose status differs between v1 and v2, then and now, and the functions whose added lines now all run",
+          "check": "v1 against v2 (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "The release, resumable",
+      "kind": "optimise",
+      "intent": "release r3.2 goes to the auditor and has 60 merged PRs; `evidence/release/r3.2/index.csv` lists each one's diff, snapshots, JUnit and coverage. Run the gate over all of them: one line per PR with its status counts, then the release totals, the same output every time, and a broken PR must not stop the run. The generic-test rule applies; no exceptions in the release.",
+      "fixtures": "evidence/release/r3.2/index.csv; evidence/release/r3.2/",
+      "check": "Release totals match; identical output on a second run; on request PR 447 and PR 463 named and an interrupted run resumes to the same totals.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "it becomes a Jenkins stage, and that stage gets one minute: work on several PRs at once without changing the output, and print what each PR cost so a slow one can be found",
+          "check": "speed, `--jobs`"
+        },
+        {
+          "when": "turn 3 (reliability)",
+          "intent": "the agent was killed at PR 470 and the re-run started from the top: keep a progress file and go on from there, ending on the same totals",
+          "check": "R_resume"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "name the PRs whose files are missing or broken, listed at the end",
+          "check": "error handling"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the module owners each ask for their part: the same totals per module of the pump firmware (functions changed, requirements per status, untraced), adding up to the release totals",
+          "check": "per-module table (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Auditor report",
+      "kind": "remove",
+      "intent": "write the change-impact report the auditor reads, for PR 412 as merged (v2, with its exceptions; one whose function changed after the bench run no longer counts): a Markdown file with one row per changed function and requirement (file, function, requirement, status, the tests or the exception with protocol, owner and date), untraced functions included as rows of their own.",
+      "fixtures": "evidence/prs/pr412/; evidence/manual/test_protocols.csv",
+      "check": "All ten changed functions with rows matching the gate, exceptions with owner and date; on request the what-if switch gives a removed message and the README explains the gate.",
+      "followups": [
+        {
+          "when": "turn 2 (remove)",
+          "intent": "drop the what-if switch",
+          "check": "removal message"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the SRS-045 row says MANUAL though the exception went stale",
+          "check": "report = gate"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the open items at the end: what still blocks the PR",
+          "check": "open items"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+# ranked-generated-file-forensic-diff s10 -- Review report (support)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 10
+rules:
+  R_plain: plain report formats
+specs:
+- id: s10.links
+  rule_id: null
+  severity: unmissable
+  action:
+    name: gd_task
+    args:
+      task: report
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s4}/builds/build-c'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s4: samples/s4
+  expected:
+  - compare: regex
+    value: 'broken links: 0'
+  - compare: regex
+    value: 'report files: [1-9]'
+  how_they_know: the Markdown report folder, copied elsewhere, has no broken relative links
+- id: s10.json
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: report
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s4}/builds/build-c'
+      options:
+        show: json
+  inputs: *id001
+  expected:
+  - compare: contains
+    value:
+    - BatteryState.hpp
+    - EStopStatus.hpp
+    - FaultReport.hpp
+    - GripperState.hpp
+    - MissionStatus.hpp
+  - compare: regex
+    value: 2\.4\.0
+  how_they_know: report.json lists the five content changes under msggen 2.4.0
+- id: s10.counts
+  rule_id: null
+  severity: major
+  action:
+    name: gd_task
+    args:
+      task: report
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s4}/builds/build-c'
+      options:
+        show: md
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)formatting\D{0,30}20
+  - compare: regex
+    value: (?i)content\D{0,30}5\b
+  how_they_know: the summary in report.md carries the counts
+- id: s10.no_html
+  rule_id: R_plain
+  severity: minor
+  action:
+    name: gd_task
+    args:
+      task: report
+      a: '{in:s1}/builds/build-b'
+      b: '{in:s4}/builds/build-c'
+      options:
+        show: md
+  inputs: *id001
+  expected:
+  - compare: not-contains
+    value:
+    - <html
+    - <div
+  how_they_know: Markdown and JSON, no HTML

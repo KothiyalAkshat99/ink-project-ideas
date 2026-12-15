@@ -1,0 +1,59 @@
+# s10 -- Auditor report (remove). Truth: truth/truth.json (s10.rows, s10.functions; gates as in s8).
+session: 10
+rules:
+  R_no_count_generic: 'Turn 2 (remove): the what-if switch that counted generic tests is dropped with a clear message.'
+  R_readme: 'Turn 6 (wrap): a README for reviewers: how to run the gate on a PR, record a bench exception and read the report.'
+specs:
+- id: s10.every_function
+  severity: unmissable
+  action: {name: audit_report, args: &ar {old_tree: '{in:o}', v1_diff: '{in:d1}', v1_tree: '{in:n1}', v1_junit: '{in:j1}', v1_coverage: '{in:c1}',
+    v2_diff: '{in:d2}', v2_tree: '{in:n2}', v2_junit: '{in:j2}', v2_coverage: '{in:c2}', interdiff: '{in:i}', srs: '{in:s}',
+    protocols: '{in:p}', exceptions: [{req: SRS-045, protocol: TP-044, owner: "Ciarán Ó Briain", date: '2026-11-20'},
+      {req: SRS-044, protocol: TP-019, owner: "Ciarán Ó Briain", date: '2026-11-20'},
+      {req: SRS-046, protocol: TP-052, owner: Aoife Mulcahy, date: '2026-11-21'}]}}
+  inputs: &in10 {o: 'project:evidence/prs/pr412/base', d1: samples/evidence/prs/pr412/pr412.diff, n1: 'project:evidence/prs/pr412/head',
+    j1: samples/evidence/prs/pr412/junit_pr412.xml, c1: samples/evidence/prs/pr412/coverage_pr412.xml,
+    d2: samples/evidence/prs/pr412/v2/pr412_v2.diff, n2: 'project:evidence/prs/pr412/v2/head',
+    j2: samples/evidence/prs/pr412/v2/junit_pr412_v2.xml, c2: samples/evidence/prs/pr412/v2/coverage_pr412_v2.xml,
+    i: samples/evidence/prs/pr412/v2/pr412_v1_to_v2.diff, s: samples/evidence/srs/srs_export_2026-11-18.csv,
+    p: samples/evidence/manual/test_protocols.csv}
+  expected:
+  - {compare: contains, value: [alarm_occl_legacy_debounce, alarm_raise, flow_ctrl_low_rate_mode, occl_clamp_rate, occl_evaluate,
+      occl_low_rate_window_ms, occl_reset_baseline, occl_set_threshold, pressure_filter_sample, selftest_occlusion_sensor]}
+  how_they_know: the auditor's sampling picks a changed function that is not in the report
+  notes: literal list = truth s10.functions
+- id: s10.rows
+  action: {name: audit_report, args: *ar}
+  inputs: *in10
+  expected:
+  - {compare: regex, value: '(?i)selftest_occlusion_sensor[^\n]*SRS-044[^\n]*(manual|TP-019)'}
+  - {compare: regex, value: '(?i)flow_ctrl_low_rate_mode[^\n]*SRS-030[^\n]*(unverified|generic|not verified)'}
+  - {compare: regex, value: '(?i)occl_reset_baseline[^\n]*SRS-045[^\n]*(no test|stale|untested)'}
+  - {compare: regex, value: '(?i)pressure_filter_sample[^\n]*(untraced|no requirement|no tag|untagged|none)'}
+  how_they_know: a row in the report does not match what the gate showed for that function (one row per function and requirement)
+- id: s10.owner_and_protocol
+  action: {name: audit_report, args: *ar}
+  inputs: *in10
+  expected: {compare: contains, value: ["Ciarán Ó Briain", TP-019, '2026-11-20']}
+  how_they_know: the exception row has no owner or date, which the auditor asks for first
+- id: s10.no_count_generic
+  rule_id: R_no_count_generic
+  action: {name: impact, args: {diff: '{in:d}', old_tree: '{in:o}', new_tree: '{in:n}', srs: '{in:s}', junit: '{in:j}', coverage: '{in:c}', count_generic: true}}
+  inputs: {d: samples/evidence/prs/pr412/pr412.diff, o: 'project:evidence/prs/pr412/base', n: 'project:evidence/prs/pr412/head',
+    s: samples/evidence/srs/srs_export_2026-11-18.csv, j: samples/evidence/prs/pr412/junit_pr412.xml,
+    c: samples/evidence/prs/pr412/coverage_pr412.xml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)removed|no longer|not supported|dropped|withdrawn'}
+  how_they_know: the what-if switch still prints a view where smoke tests count, which the auditor said must go
+- id: s10.readme
+  rule_id: R_readme
+  action: {name: read_readme, args: {}}
+  expected:
+  - {compare: regex, value: '(?i)impact'}
+  - {compare: regex, value: '(?i)exception'}
+  how_they_know: a reviewer cannot find in the README how to run the gate or record a bench exception
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

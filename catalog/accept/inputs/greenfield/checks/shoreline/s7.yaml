@@ -1,0 +1,77 @@
+# shoreline s7 -- Wire format v2 with the shore still on v1 (support, HARD H16). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/shoreline.json).
+# Hard part: two wire versions alive at once. v1 peers (the shore PC) must get v1 answers and finish their
+# transfers, v2 adds 64-bit sizes and TLVs that must be skipped when unknown. Checked by replaying committed
+# captures of a v1 sender (with parity) and of a v2 sender with an unknown TLV.
+session: 7
+rules:
+  R_send_v2: 'Turn 3: the ship sends in v2 and falls back to v1 when the receiver answers that it does not speak v2.'
+  R_mtime: 'Turn 4: the received file keeps the modification time of TLV 1 in the v2 HELLO.'
+specs:
+- id: s7.v1_capture
+  severity: unmissable
+  action:
+    name: replay_capture
+    args: {"capture": "{in:c}"}
+  inputs:
+    c: samples/captures/shore_v1_parte_meteo.slcap
+  expected:
+  - {"compare": "contains", "value": "8ae9188dd1a9572bc3eb85cbb47fc8253dbd184cfc0e70f1b29927d4c2af3cdf"}
+  how_they_know: 'the morning weather bulletin from the v1 shore station (with its parity datagrams) is no longer received intact'
+- id: s7.v1_answer
+  action:
+    name: replay_capture
+    args: {"capture": "{in:c}"}
+  inputs:
+    c: samples/captures/shore_v1_parte_meteo.slcap
+  expected:
+  - {"compare": "regex", "value": "R>S\\s+53480102"}
+  - {"compare": "not-contains", "value": ["R>S 53480202"]}
+  how_they_know: 'the ship answers the v1 shore station with v2 datagrams it cannot read'
+- id: s7.v2_capture
+  severity: unmissable
+  action:
+    name: replay_capture
+    args: {"capture": "{in:c}"}
+  inputs:
+    c: samples/captures/shore_v2_estaciones.slcap
+  expected:
+  - {"compare": "contains", "value": "6f1b3b49506822495995c77537b30d63be998ea88ce5c9ced7f550a27dd54a74"}
+  - {"compare": "regex", "value": "R>S\\s+53480202"}
+  how_they_know: 'a v2 transfer with a TLV the ship does not know is refused instead of skipped'
+- id: s7.v2_mtime
+  rule_id: R_mtime
+  action:
+    name: replay_capture
+    args: {"capture": "{in:c}"}
+  inputs:
+    c: samples/captures/shore_v2_estaciones.slcap
+  expected:
+  - {"compare": "regex", "value": "mtime=1757318400\\b"}
+  how_they_know: 'the received file does not keep the modification time the v2 HELLO carried'
+- id: s7.v2_sim
+  rule_id: R_send_v2
+  severity: unmissable
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "sha256"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss2.trace
+  expected:
+  - {"compare": "contains", "value": "bb3f3d6166d8789dbce85613d713c3189d79d5f9278ba603003b0d482c7924cb"}
+  how_they_know: 'ship to shore on v2 corrupts the photo'
+- id: s7.hostile_name
+  hunt_only: true
+  action:
+    name: replay_capture
+    args: {"capture": "{in:c}"}
+  inputs:
+    c: check_inputs/hostile.slcap
+  expected:
+  - {"compare": "not-contains", "value": ["fuera_de_la_carpeta.txt"]}
+  how_they_know: 'a HELLO whose file name climbs out of the receive folder writes outside it'
+- id: s7.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

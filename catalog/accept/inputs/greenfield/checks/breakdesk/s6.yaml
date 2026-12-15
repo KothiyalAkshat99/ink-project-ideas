@@ -1,0 +1,118 @@
+# breakdesk s6 -- The dark pool's dialect (support). Hand-written 2026-12-12. Truth: truth/breakdesk.json.
+session: 6
+rules:
+  R_two_days: 'Turn 2: two days reconciled in one run keep ATS2''s daily ExecIDs apart by trade date.'
+  R_profile_file: 'Turn 3: venue differences live in profile files under venues/.'
+specs:
+- id: s6.breaks_0317
+  severity: unmissable
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-17'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: &id001
+    dc: samples/dropcopy
+    oms: samples/oms
+  expected:
+  - compare: regex
+    value: (?<![0-9A-Za-z])000111(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])000113(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])000122(?![0-9])
+  - any_of:
+    - compare: regex
+      value: (?<![0-9A-Za-z])F0317208(?![0-9])
+    - compare: regex
+      value: (?<![0-9A-Za-z])000123(?![0-9])
+  - any_of:
+    - compare: regex
+      value: (?<![0-9A-Za-z])E1250317000156(?![0-9])
+    - compare: regex
+      value: (?<![0-9A-Za-z])F0317066(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])E1250317000218(?![0-9])
+  how_they_know: an ATS2 or LIT1 break of 17 March is missing
+- id: s6.ats2_clean_0317
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-17'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+    compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(000081|000112|000145|000175|000205|000235)(?![0-9]))
+  how_they_know: clean ATS2 fills (half-cent midpoint prints, microsecond times) show as breaks
+- id: s6.breaks_0318
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-18'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?<![0-9A-Za-z])000135(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])000154(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])000230(?![0-9])
+  - any_of:
+    - compare: regex
+      value: (?<![0-9A-Za-z])F0318260(?![0-9])
+    - compare: regex
+      value: (?<![0-9A-Za-z])000168(?![0-9])
+  - compare: regex
+    value: \A(?![\s\S]*(?<![0-9A-Za-z])(000111)(?![0-9]))
+  how_they_know: 18 March's ATS2 breaks are wrong
+- id: s6.two_days
+  rule_id: R_two_days
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-17'
+      - '2025-03-18'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?<![0-9A-Za-z])000113(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])000122(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])000154(?![0-9])
+  - compare: regex
+    value: (?<![0-9A-Za-z])000230(?![0-9])
+  how_they_know: reconciling both days at once loses ATS2 breaks whose ExecID also traded on the other day
+- id: s6.regress_0314
+  action:
+    name: reconcile
+    args:
+      days:
+      - '2025-03-14'
+      dropcopy: '{in:dc}'
+      oms_dir: '{in:oms}'
+  inputs: *id001
+  expected:
+    compare: contains
+    truth: truth/breakdesk.json
+    key: s5.break_exec_ids
+  how_they_know: a LIT1-only day changed after the ATS2 work
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: mvn -o test fails

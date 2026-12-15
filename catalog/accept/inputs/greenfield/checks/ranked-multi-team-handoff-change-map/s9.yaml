@@ -1,0 +1,40 @@
+# handoffdiff s9 -- Versioned evidence links (add). Hand-written 2026-12-11.
+session: 9
+rules:
+  R_rename: 'Turn 4: a renamed evidence file with identical content is reported as renamed, not changed.'
+specs:
+- id: s9.fw_evidence_changed
+  severity: unmissable
+  action: {name: evidence_check, args: {repo: '{in:b4}', acks: [[fw, b917b17], [lab, 3a69cfcf0]], team: fw}}
+  inputs: {b4: samples/charger-handoffs/handoff-docs-2026-04-28.bundle}
+  expected:
+  - {compare: contains, value: CTRL-MB_revC_sheet4_J4.pdf}
+  - {compare: regex, value: '(?i)(chang|modif|differ|new version|updated)'}
+  how_they_know: sheet 4 was re-issued on 20 Apr after firmware's read and nothing says so
+- id: s9.extract_as_seen
+  severity: unmissable
+  action: {name: extract_evidence, args: {repo: '{in:b4}', acks: [[fw, b917b17]], team: fw, commitment: C-012}}
+  inputs: {b4: samples/charger-handoffs/handoff-docs-2026-04-28.bundle}
+  expected: {compare: contains, truth: truth/checks.json, key: spec.s9_j4_v1_sha256}
+  how_they_know: the sheet firmware 'saw' shows PE on pin 2, which is the April version, not the one from their read
+- id: s9.extract_current
+  action: {name: extract_evidence, args: {repo: '{in:b4}', acks: [[fw, 27df6aef97a4af276685320826f532443622a58d]], team: fw, commitment: C-012}}
+  inputs: {b4: samples/charger-handoffs/handoff-docs-2026-04-28.bundle}
+  expected: {compare: contains, truth: truth/checks.json, key: spec.s9_j4_v2_sha256}
+  how_they_know: after re-acking at the sheet-4 v2 commit firmware still gets the old sheet
+  notes: ack = truth shas.c17
+- id: s9.renamed_not_changed
+  rule_id: R_rename
+  action: {name: evidence_check, args: {repo: '{in:b4}', acks: [[fw, b917b17]], team: fw}}
+  inputs: {b4: samples/charger-handoffs/handoff-docs-2026-04-28.bundle}
+  expected:
+  - {compare: contains, value: MID-meter_modbus_register-map.pdf}
+  - {compare: regex, value: '(?i)renam'}
+  how_they_know: the meter register map was only renamed, and it is reported as a new document to read again
+- id: s9.lab_hidden_evidence
+  action: {name: evidence_check, args: {repo: '{in:b4}', acks: [[lab, 3a69cfcf0]], team: lab}}
+  inputs: {b4: samples/charger-handoffs/handoff-docs-2026-04-28.bundle}
+  expected:
+  - {compare: not-contains, value: revC_design_review_minutes}
+  - {compare: contains, value: CTRL-MB_revC_sheet4_J4.pdf}
+  how_they_know: the lab's evidence list shows the internal design-review minutes, or misses the J4 sheet added after their read

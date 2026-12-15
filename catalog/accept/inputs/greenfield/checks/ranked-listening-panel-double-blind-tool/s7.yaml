@@ -1,0 +1,101 @@
+# blindpanel s7 -- Partial responses (support). Truth: truth/s7_blind_all.csv, truth/s7_blind_screened.csv, truth/s7_partial.json. Hand-written 2026-12-11 (phase 2).
+session: 7
+rules:
+  R_post_screening: 'Turn 3-5: post-screening: drop a listener who rates the hidden reference below 90 in more than 15 % of
+    its trials.'
+specs:
+- id: s7.missing_stays_missing
+  action:
+    name: analyse_blind
+    args:
+      sheets: '{in:sheets}'
+      clips: &id001
+      - '{in:ref}'
+      - '{in:bass}'
+      - '{in:harman}'
+      - '{in:pres}'
+      - '{in:anchor}'
+      seed: 2027
+      screening: false
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    anchor: samples/panel/anchor/anchor_lp3k5.wav
+    sheets: samples/panel/sheets/2027-03-18
+    config: samples/panel/panel.toml
+  expected:
+  - compare: csv-equal
+    truth: truth/s7_blind_all.csv
+    tol: 0.01
+  how_they_know: L03 left after four trials; the anchor shows ten listeners and a lower mean, so her missing rating counted
+    as 0
+- id: s7.anchor_has_nine
+  action:
+    name: analyse_blind
+    args:
+      sheets: '{in:sheets}'
+      clips: *id001
+      seed: 2027
+      screening: false
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    anchor: samples/panel/anchor/anchor_lp3k5.wav
+    sheets: samples/panel/sheets/2027-03-18
+    config: samples/panel/panel.toml
+  expected:
+  - compare: regex
+    value: (?m)^e5587e,9,
+  how_they_know: the anchor was never played to L03, yet the count says ten
+- id: s7.screened
+  rule_id: R_post_screening
+  action:
+    name: analyse_blind
+    args:
+      sheets: '{in:sheets}'
+      clips: *id001
+      seed: 2027
+      screening: true
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    anchor: samples/panel/anchor/anchor_lp3k5.wav
+    sheets: samples/panel/sheets/2027-03-18
+    config: samples/panel/panel.toml
+  expected:
+  - compare: csv-equal
+    truth: truth/s7_blind_screened.csv
+    tol: 0.01
+  how_they_know: L06 gave the hidden reference 70s; MUSHRA post-screening should drop L06
+- id: s7.excluded_named
+  rule_id: R_post_screening
+  action:
+    name: analyse_blind
+    args:
+      sheets: '{in:sheets}'
+      clips: *id001
+      seed: 2027
+      screening: true
+      config: '{in:config}'
+  inputs:
+    ref: samples/panel/clips/ref_hd800s_df.wav
+    bass: samples/panel/clips/tuning_v3_bassplus2.wav
+    harman: samples/panel/clips/tuning_v3_harman18.wav
+    pres: samples/panel/clips/tuning_v4_presence-1.wav
+    anchor: samples/panel/anchor/anchor_lp3k5.wav
+    sheets: samples/panel/sheets/2027-03-18
+    config: samples/panel/panel.toml
+  expected:
+  - compare: regex
+    of: all
+    value: L0?6\b
+  how_they_know: the screened summary does not say who was dropped

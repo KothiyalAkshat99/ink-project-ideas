@@ -1,0 +1,111 @@
+# ranked-publication-errata-dependency-map s6 -- Competing wordings (add, X3)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 6
+rules:
+  R_quickref: 'Turn 4: the preview replaces the wrapped sentence whole and the quick reference follows the approved wording.'
+  R_approve: 'Turn 2: one proposal is approved with who and when, the other becomes superseded, a second approval on the same sentence is refused.'
+specs:
+- id: s6.two_proposals
+  rule_id: null
+  severity: unmissable
+  action:
+    name: erratum_task
+    args:
+      task: show
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-flushing
+      setup:
+      - &id001
+        import_log: '{in:s2}/errata/errata-log-2019-2024.csv'
+      - &id002
+        reports: '{in:s2}/errata/reader-reports-2025.csv'
+      - &id003
+        proposals: '{in:s6}/errata/flushing-proposals.txt'
+  inputs: &id004
+    s1: samples/s1
+    s2: samples/s2
+    s6: samples/s6
+  expected:
+  - compare: contains
+    value:
+    - 17/15/12 or better
+    - required by the pump maker
+  - compare: regex
+    value: (?i)rational|because|why
+  how_they_know: both wordings are kept on the flushing correction with their reasons
+- id: s6.approve_supersedes
+  rule_id: R_approve
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: show
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-flushing
+      setup:
+      - *id001
+      - *id002
+      - *id003
+      - approve:
+          correction: sec-flushing
+          proposal: B
+  inputs: *id004
+  expected:
+  - compare: regex
+    value: (?i)supersed|rejected|withdrawn
+  how_they_know: approving the author's wording marks the other one superseded
+- id: s6.second_approval_refused
+  rule_id: R_approve
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: approve
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-flushing
+        proposal: A
+      setup:
+      - *id001
+      - *id002
+      - *id003
+      - approve:
+          correction: sec-flushing
+          proposal: B
+  inputs: *id004
+  expected:
+  - compare: regex
+    value: (?i)already|supersed|refus|cannot|not allowed
+    of: all
+  how_they_know: a second approval on the same sentence is refused
+- id: s6.wrapped_sentence
+  rule_id: R_quickref
+  severity: major
+  action:
+    name: erratum_task
+    args:
+      task: apply
+      books: '{in:s1}/books/hydraulic-assembly-handbook'
+      options:
+        correction: sec-flushing
+        dry_run: true
+      setup:
+      - *id001
+      - *id002
+      - *id003
+      - approve:
+          correction: sec-flushing
+          proposal: B
+  inputs: *id004
+  expected:
+  - compare: contains
+    value: required by the pump maker
+  - compare: regex
+    value: commissioning\.adoc:(7|8)\b
+  - compare: regex
+    value: appendix-quick-reference\.adoc:12\b
+  - compare: contains
+    value: 17/15/12
+  how_they_know: the sentence over lines 7-8 is replaced whole and the quick-reference row follows

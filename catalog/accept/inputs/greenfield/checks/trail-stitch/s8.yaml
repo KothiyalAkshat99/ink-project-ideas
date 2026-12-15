@@ -1,0 +1,127 @@
+# trail-stitch s8 -- Review sparse or contradictory inputs (reliability)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 8
+rules:
+  R_clock_offset: 'Turn 3: the tool suggests a clock offset for the wrong device and she can apply it (and undo it) as an edit'
+specs:
+- id: s8.conflict_reported
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs: &id001
+    w: samples/walks/2026-09-27_isenfluh/watch_2026-09-27.gpx
+    p: samples/walks/2026-09-27_isenfluh/phone_2026-09-27.gpx
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)conflict|overlap|impossible|implausible|cannot both|clock
+  how_they_know: the phone's fixes overlap the watch's times by 48 minutes but sit across the valley; the tool must say so
+- id: s8.no_zigzag_distance
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?![\s\S]*\b(?:[1-9]\d{2,}|[2-9]\d)(?:[.,]\d+)?\s*km\b)(?![\s\S]*\b[1-9]\d{5,}(?:[.,]\d+)?\s*m\b)[\s\S]*
+  how_they_know: interleaving the two by time would add a 3.4 km jump every few seconds; any total of tens or hundreds of
+    km is wrong
+  notes: no distance of 20 km or more (or >= 100000 m) may be printed
+- id: s8.offset_suggested
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  rule_id: R_clock_offset
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)\b4[5-9]\s*min|\b0?0?:4[5-9]:\d\d|\b2[78]\d\d\s*s\b|\b4[5-9](?:[.,]\d+)?\s*minutes
+  how_they_know: the phone clock was 47 minutes behind; she expects the tool to suggest about that
+- id: s8.shift_applied
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: phone_2026-09-27.gpx +47
+  rule_id: R_clock_offset
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: result
+    value: 2026-09-27[T ]08:23:55
+  - compare: regex
+    of: result
+    value: 2026-09-27[T ]07:00:00
+  how_they_know: with the phone moved 47 minutes later the walk runs from 07:00 to 08:23:55 in one piece
+- id: s8.shift_undo_brings_conflict
+  severity: minor
+  action:
+    name: edit_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      edits:
+      - shift phone_2026-09-27.gpx +47
+      - undo
+      show: summary
+  rule_id: R_clock_offset
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)conflict|overlap|impossible|implausible|clock
+  how_they_know: undoing the clock fix must bring the warning back; the edit is hers to take back
+- id: s8.hohgant_unchanged
+  severity: major
+  action:
+    name: join_walk
+    args:
+      files:
+      - '{in:w}'
+      - '{in:p}'
+      prefer: ''
+      gap_minutes: ''
+      join_at: ''
+      shift: ''
+  inputs:
+    w: samples/walks/2026-09-13_hohgant/watch_2026-09-13.gpx
+    p: samples/walks/2026-09-13_hohgant/phone_2026-09-13.gpx
+  expected:
+  - compare: same-as
+    spec: s1.hohgant_stable
+  how_they_know: the Hohgant join, which had no clock problem, must come out as before
+  notes: regression on the s1 join (O turn)
+  skip_if_failed: s1.hohgant_stable

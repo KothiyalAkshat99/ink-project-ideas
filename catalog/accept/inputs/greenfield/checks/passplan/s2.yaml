@@ -1,0 +1,129 @@
+# passplan s2 -- Horizon mask, two satellites, one antenna, staffing (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/passplan.json, truth/*.csv.
+session: 2
+rules:
+  R_logbook: "Turn 4: the plan is saved in a file and exported as the logbook CSV."
+  R_staffing: "Turn 2: nobody is on duty during Friday prayers and on campus holidays; a pass touching those times is UNSTAFFED."
+specs:
+- id: s2.plan
+  rule_id: R_logbook
+  severity: unmissable
+  action:
+    name: plan_export
+    args:
+      tles:
+      - '{in:bn}'
+      - '{in:kn}'
+      station: '{in:st}'
+      mask: '{in:mask}'
+      from: '2025-11-17'
+      days: 7
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    kn: samples/tle/KUSUMA-2_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+    mask: samples/config/horizon_mask_bdg-itx.csv
+    sats: samples/config/satellites.csv
+    ops: samples/config/operators.txt
+    cal: samples/config/campus_calendar_2025-2026.txt
+  expected:
+    compare: csv-equal
+    truth: truth/plan_s2.csv
+    header: skip
+  how_they_know: the week's plan disagrees with the antenna and staffing rules (statuses or passes differ from Dewi's hand
+    check)
+- id: s2.friday_prayers
+  rule_id: R_staffing
+  action:
+    name: plan_show
+    args:
+      tles:
+      - '{in:bn}'
+      - '{in:kn}'
+      station: '{in:st}'
+      mask: '{in:mask}'
+      from: '2025-11-17'
+      days: 7
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    kn: samples/tle/KUSUMA-2_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+    mask: samples/config/horizon_mask_bdg-itx.csv
+    sats: samples/config/satellites.csv
+    ops: samples/config/operators.txt
+    cal: samples/config/campus_calendar_2025-2026.txt
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:BDG-SAT1))(?=.*(?:(?:11:35:57|11:35:58|11:35:59|11:36:00|11:36:01)))(?=.*(?:unstaffed)).*$
+  how_they_know: the Friday 11:36 pass is planned although nobody is on duty during Friday prayers
+- id: s2.priority
+  action:
+    name: plan_show
+    args:
+      tles:
+      - '{in:bn}'
+      - '{in:kn}'
+      station: '{in:st}'
+      mask: '{in:mask}'
+      from: '2025-11-17'
+      days: 7
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    kn: samples/tle/KUSUMA-2_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+    mask: samples/config/horizon_mask_bdg-itx.csv
+    sats: samples/config/satellites.csv
+    ops: samples/config/operators.txt
+    cal: samples/config/campus_calendar_2025-2026.txt
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:KUSUMA-2))(?=.*(?:(?:09:59:36|09:59:37|09:59:38|09:59:39|09:59:40)))(?=.*(?:\blost\b)).*$
+  how_they_know: KUSUMA-2's 09:59 pass on Friday takes the antenna from our own satellite's 10:01 pass
+- id: s2.mask_aos
+  action:
+    name: passes
+    args:
+      tles:
+      - '{in:bn}'
+      station: '{in:st}'
+      mask: '{in:mask}'
+      from: '2025-11-17'
+      days: 1
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+    mask: samples/config/horizon_mask_bdg-itx.csv
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:(?:22:54:10|22:54:11|22:54:12|22:54:13|22:54:14)))(?=.*(?:(?<![\d.])(?:86\.2|86\.3|86\.4)\d*°?(?![\d]))).*$
+  how_they_know: the overhead pass still rises at 22:53:35 as if the horizon were flat (Tangkuban Perahu hides the first half-minute)
+- id: s2.unusable_left_out
+  action:
+    name: plan_show
+    args:
+      tles:
+      - '{in:bn}'
+      - '{in:kn}'
+      station: '{in:st}'
+      mask: '{in:mask}'
+      from: '2025-11-17'
+      days: 7
+  inputs:
+    bn: samples/tle/BDG-SAT1_2025-11.txt
+    kn: samples/tle/KUSUMA-2_2025-11.txt
+    st: samples/config/station_bdg-itx.txt
+    mask: samples/config/horizon_mask_bdg-itx.csv
+    sats: samples/config/satellites.csv
+    ops: samples/config/operators.txt
+    cal: samples/config/campus_calendar_2025-2026.txt
+  expected:
+    compare: regex
+    value: (?ism)\A(?!.*^(?=[^\n]*(?:(?:09:46:35|09:46:36|09:46:37|09:46:38|09:46:39)))(?=[^\n]*(?:BDG-SAT1)))
+  how_they_know: the 8.8-degree pass on Saturday morning (09:46) is in the plan although it never reaches 10 degrees
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

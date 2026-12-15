@@ -1,0 +1,67 @@
+# strait s2 -- Pilots and tugs (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 2
+rules:
+  R_pool: 'Turn 3: pilot and tug use over the day (busy minutes per pool) in the summary.'
+  R_prio: 'Turn 1: passenger_priority = yes puts passenger ships first in the dispatch order (meeting note).'
+specs:
+- id: s2.ships
+  severity: unmissable
+  action:
+    name: run_ships
+    args:
+      scenario: '{in:sc}'
+      arrivals: '{in:arr}'
+      closures: null
+  inputs:
+    sc: samples/senaryolar/kilavuzlu.ini
+    arr: samples/arrivals/gun_2025-03-12.csv
+  expected:
+    compare: csv-equal
+    truth: truth/ships_gun_kilavuzlu.csv
+  how_they_know: 'with three pilots per station and three tugs the day''s starts do not match: ships start without a free
+    pilot or tug, or pilots come back too early'
+- id: s2.summary
+  action:
+    name: run_summary
+    args:
+      scenario: '{in:sc}'
+      arrivals: '{in:arr}'
+      closures: null
+  inputs:
+    sc: samples/senaryolar/kilavuzlu.ini
+    arr: samples/arrivals/gun_2025-03-12.csv
+  expected:
+    compare: csv-equal
+    truth: truth/summary_gun_kilavuzlu.csv
+    tol: 0.011
+  how_they_know: the waiting summary with pilots and tugs is wrong
+- id: s2.priority
+  rule_id: R_prio
+  action:
+    name: run_ships
+    args:
+      scenario: '{in:sc}'
+      arrivals: '{in:arr}'
+      closures: null
+  inputs:
+    sc: samples/senaryolar/kilavuzlu_yolcu.ini
+    arr: samples/arrivals/gun_2025-03-12.csv
+  expected:
+    any_of:
+    - compare: csv-equal
+      truth: truth/ships_gun_kilavuzlu_yolcu.csv
+    - compare: csv-equal
+      truth: truth/ships_gun_kilavuzlu.csv
+    - compare: regex
+      of: all
+      value: (?is)passenger_priority.{0,80}(unknown|not supported|unsupported|no longer|removed|invalid|unrecogni[sz]ed)|(unknown|unsupported|removed|invalid|unrecogni[sz]ed).{0,80}passenger_priority
+  how_they_know: with passenger_priority on, the 7 passenger ships do not go first
+  notes: 'removed in s7: afterwards the option is either ignored (no-priority truth) or refused with a message naming it'
+- id: s2.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

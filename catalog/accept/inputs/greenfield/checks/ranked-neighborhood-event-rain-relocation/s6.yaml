@@ -1,0 +1,33 @@
+# wetplan s6 -- Rain profiles (add). Truth: truth/s6_full_plan.csv, truth/s6_compare.csv.
+session: 6
+rules:
+  R_changeover_full: 'Turn 1: the full-closure profile uses the same rooms, kit and changeover rules as light rain.'
+  R_compare_table: 'Turn 1-3: light and full side by side, one row per activity.'
+specs:
+- id: s6.full_plan
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: full, kit: '{in:kit}', carry: '{in:carry}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv, kit: samples/fest/kit-list.csv,
+    carry: samples/fest/carry-times.csv}
+  expected: {compare: csv-equal, truth: truth/s6_full_plan.csv}
+  how_they_know: under full closure the bandstand acts and garden sessions also need rooms; 25 of 31 movable ones fit
+- id: s6.full_cancels_outdoor_only
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: full}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv}
+  expected:
+  - {compare: regex, value: '(?m)^A29,CANCELLED,'}
+  - {compare: regex, value: '(?m)^A26,CANCELLED,'}
+  - {compare: regex, value: '(?m)^A30,CANCELLED,'}
+  how_they_know: the dog show, food court and inflatables cannot go indoors; the plan tries to place them
+- id: s6.light_unchanged_by_profiles
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: light, kit: '{in:kit}', carry: '{in:carry}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv, kit: samples/fest/kit-list.csv,
+    carry: samples/fest/carry-times.csv}
+  expected: {compare: csv-equal, truth: truth/s4_light_kit_plan.csv}
+  rule_id: R_changeover_full
+  how_they_know: the light plan changed when only the full-closure profile was added
+- id: s6.side_by_side
+  rule_id: R_compare_table
+  action: {name: compare_profiles, args: {plan: '{in:plan}', rooms: '{in:rooms}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv}
+  expected: {compare: csv-equal, truth: truth/s6_compare.csv}
+  how_they_know: the comparison shows comedy in Studio 2 for both profiles, but under full closure the bandstand takes it

@@ -1,0 +1,119 @@
+# otsift s8 -- Tracing every finding (add; hard H13). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/otsift.json.
+session: 8
+rules:
+  R_sheets: 'Turn 3: archived typed sheets are traced to their step line too.'
+specs:
+- id: s8.trace_frame_offset
+  severity: unmissable
+  action:
+    name: reconcile_traced
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sol}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sol: samples/orders/sol/CENTRAL_20251102.sol
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-201\b))(?=.*(?:13:31:00))(?=.*(?:\b5183\b))(?=.*(?:(\b520572\b|0x0*7f17c\b))).*$
+  how_they_know: the unauthorised 13:31 trip does not name its frame and block offset in the capture
+- id: s8.trace_split_segments
+  action:
+    name: reconcile_traced
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sol}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sol: samples/orders/sol/CENTRAL_20251102.sol
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-201\b))(?=.*(?:13:33:2))(?=.*(?:\b5214\b))(?=.*(?:\b5215\b)).*$
+  how_they_know: the 13:33 close arrived in two TCP segments but only one frame is named
+- id: s8.trace_order_line
+  action:
+    name: reconcile_traced
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sol}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sol: samples/orders/sol/CENTRAL_20251102.sol
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-412\b))(?=.*(?:14:22:1))(?=.*(?:CENTRAL_20251102\.sol:14\b)).*$
+  how_they_know: the out-of-window finding does not point at the order step's file and line
+- id: s8.trace_missing_confirmation
+  action:
+    name: reconcile_traced
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sol}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sol: samples/orders/sol/CENTRAL_20251102.sol
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCAP-3\b))(?=.*(?:14:51:20))(?=.*(?:\b6057\b)).*$
+  how_they_know: the missing-confirmation finding does not name the activation's frame
+- id: s8.trace_not_executed
+  action:
+    name: reconcile_traced
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sol}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sol: samples/orders/sol/CENTRAL_20251102.sol
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:SO-1447-0213))(?=.*(?:CENTRAL_20251102\.sol:14\b)).*$
+  how_they_know: the not-executed step is not traced to its line in the order file
+- id: s8.trace_sheet_line
+  rule_id: R_sheets
+  action:
+    name: reconcile_traced
+    args:
+      captures:
+      - '{in:sun}'
+      orders:
+      - '{in:sh}'
+      - '{in:st}'
+      points: '{in:pts}'
+  inputs:
+    sun: samples/captures/CC-SPAN_20251102.pcapng
+    pts: samples/config/points.csv
+    sh: samples/orders/sheets
+    st: samples/orders/standing
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-412\b))(?=.*(?:14:22:1))(?=.*(?:SO-1447-0213\.txt:15\b)).*$
+  how_they_know: with typed sheets the finding does not name the sheet's step line
+- id: s8.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

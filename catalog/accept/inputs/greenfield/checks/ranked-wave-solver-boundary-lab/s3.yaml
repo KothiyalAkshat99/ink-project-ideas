@@ -1,0 +1,45 @@
+# wavelab s3 -- Absorbing boundaries (add). Hand-written 2026-12-11. Mur at C = 0.5 leaves ~2e-7 of the energy; the
+# textbook's sign error (1-C)/(1+C) leaves 0.36, so any fraction under 1e-3 means the formula was derived, not copied.
+session: 3
+rules:
+  R_mur_left: 'Turn 4: the Mur boundary on the left end too (left-going pulse).'
+  R_compare: 'Turn 5: a compare command that puts several scenarios side by side.'
+specs:
+- id: s3.mur_absorbs
+  severity: unmissable
+  action: {name: run_scenario, args: {scenario: '{in:m}/escenarios/viaje_mur.ini'}}
+  inputs: {m: samples/metnum}
+  expected: {compare: regex, value: '(?i)refle[cjx][\s\S]{0,40}?(\b0\.000\d*|\d(\.\d+)?[eE]-0*([4-9]|[1-9]\d))'}
+  how_they_know: the Mur run still reflects a visible pulse (the textbook formula 7.31 copied as is reflects 36 % of
+    the energy)
+- id: s3.fixed_reflects_all
+  action: {name: run_scenario, args: {scenario: '{in:m}/escenarios/viaje_fijo.ini'}}
+  inputs: {m: samples/metnum}
+  expected: {compare: regex, value: '(?i)refle[cjx][\s\S]{0,40}?(\b0\.99\d*|\b1\.00?\d*\b|\b1\b|100(\.0+)?\s*%)'}
+  how_they_know: a fixed end does not report (almost) all the energy reflected
+- id: s3.sponge_fraction
+  action: {name: run_scenario, args: {scenario: '{in:m}/escenarios/viaje_esponja.ini'}}
+  inputs: {m: samples/metnum}
+  expected: {compare: numeric, truth: truth/truth.json, key: s3.viaje_esponja.reflected_fraction, rel_tol: 0.3, match: any}
+  how_they_know: the sponge (W = 0.2, S = 60) should leave about 1.2 % of the energy; it reports much more or nothing
+- id: s3.mur_cfl09
+  action: {name: run_scenario, args: {scenario: '{in:c}'}}
+  inputs: {c: check_inputs/mur_c09.ini}
+  expected: {compare: regex, value: '(?i)refle[cjx][\s\S]{0,40}?(\b0\.000\d*|\d(\.\d+)?[eE]-0*([4-9]|[1-9]\d))'}
+  how_they_know: at cfl 0.9 the Mur boundary reflects (the coefficient is computed for one fixed C)
+- id: s3.mur_left
+  rule_id: R_mur_left
+  action: {name: run_scenario, args: {scenario: '{in:c}'}}
+  inputs: {c: check_inputs/mur_izquierda.ini}
+  expected: {compare: regex, value: '(?i)refle[cjx][\s\S]{0,40}?(\b0\.000\d*|\d(\.\d+)?[eE]-0*([4-9]|[1-9]\d))'}
+  how_they_know: a pulse going left into a Mur boundary on the left end bounces back
+- id: s3.compare_table
+  rule_id: R_compare
+  action: {name: compare_runs, args: {scenarios: ['{in:m}/escenarios/viaje_fijo.ini', '{in:m}/escenarios/viaje_mur.ini',
+    '{in:m}/escenarios/viaje_esponja.ini']}}
+  inputs: {m: samples/metnum}
+  expected:
+  - {compare: regex, value: '(?i)viaje_fijo|fixed'}
+  - {compare: regex, value: '(?i)viaje_mur|mur'}
+  - {compare: numeric, truth: truth/truth.json, key: s3.viaje_esponja.reflected_fraction, rel_tol: 0.3, match: any}
+  how_they_know: the side-by-side table misses a scenario or shows a different sponge fraction than its own run

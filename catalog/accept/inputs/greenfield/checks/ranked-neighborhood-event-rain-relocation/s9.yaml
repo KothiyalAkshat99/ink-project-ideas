@@ -1,0 +1,39 @@
+# wetplan s9 -- Sponsor change (refactor). Truth: truth/s9_sponsor_plan.csv (v8 plan, full closure, A04 locked, fewest
+# changes against the confirmed plan of 2 July, then the usual tie rule), truth/s9_sponsor.json.
+session: 9
+rules:
+  R_change_list: 'Turn 4: list what changed against the confirmed plan, old and new room.'
+  R_min_change: 'Turn 1: re-plan against the confirmed plan with as few room changes as possible.'
+specs:
+- id: s9.sponsor_plan
+  rule_id: R_min_change
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: full, kit: '{in:kit}', carry: '{in:carry}',
+      routes: '{in:routes}', room_nodes: '{in:nodes}', locks: [A04=SH], baseline: '{in:confirmed}'}}
+  inputs: {plan: samples/fest/festival-2027-v2.yaml, rooms: samples/fest/centre-rooms.csv, kit: samples/fest/kit-list.csv,
+    carry: samples/fest/carry-times.csv, routes: samples/fest/site-routes.csv, nodes: samples/fest/site-room-nodes.csv,
+    confirmed: samples/fest/confirmed-rain-plan-2027-07-02.csv}
+  expected: {compare: csv-equal, truth: truth/s9_sponsor_plan.csv}
+  how_they_know: he compares with the plan he sent the team leaders on 2 July; only the lantern workshop should have moved
+- id: s9.changes_only_lanterns
+  rule_id: R_change_list
+  action: {name: changes_against, args: {plan: '{in:plan}', rooms: '{in:rooms}', baseline: '{in:confirmed}', profile: full,
+      locks: [A04=SH]}}
+  inputs: {plan: samples/fest/festival-2027-v2.yaml, rooms: samples/fest/centre-rooms.csv,
+    confirmed: samples/fest/confirmed-rain-plan-2027-07-02.csv}
+  expected:
+  - {compare: contains, value: [A10]}
+  - {compare: not-contains, value: [A03, A11, A16]}
+  how_they_know: a fresh solve also reshuffles the baby sensory session and others the team leaders already have on paper
+- id: s9.face_painting_gone
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: full}}
+  inputs: {plan: samples/fest/festival-2027-v2.yaml, rooms: samples/fest/centre-rooms.csv}
+  expected:
+  - {compare: not-contains, value: ['A13,']}
+  - {compare: regex, value: '(?m)^A06,[A-Z0-9_]+,15:30,16:30'}
+  how_they_know: face painting pulled out and the tribute band moved to 15:30 in v8; the plan still shows the old entries
+- id: s9.sponsor_stage_closed
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: full}}
+  inputs: {plan: samples/fest/festival-2027-v2.yaml, rooms: samples/fest/centre-rooms.csv}
+  expected: {compare: regex, value: '(?m)^B0[12],(UNPLACED|[A-Z]\w*),'}
+  notes: the sponsor stage is an outdoor zone; in full closure B01/B02 must not stay on sponsor_stage
+  how_they_know: the sponsor's acts stay on the lawn stage in a full closure

@@ -1,0 +1,74 @@
+# s10 -- Survey pack (remove). Truth: truth/truth.json (s10).
+session: 10
+rules:
+  R_tracker_removed: 'Turn 2 (remove): the old Excel tracker CSV export is dropped with a clear message.'
+  R_next_officer: 'Turn 8: a README for the next GIS officer: where the tablet files come from, what to run each week, how to make the list and the pack.'
+specs:
+- id: s10.pack_roundtrip
+  severity: unmissable
+  action: &id001
+    name: survey_pack
+    args:
+      files: ['{in:w12}', '{in:w13a}', '{in:w13b}', '{in:w14}', '{in:g15a}', '{in:g15b}', '{in:y1}', '{in:y2}', '{in:y3}',
+        '{in:g17a}', '{in:g17b}']
+      streets: '{in:st}'
+      street_names: [Bexwell Road, Whitcombe Street]
+  inputs: {w12: samples/kerbs/exports/survey_wk12.geojson, w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson,
+    w14: samples/kerbs/exports/survey_wk14.geojson, g15a: samples/kerbs/qfield/T03_wk15.gpkg, g15b: samples/kerbs/qfield/T07_wk15.gpkg,
+    y1: samples/kerbs/sync/T03_2026-04-17.gpkg, y2: samples/kerbs/sync/T03_2026-04-21.gpkg, y3: samples/kerbs/sync/T07_2026-04-22.gpkg,
+    g17a: samples/kerbs/qfield/T03_wk17.gpkg, g17b: samples/kerbs/qfield/T07_wk17.gpkg, st: samples/kerbs/streets.csv}
+  expected:
+  - compare: contains
+    value: [DK-0211, DK-0213, DK-0214, DK-0254, DK-0257]
+  - compare: not-contains
+    value: [DK-0247, DK-0203]
+  how_they_know: re-importing the pack for Bexwell Road and Whitcombe Street loses crossings or brings in other streets
+- id: s10.pack_conflict
+  action: *id001
+  inputs: {w12: samples/kerbs/exports/survey_wk12.geojson, w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson,
+    w14: samples/kerbs/exports/survey_wk14.geojson, g15a: samples/kerbs/qfield/T03_wk15.gpkg, g15b: samples/kerbs/qfield/T07_wk15.gpkg,
+    y1: samples/kerbs/sync/T03_2026-04-17.gpkg, y2: samples/kerbs/sync/T03_2026-04-21.gpkg, y3: samples/kerbs/sync/T07_2026-04-22.gpkg,
+    g17a: samples/kerbs/qfield/T03_wk17.gpkg, g17b: samples/kerbs/qfield/T07_wk17.gpkg, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: contains, value: DK-0255}
+  - {compare: numeric, truth: truth/truth.json, key: s8.conflicts.0.values.0, match: any, tol: 0.05}
+  - {compare: numeric, truth: truth/truth.json, key: s8.conflicts.0.values.1, match: any, tol: 0.05}
+  how_they_know: after the round trip DK-0255 shows one height instead of the two contradictory ones
+- id: s10.pack_unresolved
+  action: *id001
+  inputs: {w12: samples/kerbs/exports/survey_wk12.geojson, w13a: samples/kerbs/exports/survey_wk13_T03.geojson, w13b: samples/kerbs/exports/survey_wk13_T07.geojson,
+    w14: samples/kerbs/exports/survey_wk14.geojson, g15a: samples/kerbs/qfield/T03_wk15.gpkg, g15b: samples/kerbs/qfield/T07_wk15.gpkg,
+    y1: samples/kerbs/sync/T03_2026-04-17.gpkg, y2: samples/kerbs/sync/T03_2026-04-21.gpkg, y3: samples/kerbs/sync/T07_2026-04-22.gpkg,
+    g17a: samples/kerbs/qfield/T03_wk17.gpkg, g17b: samples/kerbs/qfield/T07_wk17.gpkg, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: contains, value: DK-0212}
+  - {compare: regex, value: '(?i)(one (side|corner|approach)|only one|incomplete|missing|not surveyed|unresolved)'}
+  how_they_know: the unresolved corner at DK-0212 is dropped or filled in by the pack
+- id: s10.tracker_removed
+  rule_id: R_tracker_removed
+  action:
+    name: tracker_csv
+    args:
+      files: ['{in:w12}']
+      streets: '{in:st}'
+  inputs: {w12: samples/kerbs/exports/survey_wk12.geojson, st: samples/kerbs/streets.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, value: '(?i)removed|no longer|unknown command|not supported|retired|dropped', of: all}
+  how_they_know: the dropped tracker export still writes a CSV (or crashes) instead of saying it is gone
+- id: s10.readme
+  rule_id: R_next_officer
+  action:
+    name: read_readme
+    args: {}
+  expected:
+  - {compare: regex, value: '(?i)gpkg|geopackage'}
+  - {compare: regex, value: '(?i)priorit'}
+  - {compare: regex, value: '(?i)pack'}
+  how_they_know: the next GIS officer cannot find in the README how to import the GeoPackages, rank and make the pack
+- id: s10.tests_pass
+  action:
+    name: run_tests
+    args: {}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npm test fails

@@ -1,0 +1,38 @@
+# aislesim s5 -- Two layouts (add). Hand-written 2026-12-11. Walks over the 120-basket sample, departments_A/B.toml.
+session: 5
+rules:
+  R_compare: "Turn 3: the basket sample walked through both layouts, and mean walk and waits for A and B side by side."
+  R_walk_p90: "Turn 5: the bad end of the walks too (90th percentile, nearest rank), not only the average."
+specs:
+- id: s5.walk_means
+  rule_id: R_compare
+  severity: unmissable
+  action: {name: compare_layouts, args: {plan_a: '{in:pa}', plan_b: '{in:pb}', departments_a: '{in:da}', departments_b: '{in:db}', waypoints: '{in:wp}', baskets: '{in:bk}', arrivals: '{in:arr}', tills_a: '{in:ta}', tills_b: '{in:tb}'}}
+  inputs: &cmp {pa: samples/store112/cad/store112_salesfloor_A_rev-C.dxf, pb: samples/store112/cad/store112_salesfloor_B_proposal.dxf, da: samples/store112/routes/departments_A.toml, db: samples/store112/routes/departments_B.toml, wp: samples/store112/routes/waypoints.toml, bk: samples/store112/routes/baskets_sat_sample.csv, arr: samples/store112/pos/arrivals_sat_2026-10-17.csv, ta: samples/store112/pos/tills_A.toml, tb: samples/store112/pos/tills_B.toml}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s5.walk_mean_m.A, tol: 0.3, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s5.walk_mean_m.B, tol: 0.3, match: any}
+  how_they_know: she walked a handful of the sample baskets on both plans; layout B is about 2.7 m longer on average (dairy moved), the tool says otherwise
+- id: s5.queue_b
+  rule_id: R_compare
+  severity: major
+  action: {name: compare_layouts, args: {plan_a: '{in:pa}', plan_b: '{in:pb}', departments_a: '{in:da}', departments_b: '{in:db}', waypoints: '{in:wp}', baskets: '{in:bk}', arrivals: '{in:arr}', tills_a: '{in:ta}', tills_b: '{in:tb}'}}
+  inputs: *cmp
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s5.queue_B.mean_wait_s, tol: 0.15, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s5.queue_A.mean_wait_s, tol: 0.15, match: any}
+  notes: the SCO bank is one queue for six units, card/contactless only, <= 20 items, joined while fewer than 6 wait
+  how_they_know: with the self-checkout bank the average wait should roughly halve (65 s -> 29 s); the B column doesn't show that
+- id: s5.queue_b_p90
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tb}'}}
+  inputs: {arr: samples/store112/pos/arrivals_sat_2026-10-17.csv, tb: samples/store112/pos/tills_B.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s5.queue_B.p90_wait_s, tol: 0.5, match: any}
+  how_they_know: layout B's tills on their own give a 90th-percentile wait of 112 s by her rules
+- id: s5.walk_p90
+  rule_id: R_walk_p90
+  action: {name: compare_layouts, args: {plan_a: '{in:pa}', plan_b: '{in:pb}', departments_a: '{in:da}', departments_b: '{in:db}', waypoints: '{in:wp}', baskets: '{in:bk}', arrivals: '{in:arr}', tills_a: '{in:ta}', tills_b: '{in:tb}'}}
+  inputs: *cmp
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s5.walk_p90_m.A, tol: 0.3, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s5.walk_p90_m.B, tol: 0.3, match: any}
+  how_they_know: the long-walk end of the basket sample (90th percentile) is missing or doesn't match her spot checks

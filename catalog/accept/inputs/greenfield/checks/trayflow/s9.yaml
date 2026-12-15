@@ -1,0 +1,80 @@
+# trayflow s9 -- Tender modelling at scale (optimise). Hand-written 2026-12-12 (new50). Truth: truth/s9_coverage.csv, s9_summary.json.
+session: 9
+rules:
+  R_same_bytes: 'Turn 4: two runs on the same inputs give byte-identical output.'
+  R_totals: 'Turn 3: the report ends with totals per status and per site.'
+specs:
+- id: s9.tender_time
+  severity: major
+  action:
+    name: coverage
+    args: &id001
+      date: '2026-04-22'
+      lists:
+      - '{in:lists}'
+      trays:
+      - '{in:trays}'
+      procedures:
+      - '{in:procs}'
+      sites: '{in:sites}'
+      weights:
+      - '{in:weights}'
+      machines: '{in:machines}'
+      stages: '{in:stages}'
+      returns: '{in:returns}'
+      shelf: '{in:shelf}'
+      roster: '{in:roster}'
+      from: 2026-04-21 12:00
+  inputs: &id002
+    lists: samples/sterile/tender/lists_2026-04-22.csv
+    trays: samples/sterile/tender/trays.csv
+    procs: samples/sterile/tender/procedure_trays.csv
+    sites: samples/sterile/tender/sites.csv
+    weights: samples/sterile/tender/tray_weights.csv
+    machines: samples/sterile/tender/machines.csv
+    stages: samples/sterile/unit/stages.csv
+    returns: samples/sterile/tender/due_back.csv
+    shelf: samples/sterile/tender/shelf.csv
+    roster: samples/sterile/tender/roster.csv
+  expected:
+  - compare: timing
+    max_seconds: 10
+  - compare: max-rss
+    max_mb: 500
+  notes: target in the ask is 2 s; the budget allows a busy check host
+  timeout: 120
+  how_they_know: the operations manager waits a minute for each tender variant; it must be a couple of seconds
+- id: s9.tender_coverage
+  severity: unmissable
+  action:
+    name: coverage
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/s9_coverage.csv
+  timeout: 120
+  how_they_know: the tender team's spot checks of single cases do not match the model
+- id: s9.tender_totals
+  rule_id: R_totals
+  action:
+    name: plan_report
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: numeric
+    value: 1047
+  - compare: numeric
+    value: 103
+  timeout: 120
+  how_they_know: the report's totals (1047 ok, 103 short) are what goes in the bid; they are missing or wrong
+- id: s9.repeatable
+  rule_id: R_same_bytes
+  action:
+    name: coverage
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: same-bytes-twice
+  timeout: 120
+  how_they_know: two runs of the same tender day give rows in different orders

@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "id": "ranked-grant-restriction-cost-planner",
+  "collection": "shortlist",
+  "title": "restricta - restricted-grant cost allocation ledger with award rules, splits, indirects, approvals and funder reports",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I run finance systems for a public-health research nonprofit in Kenya. Restricted grants are allocated in a 40-tab Excel workbook and last year the auditor found salary charged to a grant after its end date. I want my own C# command-line ledger that reads each award's terms from YAML and the Xero general-ledger export, allocates costs to awards under their rules (period, allowable categories, budget lines), splits shared costs to the cent, applies each award's indirect rate on its own base, keeps draft and approved money apart, corrects with credit notes without losing history, explains blocked proposals and fills the funder's Excel report from rows that trace to the GL.",
+  "persona": "Finance systems analyst at a Nairobi public-health research nonprofit with a field office in Kisumu; chartered accountant who taught herself C# to automate Xero exports; thinks in journals and wants decimal, never floats",
+  "stack": {
+    "language": "C# 12 / .NET 8 (xUnit); YamlDotNet and CsvHelper from s1, Spectre.Console from s3, ClosedXML from s9",
+    "marker": "Restricta.sln",
+    "build": "dotnet build -c Release --nologo",
+    "test": "dotnet test --nologo",
+    "starter": "Empty project folder with Grace's awards/, gl/, ledger/, excel/ and notes/ folders and a local NuGet folder (packages/) holding YamlDotNet, CsvHelper, xunit and the test SDK; the model creates Restricta.sln with a console app, a core library and an xUnit test project. Spectre.Console (s3) and ClosedXML (s9) are added to packages/ before those sessions. No network.",
+    "dependencies": {
+      "1": [
+        "YamlDotNet 16.1.3",
+        "CsvHelper 33.0.1",
+        "xunit 2.9.2",
+        "xunit.runner.visualstudio 2.8.2",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "3": [
+        "Spectre.Console 0.49.1"
+      ],
+      "9": [
+        "ClosedXML 0.104.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read awards and the ledger",
+      "kind": "add",
+      "intent": "Start a C# tool that takes restricted-award allocation out of the Excel workbook: read the three awards' terms (YAML), the Q3 2026 Xero general ledger export and the spent-to-date file of 30 June; show each award's period, categories and budget lines, and write a balances CSV (award, line, budget, opening, remaining).",
+      "fixtures": "`awards/*.yaml`, `gl/gl-2026Q3.csv`, `ledger/opening_2026-06-30.csv`, `excel/FY2026_allocations_export.csv`, `notes/xero_export_howto.txt`",
+      "check": "MAL personnel remaining 121,579.45; TB transport 11,180.00; MAL indirect 22,844.91; periods shown (TB ends 31 Aug 2026); 99 GL rows; rent 9,450.00 for the quarter; on request the Excel tie-out shows MAL travel 2,972.60 too high (a row counted twice).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the GL dates are read month-first and some rows fail",
+          "check": "dates"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "totals per GL account for the quarter (amount = Debit − Credit)",
+          "check": "gl summary"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "does the old Excel export tie to the opening balances",
+          "check": "tie-out"
+        }
+      ]
+    },
+    {
+      "theme": "Allocate one cost",
+      "kind": "add",
+      "intent": "Allocate the September field-staff payroll (journal 20657) to the malaria award's personnel line and show the line going down; refuse a cost whose account is not allowable on that line, quoting the clause.",
+      "fixtures": "no new files",
+      "check": "MAL PER remaining 106,798.47 after 14,780.98; on-costs 20659 leave FRG 15,489.91; the staff-welfare lunch (6150) refused under C4.2 and the balance unchanged; on request the clause text and an audit list.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the welfare lunch went onto personnel",
+          "check": "category"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "quote the clause text, not just C4.2",
+          "check": "clause text"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "audit list of allocations and refusals",
+          "check": "audit"
+        }
+      ]
+    },
+    {
+      "theme": "Period rules",
+      "kind": "reliability",
+      "intent": "Costs dated outside an award's period are refused citing its period clause (what the auditor caught); the end date itself is inside; dates are day-first.",
+      "fixtures": "no new files",
+      "check": "TB sputum containers dated 03/09/2026 refused under A3.2; 09/08/2026 cartridges accepted (TB SUP 4,739.48); 31/08/2026 per diem accepted; September TB salaries refused with TB PER unchanged; on request rows after the end listed before allocating.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "09/08 read as 8 September and refused",
+          "check": "day-first"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "preview rows after an award's end",
+          "check": "preview"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "allow a 30-day grace for invoices; explanation only",
+          "check": "policy"
+        }
+      ]
+    },
+    {
+      "theme": "Splits",
+      "kind": "add",
+      "intent": "Some bills belong to more than one award, the Land Cruiser lease for one, and she works the shares out by hand. First step: split one GL row by percentages across awards, `MAL:VEH:60 TB:VEH:40`, rounded as `notes/split_rounding.txt` says, so that the shares add up to the cent. Percentages below 100 are allowed; the rest stays unallocated.",
+      "fixtures": "`notes/split_rounding.txt`",
+      "check": "July lease 2,469.13 -> 1,481.48 MAL and 987.65 TB; September 60 % only -> 1,481.48; utilities 287.55 -> 115.02 / 86.27 (WASH gets the tie cent) / 86.26 core; on request the unrounded 1481.478.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "one cent short",
+          "check": "sum"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "rent and utilities go three ways and part of them is nobody's grant: a share that stays on unrestricted funds, `CORE:-:30`, counted in the rounding and shown apart from the awards",
+          "check": "core"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "exact products and the cent",
+          "check": "detail"
+        }
+      ]
+    },
+    {
+      "theme": "Indirects and approvals",
+      "kind": "add",
+      "intent": "Run her whole Q3 allocation plan with each allocation's indirect cost on its award's own base as the terms say, onto IDC with the same status; any direct charge above the award's approval threshold waits as draft and still counts against remaining.",
+      "fixtures": "`plans/q3_allocation_plan.csv`, `plans/approvals_2026-10-09.csv`",
+      "check": "Before approval MAL PER draft 74,084.37 and MAL indirect approved 3,600.83; after the approvals MAL PER remaining 47,495.08, WASH chlorine 3,125.60 still draft, WASH indirect 1,812.18, TB indirect 4,059.12; 12 rows refused; on request the draft list.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "WASH indirect charged on supplies too",
+          "check": "base"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "apply the finance director's approvals file; balances show approved and draft",
+          "check": "approvals"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "counts and the refused rows after a plan run",
+          "check": "summary"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the drafts waiting for sign-off",
+          "check": "drafts"
+        }
+      ]
+    },
+    {
+      "theme": "What-if",
+      "kind": "add",
+      "intent": "Kestrel may stop paying shared office costs (occupancy); show which allocations would change and by how much, without touching the real ledger.",
+      "fixtures": "no new files",
+      "check": "Six MAL rent and utilities allocations listed; 4,127.43 direct; 412.74 indirect with them; real OCC approved still 4,127.43.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the what-if wrote to the ledger",
+          "check": "isolation"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the indirect that would go with them",
+          "check": "idc"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "where would those costs go instead; explanation only",
+          "check": "policy"
+        }
+      ]
+    },
+    {
+      "theme": "Receipt correction",
+      "kind": "support",
+      "intent": "In October the supplier credited part of the RDT kits bill: CN-0193, 624.00, in `gl/gl-2026-10-credit-notes.csv`, against journal 20617, which was approved last month. First step: book it as a new negative allocation with the same award, line and status and its own indirect cost. The original stays as it was.",
+      "fixtures": "`gl/gl-2026-10-credit-notes.csv`",
+      "check": "MAL SUP approved 13,053.57; IDC approved 11,570.87 (62.40 reversed); audit holds both 20617 and 20791; on request the correction links to the original.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "original edited in place",
+          "check": "append-only"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the auditor wants to follow it both ways: every correction names the allocation it corrects and the original lists its corrections, with what is left of it after them; a correction larger than what is left is refused",
+          "check": "audit"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "what-if breaks on negatives",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "Blocked proposal",
+      "kind": "support",
+      "intent": "The programme manager's proposal P-0412 charges the shared data forms 70 % to MAL and 40 % to WASH and has no receipt; check it against everything (shares over 100 %, missing receipt) and report all failures, not the first.",
+      "fixtures": "`proposals/P-0412.yaml`, `receipts/receipts_2026Q3.csv`",
+      "check": "Both failures shown (110 % and no receipt for 20696); nothing booked (MAL SUP approved unchanged); no crash; on request a non-zero exit code.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "only the first failure is shown",
+          "check": "all failures"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "non-zero exit for scripts",
+          "check": "exit code"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "check the receipt rule on the whole plan",
+          "check": "receipts"
+        }
+      ]
+    },
+    {
+      "theme": "Annual report",
+      "kind": "add",
+      "intent": "Kestrel's report for 1 July to 30 September 2026 is due, and she has always typed it in by hand. First step: fill the Financial Report sheet of `templates/kestrel_financial_report_template.xlsx` for KF-MAL-2025-014: B4 award, rows 10–17 per line in the template's order (B budget, C prior periods = opening, D this period = approved, E cumulative, F remaining = budget − cumulative, G % spent), row 18 totals. Values only, the funder's system reads values.",
+      "fixtures": "`templates/kestrel_financial_report_template.xlsx`",
+      "check": "B4 KF-MAL-2025-014; D10 74084.37; D13 13053.57 (after the credit note); B18 472600; F18 123134.36; no formulas; GL Detail 35 allocation rows.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "totals as formulas",
+          "check": "values"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the programme officer asks what is behind a figure: the GL Detail sheet with every allocation in the period, journal, date, line, amount and allocation id, its subtotals per line agreeing with column D",
+          "check": "trace"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "TB final report too; explanation only",
+          "check": "scope"
+        }
+      ]
+    },
+    {
+      "theme": "Year-end handover",
+      "kind": "support",
+      "intent": "Export every allocation with its GL references, drafts and corrections included, to one CSV for the auditors; repeated exports identical.",
+      "fixtures": "no new files",
+      "check": "83 rows including the correction; direct amounts sum 221,615.28; journals 20791, 20617, 20657 present; import-excel gone with a clear message; same bytes twice; on request the README.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "draft rows left out of the export",
+          "check": "completeness"
+        },
+        {
+          "when": "turn 3 (remove)",
+          "intent": "remove the old Excel-import path now that Xero is the source",
+          "check": "removal"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "tests still call the Excel import",
+          "check": "cleanup"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "the run book for her assistant",
+          "check": "docs"
+        }
+      ]
+    }
+  ]
+}

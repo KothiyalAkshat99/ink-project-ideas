@@ -1,0 +1,302 @@
+{
+  "version": 1,
+  "id": "ranked-pitch-bend-channel-allocator",
+  "collection": "shortlist",
+  "title": "bendroute: per-note pitch-bend channel allocator for a guitar-to-synth plugin",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I develop a guitar-to-synth plugin at a three-person music-software company; I want an offline Rust library and CLI that reads our tracker's MIDI takes and bend-lane exports and routes every bent note to its own MPE member channel: sharing channels only for identical curves, respecting zone sizes, release tails, bend-range changes and pinned channels, identical at every host buffer size, fast enough for the audio thread, with a regression pack built from our support tickets.",
+  "persona": "Plugin developer at a small Gothenburg music-software company who writes Rust (nih-plug), tests in Reaper and Bitwig and reads the MPE specification line by line",
+  "stack": {
+    "language": "Rust stable (edition 2021)",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline --frozen",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder next to Tobias's takes/, synths/, host/, pins/ and tickets/ folders; vendor/ holds midly 0.5.3, clap 4.5.23, serde 1.0.215 and serde_json 1.0.133 with .cargo/config.toml pointing at it (insta 1.41.1 added before s2, proptest 1.5.0 before s5). The model creates Cargo.toml for a library + `bendroute` binary. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "midly 0.5.3",
+        "clap 4.5.23",
+        "serde 1.0.215",
+        "serde_json 1.0.133"
+      ],
+      "2": [
+        "insta 1.41.1 (dev)"
+      ],
+      "5": [
+        "proptest 1.5.0 (dev)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read notes and bends",
+      "kind": "add",
+      "intent": "The plugin's channel allocator steals channels while notes are still releasing, so customers playing hardware polysynths in MPE mode hear strings jump. Tobias wants its replacement outside the plugin first, tested and easy to point at a customer's take: `bendroute`, a Rust library + CLI for the channel routing. First: read a take (`takes/riff.mid`, a Standard MIDI File from the tracker) together with its bend-lane export (`takes/riff.bends.json`, curves in cents at absolute ticks, matched to notes by track, tick and pitch) and print every note with its on/off ticks, pitch, velocity and curve as CSV he can diff. midly, clap, serde and serde_json are vendored; nothing else, no internet.",
+      "fixtures": "`takes/riff.mid`, `takes/riff.bends.json`",
+      "check": "The 46-note table equals truth; velocity-0 note-offs end their notes (960-1190, 13920-14390); curves n02-full and n45-dip attached; the repeated E pairs first-in first-out (3840-4200, 4080-4310); the orphan curve at tick 3600 / pitch 66 is warned; a truncated file gives an error and nonzero exit, no panic.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "the repeated E at beat 8.5 shows as one long note and one tiny one",
+          "check": "FIFO pairing"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "warn about bend entries that match no note, with tick and pitch",
+          "check": "orphan at 3600 / 66"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a take cut off by a crashed recording gives a clear error",
+          "check": "nonzero exit, no panic"
+        }
+      ]
+    },
+    {
+      "theme": "Separate channels",
+      "kind": "add",
+      "intent": "two strings bending differently at the same time pull each other along when they sit on one channel (SUP-418). First step, only the decision: every note gets the lowest idle member channel of a lower zone (manager 1, members 2 to 16), and `bendroute` prints who went where as CSV (tick, pitch, channel, status). He checks it on `takes/duo.mid` with its bend export.",
+      "fixtures": "`takes/duo.mid`, `takes/duo.bends.json`",
+      "check": "The duo assignment equals truth (0/64 on 2, 30/67 on 3, 990/66 on 4); 100 and 200 cents at range 48 are 8363 and 8533 on channel 2; the MPE configuration message (RPN 6 = 15 on channel 1) and RPN 0 = 48 on every member channel start the file.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "now something he can play into the synth: write the routed take as an MPE MIDI file, the bends as messages on each note's channel and at the start whatever tells the synth it is in MPE mode with a range of 48 semitones; and a `dump` that lists a MIDI file's events as CSV (R_mpe_file, R_mcm)",
+          "check": "SMF writer, bends, MCM, RPN 0"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "how 100 cents becomes a 14-bit value at 48 semitones (explain only)",
+          "check": "8363"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the CSV is hard to read next to the MIDI monitor: draw the take as text, one lane per channel over bars and beats, with the notes, where they bend and where two sound together",
+          "check": "channel view"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "snapshot tests of the assignment",
+          "check": "insta"
+        }
+      ]
+    },
+    {
+      "theme": "Share when equal",
+      "kind": "add",
+      "intent": "strummed chords use far too many channels: six unbent strings take six of them, and a whammy bar moves all strings alike but still spreads the chord out (`takes/strums.mid`). Notes that bend in exactly the same way, or not at all, can ride one channel, always the lowest that fits; notes that bend differently never share.",
+      "fixtures": "`takes/strums.mid`, `takes/strums.bends.json`",
+      "check": "The strums assignment equals truth (4 channels instead of 11); the open E chord all on 2; the whammy chord all on 3; a string bent alone inside a whammy chord gets its own channel; the duo still never shares.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the bent B inside chord 4 drags the whole chord",
+          "check": "own channel for the bent string"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "support gets asked \"will this play on my synth\": for a take, the most channels in use at once with and without sharing, the tick and the notes where that happens, and the smallest zone that plays it without losing a bend",
+          "check": "channel demand"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why two notes that both bend 100 cents but at different ticks cannot share (explain only)",
+          "check": "curve identity"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "before he swaps the allocator he wants to see what changes: compare two assignment CSVs of one take, list the notes that moved and say for each whether it now sounds together with a different bend on its channel",
+          "check": "routing diff"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests: harmony bends never share",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "Running out",
+      "kind": "add",
+      "intent": "SUP-412: a customer's synth has only 3 member channels (synths/zone-lower-3.json); when a note cannot get a channel, report the tick and note, then play it without its bend on a flat channel if there is one, otherwise drop it and say so.",
+      "fixtures": "`synths/zone-lower-3.json`, `synths/zone-lower-15.json`, `synths/zone-upper-2.json`",
+      "check": "The 3-member assignment equals truth; the B3 at 3892 falls back flat on channel 2 and the report names tick 3892 and the note; an upper zone of 2 (manager 16) uses 15 then 14 with two flats and two drops; a zone with zero member channels is refused.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the split-keyboard synth's upper zone, manager channel 16",
+          "check": "channels 15, 14"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "a broken zone file routes everything to nothing",
+          "check": "zero-member zone refused"
+        }
+      ]
+    },
+    {
+      "theme": "Release tails",
+      "kind": "reliability",
+      "intent": "SUP-431: the end of a pad chord bends when the next chord's top voice glides, because the channel is handed on at note-off while the old note is still fading. A channel must stay busy until the release of its patch is over: `synths/patches.json` has the release times in ms, `takes/pad-swells.mid` is the customer's take. The ms become ticks at the file's tempo, rounded up.",
+      "fixtures": "`synths/patches.json`, `takes/pad-swells.mid`, `takes/pad-swells.bends.json`",
+      "check": "The Glass Pad assignment equals truth (1383-tick release at 96 bpm); the second glide goes to channel 4, not 3; with the Organ (0 ms) it reuses 3; unbent pad tails share channel 2 with the next chord.",
+      "followups": [
+        {
+          "when": "turn 2 (T)",
+          "intent": "property test: no channel carries two curves while both sound",
+          "check": "proptest"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "support cannot explain the channels to the customer: for any note say why it went where it did: which channels were lower, which note held each of them, until what tick, and whether it was still played or only fading",
+          "check": "explain a routing"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the organ holds channels as if it had a pad release",
+          "check": "organ assignment"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "customers edit the release themselves: for a take and a zone, try release times from 0 to 5 seconds and report from which one on a note has to wait for a higher channel and from which one the zone is too small, with the note",
+          "check": "release sweep"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "ms to ticks at 96 bpm (explain only)",
+          "check": "rounding"
+        }
+      ]
+    },
+    {
+      "theme": "Bend range changes",
+      "kind": "add",
+      "intent": "SUP-437: mid-song the patch switches (program 25, `Pluck (+-2)`, range 2 semitones); in the MPE file the bends from that tick on must be rescaled to 14-bit for ±2, and RPN 0 resent on the member channels.",
+      "fixtures": "`takes/song-patch-change.mid`, `takes/song-patch-change.bends.json`",
+      "check": "RPN 0 = 2 at tick 15360 on member channels 2 and 16; 75 cents gives 11264 and 150 gives 14336 after the change, 150 gives 8448 before; 300 cents clamps to 16383 at tick 18000 (never wraps); the clamped points 18000 and 25680 are listed; the channel assignment is unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the 3-semitone bend dives instead of stopping at the top",
+          "check": "16383"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "list the bends the pluck cannot play",
+          "check": "18000, 25680"
+        }
+      ]
+    },
+    {
+      "theme": "Host blocks",
+      "kind": "support",
+      "intent": "SUP-440: in the plugin nobody has the whole song: events arrive in host blocks of 64 or 512 samples at 48 kHz (`host/host-session.json`), and at 512 a few notes end on other channels than at 64. `bendroute` should be able to run a take the way the plugin does, block by block, and give exactly what the whole file gives.",
+      "fixtures": "`host/host-session.json`",
+      "check": "The event dumps at 64 and 512 samples equal the whole-file render; 441-sample blocks through the tempo change at bar 5 give the s6 assignment; the same block size twice gives identical bytes.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "at 512 samples a few notes end on other channels",
+          "check": "pending note-offs across blocks"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "in a host the song does not just run through: when playback stops or a loop jumps back, everything that sounds gets its note-off, bends go back to the middle and the channels are free again; a run takes a loop from bar to bar and a number of rounds",
+          "check": "transport jumps"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "to compare with what the plugin logs at a customer's: one CSV row per event with block number, sample offset inside the block, channel and event, and a command that finds the first row where two such logs differ",
+          "check": "block log and diff"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "one host runs 441-sample buffers: random and odd block sizes, also across the tempo change at bar 5",
+          "check": "tick↔sample, proptest"
+        }
+      ]
+    },
+    {
+      "theme": "Pins",
+      "kind": "add",
+      "intent": "SUP-452: the lead patch on a customer's hardware synth listens on channel 2 only, so the Lead track has to stay there, whatever the others do. Read the pin file (`pins/lead-on-2.json`), put that track on its channel and keep everything else off it; `takes/band-take.mid` is the take.",
+      "fixtures": "`takes/band-take.mid`, `takes/band-take.bends.json`, `pins/lead-on-2.json`",
+      "check": "The pinned assignment equals truth; lead on 2, rhythm on 3 and 4, nothing else on 2; the lead note at tick 6720 that would clash with a ringing differently bent lead note goes to channel 3 as unpinned and is reported.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the rhythm strings still land on channel 2",
+          "check": "exclusion"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "two lead notes with different bends can overlap on that one channel: place the second one elsewhere instead of bending both, mark it `unpinned`, and say in the report which note, where it went and what it clashed with",
+          "check": "conflict report"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "another customer has three synths on one cable: a pin file with several tracks, each on its channel or on a small range of them, notes still shared and released as before, and a clear refusal when two pins want the same channel or one lies outside the zone",
+          "check": "several pins, validation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "customers do not know which tracks to pin: from a take and a list of channels that are taken, propose a pin file with the fewest notes that cannot hold their pin, and show that number next to routing without pins",
+          "check": "pin proposal"
+        }
+      ]
+    },
+    {
+      "theme": "Real-time path",
+      "kind": "optimise",
+      "intent": "before the allocator goes into the plugin it has to keep up on the audio thread. The worst texture he could make is `takes/stress-dense-10k.mid`, 10,000 notes a second with bends: run in 512-sample blocks it must route far faster than real time, and the normal takes must come out as before.",
+      "fixtures": "`takes/stress-dense-10k.mid`, `takes/stress-dense-10k.bends.json`",
+      "check": "The stress take routes at 512-sample blocks in under 20 s and 400 MB; the totals read 150000 notes, 140130 ok, 9870 flat, 0 dropped; the small takes route exactly as before.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "fast on average does not help, one slow block is a click: the report ends with the totals (notes, ok, flat, dropped) and the median and worst block time against the time a block lasts, with the block number of the worst",
+          "check": "counts, block timing"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "`process()` must not allocate at all: everything is sized up front, a test allocator fails on any allocation inside it, and when more notes arrive than there is room for they are dropped and counted, never grown into",
+          "check": "allocation-free, capacity"
+        },
+        {
+          "when": "turn 4 (L)",
+          "intent": "the plugin runs up to 32 instances at once: many routers side by side in one process, and what each one costs in memory and time",
+          "check": "footprint per instance"
+        }
+      ]
+    },
+    {
+      "theme": "Regression pack",
+      "kind": "support",
+      "intent": "the allocator goes to a colleague, and the six support tickets that started it must never come back (`tickets/support-tickets.md`). Each ticket becomes a regression case: the take, the zone, patch or pins it needs, and the assignment and events that are right. `bendroute` exports them as one pack folder that can be reviewed as a diff.",
+      "fixtures": "`tickets/support-tickets.md`",
+      "check": "The pack has cases for SUP-412, 418, 431, 437, 440 and 452; replay straight after export exits 0 and names every case with pass/fail; exporting twice gives identical bytes.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "a replay command that runs the pack and lists each ticket with pass or fail, with the first wrong note for a fail (R_replay, R_replay_names)",
+          "check": "reporting"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "two exports differ (timestamps / map order)",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the next ticket should not need a programmer: from a customer's take, a zone or patch and a ticket number, add a case to the pack; it shows the routing first and records it as right only when the colleague accepts it, and the old cases stay untouched",
+          "check": "adding a case"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the plugin has its own copy of the allocator: give replay a folder of assignment CSVs the plugin wrote for the same takes and show per ticket where they differ from the pack",
+          "check": "plugin against pack"
+        }
+      ]
+    }
+  ]
+}

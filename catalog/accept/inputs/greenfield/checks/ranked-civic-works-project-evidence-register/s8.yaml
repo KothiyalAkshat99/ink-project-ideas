@@ -1,0 +1,196 @@
+# ranked-civic-works-project-evidence-register s8 -- Disputed tickets (add, X2)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 8
+rules:
+  R_block: "Turn 4: a final estimate is refused while a ticket dispute is open, naming it."
+  R_reason: "Turn 3: she chooses which report counts; the decision records who, when and why, and the estimate uses it."
+specs:
+- id: s8.conflicts
+  rule_id: null
+  severity: unmissable
+  action:
+    name: pay_task
+    args:
+      task: conflicts
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options: {}
+      setup: &id001
+      - &id003
+        import: '{in:s2}/dwr/2026-04'
+      - &id004
+        import: '{in:s2}/dwr/2026-05'
+      - &id005
+        paid_from_workbook: '{in:s3}/estimates/Estimate_01_workbook_export.csv'
+      - &id006
+        paid_from_workbook: '{in:s3}/estimates/Estimate_02_workbook_export.csv'
+      - &id007
+        apply_cos: '{in:s5}/change_orders/CO_log.csv'
+      - &id008
+        pay_estimate: 3
+      - &id009
+        import: '{in:s6}/dwr/2026-06'
+      - &id010
+        import: '{in:s7}/dwr/2026-07'
+      - &id011
+        subcontractors: '{in:s7}/contract/approved_subcontractors.csv'
+      - &id012
+        import: '{in:s8}/dwr/2026-08'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s5: samples/s5
+    s6: samples/s6
+    s7: samples/s7
+    s8: samples/s8
+  expected:
+  - compare: contains
+    value:
+    - 114-0209
+    - 114-0212
+    - 114-0229
+    - 114-0233
+  - compare: regex
+    value: T88791
+  - compare: regex
+    value: T88849
+  how_they_know: 'two pairs of reports claim the same truck tickets: 114-0209/114-0212 and 114-0229/114-0233'
+- id: s8.partial_overlap
+  rule_id: null
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: conflicts
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options: {}
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: T88844
+  - compare: numeric
+    value: 6
+  how_they_know: the second pair shares only six tickets (T88844-T88849) and is still found
+- id: s8.blocked_while_open
+  rule_id: R_block
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: estimate
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 6
+        final: true
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: (?i)(conflict|disput|provisional|unresolved|open)
+    of: all
+  - compare: regex
+    value: 114-02(09|12|29|33)
+    of: all
+  how_they_know: the August estimate cannot be finalised while tickets are disputed
+- id: s8.resolved_quantity
+  rule_id: R_reason
+  severity: unmissable
+  action:
+    name: pay_task
+    args:
+      task: estimate
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 6
+      setup:
+      - *id003
+      - *id004
+      - *id005
+      - *id006
+      - *id007
+      - *id008
+      - *id009
+      - *id010
+      - *id011
+      - *id012
+      - &id013
+        resolve:
+          keep: 114-0209
+          drop: 114-0212
+          reason: Okafor was on the paver
+      - &id014
+        resolve:
+          keep: 114-0229
+          drop: 114-0233
+          reason: Okafor was on the paver
+  inputs: *id002
+  expected:
+  - compare: numeric
+    value: 3129.6
+    tol: 0.005
+  - compare: numeric
+    value: 7180.0
+    tol: 0.005
+  how_they_know: 'keeping Okafor''s reports: August surface course 3,129.60 t, 7,180.00 t to date'
+- id: s8.decision_record
+  rule_id: R_reason
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: decisions
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options: {}
+      setup:
+      - *id003
+      - *id004
+      - *id005
+      - *id006
+      - *id007
+      - *id008
+      - *id009
+      - *id010
+      - *id011
+      - *id012
+      - *id013
+      - *id014
+  inputs: *id002
+  expected:
+  - compare: contains
+    value:
+    - 114-0212
+    - 114-0233
+  - compare: contains
+    value: paver
+    ignore_case: true
+  how_they_know: each decision shows the dropped report and her reason
+- id: s8.paid_estimate_kept
+  rule_id: R_reason
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: estimate
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 4
+      setup:
+      - *id003
+      - *id004
+      - *id005
+      - *id006
+      - *id007
+      - *id008
+      - *id009
+      - *id010
+      - *id011
+      - *id012
+      - *id013
+      - *id014
+  inputs: *id002
+  expected:
+  - compare: numeric
+    value: 1449909.88
+    tol: 0.005
+  how_they_know: Estimate 4, already paid, is the same after the August decisions

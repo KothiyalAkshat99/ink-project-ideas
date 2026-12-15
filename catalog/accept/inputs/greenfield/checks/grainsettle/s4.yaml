@@ -1,0 +1,137 @@
+# grainsettle s4 -- Contracts, splits and settlement statements (add). Hand-written 2026-12-12 (new50). Truth files under assets/grainsettle/truth/.
+session: 4
+rules:
+  R_split_round: 'Turn 2-4: crop-share loads split by the farm''s landlord percent: landlord''s bushels and charges rounded to the cent, the operator
+    gets the remainder.'
+  R_basis_unpriced: 'Turn 3-5: bushels applied to a basis contract with no futures price yet are listed with no price or amount and paid when
+    priced.'
+  R_best_price: 'Turn 4-6 (merchandiser''s request): an option to apply a member''s loads to his highest-priced open contract first instead of
+    the oldest.'
+  R_contract_check: 'Turn 4-6: a contract for a member number that does not exist is refused with the contract and member named.'
+specs:
+- id: s4.settle_week_fifo
+  severity: unmissable
+  rule_id: R_split_round
+  action:
+    name: settle
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv}
+  expected: {compare: csv-equal, truth: truth/s4_settle_fifo.csv}
+  how_they_know: 'the office checks the week''s settlement against the contract cards: bushels landing on the wrong contract or at the wrong price'
+- id: s4.split_load
+  rule_id: R_split_round
+  action:
+    name: settle
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv}
+  expected:
+  - {compare: regex, value: '(?m)^1077,E1-42619,C25-0421,492\.33,'}
+  - {compare: regex, value: '(?m)^1032,E1-42619,C25-0345,246\.13,'}
+  how_they_know: the landlord's third of load 42619 (738.46 bu) is 246.13 bu; the tenant gets 492.33
+- id: s4.basis_unpriced
+  rule_id: R_basis_unpriced
+  action:
+    name: settle
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv}
+  expected: {compare: regex, value: '(?m)^1106,E3-9055,C25-0464,806\.07,\s*,\s*$'}
+  how_they_know: a basis contract nobody has priced yet gets paid at some price on the statement
+- id: s4.statement_net
+  action:
+    name: statement
+    args:
+      member: '1008'
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv}
+  expected:
+  - {compare: numeric, value: '22466.31', match: any}
+  - {compare: numeric, value: '22885.57', match: any}
+  how_they_know: 'member 1008''s statement: gross $22,885.57 less drying and discounts is $22,466.31 net; her calculator disagrees'
+- id: s4.best_price_option
+  rule_id: R_best_price
+  action:
+    name: settle
+    args:
+      apply: best-price
+      member: '1008'
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv}
+  expected:
+    any_of:
+    - {compare: csv-equal, truth: truth/s4_settle_best_member.csv}
+    - {compare: regex, of: all, value: '(?i)(no longer|removed|not (available|supported|offered)|discontinued|dropped|taken out)[\s\S]{0,200}best.?price|best.?price[\s\S]{0,200}(no
+        longer|removed|not (available|supported|offered)|discontinued|dropped|taken out)'}
+  how_they_know: with the best-price option, member 1008's corn should fill C25-0477 at 4.2650 before C25-0101 at 3.9425
+  notes: from s7 the option is removed on purpose (board minutes); then a clear message is the right answer
+- id: s4.contract_unknown_member
+  rule_id: R_contract_check
+  action:
+    name: settle_report
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:badcon}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, badcon: check_inputs/contracts_unknown_member.csv}
+  expected: {compare: regex, of: all, value: '(?is)(C25-0999.{0,120}1999|1999.{0,120}C25-0999)'}
+  how_they_know: a contract keyed for member 1999, who does not exist, is accepted silently

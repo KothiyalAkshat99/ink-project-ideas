@@ -1,0 +1,65 @@
+{
+  "project": "ranked-neighborhood-walk-catchment",
+  "about": "I am an accessibility and mobility analyst at a planning agency in Savoie. The council wants to know which homes are within a 10-minute walk of a health centre, and within 10 minutes for a wheelchair user, before it moves its centre médico-social. I am writing one offline Rust tool that builds the walking network from OpenStreetMap, applies our steps, slope, kerb and gate-hour rules, explains which fix would bring a cut-off street back, counts people from the INSEE grid without double counting and runs every scenario the council asks for.",
+  "persona": "Accessibility and mobility analyst at a planning agency who builds her own OpenStreetMap catchment tool in Rust",
+  "empty": "Start with a cargo binary crate that prints the project name and a local smoke check, crates vendored with cargo vendor.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "The walking graph",
+      "goals": "Build walkshed, her own Rust CLI for walking-access studies, so she can show the council which homes are within 10 minutes of a health centre on foot and by wheelchair before the CMS moves. First move: build the walking network from the old-town test extract and the study quartier export by the rules in her notes, printing nodes, edges, length and the ways left out by reason.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Ten minutes from the CMS",
+      "goals": "the council's first question is how far people get on foot from the CMS today. Everything within 10 minutes' walk of its entrance (`cms_pentes` in `walk/services.csv`, which gives each service's entrance node), at the walker speeds in her notes: the nodes reached and the length of network reached, where a partly walkable edge counts only what is reachable from each end, never more than the edge. csv is now in `vendor/`.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — the minutes from the CMS to every other service in the file, with the streets walked on the way there\n- turn 3 (add) — the catchment as a GeoJSON she can open in QGIS\n- turn 4 (B? (fallback Q)) — QGIS draws the catchment somewhere in Somalia\n- turn 5 (M) — her boss wants the old plug-in's car figure for comparison: 30 km/h, no steps\n- turn 6 (Q) — how the length at the limit is counted on an edge reached from both ends (explain only)\n- turn 7 (T) — she walked to the Plateau centre with a stopwatch: about 11 minutes; does it agree",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Wheelchair profile",
+      "goals": "the council has to show the accessibility committee (CCA) the same thing for someone in a wheelchair. Add the wheelchair user as a second profile, by the speed, steps, slope and crossing rules in her notes (`walk/notes/regles_profils.md`); a missing kerb tag counts as fine for now, and a path that is out counts for nothing. Same catchment report as for the walker, minutes to the services included.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the médiathèque is \"unreachable\" by wheelchair, but the passage du Jardin has a ramp\n- turn 3 (add) — the two side by side for the CCA: what the walker reaches from a service and the wheelchair doesn't, on the map and as a list with the services that take longer\n- turn 4 (add) — the path with the double cycle barrier: no wheelchair gets through; the barrier rule of her notes comes in too\n- turn 5 (add) — the CCA asks why one street is out: for a way, the rule that blocks it and the numbers behind it (slope, length, kerb)\n- turn 6 (Q) — why the 9 % rue du Bon-Pasteur is out but the top of the rampe de la Fontaine isn't (explain only)\n- turn 7 (C? (fallback T)) — it says \"all services reachable within 25 minutes\": check",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Gates by the clock",
+      "goals": "the parks service added opening hours to the gates; they are in the December export (`walk/osm/quartier_pentes_2026-12.osm`). A catchment, with its minutes to the services, has to hold for a given departure (local date and time, `2026-12-15T18:47`), with the hours read the way her notes say (`walk/notes/regles_profils.md`). Without a time, gates count as open.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — leaving at 18:47 the route still goes through the park, but the south gate is locked when she gets there\n- turn 3 (B? (fallback Q)) — in December the park shows as closed all day\n- turn 4 (add) — for one service, the gates on the way with the time she reaches each and its hours that day, and which shut gate forces the detour (no spec)\n- turn 5 (add) — the council asks when access is lost: a table over one day, a departure every half hour, with the minutes to each service and the nodes reached (no spec)\n- turn 6 (T) — a Saturday afternoon: school passage shut, park open?\n- turn 7 (Q) — why waiting at a gate isn't modelled (explain only)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Why an address is cut off",
+      "goals": "the CCA wants to know which homes the wheelchair profile loses. Addresses are in `walk/adresses_pentes.csv` (BAN layout, `;`); an address belongs to the nearest graph node in a straight line (the bit from the door isn't timed). List the addresses within 10 minutes of the CMS on foot but not by wheelchair, with both times.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (Q) — why an address at the top of a staircase snaps to the street below (explain only)\n- turn 3 (add) — what would fix one of them: for an address, each single blocked way (steps, steep way, crossing, barrier path) which, made passable on its own at wheelchair speed, brings it back within 10 minutes, best first by the new time, with its OSM way id, name and reason\n- turn 4 (B? (fallback Q)) — 10 rue de la République gets \"build a ramp on the Escaliers du Lavoir\" though the kerb is the problem\n- turn 5 (add) — 1 rue Basse shows an empty list: say when no single fix is enough, and then look for the best pair of ways\n- turn 6 (add) — where the money should go: over all lost addresses, the fixes ranked by how many addresses each brings back (no spec)\n- turn 7 (C? (fallback T)) — it says \"fixing the Capucins steps fixes the whole rue Basse\": check",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "People not nodes",
+      "goals": "population. `walk/insee/grille200m_pentes.csv` is the INSEE 200 m grid exported from QGIS (`;`, decimal commas, `idcar_200m`, `ind` = people, `men`, centroid lon/lat). A cell is inside a catchment if the graph node nearest its centre is. For the three health centres (`kind = sante`): people within 10 minutes of each, and of any of them with every cell counted once, and the people outside; for the walker and the wheelchair; plus the grid's total.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — \"within 10 min of a centre\" comes out at 14,402 people, more than live in the reached cells\n- turn 3 (B? (fallback Q)) — the grid total is 1,251 people, not 12,519.5\n- turn 4 (M) — the hamlet east of the Plateau has no path within 200 m: list such cells apart\n- turn 5 (Q) — why a centre-based snap and not the cell's area (explain only)\n- turn 6 (add) — a map for the council: the grid cells as a GeoJSON with their people and status (which centres reach them, outside, no network) (no spec)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Unknown kerbs",
+      "goals": "half the Plateau crossings have no kerb tag at all, and the CCA won't sign off a figure that assumes they are fine. She needs a second wheelchair profile, \"verified\", where a crossing way with no kerb tag at all is out; the one so far stays, as \"possible\". First: what that does to the people within 10 minutes of a health centre.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the \"verified\" figure is the same as before: the untagged crossings still count\n- turn 3 (add) — the graph summary counts the crossings without a kerb tag, and a list of them with street and node ids for the CCA members who will go and look\n- turn 4 (B? (fallback Q)) — the summary says 62 crossings without kerb tag: it counts nodes, not crossing ways\n- turn 5 (add) — which of them to survey first: the unknown crossings ranked by how many people they would add to the verified figure (no spec)\n- turn 6 (Q) — why the CMS catchment barely changes but the population does (explain only)\n- turn 7 (T) — s5's lost list with the verified profile: longer?",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Saved scenarios",
+      "goals": "the health directorate asks what happens if the CMS moves to the old post office (`walk/scenarios/note_site_B.txt`, entrance node 11873413100). Léa wants the health-centre figures with that one change: people within 10 minutes on foot and by wheelchair (verified), next to today's. It is a what-if; the base data stays as it is.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — after running site B the baseline shows site B's figures\n- turn 3 (add) — options come back at every meeting: a scenario saved under a name as a file, listed, and reopened later with the same figures\n- turn 4 (add) — the works order (`walk/scenarios/note_travaux_rue_des_tisserands.txt`) as a second scenario: way 1276502100 of the rue des Tisserands closed\n- turn 5 (add) — site B during the works, both edits in one scenario\n- turn 6 (add) — two scenarios side by side for the commission: the figures and the cells that gain or lose access (no spec)\n- turn 7 (Q) — why moving the CMS helps wheelchair users (explain only)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The whole town",
+      "goals": "the council wants the same figures for the whole town, not just les Pentes: `walk/ville/ville_complete.osm` (69 MB), `walk/ville/services_ville.csv` (34 services: health centres, schools, pharmacies, mairies) and the town grid `walk/ville/grille200m_ville.csv`. For the walker and the verified wheelchair: the people within 10 minutes of each service and of each kind of service, every cell counted once.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — she reruns it for every question in a meeting and waits far too long: under a minute for the whole town; rayon is in `vendor/`\n- turn 3 (B? (fallback Q)) — the per-kind figures change between runs: the output must be the same every time, whatever the number of threads\n- turn 4 (add) — who is left out: per kind the people outside 10 minutes and the most populated cells with none in reach, also as a GeoJSON for QGIS (no spec)\n- turn 5 (add) — the council wonders which one it could close: for each service the people who have no other of its kind within 10 minutes (no spec)\n- turn 6 (T) — do the per-kind figures agree with the quartier method on the quartier",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Worksheet and handover",
+      "goals": "Write the planning worksheet CSV: one row per inhabited cell with people, minutes on foot and by wheelchair (verified and possible), within-10 flags, a total row and the limits written out.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

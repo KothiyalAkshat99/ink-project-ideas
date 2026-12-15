@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "id": "ranked-exhibit-label-distance-audit",
+  "collection": "shortlist",
+  "title": "legible: exhibition label legibility audit",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am the exhibitions technician at a civic archaeology museum in Bologna. The accessibility group says the labels in our new Etruscan room cannot be read from a wheelchair, so I am writing a TypeScript command-line tool that takes my Leica DISTO walk, label photos with a 100 mm checker card and the Illustrator artwork, measures the printed letters, audits every viewing point against our standard and keeps the audit comparable visit after visit.",
+  "persona": "Exhibitions technician and graphics lead at a museum who builds her own label legibility audit CLI in TypeScript",
+  "stack": {
+    "language": "TypeScript / Node.js",
+    "marker": "package.json",
+    "build": "npm ci --offline && npm run build",
+    "test": "npx vitest run",
+    "starter": "Start with a Node 22 TypeScript package (tsc to dist/, a commander CLI entry printing the project name) and one vitest smoke test.",
+    "dependencies": {
+      "1": [
+        "commander",
+        "vitest",
+        "typescript",
+        "@types/node"
+      ],
+      "2": [
+        "jpeg-js",
+        "pngjs",
+        "@types/pngjs"
+      ],
+      "4": [
+        "fast-xml-parser"
+      ],
+      "5": [
+        "yaml"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Viewing points",
+      "kind": "add",
+      "intent": "Import the Leica DISTO walk export and print per floor mark the eye-to-label-centre distance at standing and seated eye height, with the label centre height, as a table and CSV/JSON.",
+      "fixtures": "sala12/rilievo/disto_2025-10-14.csv; sala12/rilievo/note_rilievo_2025-10-14.txt; sala12/etichette_sala12.csv",
+      "check": "P03 is 1203 mm from the eye; mm-unit rows, the re-shot P08 (1167 mm), the plain-distance row and lowercase l12-05 are handled; L12-06 is flagged 80 mm below the installation list."
+    },
+    {
+      "theme": "Calibration card",
+      "kind": "add",
+      "intent": "Find the 100 mm checker card in each label photo and report mm per pixel on the label plane, with a debug PNG of the corners.",
+      "fixtures": "sala12/foto/IMG_4821.JPG; sala12/foto/IMG_4822.JPG; sala12/foto/IMG_4823.JPG; sala12/foto/IMG_4824.JPG; sala12/foto/IMG_4825.JPG; sala12/foto/IMG_4826.JPG; sala12/foto/cartoncino_scala.txt",
+      "check": "Scale within 1 % on every photo, including the glass-glare one and a side-on photo; the same photo always gives the same number."
+    },
+    {
+      "theme": "Letter height",
+      "kind": "add",
+      "intent": "with the scale working, wants the printed letter heights: `legible measure PHOTO --label L12-02` prints the cap height of the title and the x-height of the body text in mm, measured on the label plane. `foto/foto_etichette.csv` says which label is on which photo. The title is the first line, the body the lines under it; the small credit line at the bottom is ignored.",
+      "fixtures": "sala12/foto/foto_etichette.csv",
+      "check": "Title cap and body x-height within 0.35-0.4 mm of the print, including the photo through the case glass and the 90 % scaled text frame.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the body x-height of the stele comes out as its cap height (ascenders counted)",
+          "check": "x-line vs cap-line"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why \"o\" and \"s\" stick out above the x-line (explain only)",
+          "check": "overshoot"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "title x-height too",
+          "check": "role handling"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "all six photos at once, how long",
+          "check": "speed"
+        }
+      ]
+    },
+    {
+      "theme": "Design files",
+      "kind": "support",
+      "intent": "the artwork is in `sala12/grafica/` as SVG exported from Illustrator 2025. Wants `legible design FILE.svg` to print each text role's designed size in pt and the designed cap and x-height in mm, with the font metrics from her note `metriche_font.txt`. fast-xml-parser was added.",
+      "fixtures": "sala12/grafica/L12-01.svg; sala12/grafica/L12-02.svg; sala12/grafica/L12-05.svg; sala12/grafica/L12-06.svg; sala12/grafica/metriche_font.txt",
+      "check": "Transforms on text and groups are applied (L12-06 body 23.4 pt); L12-05 is found printed at 90 %; labels printed as designed are not flagged.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the fibulae label shows 26 pt but was designed at 23.4 (transform ignored)",
+          "check": "transforms"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "was everything printed at the right size? A print check that compares the design with the photo measurements for every label and says which were printed wrong and at what percentage (R_print_check)",
+          "check": "print check"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "the mirror label's photo is 10 % smaller than design: the print shop used \"fit to page\"",
+          "check": "print mismatch"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "how px in the SVG relate to pt and mm (explain only)",
+          "check": "units"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a tolerance so a label printed as designed is never flagged (R_tolerance)",
+          "check": "tolerance"
+        }
+      ]
+    },
+    {
+      "theme": "Standard check",
+      "kind": "add",
+      "intent": "Apply the museum standard: x-height visual angle at the label centre must reach 20' for titles and 11' for body text at each viewpoint, lectern obliquity included.",
+      "fixtures": "sala12/standard_testi_accessibili.yaml",
+      "check": "P10 fails with the 90 % print (10.6'); P01 passes and P02 fails; the seated lectern view P06 is 18.2'; verdicts name whether sizes came from a photo or the design."
+    },
+    {
+      "theme": "Obstructions",
+      "kind": "add",
+      "intent": "some viewpoints are blocked: the bust's plinth hides labels from the wheelchair spot P12 and from the bench P18, and the doorway view P17 is blocked at busy hours (`rilievo/ostruzioni.csv`). The audit should read that list and give those viewpoints the verdict \"obstructed\" instead of pass or fail.",
+      "fixtures": "sala12/rilievo/ostruzioni.csv",
+      "check": "P12, P17 and P18 show as obstructed, never as failures; other verdicts are unchanged; the unknown mark P21 is warned about.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "whether an obstructed spot should count against the label (explain only)",
+          "check": "policy"
+        },
+        {
+          "when": "turn 3 (B? (fallback M))",
+          "intent": "P21 in her list does nothing and nobody notices",
+          "check": "unknown mark"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "label summary: failures / obstructed / passes counted separately",
+          "check": "summary"
+        }
+      ]
+    },
+    {
+      "theme": "Bad photos",
+      "kind": "reliability",
+      "intent": "Side-on, shaky and cut-card photos must limit the reported precision and never give a false pass; no card means no scale.",
+      "fixtures": "sala12/foto/IMG_4907.JPG; sala12/foto/IMG_4908.JPG; sala12/foto/IMG_4909.JPG; sala12/foto/foto_etichette_2025-10-21.csv",
+      "check": "The blurry photo is flagged; the cut-card photo gets no scale; P13 is never a pass; the side-on photo is rectified; the coins label falls back to its design size."
+    },
+    {
+      "theme": "Repeat audit",
+      "kind": "add",
+      "intent": "Re-audit after the case move from the November DISTO export and compare with October viewpoint by viewpoint.",
+      "fixtures": "sala12/rilievo/disto_2025-11-18.csv; sala12/rilievo/note_rilievo_2025-11-18.txt",
+      "check": "The new export format and the 1250 mm tripod are handled; P07 moved 393 mm and now fails; P17 is reported missing; millimetre noise is not a change."
+    },
+    {
+      "theme": "Revised layout",
+      "kind": "add",
+      "intent": "there is a plan for the January refit: the designer revised two labels (`grafica/rev2/`) and things move (`layout_rivisto_2026-01.csv`). Wants the audit run on the plan before anyone pays for it: per viewpoint the verdict today and the verdict under the plan, with what stays failing and what newly fails.",
+      "fixtures": "sala12/grafica/rev2/L12-02.svg; sala12/grafica/rev2/L12-05.svg; sala12/layout_rivisto_2026-01.csv",
+      "check": "P03 is fixed by the artwork, P07 by the position and P10 by the 100 % reprint; P06 newly fails; P04 still fails.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the revised L12-05 still fails because the old 90 % photo is used",
+          "check": "design size for unprinted revisions"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "moving the lectern back shows as \"no change\"",
+          "check": "planned positions"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "L12-05 will be reprinted at 100 % this time: the reprint should count (R_print_100)",
+          "check": "print scale per version"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the curator wants to know what each change buys: for every viewpoint that changes, which change did it, the artwork or the new position, and per change the viewpoints it fixes and breaks (R_attribution)",
+          "check": "attribution"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a test that the plan with no changes in it gives exactly today's verdicts",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "Evidence pack",
+      "kind": "remove",
+      "intent": "the accessibility group needs the room for its January meeting (`richiesta_gruppo_accessibilita.txt`): a CSV with one row per viewpoint (mark, label, standing/seated, distance, title/body x-heights, angles, threshold, verdict, source), a crop per label with title and body, and the whole photo reduced to 1200 px. The pictures go to a shared folder, so no location data in any of them.",
+      "fixtures": "sala12/richiesta_gruppo_accessibilita.txt",
+      "check": "No exported image carries GPS data or camera metadata; the CSV has P10 at 10.6' and P18 as obstructed; tests pass.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the reduced photos still carry the camera's GPS position (copied bytes)",
+          "check": "EXIF stripping"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "strip all camera metadata too, and say what else could identify the room",
+          "check": "metadata"
+        },
+        {
+          "when": "turn 4 (remove)",
+          "intent": "drop the JSON dump; the README no longer mentions it",
+          "check": "removal"
+        }
+      ]
+    }
+  ]
+}

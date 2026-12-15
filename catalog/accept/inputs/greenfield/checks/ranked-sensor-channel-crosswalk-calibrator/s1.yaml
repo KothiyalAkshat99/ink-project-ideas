@@ -1,0 +1,59 @@
+# chanmap s1 -- Read captures (add). Hand-written 2026-12-11. Truth: truth/chanmap_truth.json (key s1.*).
+session: 1
+rules:
+  R_window_stats: 'Turn 2: every channel''s raw stats in volts inside each window of the typed stimulus schedule.'
+specs:
+- id: s1.header_frames
+  severity: unmissable
+  action: {name: capture_info, args: {capture: '{in:cap}'}}
+  inputs: {cap: samples/bench/2026-04-12/bench3_0412.cap}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s1.frames, tol: 0, match: any}
+  - {compare: regex, value: '(?i)(500\s*Hz|rate\D{0,20}500)'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the frame count is not what benchcapd logged for the 0412 run (82,437 frames at 500 Hz)
+- id: s1.header_start_time
+  action: {name: capture_info, args: {capture: '{in:cap}'}}
+  inputs: {cap: samples/bench/2026-04-12/bench3_0412.cap}
+  expected:
+  - {compare: regex, value: '(07|09):14:03'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the start time is not 09:14:03 (bench clock, 07:14:03 UTC); he started the capture himself
+- id: s1.stats_p1_mean
+  rule_id: R_window_stats
+  severity: unmissable
+  action: {name: window_stats, args: {capture: '{in:cap}', stim: '{in:stim}'}}
+  inputs: {cap: samples/bench/2026-04-12/bench3_0412.cap, stim: samples/bench/2026-04-12/stim_0412.csv}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s1.window_stats.0.mean_v, tol: 0.0005, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the mean of AI0 in the P1 window differs from what his old LabVIEW VI shows for the same seconds
+- id: s1.stats_p1_std
+  rule_id: R_window_stats
+  action: {name: window_stats, args: {capture: '{in:cap}', stim: '{in:stim}'}}
+  inputs: {cap: samples/bench/2026-04-12/bench3_0412.cap, stim: samples/bench/2026-04-12/stim_0412.csv}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s1.window_stats.0.std_v, tol: 0.001, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the spread of AI0 in the P1 window does not match the VI
+- id: s1.stats_negative_counts
+  rule_id: R_window_stats
+  action: {name: window_stats, args: {capture: '{in:cap}', stim: '{in:stim}'}}
+  inputs: {cap: samples/bench/2026-04-12/bench3_0412.cap, stim: samples/bench/2026-04-12/stim_0412.csv}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s1.window_stats.1.min_v, tol: 0.0005, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: idle channels show huge minimums (close to +20 V) instead of a few millivolts below zero - the int16 sign is lost
+- id: s1.stats_t1_window
+  rule_id: R_window_stats
+  action: {name: window_stats, args: {capture: '{in:cap}', stim: '{in:stim}'}}
+  inputs: {cap: samples/bench/2026-04-12/bench3_0412.cap, stim: samples/bench/2026-04-12/stim_0412.csv}
+  expected:
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s1.window_stats.36.mean_v, tol: 0.0005, match: any}
+  - {compare: numeric, truth: truth/chanmap_truth.json, key: s1.window_stats.36.n, tol: 1, match: any}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the T1 window (65,7 to 80,8 s typed with decimal commas) gives a different sample count or mean - the comma was read as a cut-off
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: ctest fails

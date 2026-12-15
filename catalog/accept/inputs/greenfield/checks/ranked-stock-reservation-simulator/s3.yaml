@@ -1,0 +1,35 @@
+# holdreplay s3 -- Expiry (add). Hand-written 2026-12-11. Truth: truth/s3_stock_expiry.csv, holdreplay_truth.json s3.
+session: 3
+rules:
+  R_until: 'Turn 4-5: the state at a chosen moment (holds whose deadline has passed by then are expired, later events ignored).'
+specs:
+- id: s3.expiry_end_state
+  severity: unmissable
+  action: {name: replay_stock, args: {events: ['{in:exp}']}}
+  inputs: {exp: samples/replay-data/events/expiry.jsonl}
+  expected: {compare: csv-equal, truth: truth/s3_stock_expiry.csv}
+  how_they_know: expired tyres come back twice when the sweeper ticked twice, or never come back
+- id: s3.never_paid_expires
+  action: {name: order_status, args: {events: ['{in:exp}'], order_id: ORD-2611-003502}}
+  inputs: {exp: samples/replay-data/events/expiry.jsonl}
+  expected: {compare: regex, of: all, value: '(?i)expir'}
+  how_they_know: the cart that never paid is still holding 4 tyres after 15 minutes
+- id: s3.pay_at_deadline_late
+  action: {name: order_status, args: {events: ['{in:exp}'], order_id: ORD-2611-003503}}
+  inputs: {exp: samples/replay-data/events/expiry.jsonl}
+  expected: {compare: regex, of: all, value: '(?i)(late|after.{0,20}(expir|deadline)|refund)'}
+  how_they_know: the payment landed at 12:21:35.000, exactly when the hold ran out; it is counted as on time
+- id: s3.pay_1ms_before_ok
+  action: {name: order_status, args: {events: ['{in:exp}'], order_id: ORD-2611-003504}}
+  inputs: {exp: samples/replay-data/events/expiry.jsonl}
+  expected:
+  - {compare: regex, of: all, value: '(?i)(paid|commit|captur)'}
+  - {compare: not-contains, ignore_case: true, value: 'refund'}
+  how_they_know: paid 1 ms before the deadline but shown as late
+- id: s3.state_until
+  rule_id: R_until
+  action: {name: replay_stock, args: {events: ['{in:exp}'], until: '2026-11-26T12:21:00Z'}}
+  inputs: {exp: samples/replay-data/events/expiry.jsonl}
+  expected: {compare: csv-equal, truth: truth/s3_stock_until_1221.csv}
+  how_they_know: at 12:21:00 only the 4-tyre cart had run out (12:20:41); the tool expires later holds early or keeps
+    the run-out one

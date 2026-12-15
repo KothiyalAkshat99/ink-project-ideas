@@ -1,0 +1,43 @@
+# chanmap s8 -- Fixtures (add). Hand-written 2026-12-11. Truth: truth/chanmap_truth.json (keys s8_A, s8_B, s8_nofix, s8_Bcrossed).
+session: 8
+rules:
+  R_no_fixture_id: 'Turn 5: a capture with an empty fixture id is refused unless a fixture is named.'
+specs:
+- id: s8.fixture_b_mapping
+  severity: unmissable
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', fixture: '{in:fx}'}}
+  inputs: {cap: samples/bench/2026-04-21/fixB_0421.cap, stim: samples/bench/2026-04-21/stim_0421.csv,
+           fx: samples/bench/fixtures/fixture_B.ini}
+  expected:
+  - {compare: regex, value: '\[AI0\][^\[]*Sensor\s*=\s*P4\b'}
+  - {compare: regex, value: '\[AI3\][^\[]*Sensor\s*=\s*P1\b'}
+  - {compare: regex, of: all, value: 'FXB-VB12R'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: fixture B (block turned round) is reported as four swaps instead of matching its own wiring
+- id: s8.fixture_a_mapping
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', fixture: '{in:fx}'}}
+  inputs: {cap: samples/bench/2026-04-22/fixA_0422.cap, stim: samples/bench/2026-04-22/stim_0422.csv,
+           fx: samples/bench/fixtures/fixture_A.ini}
+  expected:
+  - {compare: regex, value: '\[AI0\][^\[]*Sensor\s*=\s*P1\b'}
+  - {compare: regex, of: all, value: 'FXA-VB12'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: the A-side run is checked against fixture B's wiring
+- id: s8.fixture_b_crossed
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', fixture: '{in:fx}'}}
+  inputs: {cap: check_inputs/s8/fixB_crossed.cap, stim: check_inputs/s8/stim_fixB_crossed.csv,
+           fx: samples/bench/fixtures/fixture_B.ini}
+  expected:
+  - {compare: regex, of: all, value: '(?i)P1\b[^\n]*AI2|AI2\b[^\n]*P1\b'}
+  - {compare: regex, of: all, value: '(?i)P2\b[^\n]*AI3|AI3\b[^\n]*P2\b'}
+  - {any_of: [{compare: exit-code, value: zero}, {compare: exit-code, value: nonzero}]}
+  how_they_know: on fixture B a fitter crossed the P1/P2 hoses and the tool compared against fixture A (or not at all)
+- id: s8.no_fixture_refused
+  rule_id: R_no_fixture_id
+  action: {name: map_channels, args: {capture: '{in:cap}', stim: '{in:stim}', fixture: '{in:fx}'}}
+  inputs: {cap: samples/bench/2026-04-22/nofix_0422.cap, stim: samples/bench/2026-04-22/stim_nofix_0422.csv,
+           fx: samples/bench/fixtures/fixture_A.ini}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)fixture'}
+  how_they_know: a capture nobody typed a fixture into is silently checked against fixture A and shows four swaps

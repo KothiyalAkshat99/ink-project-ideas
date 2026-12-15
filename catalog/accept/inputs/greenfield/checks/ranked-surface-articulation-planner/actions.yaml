@@ -1,0 +1,69 @@
+# Abstract user actions for flatpanel (ranked-surface-articulation-planner). Hand-written 2026-12-11 (phase 2).
+# Rhys's files are in models/, patterns/ and materials/ next to the project; actions copy what they need.
+# DXF files the product writes are measured with the QA script check_inputs/dxfstat.py (passed in as `measurer`):
+#   python3 <measurer> <dxf files...>  -> one line per layer with closed/open polylines, LINEs, TEXTs, perimeter, area.
+actions:
+  list_panels:
+    does: loads a Rhino OBJ export and lists its panels (name, area, perimeter, vertex/triangle counts) and which
+      panels share an edge, with the 3-D seam lengths, as Rhys would read it in the terminal
+    args:
+      model: absolute path of the .obj file
+    result: stdout and stderr as printed
+  check_model:
+    does: runs the product's mesh check (or its normal load, if it checks on load) over one OBJ file
+    args:
+      model: absolute path of the .obj file
+    result: the report (stdout and stderr); the exit code is the product's
+  flatten:
+    does: flattens one panel (or all panels) of a model to cutter DXF files in the out dir, optionally with the seam
+      allowance / notch table, then measures every DXF written with the QA measurer
+    args:
+      model: absolute path of the .obj file
+      panel: panel name, or "all"
+      seam_table: optional absolute path of patterns/seam_types.csv (allowances and notches on)
+      fix_flips: optional true to turn flipped faces round before flattening (from s6)
+      measurer: absolute path of dxfstat.py; the adapter runs `python3 <measurer> <every .dxf written>`
+    result: the product's stdout and stderr, then the measurer's output
+  seam_report:
+    does: prints the seam table of a model (both panels, 3-D length, flattened length on each side, difference) and
+      the worst mismatch line; optionally eases seams over a threshold first and prints what it changed
+    args:
+      model: absolute path of the .obj file
+      ease: optional true to ease mismatched seams
+      threshold_mm: optional threshold for easing (the product's default otherwise)
+    result: stdout and stderr as printed (the change list first when easing); a seam CSV, if the product writes one,
+      goes into the out dir
+  strain_report:
+    does: flattens one doubly curved panel and writes its strain map SVG into the out dir, printing the strain summary
+    args:
+      model: absolute path of the .obj file
+      panel: panel name
+    result: stdout and stderr as printed; the SVG is in the out dir
+  compare_old:
+    does: compares the new flattened pattern of a panel with an old hand-made DXF pattern
+    args:
+      model: absolute path of the .obj file
+      panel: panel name
+      old_dxf: absolute path of the old DXF
+    result: the comparison report (stdout and stderr)
+  compare_layouts:
+    does: compares two splits of the same cover by maximum strain, fabric used on a roll, and seam length
+    args:
+      model_a: absolute path of the first .obj
+      model_b: absolute path of the second .obj
+      rolls: absolute path of materials/rolls.csv
+      fabric: fabric name and colour as in rolls.csv
+      seam_table: optional absolute path of a seam/allowance table
+    result: the comparison report (stdout and stderr)
+  verify_roundtrip:
+    does: flattens one panel to DXF and saves the pattern the product's way, then re-reads the DXF and checks it
+      against the saved pattern; with `tamper`, the DXF is first edited by the QA script (one vertex moved 4 mm)
+    args:
+      model: absolute path of the .obj file
+      panel: panel name
+      tamper: optional absolute path of dxf_nudge.py (`python3 <tamper> in.dxf out.dxf`, verify reads out.dxf)
+    result: the verify command's stdout and stderr; the exit code is the product's verify exit code
+  run_tests:
+    does: builds and runs the project's tests (cmake --build build && ctest --test-dir build --output-on-failure)
+    args: {}
+    result: the full test output

@@ -1,0 +1,289 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 9c14f9c..11d50b5 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,9 @@
+ # Changelog
+ 
++## Unreleased
++
++- CR-2291: faster downstream occlusion detection below 5 ml/h.
++
+ ## r3.1 (2026-10-26)
+ 
+ - Release r3.1 for the design freeze build.
+diff --git a/src/alarm_mgr.c b/src/alarm_mgr.c
+index 7f4b89d..a13a532 100644
+--- a/src/alarm_mgr.c
++++ b/src/alarm_mgr.c
+@@ -78,6 +78,10 @@ void alarm_raise(alarm_id_t id)
+     }
+     s_active[id] = true;
+     s_raised_seq[id] = ++s_seq;
++    if (id == ALARM_OCCLUSION_DOWNSTREAM)
++    {
++        s_silenced_until_ms = 0UL;
++    }
+     eventlog_record(EVT_ALARM_RAISED, (uint32_t)id);
+     s_current = alarm_highest_priority();
+ }
+@@ -102,15 +106,6 @@ bool alarm_is_active(alarm_id_t id)
+     return s_active[id];
+ }
+ 
+-/*
+- * Old occlusion debounce, kept for the VP-200 alarm table.
+- * Implements: SRS-018
+- */
+-bool alarm_occl_legacy_debounce(uint8_t consecutive)
+-{
+-    return (consecutive >= 3U);
+-}
+-
+ /*
+  * Silence the audible part for two minutes.
+  * Implements: SRS-012, SRS-013
+diff --git a/src/alarm_mgr.h b/src/alarm_mgr.h
+index a18bb65..8deb5eb 100644
+--- a/src/alarm_mgr.h
++++ b/src/alarm_mgr.h
+@@ -15,7 +15,6 @@ alarm_id_t alarm_highest_priority(void);
+ void alarm_raise(alarm_id_t id);
+ void alarm_clear(alarm_id_t id);
+ bool alarm_is_active(alarm_id_t id);
+-bool alarm_occl_legacy_debounce(uint8_t consecutive);
+ void alarm_silence(uint32_t now_ms);
+ 
+ #endif /* ALARM_MGR_H */
+diff --git a/src/flow_ctrl.c b/src/flow_ctrl.c
+index 535678d..0827840 100644
+--- a/src/flow_ctrl.c
++++ b/src/flow_ctrl.c
+@@ -16,6 +16,7 @@
+ #define FLOW_LOW_RATE_ON_X10   50U
+ #define FLOW_LOW_RATE_PULSE_US 1000000UL
+ #define FLOW_UL_PER_STEP_X1000 12500UL
++#define FLOW_LOW_RATE_OFF_X10   60U
+ 
+ static uint16_t s_rate_x10 = 0U;
+ static bool s_low_rate = false;
+@@ -59,8 +60,8 @@ uint16_t flow_ctrl_rate_ml_h(void)
+ }
+ 
+ /*
+- * Select low-rate stepping (1 s pulses) for slow rates.
+- * Implements: SRS-030, SRS-031
++ * Select low-rate stepping (1 s pulses) for slow rates, with hysteresis between 5 and 6 ml/h.
++ * Implements: SRS-031 SRS-034
+  */
+ bool flow_ctrl_low_rate_mode(void)
+ {
+@@ -68,10 +69,14 @@ bool flow_ctrl_low_rate_mode(void)
+     {
+         s_low_rate = true;
+     }
+-    else
++    else if (s_rate_x10 > FLOW_LOW_RATE_OFF_X10)
+     {
+         s_low_rate = false;
+     }
++    else
++    {
++        /* between 5 and 6 ml/h: keep the current mode */
++    }
+     return s_low_rate;
+ }
+ 
+diff --git a/src/occlusion.c b/src/occlusion.c
+index f2e0db6..666797f 100644
+--- a/src/occlusion.c
++++ b/src/occlusion.c
+@@ -15,6 +15,10 @@
+ #define OCCL_MIN_THRESHOLD_MMHG     100U
+ #define OCCL_MAX_THRESHOLD_MMHG     900U
+ #define OCCL_CONFIRM_SAMPLES        4U
++#define OCCL_LOW_RATE_LIMIT_ML_H      5U
++#define OCCL_LOW_RATE_CONFIRM_SAMPLES 2U
++#define OCCL_LOW_RATE_VOLUME_UL      250UL
++#define OCCL_LOW_RATE_MAX_WINDOW_MS   900000UL
+ 
+ static uint16_t s_threshold_mmhg = OCCL_DEFAULT_THRESHOLD_MMHG;
+ static uint16_t s_baseline_mmhg = 0U;
+@@ -46,6 +50,7 @@ pump_status_t occl_set_threshold(uint16_t mmhg)
+         return PUMP_ERR_RANGE;
+     }
+     s_threshold_mmhg = mmhg;
++    eventlog_record(EVT_OCCL_THRESHOLD_SET, (uint32_t)mmhg);
+     return PUMP_OK;
+ }
+ 
+@@ -64,20 +69,22 @@ uint16_t occl_get_threshold(void)
+  */
+ void occl_reset_baseline(void)
+ {
+-    s_baseline_mmhg = pressure_read_mmhg();
++    s_baseline_mmhg = pressure_filtered_mmhg();
+     s_baseline_valid = true;
+     s_over_count = 0U;
+ }
+ 
+ /*
+  * Called every 20 ms from the delivery loop.
+- * Confirms an occlusion after OCCL_CONFIRM_SAMPLES samples over the threshold.
++ * Confirms an occlusion after OCCL_CONFIRM_SAMPLES samples over the threshold,
++ * or OCCL_LOW_RATE_CONFIRM_SAMPLES below 5 ml/h (CR-2291).
+  * Implements: SRS-040, SRS-041, SRS-045
+  */
+ occl_state_t occl_evaluate(void)
+ {
+     uint16_t now_mmhg = pressure_filtered_mmhg();
+     uint16_t delta = 0U;
++    uint8_t confirm = OCCL_CONFIRM_SAMPLES;
+ 
+     if (!s_baseline_valid)
+     {
+@@ -88,6 +95,10 @@ occl_state_t occl_evaluate(void)
+     {
+         delta = (uint16_t)(now_mmhg - s_baseline_mmhg);
+     }
++    if (flow_ctrl_rate_ml_h() < OCCL_LOW_RATE_LIMIT_ML_H)
++    {
++        confirm = OCCL_LOW_RATE_CONFIRM_SAMPLES;
++    }
+     if (delta >= s_threshold_mmhg)
+     {
+         s_over_count++;
+@@ -96,7 +107,11 @@ occl_state_t occl_evaluate(void)
+     {
+         s_over_count = 0U;
+     }
+-    if (s_over_count >= OCCL_CONFIRM_SAMPLES)
++    if (delta > (uint16_t)(3U * s_threshold_mmhg))
++    {
++        s_over_count = confirm;
++    }
++    if (s_over_count >= confirm)
+     {
+         s_state = OCCL_STATE_ALARM;
+         flow_ctrl_stop(FLOW_STOP_OCCLUSION);
+@@ -105,6 +120,26 @@ occl_state_t occl_evaluate(void)
+     return s_state;
+ }
+ 
++/*
++ * Longest time to wait for the line pressure to build at a low rate (CR-2291).
++ * Implements: SRS-046, SRS-146
++ */
++uint32_t occl_low_rate_window_ms(uint16_t rate_ml_h)
++{
++    uint32_t window_ms = OCCL_LOW_RATE_MAX_WINDOW_MS;
++
++    if (rate_ml_h == 0U)
++    {
++        return window_ms;
++    }
++    window_ms = ((OCCL_LOW_RATE_VOLUME_UL * 3600UL) / (uint32_t)rate_ml_h) / 1000UL;
++    if (window_ms > OCCL_LOW_RATE_MAX_WINDOW_MS)
++    {
++        window_ms = OCCL_LOW_RATE_MAX_WINDOW_MS;
++    }
++    return window_ms;
++}
++
+ /*
+  * Current monitor state.
+  * Implements: SRS-040, SRS-041
+diff --git a/src/occlusion.h b/src/occlusion.h
+index 987d561..ccf0f6e 100644
+--- a/src/occlusion.h
++++ b/src/occlusion.h
+@@ -22,6 +22,7 @@ pump_status_t occl_set_threshold(uint16_t mmhg);
+ uint16_t occl_get_threshold(void);
+ void occl_reset_baseline(void);
+ occl_state_t occl_evaluate(void);
++uint32_t occl_low_rate_window_ms(uint16_t rate_ml_h);
+ occl_state_t occl_get_state(void);
+ void occl_on_door_open(void);
+ 
+diff --git a/src/pressure.c b/src/pressure.c
+index b3ce6f2..882eb3b 100644
+--- a/src/pressure.c
++++ b/src/pressure.c
+@@ -40,13 +40,13 @@ uint16_t pressure_counts_to_mmhg(uint16_t raw_counts)
+ }
+ 
+ /*
+- * IIR low-pass on the raw ADC sample (tau about 0.5 s at 50 Hz).
++ * IIR low-pass on the raw ADC sample (tau about 0.3 s at 50 Hz, faster settling for CR-2291).
+  */
+ void pressure_filter_sample(uint16_t raw_counts)
+ {
+     uint16_t mmhg = pressure_counts_to_mmhg(raw_counts);
+ 
+-    s_filtered_mmhg = (uint16_t)((((uint32_t)s_filtered_mmhg * 7U) + (uint32_t)mmhg) / 8U);
++    s_filtered_mmhg = (uint16_t)((((uint32_t)s_filtered_mmhg * 3U) + (uint32_t)mmhg) / 4U);
+ }
+ 
+ /*
+diff --git a/src/selftest.c b/src/selftest.c
+index 6afe19a..8f73a1e 100644
+--- a/src/selftest.c
++++ b/src/selftest.c
+@@ -56,6 +56,7 @@ selftest_result_t selftest_occlusion_sensor(void)
+         eventlog_record(EVT_SELFTEST_FAULT, (uint32_t)rest_mmhg);
+         return SELFTEST_FAIL;
+     }
++    (void)pressure_calibrate_zero();
+     return SELFTEST_PASS;
+ }
+ 
+diff --git a/test/test_flow_ctrl.c b/test/test_flow_ctrl.c
+index e4d73cf..0d46459 100644
+--- a/test/test_flow_ctrl.c
++++ b/test/test_flow_ctrl.c
+@@ -37,6 +37,15 @@ void test_low_rate_mode_below_5ml_h(void)
+     TEST_ASSERT_EQUAL_UINT32(1000000UL, flow_ctrl_step_interval_us(49U));
+ }
+ 
++/* Verifies: SRS-034 */
++void test_low_rate_mode_hysteresis(void)
++{
++    TEST_IGNORE_MESSAGE("needs the rig timing model, see CR-2240");
++    flow_ctrl_set_rate(49U);
++    flow_ctrl_set_rate(55U);
++    TEST_ASSERT_TRUE(flow_ctrl_low_rate_mode());
++}
++
+ /* Verifies: SRS-033 */
+ void test_rate_ml_h_rounds_down(void)
+ {
+diff --git a/test/test_occlusion.c b/test/test_occlusion.c
+index 2842e74..1bce57e 100644
+--- a/test/test_occlusion.c
++++ b/test/test_occlusion.c
+@@ -6,6 +6,7 @@
+ #include "alarm_mgr.h"
+ #include "flow_ctrl.h"
+ #include "fake_pressure.h"
++#include "fake_flow.h"
+ #include "mock_eventlog.h"
+ 
+ void setUp(void)
+@@ -43,6 +44,7 @@ void test_occl_set_threshold_accepts_range(void)
+ /* Verifies: SRS-040, SRS-041 */
+ void test_occl_alarm_after_confirm_samples(void)
+ {
++    fake_flow_set_rate_ml_h(25U);
+     occl_set_threshold(300U);
+     fake_pressure_set_mmhg(50U);
+     occl_reset_baseline();
+@@ -102,3 +104,9 @@ void test_occl_state_after_alarm_clear(void)
+     alarm_clear(ALARM_OCCLUSION_DOWNSTREAM);
+     TEST_ASSERT_FALSE(alarm_is_active(ALARM_OCCLUSION_DOWNSTREAM));
+ }
++
++/* Verifies: SRS-046 */
++void test_occl_low_rate_window_at_1ml_h(void)
++{
++    TEST_ASSERT_EQUAL_UINT32(900000UL, occl_low_rate_window_ms(1U));
++}

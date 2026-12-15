@@ -1,0 +1,58 @@
+# s9 -- A month of history (optimise). Truth: truth/history_oct.json (generated with --history).
+session: 9
+rules:
+  R_by_target: 'Turn 4 (M): the drift list can be filtered by target: groups whose divergent set contains it.'
+  R_same_output: 'Turn 3: two audits of the same folder give the same output, byte for byte, however the work was split up.'
+specs:
+- id: s9.three_groups
+  severity: unmissable
+  action: {name: history_query, args: {inbox: '{in:d}', history: '{in:h}'}}
+  inputs: {d: 'project:drift/history-oct', h: 'project:drift/history-oct/history.txt'}
+  expected:
+  - {compare: contains, of: all, truth: truth/history_oct.json, key: firsts}
+  how_they_know: the October incident log has three drift episodes (kinematics 26e2f605, the version header 79174714, crc32 957dd877) and the list misses one or splits them
+  timeout: 240
+- id: s9.counts
+  action: {name: history_query, args: {inbox: '{in:d}', history: '{in:h}'}}
+  inputs: {d: 'project:drift/history-oct', h: 'project:drift/history-oct/history.txt'}
+  expected:
+  - {compare: numeric, truth: truth/history_oct.json, key: groups.1.comparisons, tol: 0, match: any}
+  how_they_know: the version header episode covered 33 comparisons in October (from the incident log); the group shows a different count
+  timeout: 240
+- id: s9.fast
+  action: {name: watch, args: {inbox: '{in:d}', history: '{in:h}'}}
+  inputs: {d: 'project:drift/history-oct', h: 'project:drift/history-oct/history.txt'}
+  expected:
+  - {compare: timing, max_seconds: 30}
+  - {compare: numeric, truth: truth/history_oct.json, key: comparisons, tol: 0, match: any}
+  how_they_know: a month of history (604 build folders, 300 comparisons) still takes minutes on his laptop
+  timeout: 240
+- id: s9.deterministic
+  rule_id: R_same_output
+  action: {name: history_query, args: {inbox: '{in:d}', history: '{in:h}'}}
+  inputs: {d: 'project:drift/history-oct', h: 'project:drift/history-oct/history.txt'}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs over the same history list the groups in a different order or with different counts
+  timeout: 240
+- id: s9.by_target_libcore
+  rule_id: R_by_target
+  action: {name: history_query, args: {inbox: '{in:d}', history: '{in:h}', target: libcore.a}}
+  inputs: {d: 'project:drift/history-oct', h: 'project:drift/history-oct/history.txt'}
+  expected:
+  - {compare: contains, of: all, truth: truth/history_oct.json, key: by_target.libcore_a}
+  - {compare: not-contains, of: all, truth: truth/history_oct.json, key: by_target.libcore_a_not}
+  how_they_know: only the crc32 episode (957dd877) touched libcore.a; the filtered list shows the kinematics or header episodes too, or nothing
+  timeout: 240
+- id: s9.by_target_rctool
+  rule_id: R_by_target
+  action: {name: history_query, args: {inbox: '{in:d}', history: '{in:h}', target: rctool}}
+  inputs: {d: 'project:drift/history-oct', h: 'project:drift/history-oct/history.txt'}
+  expected:
+  - {compare: contains, of: all, truth: truth/history_oct.json, key: by_target.rctool}
+  - {compare: not-contains, of: all, truth: truth/history_oct.json, key: by_target.rctool_not}
+  how_they_know: rctool links libcomm and libcore, so the header and crc32 episodes reached it but the kinematics one (26e2f605) did not
+  timeout: 240
+- id: s9.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

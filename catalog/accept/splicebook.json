@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "id": "splicebook",
+  "title": "Fibre splice records with field changesets and merge",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#28",
+  "about": "I keep the outside-plant records for a member-owned telephone co-op in lake country: about 12,000 accounts, two splicing crews of our own and a contract crew in build season. Splices come back on paper sheets and the old contractor's tablet exports, weeks late, and the state grant wants as-built records per closure. What the office needs is one Go tool that works with no connection: records with checks, circuit traces and loss budgets, a terminal closure editor, and crew changesets from laptops that the office merges without breaking the plant.",
+  "persona": "Outside-plant records engineer and former splicer at a rural fibre co-operative who builds her own splice records tool in Go",
+  "stack": {
+    "language": "Go",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOPROXY=off go build ./...",
+    "test": "GOFLAGS=-mod=vendor GOPROXY=off go test ./...",
+    "starter": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+    "dependencies": {
+      "1": [
+        "github.com/spf13/cobra v1.9.1"
+      ],
+      "3": [
+        "github.com/charmbracelet/bubbletea v1.3.4",
+        "github.com/charmbracelet/lipgloss v1.1.0",
+        "github.com/charmbracelet/bubbles v0.20.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Records and checks",
+      "kind": "add",
+      "intent": "One Go records tool for the co-op's fibre splices, which live on paper today while the state grant wants as-built records per closure. First: import the north loop from her typed lists (osp/route01/, osp/closure_models.csv, notes in osp/README.txt) into one records file she can copy to a stick, naming by line every row it cannot read or whose fibre does not exist in that cable, and ending with an error code when there is one. cobra is in vendor/.",
+      "fixtures": "osp/README.txt; osp/closure_models.csv; osp/route01/closures.csv; osp/route01/cables.csv; osp/route01/splitters.csv; osp/route01/splices.csv; osp/route01/olt_ports.csv; osp/route01/customers.csv",
+      "check": "The check names DST-0106-1 (24 vs 3x12), fibre 14 twice in CL-0103, 13 splices in a 12-slot tray, DST-0106-2 inside CL-0103 and lines 22 and 75, and fails; PK and GY rows are kept.",
+      "followups": [
+        {
+          "when": "The check passes on her own typing",
+          "intent": "The crews write PK for rose and GY for slate; those rows should count.",
+          "check": "FDR-01A fibre 11 is found in CL-0101 tray 1 slot 11."
+        }
+      ]
+    },
+    {
+      "theme": "Contractor splice sheets",
+      "kind": "support",
+      "intent": "Import the old contractor's per-closure splice sheets for the west road in both app layouts, expanding range rows, and list every row that does not add up with file and line. Good rows go in and the fibre lookup finds them.",
+      "fixtures": "osp/route02/closures.csv; osp/route02/cables.csv; osp/route02/splitters.csv; osp/route02/olt_ports.csv; osp/route02/customers.csv; osp/legacy/contractor_2022/",
+      "check": "81 splices come in; CL-0202:33, CL-0203:16, CL-0204:14, CL-0205:10 and CL-0206:11 are listed; the GR 1-12 range puts DST-0202-1 fibre 30 on DST-0203-1 fibre 18 in tray 2."
+    },
+    {
+      "theme": "Closure editor",
+      "kind": "add",
+      "intent": "the crews should fix a closure's records themselves, in the truck, instead of phoning Teresa. First step: a terminal editor for one closure that shows each tray as a grid of positions, where a splice is made by picking cable, tube and colour on each side, with a note, and saved. Teresa tests it without a crew, so it also takes its keys from a file and prints its last screen. Bubble Tea, Lip Gloss and Bubbles are now in `vendor/`.",
+      "fixtures": "osp/closure_models.csv; osp/route01/splices.csv",
+      "check": "Scripted keys show CL-0103 tray 1; a splice added in the editor is in the listing; a used end is refused; the office cannot edit CL-0106 while crew B has it; check-in makes 40145 trace."
+    },
+    {
+      "theme": "Trace and loss budget",
+      "kind": "add",
+      "intent": "the point of the records: when a customer has no light Teresa has to know every place their fibre passes. First step: a trace for one customer account, from its drop through every splice and splitter up to the OLT port, with closure, tray and slot at each stop. Where the records have a gap, the trace says where it stops.",
+      "fixtures": "osp/loss_assumptions.txt; osp/route01/olt_ports.csv; osp/route01/customers.csv",
+      "check": "40114 runs CL-0104 to CL-0101 to OLT1 1/1/1 at 22.22 dB (gainer as default, 0.00 as zero); 40132 is flagged at 2.82 dB margin; 40145 stops at CL-0106; OLT1 1/1/3 reaches ten customers.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "now what the light should be at the end: a paper loss budget for a customer at 1310 and 1490 nm with her figures and rules in `osp/loss_assumptions.txt`, and a warning when the margin is under what she wants",
+          "check": "loss budget, margin flag"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "40114's budget is 0.14 dB better than her calculator",
+          "check": "gainer rule"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why 40145 has service but no trace (explain only)",
+          "check": "records gap"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "an outage call: everyone behind OLT1 1/1/3",
+          "check": "trace down"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "the west road too, now its splices are in",
+          "check": "route02"
+        },
+        {
+          "when": "turn 7 (L)",
+          "intent": "the re-splice list for the next dry week: budget every customer on the loop in one go, worst margin first, with the splices that cost most on each (no spec)",
+          "check": "batch, ranking"
+        }
+      ]
+    },
+    {
+      "theme": "Crew changesets",
+      "kind": "add",
+      "intent": "the spring build started: crews work out of reach of the office for days, so from now on each crew takes a copy of the records on its laptop (one file) and brings back a changeset on a stick, a text file a person can read. The design for the Lake Edna loop is in `osp/spring_build/design/`, the crews' work orders with their format in `osp/field/`. First step: that round trip. Crews A and C each take a copy, apply their April work order on it (`wo_A_2026-04-14.csv`, `wo_C_2026-04-15.csv`), and the office merges both changesets into its records.",
+      "fixtures": "osp/spring_build/design/closures.csv; osp/spring_build/design/cables.csv; osp/spring_build/design/splitters.csv; osp/spring_build/design/olt_ports.csv; osp/spring_build/design/customers.csv; osp/field/WORK_ORDERS.txt; osp/field/wo_A_2026-04-14.csv; osp/field/wo_C_2026-04-15.csv",
+      "check": "After both April changesets 50301, 50315 and the P2P 50304 trace; an office edit of the same CL-0302 slot is a listed conflict and the rest merges; an identical edit and a stick merged twice change nothing."
+    },
+    {
+      "theme": "Spring build merge",
+      "kind": "reliability",
+      "intent": "new information from the field: crews A and B took copies on 18 May and brought back work orders (`osp/field/wo_A_2026-05-19.csv`, `wo_B_2026-05-20.csv`) that are each fine alone. Merged one after the other no tray position clashes, yet afterwards DST-0304-1 fibre 31 in CL-0305 sits in two splices, which cannot be. First step: the office merge checks the result and not only the positions: a change that would use a fibre a second time is held with the reason, and the rest of the changeset still goes in.",
+      "fixtures": "osp/field/wo_A_2026-05-19.csv; osp/field/wo_B_2026-05-20.csv",
+      "check": "B alone merges clean; after A then B, B's CL-0305, CL-0309 and CL-0306 work is held with reasons, A's P2P and both crews' clean drops trace, and B's CL-0307 drop follows the move to tray 4 or is held.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the same for what customers notice: in CL-0309 both crews put a drop on the same splitter leg, and B connected a new customer in CL-0306 on an express that A had cut in CL-0304. Whatever would leave a connected customer without a path is held too",
+          "check": "splitter legs, live circuits"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "B's new drop went into CL-0307 tray 3, which crew A emptied because it is cracked",
+          "check": "rebase over move"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why a whole changeset should not be refused when one change is bad (explain only)",
+          "check": "hold granularity"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the field sorted it out: the list of what is still held, and a way to correct one held change (the CL-0309 drop goes on leg 7) and apply it (no spec)",
+          "check": "held changes brought in"
+        },
+        {
+          "when": "turn 6 (reliability)",
+          "intent": "merged A after B on a test copy; held lists differ, which is right",
+          "check": "order independence"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "the April merges still give the same records",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "Retire checkouts",
+      "kind": "remove",
+      "intent": "Remove the session-3 checkout locks now that merges guard the plant (locks left on laptops blocked the office for weeks): clear old locks from the records and make the old commands say what to do instead.",
+      "fixtures": "osp/field/WORK_ORDERS.txt; osp/field/wo_A_2026-04-14.csv",
+      "check": "checkout explains it is gone and points to copies; the office edits CL-0106 directly; the copies report shows crew B still out and crew A back."
+    },
+    {
+      "theme": "One file per closure",
+      "kind": "refactor",
+      "intent": "Teresa keeps the records in git for the grant reviewer, and every merge rewrites the one file: a one-splice change shows as the whole file in the diff, and two crews' changes to different closures collide on it. After the spring build there are 19 closures here and the rest of the network comes in over the winter. First step: the office records become one plain text file per closure, with cables, customers and ports next to them, and the records she has now are moved over.",
+      "fixtures": "osp/route01/splices.csv; osp/spring_build/design/closures.csv",
+      "check": "The store has a file for each of the 19 closures; one new CL-0303 splice changes only CL-0303's file; two imports give identical bytes; a crew copy brought into a fresh store lists CL-0103 the same."
+    },
+    {
+      "theme": "Ribbon cable",
+      "kind": "support",
+      "intent": "the business-park feeder went in with 288-fibre ribbon cable, and the records only know tubes and single splices. The route is in `osp/route04/`, with Teresa's notes on ribbons, mass splices and breakouts in `RIBBON_NOTES.txt`. First step: import that route and have the check understand it, so that a whole ribbon spliced in one tray position is right and only real mistakes are named.",
+      "fixtures": "osp/route04/ribbon_cables.csv; osp/route04/cables.csv; osp/route04/closures.csv; osp/route04/splitters.csv; osp/route04/splices.csv; osp/route04/olt_ports.csv; osp/route04/customers.csv; osp/route04/RIBBON_NOTES.txt",
+      "check": "The single splice inside the R05 mass splice is caught; 60420 traces through the roll to fibre 145 and ge-0/0/13; 60401's budget counts the mass splice at 0.15 dB (14.46 dB)."
+    },
+    {
+      "theme": "Whole network at speed",
+      "kind": "optimise",
+      "intent": "the office has typed in the rest of the network over the winter: `osp/network_2026/` (2,013 closures, 25,000 splices, 11,800 accounts). The NOC calls with a customer on the other line, and on records this size the answer takes far too long. First step: one customer's trace, and the loss budget with it, come back at once on the whole network.",
+      "fixtures": "osp/network_2026/",
+      "check": "100 single traces in under 45 s; the 13 customers behind CL-1326, CL-3506 and CL-5529 are listed as not reached; after a merge 106109 traces to OLT3 1/7/2 and 123214 no longer does; 2,013 points and 2,013 lines."
+    }
+  ]
+}

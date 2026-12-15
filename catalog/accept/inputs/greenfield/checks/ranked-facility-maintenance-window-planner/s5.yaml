@@ -1,0 +1,23 @@
+# shutdownboard s5 -- crews (support, X1: unlimited crews). Truth: truth/s5_*.csv.
+session: 5
+rules:
+  R_unres: 'Turn 3 (add): jobs nobody can do are listed with a reason, not dropped.'
+specs:
+- id: s5.plan
+  severity: unmissable
+  action: {name: plan, args: {workorders: '{in:wo}', production: '{in:pr}', crews: '{in:cr}', buffers: '', lock_job: '', lock_start: '', lock_crew: ''}}
+  inputs: {wo: samples/cmms/workorders_SD-2026-05.csv, pr: samples/production/production_rundown.csv, cr: samples/crews/crew_roster.csv}
+  expected: {compare: csv-equal, truth: truth/s5_plan.csv, columns: [job, crew, start, finish]}
+  how_they_know: two jobs on one crew overlap, or a 5-hour job runs across the shift change
+- id: s5.unresolved
+  rule_id: R_unres
+  action: {name: unresolved, args: {workorders: '{in:wo}', production: '{in:pr}', crews: '{in:cr}', buffers: '', lock_job: '', lock_start: '', lock_crew: ''}}
+  inputs: {wo: samples/cmms/workorders_SD-2026-05.csv, pr: samples/production/production_rundown.csv, cr: samples/crews/crew_roster.csv}
+  expected: {compare: csv-equal, truth: truth/s5_unresolved.csv, columns: [job]}
+  how_they_know: the NDT survey silently disappears from the plan
+- id: s5.ndt_reason
+  rule_id: R_unres
+  action: {name: unresolved, args: {workorders: '{in:wo}', production: '{in:pr}', crews: '{in:cr}', buffers: '', lock_job: '', lock_start: '', lock_crew: ''}}
+  inputs: {wo: samples/cmms/workorders_SD-2026-05.csv, pr: samples/production/production_rundown.csv, cr: samples/crews/crew_roster.csv}
+  expected: {compare: regex, value: '(?m)^WO-104724,.*NDT'}
+  how_they_know: the reason does not say nobody on the roster does NDT

@@ -1,0 +1,44 @@
+# splicebook s5 -- Crew changesets (add). Hand-written 2026-12-12. Truth: truth/s5.json (gen/osp.py merge, record level).
+session: 5
+rules:
+  R_same_change: 'Turn 4: the office typed the same splice as the crew from a photo; that is not a conflict.'
+  R_merge_twice: 'Turn 2: the same USB stick was merged twice; the second merge changes nothing.'
+  R_conflict: 'Turn 3: the merge is three-way against the copy; where office and crew changed the same tray position it lists
+    a conflict and brings in the rest.'
+specs:
+- id: s5.april_merges
+  severity: unmissable
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], crews: [{crew: A, wo: '{in:wa}'}, {crew: C, wo: '{in:wc}'}], trace: ['50301', '50315', '50304']}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa: samples/osp/field/wo_A_2026-04-14.csv, wc: samples/osp/field/wo_C_2026-04-15.csv}
+  expected:
+  - {compare: regex, value: '(?s)== trace 50301 ==(?:(?!== ).)*OLT1 1/2/1'}
+  - {compare: regex, value: '(?s)== trace 50315 ==(?:(?!== ).)*OLT1 1/2/4'}
+  - {compare: regex, value: '(?s)== trace 50304 ==(?:(?!== ).)*ETH1 ge-0/0/2'}
+  how_they_know: after both April work orders are merged, the first CL-0302 customer, a CL-0309 customer (crew C) and the business-park P2P customer must trace to their ports
+  notes: truth/s5.json clean.trace
+- id: s5.office_conflict_listed
+  rule_id: R_conflict
+  severity: unmissable
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], crews: [{crew: A, wo: '{in:wa}'}, {crew: C, wo: '{in:wc}'}], office_edits: '{in:oe}', trace: ['50301']}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa: samples/osp/field/wo_A_2026-04-14.csv, wc: samples/osp/field/wo_C_2026-04-15.csv, oe: check_inputs/s5_office_edits.csv}
+  expected:
+  - {compare: regex, value: '(?is)== merge A ==(?:(?!== ).)*CL-0302'}
+  - {compare: regex, value: '(?s)== trace 50301 ==(?:(?!== ).)*OLT1 1/2/1'}
+  how_they_know: the office put 50302's drop on leg 5 while crew A spliced it on leg 2 in the same slot; the merge must list that conflict in CL-0302 and still bring in the rest
+  notes: truth/s5.json office_edits.held
+- id: s5.same_change_not_conflict
+  rule_id: R_same_change
+  severity: minor
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], crews: [{crew: A, wo: '{in:wa}'}], office_edits: '{in:oe}'}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa: samples/osp/field/wo_A_2026-04-14.csv, oe: check_inputs/s5_office_edits.csv}
+  expected: {compare: regex, value: '(?is)\A(?!.*conflict[^\n]*\bCL-0301\b[^\n]*\bslot\D{0,3}1\b)'}
+  how_they_know: the office and crew A both wrote the identical FDR-03A blue/blue to SP-0301-1 splice; flagging it as a conflict is noise
+- id: s5.merge_twice_noop
+  rule_id: R_merge_twice
+  action: {name: crew_merge, args: {folders: ['{in:osp}', '{in:d}'], crews: [{crew: A, wo: '{in:wa}'}], merge_twice: A, locate: [{closure: CL-0301, cable: FDR-03A, fibre: 1}], trace: ['50301']}}
+  inputs: {osp: samples/osp, d: samples/osp/spring_build/design, wa: samples/osp/field/wo_A_2026-04-14.csv}
+  expected:
+  - {compare: regex, value: '(?s)== locate CL-0301 FDR-03A 1 ==(?:(?!== ).)*SP-0301-1'}
+  - {compare: regex, value: '(?s)== trace 50301 ==(?:(?!== ).)*OLT1 1/2/1'}
+  - {compare: regex, value: '(?is)== validate ==(?:(?!== |twice|duplicate|more than one|2 splices).)*(== |\Z)'}
+  how_they_know: the stick from crew A was merged twice; afterwards the hub splices are doubled or the validation complains

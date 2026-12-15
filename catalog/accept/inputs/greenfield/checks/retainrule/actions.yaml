@@ -1,0 +1,80 @@
+# Abstract user actions for retainrule. Hand-written 2026-12-12 (new50 card #38).
+# Ilse's project folder holds schedule/ (one .rrs file per published revision + LANGUAGE.md), mappings/ (one .map
+# file per source system), exports/ (the systems' metadata exports), storage/ (the storage team's confirmation
+# files, from s8), notes/ and share-testcopy/ (a test copy of the Finance area of the file share, used to pilot
+# disposal). Every action starts from a FRESH retainrule state (no loaded exports, batches, approvals or holds) in a
+# fresh copy of that folder unless it says otherwise.
+#
+# Scripts (`script` args) are text files, one step per line, run in order with the product's clock ("today") set to
+# the step's date; lines starting with a hash sign are comments. Paths are relative to the project folder. Steps:
+#   <date> load <system> <export>                      load (or reload) a system's metadata export
+#   <date> propose <YYYY-MM>                           make that month's disposal proposal (as at the month's last day)
+#   <date> approve <YYYY-MM> <role> <name ...>         record an approval (roles: business-owner, records-lead, legal)
+#   <date> dispose <YYYY-MM>                           carry out the approved batch the way the product currently does
+#   <date> dispose-delete <YYYY-MM>                    ask for direct deletion from the share the old way (s7 check)
+#   <date> hold-add <id> <class|path|case|custodian> <value> <reason ...>
+#   <date> hold-release <id> <reason ...>
+#   <date> trigger-set <system> <key> <event> <YYYY-MM-DD> <note ...>   record a missing trigger date
+#   <date> confirm <file>                              import a storage-team confirmation file
+#   <date> age                                         run the unconfirmed-items ageing report
+# A step the product refuses (non-zero exit) does not stop the script; its output is kept.
+#
+# `show` picks what run_script / dispose_on_share return:
+#   proposal:<YYYY-MM>     the text of that month's proposal CSV (system,key,class,revision,trigger,trigger_date,
+#                          due_date,action); empty if there is none
+#   queue                  the trigger-needed list as CSV (system,key,class,missing_trigger)
+#   approvals:<YYYY-MM>    the product's listing of the batch's approval entries, as printed
+#   holds                  the product's hold report, as printed
+#   manifest:<YYYY-MM>     the text of the batch's disposal manifest file; empty if there is none
+#   certificate:<YYYY-MM>  the text of the batch's destruction certificate; empty if there is none
+#   ageing                 the text of the last ageing report
+#   explain:<system>:<key> the product's machine-readable (JSON) explanation for one record, as at the last step
+#   explain-sample:<file>  the product's machine-readable explanations for every record listed in that CSV file
+#   share                  the folders still present under share-testcopy/ (relative paths of folders that still
+#                          hold files), one per line, sorted
+#                          (the steps' printed output is returned as the run's stdout alongside, so a refusal
+#                          message from a step is visible)
+#   output                 everything the steps printed (stdout and stderr), in order
+actions:
+  schedule_check:
+    does: runs the product's schedule check on a schedule file or on a folder of revision files
+    args:
+      schedule: absolute path of a .rrs file or of a folder of .rrs files
+    result: the product's check output, as printed; the exit code is the product's
+  schedule_diff:
+    does: runs the product's schedule diff between two revision files
+    args:
+      old: absolute path of the older revision file
+      new: absolute path of the newer revision file
+    result: the diff as printed
+  schedule_at:
+    does: asks the product which revision of the schedule was in force on a date and what its classes were
+    args:
+      schedule: absolute path of the folder of revision files
+      date: YYYY-MM-DD
+    result: the product's answer, as printed
+  classify:
+    does: classifies one or more metadata exports with the mapping files and returns the classification
+    args:
+      project: absolute path of the project folder (schedule/, mappings/, exports/ ...)
+      exports: list of "<system>=<export path relative to the project>"
+      show: classification (the classification CSV system,key,class) or unclassified (the unclassified report as
+        written)
+    result: as described under `show`
+  run_script:
+    does: copies the project folder (and, if given, one more revision file into its schedule/ folder) into a fresh
+      workspace and runs a script of steps against it (see the header)
+    args:
+      project: absolute path of the project folder
+      script: absolute path of the script file
+      extra_revision: optional absolute path of a revision file to add to schedule/ first
+      show: what to return (see the header)
+    result: as described under `show`
+  dispose_on_share:
+    does: as run_script, with `dispose` meaning the direct deletion of approved items from share-testcopy/ that
+      Ilse asked for in s3 (the share root is the workspace's share-testcopy/)
+    args:
+      project: absolute path of the project folder
+      script: absolute path of the script file
+      show: what to return (see the header)
+    result: as described under `show`

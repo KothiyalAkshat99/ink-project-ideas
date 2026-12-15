@@ -1,0 +1,38 @@
+# blockplan s6 -- April audit findings (fix -> reliability). Truth: truth/s6_w15_services.csv, s6_w15.json.
+session: 6
+rules:
+  R_missing_out: 'Turn 5: a case with no out-of-theatre time is left out of the minutes and listed for data quality with its CaseRef.'
+  R_overrun: 'Turn 3: minutes a morning case takes from the afternoon list come off the afternoon owner''s allocated time and are shown as lost to overrun (memo point 2).'
+specs:
+- id: s6.w15_table
+  rule_id: R_overrun
+  severity: unmissable
+  action: {name: audit_week, args: {templates: ['{in:t1}'], cases: ['{in:ca}'], releases: ['{in:ra}'], from: '2026-04-06', to: '2026-04-10'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, ca: samples/theatres/cases/theatre_cases_2026-04a.csv, ra: samples/theatres/releases/release_log_2026-04a.csv}
+  expected: {compare: csv-equal, truth: truth/s6_w15_services.csv, columns: [service, allocated_min, used_min, utilisation_pct, emergency_min, lost_to_overrun_min], tol: 0.1}
+  how_they_know: the theatre manager puts W15 next to the theatre system's report and General Surgery and Breast differ
+- id: s6.lost_to_overrun_breast
+  rule_id: R_overrun
+  action: {name: audit_week, args: {templates: ['{in:t1}'], cases: ['{in:ca}'], releases: ['{in:ra}'], from: '2026-04-06', to: '2026-04-10'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, ca: samples/theatres/cases/theatre_cases_2026-04a.csv, ra: samples/theatres/releases/release_log_2026-04a.csv}
+  expected: {compare: regex, value: '(?m)^"?BRST"?\s*,\s*1158\s*,[^\n]*,\s*42\s*$'}
+  notes: the Gynaecology hysterectomy in TH5 on 10 April ran to 14:12; Breast's afternoon list lost 42 minutes (truth/s6_w15_services.csv)
+  how_they_know: Breast's 10 April afternoon list started at 14:27 because the morning ran over, and Breast is blamed for the gap
+- id: s6.emergency_credited
+  action: {name: audit_week, args: {templates: ['{in:t1}'], cases: ['{in:ca}'], releases: ['{in:ra}'], from: '2026-04-06', to: '2026-04-10'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, ca: samples/theatres/cases/theatre_cases_2026-04a.csv, ra: samples/theatres/releases/release_log_2026-04a.csv}
+  expected: {compare: numeric, truth: truth/s6_w15_services.csv, where: {service: GEN}, column: emergency_min}
+  how_they_know: the manipulation under anaesthesia put onto General Surgery's Thursday TH7 afternoon list vanishes from the figures
+- id: s6.missing_out_listed
+  rule_id: R_missing_out
+  action: {name: data_quality, args: {templates: ['{in:t1}'], cases: ['{in:ca}'], from: '2026-04-01', to: '2026-04-10'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, ca: samples/theatres/cases/theatre_cases_2026-04a.csv}
+  expected: {compare: regex, value: 'TC2602427'}
+  notes: the memo names this case (truth/s6_w15.json)
+  how_they_know: the memo names the ICU case; the data-quality list does not mention it
+- id: s6.q1_unchanged
+  action: {name: service_utilisation, args: {templates: ['{in:t1}', '{in:td}'], cases: ['{in:c1}', '{in:c2}', '{in:c3}', '{in:cd}'], releases: ['{in:r1}'], from: '2026-01-01', to: '2026-03-31'}}
+  inputs: {t1: samples/theatres/template_2026Q1.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, c1: samples/theatres/cases/theatre_cases_2026-01.csv, c2: samples/theatres/cases/theatre_cases_2026-02.csv, c3: samples/theatres/cases/theatre_cases_2026-03.csv, cd: samples/theatres/dsu/dsu_cases_2026Q1.csv, r1: samples/theatres/releases/release_log_2026Q1.csv}
+  expected: {compare: csv-equal, truth: truth/s3_services.csv, columns: [service, allocated_min, used_min, utilisation_pct], tol: 0.1}
+  notes: none of the four April cases exists in Q1, so the Q1 pack must not move
+  how_they_know: the Q1 figures already sent to the board change after the April rules

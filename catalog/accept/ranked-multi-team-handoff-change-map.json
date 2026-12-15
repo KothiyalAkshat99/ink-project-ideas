@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "id": "ranked-multi-team-handoff-change-map",
+  "collection": "shortlist",
+  "title": "handoffdiff: field-level handoff change map",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am the technical programme manager at a wallbox maker. Hardware hands board revisions to firmware and firmware hands release candidates to the test lab as Markdown handoffs in git, and teams keep acting on stale dates because nobody sees which commitment changed. I am writing a TypeScript CLI that shows each team, field by field, what changed since it last read a handoff, what that impacts, and merges branch edits without losing conflicts.",
+  "persona": "Technical programme manager (ex-firmware engineer) at a wallbox maker who builds his own handoff change-map CLI in TypeScript",
+  "stack": {
+    "language": "TypeScript",
+    "marker": "package.json",
+    "build": "npm ci --offline && npx tsc -p .",
+    "test": "npm test",
+    "starter": "Start with a TypeScript Node 20 ESM package (tsc to dist/, node:test) whose CLI prints the project name, and a local smoke test.",
+    "dependencies": {
+      "1": [
+        "typescript",
+        "@types/node",
+        "yaml"
+      ],
+      "2": [
+        "unified",
+        "remark-parse"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Commitments with ids",
+      "kind": "add",
+      "intent": "Build handoffdiff, a TypeScript CLI that shows each team which handoff commitments changed since they last read them. First move: clone the handoff bundle and list every commitment and assumption with its fields and a file:line link to its heading.",
+      "fixtures": "charger-handoffs/handoff-docs-2026-03-30.bundle",
+      "check": "24 commitments + 4 assumptions; the C-000 example in a code fence ignored; fw_version 3.10 kept as text; C-012 at board-rev-c.md:177; on request the lab's old revision lists 13 board commitments and no F- items."
+    },
+    {
+      "theme": "Last-read pointers",
+      "kind": "add",
+      "intent": "The leads replied with what they last read (charger-handoffs/acks-from-leads-2026-03-30.txt): firmware at b917b17, the lab at 3a69cfcf0, hardware counts as read at the tag rev-c-handoff-v1. Daniel wants ack to store one pointer per team, each on its own, and acks to list them. They must not live inside the handoff files: the leads don't edit those.",
+      "fixtures": "charger-handoffs/acks-from-leads-2026-03-30.txt; charger-handoffs/handoff-docs-2026-03-30.bundle",
+      "check": "Acks stored as full commit ids; re-acking firmware leaves the lab's pointer; main/tag resolved to an id; a mistyped id refused."
+    },
+    {
+      "theme": "Field-level diff",
+      "kind": "add",
+      "intent": "Pulled the 7 Apr bundle (charger-handoffs/handoff-docs-2026-04-07.bundle), and Kwame's first question is what moved since he read it. Daniel wants diff --team fw: what changed for firmware since their ack, per commitment id and field (old → new), with the commitments that came or went; never a text diff.",
+      "fixtures": "charger-handoffs/handoff-docs-2026-04-07.bundle",
+      "check": "Firmware sees C-009 due 2026-03-27 -> 2026-04-03, C-007 scope, C-004 removed, C-015 added; C-003, C-006, C-011, A-001 not listed; the lab sees the firmware handoff as new."
+    },
+    {
+      "theme": "Assumption impact",
+      "kind": "add",
+      "intent": "Flag every commitment a team receives that rests, directly or transitively and across handoff files, on an assumption changed since its ack.",
+      "fixtures": "charger-handoffs/handoff-docs-2026-04-07.bundle",
+      "check": "Firmware: C-012, C-013 via A-002; lab: also F-104; firmware never sees F-104; a slipped prerequisite date impacts C-010 and C-015; a dependency cycle terminates."
+    },
+    {
+      "theme": "Follow-up questions",
+      "kind": "add",
+      "intent": "Questions about commitments live in Jira, where the people who read the handoff never see them; the export is charger-handoffs/jira/HWFW-handoff-questions-2026-04-07.csv (labels handoff:C-009 etc.). Daniel wants it imported, each question attached to its commitment, and a list of the ones still open per commitment.",
+      "fixtures": "charger-handoffs/jira/HWFW-handoff-questions-2026-04-07.csv; charger-handoffs/handoff-docs-2026-04-07.bundle; charger-handoffs/handoff-docs-2026-04-14.bundle",
+      "check": "Open: HWFW-219, 221, 224, 227; the C-004 question kept as orphaned; HWFW-224 on both A-002 and C-012; a C-009 question survives the retitle."
+    },
+    {
+      "theme": "Audiences",
+      "kind": "add",
+      "intent": "Ruth has started to mark notes and items as internal (audience: hw-internal, teams.yaml says only hardware), and the lab and firmware must not see them. First the two commands the leads use, list and diff: each team's view leaves out what is not for it, while hardware still sees everything, including its own handoffs.",
+      "fixtures": "charger-handoffs/handoff-docs-2026-04-07.bundle",
+      "check": "The lab never sees C-014 or the rework note; firmware sees C-010 as unchanged; the public C-005 note is shown."
+    },
+    {
+      "theme": "Parallel edits",
+      "kind": "support",
+      "intent": "Merge Ruth's dates branch and Daniel's meter-wording branch field by field per his merge rules, where plain git merge conflicts on reformatting.",
+      "fixtures": "charger-handoffs/handoff-docs-2026-04-14.bundle; charger-handoffs/merge-rules-daniel.md",
+      "check": "C-010 17 Apr, C-015 24 Apr, C-009 done and the new C-007 wording all merged, in either order, with no conflicts."
+    },
+    {
+      "theme": "Conflicts",
+      "kind": "reliability",
+      "intent": "Ruth and Kwame both changed the J4 date, and Kwame deleted C-006 which Ruth marked done: when two people really disagree, merge leaves it standing, with a conflicts list showing both sides that survives between runs and a merged handoff that does not pretend anything was decided.",
+      "fixtures": "charger-handoffs/handoff-docs-2026-04-14.bundle",
+      "check": "C-012 17 vs 24 Apr and C-006 delete/modify listed; identical C-013 change is no conflict; resolving C-012 leaves C-006 listed across runs."
+    },
+    {
+      "theme": "Versioned evidence links",
+      "kind": "add",
+      "intent": "Per team, which linked evidence files changed since its ack, and extract the exact file the team saw at its ack.",
+      "fixtures": "charger-handoffs/handoff-docs-2026-04-28.bundle",
+      "check": "Firmware's sheet 4 is reported changed and extracts as the v1 PDF byte for byte; a re-ack gives v2; the renamed meter map is reported as renamed."
+    },
+    {
+      "theme": "Comparison report and handover",
+      "kind": "support",
+      "intent": "A release is coming, and Daniel does not want to run five commands per team and glue the output together. He wants report --team T against each team's own baseline, as one Markdown file that he files with the release: what changed, came or went, what is impacted and why, open questions, open conflicts and changed evidence, the same bytes every run.",
+      "fixtures": "charger-handoffs/handoff-docs-2026-04-28.bundle; charger-handoffs/archive/charger-handoffs-2023-2026.bundle; charger-handoffs/jira/HWFW-handoff-questions-2026-04-07.csv",
+      "check": "Reports carry the right items without hw-internal content, the same bytes twice, Ruth's 20 Apr J4 change, and the archive report runs under 20 s."
+    }
+  ]
+}

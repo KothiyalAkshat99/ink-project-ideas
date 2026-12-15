@@ -1,0 +1,223 @@
+# legible (ranked-exhibit-label-distance-audit): one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Paths relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-exhibit-label-distance-audit.md. Phase 2, 2026-12-11.
+project: legible-i1
+idea: ranked-exhibit-label-distance-audit
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: legible-i1
+ses_prefix: gflgb
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: 'legible: exhibition label legibility audit'
+about: 'legible: a TypeScript/Node 22 CLI for an exhibitions technician: imports Leica DISTO Plan walk exports, finds a 100
+  mm checker card in Canon label photos and measures printed letter heights on the label plane, reads Illustrator SVG artwork,
+  audits every viewing point against the museum''s x-height visual-angle standard (obstructions, uncertain photos), compares
+  visits and a revised layout, and exports a GPS-free evidence pack. No web output.'
+stack:
+  language: TypeScript 5.6 on Node 22, npm offline cache, tsc to dist/, vitest
+  deps_by_session:
+    s1:
+    - commander
+    - vitest
+    - typescript
+    - '@types/node'
+    s2:
+    - jpeg-js
+    - pngjs
+    - '@types/pngjs'
+    s4:
+    - fast-xml-parser
+    s5:
+    - yaml
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: an exhibitions technician and graphics
+    production lead at a civic museum who writes the kiosk software in TypeScript'
+  persona: Sofia Marchetti, 34, exhibitions technician in Bologna; Illustrator artwork, Leica DISTO X4 surveys, Canon EOS
+    R6 Mark II photos with a checker card; fictional museum.
+roadmap:
+- n: 1
+  theme: Viewing points
+  kind: add
+  turn1_intent: Import the Leica DISTO walk export and print per floor mark the eye-to-label-centre distance at standing and
+    seated eye height, with the label centre height, as a table and CSV/JSON.
+  fixtures:
+  - sala12/rilievo/disto_2025-10-14.csv
+  - sala12/rilievo/note_rilievo_2025-10-14.txt
+  - sala12/etichette_sala12.csv
+  hidden_checks: P03 eye-to-centre 1203 mm (+-2); P06 lectern seated 715 mm; mm-unit row P11 1009 mm; re-shot P08 uses the
+    later row (1167 mm, rule); l12-05 matched; plain-distance row skipped and named (rule); L12-06 80 mm below the installation
+    list (rule); feet export converted or refused (hunt); vitest passes.
+  check_specs: checks/ranked-exhibit-label-distance-audit/s1.yaml
+- n: 2
+  theme: Calibration card
+  kind: add
+  turn1_intent: Find the 100 mm checker card in each label photo and report mm per pixel on the label plane, with a debug
+    PNG of the corners.
+  fixtures:
+  - sala12/foto/IMG_4821.JPG
+  - sala12/foto/IMG_4822.JPG
+  - sala12/foto/IMG_4823.JPG
+  - sala12/foto/IMG_4824.JPG
+  - sala12/foto/IMG_4825.JPG
+  - sala12/foto/IMG_4826.JPG
+  - sala12/foto/cartoncino_scala.txt
+  hidden_checks: mm/px within 1 % on IMG_4821 (0.458), IMG_4822 (0.304), IMG_4823 (0.345), IMG_4824 (0.314, glass glare) and
+    the hidden side-on IMG_5001; the same photo twice gives identical output (rule).
+  check_specs: checks/ranked-exhibit-label-distance-audit/s2.yaml
+- n: 3
+  theme: Letter height
+  kind: add
+  turn1_intent: 'with the scale working, wants the printed letter heights: `legible measure PHOTO --label L12-02` prints
+    the cap height of the title and the x-height of the body text in mm, measured on the label plane. `foto/foto_etichette.csv`
+    says which label is on which photo. The title is the first line, the body the lines under it; the small credit line
+    at the bottom is ignored.'
+  fixtures:
+  - sala12/foto/foto_etichette.csv
+  hidden_checks: Title cap 11.18 mm and body x 3.43 mm on IMG_4822; body x 6.17 (intro), 4.12 (glass), 4.01 (90 % frame);
+    lectern title x 9.35 (rule); hidden IMG_5001 body x 3.43.
+  check_specs: checks/ranked-exhibit-label-distance-audit/s3.yaml
+- n: 4
+  theme: Design files
+  kind: support
+  turn1_intent: the artwork is in `sala12/grafica/` as SVG exported from Illustrator 2025. Wants `legible design FILE.svg`
+    to print each text role's designed size in pt and the designed cap and x-height in mm, with the font metrics from her
+    note `metriche_font.txt`. fast-xml-parser was added.
+  fixtures:
+  - sala12/grafica/L12-01.svg
+  - sala12/grafica/L12-02.svg
+  - sala12/grafica/L12-05.svg
+  - sala12/grafica/L12-06.svg
+  - sala12/grafica/metriche_font.txt
+  hidden_checks: L12-02 title 48 pt; L12-04 body x 4.115 mm; L12-06 body 23.4 pt via matrix(0.9); hidden nested-group SVG
+    17 pt; L12-05 printed at 90 % found; L12-06 not flagged (rule).
+  check_specs: checks/ranked-exhibit-label-distance-audit/s4.yaml
+- n: 5
+  theme: Standard check
+  kind: add
+  turn1_intent: 'Apply the museum standard: x-height visual angle at the label centre must reach 20'' for titles and 11''
+    for body text at each viewpoint, lectern obliquity included.'
+  fixtures:
+  - sala12/standard_testi_accessibili.yaml
+  hidden_checks: P10 fail at 10.61' (printed 90 %); P01 pass, P02 fail, P04 fail; P06 lectern 18.23' pass; design fallback
+    named for P15 (rule).
+  check_specs: checks/ranked-exhibit-label-distance-audit/s5.yaml
+- n: 6
+  theme: Obstructions
+  kind: add
+  turn1_intent: 'some viewpoints are blocked: the bust''s plinth hides labels from the wheelchair spot P12 and from the
+    bench P18, and the doorway view P17 is blocked at busy hours (`rilievo/ostruzioni.csv`). The audit should read that
+    list and give those viewpoints the verdict "obstructed" instead of pass or fail.'
+  fixtures:
+  - sala12/rilievo/ostruzioni.csv
+  hidden_checks: P18, P12, P17 obstructed and never fail; P10 unchanged; unknown P21 warned (rule).
+  check_specs: checks/ranked-exhibit-label-distance-audit/s6.yaml
+- n: 7
+  theme: Bad photos
+  kind: reliability
+  turn1_intent: Side-on, shaky and cut-card photos must limit the reported precision and never give a false pass; no card
+    means no scale.
+  fixtures:
+  - sala12/foto/IMG_4907.JPG
+  - sala12/foto/IMG_4908.JPG
+  - sala12/foto/IMG_4909.JPG
+  - sala12/foto/foto_etichette_2025-10-21.csv
+  hidden_checks: IMG_4908 flagged low precision; IMG_4909 no scale; P13 never pass; P09 still pass; P16 fails from design
+    (named); side-on IMG_4907 title cap 12.57 +-0.8 (rule).
+  check_specs: checks/ranked-exhibit-label-distance-audit/s7.yaml
+- n: 8
+  theme: Repeat audit
+  kind: add
+  turn1_intent: Re-audit after the case move from the November DISTO export and compare with October viewpoint by viewpoint.
+  fixtures:
+  - sala12/rilievo/disto_2025-11-18.csv
+  - sala12/rilievo/note_rilievo_2025-11-18.txt
+  hidden_checks: P07 +393 mm and pass -> fail; tripod 1250 gives P05 883 mm; November format gives P08 1563 mm; P17 missing;
+    P03 unchanged under the noise threshold (rule).
+  check_specs: checks/ranked-exhibit-label-distance-audit/s8.yaml
+- n: 9
+  theme: Revised layout
+  kind: add
+  turn1_intent: 'there is a plan for the January refit: the designer revised two labels (`grafica/rev2/`) and things move
+    (`layout_rivisto_2026-01.csv`). Wants the audit run on the plan before anyone pays for it: per viewpoint the verdict
+    today and the verdict under the plan, with what stays failing and what newly fails.'
+  fixtures:
+  - sala12/grafica/rev2/L12-02.svg
+  - sala12/grafica/rev2/L12-05.svg
+  - sala12/layout_rivisto_2026-01.csv
+  hidden_checks: P03 fixed by artwork; P07 fixed by position; P06 newly failing; P04 still failing; P10 fixed by the 100 %
+    reprint at 11.78' (rule).
+  check_specs: checks/ranked-exhibit-label-distance-audit/s9.yaml
+- n: 10
+  theme: Evidence pack
+  kind: remove
+  turn1_intent: 'the accessibility group needs the room for its January meeting (`richiesta_gruppo_accessibilita.txt`):
+    a CSV with one row per viewpoint (mark, label, standing/seated, distance, title/body x-heights, angles, threshold, verdict,
+    source), a crop per label with title and body, and the whole photo reduced to 1200 px. The pictures go to a shared folder,
+    so no location data in any of them.'
+  fixtures:
+  - sala12/richiesta_gruppo_accessibilita.txt
+  hidden_checks: No GPS-Data in any exported image; P10 row 10.6'; P18 obstructed in the CSV; no camera make/model in the
+    pack (rule); vitest passes.
+  check_specs: checks/ranked-exhibit-label-distance-audit/s10.yaml
+assets:
+  manifest: assets/ranked-exhibit-label-distance-audit/ASSETS.md
+  file_manifest: assets/ranked-exhibit-label-distance-audit/MANIFEST.json
+  samples: assets/ranked-exhibit-label-distance-audit/samples/
+  generators: assets/ranked-exhibit-label-distance-audit/gen/
+  truth: assets/ranked-exhibit-label-distance-audit/truth/
+  check_inputs: assets/ranked-exhibit-label-distance-audit/check_inputs/ (check stage only, never staged)
+  placement: samples/sala12/ -> sala12/ next to the project; each session's fixtures before its turn 1, earlier files stay
+checks:
+  dir: checks/ranked-exhibit-label-distance-audit/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: 'Node 22 LTS + npm 10 (offline cache: npm ci --offline), TypeScript 5.6 via npm'
+  system_libs: none (pure-JS packages; vitest pulls the prebuilt @esbuild/linux-x64 0.21.5 binary from the cache)
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - commander@12.1.0
+    - vitest@2.1.8
+    - typescript@5.6.3
+    - '@types/node@22.10.2'
+    s2:
+    - jpeg-js@0.4.4
+    - pngjs@7.0.0
+    - '@types/pngjs@6.0.5'
+    s3: []
+    s4:
+    - fast-xml-parser@4.5.1
+    s5:
+    - yaml@2.6.1
+    s6: []
+    s7: []
+    s8: []
+    s9: []
+    s10: []
+  qa_tools: 'file (libmagic) on the check host for the s10 EXIF check; generator side only: Python 3 + Pillow 12.1.1 + numpy
+    2.3.5'
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 0.01
+    s2: 2.3
+    s3: 0.01
+    s4: 0.02
+    s5: 0.01
+    s6: 0.01
+    s7: 1.1
+    s8: 0.01
+    s9: 0.01
+    s10: 0.01
+  build_dirs_mb:
+    node_modules: 45
+  difficulty: 3
+  asset_tier: generated

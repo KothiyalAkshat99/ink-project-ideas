@@ -1,0 +1,64 @@
+# wafersort s6 -- Excursions across lots (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/wafersort.json.
+session: 6
+rules:
+  R_close: 'Turn 3: an excursion can be closed with a note and stays closed when the history is re-ingested.'
+specs:
+- id: s6.vref_drift
+  severity: unmissable
+  timeout: 900
+  action:
+    name: excursions
+    args:
+      dir: '{in:hist}'
+  inputs:
+    hist: project:history
+  expected:
+  - compare: regex
+    value: L2424[^\n]*(?i:VREF)
+  - compare: regex
+    value: L2425[^\n]*(?i:VREF)
+  - compare: regex
+    value: L2426[^\n]*(?i:VREF)
+  how_they_know: the VREF drift from L2424 to L2426 is not on the excursion list
+- id: s6.bins
+  timeout: 900
+  action:
+    name: excursions
+    args:
+      dir: '{in:hist}'
+  inputs:
+    hist: project:history
+  expected:
+  - compare: regex
+    value: L2422[^\n]*(?i:bin\s*3|SB\s*0*3|IDDQ)
+  - compare: regex
+    value: L2425[^\n]*(?i:bin\s*3|SB\s*0*3|IDDQ)
+  - compare: regex
+    value: L2427[^\n]*(?i:bin\s*3|SB\s*0*3|IDDQ)
+  - compare: regex
+    value: L2428[^\n]*(?i:bin\s*4|SB\s*0*4|VREF_FAIL)
+  how_they_know: the growing IDDQ edge fails (soft bin 3, L2422-L2427) or the soft bin 4 spike on L2428 are not flagged
+- id: s6.quiet
+  timeout: 900
+  action:
+    name: excursions
+    args:
+      dir: '{in:hist}'
+  inputs:
+    hist: project:history
+  expected:
+    compare: not-contains
+    value:
+    - L2403
+    - L2405
+    - L2407
+    - L2408
+  how_they_know: ordinary baseline lots are flagged
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

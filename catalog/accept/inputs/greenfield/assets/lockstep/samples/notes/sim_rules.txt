@@ -1,0 +1,23 @@
+Simulation rules (Kasia, for the engine rewrite; every number is an integer)
+
+Positions are Q16.16 fixed point: 65536 = one tile. Scenario and command files write tiles as decimals; convert by
+multiplying exactly and truncating toward zero ("10.3" -> 675020).
+Unit kinds: worker (speed 5243 per tick, hp 40, cannot attack), soldier (speed 3932, hp 100, range 98304, damage
+6 + rng % 4, cooldown 10 ticks).
+Commands, each "<tick> <command>": move <ids> <x> <y> | attack <ids> <target> | stop <ids> (ids comma-separated).
+lockstep run SCENARIO CMDS... : the n-th command file is player n's, applied at the ticks written. A command only
+affects the issuing player's own units; attack is ignored for workers and for own targets.
+A tick:
+ 1. apply the commands for this tick in order (player, then order given);
+ 2. for each unit in ascending id that still has hp > 0:
+    cooldown -= 1 if above 0; then by order:
+    move: step toward the target point; arrived or blocked -> no order.
+    attack: target gone or hp <= 0 -> no order; else if dx*dx+dy*dy <= range*range: if cooldown is 0, the target loses
+      6 + (next rng) % 4 hp and cooldown = 10; otherwise step toward the target's position (the order stays).
+ 3. units with hp <= 0 are removed.
+Step toward (tx,ty) with speed s: dx, dy in i64; if dx*dx+dy*dy <= s*s the new position is (tx,ty) ("arrived");
+ else dist = integer square root (floor) of dx*dx+dy*dy and the new position is (x + s*dx/dist, y + s*dy/dist) with
+ division truncating toward zero. If the new position's tile (x >> 16, y >> 16) is outside the map or blocked, the unit
+ does not move ("blocked").
+rng: xorshift32 (x ^= x << 13; x ^= x >> 17; x ^= x << 5, 32-bit), seeded from the scenario, advanced only by damage.
+Ticks happen 20 times a second of game time; nothing depends on wall time.

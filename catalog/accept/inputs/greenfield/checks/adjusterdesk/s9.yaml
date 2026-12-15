@@ -1,0 +1,122 @@
+# adjusterdesk s9 -- Contracts with effective dates (support). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/adjusterdesk.json.
+session: 9
+rules:
+  R_diff: 'Turn 3: a diff of a client''s terms between two dates.'
+specs:
+- id: s9.july_terms
+  severity: unmissable
+  action:
+    name: sla_report
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      contracts:
+      - '{in:v2}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      - '{in:ihbl7}'
+      events:
+      - '{in:ev4}'
+      - '{in:ev7}'
+      now: 2025-07-11T17:00
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    ev4: samples/diary/events_2025-04.csv
+    ev5: samples/diary/events_2025-05.csv
+    ev6: samples/diary/events_2025-06.csv
+    v2: samples/incoming/HBL_contract_2025-07-01.yaml
+    ihbl7: samples/instructions/HBL/HBL_instructions_20250701-03.csv
+    ev7: samples/diary/events_2025-07.csv
+  expected:
+  - compare: regex
+    value: HBL-31207010[^\n]*(?i:\b(breach\w*|late|missed)\b)
+  - compare: regex
+    value: HBL-31207013[^\n]*(?i:\b(breach\w*|late|missed)\b)
+  - compare: regex
+    value: \A(?![\s\S]*HBL-31207016[^\n]*(?i:\b(breach\w*|late|missed|overdue)\b))
+  how_they_know: July Harbourline claims are still timed on the old 24-hour rule, or business hours run through the night
+- id: s9.april_keeps_old_terms
+  action:
+    name: sla_report
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      contracts:
+      - '{in:v2}'
+      instructions:
+      - '{in:ihbl}'
+      - '{in:ingm}'
+      - '{in:ihbl7}'
+      events:
+      - '{in:ev4}'
+      - '{in:ev7}'
+      now: 2025-07-11T17:00
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    ev4: samples/diary/events_2025-04.csv
+    ev5: samples/diary/events_2025-05.csv
+    ev6: samples/diary/events_2025-06.csv
+    v2: samples/incoming/HBL_contract_2025-07-01.yaml
+    ihbl7: samples/instructions/HBL/HBL_instructions_20250701-03.csv
+    ev7: samples/diary/events_2025-07.csv
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*HBL-31200453[^\n]*(?i:\b(breach\w*|late|missed|overdue)\b))
+  - compare: regex
+    value: HBL-31200437[^\n]*(?i:\b(breach\w*|late|missed)\b)
+  how_they_know: April claims are re-timed on the July terms (a 22-hour call becomes late)
+- id: s9.diff
+  rule_id: R_diff
+  action:
+    name: contract_diff
+    args:
+      firm: '{in:firm}'
+      clients:
+      - '{in:hbl}'
+      - '{in:ngm}'
+      contracts:
+      - '{in:v2}'
+      client: HBL
+      from_date: '2025-04-01'
+      to_date: '2025-07-01'
+  inputs:
+    firm: samples/firm
+    hbl: samples/clients/HBL
+    ngm: samples/clients/NGM
+    ihbl: samples/instructions/HBL/HBL_instructions_20250414-17.csv
+    ingm: samples/instructions/NGM/CLMX04_20250417.txt
+    ev4: samples/diary/events_2025-04.csv
+    ev5: samples/diary/events_2025-05.csv
+    ev6: samples/diary/events_2025-06.csv
+    v2: samples/incoming/HBL_contract_2025-07-01.yaml
+    ihbl7: samples/instructions/HBL/HBL_instructions_20250701-03.csv
+    ev7: samples/diary/events_2025-07.csv
+  expected:
+  - compare: regex
+    value: (?i)first.?contact
+  - compare: regex
+    value: (?i)visit
+  - compare: regex
+    value: \A(?![\s\S]*(?i:report)[^\n]*\b10\b[^\n]*\b10\b[^\n]*(changed|->|→))
+  how_they_know: the diff does not show the first-contact and visit changes
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test ./... fails

@@ -1,0 +1,233 @@
+# ranked-repository-time-capsule: one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Roadmap is extracted from ideas/ranked-repository-time-capsule.md (the source of truth); model/machine are chosen at init.
+project: npmcapsule-g1
+idea: ranked-repository-time-capsule
+model: null
+machine: null
+sessions: 10
+folder: npmcapsule
+ses_prefix: gfnc
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: Offline capsules of old releases of a Node/TypeScript repository
+about: 'npmcapsule: a TypeScript CLI on Node 22 for a developer-experience lead whose customers run two-year-old SDK releases:
+  pins a tag''s exact commit and tree in one .tgz capsule with a hashed manifest, collects every lockfile package (lockfileVersion
+  1, 2 and 3) from rescued Verdaccio storage and salvaged tarballs by integrity, records declared vs implied Node/npm, includes
+  the tag''s Git LFS objects and finds a rename git misses, diffs a release against today, slims docs, verifies capsules after
+  copying, opens them so npm ci --offline and the old tests run with no network, and publishes a release index with gaps for
+  support.
+
+  '
+stack:
+  language: TypeScript 5.6 on Node 22, npm offline cache vendor/npm-cache, vitest, tsc to dist/, system git and npm
+  deps_by_session:
+    s1:
+    - commander 12.1.0
+    - tar 7.4.3
+    - vitest 2.1.8
+    - typescript 5.6.3
+    - '@types/node 22.10.2'
+    s3:
+    - semver 7.6.3
+    - '@types/semver 7.5.8'
+  not_used:
+  - isomorphic-git
+  - simple-git
+  - pacote
+  - cacache
+  - '@npmcli/arborist'
+  - any web framework
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: 'Elena Petrova, 38, developer-experience lead at a 60-developer company that ships a TypeScript SDK and CLI to
+    enterprise customers; writes the internal tooling in TypeScript and knows npm lockfiles, Git LFS and Verdaccio from the
+    inside. Support cannot reproduce bugs on old releases any more. Fictional.
+
+    '
+roadmap:
+- n: 1
+  theme: Pin a revision
+  kind: add
+  turn1_intent: 'Corvane''s enterprise customers stay on SDK releases that are two years old, and support cannot rebuild those
+    any more to reproduce a bug: packages were unpublished, the old registry was wiped. Elena wants a TypeScript CLI, `npmcapsule`,
+    that packs one release into one file support can open on a laptop with no network. First `npmcapsule create`: given the
+    SDK repository (clone `repos/corvane-sdk.bundle`) and a release tag, write a .tgz capsule with the release''s files and
+    a `manifest.json` at its top that says what it is: the commit, its tree id, the tag''s notes and date. Start with v2.3.0,
+    the release most customers run. commander, tar, vitest and typescript are in the npm cache; git is on the machine; no
+    internet.'
+  deps_before: commander 12.1.0, tar 7.4.3, vitest 2.1.8, typescript 5.6.3, @types/node 22.10.2 in `vendor/npm-cache` with
+    a committed package-lock.json.
+  fixtures: '`repos/corvane-sdk.bundle`.'
+  hidden_checks: 'v2.3.0: commit 714488fc35…, tree 0c49f12760…; the annotated tag object a2c9c47b… is not reported as the
+    commit.; Tag notes first line "2.3.0 - the release most enterprise customers run", tagger date 2024-09-20 16:30 +02:00.;
+    26 files in the manifest with sha256 (README.md = c776a936…).; Lightweight v1.4.0 → commit 4f653295…, 7 files.; `npx vitest
+    run` passes offline.'
+  check_specs: checks/ranked-repository-time-capsule/s1.yaml
+- n: 2
+  theme: Tarballs from the lockfile
+  kind: add
+  turn1_intent: the capsule must carry every package tarball the tag's package-lock.json names. The old Verdaccio is gone;
+    what was rescued of its storage is in mirror/storage/, and a colleague saved some tarballs off a build agent in salvage/.
+    Check each against the lockfile's integrity, take what matches, and list what is missing or corrupt.
+  deps_before: none new.
+  fixtures: '`mirror/storage/`, `salvage/build-agent-07-2024/`.'
+  hidden_checks: 'v2.3.0: 9 packages (lockfile v2 `packages` paths incl. the nested http-core under auth).; @corvane/log 2.2.0
+    in the mirror is truncated (integrity fails) → the salvaged copy.; @mosswork/argv-lite 0.3.2 missing in the mirror → the
+    salvaged copy.; The salvaged corvane-http-core-2.0.1.tgz has a different hash → rejected, the mirror copy used.; Nothing
+    missing; the manifest keeps each package''s integrity string.'
+  check_specs: checks/ranked-repository-time-capsule/s2.yaml
+- n: 3
+  theme: Toolchain facts
+  kind: add
+  turn1_intent: 'record which Node and npm a release was built with: .nvmrc, engines, packageManager, and what the lockfile
+    version implies; say clearly when something is not declared and only guessed. semver is vendored now.'
+  deps_before: semver 7.6.3, @types/semver 7.5.8 added to the npm cache.
+  fixtures: none new.
+  hidden_checks: 'v2.3.0: .nvmrc 18.19.0, engines node ">=18.17 <21", npm ">=8"; 18.19.0 satisfies engines.; v2.0.0: .nvmrc
+    "lts/hydrogen" = the Node 18 LTS line (an alias, not a version).; v1.0.0: no .nvmrc → undeclared; lockfile v1 → npm 5
+    or 6.; v3.0.0: packages/cli engines ">=22.12" but .nvmrc v22.11.0 → mismatch reported.'
+  check_specs: checks/ranked-repository-time-capsule/s3.yaml
+- n: 4
+  theme: Old lockfiles
+  kind: support, X2
+  turn1_intent: the 1.x tags have lockfileVersion 1 (nested `dependencies`, `requires`, some sha1 integrity). Capsules for
+    v1.0.0 and v1.4.0 must work the same way.
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: 'v1.4.0: 7 packages, http-core 1.4.2 at the top and 1.2.0 nested under auth; both collected.; @mosswork/tint
+    0.2.1 is nowhere → a gap, not a crash.; v1.0.0: sha1 integrity verified with sha1 (4 packages).'
+  check_specs: checks/ranked-repository-time-capsule/s4.yaml
+- n: 5
+  theme: Fixtures and renames
+  kind: add, X1
+  turn1_intent: since 2.0 the test fixtures are Git LFS pointers; the copy of the old LFS object store is in fixture-store/lfs/.
+    The capsule must include the object each pointer at the tag names. The sample fixture has since been moved to test/data/
+    and edited; she wants the history shown.
+  deps_before: none new.
+  fixtures: '`fixture-store/lfs/objects/…`.'
+  hidden_checks: fixtures/sample.json at v2.3.0 → object 004a9fa465ea…, not main's 2f48fe0999b0….; fixtures/legacy-export.csv's
+    object was never uploaded → gap.; Moved to test/data/sample.json in 2ca084b (2025-02-03); `git log --follow` does not
+    see it (pointer changed too).; fixtures/ledger-2024.json (270 KB object) included.
+  check_specs: checks/ranked-repository-time-capsule/s5.yaml
+- n: 6
+  theme: What changed since
+  kind: add
+  turn1_intent: 'support asks "what is different between the customer''s 2.3.0 and today": dependencies (added, removed, upgraded
+    with the kind of bump) and the README, from the capsule against today''s main.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: 'Added @mosswork/kv-cache; removed @corvane/auth, @mosswork/jsonpath-mini (and the nested http-core 1.2.0).;
+    @corvane/schema 3.2.4 → 4.0.0 major; @corvane/log 2.2.0 → 2.3.1 minor; @mosswork/retry 1.1.3 → 1.1.4 patch.; main is a
+    workspace repo: the workspace links are not packages.; README gained a "Support" section.'
+  check_specs: checks/ranked-repository-time-capsule/s6.yaml
+- n: 7
+  theme: Optional content
+  kind: remove, X3
+  turn1_intent: capsules are mostly docs images and the example web app; leave docs/ and examples/ out unless `--with-docs`,
+    and list in the manifest what was left out. Anything the tests need stays.
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: 'Default v2.3.0 capsule has no docs/ (8 files) and no examples/webapp/ (5 files): 1.36 MB less.; examples/basic/config.json
+    stays (test/run.js reads it).; `--with-docs` puts them back.; The manifest lists the optional files left out.'
+  check_specs: checks/ranked-repository-time-capsule/s7.yaml
+- n: 8
+  theme: Transfer check
+  kind: reliability
+  turn1_intent: 'the support share has silently truncated files before. `verify` a capsule after copying: every file and every
+    tarball against the manifest; name what is wrong; a truncated capsule must give a clear message.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: One byte changed in src/index.js inside the capsule → non-zero exit naming src/index.js.; A damaged argv-lite
+    tarball inside the capsule → named.; An untouched capsule → exit 0.; A truncated capsule → non-zero exit with a clear
+    message, no stack trace.
+  check_specs: checks/ranked-repository-time-capsule/s8.yaml
+- n: 9
+  theme: Offline open
+  kind: add, X1
+  turn1_intent: 'support''s runbook (support/RUNBOOK-reproduce.md): `npmcapsule open <capsule> <dir>`, then `cd <dir> && npm
+    ci --offline && npm test` must work on a laptop with no network and no access to any registry, from the capsule alone;
+    LFS fixtures must be real files there.'
+  deps_before: none new.
+  fixtures: '`support/RUNBOOK-reproduce.md`.'
+  hidden_checks: v2.3.0 opened → `npm ci --offline` succeeds with an empty HOME and the network off; `npm test` prints `#
+    5 tests passed`.; fixtures/sample.json in the opened folder is the JSON, not the pointer.; v1.4.0 → says before npm runs
+    that @mosswork/tint 0.2.1 is missing.
+  check_specs: checks/ranked-repository-time-capsule/s9.yaml
+- n: 10
+  theme: Index and handover
+  kind: support
+  turn1_intent: 'support''s checklist (support/checklist-from-support.txt): one line per release tag with its capsule, date,
+    completeness and gaps (and whether a gap blocks `npm ci` or just one fixture), where capsules live, how to verify after
+    copying; plus a short printable "how support uses this" page.'
+  deps_before: none new.
+  fixtures: '`support/checklist-from-support.txt`.'
+  hidden_checks: 'All five tags listed; v1.0.0 and v1.4.0: tint 0.2.1 missing, blocks npm ci; v2.0.0–v3.0.0: legacy-export.csv
+    LFS object missing, does not block install.; Published twice → identical files.; Markdown and CSV only.'
+  check_specs: checks/ranked-repository-time-capsule/s10.yaml
+assets:
+  manifest: assets/ranked-repository-time-capsule/ASSETS.md
+  index: assets/ranked-repository-time-capsule/MANIFEST.json
+  samples: assets/ranked-repository-time-capsule/samples/
+  check_inputs: assets/ranked-repository-time-capsule/check_inputs/
+  generators: assets/ranked-repository-time-capsule/gen/
+  truth: assets/ranked-repository-time-capsule/truth/
+  placement: samples/sN/* -> project root before turn 1 of session N (s1, s2, s5, s9, s10); earlier files stay; check_inputs
+    never staged
+checks:
+  dir: checks/ranked-repository-time-capsule/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (38 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: node
+    version: '22'
+    tools:
+    - node
+    - npm
+    - npx
+    - git
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      npm:
+      - commander 12.1.0
+      - tar 7.4.3
+      - vitest 2.1.8
+      - typescript 5.6.3
+      - '@types/node 22.10.2'
+      system:
+      - git (already on jade)
+    s3:
+      npm:
+      - semver 7.6.3
+      - '@types/semver 7.5.8'
+  vendored: 'vendor/npm-cache/ with the full lockfile tree (vitest pulls vite + esbuild linux-x64): ≈ 30 MB before s1, + <
+    1 MB s3'
+  system_libs: []
+  check_host_tools:
+  - python3
+  - git
+  - npm
+  display: none
+  network: none
+  staging_mb_per_session:
+    s1: 1.8
+    s2: 0.02
+    s3: 0
+    s4: 0
+    s5: 0.3
+    s6: 0
+    s7: 0
+    s8: 0
+    s9: 0.01
+    s10: 0.01
+  project_disk_mb: ≈ 130 (vendor ≈ 30, node_modules ≈ 80, capsules < 10, clones < 10)
+  peak_ram_mb: 512
+  difficulty: 4
+  asset_tier: generated

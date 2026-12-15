@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "id": "ranked-git-history-rehearsal",
+  "title": "backportctl: patch series rehearsal for vendor branches",
+  "collection": "shortlist",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am an integration engineer at an embedded Linux vendor and every month I backport upstream driver patch series onto our BSP branches. git am -3 stops halfway and I lose an afternoon finding out why. I am writing a Rust CLI that rehearses a mailing-list series in a throwaway worktree with the system git: status per patch, hunk dependencies, missing upstream bases, minimal picks, conflicts explained, saved resolutions, two branches at once with a small terminal summary, crash-safe resume, and a package my reviewer can replay to the same tree.",
+  "persona": "Integration engineer at an embedded Linux vendor who builds her own patch-series rehearsal tool in Rust",
+  "stack": {
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a Cargo binary crate named backportctl whose main prints its version, with one unit test and the vendored crates configured for offline builds.",
+    "dependencies": {
+      "1": [
+        "clap",
+        "mailparse"
+      ],
+      "2": [
+        "serde",
+        "serde_json"
+      ],
+      "3": [
+        "similar"
+      ],
+      "8": [
+        "ratatui",
+        "crossterm"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read the series",
+      "kind": "add",
+      "intent": "Tamar loses an afternoon every month to `git am -3` stopping halfway, and wants her own Rust command-line tool, `backportctl`, to rehearse upstream patch series before they touch a BSP branch. First move: read the v2 thread she saved (`backport/series/ksusb-ep0-gadget-fixes-v2.mbox`) and list its patches in number order with subject, author and files, and where each file's base blob stands relative to `bsp-5.15` in her repo (`backport/ksusb.bundle`).",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "check": "12 patches although 10/12 arrived before 9/12; cover letter and review reply are not patches; encoded and in-body authors decoded; the debugfs.c and trace.h bases are nowhere in the branch.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the list shows 13 patches, the last one with no files",
+          "check": "reply / cover skipped"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the author column says Søren for everything; use the real author (the in-body From: line), names decoded",
+          "check": "in-body From"
+        }
+      ]
+    },
+    {
+      "theme": "Dry run in a worktree",
+      "kind": "add",
+      "intent": "rehearse the series onto `bsp-5.15` in a throwaway worktree, applying each patch in number order: *clean* if it applies as it is (offsets fine, no fuzz), *3-way* if it only goes in with git's 3-way fallback, otherwise *fail*, and the rehearsal goes on without it. One line per patch, then the final tree id. `bsp-5.15`, her HEAD and her index must not move, and nothing the rehearsal creates outlives it.",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "check": "Patch 2 needs 3-way, patches 5, 8, 11 and 12 fail, final tree e1f2ccf; bsp-5.15 unchanged and no worktree or branch left; the quick check says patch 7 does not apply alone.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "after the dry run git log bsp-5.15 shows commits she never made",
+          "check": "branch untouched"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a quick check without a worktree: each patch alone against the tip",
+          "check": "R_quick_mode"
+        }
+      ]
+    },
+    {
+      "theme": "Hunk dependencies",
+      "kind": "add",
+      "intent": "\"Patch 7 fails unless patch 4 is in.\" Work out hunk-level dependencies across the series from the patches themselves: hunk H of patch B *needs* an earlier patch A when H removes or changes a line that A added. Give, per patch and hunk, the patches it needs and which of their lines, numbered as in the file right after that patch was applied (patches in between shift lines).",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Patch 7 needs lines 217-218 of patch 4; arrows 7-4, 9-7, 11-10 and 12-3; no arrow 6-4 or 10-5; context dependencies on patch 2 once asked.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "it says patch 7 needs lines 214–215 of patch 4; patch 4 has nothing there",
+          "check": "numbering after patch 6"
+        },
+        {
+          "when": "turn 3 (M)",
+          "intent": "patch 4 does not apply without patch 2 either: its context has the new call",
+          "check": "R_context"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "she wants to look at it in xdot: a Graphviz dot file, nodes named by patch number, an arrow from a patch to each patch it needs",
+          "check": "R_dot"
+        },
+        {
+          "when": "turn 6 (C? (fallback T))",
+          "intent": "it claims 10 needs 5 because both touch gadget.c",
+          "check": "false edges"
+        }
+      ]
+    },
+    {
+      "theme": "Missing bases",
+      "kind": "support",
+      "intent": "two patches reference blobs her repo does not have. With the upstream bundle Kestrel published (`backport/upstream/ksusb-upstream-2026-11-30.bundle`), stop before applying any patch whose base for some file is nowhere in `bsp-5.15` (even if it would apply by offset), and name the upstream commits it probably needs: in upstream, the commits that changed that file after the last version `bsp-5.15` has, up to and including the commit that produced the base. The rest of the rehearsal goes on as before.",
+      "fixtures": "backport/upstream/ksusb-upstream-2026-11-30.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Patches 3 and 8 stopped (tree 0593a26); debugfs needs 627f59c and b77ce54, trace needs 49872cf; upstream never fetched into her repo.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "patch 3 \"applied clean\" in s2 though its debugfs.c never existed here",
+          "check": "X1: offset apply on a wrong base"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the range for debugfs.c lists only one commit",
+          "check": "range to the base-producing commit"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "do not fetch upstream into our repo; read the bundle on its own",
+          "check": "R_upstream_separate"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "her manager asks how far behind they are: from the cover letter's base-commit:, list the upstream commits that bsp-5.15 lacks, grouped by the files this series touches",
+          "check": "backlog report (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Cherry-pick request",
+      "kind": "add",
+      "intent": "product wants only the security fix, patch 9 (\"bound the data stage by the ep0 buffer\"), on `bsp-5.15` this week. Give the minimal set of earlier patches it needs (everything it needs, transitively, by the s3 rules, context included) in a valid order, and rehearse just that set onto `bsp-5.15` with the same statuses and tree report.",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "check": "Set 2, 4, 7, 9 rehearses to adbbe7e while the line-only set fails; patch 6 is not dragged in; patch 12 is refused because patch 3 lacks its base.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the subset {4, 7, 9} fails on patch 4",
+          "check": "context deps in the closure"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "product also asks about patch 12",
+          "check": "R_pick_blocked"
+        }
+      ]
+    },
+    {
+      "theme": "Conflicts explained",
+      "kind": "add",
+      "intent": "when a patch conflicts with Carmelix's own changes, show the conflicting block with both sides: the lines `bsp-5.15` has, each with the commit (short id and subject) that introduced it, and the lines the patch wants, with the patch number and subject. The rehearsal output points to it, or an `explain` view per patch.",
+      "fixtures": "backport/series/ksusb-ep0-gadget-fixes-v2.mbox; backport/ksusb.bundle",
+      "check": "Patch 5's block blames our 200 ms commit 5db4544 and upstream 64998e8; patch 11's disconnect hunk meets the DEVTEN lines from 38c5b7c.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "every line of the block is blamed on her own commit",
+          "check": "per-line origin"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "patch 11 only says \"does not apply\"; show where and who",
+          "check": "R_no_base_explain"
+        },
+        {
+          "when": "turn 5 (C? (fallback T))",
+          "intent": "it says patch 2 conflicted with Omer's change",
+          "check": "3-way success is not a conflict"
+        }
+      ]
+    },
+    {
+      "theme": "Saved resolutions",
+      "kind": "add",
+      "intent": "patch 5 will conflict with Carmelix's 200 ms every time this series is rehearsed, and she has already fixed it by hand once (`backport/handfix/0005-gadget.c`: upstream's poll helper, our 200 ms). Record that file as the resolution of patch 5 for `drivers/ksusb/gadget.c` in a store she keeps next to the series, and use it in the next rehearsals: patch 5 then shows as resolved and the rest goes on from there.",
+      "fixtures": "backport/handfix/0005-gadget.c; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Resolved rehearsal ends on f1a7f32 and matches the approved tree; after Omer's BSP-1460 commit the resolution is stale and the run never claims f1a7f32.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the second rehearsal stops at patch 5 again",
+          "check": "reuse by key"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "she has read the result and wants to approve it: keep the approved tree id, and have every later rehearsal say whether it ends on the approved tree or, if not, which files differ",
+          "check": "R_approved"
+        },
+        {
+          "when": "turn 4 (M (X))",
+          "intent": "Omer moved bsp-5.15 and the old fix would wipe his module parameter: a saved fix counts only while the file it was made for is byte-identical; otherwise call it stale and stop on that patch",
+          "check": "R_stale (X2)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "she needs to see and clean the store: list every saved fix with patch, file and whether it still fits bsp-5.15 and bsp-5.10, show one as a diff against the plain patch, drop one",
+          "check": "store management (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Two branches and a summary screen",
+      "kind": "add",
+      "intent": "she rehearses the same series for `bsp-5.15` and `bsp-5.10` at once from one clone (two terminals); they must not touch each other: separate worktrees, separate state, no shared lock that makes one fail, neither branch moves. ratatui and crossterm are in `vendor/` now too.",
+      "fixtures": "backport/ksusb.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Trees e1f2ccf and 5131699 with both branches unchanged and one worktree left; the dump shows patch 2 as 3-way and failed on one row, identical twice.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the second run says \"rehearsal already in progress\" or uses the other's worktree",
+          "check": "X3: per-rehearsal state"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a screen with both branches, and a text dump for the ticket",
+          "check": "R_screen"
+        }
+      ]
+    },
+    {
+      "theme": "Abort and resume",
+      "kind": "reliability",
+      "intent": "rehearsals get long and her laptop goes to sleep or gets unplugged in the middle of them. First: `--stop-after N` ends a rehearsal after patch N but keeps its worktree and its state on disk, and `resume` picks it up from there in a new process and ends exactly where a straight run ends.",
+      "fixtures": "backport/ksusb.bundle; backport/series/ksusb-ep0-gadget-fixes-v2.mbox",
+      "check": "Stop after 3 with half of patch 4 staged, resume gives e1f2ccf; abort leaves bsp-5.15 unchanged, one worktree and a clean status.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "sometimes she just wants it gone: abort removes a stopped rehearsal, its worktree, state and anything it created, and leaves her branch, HEAD and index alone",
+          "check": "R_abort"
+        },
+        {
+          "when": "turn 3 (reliability)",
+          "intent": "last night the battery died in the middle of patch 4 and left it half-applied in the worktree's index: resume has to cope with that too",
+          "check": "R_crash (half-applied index)"
+        },
+        {
+          "when": "turn 4 (L? (fallback Q))",
+          "intent": "she kills it with Ctrl-C during a big run: what state is it in",
+          "check": "signal handling"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "three rehearsals are lying around and she has lost track: status lists the unfinished ones with branch, last patch and age, and resume refuses, saying why, when the branch has moved since the start",
+          "check": "status list, moved-branch guard (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Replay package for review",
+      "kind": "remove",
+      "intent": "Omer reviews every backport and wants to run her rehearsal himself instead of reading about it. Pack a finished rehearsal, with everything it needs to run again, into one folder she can hand over, and let him `replay` that folder in a fresh clone of the BSP repo and end on the tree she approved.",
+      "fixtures": "backport/handfix/0005-gadget.c; backport/ksusb.bundle",
+      "check": "Replay in a fresh clone gives f1a7f32; on the moved branch it reports a mismatch; --no-worktree says it was removed; the README explains replay.",
+      "followups": [
+        {
+          "when": "turn 2 (remove)",
+          "intent": "drop the old --no-worktree quick mode: nobody uses it and it confuses Omer; whoever types it is told it is gone and what to run instead",
+          "check": "R_removed"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "Omer's replay looks for /home/tamar/backport/series/...",
+          "check": "self-contained package"
+        },
+        {
+          "when": "turn 4 (M (X))",
+          "intent": "Omer's clone is newer than hers: the replay must not claim success; it has to say that it did not reach the approved tree, on which patch, and what changed underneath",
+          "check": "R_replay_mismatch"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "Omer trusts git, not hand edits: for each patch with a saved fix, the replay shows him what Tamar changed compared with the patch as mailed, and which Carmelix commit made it necessary",
+          "check": "reviewer's view of the hand fixes (no spec)"
+        }
+      ]
+    }
+  ]
+}

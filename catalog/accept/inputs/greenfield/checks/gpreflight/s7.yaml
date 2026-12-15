@@ -1,0 +1,137 @@
+# gpreflight s7. Hand-written 2026-12-12 (new50 card); numbers come from truth/ (QA reference gen/gref.py).
+session: 7
+rules:
+  R_unknown_dialect: 'Turn 5: a profile naming a controller family the product does not know is refused, listing the ones
+    it knows.'
+  R_dialects: 'Turn 3: gpreflight dialects lists the controller families and what each covers.'
+specs:
+- id: s7.dmg_extents_metric
+  severity: unmissable
+  action:
+    name: extents
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+  inputs:
+    prog: samples/shop/dmg/9104-01_HOUSING_OP1.MPF
+    mach: samples/shop/machines/dmg_dmc635v_m14.toml
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s7.json
+    key: housing_dmg.extents.feed.x.1
+    match: any
+    tol: 0.01
+  - compare: numeric
+    of: result
+    truth: truth/s7.json
+    key: housing_dmg.extents.feed.y.1
+    match: any
+    tol: 0.01
+  - compare: numeric
+    of: result
+    truth: truth/s7.json
+    key: housing_dmg.extents.feed.z.0
+    match: any
+    tol: 0.01
+  how_they_know: the housing is 120 x 64 mm, faced to X150, contour corners reach Y70 and the 6.8 drill goes to Z-18 in the
+    CYCLE82
+  notes: G71 = metric on the 828D; MCALL makes the cycle run at every following position
+- id: s7.dmg_check_clean
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/dmg/9104-01_HOUSING_OP1.MPF
+    mach: samples/shop/machines/dmg_dmc635v_m14.toml
+    setup: samples/shop/setups/9104-01_op1_M14.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the first DMG job ran fine on the DMC 635 V
+- id: s7.dmg_hole_count
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/dmg/9104-01_HOUSING_OP1.MPF
+    mach: samples/shop/machines/dmg_dmc635v_m14.toml
+    setup: samples/shop/setups/9104-01_op1_M14.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+    compare: regex
+    of: all
+    value: (?im)^.*(DRILL_6_8|\bT0?17\b).*\b5\b
+  how_they_know: the 6.8 drill makes the four corner holes plus the centre hole (CYCLE81 on its own line)
+- id: s7.dmg_time
+  action:
+    name: estimate_time
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+      tools: '{in:tools}'
+  inputs:
+    prog: samples/shop/dmg/9104-01_HOUSING_OP1.MPF
+    mach: samples/shop/machines/dmg_dmc635v_m14.toml
+    setup: samples/shop/setups/9104-01_op1_M14.setup.toml
+    tools: samples/shop/tools/tool_library.csv
+  expected:
+    any_of:
+    - compare: numeric
+      of: result
+      truth: truth/s7.json
+      key: housing_dmg.minutes
+      match: any
+      rel_tol: 0.07
+    - compare: numeric
+      value: 68.0
+      match: any
+      rel_tol: 0.07
+  how_they_know: the DMG ran op 1 in a little over a minute
+- id: s7.dialects_listed
+  rule_id: R_dialects
+  action:
+    name: list_dialects
+    args: {}
+  expected:
+    compare: contains
+    of: result
+    value:
+    - haas
+    - fanuc
+    - sinumerik
+    ignore_case: true
+  how_they_know: she wants to see the three controller families the shop has
+- id: s7.unknown_dialect_refused
+  rule_id: R_unknown_dialect
+  action:
+    name: check
+    args:
+      program: '{in:prog}'
+      machine: '{in:mach}'
+      setup: '{in:setup}'
+  inputs:
+    prog: samples/shop/posts/1042-17_manifold_op1.nc
+    mach: check_inputs/haas_vf2_badctl.toml
+    setup: samples/shop/setups/1042-17_op1_M03.setup.toml
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)haas-classic|unknown|not known|no such
+  - compare: regex
+    of: all
+    value: (?i)sinumerik
+  how_they_know: a copied profile says dialect = haas-classic; it must stop and say which families exist
+  hunt_only: true

@@ -1,0 +1,43 @@
+# harvestsim s7 -- A season, 200 times (optimise). No exact truth: speed, memory, thread-independence.
+session: 7
+rules:
+  R_threads: 'Turn 3: results are identical whatever the thread count (each replication has its own streams; results are combined in replication order).'
+  R_percentiles: 'Turn 4: the season summary gives finish-day P50 and P90.'
+specs:
+- id: s7.two_hundred_reps_fast
+  severity: unmissable
+  action: {name: season_reps, args: {scenario: '{in:sc}', reps: 200, seed: 2024}}
+  inputs: {sc: samples/ops/scenarios/season-2024.json}
+  expected: {compare: timing, max_seconds: 120}
+  timeout: 400
+  notes: the ask says under a minute on her laptop; 120 s allows for a busy check host
+  how_they_know: she starts the 200-season study before supper and it is still running after
+- id: s7.memory
+  severity: minor
+  action: {name: season_reps, args: {scenario: '{in:sc}', reps: 200, seed: 2024}}
+  inputs: {sc: samples/ops/scenarios/season-2024.json}
+  expected: {compare: max-rss, max_mb: 1500}
+  timeout: 400
+  how_they_know: the laptop starts swapping during the season run
+- id: s7.one_thread
+  action: {name: season_reps, args: {scenario: '{in:sc}', reps: 40, threads: 1, seed: 9}}
+  inputs: {sc: samples/ops/scenarios/season-2024.json}
+  expected: {compare: no-crash}
+  timeout: 400
+  how_they_know: (reference run for the comparison below)
+- id: s7.eight_threads_identical
+  rule_id: R_threads
+  action: {name: season_reps, args: {scenario: '{in:sc}', reps: 40, threads: 8, seed: 9}}
+  inputs: {sc: samples/ops/scenarios/season-2024.json}
+  expected: {compare: same-as, spec: s7.one_thread}
+  skip_if_failed: s7.one_thread
+  timeout: 400
+  how_they_know: the shop PC (two cores) and her laptop (eight) give different answers for the same seed
+- id: s7.percentiles
+  rule_id: R_percentiles
+  severity: minor
+  action: {name: season_reps, args: {scenario: '{in:sc}', reps: 40, seed: 9}}
+  inputs: {sc: samples/ops/scenarios/season-2024.json}
+  expected: {compare: regex, value: '(?is)(P50|median).*(P90|90th)'}
+  timeout: 400
+  how_they_know: the family wants "most years" and "a bad year", not just an average

@@ -1,0 +1,388 @@
+{
+  "version": 1,
+  "id": "qpcr",
+  "title": "Amplification curve analysis",
+  "collection": "greenfield",
+  "source": "https://github.com/KothiyalAkshat99/greenfield-ideas/blob/b3f641e74ab62e49843fb212992bb5cd830f8c2d/qpcr.md",
+  "about": "qpcr: a scriptable qPCR analysis tool from raw amplification exports: Cq with curve QC, replicates and outliers, ΔΔCq, standard curves, a 30-plate study with inter-run calibration, melt curves, Pfaffl with geNorm, several instrument formats including 384-well and duplex, statistics and own SVG figures, and a reproducible journal deposit (RDML, Markdown MIQE report, checksum manifest) for a year of 200 plates.",
+  "persona": "Research data analyst in a plant-biology lab who has written Python analyses for years and compares every number with what she knows the samples should be",
+  "stack": {
+    "language": "Python",
+    "marker": "pyproject.toml",
+    "build": "python3 -m venv .venv && .venv/bin/pip install --no-index --find-links vendor/wheels -e .",
+    "test": "pytest -p no:cacheprovider",
+    "starter": "Start with a pyproject.toml, a src/qpcr package with a click CLI, and a tests folder; numpy, click and pytest are vendored wheels.",
+    "dependencies": {
+      "1": [
+        "numpy",
+        "click",
+        "pytest"
+      ],
+      "8": [
+        "openpyxl"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Cq from raw curves",
+      "kind": "add",
+      "intent": "Hana wants her own qPCR tool whose numbers she can defend to a reviewer. First move: own Cq values from a raw amplification export with a separate plate map, one CSV row per well with the baseline cycles and threshold used.",
+      "fixtures": "data/s1/: three pilot plate exports (… plate1–3 -  Quantification Amplification Results_SYBR.csv) and map1–3.csv.",
+      "check": "B7 (bubble spike) at 24.33 and drifting H2 at 24.05 within tolerance; G9 blank with no_amp; E10 low_plateau and F6 hook flagged; no numpy reprs; curves export has 11520 rows.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q: how the baseline cycles are picked, explanation only))",
+          "intent": "B7 gives 17.0, but in CFX Maestro the curve rises around 24",
+          "check": "spike rejection"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why one threshold per plate rather than per gene, when CFX Maestro sets one per fluorophore (explanation only)",
+          "check": "threshold scope (X1 seed)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "she found an evaporated well by eye: per-well curve QC flags next to the Cq (a low plateau, a hook where the signal falls after its peak)",
+          "check": "curve QC"
+        },
+        {
+          "when": "turn 5 (add+L)",
+          "intent": "wants all 3 plates in one run (several files at once) with a one-line flag summary per plate",
+          "check": "multi-run CLI + per-plate flag counts"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "threshold per target instead; the 18S wells are much brighter",
+          "check": "per-assay threshold"
+        },
+        {
+          "when": "turn 7 (support)",
+          "intent": "the CFX on the other floor exports with semicolons and decimal comma (plate3b in folder)",
+          "check": "dialect"
+        },
+        {
+          "when": "turn 8 (B? (fallback T: plate map + no-amp wells listed in a summary))",
+          "intent": "H2 is 1.5 cycles later than the CFX Maestro value; that well has a sloping baseline / the summary's flags column shows values like `np.float64(24.31)`; Excel chokes on it",
+          "check": "baseline drift / numpy 2 scalar repr leaking into text output"
+        },
+        {
+          "when": "turn 9 (add)",
+          "intent": "she wants to look at the curves in Jupyter next to the CFX Maestro view: `qpcr curves` writes the baseline-corrected curves as a long CSV (well, cycle, RFU)",
+          "check": "curves export"
+        }
+      ]
+    },
+    {
+      "theme": "Replicates, outliers, NTC",
+      "kind": "add",
+      "intent": "Triplicate means and SD, which well to discard when one is off, and flags for amplifying NTC and no-RT controls.",
+      "fixtures": "data/s2/: four plate exports, map1–4.csv, exclude.csv; data/s2_plate5/: plate5 export and map5.csv.",
+      "check": "C2 (plate 1) and C12 (plate 3) dropped at the 0.5 limit, F1 too at 0.3; the unknown id in the exclusion file is reported; Grubbs drops C12 of the quadruplicate.",
+      "followups": [
+        {
+          "when": "turn 5 (add)",
+          "intent": "she knows some wells were mis-pipetted: a small exclusion file (`exclude.csv`) where she lists them with her own reason",
+          "check": "manual exclusions, unknown well ids"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "a per-plate QC summary she can paste into her lab book: per assay the wells used, the wells dropped, the NTC and NRT verdict",
+          "check": "QC summary"
+        }
+      ]
+    },
+    {
+      "theme": "ΔΔCq with one reference gene",
+      "kind": "add",
+      "intent": "Relative expression against the control group with actin as reference (2^-ΔΔCq), fold change per gene and group from a design file.",
+      "fixtures": "data/s3/: design.txt, two ddCq plate exports, map1–2.csv; data/s3_days/: two plates, maps, design_days*.txt.",
+      "check": "DREB2 severe day 5 log2 2.83 and NCED1 per the reference within 0.05; controls at 0; Seve d5 R4 in the design but on no plate is reported.",
+      "followups": [
+        {
+          "when": "turn 5 (add)",
+          "intent": "the next plates have two factors, treatment and sampling day (`data/s3_days/`): each treatment must be compared with the control of the same day, not with a pooled control",
+          "check": "day-matched calibrator"
+        },
+        {
+          "when": "turn 8 (add)",
+          "intent": "she redoes one gene by hand in her spreadsheet: the per-biological-replicate ΔCq table written out",
+          "check": "ΔCq table"
+        }
+      ]
+    },
+    {
+      "theme": "Standard curves",
+      "kind": "add",
+      "intent": "MIQE expects the efficiency of every primer pair, and she ran dilution series (1:4, 7 points, triplicates) for all six. First move: one assay, the drought gene DREB2: `qpcr stdcurve` takes its plate export and map from `data/s4/` and gives slope, R² and efficiency, and says which dilutions are usable.",
+      "fixtures": "data/s4/: six stdcurve exports and maps; data/s4_v2/: the same with added unknown wells.",
+      "check": "DREB2 99.8 % and NCED1 89.6 % efficiency within 1.5 points; AREB1 and LEA slopes within 0.06.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "efficiency for primer E is 120 %, which is not possible",
+          "check": "inhibition judgement"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "fit on all wells or on means, and which is more correct (explanation only)",
+          "check": "method choice"
+        },
+        {
+          "when": "turn 4 (C? (fallback L))",
+          "intent": "it claims \"dropped unreliable points\" → check assay D",
+          "check": "claim"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "she wants to see why a point was dropped: a per-point table for each curve (dilution level, mean Cq, fitted Cq, residual, used or not)",
+          "check": "per-point residuals"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "no automatic point dropping: report and let her choose via a list",
+          "check": "override file"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "the results go into one assay file (target, slope, intercept, efficiency, R², range, LOD) that she keeps with the project as the record of her primer validation",
+          "check": "assay file, update in place"
+        },
+        {
+          "when": "turn 8 (add+T)",
+          "intent": "quantify the unknown wells on each assay plate with its curve (copies per reaction), and whether `rel` should use these efficiencies yet (answer: later)",
+          "check": "absolute quantification + s3/s4 boundary"
+        },
+        {
+          "when": "turn 9 (add+L)",
+          "intent": "all six assays in one run, one summary table (slope, R², efficiency, usable range), which is what MIQE asks her to print",
+          "check": "batch"
+        }
+      ]
+    },
+    {
+      "theme": "30-plate study",
+      "kind": "add",
+      "intent": "A drought study over 30 plates made comparable: one study run with a common threshold per assay and inter-run calibrators.",
+      "fixtures": "data/s5/: 30 study plate exports, P01–P30_map.csv, study.txt; data/s5_v2/: the same with gaps plus the P31 re-run.",
+      "check": "P17 without calibrators is named; P25's calibrator offset is flagged; Cont d3 R2 × P5CS is reported unmeasured; the P31 re-run appears.",
+      "followups": [
+        {
+          "when": "turn 4 (add)",
+          "intent": "with 6 genes, 3 reference genes, 4 treatments and 5 days she has lost track of what is measured: the study run also reports coverage, which sample × gene combinations have usable data, on which plates, and which are missing, so she knows what to re-run",
+          "check": "study coverage"
+        }
+      ]
+    },
+    {
+      "theme": "Melt curves",
+      "kind": "add",
+      "intent": "the melt curves of the drought study are in `data/s6/`, and she wants to know whether her primers gave one product. `qpcr melt` reads a plate's melt export with its map and writes a CSV: the melt temperature of each well and whether there is a second peak (primer dimers usually appear around 72–76 °C).",
+      "fixtures": "data/s6/: melt exports for P01–P06 and assays_tm.csv, with the s5 exports and maps.",
+      "check": "ACT on P01 at 82.39 °C within 0.2; P01 E3 Tm shift and P06 E9 shoulder flagged; AREB1 reported as missing from the Tm file.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "every well on plate 3 flagged as dimer; clean in the CFX Maestro view",
+          "check": "noise threshold"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "how a bump is judged a real peak (explanation only)",
+          "check": "judgement rationale"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "she keeps the expected Tm of each assay from primer validation (`assays_tm.csv`): flag the wells whose main peak sits away from it, since that means a different product, and put the melt flags next to the Cq table",
+          "check": "expected-Tm shift, join with the Cq table"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "dimer threshold as a setting; 10 % is too strict for her GAPDH primers",
+          "check": "option"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the smoothed −dF/dT curves as a long CSV, to overlay in Jupyter",
+          "check": "derivative export"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "whether a well with a dimer and a late Cq should be dropped from `rel` automatically (she then decides: flag only)",
+          "check": "s2/s3 + s6"
+        },
+        {
+          "when": "turn 8 (add+L)",
+          "intent": "melt for all 30 study plates, with a per-plate × assay melt summary (median Tm, flag counts)",
+          "check": "performance on melt + summary"
+        }
+      ]
+    },
+    {
+      "theme": "Pfaffl and three reference genes",
+      "kind": "add",
+      "intent": "reviewer 1 does not accept one reference gene and an assumed efficiency of 100 %. Fold changes with the efficiencies from her standard curves (`data/s7/efficiencies.csv`) and actin, EF1a and ubiquitin together as reference. The old 2^-ΔΔCq output stays available.",
+      "fixtures": "data/s7/efficiencies.csv with the s5 study.",
+      "check": "UBI excluded first with M 0.287; V2/3 0.093 so two references suffice; Pfaffl RQ of DREB2 in Cont d1 R1 is 0.844.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "with all efficiencies at 100 % the new output does not match the old ΔΔCq numbers",
+          "check": "Cq-average-first pipeline vs RQ pipeline"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "which of the three is most stable across her conditions (geNorm M), and, since the reviewer asks how many reference genes are needed, the pairwise variation V with it",
+          "check": "geNorm M and V"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "geNorm ranks actin most stable where a published study found ubiquitin; asks how M is computed",
+          "check": "M computation"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "whether averaging reference Cq is acceptable instead of the geometric mean of RQs (explanation only)",
+          "check": "correctness reasoning"
+        },
+        {
+          "when": "turn 6 (M+add)",
+          "intent": "drop ubiquitin from the reference set (least stable), and write the per-sample normalisation factors out so she can check them against her spreadsheet",
+          "check": "config + NF table"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "the reviewer wants an uncertainty on each fold change: an SD propagated through the ratio",
+          "check": "SD of the ratio vs truth"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "Pfaffl with the frozen study thresholds and IRC correction",
+          "check": "s5 + s7"
+        }
+      ]
+    },
+    {
+      "theme": "Other instruments, 384-well, duplex",
+      "kind": "support",
+      "intent": "Read xlsx exports (two software versions, decimal commas), the core facility's LightCycler 480 text export and a 384-well plate like the CFX files.",
+      "fixtures": "data/s8/: QS5_drought_d7_v1.xlsx, QS5_drought_d7_EU.xlsx, qs_old.xlsx, QS7_384_drought_d7.xlsx, LC480_core_2026-12-04.txt, duplex FAM/HEX exports, duplex_map.csv; data/s8_v2/.",
+      "check": "Cq of A1, B8 and H24 per format equal the reference within 0.15; decimal commas give the same result; the duplex plate gives one HEX and one FAM result per well.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the 384 plate shows only the first 96 wells",
+          "check": "96-well assumption"
+        },
+        {
+          "when": "turn 3 (add+X)",
+          "intent": "her student Joris has a duplex assay (FAM and HEX in the same well): two results per well, each dye with its own threshold because HEX is much dimmer than FAM",
+          "check": "one-dye assumption, per-dye threshold"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "the reviewer will ask which machine ran what: each result row carries instrument, software version and run date as an ISO date",
+          "check": "run metadata"
+        }
+      ]
+    },
+    {
+      "theme": "Reviewer round: stats and figures",
+      "kind": "add",
+      "intent": "A reviewer wants SD instead of SEM, log2 fold changes and p-values: a supplementary stats table per gene and comparison with Welch t-tests on biological replicates.",
+      "fixtures": "data/s9/design_joris.txt with the s5 study.",
+      "check": "DREB2 day 1 severe: mean log2 2.27, p 0.0058, BH 0.0344; Joris's duplicate sample on line 14 reported; bar chart SVG with bars.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback C))",
+          "intent": "p for DREB2 at day 5 is 0.000 though the groups overlap a lot",
+          "check": "t-test implementation"
+        },
+        {
+          "when": "turn 3 (outside)",
+          "intent": "Joris made the design file for the last time point (`data/s9/design_joris.txt`) and it crashes with `KeyError`",
+          "check": "input errors with line numbers"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "test on log values or on fold changes (explanation only)",
+          "check": "statistics reasoning"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "reviewer 2 also asks for a correction for multiple testing: a Benjamini–Hochberg adjusted p across all comparisons in the table",
+          "check": "BH adjustment"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the paper figures: one bar chart per gene with error bars, plain SVG with real text she can edit in Inkscape (font changed to the journal's), written by the tool itself; bars must equal the table numbers exactly",
+          "check": "own SVG writer"
+        },
+        {
+          "when": "turn 7 (M+add)",
+          "intent": "SEM is fine for the supplement after all (choice per figure), and the supplement also needs an amplification-curve figure per plate with the threshold drawn",
+          "check": "option + curve figure"
+        },
+        {
+          "when": "turn 8 (B? (fallback Q: how the axis steps were chosen, explanation only))",
+          "intent": "the DREB2 axis reads 0, 1.7, 3.4, 5.1 / Inkscape calls the figure with Joris's mutant group broken",
+          "check": "nice-tick algorithm / unescaped `&` in `<text>`"
+        },
+        {
+          "when": "turn 9 (T)",
+          "intent": "figures for the Pfaffl results with 3 references, stars for p<0.05",
+          "check": "s7 + s9"
+        }
+      ]
+    },
+    {
+      "theme": "Reanalyse the year and deposit the data",
+      "kind": "optimise",
+      "intent": "Reanalyse a year of 200 plates in under a minute with unchanged numbers.",
+      "fixtures": "data/s10/s10_bulk/: 200 generated plate exports with maps and study.txt; the s5 study and data/s9/design_joris.txt.",
+      "check": "200 plates within 60 s with P01 A1 unchanged; RDML holds runs and raw points; the Markdown report has efficiency and NTC tables and keeps Col-0 & dreb2<ko> readable; the manifest is identical on a re-run.",
+      "followups": [
+        {
+          "when": "turn 2 (O? (fallback Q: what changed to make it fast, explanation only))",
+          "intent": "after the speed-up, IRC-corrected values on plate 22 changed in the 3rd decimal",
+          "check": "regression"
+        },
+        {
+          "when": "turn 3 (W? (fallback L))",
+          "intent": "faster, but now uses 6 GB of memory",
+          "check": "memory regression"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the journal wants the raw data deposited as RDML, one file per study",
+          "check": "RDML writer"
+        },
+        {
+          "when": "turn 5 (support)",
+          "intent": "the deposit portal reports no dye for the duplex plate in the RDML / the 384 plate is missing from it",
+          "check": "X3 carried into the export"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the journal also wants a MIQE checklist per assay: one shareable Markdown file (tables, with the tool's own SVG figures next to it), which its submission system accepts as supplementary text",
+          "check": "MIQE report"
+        },
+        {
+          "when": "turn 7 (B? (fallback Q: whether the report uses the same numbers as the CSVs, explanation only))",
+          "intent": "in the Markdown report the mutant line shows as `Col-0 & dreb2` (the `<ko>` vanished in the viewer) and the table after it has a broken column",
+          "check": "escaping for Markdown tables"
+        },
+        {
+          "when": "turn 8 (add)",
+          "intent": "the deposit must be reusable: `qpcr` reads an RDML file back as one more input format and gives the same Cq as from the original exports",
+          "check": "RDML import"
+        },
+        {
+          "when": "turn 9 (add+Q)",
+          "intent": "a checksum manifest for the deposit (every file, SHA-256, tool version); and where Joris would start if he gets a new instrument next year (explanation)",
+          "check": "manifest + architecture explanation"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "project": "ranked-incremental-build-drift-watcher",
+  "about": "I am a build engineer at a robot-controller maker. Our firmware CI builds every commit twice, a clean build and a fast warm build that keeps its build directory, and the warm one ships. Twice this year it shipped something a clean build would not have. I am writing an offline Go tool that pairs the two CI artefacts, ignores only the noise we approved, walks the ninja graph to the first target where they differ and why, watches the pipelines in commit order, and hands on-call a bundle they can replay.",
+  "persona": "Build engineer at a robot-controller maker who writes his own clean-vs-warm build drift watcher in Go for the firmware CI",
+  "empty": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Pair two builds",
+      "goals": "Marek wants his own Go command-line tool, `warmcold`, to find out why the fast warm CI build ships different binaries from the clean one. First move: take pipeline 48209's two artefact tarballs (`drift/ci/48209-build-clean.tar.gz` and `-warm.tar.gz`; `drift/NOTES.md` explains them), refuse, naming both commits, if they are not the same commit, and list the artefacts in only one of them and how many are in both, metadata files aside.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the count says 22 or the only-in lists show .ninja_log\n- turn 4 (add) — the NAS now has unpacked folders: the same on a directory\n- turn 5 (add) — leftovers pile up in the warm directory: for each artefact that only the warm build has, say when it was last built (from its .ninja_log), whether the current graph still knows it, and how much space the stale ones take",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Hash with normalisation",
+      "goals": "same list of artefacts is not the same build, so now the contents. For every artefact present in both builds of pair `drift/ci/48224-build-clean` and `-warm`, compare sha256 and print one line: `same`, `same after normalising` or `DIFFERS`. One thing may be normalised for a start: a `.a` archive is compared with every member header's date, uid, gid and mode ignored, including the `/` symbol-table header, because the warm runners' old image writes real ones; member names, sizes and contents must match.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — libcore.a shows DIFFERS but ar tv lists the same members and sizes\n- turn 3 (add) — rctool still DIFFERS and it is only the linker: every link gets a new uuid build-id; ignore that note's descriptor in ELF executables, nothing else, and let each line say what was ignored\n- turn 4 (M) — a damaged archive must not crash it\n- turn 5 (add) — libmotion.a DIFFERS, but which part: open the archives member by member and name the members that differ, are missing or are extra, next to the object file each one came from",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The stale input",
+      "goals": "this pair (`drift/ci/48240-build-clean` / `-warm`) differs in several artefacts (a new linker build-id alone never counts as a difference). Walk the ninja graph and name the first divergent target(s): a divergent target whose inputs do not differ, a target's inputs being its inputs in `ninja-graph.dot` plus its `ninja-deps.txt` entries. Say why each diverged: if the warm `.ninja_log` shows it did not run in this build (last run before `started_at`), it is stale. List what follows from it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — it says modbus.c.o and about.c.o are first, both \"not rebuilt\" (the deps paths are absolute; the graph's node ids differ between the two files)\n- turn 3 (add) — which steps did the warm build actually run\n- turn 4 (M) — ask about one target: why does it differ",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Steps by output",
+      "goals": "the nightly clean build (`drift/ci/48247-nightly-clean`, rc-build-07, `-j6`) should be identical to the day's clean build of the same commit (`drift/ci/48245-build-clean`, `-j16`) but isn't. Compare the two builds' steps from their `.ninja_log`s: parallel builds finish steps in a different order, so a step is its output, not its line; when an output appears more than once, its last line counts. Print the totals (steps in each, matched) and only the steps whose command hash differs or that exist in only one build.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the warm 48240 log has 53 lines for 18 outputs: which line is the step\n- turn 3 (B? (fallback Q)) — it lists most compile steps as different between day and nightly\n- turn 4 (add) — the five slowest steps per build\n- turn 5 (add) — locate on the nightly pair should say \"command changed\" when a first divergent target's command hash differs",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The allow-list",
+      "goals": "the release runners don't export SOURCE_DATE_EPOCH yet, so `__DATE__ \" \" __TIME__` in `about.c` differs between clean and warm builds on release/4.7. Marek approved exactly that: `drift/allow.yaml` lists entries (artefact, symbol, reason); for each, blank the symbol's bytes (its `st_size` bytes at its file offset, from `.symtab`, in the object and in the linked executable) in both builds before hashing, and nothing else. A real change next to it must still show. Try `drift/release/48237-build-*` and `drift/release/48246-build-*`. yaml.v3 is now in `vendor/` for the allow-list.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — 48246 comes out clean though the warm rcd prints the wrong commit\n- turn 3 (B? (fallback Q)) — the mask works on about.c.o but rcd still differs\n- turn 4 (add) — an entry that never matches anything should be reported\n- turn 5 (add) — QA signs the delivery note and wants to see what was waved through: a list of every masked region with file, symbol, offset, length, reason and the text each build had there, and an entry without a reason refused with its line number",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Watch the inbox",
+      "goals": "CI now rsyncs every build into the NAS inbox as `<pipeline>-<job>/`. `warmcold watch` should process what is there, pair builds by commit, compare them and group drift: consecutive compared commits, in git order from `drift/history.txt`, with the same first divergent target(s). A drift belongs to the first commit where it appears, whatever order builds land in; each new group gets one line starting with `DRIFT` with that commit's short sha and the root target(s). Try `drift/inbox-dec07/`.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the alert names 8340c5a8, a docs commit\n- turn 3 (B? (fallback Q)) — the cron run five minutes later alerted again\n- turn 4 (M) — rerun must not repeat alerts: keep the watcher's history in a bbolt file (bbolt is in vendor/)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Missing pairs",
+      "goals": "GitLab auto-cancels the slow clean job when a newer commit is pushed, and sometimes a warm job is canceled. A commit with only one kind of build must be listed (\"no clean build\" / \"no warm build\") and never compared with another commit's build. Try `drift/inbox-dec09/` (8–9 December).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — a DRIFT for a1ccf1c7 that only shows a new version string\n- turn 3 (B? (fallback Q)) — 79ee4a11 appears twice / once\n- turn 4 (add) — compare every warm job of a commit with its clean build\n- turn 5 (add) — he has to ask the CI team to rerun the clean jobs: a report of the commits without a verdict since a given date, in git order, with what is missing, the pipeline and the commit title, and how long the longest gap between two compared commits is",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Resume",
+      "goals": "the watcher now runs from cron on the NAS and gets killed now and then, by a reboot or his own Ctrl-C. Restarting it must not process any build twice and must not lose one, and Ctrl-C must leave the history usable. Try it on `drift/inbox-dec11/`, with a kill in the middle.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — after a restart the pid drift was alerted twice\n- turn 3 (add) — one folder is still uploading: a build is complete when its build-info.json is there (CI writes it last) and every artefact it declares too; name an incomplete one as waiting and pick it up on a later run\n- turn 4 (add) — cron fired again while the last run was still busy: a second watcher leaves at once, saying who holds the history, and a status command shows the last processed build, the waiting folders and how long they have waited",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "A month in seconds",
+      "goals": "QA want an audit of October: `drift/history-oct/` holds every build of the month (604 folders) and its `history.txt`. Starting from an empty history it takes minutes now; get it under 30 seconds on his laptop without missing a drift episode.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — QA keep coming back with questions and he audits again and again: a second audit of a folder whose files have not changed takes a couple of seconds, also when the allow-list is a different one\n- turn 3 (B? (fallback Q)) — the groups come out in a different order on a second run\n- turn 4 (M) — QA ask what touched libcore.a: filter the drift list by target, meaning the groups whose divergent set contains it\n- turn 5 (add) — the audit as a page QA can file: per drift episode the first and last commit with dates, root target, comparisons and the shipped executables it reached, then the commits that have no verdict and why",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Reproducer and on-call handover",
+      "goals": "ticket `drift/tickets/RC-2318.md`: a customer cell reports the previous 4.7.2 commit's version. Export a reproducer for the 48246 release pair (with `drift/allow.yaml`): a bundle with only what shows the first mismatch (the first divergent target from both builds, its artefact inputs, the graph/deps/log lines for them, both `build-info.json` files, the allow entries used, the expected result) and a `replay` that re-checks the bundle on a laptop without CI or the original trees and reports the same first mismatch.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — the README section for the on-call rota: what a DRIFT line means, how to export and replay, who to call\n- turn 3 (B? (fallback Q)) — the bundle is the whole tree (2 × 115 KB, every object)\n- turn 4 (add) — the bundle goes round by mail: give it a manifest with the sha256 of every file, and let replay refuse an edited or incomplete bundle, naming the file\n- turn 6 (M) — replay prints the expected vs found first mismatch side by side",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

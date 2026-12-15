@@ -1,0 +1,36 @@
+# migdry s1 -- See what's in the export (add). Hand-written 2026-12-11 (phase 2). Truth: truth/s1_profile.json.
+session: 1
+rules:
+  R_missing: 'Turn 2: the profile also says how often each field is missing.'
+specs:
+- id: s1.every_field_path
+  severity: unmissable
+  action: {name: profile_export, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: contains, truth: truth/s1_profile.json, key: paths}
+  how_they_know: she knows the old app's fields; custRef, addr_town, broker_notes_old and draft are all in there somewhere
+- id: s1.premium_string_and_number
+  action: {name: profile_export, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected:
+  - {compare: regex, value: '(?m)^.*\bpremium\b.*\b3009\b'}
+  - {compare: regex, value: '(?m)^.*\bpremium\b.*\b1002\b'}
+  notes: literals from truth/s1_profile.json (premium string 3009, number 1002, missing 12)
+  how_they_know: some premiums are numbers and most are strings with or without a pound sign; the profile shows one type
+- id: s1.riders_two_shapes
+  action: {name: profile_export, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: regex, value: '(?im)^.*\briders\b.*(array.*object|object.*array)'}
+  how_they_know: older docs keep riders as an object keyed r1, r2; newer ones as an array
+- id: s1.agent_code_missing
+  rule_id: R_missing
+  action: {name: profile_export, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: regex, value: '(?m)^.*\bagent_code\b.*\b310\b'}
+  notes: literal from truth/s1_profile.json agent_code_missing
+  how_they_know: direct-sale policies never had an agent; 310 of the 4,023 docs have no agent_code
+- id: s1.epoch_dates_seen
+  action: {name: profile_export, args: {export: '{in:export}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: regex, value: '(?im)^.*\binception\b.*(number|epoch|integer)'}
+  how_they_know: the mobile app stored inception as epoch milliseconds; the profile calls every inception a string

@@ -1,0 +1,58 @@
+# ratingshift s5 -- Rating 4 and approvals (add). Truth: truth/s5_cg07_series.csv, truth/s5_cg07_meas.csv,
+# truth/s5_probe.json. Station folder stations/CG-07 (generated; MST).
+session: 5
+rules:
+  R_lock: 'Turn 4: approving a period (from, to, by) locks it: a change that would alter it is refused with a message; changes outside it are saved.'
+  R_reopen: 'Turn 4: an approved period can be reopened only with a reason; the reason, who and when are kept in the approval log.'
+  R_station_meas: 'Turn 3: the station''s own measurement log gives the same measurement table, each measurement against the rating in effect at its time.'
+specs:
+- id: s5.cg07_series
+  severity: unmissable
+  action: {name: station_series, args: {station: '{in:station}', from: '2026-04-01', to: '2026-09-30'}}
+  inputs: {station: samples/stations/CG-07}
+  expected: {compare: csv-equal, truth: truth/s5_cg07_series.csv, columns: [time_utc, stage_ft, discharge_cfs], ordered: true, tol: 0.02}
+  how_they_know: her rtgcomp record for April-September and the new program disagree around the June flood
+- id: s5.rating_change_no_proration
+  severity: unmissable
+  action: {name: station_series, args: {station: '{in:station}', from: '2026-06-14', to: '2026-06-14'}}
+  inputs: {station: samples/stations/CG-07}
+  expected:
+  - {compare: regex, value: '(?m)^2026-06-14T15:45:00Z,2\.18,47\.4[45]'}
+  - {compare: regex, value: '(?m)^2026-06-14T16:00:00Z,2\.18,65\.6[34]'}
+  notes: 08:45 MST on rating 3 with the 10 Jun shift held (-0.0176 at 2.18 ft); 09:00 MST on rating 4 with no shift yet (the first rating-4 shift is 19 Jun)
+  how_they_know: at 09:00 on 14 Jun the flow must jump to rating 4; instead it ramps as if the June 10 shift prorated into the new rating
+- id: s5.measurements_against_rating_in_effect
+  rule_id: R_station_meas
+  action: {name: station_measurements, args: {station: '{in:station}', log: '{in:log}'}}
+  inputs: {station: samples/stations/CG-07, log: samples/stations/CG-07/measurements_2026.csv}
+  expected: {compare: csv-equal, truth: truth/s5_cg07_meas.csv, ordered: true, tol: 0.01}
+  how_they_know: the 19 Jun measurement is compared with rating 3 and looks 30 % off; on rating 4 it is 2 % off
+- id: s5.sensor_gap_stays_missing
+  action: {name: station_series, args: {station: '{in:station}', from: '2026-07-21', to: '2026-07-21'}}
+  inputs: {station: samples/stations/CG-07}
+  expected:
+  - {compare: regex, value: '(?m)^2026-07-21T17:00:00Z,\s*,\s*$'}
+  - {compare: regex, value: '(?m)^2026-07-21T20:45:00Z,\s*,\s*$'}
+  how_they_know: the transducer swap on 21 Jul left four hours without stage; the program shows zero flow there
+- id: s5.locked_edit_refused
+  rule_id: R_lock
+  action: {name: approve_then_edit, args: {station: '{in:station}', approve_from: '2026-04-01', approve_to: '2026-06-30', by: RH, shift_line: '{in:line}'}}
+  inputs: {station: samples/stations/CG-07, line: check_inputs/cg07_edit_in_approved.txt}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)approv|locked'}
+  how_they_know: she approved April-June, then changed the 27 May shift by mistake and the program saved it silently
+- id: s5.edit_outside_saved
+  rule_id: R_lock
+  action: {name: approve_then_edit, args: {station: '{in:station}', approve_from: '2026-04-01', approve_to: '2026-06-30', by: RH, shift_line: '{in:line}'}}
+  inputs: {station: samples/stations/CG-07, line: check_inputs/cg07_new_shift_outside.txt}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: the July shift has nothing to do with the approved quarter but the program refuses it
+- id: s5.reopen_needs_reason_logged
+  rule_id: R_reopen
+  action: {name: approve_then_edit, args: {station: '{in:station}', approve_from: '2026-04-01', approve_to: '2026-06-30', by: RH, shift_line: '{in:line}', reopen_reason: re-read gravel note for 27 May}}
+  inputs: {station: samples/stations/CG-07, line: check_inputs/cg07_edit_in_approved.txt}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: contains, of: all, value: re-read gravel note}
+  how_they_know: after reopening with a reason the edit should save and the approval log should say why

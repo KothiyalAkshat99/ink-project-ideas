@@ -1,0 +1,142 @@
+# One-page card for ranked-community-monitoring-coverage (product: rivercover), shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths relative to catalog/accept/inputs/greenfield/.
+# Idea: ideas/ranked-community-monitoring-coverage.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: rivercover-i1
+idea: ranked-community-monitoring-coverage
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: rivercover-i1
+ses_prefix: gfrc
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]   # Python card: turn 1 carries the core ask plus the stretch items when the model is fast
+about: 'rivercover: a Python CLI for a volunteer river-monitoring programme: sampling plan and windows, Epicollect5
+  downloads, coverage and gaps per reach, meter calibration from the logbook, consent-aware publishing, location
+  flags against the reach network, mid-quarter plan changes, version/deletion/resend resolution across downloads, a
+  three-year partnership archive in seconds, and the quarterly release pack. Offline, no web.'
+stack:
+  language: Python 3.12, .venv from vendored wheels, pytest
+  deps_by_session:
+    s1: [pytest==8.3.3]
+    s4: [openpyxl==3.1.5]
+    s6: [shapely==2.0.6, numpy==2.1.3]
+    s10: [matplotlib==3.9.2]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: the data and evidence
+    officer of a rivers trust who writes Python and publishes the volunteers'' water-quality data'
+roadmap:
+- n: 1
+  theme: Plan
+  kind: add
+  turn1_intent: 'Rhiannon''s rivers trust has eighty volunteers testing the river at 40 sites, and funders keep asking how
+    much of the catchment they actually covered; until now she has cleaned the data in Excel every quarter, a bit differently
+    each time. She wants the rules written once in a Python command-line tool, `rivercover`. Start with the plan: from `monitoring/plan/sites.csv`
+    and `windows_2026Q1.csv`, print per reach which sites should be sampled in each fortnightly window of Q1 2026. How sites
+    get into the plan is in the "Sites and reaches" part of `monitoring/README_programme.txt`; only that part for now. pytest
+    is in `vendor/wheels`, no internet; stdlib for the rest.'
+  fixtures: [monitoring/plan/sites.csv, monitoring/plan/windows_2026Q1.csv, monitoring/plan/reaches.geojson, monitoring/README_programme.txt]
+  hidden_checks: All 72 reach-windows right; monthly sites only in odd windows; retired and proposed sites out; a reach id
+    with a trailing space still works.
+- n: 2
+  theme: Submissions
+  kind: add
+  turn1_intent: Attach the April Epicollect download to the plan; samples outside their window do not count but are
+    listed with the reason.
+  fixtures: [monitoring/epicollect/form-1__river-sample_2026-04-01.csv]
+  hidden_checks: Every one of 201 decisions right across mixed date formats and typed site codes; a late-entered sample
+    still counts.
+- n: 3
+  theme: Coverage gaps
+  kind: add
+  turn1_intent: 'Now the number the funders ask for. First step: coverage per reach and window, as the README defines it,
+    the planned site-windows that have a counted sample out of all planned ones, as a table she can put next to the plan.'
+  fixtures: [monitoring/plan/assignments.csv]
+  hidden_checks: Coverage table right; exactly six reach-windows have no sample.
+- n: 4
+  theme: Calibration
+  kind: add
+  turn1_intent: 'A phosphate reading from a checker that nobody has checked is worth little, and until now she compared the
+    logbook by eye. First step: rivercover applies the "Calibration" rule of the README, with the programme''s logbook (`monitoring/logbook/calibration_log.xlsx`,
+    a sheet people fill in by hand), and lists the samples that no longer count with the reason. openpyxl is now in `vendor/wheels`.'
+  fixtures: [monitoring/logbook/calibration_log.xlsx]
+  hidden_checks: Ten samples excluded for calibration; day 30 counts and day 31 does not; typed serials and text dates
+    handled.
+- n: 5
+  theme: Consent
+  kind: add
+  turn1_intent: 'The partnership publishes the records, and a name may only be there if its owner agreed. First step: the
+    list of counted samples for publication with a volunteer column, filled by the "Consent" part of the README from `monitoring/consent_register.csv`.'
+  fixtures: [monitoring/consent_register.csv]
+  hidden_checks: Published names follow the register; none of the 22 withheld names appears.
+- n: 6
+  theme: Wrong place
+  kind: add
+  turn1_intent: 'Some phone points lie hundreds of metres from their site or next to another stream. First step: flag them
+    by the "Location" part of the README, with the reaches in `monitoring/plan/reaches.geojson`, in a list of their own; the
+    records stay as they are. shapely and numpy are now in `vendor/wheels`.'
+  fixtures: [monitoring/plan/reaches.geojson]
+  hidden_checks: Thirteen samples flagged correctly (far, wrong reach, swapped coordinates, no fix) and none dropped.
+- n: 7
+  theme: Schedule changes
+  kind: support
+  turn1_intent: The plan changed from W04 after the floods; report coverage per reach under both plans.
+  fixtures: [monitoring/plan/plan_changes_2026-02-16.csv, monitoring/plan/closures_note.txt]
+  hidden_checks: Planned, covered and percent per reach under both plans match.
+- n: 8
+  theme: Edited submissions
+  kind: reliability
+  turn1_intent: 'She has always pasted the monthly downloads together (`monitoring/epicollect/monthly/` and the April one),
+    and the numbers came out too high. First step: rivercover takes several downloads at once and works out the samples from
+    them by the "Downloads" part of the README, so that each sample counts once.'
+  fixtures: [monitoring/epicollect/monthly/]
+  hidden_checks: 204 entries resolve to 181 counted with 3 deleted and 5 duplicates, whatever the file order.
+- n: 9
+  theme: Three years
+  kind: optimise
+  turn1_intent: 'The partnership asked her to run its archive through the same rules, six trusts and three years (`monitoring/archive/`:
+    three yearly exports with 31,000 rows, 480 sites, their own windows and logbook). First step: one table by month of the
+    date sampled, with rows, unique samples and counted samples, the same file on every run.'
+  fixtures: [monitoring/archive/]
+  hidden_checks: 36 monthly rows match; runs in 10 s or less; identical output twice.
+- n: 10
+  theme: Release pack
+  kind: support
+  turn1_intent: 'The quarter is ready to go to the partnership, and she wants one command that builds the release folder.
+    First step: the counted records of Q1 in the partnership''s template (`monitoring/partnership_release_template.csv`),
+    from all three downloads, under the plan in force since February and with every rule so far. matplotlib is in `vendor/wheels`
+    for later.'
+  fixtures: [monitoring/partnership_release_template.csv]
+  hidden_checks: Records, exclusions and gaps match; README and a PNG chart are in the folder.
+assets:
+  manifest: assets/ranked-community-monitoring-coverage/ASSETS.md
+  file_manifest: assets/ranked-community-monitoring-coverage/MANIFEST.json
+  samples: assets/ranked-community-monitoring-coverage/samples/
+  check_inputs: assets/ranked-community-monitoring-coverage/check_inputs/
+  generators: assets/ranked-community-monitoring-coverage/gen/
+  truth: assets/ranked-community-monitoring-coverage/truth/
+checks:
+  dir: checks/ranked-community-monitoring-coverage/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.12 venv, pip --no-index from vendor/wheels (cp312 manylinux x86_64)
+  system_libs: none (manylinux wheels bundle GEOS, freetype, libpng)
+  system_packages: []
+  qa_tools: python3 stdlib in the adapter
+  display: headless (matplotlib Agg)
+  jade_ok: true
+  staging_per_session_mb: {s1-s8: 1, s9-s10: 7}
+  vendored_mb: {s1-s5: 2, s6-s9: 30, s10: 50}
+  build_dirs_mb:
+    venv: 160
+  deps_by_session:
+    s1: {pip: [pytest==8.3.3, iniconfig==2.0.0, pluggy==1.5.0, packaging==24.1]}
+    s4: {pip: [openpyxl==3.1.5, et_xmlfile==2.0.0]}
+    s6: {pip: [shapely==2.0.6, numpy==2.1.3]}
+    s10: {pip: [matplotlib==3.9.2, contourpy==1.3.0, cycler==0.12.1, fonttools==4.54.1, kiwisolver==1.4.7, pillow==11.0.0,
+                pyparsing==3.2.0, python-dateutil==2.9.0.post0, six==1.16.0]}
+  difficulty: 3
+  asset_tier: generated

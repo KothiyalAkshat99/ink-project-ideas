@@ -1,0 +1,88 @@
+# ranked-scene-order-consequence-mapper s1 -- Facts and where they come from (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 1
+rules:
+  R_never: 'Turn 3: facts declared in facts.yaml but never revealed in the chapter are listed as such.'
+  R_broken: 'Turn 4: fact ids missing from facts.yaml and scenes without their closing line are reported with the file, and the run goes on.'
+specs:
+- id: s1.first_reveal
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lore_task
+    args:
+      task: facts
+      dialogue: &id001
+      - '{in:s1}/dialogue'
+  inputs: &id002
+    s1: samples/s1
+  expected:
+  - compare: regex
+    value: ledger_forged[^\n]*(cellar\.yarn:10\b|Cellar[^\n]*\b10\b)
+  - compare: regex
+    value: key_missing[^\n]*(library\.yarn:9\b|Library[^\n]*\b9\b)
+  how_they_know: 'each fact with the scene and line where it is first revealed: the ledger in the cellar (line 10), the key
+    in the library (line 9)'
+- id: s1.never_revealed
+  rule_id: R_never
+  severity: major
+  action:
+    name: lore_task
+    args:
+      task: facts
+      dialogue: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: (?i)train_ticket[^\n]*(never|not revealed|none|unrevealed|-)
+  - compare: regex
+    value: (?i)varga_alibi_false[^\n]*(never|not revealed|none|unrevealed|-)
+  how_they_know: facts declared in facts.yaml but not revealed in chapter 2 are listed as such
+- id: s1.line_ids_ignored
+  rule_id: null
+  severity: major
+  action:
+    name: lore_task
+    args:
+      task: facts
+      dialogue: *id001
+  inputs: *id002
+  expected:
+  - compare: not-contains
+    value:
+    - a1f203
+    - c3d405
+  how_they_know: '#line: localisation ids are not facts'
+- id: s1.broken_input
+  rule_id: R_broken
+  severity: major
+  action:
+    name: lore_task
+    args:
+      task: facts
+      dialogue:
+      - '{in:broken}'
+      facts: '{in:broken}/facts.yaml'
+  inputs:
+    broken: check_inputs/broken
+  expected:
+  - compare: regex
+    value: library\.yarn
+    of: all
+  - compare: regex
+    value: decanter_poisoned
+    of: all
+  - compare: no-crash
+  how_they_know: an unterminated node and a fact id missing from facts.yaml are reported with their file, not a crash
+- id: s1.tests_pass
+  rule_id: null
+  severity: minor
+  action:
+    name: lore_task
+    args:
+      task: run_tests
+  inputs: *id002
+  expected:
+  - compare: exit-code
+    value: zero
+  how_they_know: dotnet test passes offline

@@ -1,0 +1,40 @@
+# handoffdiff s2 -- Last-read pointers (add). Hand-written 2026-12-11.
+session: 2
+rules:
+  R_ack_refs: 'Turn 3: an ack may name a tag or a branch; it is stored as the full commit id it meant at that moment.'
+  R_ack_unknown: 'Turn 5: a typo in a commit id must be refused, not stored.'
+specs:
+- id: s2.acks_full_ids
+  severity: unmissable
+  action: {name: record_acks, args: {repo: '{in:b1}', acks: [[fw, b917b17], [lab, 3a69cfcf0], [hw, rev-c-handoff-v1]]}}
+  inputs: {b1: samples/charger-handoffs/handoff-docs-2026-03-30.bundle}
+  expected: {compare: contains, truth: truth/checks.json, key: spec.s2_acks_full}
+  how_they_know: the stored acks do not show the commits the leads named in their replies (acks-from-leads e-mail)
+  notes: hw via the tag needs R_ack_refs in spirit, but the turn-1 ask includes the e-mail's three lines
+- id: s2.acks_independent
+  action: {name: record_acks, args: {repo: '{in:b1}', acks: [[fw, b917b17], [lab, 3a69cfcf0], [fw, main]]}}
+  inputs: {b1: samples/charger-handoffs/handoff-docs-2026-03-30.bundle}
+  expected:
+  - {compare: contains, truth: truth/checks.json, key: s2.lab_ack_full}
+  - {compare: contains, truth: truth/checks.json, key: s2.hw_tag_full}
+  how_they_know: firmware re-acked at the latest commit and the lab's pointer moved with it
+- id: s2.ack_branch_resolved
+  rule_id: R_ack_refs
+  action: {name: record_acks, args: {repo: '{in:b1}', acks: [[lab, main]]}}
+  inputs: {b1: samples/charger-handoffs/handoff-docs-2026-03-30.bundle}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.hw_tag_full}
+  how_they_know: acking 'main' stores the word main, so the pointer silently moves when main moves
+- id: s2.ack_unknown_refused
+  rule_id: R_ack_unknown
+  action: {name: record_acks, args: {repo: '{in:b1}', acks: [[fw, deadbee]]}}
+  inputs: {b1: samples/charger-handoffs/handoff-docs-2026-03-30.bundle}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: deadbee}
+  how_they_know: a mistyped commit id is accepted and the firmware pointer is garbage
+- id: s2.unknown_team
+  hunt_only: true
+  action: {name: record_acks, args: {repo: '{in:b1}', acks: [[qa, b917b17]]}}
+  inputs: {b1: samples/charger-handoffs/handoff-docs-2026-03-30.bundle}
+  expected: {compare: exit-code, value: nonzero}
+  how_they_know: an ack for a team that is not in teams.yaml is stored without complaint

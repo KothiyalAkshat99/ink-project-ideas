@@ -1,0 +1,65 @@
+{
+  "project": "ranked-hermeticity-trace-report",
+  "about": "Two identical CI builds of our firmware gave different binaries because a vendor compiler wrapper quietly reads a config file on the runner. I am writing an offline Go tool that reads strace logs of the build, works out which Ninja target read each file, and reports every read the build graph does not declare, with the process chain as evidence.",
+  "persona": "Release engineer for a C firmware SDK built with CMake and Ninja who writes Go for the team's CI helpers",
+  "empty": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Parse strace",
+      "goals": "two \"identical\" CI builds gave different `sensord` binaries because the vendor's compiler wrapper quietly read a config file on one runner. She wants `leakcheck`, a Go CLI that shows from strace logs what the SDK build reads behind Ninja's back. Start with `traces/adc_o.strace` (strace of building one object): list every path opened, with pid, syscall, flags and result. How she captured it is at the top of `traces/README_leakcheck.txt`; the counting rules there are for later. No internet; standard library only.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (Q) — what `<unfinished ...>` means and why strace splits lines (explain only)\n- turn 3 (B? (fallback M)) — the resumed openat lines are missing from the list\n- turn 4 (add) — what the compiler searched for: group the failed opens by the file that was wanted, with the directories tried in order and where it was found in the end\n- turn 5 (add) — the programs the trace started: pid, program, full arguments and exit status, one line each\n- turn 6 (T) — a table test with a quoted path holding a comma and an escaped quote",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Process tree",
+      "goals": "one object was the easy case: in `traces/build_small.strace` ninja runs several jobs at once, and the compiler driver forks cc1 and as. For every ninja target, list the files it read, as full paths; which reads count and whose they are is in the README, and `traces/build_small_build/` has the `ninja -t commands` output and the build.ninja excerpt.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — reads of crc.c.o show up under board.c.o (jobs interleave)\n- turn 3 (Q) — how clone3 with CLONE_VFORK differs from vfork here (explain only)\n- turn 4 (add) — show one target as a tree: each process with the programs it turned into, its working directory, how long it ran and how many files it read\n- turn 5 (add) — ask the other way round: for a path, every target and process that read it, and the files that all targets read\n- turn 6 (T) — a test for a pid whose image changes three times (sh → vcc → gcc)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Declared inputs",
+      "goals": "compare each target's reads with what it declared: its inputs in build.ninja plus its depfile. Report only the undeclared ones; system and pinned toolchain paths and temp files the target wrote itself do not count (rules in the README).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback M)) — the `/tmp/cc*.s` files show as undeclared\n- turn 3 (Q) — why the linker script INCLUDE is a real leak (explain only)\n- turn 4 (M) — grouped by path with the targets listed\n- turn 5 (add) — a file of known leaks, each with a reason, so a CI job fails only when a new one appears and says which known ones are gone\n- turn 6 (add) — the other direction: what a target declares but never reads, so stale dependencies can be cleaned up\n- turn 7 (T) — tests from a hand-written three-line trace",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Path aliases",
+      "goals": "another configuration (`traces/build_relpaths.strace`) runs commands with relative paths and its depfiles are half relative: `../include/x.h`, `/work/sdk/include/x.h`, `./../include/x.h` are one file. Collapse them so only real leaks remain.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the s3 comparison used strings; identity must be normalised everywhere\n- turn 3 (B? (fallback Q)) — depfile paths relative to the build dir not resolved\n- turn 4 (Q) — why not call os.Stat on the paths (explain only)\n- turn 5 (add) — for one file, every spelling it goes by and where each comes from (which process, which depfile, build.ninja); the report itself keeps the spelling seen first\n- turn 6 (add) — explain a single read: for a target and a path, say why it is reported or not (which declared entry it matched, or which rule leaves it out)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Symlinks",
+      "goals": "on runner gl-sdk-03 the toolchain dir in the workspace is a link to `/opt/...` and the vendor-cc config dir is a link too (`traces/runner_symlinks.txt`). Show the real path that was read, and treat the toolchain reached through the link as the toolchain.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback M)) — a relative link target (`x86_64-sensor-linux-cc`) resolved against the wrong dir\n- turn 3 (Q) — why the trace alone cannot show links (explain only)\n- turn 4 (add) — for each leak show the path as the compiler opened it, every link on the way and the real file at the end, so the runner's admin sees which link to look at\n- turn 5 (add) — make the link list itself: a command that walks given directories on a runner and writes it in the format of `runner_symlinks.txt`, to run in the CI job next to strace\n- turn 6 (T) — test for a link to a link",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Cache vs input",
+      "goals": "the team put ccache in front (`traces/build_ccache.strace`). ccache reads its own dir constantly; classify cache traffic separately from real source reads, and keep showing the real leaks.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — \"every read is an input\" no longer holds; reads gain a class\n- turn 3 (B? (fallback Q)) — the three hit targets lose their source reads (ccache read them itself)\n- turn 4 (Q) — why a hit hides the defaults.ini leak (explain only)\n- turn 5 (add) — say per target whether ccache hit or missed, from the trace alone, and how many source, cache and toolchain files were read\n- turn 6 (add) — a hit hides a leak: take an earlier trace without ccache (`build_small`) and warn for each hit target that leaked there",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Two environments",
+      "goals": "the same build ran on two runners (`traces/runnerA_build.strace`, `traces/runnerB_build.strace`) with different workspace roots and TMPDIR. Diff their undeclared reads without false positives from the renamed roots.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback M)) — every header shows as different (roots not mapped)\n- turn 3 (Q) — why A's ENOENT on defaults.ini matters for the incident (explain only)\n- turn 4 (M) — probes that differ listed separately\n- turn 5 (add) — compare what ninja was told as well: for each target the command and the declared inputs on A and B, with the roots mapped, so a different flag is ruled out or found\n- turn 6 (T) — test with swapped A/B",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Truncated traces",
+      "goals": "CI killed strace mid-build (`traces/build_truncated.strace`). Report which targets have partial coverage instead of guessing; a cut last line must not crash.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the tree assumed every process exits; targets gain a state\n- turn 3 (B? (fallback Q)) — a target whose last process exited but whose parent sh did not is reported complete\n- turn 4 (add) — carry the state into the leak report: what a partial target leaked is marked as a lower bound, targets that never started are listed, and the exit code tells CI that the answer is incomplete\n- turn 5 (support) — a trace whose first lines are missing too\n- turn 6 (Q) — could ninja's .ninja_log tell what finished (explain only)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Big traces",
+      "goals": "the full SDK trace is huge (`traces/big/sdk_full.strace`, 133 MB here; 3 GB on the release branch). Index it once so per-target queries are quick, and the answers match a direct scan exactly.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback M)) — a split call whose resume lands in another chunk is lost\n- turn 3 (Q) — why repeated pids across the 640 builds do or do not matter here (explain only)\n- turn 4 (add) — questions about the whole build from the index: which targets read a given path, and the paths read by the most targets\n- turn 5 (optimise) — the trace grows or is replaced after indexing: notice it, and index only the new part when the old part is unchanged\n- turn 6 (M) — progress on stderr\n- turn 7 (T) — test: index vs scan on the small traces",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Evidence for the ticket",
+      "goals": "she is opening the ticket with the vendor and needs proof they cannot argue with: for the defaults.ini read in crc.c.o (`build_small`), show as text which file was read, for which target, and every process from ninja down to the one that read it, each with pid and program.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the chain shows gcc as the reader (last image, not the image at the read)\n- turn 3 (Q) — what the vendor can reproduce from this (explain only)\n- turn 4 (add) — the same evidence as JSON, for one read or for every leak of a build in one file, each with the target's ninja command and the lines of the trace it comes from\n- turn 5 (add) — a CI mode: one line per leak for the job log, the evidence file written next to it, and a failing exit code when there is a leak\n- turn 6 (support) — a guide for capturing a trace on a runner: the strace flags, which build files to keep with it, where to put them",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

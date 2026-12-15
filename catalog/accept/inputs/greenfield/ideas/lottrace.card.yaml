@@ -1,0 +1,181 @@
+# One-page card for lottrace (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/lottrace.md. Written 2026-12-12 by the new50 carding pass.
+project: lottrace-i1
+idea: lottrace
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: lottrace-i1
+ses_prefix: gflt
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'lottrace: a Go 1.23 CLI over a SQLite trace store for a two-plant snack maker: imports both plants'' ERP exports (different
+  formats and units), WMS relabels and MES line scans; forward and backward traces through silos, a time-ordered rework tote
+  and relabels; recall cases with hold lists, customer notices, acknowledgements and timed close-out; supplier notice intake
+  with lot-code matching; frozen case packs; closure tables over three years of history. No web output.'
+stack:
+  language: Go 1.23 (go test, vendored modules); cobra and modernc.org/sqlite from s1
+  deps_by_session:
+    s1:
+    - cobra
+    - sqlite
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: traceability systems engineer at
+    a two-plant snack manufacturer in the north of England (they/them); came up through plant engineering, wrote the plant''s
+    Go label-printing and export services'
+roadmap:
+- n: 1
+  theme: Lots in, traces out
+  kind: add
+  turn1_intent: Import plant 1's March exports (receipts, consumption, production, pallets, shipments) into one store; trace
+    a lot forward to batches, pallets, delivery notes and customers with cases, and a pallet label backward to ingredient
+    lots with kilograms.
+  fixtures:
+  - erp/p1/receipts_2025-03.csv
+  - erp/p1/consumption_2025-03.csv
+  - erp/p1/production_2025-03.csv
+  - erp/p1/pallets_2025-03.csv
+  - erp/p1/shipments_2025-03.csv
+  hidden_checks: A seasoning lot's 6 batches and 15 delivery notes with cases per customer; no early-March batch or unreached
+    customer; a pallet's five lots with 540 kg from one; the supplier lot code works; silo rows reported as unresolved.
+- n: 2
+  theme: Rework loops and the oil silo
+  kind: add
+  turn1_intent: 'The drill''s trace stopped at the rework tote: a lot''s forward trace carries on through tote RW-T07 (put,
+    take, empty), where a batch only gets what was in the tote when it took from it.'
+  fixtures:
+  - erp/p1/silo_2025-03.csv
+  - erp/p1/rework_2025-03.csv
+  - master/recipes.csv
+  hidden_checks: Rework batches reached but not batches that took from the tote before; the 7 March tanker reaches exactly
+    its 34 batches; line-2 batches inferred and marked; backward through rework; a self-feeding tote does not hang.
+- n: 3
+  theme: The relabelled pallet
+  kind: reliability
+  turn1_intent: 'In a rerun of the drill a delivery was missing: at dispatch the warehouse rebuilds or relabels damaged pallets
+    and the shipment export only knows the new label. Sam brings the WMS relabel export (wms/relabels_2025-03.csv, old → new
+    SSCC with a reason) and wants a lot''s forward trace to find those deliveries and count their cases.'
+  fixtures:
+  - wms/relabels_2025-03.csv
+  hidden_checks: The two delivery notes with relabelled pallets are found; cases per customer include them; a backward trace
+    from the new label reaches the batch.
+- n: 4
+  theme: The recall case
+  kind: add
+  turn1_intent: 'Sam wants the drill run as a recall case in the tool instead of on the whiteboard. The scenario is at the
+    top of notes/recall_drill_2025-03-24.txt: Pemberton says the paprika seasoning received on 10 March may contain undeclared
+    mustard. First: open a case on that lot at a given time and scope it by production dates, so the case holds the batches
+    in scope and the cases each customer got.'
+  fixtures:
+  - wms/stock_snapshot_2025-03-24.csv
+  - notes/recall_drill_2025-03-24.txt
+  hidden_checks: 16 batches in scope with cases per customer; the 112 affected pallets still on site are held and no shipped
+    pallet is; every affected customer has a status.
+- n: 5
+  theme: Notices and the clock
+  kind: add
+  turn1_intent: The four-hour clock only stops when every affected customer has been told. Sam wants the case to write one
+    notice per affected customer from their template (templates/customer_notice.txt), with that customer's batches and best-before
+    dates, the delivery notes and dates they came on, and the cases.
+  fixtures:
+  - templates/customer_notice.txt
+  hidden_checks: Brindle's notice lists its batches, delivery notes and 660 cases; one notice per affected customer; close-out
+    shows 0:42, 1:25 and 5:05.
+- n: 6
+  theme: The second plant's units
+  kind: support
+  turn1_intent: 'Plant 2 is in: its own ERP''s March exports are in erp/p2/, in that system''s own format (semicolons, dd.mm.yyyy,
+    other column names). One Fenland lot went to both plants, and Sam wants to trace it across both: import plant 2 beside
+    plant 1 and have the forward trace reach the batches and customers of either.'
+  fixtures:
+  - erp/p2/GR_2025-03.csv
+  - erp/p2/ORDER_CONS_2025-03.csv
+  - erp/p2/ORDER_OUTPUT_2025-03.csv
+  - erp/p2/DELIVERIES_2025-03.csv
+  - erp/p2/SILO_2025-03.csv
+  - erp/p2/uom_conversions.csv
+  hidden_checks: A Fenland lot delivered to both plants reaches 13 plant-1 and 10 plant-2 batches and 8,000 kg in total; a
+    plant-2 backward trace lists its lots; plant-1 traces unchanged.
+- n: 7
+  theme: Line scans replace inferred links
+  kind: remove
+  turn1_intent: 'Both plants went live on the MES and engineering backfilled line scans, which show most of the inferred line-2
+    links were wrong: remove the inferred links from s2 and trace on the scans as consumption evidence.'
+  fixtures:
+  - mes/line_scans_2025-03.csv
+  - notes/mes_go_live.txt
+  hidden_checks: The salt lot no longer reaches the first week's line-2 batches and nothing is marked inferred; scanned batches
+    are reached; the 15 unscanned line-2 batches are gaps.
+- n: 8
+  theme: Three years, two plants
+  kind: optimise
+  turn1_intent: 'The certification body wants the drill run against three years of monthly gzipped exports from both plants
+    (about five million rows): load all of it into one store in minutes rather than a morning and trace a June 2023 lot in
+    it.'
+  fixtures:
+  - bulk/
+  hidden_checks: The probe lot's 18 batches and 7 customers; the trace's own timing line at most 2,000 ms; loading and tracing
+    within 20 minutes.
+- n: 9
+  theme: Pemberton's recall notice
+  kind: add
+  turn1_intent: 'A real notice this time (notices/PEMBERTON_supplier_recall_2025-04-02.csv): Pemberton lists six lot codes,
+    not always spelled the way the plants booked them in. Sam wants one command that takes the notice and opens one case on
+    every receipt lot it covers, at both plants.'
+  fixtures:
+  - notices/PEMBERTON_supplier_recall_2025-04-02.csv
+  hidden_checks: The 10 receipt lots across both plants matched; PS-24199 unmatched; exact versus normalised matches named.
+- n: 10
+  theme: Frozen case packs
+  kind: support
+  turn1_intent: 'The auditor asks for a case as it stood on the day, while exports keep arriving: closing a case freezes it
+    into a pack (scope, hold list, notices, acknowledgements, timings) that later imports never touch.'
+  fixtures:
+  - late/shipments_late_posted_2025-04-03.csv
+  hidden_checks: The re-run shows the late delivery to Larkfield; the pack does not change; two packs of the same case are
+    byte-identical.
+assets:
+  manifest: assets/lottrace/ASSETS.md
+  file_manifest: assets/lottrace/MANIFEST.json
+  samples: assets/lottrace/samples/
+  generators: assets/lottrace/gen/
+  truth: assets/lottrace/truth/
+  check_inputs: assets/lottrace/check_inputs/
+checks:
+  dir: checks/lottrace/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.23 (go build, go test); modules vendored with go mod vendor and built with -mod=vendor; no cgo
+  system_libs: none
+  system_packages: []
+  qa_tools: none (all outputs are text, CSV or pack files)
+  display: headless
+  jade_ok: true
+  jade_missing: 'nothing: Go is on jade and modernc.org/sqlite needs no C toolchain'
+  deps_by_session:
+    s1:
+    - github.com/spf13/cobra v1.8.1 (+ github.com/spf13/pflag v1.0.5, github.com/inconshreveable/mousetrap v1.1.0)
+    - 'modernc.org/sqlite v1.34.4 (+ its go.sum closure: modernc.org/libc, mathutil, memory, dustin/go-humanize, google/uuid,
+      mattn/go-isatty, ncruces/go-strftime, remyoudompheng/bigfft, golang.org/x/sys)'
+  staging_per_session_mb:
+    s1: 0.15
+    s2: 0.01
+    s3: 0.01
+    s4: 0.02
+    s5: 0.01
+    s6: 0.18
+    s7: 0.01
+    s8: 22.0
+    s9: 0.01
+    s10: 0.01
+  build_dirs_mb:
+    vendor: 40
+    bin: 20
+  asset_tier: generated
+  difficulty: 3

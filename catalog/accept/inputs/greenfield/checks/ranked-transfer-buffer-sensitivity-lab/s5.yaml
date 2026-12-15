@@ -1,0 +1,89 @@
+# ranked-transfer-buffer-sensitivity-lab s5 -- Rebooking (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 5
+rules: {}
+specs:
+- id: s5.no_alternative
+  rule_id: null
+  severity: unmissable
+  action:
+    name: connbuf_task
+    args:
+      task: rebook
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        date: '2026-03-19'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+  expected:
+  - compare: contains
+    value: 410-U-2440
+  - compare: regex
+    value: (?i)no (alternative|later|next|other)|none|last
+  how_they_know: on 19 March the late train missed the 24:40 night bus and there is nothing after it
+- id: s5.rebook_412
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: rebook
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        connection: L4-S-0705>412-U-0755
+  inputs: *id001
+  expected:
+  - compare: contains
+    value: 412-U-0825
+  - compare: regex
+    value: \b30\b
+  how_they_know: a missed 07:55 412 is rebooked onto the 08:25, 30 minutes later
+- id: s5.counts
+  rule_id: null
+  severity: major
+  action:
+    name: connbuf_task
+    args:
+      task: rebook
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        summary: true
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s5.json
+    key: broken_instances
+  - compare: numeric
+    truth: truth/s5.json
+    key: no_alternative
+  how_they_know: 94 broken connections in March, 3 with no way on that evening
+- id: s5.quantiles
+  rule_id: null
+  severity: minor
+  action:
+    name: connbuf_task
+    args:
+      task: rebook
+      feed: '{in:s1}/gtfs/rutedata-2026-vaar.zip'
+      transfers: '{in:s2}/gtfs/transfers.txt'
+      avl: '{in:s3}/avl/avl-2026-03.csv'
+      rail: '{in:s3}/rail/togdata-2026-03.csv'
+      options:
+        summary: true
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s5.json
+    key: p90_min
+  how_they_know: the 90th percentile of extra waiting is the hourly 60 minutes

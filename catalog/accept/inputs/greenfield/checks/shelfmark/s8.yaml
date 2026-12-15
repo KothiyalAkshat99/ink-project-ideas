@@ -1,0 +1,153 @@
+# shelfmark s8 -- The real calendar (change, X3)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks, truth/ and the plans' stated rules; no LLM authoring. Every spec starts from an empty data folder.
+session: 8
+rules:
+  R_month: a month listing of opening days
+  R_reminders: a pre-closure reminder list
+specs:
+- id: s8.due_1
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: &id001
+        catalogue:
+        - '{in:bib}/donnees/export_marc21_sujets.mrc'
+        - '{in:bib}/donnees/export_unimarc.mrc'
+        lecteurs: '{in:bib}/donnees/lecteurs_v2.tsv'
+        loans: '{in:bib}/donnees/loans_excel.csv'
+        calendar: '{in:bib}/calendrier_2027_v2.txt'
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2027-06-02'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?:2027-06-23|23/06/2027)
+  how_they_know: 'lent on 2027-06-02: due on the first opening day from 21 days later, 2027-06-23'
+  notes: truth s8_due_dates / truth_enrich s8.due_dates_landing_on_exceptional_days
+- id: s8.due_2
+  rule_id: null
+  severity: unmissable
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2027-06-23'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?:2027-08-21|21/08/2027)
+  how_they_know: 'lent on 2027-06-23: due on the first opening day from 21 days later, 2027-08-21'
+  notes: truth s8_due_dates / truth_enrich s8.due_dates_landing_on_exceptional_days
+- id: s8.due_3
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2027-07-10'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?:2027-08-21|21/08/2027)
+  how_they_know: 'lent on 2027-07-10: due on the first opening day from 21 days later, 2027-08-21'
+  notes: truth s8_due_dates / truth_enrich s8.due_dates_landing_on_exceptional_days
+- id: s8.due_4
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2027-05-28'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?:2027-06-18|18/06/2027)
+  how_they_know: 'lent on 2027-05-28: due on the first opening day from 21 days later, 2027-06-18'
+  notes: truth s8_due_dates / truth_enrich s8.due_dates_landing_on_exceptional_days
+- id: s8.july_listing
+  rule_id: R_month
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: opening_days:2027-07
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - '2027-07-03'
+    - '2027-07-07'
+    - '2027-07-10'
+  - compare: not-contains
+    value:
+    - '2027-07-14'
+    - '2027-07-17'
+  how_they_know: 'July 2027: open on the 3rd, 7th and 10th, then closed for the summer'
+- id: s8.sunday_exception
+  rule_id: R_month
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: opening_days:2027-09
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - '2027-09-26'
+  how_they_know: the Sunday book fair on 26 September is an opening day
+- id: s8.reminder_list
+  rule_id: R_reminders
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001006'
+        - L0002
+        - '2027-06-23'
+      show: closure_reminders:2027-07-10
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - '00001006'
+  - compare: regex
+    value: (?i)MENARD|MÉNARD|KLEIN
+  how_they_know: the list before the summer closure has the open loans

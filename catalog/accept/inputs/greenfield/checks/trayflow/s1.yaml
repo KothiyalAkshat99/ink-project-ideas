@@ -1,0 +1,111 @@
+# trayflow s1 -- Tomorrow's tray demand (add). Hand-written 2026-12-12 (new50). Truth: truth/s1_demand.csv, s1_vans.csv, s1_facts.json.
+session: 1
+rules:
+  R_cancelled: 'Turn 2-3: rows with Status CANCELLED in Colne''s export are not cases and are not counted.'
+  R_van_rule: 'Turn 3-4: each use must catch the latest van whose arrival (departure + travel) is no later than planned start - set-up minutes; trays per site per van.'
+  R_unknown_proc: 'Turn 4-5: a list row whose procedure code the mapping does not know is reported with its file and line, not silently dropped.'
+  R_bad_rows: 'Turn 4-6 (hunt): rows with an impossible start time or a date other than the planning day are reported, not planned.'
+specs:
+- id: s1.demand_table
+  severity: unmissable
+  action:
+    name: demand
+    args: &id001
+      date: '2026-03-11'
+      lists:
+      - '{in:ngl}'
+      - '{in:cvl}'
+      trays: &id003
+      - '{in:trays}'
+      procedures: &id004
+      - '{in:procs}'
+      sites: '{in:sites}'
+  inputs: &id002
+    ngl: samples/sterile/lists/2026-03-11_norbridge.csv
+    cvl: samples/sterile/lists/2026-03-11_colne.csv
+    trays: samples/sterile/catalogue/trays.csv
+    procs: samples/sterile/catalogue/procedure_trays.csv
+    sites: samples/sterile/sites.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s1_demand.csv
+  notes: one row per tray type used on the day; trailing spaces on Colne codes, quantity 2 for DECOMP-L
+  how_they_know: he counts tray uses per type from both lists by hand for one morning and the table disagrees
+- id: s1.shortfall_types
+  action:
+    name: demand
+    args: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: (?m)^ORTH-POWER,12,9,3\s*$
+  - compare: regex
+    value: (?m)^OPH-CATARACT,15,10,5\s*$
+  how_they_know: Colne runs out of power tool trays every Wednesday and the table shows no shortfall
+- id: s1.colne_codes_parsed
+  action:
+    name: demand
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^ORTH-BASIC,14,14,0\s*$
+  how_they_know: 'the Colne file is ignored or half-read: basic orthopaedic sets show far fewer uses than the 14 on the lists'
+- id: s1.cancelled_not_counted
+  rule_id: R_cancelled
+  action:
+    name: demand
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?m)^ORTH-ARTHRO,4,7,0\s*$
+  how_they_know: the cancelled arthroscopy on Theatre C still asks for a tray
+- id: s1.van_loads
+  rule_id: R_van_rule
+  action:
+    name: van_loads
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: csv-equal
+    truth: truth/s1_vans.csv
+  how_they_know: the drivers' count of trays per van does not match what the tool says each van must carry
+- id: s1.unknown_procedure_line
+  rule_id: R_unknown_proc
+  action:
+    name: check_lists
+    args: *id001
+  inputs: *id002
+  expected:
+    compare: regex
+    value: (?is)(FESS-REV.{0,120}\b30\b|\b30\b.{0,120}FESS-REV)
+    of: all
+  how_they_know: the revision sinus case at line 30 of the Norbridge export silently gets no tray
+- id: s1.bad_rows_reported
+  rule_id: R_bad_rows
+  action:
+    name: check_lists
+    args:
+      date: '2026-03-11'
+      lists:
+      - '{in:ngl}'
+      - '{in:bad}'
+      trays: *id003
+      procedures: *id004
+      sites: '{in:sites}'
+  inputs:
+    ngl: samples/sterile/lists/2026-03-11_norbridge.csv
+    cvl: samples/sterile/lists/2026-03-11_colne.csv
+    trays: samples/sterile/catalogue/trays.csv
+    procs: samples/sterile/catalogue/procedure_trays.csv
+    sites: samples/sterile/sites.csv
+    bad: check_inputs/colne_bad_rows.csv
+  expected:
+  - compare: regex
+    value: (?is)0860
+    of: all
+  - compare: regex
+    value: (?i)CV-77340|12/03/2026|2026-03-12
+    of: all
+  how_they_know: a typo'd start time 0860 and a row for the 12th are planned as if they were fine

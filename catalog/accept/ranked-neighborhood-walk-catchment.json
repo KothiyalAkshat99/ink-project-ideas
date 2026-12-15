@@ -1,0 +1,353 @@
+{
+  "version": 1,
+  "id": "ranked-neighborhood-walk-catchment",
+  "title": "walkshed: walking and wheelchair catchments over OpenStreetMap",
+  "collection": "shortlist",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am an accessibility and mobility analyst at a planning agency in Savoie. The council wants to know which homes are within a 10-minute walk of a health centre, and within 10 minutes for a wheelchair user, before it moves its centre médico-social. I am writing one offline Rust tool that builds the walking network from OpenStreetMap, applies our steps, slope, kerb and gate-hour rules, explains which fix would bring a cut-off street back, counts people from the INSEE grid without double counting and runs every scenario the council asks for.",
+  "persona": "Accessibility and mobility analyst at a planning agency who builds her own OpenStreetMap catchment tool in Rust",
+  "stack": {
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Start with a cargo binary crate that prints the project name and a local smoke check, crates vendored with cargo vendor.",
+    "dependencies": {
+      "1": [
+        "clap",
+        "quick-xml",
+        "serde",
+        "serde_json"
+      ],
+      "2": [
+        "csv"
+      ],
+      "9": [
+        "rayon"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "The walking graph",
+      "kind": "add",
+      "intent": "Build walkshed, her own Rust CLI for walking-access studies, so she can show the council which homes are within 10 minutes of a health centre on foot and by wheelchair before the CMS moves. First move: build the walking network from the old-town test extract and the study quartier export by the rules in her notes, printing nodes, edges, length and the ways left out by reason.",
+      "fixtures": "walk/osm/chambery_vieille_ville.osm; walk/osm/quartier_pentes.osm; walk/notes/regles_profils.md",
+      "check": "The quartier has 158 nodes, 242 edges and 18.756 km with separate-sidewalk roads and the private impasse left out; the real extract gives 27.44 km; on request 11 references to missing nodes are reported."
+    },
+    {
+      "theme": "Ten minutes from the CMS",
+      "kind": "add",
+      "intent": "the council's first question is how far people get on foot from the CMS today. Everything within 10 minutes' walk of its entrance (`cms_pentes` in `walk/services.csv`, which gives each service's entrance node), at the walker speeds in her notes: the nodes reached and the length of network reached, where a partly walkable edge counts only what is reachable from each end, never more than the edge. csv is now in `vendor/`.",
+      "fixtures": "walk/services.csv; walk/osm/quartier_pentes.osm",
+      "check": "76 nodes and 8.12 km reached; the Plateau health centre is 10.77 minutes away; GeoJSON coordinates are lon, lat; on request the car comparison reaches 17.85 km.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the minutes from the CMS to every other service in the file, with the streets walked on the way there",
+          "check": "times, paths"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the catchment as a GeoJSON she can open in QGIS",
+          "check": "GeoJSON"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "QGIS draws the catchment somewhere in Somalia",
+          "check": "lon/lat order"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "her boss wants the old plug-in's car figure for comparison: 30 km/h, no steps",
+          "check": "car profile (removed in s10)"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "how the length at the limit is counted on an edge reached from both ends (explain only)",
+          "check": "partial-edge rule"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "she walked to the Plateau centre with a stopwatch: about 11 minutes; does it agree",
+          "check": "steps speed"
+        }
+      ]
+    },
+    {
+      "theme": "Wheelchair profile",
+      "kind": "add",
+      "intent": "the council has to show the accessibility committee (CCA) the same thing for someone in a wheelchair. Add the wheelchair user as a second profile, by the speed, steps, slope and crossing rules in her notes (`walk/notes/regles_profils.md`); a missing kerb tag counts as fine for now, and a path that is out counts for nothing. Same catchment report as for the walker, minutes to the services included.",
+      "fixtures": "walk/notes/regles_profils.md",
+      "check": "45 nodes reached; the ramped passage, the exactly 6 % ramp and the short 8 % bit are allowed; a raised kerb forces a detour; on request the cycle barrier blocks.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the médiathèque is \"unreachable\" by wheelchair, but the passage du Jardin has a ramp",
+          "check": "`ramp:wheelchair`"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the two side by side for the CCA: what the walker reaches from a service and the wheelchair doesn't, on the map and as a list with the services that take longer",
+          "check": "difference"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the path with the double cycle barrier: no wheelchair gets through; the barrier rule of her notes comes in too",
+          "check": "barriers"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the CCA asks why one street is out: for a way, the rule that blocks it and the numbers behind it (slope, length, kerb)",
+          "check": "explain a way"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "why the 9 % rue du Bon-Pasteur is out but the top of the rampe de la Fontaine isn't (explain only)",
+          "check": "slope length rule"
+        },
+        {
+          "when": "turn 7 (C? (fallback T))",
+          "intent": "it says \"all services reachable within 25 minutes\": check",
+          "check": "claim check"
+        }
+      ]
+    },
+    {
+      "theme": "Gates by the clock",
+      "kind": "add",
+      "intent": "the parks service added opening hours to the gates; they are in the December export (`walk/osm/quartier_pentes_2026-12.osm`). A catchment, with its minutes to the services, has to hold for a given departure (local date and time, `2026-12-15T18:47`), with the hours read the way her notes say (`walk/notes/regles_profils.md`). Without a time, gates count as open.",
+      "fixtures": "walk/osm/quartier_pentes_2026-12.osm",
+      "check": "Leaving at 18:47 reaches the park's south gate after 19:00, so the Riviere centre is 20.10 not 16.38 minutes; winter month ranges wrap; the school passage shuts in the evening and on Saturday afternoon.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "leaving at 18:47 the route still goes through the park, but the south gate is locked when she gets there",
+          "check": "gate at arrival time (X1)"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "in December the park shows as closed all day",
+          "check": "month range wrap"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "for one service, the gates on the way with the time she reaches each and its hours that day, and which shut gate forces the detour (no spec)",
+          "check": "route gates"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the council asks when access is lost: a table over one day, a departure every half hour, with the minutes to each service and the nodes reached (no spec)",
+          "check": "day table"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a Saturday afternoon: school passage shut, park open?",
+          "check": "day ranges"
+        },
+        {
+          "when": "turn 7 (Q)",
+          "intent": "why waiting at a gate isn't modelled (explain only)",
+          "check": "no-wait assumption"
+        }
+      ]
+    },
+    {
+      "theme": "Why an address is cut off",
+      "kind": "add",
+      "intent": "the CCA wants to know which homes the wheelchair profile loses. Addresses are in `walk/adresses_pentes.csv` (BAN layout, `;`); an address belongs to the nearest graph node in a straight line (the bit from the door isn't timed). List the addresses within 10 minutes of the CMS on foot but not by wheelchair, with both times.",
+      "fixtures": "walk/adresses_pentes.csv",
+      "check": "47 addresses lost; the Capucins steps bring 14 rue Basse back at 2.77 minutes; a raised kerb is the fix for 10 rue de la Republique; 1 rue Basse has no single fix.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "why an address at the top of a staircase snaps to the street below (explain only)",
+          "check": "nearest-node rule"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "what would fix one of them: for an address, each single blocked way (steps, steep way, crossing, barrier path) which, made passable on its own at wheelchair speed, brings it back within 10 minutes, best first by the new time, with its OSM way id, name and reason",
+          "check": "single-fix search"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "10 rue de la République gets \"build a ramp on the Escaliers du Lavoir\" though the kerb is the problem",
+          "check": "ranking by new time"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "1 rue Basse shows an empty list: say when no single fix is enough, and then look for the best pair of ways",
+          "check": "no-single-fix message, pairs"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "where the money should go: over all lost addresses, the fixes ranked by how many addresses each brings back (no spec)",
+          "check": "ranking over the list"
+        },
+        {
+          "when": "turn 7 (C? (fallback T))",
+          "intent": "it says \"fixing the Capucins steps fixes the whole rue Basse\": check",
+          "check": "claim check"
+        }
+      ]
+    },
+    {
+      "theme": "People not nodes",
+      "kind": "add",
+      "intent": "population. `walk/insee/grille200m_pentes.csv` is the INSEE 200 m grid exported from QGIS (`;`, decimal commas, `idcar_200m`, `ind` = people, `men`, centroid lon/lat). A cell is inside a catchment if the graph node nearest its centre is. For the three health centres (`kind = sante`): people within 10 minutes of each, and of any of them with every cell counted once, and the people outside; for the walker and the wheelchair; plus the grid's total.",
+      "fixtures": "walk/insee/grille200m_pentes.csv",
+      "check": "11,614 people on foot rather than the 14,402.5 sum; 8,353 by wheelchair; decimal commas parsed; cells with no path within 200 m listed apart.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "\"within 10 min of a centre\" comes out at 14,402 people, more than live in the reached cells",
+          "check": "double counting (X3)"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the grid total is 1,251 people, not 12,519.5",
+          "check": "decimal commas"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "the hamlet east of the Plateau has no path within 200 m: list such cells apart",
+          "check": "no-network cells"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why a centre-based snap and not the cell's area (explain only)",
+          "check": "method limit"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a map for the council: the grid cells as a GeoJSON with their people and status (which centres reach them, outside, no network) (no spec)",
+          "check": "cell map"
+        }
+      ]
+    },
+    {
+      "theme": "Unknown kerbs",
+      "kind": "support",
+      "intent": "half the Plateau crossings have no kerb tag at all, and the CCA won't sign off a figure that assumes they are fine. She needs a second wheelchair profile, \"verified\", where a crossing way with no kerb tag at all is out; the one so far stays, as \"possible\". First: what that does to the people within 10 minutes of a health centre.",
+      "fixtures": "walk/osm/quartier_pentes_2026-12.osm",
+      "check": "31 untagged crossings; 7,473 people verified against 8,353 possible.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the \"verified\" figure is the same as before: the untagged crossings still count",
+          "check": "kerb policy (X2)"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the graph summary counts the crossings without a kerb tag, and a list of them with street and node ids for the CCA members who will go and look",
+          "check": "unknown crossings"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "the summary says 62 crossings without kerb tag: it counts nodes, not crossing ways",
+          "check": "per-way kerb state"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "which of them to survey first: the unknown crossings ranked by how many people they would add to the verified figure (no spec)",
+          "check": "survey order"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "why the CMS catchment barely changes but the population does (explain only)",
+          "check": "Plateau crossings"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "s5's lost list with the verified profile: longer?",
+          "check": "consistency"
+        }
+      ]
+    },
+    {
+      "theme": "Saved scenarios",
+      "kind": "add",
+      "intent": "the health directorate asks what happens if the CMS moves to the old post office (`walk/scenarios/note_site_B.txt`, entrance node 11873413100). Léa wants the health-centre figures with that one change: people within 10 minutes on foot and by wheelchair (verified), next to today's. It is a what-if; the base data stays as it is.",
+      "fixtures": "walk/scenarios/note_site_B.txt; walk/scenarios/note_travaux_rue_des_tisserands.txt",
+      "check": "Site B gives 10,518 walkers and 8,510 wheelchair users; the works 11,425 and 6,531; the baseline stays 11,614 and 7,473; both edits together 10,329 and 8,321.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "after running site B the baseline shows site B's figures",
+          "check": "edits leaking"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "options come back at every meeting: a scenario saved under a name as a file, listed, and reopened later with the same figures",
+          "check": "scenario files"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the works order (`walk/scenarios/note_travaux_rue_des_tisserands.txt`) as a second scenario: way 1276502100 of the rue des Tisserands closed",
+          "check": "closed ways"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "site B during the works, both edits in one scenario",
+          "check": "combined edits"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "two scenarios side by side for the commission: the figures and the cells that gain or lose access (no spec)",
+          "check": "comparison"
+        },
+        {
+          "when": "turn 7 (Q)",
+          "intent": "why moving the CMS helps wheelchair users (explain only)",
+          "check": "interpretation"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "reopen yesterday's scenario: same figures?",
+          "check": "persistence"
+        }
+      ]
+    },
+    {
+      "theme": "The whole town",
+      "kind": "optimise",
+      "intent": "the council wants the same figures for the whole town, not just les Pentes: `walk/ville/ville_complete.osm` (69 MB), `walk/ville/services_ville.csv` (34 services: health centres, schools, pharmacies, mairies) and the town grid `walk/ville/grille200m_ville.csv`. For the walker and the verified wheelchair: the people within 10 minutes of each service and of each kind of service, every cell counted once.",
+      "fixtures": "walk/ville/ville_complete.osm; walk/ville/services_ville.csv; walk/ville/grille200m_ville.csv",
+      "check": "Health centres reach 15,108 walkers and 5,531.5 wheelchair users; pharmacies 20,537.5 not 22,036.5; under 60 s; identical output twice.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "she reruns it for every question in a meeting and waits far too long: under a minute for the whole town; rayon is in `vendor/`",
+          "check": "parse once, parallel and bounded searches"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the per-kind figures change between runs: the output must be the same every time, whatever the number of threads",
+          "check": "ordering, float sums"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "who is left out: per kind the people outside 10 minutes and the most populated cells with none in reach, also as a GeoJSON for QGIS (no spec)",
+          "check": "uncovered cells"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the council wonders which one it could close: for each service the people who have no other of its kind within 10 minutes (no spec)",
+          "check": "exclusive catchment"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "do the per-kind figures agree with the quartier method on the quartier",
+          "check": "consistency"
+        }
+      ]
+    },
+    {
+      "theme": "Worksheet and handover",
+      "kind": "remove",
+      "intent": "Write the planning worksheet CSV: one row per inhabited cell with people, minutes on foot and by wheelchair (verified and possible), within-10 flags, a total row and the limits written out.",
+      "fixtures": "walk/osm/quartier_pentes_2026-12.osm; walk/insee/grille200m_pentes.csv",
+      "check": "The total row shows 11,614 and 7,473; the Plateau cell is 2.87 minutes on foot and 15.71 verified by wheelchair; the limits are listed; on request the car profile says it was removed and the README explains the profiles and the worksheet."
+    }
+  ]
+}

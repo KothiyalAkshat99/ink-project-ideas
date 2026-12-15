@@ -1,0 +1,97 @@
+# ranked-release-dependency-simulator s10 -- Release worksheet (support / remove)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 10
+rules: {}
+specs:
+- id: s10.worksheet
+  rule_id: null
+  severity: unmissable
+  action:
+    name: st_task
+    args:
+      task: export
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+      - '{in:s5}/ds-monorepo'
+      - '{in:s8}/ds-monorepo'
+      - '{in:s10}/ds-monorepo'
+      options:
+        artifacts: ci/artifacts-2026-03-10.json
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s5: samples/s5
+    s7: samples/s7
+    s8: samples/s8
+    s9: samples/s9
+    s10: samples/s10
+  expected:
+  - compare: regex
+    value: (?i)button[^\n]*2026-03-10
+  - compare: regex
+    value: (?i)button[^\n]*icons-react
+  - compare: numeric
+    value: 30
+  how_they_know: the worksheet has every step with window and prerequisites
+- id: s10.twice
+  rule_id: null
+  severity: major
+  action:
+    name: st_task
+    args:
+      task: export
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+      - '{in:s5}/ds-monorepo'
+      - '{in:s8}/ds-monorepo'
+      - '{in:s10}/ds-monorepo'
+  inputs: *id001
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: export is byte-identical when repeated
+- id: s10.last_train
+  rule_id: null
+  severity: major
+  action:
+    name: st_task
+    args:
+      task: export
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+      - '{in:s5}/ds-monorepo'
+      - '{in:s8}/ds-monorepo'
+      - '{in:s10}/ds-monorepo'
+      options:
+        plan: trains/2026-02-17.plan.json
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: 28
+  - compare: regex
+    value: '2026-02-17'
+  how_they_know: last train's saved plan re-exports with its 28 steps
+- id: s10.flag_removed
+  rule_id: null
+  severity: minor
+  action:
+    name: st_task
+    args:
+      task: order
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+      options:
+        ignore_peers: true
+  inputs:
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    value: (?i)(unknown|removed|no longer|unrecogni[sz]ed)
+    of: all
+  how_they_know: --ignore-peers is gone

@@ -1,0 +1,118 @@
+# stationrun s9 -- Yield and Pareto (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/stationrun.json.
+session: 9
+rules:
+  R_pareto: 'Turn 2: the failure Pareto counts failing steps per station, product and limits version.'
+specs:
+- id: s9.yields
+  severity: unmissable
+  timeout: 900
+  action:
+    name: report
+    args:
+      runs:
+      - station: '{in:stA}'
+        plan: '{in:plan}'
+        limits: '{in:lim}'
+        profile: '{in:b11}'
+        queue: '{in:q11}'
+        dmm: A
+        policy: ''
+      - station: '{in:stB}'
+        plan: '{in:plan}'
+        limits: '{in:lim}'
+        profile: '{in:b12}'
+        queue: '{in:q6}'
+        dmm: A
+        policy: '{in:pol}'
+      - station: '{in:stA}'
+        plan: '{in:plan}'
+        limits: '{in:hal}'
+        profile: '{in:b13}'
+        queue: '{in:q13}'
+        dmm: A
+        policy: ''
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+    b12: samples/bench/boards_lot2512.csv
+    q12: samples/queues/lot2512.txt
+    pol: samples/config/retest_policy.ini
+    stB: samples/config/station_B.ini
+    rw: samples/bench/boards_lot2511_rework.csv
+    qrw: samples/queues/rework_one.txt
+    qiq: samples/queues/lot2512_iq_rescans.txt
+    nor: samples/limits/SB-200_revC_NORRVIK.csv
+    hal: samples/limits/SB-200_revC_KELBROOK.csv
+    b13: samples/bench/boards_lot2513.csv
+    q13: samples/queues/lot2513.txt
+    q6: samples/queues/lot2512_rescans.txt
+  expected:
+  - compare: regex
+    value: EOL-B[^\n]*\b60(\.0+)?\b
+  - compare: regex
+    value: EOL-B[^\n]*\b90(\.0+)?\b
+  - compare: regex
+    value: EOL-A[^\n]*\b75(\.0+)?\b
+  how_they_know: EOL-B's first-pass yield (60 %) and final yield (90 %) on the rescanned lot, or EOL-A's 75 % on lot 2511,
+    are wrong
+- id: s9.pareto
+  rule_id: R_pareto
+  timeout: 900
+  action:
+    name: report
+    args:
+      runs:
+      - station: '{in:stA}'
+        plan: '{in:plan}'
+        limits: '{in:lim}'
+        profile: '{in:b11}'
+        queue: '{in:q11}'
+        dmm: A
+        policy: ''
+      - station: '{in:stB}'
+        plan: '{in:plan}'
+        limits: '{in:lim}'
+        profile: '{in:b12}'
+        queue: '{in:q6}'
+        dmm: A
+        policy: '{in:pol}'
+      - station: '{in:stA}'
+        plan: '{in:plan}'
+        limits: '{in:hal}'
+        profile: '{in:b13}'
+        queue: '{in:q13}'
+        dmm: A
+        policy: ''
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+    b12: samples/bench/boards_lot2512.csv
+    q12: samples/queues/lot2512.txt
+    pol: samples/config/retest_policy.ini
+    stB: samples/config/station_B.ini
+    rw: samples/bench/boards_lot2511_rework.csv
+    qrw: samples/queues/rework_one.txt
+    qiq: samples/queues/lot2512_iq_rescans.txt
+    nor: samples/limits/SB-200_revC_NORRVIK.csv
+    hal: samples/limits/SB-200_revC_KELBROOK.csv
+    b13: samples/bench/boards_lot2513.csv
+    q13: samples/queues/lot2513.txt
+    q6: samples/queues/lot2512_rescans.txt
+  expected:
+  - compare: regex
+    value: EOL-B[^\n]*VREF[^\n]*\b2\b|VREF[^\n]*EOL-B[^\n]*\b2\b
+  how_they_know: VREF (two failed attempts on EOL-B) is not top of the Pareto
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails

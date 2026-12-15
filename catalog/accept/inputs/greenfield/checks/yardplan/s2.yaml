@@ -1,0 +1,62 @@
+# yardplan s2 -- Planner against first-free (add). Hand-written 2026-12-12. Truth: truth/truth.json key s2. Planner
+# quality is relative: at most 75 % of the digs the first-free rule (yard/first_free.md) needs on the same week; the
+# QA reference heuristic needs 578 against 1188, so the bound (891) is reachable. Exact answers only where determined:
+# the arrival count, first-free itself, and the one-bay test yard where zero digs is possible.
+session: 2
+rules:
+  R_first_free: 'Turn 3: first-free is a planner option exactly as yard/first_free.md describes it, set beside the planner''s week.'
+specs:
+- id: s2.week_placed
+  severity: unmissable
+  action:
+    name: plan_replay
+    args: {start: '{in:stock}', events: ['{in:jan}', '{in:feb}'], layout: '{in:lay}', from: '2027-02-01 00:00', to: '2027-02-08 00:00'}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, feb: samples/exports/gate_rail_2027-02.csv, lay: samples/yard/layout.json}
+  expected: {compare: regex, value: '(?m)^placed: 813$'}
+  how_they_know: the first February week had 813 arrivals; the plan leaves some out or places a box twice
+  notes: 813 = truth s2.arrivals
+- id: s2.fewer_digs
+  severity: unmissable
+  skip_if_failed: s2.week_placed
+  action:
+    name: plan_replay
+    args: {start: '{in:stock}', events: ['{in:jan}', '{in:feb}'], layout: '{in:lay}', from: '2027-02-01 00:00', to: '2027-02-08 00:00'}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, feb: samples/exports/gate_rail_2027-02.csv, lay: samples/yard/layout.json}
+  expected: {compare: numeric, match: last, truth: truth/truth.json, key: s2.fewer.value, tol: 445.5}
+  how_they_know: she promised Radek at least a quarter fewer digs than first-free on that week; the plan needs more than
+    891 (first-free needs 1188)
+  notes: accepted range 0..891 = 0.75 x truth s2.first_free.digs; tol = s2.fewer.tol
+- id: s2.first_free_week
+  rule_id: R_first_free
+  action:
+    name: plan_replay
+    args: {start: '{in:stock}', events: ['{in:jan}', '{in:feb}'], layout: '{in:lay}', from: '2027-02-01 00:00', to: '2027-02-08 00:00', first_free: true}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, feb: samples/exports/gate_rail_2027-02.csv, lay: samples/yard/layout.json}
+  expected: {compare: numeric, match: last, truth: truth/truth.json, key: s2.first_free.digs, rel_tol: 0.04}
+  how_they_know: her own hand replay of first-free on the first days of that week does not match what the program
+    calls first-free, so the comparison she shows Radek is not fair
+- id: s2.plan_keeps_rules
+  action:
+    name: plan_replay
+    args: {start: '{in:stock}', events: ['{in:jan}', '{in:feb}'], layout: '{in:lay}', from: '2027-02-01 00:00', to: '2027-02-08 00:00', report: violations}
+  inputs: {stock: samples/yard/stocktake_2027-01-01.csv, jan: samples/exports/gate_rail_2027-01.csv, feb: samples/exports/gate_rail_2027-02.csv, lay: samples/yard/layout.json}
+  expected: {compare: csv-equal, truth: truth/no_violations.csv}
+  how_they_know: run through the same rule check as the real exports, the plan puts a full box among the empties, a
+    fifth tier in row 1 or a heavy box on a light one
+- id: s2.test_yard_zero
+  action:
+    name: plan_replay
+    args: {start: '{in:empty}', events: ['{in:ev}'], layout: '{in:lay}', from: '2027-03-01 00:00', to: '2027-03-15 00:00'}
+  inputs: {empty: check_inputs/mini/empty_yard.csv, ev: check_inputs/mini/exports_mini.csv, lay: check_inputs/mini/layout_mini.json}
+  expected: {compare: numeric, match: last, value: 0.5, tol: 0.5}
+  how_they_know: 'on a one-bay test yard with twelve export boxes for four trains (five stacks of three) she can stack
+    them with no dig at all by hand; the planner needs more than one'
+  notes: truth s2.mini.reference_digs = 0; accepted 0 or 1
+- id: s2.test_yard_first_free
+  rule_id: R_first_free
+  action:
+    name: plan_replay
+    args: {start: '{in:empty}', events: ['{in:ev}'], layout: '{in:lay}', from: '2027-03-01 00:00', to: '2027-03-15 00:00', first_free: true}
+  inputs: {empty: check_inputs/mini/empty_yard.csv, ev: check_inputs/mini/exports_mini.csv, lay: check_inputs/mini/layout_mini.json}
+  expected: {compare: numeric, match: last, truth: truth/truth.json, key: s2.mini.first_free_digs}
+  how_they_know: done by hand on paper, first-free on the test yard needs 13 digs; the program says otherwise

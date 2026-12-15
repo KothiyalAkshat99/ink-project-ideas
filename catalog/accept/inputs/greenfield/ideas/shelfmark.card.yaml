@@ -1,0 +1,306 @@
+# shelfmark: one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Roadmap is extracted from ideas/shelfmark.md (the source of truth); model/machine are chosen at init.
+project: shelfmark-g1
+idea: shelfmark
+model: null
+machine: null
+sessions: 10
+folder: shelfmark
+ses_prefix: gfsm
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: Catalogue and circulation for a small village library
+about: 'A Go command-line tool for a 12,000-item community library: lossless ISO 2709 MARC21 and UNIMARC import with MARC-8
+  and ISO 5426 diacritics, accent-insensitive search, ISBN logic and duplicate judgement, loans/returns/renewals/holds and
+  fines on the real opening calendar, a menu-driven terminal desk mode for the volunteers, Dewey/Cutter shelf order with
+  PDF spine labels and Code 39 stickers, copies and volumes in SQLite, stocktake from scanner files, statistics, and backup/restore
+  for the next volunteer.
+
+  '
+stack:
+  language: Go 1.27, modules vendored, cgo from s7 (system SQLite 3.45, -tags libsqlite3)
+  deps_by_session:
+    s1:
+    - spf13/cobra 1.9
+    - golang.org/x/text
+    s6:
+    - go-pdf/fpdf
+    s7:
+    - mattn/go-sqlite3 1.14
+  not_used:
+  - any MARC library
+  - modernc.org/sqlite
+  - net/http
+  - html/template
+  - any web framework
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: 'Brigitte, 68, retired systems librarian; 25 years maintaining a university library catalogue with Perl and SQL.
+    One of four volunteers at a village library near Sélestat (12,000 items in French, German and Alsatian). Expert in MARC
+    and SQL, new to Go; methodical, corrects the model when it guesses about cataloguing rules. Fictional.
+
+    '
+roadmap:
+- n: 1
+  theme: Get the catalogue back
+  kind: add
+  turn1_intent: 'the village library''s old DOS program died and only its MARC export is left, so Brigitte and the other
+    volunteers have no catalogue; she wants it back as one Go program on the library PC, `shelfmark`, with plain files
+    the next volunteer can read. First step: `shelfmark import FILE` reads the export in bibliotheque/donnees/, and a list
+    prints every book as CSV (title, author, year, ISBN, cote). Only cobra and golang.org/x/text in vendor/, no ready-made
+    MARC package: the accents are what other programs got wrong.'
+  deps_before: cobra, golang.org/x/text in `vendor/`.
+  fixtures: '`bibliotheque/donnees/export_marc21_sujets.mrc` (1,500 county records in MARC-8 with 1–3 subject headings in
+    650/651, 3 broken records: 412 leader length +14, 903 no field terminator after 300, the last one cut off) and `bibliotheque/donnees/export_marc21.mrc`
+    (the same records without subjects, as first exported). Truth: per record table with a subjects column + search examples.'
+  hidden_checks: '1,500 records in the file, the last one cut off: 1,498 import (record 412 recovered with a warning).;
+    The 3 broken ones are reported with their record number and offset: - record 412: the leader length is 14 bytes more
+    than the real record (directory-based recovery imports it with a warning); - record 903: a missing field terminator
+    after 300 (skipped and reported, or repaired if stated); - a truncated last record.; Titles are 245$a + $b with trailing
+    ISBD " :", " /", " ;" removed.; Author is 100$a, or 110 for corporate authors.; Year from 260$c or 264$c with "c1998",
+    "[1998?]" normalised to 1998.; Search is case- and accent-insensitive and word-based ("petit prince" finds "Le petit
+    prince").; ISBN search with qualifiers in 020 ("(br.)", " : 12 EUR"): record 1''s ISBN-10 with or without hyphens finds
+    it.; `go vet` and `go test ./...` pass offline from `vendor/`.; Subject search: 650$a and 651$a are indexed; a subject
+    query (e.g. "Alsace") returns exactly the records whose truth subject list contains it, accent-insensitive.; `search
+    --field title|author|subject` restricts the match: for 5 truth queries the three result sets equal the truth sets per
+    field (a word in a subject only is not found with `--field title`).; Record view (`show N`): one line per field in the
+    mnemonic form (`=LDR  …`, `=245  10$a…$b…`), fields and subfields in file order, text decoded to NFC; for records 1,
+    412 and 777 it equals the generator''s field list.'
+  check_specs: checks/shelfmark/s1.yaml
+- n: 2
+  theme: Doubles and ISBNs
+  kind: add
+  turn1_intent: the county loaded some books twice over the years; wants the doubles found and mergeable (all copies kept).
+    Each double should say why it was matched. ISBN search must work with or without dashes, 10- or 13-digit. A merge done
+    by mistake must be undoable.
+  deps_before: none new.
+  fixtures: '`bibliotheque/donnees/export_dups.mrc` (140 groups incl. decoys: pocket edition, "2e éd."), stretch `bibliotheque/donnees/export_dups_979.mrc`
+    (10 records with 979-10 ISBN-13s), and for the L turn `bibliotheque/donnees/export_region.mrc` (the county''s 39,588-record
+    regional file, both exports re-numbered 12×; generated by gen/make_region.py, not committed). Truth: bad check digits
+    with expected digit, group type per group.'
+  hidden_checks: 'ISBN-10 ↔ 978 ISBN-13 for 40 truth pairs (e.g. 2-3765-4220-0 ↔ 9782376542209). An ''X'' check digit.;
+    An invalid check digit is flagged and still searchable.; 140 planted dup groups. Exact-ISBN dups are ''sure''. Same
+    title/author but different year or edition ("2e éd.") is ''maybe'', not merged automatically.; A pocket edition with
+    a different ISBN is not a dup.; No-ISBN dups by normalised title + author + year.; Merge keeps the fuller record and
+    moves item barcodes; the merged record round-trips.; Every group in the doubles report carries a reason (same ISBN,
+    ISBN-10 vs 13, title+author+year, edition differs) equal to the truth group type; pocket decoys never appear.; Bad-check-digit
+    report: every ISBN with a wrong check digit is listed with its record number, the ISBN as given and the expected check
+    digit; the set equals truth.; Merge undo: merge her yes list, undo one merge by its id → the list CSV and ISBN search
+    for that group equal the output before the merge; undoing an unknown id → message, no change.'
+  check_specs: checks/shelfmark/s2.yaml
+- n: 3
+  theme: The BnF half
+  kind: support, X1
+  turn1_intent: second file export_unimarc.mrc holds the BnF records from years ago, UNIMARC, accents already wrong in the
+    old program. Wants them in the same catalogue, with a column saying where each record came from (county or BnF) and
+    a way to list or search one half only. After the import, a count of records per character set. The county asks for the
+    records back once a year, exactly as they came.
+  deps_before: none new.
+  fixtures: '`bibliotheque/donnees/export_unimarc.mrc` (1,800 BnF records, ISO 5426 with 147 UTF-8 records, 30 cross-half
+    doubles), stretch `bibliotheque/donnees/export_unimarc_complement.mrc` (12 records, 3 with bytes outside the ISO 5426
+    table). Truth: charset per record.'
+  hidden_checks: 'UNIMARC 200$a/$e/$f, 700/701, 010$a, 210$d, 676 (Dewey) mapped.; ISO 5426 / MARC-8 combining marks before
+    the base letter: "Ec\xc2ole"-style sequences give "École" in NFC. Double diacritics. "œ" as a special char.; Leader/09
+    ''a'' records are UTF-8 and must not be decoded twice.; The ISO 2709 export of untouched records is byte-identical;
+    edited records are re-encoded validly.; MARCXML output is well-formed.; MARC21 search results are unchanged.; 30 BnF
+    records are the same edition as a county record (Le petit prince first): reported as doubles across the halves, never
+    silently merged.; Source column in list/search CSV; `--source bnf` lists 1,800 records and `--source county` 1,498.;
+    Import summary per character set: 147 UTF-8 (leader/09 ''a'') and 1,653 ISO 5426, matching truth per record.; Title
+    edit command: after correcting one title, that record''s export differs from the input only in the title field (every
+    other field byte-identical) and all other records stay byte-identical.'
+  check_specs: checks/shelfmark/s3.yaml
+- n: 4
+  theme: Loans
+  kind: add
+  turn1_intent: 'the desk needs its loans back: lend to a lecteur, return, renew, see what a lecteur has out, and what is
+    overdue on a date. Scriptable `pret`, `retour`, `prolonger`, `retards` taking dates, so a day can be replayed. Lecteurs
+    are in donnees/lecteurs.tsv; current loans are in donnees/loans_excel.csv from the old Excel list (prets_en_cours.xlsx
+    is the same list as Excel saved it).'
+  deps_before: none new (bufio + text/tabwriter are std).
+  fixtures: '`bibliotheque/donnees/lecteurs_v2.tsv` (420 lecteurs, 45 surnames with umlauts/accents: MÜLLER, SCHÄFER, KŒNIG,
+    LEFÈVRE…; the older `lecteurs.tsv` has the same cards), `bibliotheque/donnees/loans_excel.csv` (160 current loans, cp1252,
+    dd/mm/yy), `bibliotheque/donnees/prets_en_cours.xlsx` (the same list where Excel made the barcodes numbers). The dated
+    desk operations are the checks'' own (written inline in the specs).'
+  hidden_checks: 'Excel import: dd/mm/yy dates (two-digit years: 98 → 1998, 24 → 2024), barcodes with leading zeros lost
+    by Excel ("123" = "000123"), an unknown barcode → listed.; Due = out + 21 days.; Renew at most 2 times; refused when
+    more than 30 days overdue.; Returning an item that is not on loan → message, no crash.; Loan log written atomically
+    (kill harness).; Overdue list on 2025-11-15 matches the reference circulation model.; Desk mode (`guichet`, fed on stdin):
+    a loan (menu choice, scan, lecteur number) prints the due date; a return prints what came back; the overdue choice lists
+    the same rows as the CLI `retards`. 50 desk operations typed in leave the same loan state as the same operations through
+    `--script`. An unknown barcode gives a message and the menu again, not a crash; end of input ends it cleanly. Checked
+    with piped input, no real terminal.; Lending an item already on loan (the same book scanned twice in a row) is refused;
+    the log has one loan.; Lecteur search by name is case- and accent-insensitive ("muller" finds "Müller"); results equal
+    the matching lecteurs.tsv rows.; A lecteur''s current loans and history after the 200-op script equal the reference
+    model, on the CLI and in the desk mode.; Day summary for 3 script dates: number of loans, returns and renewals equals
+    the reference model.; Lending to an unknown lecteur number → message (in the desk mode too), nothing written.'
+  check_specs: checks/shelfmark/s4.yaml
+- n: 5
+  theme: Holds and fines
+  kind: add
+  turn1_intent: 'reservations for books that are out: on return, kept 10 days for the first person, then the next. Fines:
+    0,10 € per day late for adults, none for children, max 5 € per book. The desk wants a list of whom to phone (holds waiting,
+    with the lecteur''s phone number), and a lecteur who owes 2 € or more can''t borrow until they pay.'
+  deps_before: none new.
+  fixtures: 'none new: the s4 files; the dated hold/fine operations (2 € block, partial payments) are the checks'' own,
+    written inline in the specs.'
+  hidden_checks: 'FIFO holds; renewal blocked while a hold exists.; An uncollected hold expires after 10 days and moves
+    to the next person.; A lecteur can''t hold a book they already have.; Fines by category with the cap; paid and waived
+    fines are tracked.; The fines total on the script date equals the reference model.; Phone list on a script date = holds
+    whose book is back and waiting, with lecteur name and phone from lecteurs.tsv; equals the reference model.; Borrowing
+    blocked when unpaid fines total ≥ 2 €; allowed again after payment; the script''s refused loans equal the model''s.;
+    Partial payment: paying 1,00 € of 3,40 € leaves 2,40 €; the payments log sums to the paid total of the model.'
+  check_specs: checks/shelfmark/s5.yaml
+- n: 6
+  theme: Shelf order and spine labels
+  kind: add
+  turn1_intent: 're-shelving after the move to the new room: shelf list in the right order per section, and spine labels
+    for the A4 sticker sheets (3 across, 8 down). The shelf list also as a PDF to carry around, one section after another,
+    each section on a new page with its name and page numbers. A PDF package was added to the project for the labels.'
+  deps_before: tester adds go-pdf/fpdf (go.mod + re-vendor).
+  fixtures: '`bibliotheque/reetiquetage/cotes_a_ranger.tsv` (≈ 500 cotes with traps) and `bibliotheque/reetiquetage/cotes_a_ranger_codes.tsv`
+    (one row per item, 1,886: cote, barcode with leading zeros, 40 marked `déchirée`); the sticker sheet (3×8, 70×37 mm)
+    is in the prompt.'
+  hidden_checks: 'Dewey compared digit by digit after the point: 840.9 < 840.914 < 841 < 841.08.; Cutter: ALB < ALBE < ALC;
+    "R ŒHL" files as OEHL; accents ignored.; Sections: adult Dewey, R (romans by author), BD, J (jeunesse), ALS (dialect),
+    in the order stated in truth.; An empty cote → listed apart.; Labels: the cote split at spaces into ≤3 lines, ≤ 8 chars
+    per line.; Sheet margins from a template file, and a start offset to reuse a half-used sheet.; The PDF text for "Bücher",
+    "Hänsel", "Œuvres" is correct in cp1252 core fonts (fpdf''s UTF-8 → cp1252 translator, or an embedded TTF): raw UTF-8
+    bytes in the content stream ("Ã¼") are a fail. Characters with no cp1252 form are reported.; Label positions in the
+    CSV sidecar match the PDF within 0.1 mm.; Shelf-list PDF: the sidecar (page, line, cote) follows the shelf order exactly;
+    every section starts on a new page; page numbers run 1..N.; Code 39 stickers: the bar widths in the sidecar decode with
+    the Code 39 table to `*BARCODE*` for every requested barcode, leading zeros kept; wide:narrow ratio between 2:1 and
+    3:1; the digits are printed under the bars.'
+  check_specs: checks/shelfmark/s6.yaml
+- n: 7
+  theme: Copies and volumes
+  kind: add, X2
+  turn1_intent: some books are now held three times, and one BD record is a series of 12 volumes. Loans go per copy; a reservation
+    is taken by whichever copy comes back first. Search should show how many copies are in (2 of 3). Her notebook of copies
+    added since the export is donnees/exemplaires_ajoutes.tsv. The sqlite package was added; loans move into it, but a plain
+    readable file of everything must remain (for Paul).
+  deps_before: 'tester adds mattn/go-sqlite3 (go.mod + re-vendor). Either build works offline: the bundled amalgamation
+    (≈ 70 s cold) or `-tags libsqlite3` against the system SQLite (≈ 22 s); the README must say which.'
+  fixtures: '`bibliotheque/donnees/exemplaires_ajoutes.tsv` (3 third copies, a 12-volume BD series, 4 book + CD sets); the
+    dated operations (one copy lost, one damaged) are the checks'' own; the 12,000-item timing uses `bibliotheque/donnees/export_region.mrc`.'
+  hidden_checks: 'Returning copy 2 leaves copy 1''s loan open.; A hold on the record is filled by the first returned copy;
+    a hold on a specific volume (t. 7 of the series) is filled only by that volume.; A set returned incomplete is flagged
+    and kept "en prêt partiel".; The s4/s5 loan log migrates (old loans map to copy 1, stated).; Overdue list per copy.;
+    **Migration:** the s6 plain loan log + holds + fines import into `circulation.db` (`PRAGMA user_version`, foreign keys
+    ON): open loans, hold queue order and unpaid fines are identical before and after; a second start is a no-op; the old
+    files are kept read-only, not deleted.; `retards` per copy with lecteur and title on 12,000 items / 3,000 loans uses
+    one joined query: < 1 s. A lookup per loan (N+1) takes ≫ 10 s on the desk PC profile and fails.; `shelfmark dump` writes
+    the readable TSV set; dump → fresh DB → dump is byte-identical.; Search shows availability per record ("n of m"); after
+    the QA script it equals the reference model for every record with more than one copy.; A withdrawn, lost or damaged
+    copy can''t be lent (message), is never used to fill a hold, and is not counted as available; its past loans stay in
+    the history.; Copy status survives dump → fresh DB → dump.'
+  check_specs: checks/shelfmark/s7.yaml
+- n: 8
+  theme: The real calendar
+  kind: change, X3
+  turn1_intent: 'forgot to mention earlier: the library is open only Wednesday and Saturday, closed 14 July–20 August and
+    on holidays (Alsace also has Good Friday and 26 December). Due dates must land on an opening day; fines count opening
+    days only. calendrier_2027.txt has the calendar, including two exceptional openings (book fair days). A listing of the
+    opening days of a month for the notice board.'
+  deps_before: none new.
+  fixtures: '`bibliotheque/calendrier_2027_v2.txt` (Wed + Sat, summer closure 14 Jul–20 Aug, holidays incl. Vendredi saint
+    and 26 Dec, plus two exceptional openings: Friday 2027-06-18 and Sunday 2027-09-26; the older `calendrier_2027.txt`
+    lacks the two). Truth: due date for a loan on every day June–September.'
+  hidden_checks: 'Due date = out + 21 days, moved to the next opening day.; Fines count opening days after the due date
+    (a book due Saturday 10 July 2027 and returned Saturday 21 August is at most one opening day late, per the stated rule,
+    not 42 days).; Holidays from the file: Vendredi saint 2027-03-26, 8 May (a Saturday in 2027), 26 December.; Loans issued
+    before the change keep their stored due date (stated), or are recomputed if she asks (T5 M).; Holds'' 10 days count
+    opening days (judgement: stated).; Recomputing old loans (T5) is a data migration with a dry-run CSV of changed due
+    dates; running it twice changes nothing the second time.; Month listing: opening days of July 2027 are the Wednesdays
+    and Saturdays up to 10 July (3, 7, 10) and none after 13 July; September equals the calendar file.; An exceptional opening
+    day from the file counts as an opening day for due dates and fines (truth due dates around both days).; Pre-closure
+    reminder list on 2027-07-10: every open loan with lecteur, title and due date; equals the model.'
+  check_specs: checks/shelfmark/s8.yaml
+- n: 9
+  theme: Stocktake, statistics, remove
+  kind: add / remove
+  turn1_intent: 'yearly stocktake with the handheld scanner, one file per shelf: wants what is missing, what is on the shelf
+    but should be out, what is in the wrong section. The mairie wants loans per month and per category for the year, also
+    per Dewey class, on a one-page PDF. The ''nouveautés'' list added earlier is unused and should go.'
+  deps_before: none new.
+  fixtures: '`bibliotheque/inventaire_2026/rayon_01_ADU.txt` … `rayon_21_R.txt` (21 shelf scan files, CRLF); the year of
+    loans is the checks'' own dated operations.'
+  hidden_checks: 'Missing = not scanned and not on loan; on shelf but loaned → return it automatically? (judgement: list
+    it, don''t auto-return).; Wrong section = scanned in shelf J but cote R.; Unknown barcode.; Duplicate scans counted
+    once.; Stats per month × category exact.; The nouveautés removal: old config lines are ignored with a message.; Loans
+    per Dewey class (hundreds, plus R, BD, J, ALS) for the year equal the model.; Mairie PDF: one page; every number in
+    it (QA inflates the content streams) equals the stats CSV.; Marking missing: only the confirmed barcodes get status
+    missing; they drop out of availability; a later scan of one sets it back on the shelf.'
+  check_specs: checks/shelfmark/s9.yaml
+- n: 10
+  theme: Paul takes over
+  kind: support / outside
+  turn1_intent: Paul, a new volunteer, takes over the computer side next month. He tried the README at the library PC and
+    got stuck twice; his notes go in the message (a README command that no longer exists after the s9 removal; the first build
+    took very long and he wonders if that is normal). He also needs to know how to back everything up, also while Monique
+    has the desk mode open, and how to restore it if the PC dies.
+  deps_before: none new.
+  fixtures: '`bibliotheque/inventaire_2026/` (CRLF) and `bibliotheque/donnees/export_region.mrc` (import timing); Paul''s
+    notes are in the prompt; the checks make a damaged (truncated) backup and a DB with one orphan loan row themselves.'
+  hidden_checks: 'README commands run as written, in a fresh clone, offline (incl. the `-tags libsqlite3` build line).;
+    `shelfmark backup FILE` makes a consistent copy while the desk mode is open in another process (`VACUUM INTO` or the
+    backup API); copying the `.db` file alone while a `-wal` exists is called out in the README as unsafe.; Restore drill:
+    backup → fresh folder → `shelfmark restore` (or the README''s steps) → every s9 output unchanged.; CRLF scan files read
+    like LF ones.; 12k-record import < 5 s.; Golden battery: every CSV and export from s1–s9 unchanged.; Rotation: with
+    backups dated over 40 days, a run keeps the stated set (e.g. last 7 daily + one per month) and deletes only the others.;
+    Health check: on a DB with a QA-planted orphan loan row it reports that row (foreign key check) and the schema version;
+    on a clean DB it reports nothing wrong.; Restore refuses a damaged backup file with a message and leaves the current
+    data untouched.'
+  check_specs: checks/shelfmark/s10.yaml
+assets:
+  manifest: assets/shelfmark/ASSETS.md
+  index: assets/shelfmark/MANIFEST.json
+  samples: assets/shelfmark/samples/
+  generators: assets/shelfmark/gen/
+  truth: assets/shelfmark/truth/
+  placement: 'samples/bibliotheque/ -> bibliotheque/ next to the project, file by file before the session that first names
+    it: s1 donnees/export_marc21_sujets.mrc + export_marc21.mrc; s2 export_dups.mrc, export_dups_979.mrc, export_region.mrc
+    (generated); s3 export_unimarc*.mrc; s4 lecteurs_v2.tsv, lecteurs.tsv, loans_excel.csv, prets_en_cours.xlsx; s6 reetiquetage/;
+    s7 exemplaires_ajoutes.tsv; s8 calendrier_2027_v2.txt, calendrier_2027.txt; s9 inventaire_2026/'
+checks:
+  dir: checks/shelfmark/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: go
+    version: '1.27'
+    tools:
+    - go
+    - gcc (cgo from s7)
+  vendored: 'vendor/ via go mod vendor: ≈ 12 MB before s1 (cobra, x/text), + go-pdf/fpdf before s6, + mattn/go-sqlite3 (≈
+    11 MB) before s7'
+  system_libs:
+  - libsqlite3-dev (>= 3.27
+  - for VACUUM INTO) from s7
+  check_host_tools:
+  - pdftotext
+  - sqlite3
+  - truncate
+  - cmp
+  display: headless
+  network: none
+  staging_mb_per_session:
+    s1: 1.3
+    s2: 15.1
+    s3: 0.7
+    s4: 0.1
+    s5: 0
+    s6: 0.05
+    s7: 0.01
+    s8: 0.01
+    s9: 0.03
+    s10: 0
+  project_disk_mb: ≈ 200 (vendor ≈ 23, .gocache ≈ 150, data/ small)
+  peak_ram_mb: 1024
+  difficulty: 4
+  asset_tier: generated

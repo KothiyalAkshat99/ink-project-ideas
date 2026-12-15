@@ -1,0 +1,235 @@
+# One-page card for ranked-wave-solver-boundary-lab (wavelab): PROJECT_CARD.example.yaml shape + machine_needs.
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-wave-solver-boundary-lab.md (source of truth). Written 2026-12-11 (Phase 2).
+# staging: the whole metnum/ folder (0.04 MB) is placed before s1; later sessions stage nothing new.
+project: wavelab-i1
+idea: ranked-wave-solver-boundary-lab
+model: null
+machine: null
+sessions: 10
+folder: wavelab-i1
+ses_prefix: gfwvl
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: 'wavelab: wave-equation boundary lab for a numerical-methods course'
+about: 'wavelab: a C11 command-line wave-equation solver for a numerical-methods course (CMake + CTest, libm; inih from s1,
+  stb_image_write from s7). Leapfrog with Taylor/exact start-up, fixed/free/Mur/sponge boundaries with reflected-energy reports,
+  time-grid rule and stability refusal, two materials, sensor traces and space-time PNGs, the 2023 Spanish-key scenario files
+  reproduced, convergence order and a 2-D membrane, and a CSV/PNG/LaTeX teaching pack. No web output.'
+stack:
+  language: C11 (gcc 13+, -O2 -fno-fast-math -ffp-contract=off), CMake >= 3.20, CTest with an in-repo test runner
+  deps_by_session:
+    s1:
+    - inih r58 (vendored ini.c/ini.h)
+    s7:
+    - stb_image_write.h v1.16 (vendored)
+  not_used:
+  - GSL
+  - FFTW
+  - PETSc
+  - libpng
+  - any web framework
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: Dr. Lucía Ferrer, 44, lecturer in computational physics at a technical university in Aragón (fictional); teaches
+    Métodos Numéricos II in C on Ubuntu lab machines; uses gcc, make, gnuplot 5.4, Octave 8 and LaTeX; checks every number
+    against d'Alembert; wants code students can read. Fictional.
+roadmap:
+- n: 1
+  theme: Gaussian pulse
+  kind: add
+  turn1_intent: 'Lucía''s old Fortran demos are unreadable to the second-year students of her numerical-methods course,
+    and last year''s C prototype died with the lab disk. She wants one small C program, `wavelab`, that runs her wave-equation
+    scenarios and that students can read line by line: one clear stencil, no clever macros. First scope: the Gaussian pulse
+    at rest in `metnum/escenarios/pulso.ini`, stepped with leapfrog exactly as her notes `metnum/apuntes/tema4_leapfrog.txt`
+    say, with u(x) at t_end written as a two-column CSV (`x,u`) that gnuplot reads. inih is in `third_party/` for the INI
+    files; no internet, nothing else; C11 with CMake and CTest because that is what the lab machines have.'
+  fixtures:
+  - metnum/escenarios/pulso.ini
+  - metnum/apuntes/tema4_leapfrog.txt
+  hidden_checks: Snapshots at t = 0.2 and 0.3 match the reference to 1e-6 (half pulses of 0.4999 at x = 0.3 and 0.7, 134 steps);
+    a hidden pulse with other L, c and amplitude matches too; ctest passes.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s1.yaml
+- n: 2
+  theme: Fixed and free ends
+  kind: add
+  turn1_intent: 'Fixed and free ends per side in a [boundary] section: fixed ends invert the pulse at L/c, free ends (ghost
+    node) do not; then a fixed-free string.'
+  fixtures:
+  - metnum/escenarios/cuerda_fija.ini
+  - metnum/escenarios/cuerda_libre.ini
+  - metnum/escenarios/cuerda_mixta.ini
+  - metnum/apuntes/tema4_contornos.txt
+  hidden_checks: Fixed-fixed u(L/c) = -u0 (min -1.000); free-free upright to 1e-4; fixed-free is upside down at 2L/c.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s2.yaml
+- n: 3
+  theme: Absorbing boundaries
+  kind: add
+  turn1_intent: A first-order Mur boundary derived properly (the textbook formula is suspect) and a sponge layer, with the
+    reflected energy fraction printed per run and a compare command.
+  fixtures:
+  - metnum/escenarios/viaje_fijo.ini
+  - metnum/escenarios/viaje_mur.ini
+  - metnum/escenarios/viaje_esponja.ini
+  - metnum/apuntes/tema5_absorbentes.txt
+  - metnum/apuntes/libro_mur_p214.txt
+  hidden_checks: Mur reflects < 1e-3 of the energy (the book's sign gives 0.36); sponge about 1.2 %; fixed about 1; Mur also
+    at cfl 0.9 and on the left end.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s3.yaml
+- n: 4
+  theme: Time-grid report
+  kind: add
+  turn1_intent: Every run prints dx, dt, the real Courant number and the steps; snapshots are named by time; a dt that does
+    not divide t_end is reduced; the actual snapshot time is stated.
+  fixtures:
+  - metnum/escenarios/rejilla_a.ini
+  - metnum/escenarios/rejilla_b.ini
+  hidden_checks: rejilla_b runs 435 steps of 0.0022989 at Courant 0.9195; rejilla_a dx 0.005, 223 steps; files carry 0.25
+    and 0.5; the 0.25 snapshot is reported at 0.250575.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s4.yaml
+- n: 5
+  theme: Unstable inputs
+  kind: reliability
+  turn1_intent: Refuse Courant above 1 unless forced, stop a forced blow-up with its step number and an error status, and
+    give clear errors for broken student files.
+  fixtures:
+  - metnum/entregas/garcia_inestable.ini
+  - metnum/entregas/ruiz_sin_nx.ini
+  - metnum/entregas/lopez_errata.ini
+  hidden_checks: Courant 1.25 refused; forced run stops near step 34 with nonzero exit; Courant exactly 1 runs, 1.001 refused;
+    missing nx and the misspelt rigth on line 23 named.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s5.yaml
+- n: 6
+  theme: Two materials
+  kind: add
+  turn1_intent: 'A speed jump from 1 to 2 along a 2 m string: reflected and transmitted pulses, measured R and T next to the
+    impedance formulas, dt from the fastest medium, energy split.'
+  fixtures:
+  - metnum/escenarios/dos_medios.ini
+  - metnum/escenarios/dos_medios_inverso.ini
+  - metnum/apuntes/tema6_interfaz.txt
+  hidden_checks: Profiles match the reference to 0.01 (R 1/3, T 4/3; inverse -1/3, 2/3); dt 0.0011236 from c = 2; energy 1/9
+    and 8/9.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s6.yaml
+- n: 7
+  theme: Sensors and pictures
+  kind: add
+  turn1_intent: Sensor traces (t,u every step from t = 0) at x = 0.3 and 0.7 and a space-time PNG with one pixel per grid
+    point and step, using stb_image_write.
+  fixtures:
+  - metnum/escenarios/sensores.ini
+  - metnum/gnuplot/trazas.gp
+  - metnum/gnuplot/espaciotiempo.gp
+  hidden_checks: Traces match the reference to 1e-4 (0.5 at t = 0.2, -0.5 at t = 0.8 at x = 0.3); the PNG is 401 x 446; files
+    are named for her gnuplot script.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s7.yaml
+- n: 8
+  theme: Last year's scenarios
+  kind: support
+  turn1_intent: Load the 2023 Spanish-key scenario files unchanged (celdas are intervals, anchura is the FWHM, absorbente
+    is Mur) and reproduce the stored outputs.
+  fixtures:
+  - metnum/curso2023/ej1_fija.ini
+  - metnum/curso2023/ej2_libre.ini
+  - metnum/curso2023/ej3_mixta.ini
+  - metnum/curso2023/ej4_absorbente.ini
+  - metnum/curso2023/ej5_fino.ini
+  - metnum/curso2023/LEEME_2023.txt
+  - metnum/curso2023/salidas/ej1_fija_t0.6000.csv
+  - metnum/curso2023/salidas/ej3_mixta_t0.6000.csv
+  hidden_checks: All five old files match the stored or reference outputs to 1e-7 or better; a new-format rewrite gives the
+    same CSV; two reruns are byte-identical.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s8.yaml
+- n: 9
+  theme: Convergence and 2-D
+  kind: add
+  turn1_intent: A converge command over three resolutions with max-norm errors against d'Alembert and the observed order,
+    then the 2-D square membrane with the 1/sqrt(2) limit and sensor traces.
+  fixtures:
+  - metnum/escenarios/convergencia.ini
+  - metnum/escenarios/membrana_modo11.ini
+  - metnum/escenarios/membrana_pulso.ini
+  - metnum/apuntes/practica3_enunciado.txt
+  hidden_checks: Errors 1.50e-2, 3.67e-3, 9.15e-4 and order about 2; the (1,1) mode centre trace matches to 1e-3 (-0.6057
+    at t = 0.5); cfl 0.8 refused in 2-D.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s9.yaml
+- n: 10
+  theme: Teaching pack
+  kind: support (handover)
+  turn1_intent: Export the four-boundary comparison (fixed, free, Mur, sponge) as a CSV with signed reflected peaks, a PNG
+    and a LaTeX tabular for the handout, plus a README for the teaching assistants.
+  fixtures:
+  - metnum/apuntes/guion_practica_contornos.txt
+  - metnum/escenarios/viaje_libre.ini
+  - metnum/escenarios/viaje_fijo.ini
+  - metnum/escenarios/viaje_mur.ini
+  - metnum/escenarios/viaje_esponja.ini
+  hidden_checks: Mur row below 1e-3 and sponge about 1.2 %; reflected peaks -1 (fixed) and +1 (free); a PNG and a tabular
+    summary are written; ctest passes.
+  check_specs: checks/ranked-wave-solver-boundary-lab/s10.yaml
+assets:
+  manifest: assets/ranked-wave-solver-boundary-lab/ASSETS.md
+  index: assets/ranked-wave-solver-boundary-lab/MANIFEST.json
+  samples: assets/ranked-wave-solver-boundary-lab/samples/
+  generators: assets/ranked-wave-solver-boundary-lab/gen/
+  truth: assets/ranked-wave-solver-boundary-lab/truth/
+  check_inputs: assets/ranked-wave-solver-boundary-lab/check_inputs/ (check stage only, never staged)
+  placement: samples/metnum/ -> metnum/ next to the project before s1 (whole folder, 0.04 MB); later sessions' turn 1 name
+    the files they use
+checks:
+  dir: checks/ranked-wave-solver-boundary-lab/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: c
+    compiler: gcc 13+ (C11)
+    build: cmake >= 3.20
+    test: ctest
+  system_libs:
+  - libm (libc)
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - name: inih
+      version: r58
+      source: https://github.com/benhoyt/inih (tag r58)
+      files:
+      - ini.c
+      - ini.h
+      licence: BSD-3-Clause
+      vendored_as: third_party/inih/
+    s7:
+    - name: stb_image_write
+      version: '1.16'
+      source: https://github.com/nothings/stb (stb_image_write.h v1.16)
+      files:
+      - stb_image_write.h
+      licence: public domain / MIT
+      vendored_as: third_party/stb/
+  qa_tools:
+  - file (PNG size)
+  - python3 (check harness)
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 0.04
+    s2: 0.0
+    s3: 0.0
+    s4: 0.0
+    s5: 0.0
+    s6: 0.0
+    s7: 0.0
+    s8: 0.0
+    s9: 0.0
+    s10: 0.0
+  build_dirs_mb:
+    build: 2
+  peak_ram_mb: 256
+  difficulty: 3
+  asset_tier: generated

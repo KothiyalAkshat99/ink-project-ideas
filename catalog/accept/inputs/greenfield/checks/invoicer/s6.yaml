@@ -1,0 +1,138 @@
+# invoicer s6 -- S6 — ZUGFeRD hybrid (add, X3)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Every spec starts from a fresh data store (replay_office).
+session: 6
+rules:
+  R_profiles: 'Turn 4: the city''s documents use the XRECHNUNG profile inside the PDF, everyone else EN 16931'
+  R_quarter_folder: 'Turn 6: a quarterly folder for the Steuerberater with all hybrid PDFs and a SHA-256 manifest'
+specs:
+- id: s6.fonts_embedded
+  rule_id: null
+  severity: unmissable
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - issue: '{in:office}/s1/inv_a.txt'
+        date: 03.02.2026
+      show: pdf_fonts:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: AileronOffice
+  - compare: regex
+    value: (?m)\A(?![\s\S]*^\S*Helvetica)
+  - compare: regex
+    value: (?m)\A(?![\s\S]*\bno\s+(?:no|yes)\s+(?:no|yes)\s+\d+\s+\d+\s*$)
+  how_they_know: the Steuerberater's checker says fonts not embedded; every font must be embedded (AileronOffice-Regular.ttf from office/assets)
+  notes: 'pdffonts columns emb/sub/uni: a row with emb = no fails'
+- id: s6.factur_x_attached
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - issue: '{in:office}/s1/inv_a.txt'
+        date: 03.02.2026
+      show: pdf_attachments:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - factur-x.xml
+  how_they_know: the hybrid PDF has the XML inside as factur-x.xml
+- id: s6.pdfa_metadata
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - issue: '{in:office}/s1/inv_a.txt'
+        date: 03.02.2026
+      show: pdf_meta:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: pdfaid:part[^0-9]{0,4}3
+  - compare: regex
+    value: (?i)EN 16931
+  - compare: regex
+    value: factur-x\.xml
+  how_they_know: the PDF/A and ZUGFeRD metadata must say part 3, EN 16931 and the attachment name
+- id: s6.city_profile
+  rule_id: R_profiles
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - take_over: '{in:office}/s4/schule_projekt.txt'
+      - final: '{in:office}/s4/schluss_entwurf.txt'
+        date: 05.05.2026
+      show: pdf_meta:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - XRECHNUNG
+  how_they_know: the city's PDFs use the XRECHNUNG profile
+- id: s6.text_unchanged
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - issue: '{in:office}/s1/inv_a.txt'
+        date: 03.02.2026
+      show: pdf_text:last
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - Größe
+    - €
+  - compare: numeric
+    value: '2693.01'
+    tol: 0.005
+  how_they_know: 'with the new font the invoice still reads the same: umlauts, €, totals'
+- id: s6.quarter_folder
+  rule_id: R_quarter_folder
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - issue: '{in:office}/s1/inv_a.txt'
+        date: 14.01.2026
+      - issue: '{in:office}/s1/inv_b.txt'
+        date: 21.01.2026
+      - issue: '{in:office}/s1/inv_c.txt'
+        date: 02.04.2026
+      show: quarter:2026-Q1
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - 2026-001
+    - 2026-002
+  - compare: not-contains
+    value:
+    - 2026-003
+  - compare: regex
+    value: \b[0-9a-f]{64}\b
+  how_they_know: the Q1 folder holds the two January invoices with their SHA-256, not the April one
+  notes: literal from the spec's own setup (two invoices dated in Q1, one in Q2)

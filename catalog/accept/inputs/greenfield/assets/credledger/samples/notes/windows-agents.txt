@@ -1,0 +1,17 @@
+2026-10-05 — Windows build agents
+
+Since September 70 repositories build on the new Windows agents. Their gitleaks step was set up by the build team
+for the code-scanning view, so it writes SARIF 2.1.0 (`--report-format sarif`), not JSON; reports-windows/ has the
+first batch, plus two JSON reports from agents still on the old step.
+
+What went wrong on Monday when I pushed them through credl:
+- SARIF refused ("not an array"). The finding is in runs[].results[]: ruleId, locations[0].physicalLocation:
+  artifactLocation.uri (the file), region.startLine, region.snippet.text (the secret); partialFingerprints has
+  commitSha, author, email, date (ISO 8601 with the agent's offset, e.g. -04:00).
+- The JSON ones start with a UTF-8 BOM and have CRLF line ends.
+- Paths come with backslashes (config\prod.env): owners came out wrong and the same place counted twice.
+- For ledgerdb-password the secret carries the line's trailing carriage return, so the same password got a second
+  credential id: 41 "new" credentials that were not new.
+
+Rule from now on, whatever the format: `\` in a path is `/`; whitespace (CR, LF, space, tab) at the end of a secret is
+not part of it. A Windows report of commits we already have must change nothing.

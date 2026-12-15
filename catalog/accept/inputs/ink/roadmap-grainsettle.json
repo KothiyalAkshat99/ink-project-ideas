@@ -1,0 +1,65 @@
+{
+  "project": "grainsettle",
+  "about": "I am the business systems developer at a farmer-owned grain co-op with four country elevators; the settlement program on our IBM i is twenty years old and every board schedule change costs a patch, and I want to replace it step by step with an offline Kotlin tool that reads the scale houses' tickets, grades them, applies the board's shrink, drying and discount schedule by crop year, keeps re-grades as an audit trail, settles crop-share loads against members' contracts, prices storage and delayed-price lots, posts a ledger, pays members by NACHA file or check with checkoffs and liens, and reconciles the old program's season before we switch it off.",
+  "persona": "Business systems developer at a four-elevator farmer-owned grain co-op in northwest Kansas, ex-Java ERP integrator writing Kotlin, replacing the IBM i settlement program",
+  "empty": "Empty project folder next to Lena's coop/ folder (scale exports, schedules, contracts, bids, payments set-up, the old program's export). Temurin JDK 21 and Maven 3.9.9 are installed; ~/.m2/repository is pre-filled offline with kotlin-stdlib/kotlin-maven-plugin 2.0.21, clikt-jvm 5.0.1, commons-csv 1.12.0, kotlin-test-junit5 2.0.21, junit-jupiter 5.11.3 and the Maven plugins (compiler, resources, jar, surefire, shade, install, clean); sqlite-jdbc 3.47.1.0 is added before s6. The model writes pom.xml (Kotlin, shaded jar target/grainsettle.jar). No servers, no browser.",
+  "marker": "pom.xml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Scale tickets, bushels and grades",
+      "goals": "the co-op's settlement program runs on an IBM i whose lease ends next autumn, the contractor who wrote it has retired, and every change the board makes to the discount schedule is a paid patch. Lena wants to replace it step by step with a Kotlin tool, `grainsettle`. First step: a ticket register for the week in `coop/scale/2025-10-06/`, one CSV row per load from the exports of all four scale houses, with net pounds and bushels (BigDecimal, not doubles). Her notes on the exports, crop codes and bushel weights are in `coop/office-notes.txt`. Maven runs offline; the repository is pre-filled with clikt, commons-csv and JUnit, and the office PC has no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? fallback Q) — Hadley's tally shows one load fewer than the register\n- turn 3 (add) — US grade per ticket from the grade table (`coop/grades/usda_grade_limits.txt`); worst factor decides\n- turn 4 (B?) — a Ludell Spur load comes out at minus 20 pounds\n- turn 5 (add) — the elevator managers phone in their daily receipts: loads and bushels per day, elevator and crop as CSV, to compare with theirs",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Shrink, drying and discounts",
+      "goals": "the board adopted the crop-year 2025 schedule (coop/schedules/cy2025.txt, typed from the board's sheet with the order of operations and rounding in its header). Per ticket: weight deduction, moisture shrink, dry bushels, drying charge, and discounts in cents per dry bushel and in dollars, as a worksheet CSV the clerk can check against the old printout; the October week first, then July's wheat (coop/scale/2025-07-wheat/).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (T) — the clerk's five hand-worked tickets as unit tests\n- turn 3 (B?) — 53.5 lb corn gets 4 cents instead of 2\n- turn 4 (add) — July wheat: dockage in half percents\n- turn 5 (B?) — the office mistyped a key and corn settled without shrink",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Re-grades and corrected tickets",
+      "goals": "new data, not a bug report: Ludell Spur's scale office now sends correction records (coop/scale/2025-10-06/corrections_E2.csv: official re-grades, a re-tare, a void, a re-issue to the right customer) and the outside auditor's letter (coop/audit/regrade_letter_2025-10-28.txt) sets the rule: tickets are never edited, a corrected load is settled from its original weights with the new sample, shrink is never applied twice, and she wants a listing of every corrected ticket with dry bushels before and after.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (T) — the auditor's worked example as a test\n- turn 3 (B?) — 21852 shows the first resample, not the appeal\n- turn 4 (add) — the corrected-tickets listing for the auditor\n- turn 5 (B? fallback L) — a record for ticket 20999 vanished",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Contracts, splits and settlement statements",
+      "goals": "settle the sold tickets (disposition C) of a date range: crop-share farms split each load between operator and landlord (coop/farms.csv); each member's shares fill his open contracts for the crop (coop/contracts.csv: cash, forward, basis; delivery windows; bushels already delivered) oldest first, the rest is sold at the day's cash bid of that elevator (coop/bids/cash_bids_2025.csv); basis contracts priced from coop/basis_pricing.csv. A settlement CSV and a printed statement per member net of drying and discounts.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the landlord's third and the tenant's share don't add up to the load\n- turn 3 (add) — basis contracts without a futures price: bushels held, no price yet\n- turn 4 (add) — Darrell, the merchandiser, has members who ask at the window for a best-price option: their loads go to their highest-priced open contract first, not the oldest\n- turn 5 (B? fallback Q) — a contract keyed for a member who doesn't exist",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Storage and delayed price",
+      "goals": "about a third of the fall's loads went to open storage (S) or delayed price (D). Track them as lots per member share, charge storage per the schedule after its free date and the delayed-price service charge from delivery, and price lots from members' pricing requests (coop/pricing/requests_2026q1.csv, January-April 2026, bids in coop/bids/cash_bids_2026h1.csv), oldest lot first, splitting a lot when only part is priced. A month-end accrual report for the accountant.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 1004 asked to price more soybeans than he has; the program priced what it could\n- turn 3 (add) — month-end accrual of storage and DP charges\n- turn 5 (T) — a lot priced in three requests",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Crop-year schedules and a ledger",
+      "goals": "growth, not a defect: the 2026 wheat harvest starts (coop/scale/2026-07-wheat/) under the board's 2026 schedule (coop/schedules/cy2026.txt) while 2025 lots are still open and old-crop corn arrives until 31 August (coop/scale/2026-08-31/E2.csv). Schedules become versions keyed by crop year (wheat from 1 June, fall crops from 1 September), the arithmetic a pure engine, issued statements and ledger lines are stored (sqlite-jdbc now in the repository) so a reprint is the issued statement, and the accountant gets a GL export by her account map (coop/accounting/gl_map.txt).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 2026 wheat settled on the 2025 sheet when the 2026 file was forgotten\n- turn 3 (add) — GL export by the accountant's map\n- turn 4 (add) — stored statements and reprint",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Application order made explicit",
+      "goals": "the board adopted signed application instructions for the 2026 harvest (coop/board/minutes_2026-08-11.txt): a member lists his open contracts in the order he wants them filled, so the session-4 best-price setting is folded into the instructions and goes. Remove it with a clear message if anyone tries, keep oldest-first as the default, and add members' signed instructions (coop/apply-instructions.csv: contracts in the member's order, then oldest-first). Issued statements stand as issued.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — an instruction lists a contract that isn't his\n- turn 3 (Q) — why removing the option does not change issued statements (explain only)",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Checkoffs, liens and the ACH file",
+      "goals": "pay the settlement: checkoffs per crop (coop/payments/deductions.txt), members paid by ACH with the bank's NACHA file (coop/payments/banks.csv, ach_setup.txt; PPD credits) or by check; members with a lender's lien on the crop (coop/payments/liens.csv) get a check to member and lender. A payment listing and a check register as CSV; dry run on last October's week with pay date 18 September 2026.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — a lien member's money went by ACH\n- turn 3 (B?) — the bank's portal rejects the file\n- turn 4 (add) — refuse routing numbers that fail the check digit",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Paid storage ends",
+      "goals": "the board ended paid storage from 1 September 2026 (coop/board/minutes_2026-08-25.txt). Remove the storage charge and accrual built in session 5; storage lots still open were converted to delayed price on 1 September with the office's final storage amounts (coop/storage/conversion_2026-09-01.csv), after which only the daily delayed-price charge runs from the conversion date. Old schedule files with storage lines must not break settlement; price the September requests (coop/pricing/requests_2026-09.csv).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the old 2026 sheet with storage lines now errors\n- turn 3 (T) — a converted lot priced in two requests",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The old system's season, reconciled",
+      "goals": "before the IBM i goes back, the auditor wants crop year 2025 reconciled: read the old program's settlement export (coop/legacy/SETL2025.DAT, layout in SETL_LAYOUT.txt: fixed width, implied decimals, manual adjustment records) and compare it ticket by ticket with the new settlement of the whole season (coop/season/tickets_cy2025.csv, corrections_cy2025.csv): matches, differences, tickets in only one, and the office's manual adjustments listed apart. A summary and an exceptions CSV.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the AJ lines show as unmatched tickets\n- turn 3 (L) — the whole season: how long\n- turn 4 (Q) — why 21856 is only-old and 21856A only-new (explain only)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "idea": "ranked-transfer-buffer-sensitivity-lab",
+  "starter": {
+    "language": "Go 1.21+",
+    "marker": "go.mod",
+    "build": "GOFLAGS=-mod=vendor GOTOOLCHAIN=local go build -o bin/connbuf ./cmd/connbuf",
+    "test": "GOFLAGS=-mod=vendor GOTOOLCHAIN=local go test ./...",
+    "starter": "Empty project folder with Henrik's gtfs/ export and a vendor/ folder with cobra (go.mod, go.sum, vendor/modules.txt prepared); the model writes the module, cmd/connbuf and the packages.",
+    "dependencies": {
+      "1": [
+        "github.com/spf13/cobra v1.8.1",
+        "github.com/spf13/pflag v1.0.5",
+        "github.com/inconshreveable/mousetrap v1.1.0"
+      ],
+      "4": [
+        "gopkg.in/yaml.v3 v3.0.1"
+      ],
+      "5": [
+        "gonum.org/v1/gonum v0.15.1"
+      ],
+      "6": [
+        "google.golang.org/protobuf v1.35.2"
+      ]
+    }
+  },
+  "sessions": [
+    {
+      "n": 1,
+      "fixtures": "`gtfs/rutedata-2026-vaar.zip`.",
+      "expected": "410-I-0705: dep Bjørkhaug 07:05, arr Vossgata 07:31; train 1807 (L4-N-0724) dep 07:42, arr Hovland 08:27; 11 min.; Last southbound train L4-S-2345 arrives Vossgata 24:30, night bus 410-U-2440 leaves 24:40 (service day kept).; Route 412 runs 21 weekdays in March 2026 (calendar_dates removes 13 March); others 22.; A feed with calendar_dates.txt only (no calendar.txt) gives the same trip.; stops.txt starts with a UTF-8 BOM; the first column still reads as stop_id.; `go test ./...` passes offline."
+    },
+    {
+      "n": 2,
+      "fixtures": "`gtfs/transfers.txt`, `notes/CONNECTIONS.txt`.",
+      "expected": "155 planned connections on 2 March (both interchanges).; 17 impossible: every 412 arriving at :45 to the southbound train at :52 (transfers.txt says 8 min over the footbridge, 7 min gap).; transfers.txt VSG:2 → VSG:B1 = 0 s flagged as an export error; the Vossgata default (4 min) used.; L4-S-0705 → 412-U-0755: 5 min gap, 4 min default, 1 min slack.; L4-S-2345 → 410-U-2440 is a connection (10 min, service day).; Same route never connects (the train with itself)."
+    },
+    {
+      "n": 3,
+      "fixtures": "`avl/avl-2026-03.csv`, `rail/togdata-2026-03.csv`.",
+      "expected": "2,998 observed connections, 94 breaks (impossible-by-plan connections reported separately).; L4-S-0705 → 412-U-0755: observed 18, broke 2.; 19 March: the late train's \"00:52\" is service-day 24:52 → the 24:40 night bus broke (1 of 20).; 13 March: 412 cancelled → 412-I-0702 → L4-N-0724 observed 19 (one logger gap), never a break.; 25 duplicated AVL rows counted once; 58 blank rows unobserved.; The bar chart is written as an SVG file."
+    },
+    {
+      "n": 4,
+      "fixtures": "`survey/overgang-telling-2026-02.csv`, `options/a-415-hold.yaml`, `options/b-412-hold.yaml`, `notes/MODEL.txt`.",
+      "expected": "Passengers lost in March: today 652.9; 415 hold 315.5; 412 hold 355.2 → the 415 hold wins.; Breaks: 94 / 46 / 51.; A connection the survey did not count (412-I-0719 → 410-U-0758) has 0 riders.; The 412-only rows are unchanged by the 415 option."
+    },
+    {
+      "n": 5,
+      "fixtures": "none new.",
+      "expected": "94 broken instances; 3 with no alternative: 19 March 24:40 night bus; 19 and 20 March 22:38 415.; A missed 07:55 412 → the 08:25, 30 minutes later.; p50 and p90 of extra waiting: 60 minutes (empirical quantile).; The next departure must itself be reachable (its actual time against the actual arrival)."
+    },
+    {
+      "n": 6,
+      "fixtures": "`rt/2026-04-14/tripupdates-*.pb`, `notes/gtfs-rt-fields.txt`.",
+      "expected": "L4-S-0705 → 415-U-0738 (Eikeland): first predicted breaking at the 07:08:00 snapshot (local); it did break.; 16 of the 21 connections arriving 06:40–09:00 were at risk at some point; 5 predicted breaking.; Times are local (CEST), not UTC (05:08 would be wrong).; Delay-only trips (e.g. 410-U-0758) get predicted times from the schedule + delay.; The stalled re-sent snapshots (same header timestamp) are noticed."
+    },
+    {
+      "n": 7,
+      "fixtures": "`gtfs/rutedata-2026-04.zip`, `notes/vossgata-heis-ute.txt`.",
+      "expected": "Bus bay → platform 2: 105 s by stairs, 145 s step-free, 410 s step-free during the outage (the exit gate is one-way out of the platform); platform 2 → bay: 200 s step-free during the outage.; On 21 April a step-free passenger from 412-I-0719 cannot make L4-S-0705 (470 s needed, 420 s gap); 17 such.; By the stairs the same change is possible (165 s, slack 255 s).; On 14 April (before the outage) step-free is possible.; Eikeland still uses transfers.txt."
+    },
+    {
+      "n": 8,
+      "fixtures": "`scenarios/hold-412.yaml`, `scenarios/replay-415.yaml`.",
+      "expected": "The 104 connections the 412 hold does not touch have identical results before and after.; Running the same scenario twice gives the same bytes.; L4-S-1605 → 412-U-1655 break rate ≈ 0.21 before (March), 0 after.; replay-415 gives the s4 numbers (652.9 → 315.5)."
+    },
+    {
+      "n": 9,
+      "fixtures": "`gtfs/rutedata-2025-2026-hele-nettet.zip`, `avl/` (252 `.csv.gz`), `rail/togdata-2025-04_2026-03.csv`.",
+      "expected": "Observed and broken totals = reference (1,033,176 observed, 106,330 broken).; Per interchange (VSG 1,821 broken; EIK 4,715).; 410-I-0705 → L4-N-0724 observed on 250 days (9 holidays removed, logger gaps).; Under 60 s; peak memory under 1 GB."
+    },
+    {
+      "n": 10,
+      "fixtures": "none new.",
+      "expected": "Note says 652.9 → 315.5 passengers lost (the 415 hold).; sha256 of the feed zip and the March AVL file in the note.; Exported twice → identical files.; `--avl FILE` → non-zero exit naming its replacement.; No HTML."
+    }
+  ]
+}

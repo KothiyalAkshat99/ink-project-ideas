@@ -1,0 +1,183 @@
+# One-page card for ranked-pitch-bend-channel-allocator (bendroute) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-pitch-bend-channel-allocator.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: bendroute-i1
+idea: ranked-pitch-bend-channel-allocator
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: bendroute-i1
+ses_prefix: gfbr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'bendroute: an offline Rust library + CLI (midly, clap, serde; insta and proptest for tests) that reads guitar-tracker
+  MIDI takes with bend-lane sidecars and routes each bent note to an MPE member channel by a stated deterministic rule: sharing
+  by curve identity, zone order, overflow fallback, release tails, bend-range changes with RPN resend and clamping, pins,
+  block-size invariance, a 10k-notes/s real-time path, and a regression pack with replay. No web output.'
+stack:
+  language: Rust stable, cargo --offline with vendored crates, cargo test
+  deps_by_session:
+    s1:
+    - midly 0.5.3
+    - clap 4.5.23
+    - serde 1.0.215
+    - serde_json 1.0.133
+    s2:
+    - insta 1.41.1 (dev)
+    s5:
+    - proptest 1.5.0 (dev)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Tobias Lindqvist, 35, Rust plugin
+    developer at a three-person music-software company, MPE and Standard MIDI File details'
+roadmap:
+- n: 1
+  theme: Read notes and bends
+  kind: add
+  turn1_intent: 'The plugin''s channel allocator steals channels while notes are still releasing, so customers playing hardware
+    polysynths in MPE mode hear strings jump. Tobias wants its replacement outside the plugin first, tested and easy to
+    point at a customer''s take: `bendroute`, a Rust library + CLI for the channel routing. First: read a take (`takes/riff.mid`,
+    a Standard MIDI File from the tracker) together with its bend-lane export (`takes/riff.bends.json`, curves in cents
+    at absolute ticks, matched to notes by track, tick and pitch) and print every note with its on/off ticks, pitch, velocity
+    and curve as CSV he can diff. midly, clap, serde and serde_json are vendored; nothing else, no internet.'
+  fixtures:
+  - takes/riff.mid
+  - takes/riff.bends.json
+  hidden_checks: 46 notes; vel-0 offs; curves; FIFO retrigger; orphan warned; truncated file error.
+- n: 2
+  theme: Separate channels
+  kind: add
+  turn1_intent: 'two strings bending differently at the same time pull each other along when they sit on one channel (SUP-418).
+    First step, only the decision: every note gets the lowest idle member channel of a lower zone (manager 1, members 2
+    to 16), and `bendroute` prints who went where as CSV (tick, pitch, channel, status). He checks it on `takes/duo.mid`
+    with its bend export.'
+  fixtures:
+  - takes/duo.mid
+  - takes/duo.bends.json
+  hidden_checks: Duo assignment; lowest idle channel; bend values; MCM + RPN 0.
+- n: 3
+  theme: Share when equal
+  kind: add
+  turn1_intent: 'strummed chords use far too many channels: six unbent strings take six of them, and a whammy bar moves
+    all strings alike but still spreads the chord out (`takes/strums.mid`). Notes that bend in exactly the same way, or
+    not at all, can ride one channel, always the lowest that fits; notes that bend differently never share.'
+  fixtures:
+  - takes/strums.mid
+  - takes/strums.bends.json
+  hidden_checks: Strums in 4 channels; flat and whammy chords share; bent string apart; duo unchanged.
+- n: 4
+  theme: Running out
+  kind: add
+  turn1_intent: 'Limited zones: report overflow at its tick; flat fallback, else drop.'
+  fixtures:
+  - synths/zone-lower-3.json
+  - synths/zone-lower-15.json
+  - synths/zone-upper-2.json
+  hidden_checks: Zone-3 assignment; overflow at 3892 flat and reported; upper zone order; bad zone refused.
+- n: 5
+  theme: Release tails
+  kind: reliability
+  turn1_intent: 'SUP-431: the end of a pad chord bends when the next chord''s top voice glides, because the channel is handed
+    on at note-off while the old note is still fading. A channel must stay busy until the release of its patch is over:
+    `synths/patches.json` has the release times in ms, `takes/pad-swells.mid` is the customer''s take. The ms become ticks
+    at the file''s tempo, rounded up.'
+  fixtures:
+  - synths/patches.json
+  - takes/pad-swells.mid
+  - takes/pad-swells.bends.json
+  hidden_checks: Glass Pad assignment; glide waits for the tail; organ none; flat tails share.
+- n: 6
+  theme: Bend range changes
+  kind: add
+  turn1_intent: 'SUP-437: mid-song the patch switches (program 25, `Pluck (+-2)`, range 2 semitones); in the MPE file the
+    bends from that tick on must be rescaled to 14-bit for ±2, and RPN 0 resent on the member channels.'
+  fixtures:
+  - takes/song-patch-change.mid
+  - takes/song-patch-change.bends.json
+  hidden_checks: RPN resent at 15360; rescaled values; clamping; clamps listed; assignment unchanged.
+- n: 7
+  theme: Host blocks
+  kind: support
+  turn1_intent: 'SUP-440: in the plugin nobody has the whole song: events arrive in host blocks of 64 or 512 samples at
+    48 kHz (`host/host-session.json`), and at 512 a few notes end on other channels than at 64. `bendroute` should be able
+    to run a take the way the plugin does, block by block, and give exactly what the whole file gives.'
+  fixtures:
+  - host/host-session.json
+  hidden_checks: 64/512 equal whole file; 441 through the tempo change; repeatable.
+- n: 8
+  theme: Pins
+  kind: add
+  turn1_intent: 'SUP-452: the lead patch on a customer''s hardware synth listens on channel 2 only, so the Lead track has
+    to stay there, whatever the others do. Read the pin file (`pins/lead-on-2.json`), put that track on its channel and
+    keep everything else off it; `takes/band-take.mid` is the take.'
+  fixtures:
+  - takes/band-take.mid
+  - takes/band-take.bends.json
+  - pins/lead-on-2.json
+  hidden_checks: Pinned assignment; channel 2 exclusive; conflict at 6720 reported.
+- n: 9
+  theme: Real-time path
+  kind: optimise
+  turn1_intent: 'before the allocator goes into the plugin it has to keep up on the audio thread. The worst texture he could
+    make is `takes/stress-dense-10k.mid`, 10,000 notes a second with bends: run in 512-sample blocks it must route far faster
+    than real time, and the normal takes must come out as before.'
+  fixtures:
+  - takes/stress-dense-10k.mid
+  - takes/stress-dense-10k.bends.json
+  hidden_checks: Stress under 20 s / 400 MB; totals; small takes unchanged.
+- n: 10
+  theme: Regression pack
+  kind: handover
+  turn1_intent: 'the allocator goes to a colleague, and the six support tickets that started it must never come back (`tickets/support-tickets.md`).
+    Each ticket becomes a regression case: the take, the zone, patch or pins it needs, and the assignment and events that
+    are right. `bendroute` exports them as one pack folder that can be reviewed as a diff.'
+  fixtures:
+  - tickets/support-tickets.md
+  hidden_checks: Six ticket cases; replay passes and names them; stable export.
+assets:
+  manifest: assets/ranked-pitch-bend-channel-allocator/ASSETS.md
+  file_manifest: assets/ranked-pitch-bend-channel-allocator/MANIFEST.json
+  samples: assets/ranked-pitch-bend-channel-allocator/samples/
+  generators: assets/ranked-pitch-bend-channel-allocator/gen/
+  truth: assets/ranked-pitch-bend-channel-allocator/truth/
+  check_inputs: assets/ranked-pitch-bend-channel-allocator/check_inputs/
+checks:
+  dir: checks/ranked-pitch-bend-channel-allocator/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: rust
+    version: stable >= 1.80 (edition 2021)
+    tools:
+    - cargo (offline, vendored)
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      cargo:
+      - midly@0.5.3
+      - clap@4.5.23 (features derive)
+      - serde@1.0.215 (features derive)
+      - serde_json@1.0.133
+    s2:
+      cargo:
+      - insta@1.41.1 (dev-dependency)
+    s5:
+      cargo:
+      - proptest@1.5.0 (dev-dependency)
+    s3-s4, s6-s10:
+      cargo: []
+  check_host_tools:
+  - cargo / rustc (build the snapshot)
+  display: headless
+  staging_per_session_mb: 3
+  build_dirs_mb:
+    vendor: 35
+    target: 400
+  difficulty: 4
+  asset_tier: generated

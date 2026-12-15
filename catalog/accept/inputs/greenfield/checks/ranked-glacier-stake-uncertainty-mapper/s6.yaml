@@ -1,0 +1,41 @@
+# stakeflow (ranked-glacier-stake-uncertainty-mapper) s6 -- Lost and new stakes (add). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 6
+specs:
+- id: s6.unmatched
+  severity: unmissable
+  action:
+    name: pair_visits
+    args:
+      earlier: '{in:a}'
+      later: '{in:b}'
+      renames: '{in:rn}'
+  inputs: &id001
+    a: samples/survey/exports/2026-04_stakes.csv
+    b: samples/survey/exports/2026-09_stakes.csv
+    bm: samples/survey/benchmarks.csv
+    rn: samples/survey/renames.csv
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)S07.{0,80}(unmatched|no (partner|pair|match)|not paired|lost|melted|missing)|(unmatched|not paired|lost|missing)[^\n]{0,80}S07
+  - compare: regex
+    of: all
+    value: (?i)S31.{0,80}(new|unmatched|no (partner|pair|match)|not paired)|(new|unmatched)[^\n]{0,80}S31
+  how_they_know: S07 melted out and S31 is new; both must be listed, not paired
+- id: s6.no_s07_motion
+  action:
+    name: stake_motion
+    args:
+      earlier: '{in:a}'
+      later: '{in:b}'
+      benchmarks: '{in:bm}'
+      stake: S07
+      renames: '{in:rn}'
+      exclude_later: BM2
+  inputs: *id001
+  expected:
+  - compare: no-crash
+  - compare: not-contains
+    value:
+    - S31
+  how_they_know: S07 gets a displacement from S31 four metres away

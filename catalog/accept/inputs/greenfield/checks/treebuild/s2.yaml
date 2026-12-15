@@ -1,0 +1,140 @@
+# treebuild s2 -- UPGMA, models, gap policy (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 2
+rules:
+  R_gap_policy: 'Turn 4: complete deletion drops every column with a gap; pairwise keeps per pair'
+  R_undefined_distance_s2: 'Turn 6: a model that cannot be computed for a pair gives NA and a warning, other models stay defined'
+  R_rates: NJ is not fooled by a fast lineage the way UPGMA is
+  R_gamma_dist: 'Turn 3: JC and K2P distances with a gamma shape parameter (alpha 0.5), gaps left out per pair.'
+  R_tn93: 'Turn 6: the Tamura-Nei distance for every pair, gaps left out per pair.'
+specs:
+- id: s2.complete_deletion
+  severity: major
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: k2p
+      gamma: ''
+      deletion: complete
+      min_overlap: ''
+      format: csv
+  rule_id: R_gap_policy
+  inputs:
+    aln: samples/data/s2/gappy.fasta
+  expected:
+  - compare: csv-equal
+    truth: truth/s2_k2p_complete_deletion.csv
+    tol: 1.0e-06
+  how_they_know: K2P on the 356 sites without gaps in any sequence
+- id: s2.gamma_pairwise
+  rule_id: R_gamma_dist
+  severity: unmissable
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: k2p
+      gamma: '0.5'
+      deletion: pairwise
+      min_overlap: ''
+      format: csv
+  inputs:
+    aln: samples/data/s2/gappy.fasta
+  expected:
+  - compare: csv-equal
+    truth: truth/s2_k2p_gamma05_pairwise.csv
+    tol: 1.0e-06
+  how_they_know: gamma-corrected K2P (alpha 0.5) with pairwise deletion
+- id: s2.tn93
+  rule_id: R_tn93
+  severity: major
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: tn93
+      gamma: ''
+      deletion: pairwise
+      min_overlap: ''
+      format: csv
+  inputs:
+    aln: samples/data/s2/gappy.fasta
+  expected:
+  - compare: csv-equal
+    truth: truth/s2e_tn93_pairwise.csv
+    tol: 1.0e-06
+  how_they_know: Tamura-Nei for every pair, pairwise deletion
+- id: s2.tn93_na_pair
+  severity: major
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: tn93
+      gamma: ''
+      deletion: ''
+      min_overlap: ''
+      format: csv
+  rule_id: R_undefined_distance_s2
+  inputs:
+    aln: samples/data/s2/tn93_na.fasta
+  expected:
+  - compare: regex
+    of: result
+    value: \bNA\b
+  - compare: numeric
+    of: result
+    value: 0.0625813729
+    tol: 1.0e-06
+  how_they_know: the NA_pair sequences have so many A-G changes that TN93 is undefined (NA) while the control pair is 0.0626
+- id: s2.upgma_ties
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: upgma
+      input: '{in:inp}'
+      model: ''
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --pair
+      - W
+      - X
+      only: pair
+  inputs:
+    inp: samples/data/s2/ties.csv
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 4.0
+    tol: 1.0e-06
+    match: first
+  how_they_know: W and X merge first at height 2 (first minimum in the matrix), so W–X = 4
+- id: s2.rates_nj_true_split
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: k2p
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --split
+      - Batrachyla_taeniata,Batrachyla_leptopus
+      only: split.present
+  rule_id: R_rates
+  inputs:
+    inp: samples/data/s2/rates.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 1
+    tol: 0
+    match: first
+  how_they_know: NJ with K2P keeps the two Batrachyla together although B. taeniata evolves fast

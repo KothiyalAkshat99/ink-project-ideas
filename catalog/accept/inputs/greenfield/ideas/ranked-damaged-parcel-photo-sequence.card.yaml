@@ -1,0 +1,176 @@
+# One-page card for ranked-damaged-parcel-photo-sequence (dockproof) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-damaged-parcel-photo-sequence.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: dockproof-i1
+idea: ranked-damaged-parcel-photo-sequence
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: dockproof-i1
+ses_prefix: gfdp
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'dockproof: an offline C#/.NET 8 claims-desk tool (MetadataExtractor, xUnit; Avalonia 11 desktop window with Avalonia.Headless
+  snapshots from s3) behind a CLI that matches handheld photos to WMS scan checkpoints (UTC vs local EXIF, consignment/device
+  linking, ambiguity), keeps multi-coder condition codes, calls first damage with gaps and disputes, corrects per-handheld
+  clocks, redacts label photos and strips GPS, flags stale decisions after late photos and exports a carrier claim ZIP with
+  SHA256SUMS and a withheld list. No web output.'
+stack:
+  language: C# 12 on .NET 8, local NuGet feed, dotnet build, xUnit
+  deps_by_session:
+    s1:
+    - MetadataExtractor@2.8.1
+    - XmpCore@6.1.10.1
+    - xunit@2.9.2
+    - xunit.runner.visualstudio@2.8.2
+    - Microsoft.NET.Test.Sdk@17.11.1
+    s3:
+    - Avalonia@11.2.3
+    - Avalonia.Desktop@11.2.3
+    - Avalonia.Themes.Fluent@11.2.3
+    - Avalonia.Skia@11.2.3
+    - Avalonia.Headless@11.2.3
+    - SkiaSharp@2.88.9
+    - SkiaSharp.NativeAssets.Linux.NoDependencies@2.88.9
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Sanne de Wit, 37, warehouse systems
+    analyst at a 3PL warehouse near Rotterdam, writes C#/.NET for the WMS integrations, careful that no photo never means
+    no damage'
+roadmap:
+- n: 1
+  theme: Import
+  kind: add
+  turn1_intent: 'carriers reject half of the warehouse''s damage claims because the photos cannot be tied to a checkpoint,
+    so Sanne wants a C# tool, `dockproof`, for the claims desk that puts each parcel''s photos and scans together. First:
+    read the day''s handheld photos (`claims/photos_2026-11-03/`) and the WMS scan export (`claims/scans_2026-11-03.csv`),
+    take the SSCC from the file name and the time from EXIF, and list per photo which parcel checkpoint it belongs to: the
+    scan of that parcel nearest in time, at most 5 minutes away; photos that fit nothing listed as unmatched. MetadataExtractor
+    and xUnit are in `packages/`; nothing else, no internet.'
+  fixtures:
+  - claims/photos_2026-11-03/
+  - claims/scans_2026-11-03.csv
+  hidden_checks: UTC vs local EXIF; missing offset tag; 00 prefix; photo before scan; unmatched with reason.
+- n: 2
+  theme: Consignments
+  kind: add
+  turn1_intent: Tie consignment-named and unnamed photos to a parcel by handheld and time; never share a photo between parcels.
+  fixtures: []
+  hidden_checks: consignment filter; ambiguous pair 26 s apart never guessed.
+- n: 3
+  theme: Desktop timeline
+  kind: add
+  turn1_intent: 'Avalonia window: a parcel''s checkpoints in order with local times and thumbnails; headless snapshot PNG
+    + state export.'
+  fixtures: []
+  hidden_checks: headless state in order; PNG written; local times; consignment photo shown.
+- n: 4
+  theme: Condition codes
+  kind: add
+  turn1_intent: Import condition codes; per parcel the first damaged checkpoint and the last OK one before it.
+  fixtures:
+  - claims/condition-codes.txt
+  - claims/coding_2026-11-04.csv
+  hidden_checks: later code wins; DMG refused with line 56; bad rows refused.
+- n: 5
+  theme: No photo is not no damage
+  kind: reliability
+  turn1_intent: Checkpoints without photos are missing evidence; calls across a gap are uncertain.
+  fixtures: []
+  hidden_checks: gap → UNCERTAIN; adjacent CERTAIN; no earlier evidence; timeline shows missing.
+- n: 6
+  theme: Disagreements
+  kind: add
+  turn1_intent: Keep every coder's view; OK against damage on one photo makes the call disputed.
+  fixtures:
+  - claims/coding_fatima_2026-11-05.csv
+  hidden_checks: both views kept; DISPUTED; DENT vs CRUSH not disputed; order-independent.
+- n: 7
+  theme: Clock skew
+  kind: support
+  turn1_intent: Correct photo times per handheld from IT's clock list before matching.
+  fixtures:
+  - claims/device-clocks.csv
+  hidden_checks: putaway photo moves; resync at 12:00 respected; call moves.
+- n: 8
+  theme: Redaction
+  kind: add
+  turn1_intent: Black out marked boxes on label photos, strip GPS, keep originals; baseline JPEG out.
+  fixtures:
+  - claims/labels_2026-11-04/
+  - claims/redact-marks.csv
+  hidden_checks: region black; GPS absent; baseline; time kept; original untouched.
+- n: 9
+  theme: Late photos
+  kind: support
+  turn1_intent: Slot in late photos, recompute calls, flag recorded decisions whose call changed.
+  fixtures:
+  - claims/late_2026-11-05/
+  - claims/coding_late_2026-11-05.csv
+  - claims/claims-desk-decisions.csv
+  hidden_checks: P07 arrived dented; P05 certain; only changed calls stale.
+- n: 10
+  theme: Claim packet
+  kind: handover
+  turn1_intent: Export the carrier claim ZIP for C-119 (photos, redacted label, local timeline, SHA256SUMS, withheld list)
+    + desk guide.
+  fixtures:
+  - claims/carrier-claim-requirements.txt
+  hidden_checks: photos; checksums; withheld out + listed; no GPS; local-time timeline.
+assets:
+  manifest: assets/ranked-damaged-parcel-photo-sequence/ASSETS.md
+  file_manifest: assets/ranked-damaged-parcel-photo-sequence/MANIFEST.json
+  samples: assets/ranked-damaged-parcel-photo-sequence/samples/
+  generators: assets/ranked-damaged-parcel-photo-sequence/gen/
+  truth: assets/ranked-damaged-parcel-photo-sequence/truth/
+  check_inputs: assets/ranked-damaged-parcel-photo-sequence/check_inputs/
+checks:
+  dir: checks/ranked-damaged-parcel-photo-sequence/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: dotnet
+    version: 8.0 SDK
+    tools:
+    - dotnet build
+    - dotnet test
+    - local NuGet folder feed (packages/)
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      nuget:
+      - MetadataExtractor@2.8.1
+      - XmpCore@6.1.10.1
+      - xunit@2.9.2
+      - xunit.runner.visualstudio@2.8.2
+      - Microsoft.NET.Test.Sdk@17.11.1
+    s2:
+      nuget: []
+    s3:
+      nuget:
+      - Avalonia@11.2.3
+      - Avalonia.Desktop@11.2.3
+      - Avalonia.Themes.Fluent@11.2.3
+      - Avalonia.Skia@11.2.3
+      - Avalonia.Headless@11.2.3
+      - SkiaSharp@2.88.9
+      - SkiaSharp.NativeAssets.Linux.NoDependencies@2.88.9
+    s4-s10:
+      nuget: []
+  check_host_tools:
+  - dotnet 8 SDK
+  - python3 (check-time jpegprobe.py, zipfile)
+  - sha256sum
+  display: headless (Avalonia.Headless + Skia, no X server; SkiaSharp NoDependencies native avoids fontconfig)
+  staging_per_session_mb: 0.8
+  build_dirs_mb:
+    packages: 95
+    bin_obj: 150
+  difficulty: 3
+  asset_tier: generated

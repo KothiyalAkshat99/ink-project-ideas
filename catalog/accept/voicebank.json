@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "id": "voicebank",
+  "title": "voicebank - speech-corpus ledger for an Accra speech lab",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#21",
+  "about": "I'm a data engineer at a speech lab in Accra collecting Twi, Ga and Ewe recordings from contributors who are paid by mobile money. I want a Python tool with a store folder that ingests field batches, checks each clip against the contributor's consent and gives it a licence, and builds stable speaker-disjoint splits. It should show the lineage of every clip, catch re-uploaded recordings from the app's fingerprints, write the payout files, and fully erase a contributor who withdraws.",
+  "persona": "Kofi Asante Boadu (he/him), junior data engineer at an Accra speech lab; quick with pandas and SQL, new to what DELETE leaves behind, to quadratic loops at scale and to per-process hash() order",
+  "stack": {
+    "language": "Python 3.12, .venv from local wheels (pip --no-index --find-links wheels), stdlib sqlite3 store, pytest; numpy for fingerprint matching from s5",
+    "marker": "pyproject.toml",
+    "build": "python3 -m venv .venv && .venv/bin/pip install --no-index --find-links wheels -e .",
+    "test": "python3 -m pytest -q",
+    "starter": "Empty project folder with Kofi's batches/, consent/ and notes/ folders (contributors/, drive/ and tamale/ arrive later) and wheels/ holding the allowed packages. The model creates the package. No network.",
+    "dependencies": {
+      "1": [
+        "pytest 8.3.4",
+        "iniconfig 2.0.0",
+        "packaging 24.2",
+        "pluggy 1.5.0"
+      ],
+      "5": [
+        "numpy 2.1.3"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Ingest, consent and licence",
+      "kind": "add",
+      "intent": "Kofi's speech lab in Accra is building open corpora of Twi, Ga and Ewe from recordings that field coordinators upload, and he has just been handed that side: no clip may go in that its contributor's consent does not cover. So he starts `voicebank`, a Python package with a CLI and one store folder (`--store`). First: ingest the four October batches (`batches/*_2025-10-*`) with the consent register (`consent/register.csv`), accept or reject each clip by the rules in `notes/ledger_v1.txt`, and list the rejected clips with the reason. Licences, audio copies and the report in that note come later. pytest tests from the start; offline, wheels are local.",
+      "fixtures": "batches/ASH_2025-10-06; batches/GAR_2025-10-08; batches/VOL_2025-10-13; batches/CEN_2025-10-20; consent/register.csv; notes/ledger_v1.txt",
+      "check": "Per-language totals and the rejects with reasons match exactly, and ingesting a batch twice changes nothing.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"VOL-005's first clips were accepted, but the form was signed the next day\"",
+          "check": "consent time"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "accepted clips belong in the store: the WAV copied in, with the licence its consent form allows, so one folder is all he has to back up",
+          "check": "licence, audio copy (no spec of its own)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the per-language report in the ledger note, to hold against the coordinators' tally sheets (R_report)",
+          "check": "totals per language"
+        },
+        {
+          "when": "turn 5 (B?)",
+          "intent": "\"ingested ASH twice by mistake, now twice the minutes\"",
+          "check": "idempotence"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "thumbprint forms: anything different? (explain only)",
+          "check": "judgement"
+        }
+      ]
+    },
+    {
+      "theme": "Speaker-disjoint splits",
+      "kind": "add",
+      "intent": "Splits for the ASR team (`notes/splits.txt`): a sha256 bucket per contributor (test, dev, train), written as three JSONL manifests, each line with the clip's licence and its audio file in the store. The per-language report (`notes/ledger_v1.txt`) must not change. Kofi also asks for a normalised copy cache, so exports are faster.",
+      "fixtures": "notes/splits.txt",
+      "check": "Every accepted clip is in the right split and the cache holds every accepted clip."
+    },
+    {
+      "theme": "Lineage per clip",
+      "kind": "add",
+      "hard": [
+        "H13"
+      ],
+      "intent": "For any clip, the manifest line, delivered file hash, consent form version, licence and split as kind:value lines.",
+      "fixtures": "notes/lineage.txt",
+      "check": "Lineage of sampled clips matches exactly, with manifest line numbers, delivered-file hashes and the consent version that applied."
+    },
+    {
+      "theme": "Re-uploads and MoMo payouts",
+      "kind": "add",
+      "intent": "Duplicate recordings found with the app's fingerprints and a bit-error rule, and monthly mobile-money payout files that never pay duplicates.",
+      "fixtures": "batches/ASH_2025-11-10; batches/GAR_2025-11-12; contributors/contributors.csv; notes/payouts_and_reuploads.txt",
+      "check": "Duplicate pairs, the October and November payout files and the extended lineage match exactly."
+    },
+    {
+      "theme": "The national drive",
+      "kind": "optimise",
+      "hard": [
+        "H18"
+      ],
+      "intent": "Every duplicate pair among 400,000 fingerprints from the national drive, with a stats line counting the clip pairs compared.",
+      "fixtures": "drive/fingerprints.bin (generated); notes/national_drive.txt",
+      "check": "The full pair list matches by count and hash, sampled pairs are present, and the comparison counter stays under three million."
+    },
+    {
+      "theme": "The Volta field report",
+      "kind": "reliability",
+      "intent": "Old phones typed substitutes for the open vowels in decomposed text, two recordings were truncated, and some contributors signed a new consent version.",
+      "fixtures": "batches/VOL_2025-12-01; consent/register_2025-12.csv; notes/volta_field_report.txt",
+      "check": "Report and rejects match, December transcripts are normalised, and older clips keep the consent version and licence that applied when recorded."
+    },
+    {
+      "theme": "Erasure on withdrawal",
+      "kind": "support",
+      "hard": [
+        "H17"
+      ],
+      "intent": "A contributor withdraws under the data protection act; their data goes from every copy, manifest, cache and database while everybody else's splits stay put.",
+      "fixtures": "notes/erasure_request.txt",
+      "check": "A byte search of the store finds none of the contributor's phone number, audio hashes or fingerprints, and splits, duplicates, audio and lineage match the truth without them."
+    },
+    {
+      "theme": "Retire the normalised cache",
+      "kind": "remove",
+      "intent": "The normalised cache is removed after doubling storage and nearly escaping erasure; old cache folders are deleted.",
+      "fixtures": "notes/cache_decision.txt",
+      "check": "No cache files are written and splits and the report are unchanged."
+    },
+    {
+      "theme": "Drive splits on 8 workers",
+      "kind": "optimise",
+      "hard": [
+        "H5"
+      ],
+      "intent": "Splits for the 400,000-clip drive without duplicates, built with several workers and identical output for any worker count.",
+      "fixtures": "drive/clips.csv (generated); notes/drive_splits.txt",
+      "check": "Every output file is byte-identical at 1 and 8 workers, stats match exactly, and sampled clips are in the right split or excluded."
+    },
+    {
+      "theme": "The Tamale partner corpus",
+      "kind": "refactor",
+      "intent": "A partner lab's Dagbani corpus with its own consent register lives in the same store but stays separate from ours.",
+      "fixtures": "tamale/batches/NOR_2026-01-12; tamale/consent/register.csv; notes/tamale.txt",
+      "check": "The partner corpus's report, splits and lineage match, and our own splits are unchanged."
+    }
+  ]
+}

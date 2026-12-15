@@ -1,0 +1,129 @@
+# shelfmark s7 -- Copies and volumes (add, X2)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks, truth/ and the plans' stated rules; no LLM authoring. Every spec starts from an empty data folder.
+session: 7
+rules:
+  R_sets: 'Turn 3: sets (book + CD) lent together; incomplete return flagged'
+specs:
+- id: s7.third_copy_availability
+  rule_id: null
+  severity: unmissable
+  action:
+    name: library_replay
+    args:
+      setup: &id001
+        catalogue:
+        - '{in:bib}/donnees/export_marc21_sujets.mrc'
+        - '{in:bib}/donnees/export_unimarc.mrc'
+        lecteurs: '{in:bib}/donnees/lecteurs_v2.tsv'
+        loans: '{in:bib}/donnees/loans_excel.csv'
+        copies: '{in:bib}/donnees/exemplaires_ajoutes.tsv'
+      steps: []
+      show: availability:CG680001387
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: \b3\b
+  how_they_know: Le vieux boulanger now has three copies; availability shows them
+- id: s7.copy_returns_independent
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00004455'
+        - L0002
+        - '2026-11-04'
+      - pret:
+        - '00004457'
+        - L0003
+        - '2026-11-04'
+      - retour:
+        - '00004457'
+        - '2026-11-10'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - '00004455'
+  how_they_know: returning copy 2 does not touch the loan of copy 1
+- id: s7.volume_loan
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '90000010'
+        - L0002
+        - '2026-11-04'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - '90000010'
+  how_they_know: volume 2 of the 12-volume BD can be lent on its own
+- id: s7.set_incomplete
+  rule_id: R_sets
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00002305'
+        - L0002
+        - '2026-11-04'
+      - retour:
+        - '00002305'
+        - '2026-11-10'
+      show: loans
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?i)incomplet|incomplete|CD|90000030
+    of: all
+  how_they_know: 'the book came back without its CD: flagged'
+- id: s7.overdue_speed
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: retards:2026-12-01
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: timing
+    max_seconds: 1.5
+  how_they_know: the overdue list answers at once, not one lookup per loan
+- id: s7.migration_keeps_loans
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: loans
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - 00003494
+    - 00004099
+  how_they_know: the old loans are still there after moving into the database

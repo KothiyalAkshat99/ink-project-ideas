@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "id": "ranked-structured-document-migration-rehearsal",
+  "collection": "shortlist",
+  "title": "migdry: rehearse a legacy CouchDB policy-store migration before running it",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am a backend engineer at an insurance broker; our policy documents have lived in CouchDB since 2013 and must move to Postgres JSONB with a stricter schema. I want my own offline TypeScript CLI that profiles the NDJSON export, applies a reviewable YAML mapping, lists every lost penny or truncated value, only drops what Legal approved, rebuilds every original from the output, quarantines bad records with reasons, diffs mapping versions, resumes an interrupted full run without duplicates, and writes a sign-off pack for the auditor.",
+  "persona": "Backend engineer at a 60-person insurance broker in Leeds, TypeScript developer, sceptical of migrations that 'ran without errors'",
+  "stack": {
+    "language": "TypeScript 5.6 on Node 22 LTS",
+    "marker": "package.json",
+    "build": "npm ci --offline --no-audit --no-fund && npx tsc -p .",
+    "test": "npx vitest run",
+    "starter": "Empty project folder next to Dalia's couch/ folder (exports, notes, schemas, approvals); the npm cache already holds commander 12.1.0, typescript 5.6.3, @types/node 22.10.2 and vitest 2.1.8 (yaml 2.6.1 added before s2, decimal.js 10.4.3 before s3). The model creates package.json with a `migdry` bin, tsconfig.json, src/ and vitest tests. No servers, no database connections.",
+    "dependencies": {
+      "1": [
+        "commander@12.1.0",
+        "typescript@5.6.3",
+        "@types/node@22.10.2",
+        "vitest@2.1.8"
+      ],
+      "2": [
+        "yaml@2.6.1"
+      ],
+      "3": [
+        "decimal.js@10.4.3"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "See what's in the export",
+      "kind": "add",
+      "intent": "the broker's policies have to move out of a 2013 CouchDB into the new claims platform, and the last attempt, a junior's script, silently turned pence into whole pounds and nobody noticed for a month; Dalia wants to rehearse the move with her own TypeScript CLI, `migdry`, before anything touches real data. First step: read the 4,023-doc sample (`couch/policies-sample.ndjson`, notes in `couch/README-export.txt`) and list every top-level field with its JSON types and a count for each type. commander, TypeScript and vitest are in the npm cache; nothing else, no internet.",
+      "fixtures": "`couch/policies-sample.ndjson`, `couch/README-export.txt`",
+      "check": "All 22 top-level paths listed; premium shows 3009 strings and 1002 numbers; riders shows both array and object; agent_code missing 310 times; inception has numbers (epoch milliseconds).",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "how often each field is missing, next to its types",
+          "check": "missing counts"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "nested paths too (address.line1, riders[].code / riders.r1.code)",
+          "check": "nested paths in the profile"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "which date formats the inception field has, with counts (explain only)",
+          "check": "format counts"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the fields that will bite the mapping on top: more than one type or shape, with two example values and their polNo for each",
+          "check": "odd fields first (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "First mapping",
+      "kind": "add",
+      "intent": "the mapping as a YAML file she can review in a pull request, targeting couch/target-schema.json: polNo to policy_number, dates to ISO (UK day-first, 12-Mar-14, epoch milliseconds), premium to integer pence (pound sign, commas, a bare whole number means pounds). A doc that cannot be migrated is listed with its reason and the rest go through. yaml is now in the cache.",
+      "fixtures": "`couch/target-schema.json`",
+      "check": "312.45 becomes 31245 pence, '1,204.50' 120450, '312' 31200; 03/12/2014 is 2014-12-03; 12-Mar-14 is 2014-03-12; an epoch BST midnight is 2014-06-01, not 31 May; custRef maps to customer_id C00012; ' hb/13/900115 ' becomes HB/13/900115.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "a policy that starts 1 June 2014 comes out 31 May",
+          "check": "London-midnight epochs"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "older docs say custRef, and some polNo have spaces and lower case",
+          "check": "C00012, HB/13/900115"
+        }
+      ]
+    },
+    {
+      "theme": "Loss report",
+      "kind": "add",
+      "intent": "the junior's script lost pennies and nobody saw it, so a run has to own up to every amount it changes. `excess` has decimals in the old data and is whole pounds in the new (round half up, Underwriting's rule); list each record whose excess or premium loses value that way, with before and after. decimal.js is now in the cache for money.",
+      "fixtures": "no new files (earlier couch/ files)",
+      "check": "Every changed excess listed (66 records); the £45.995 premium listed; '250.00', 312.45 and '1,204.50' not listed; 250.5 becomes 251; the 79-character address line cut to 60 is listed.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "\"250.00\" shows as a loss",
+          "check": "value vs representation"
+        },
+        {
+          "when": "turn 3 (add+M)",
+          "intent": "line1 is 60 characters at most in the new schema: cut it there, and the cut is a loss like any other",
+          "check": "truncation loss"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "Underwriting will not read rows: per field and rule how many records lose, how much money in total and up or down, and the five worst with their policy numbers",
+          "check": "loss summary (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why decimal.js and not toFixed (explain only)",
+          "check": "money"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Nested riders",
+      "kind": "add",
+      "intent": "riders are an array in some docs and an object keyed r1, r2 … in older ones, and the new platform only takes an array. Bring both into the array form, with each rider's fields as `couch/target-schema.json` names them; a policy without riders gets an empty list.",
+      "fixtures": "no new files (earlier couch/ files)",
+      "check": "HB/17/900110's ten riders come out in numeric key order (the stored object is key-sorted r1, r10, r2...) with seq and parent_policy; array riders keep their order with pounds turned into pence; riders is never an object; a policy without riders has [].",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the tenth rider came out second",
+          "check": "key sort as text"
+        },
+        {
+          "when": "turn 3 (add+M)",
+          "intent": "claims handlers quote \"rider 3 of policy so-and-so\": each rider carries its position in the stored order (r10 after r9) as seq, and the parent policy number",
+          "check": "lineage inside arrays"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "before the claims team loads them: a rider report over the sample, codes with their counts and sums insured, and the policies with the same code twice or a sum missing",
+          "check": "rider report (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "rider tests",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Approved drops only",
+      "kind": "add",
+      "intent": "Legal has signed off dropping two fields, `fax_number` and `broker_notes_old` (the two drop entries in `couch/approvals.yaml`). Those go, and nothing else may disappear quietly any more: a field in the export that the mapping does not account for stops the run and is named.",
+      "fixtures": "`couch/approvals.yaml`",
+      "check": "An export with an unmapped legacy_uw_score field fails naming it; HB/21/900120 has no fax or notes; marketing_optin Y becomes marketing_opt_in true; with an older approvals draft lacking the excess sign-off the run fails naming excess.",
+      "followups": [
+        {
+          "when": "turn 2 (add+M)",
+          "intent": "roundings and truncation need their approval id too",
+          "check": "approvals-no-excess fails"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "map marketing_optin to a boolean",
+          "check": "true for Y"
+        }
+      ]
+    },
+    {
+      "theme": "Round trip",
+      "kind": "reliability",
+      "intent": "the auditor's first question will be whether the old record can be got back. Keep a reverse map next to the migrated policies and rebuild any original policy from the two, byte for byte after canonical JSON (keys sorted at every level, no whitespace, non-ASCII kept), dropped fields included.",
+      "fixtures": "`couch/customers-sample.ndjson`, `couch/target-schema-customer.json`",
+      "check": "Rebuilt HB/14/900103 (epoch numbers), HB/17/900110 (key-sorted rider object), HB/21/900120 (fax and notes), HB/16/900107 (excess 250.5) and cust:00002 (created 18-Oct-17) equal the canonical originals; cust:00015 migrates with single-spaced name and postcode LS27 6VD.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "rebuilt excess is 251",
+          "check": "originals kept"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now the customers (`couch/customers-sample.ndjson`, `couch/target-schema-customer.json`): migrate them with their own mapping and schema, and make them rebuild the same way",
+          "check": "second doc type"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "one command for the auditor: verify every record of both samples, how many rebuild, and for one that does not, the first path that differs",
+          "check": "verify (no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "verify over both samples",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Bad records",
+      "kind": "support",
+      "intent": "some docs point to customers that do not exist (the customer export is `couch/customers-sample.ndjson`) and some were half-written by the old app (draft, no policy number); quarantine them with a reason and let the rest go through.",
+      "fixtures": "no new files (earlier couch/ files)",
+      "check": "3,969 migrated and 54 quarantined; HB/21/900121 held for an unknown customer, HB/22/900122 as half-written, HB/15/900123 for its 31/02 date; all 54 ids in the quarantine; ordinary records unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a policy dated 31/02/2015 went through as 3 March",
+          "check": "bad date quarantined"
+        }
+      ]
+    },
+    {
+      "theme": "Mapping v3 vs v4",
+      "kind": "add",
+      "intent": "the claims team made agent_code optional (null instead of the default UNASSIGNED); keep the current mapping as v3, write v4, and show which records come out differently and which rule caused it.",
+      "fixtures": "no new files (earlier couch/ files)",
+      "check": "All 295 records without an agent listed with the agent_code rule; HB/19/900116 under v4 has agent_code null; a missing status now defaults to unknown (303 records, HB/19/900117 named); 577 records changed in total.",
+      "followups": [
+        {
+          "when": "turn 2 (add+M)",
+          "intent": "the default for a missing status becomes unknown",
+          "check": "303 status records"
+        }
+      ]
+    },
+    {
+      "theme": "Interrupted run",
+      "kind": "reliability",
+      "intent": "the full export (`couch/policies-full.ndjson`, 400,000 policies; `couch/customers-full.ndjson`) runs for minutes, and on the cut-over evening the laptop or the VPN may drop out. If a run dies part-way, `resume` carries on from a journal with no policy twice and none missing.",
+      "fixtures": "`couch/policies-full.ndjson`, `couch/customers-full.ndjson`",
+      "check": "Ctrl-C after 8 s then resume gives 394,718 lines, 394,718 distinct ids and 0 duplicates; a clean run reports 394,718 migrated and 5,282 quarantined in under 7 minutes; the resumed summary counts the whole run.",
+      "followups": [
+        {
+          "when": "turn 2 (L)",
+          "intent": "how long the full run takes, and memory: it has to fit the cut-over evening, well under seven minutes, without holding the export in memory",
+          "check": "streaming"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "after resume the summary says 2,100 quarantined",
+          "check": "summary from journal"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "and when they call the evening off: rollback takes out what this run wrote, by the journal, and leaves the output as it was before",
+          "check": "output removal from the journal"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Sign-off pack",
+      "kind": "remove",
+      "intent": "the rehearsal is done and the auditor wants it on paper: a sign-off report of a run with what came in, what was migrated, what was quarantined by reason, and which signed approvals the run relied on.",
+      "fixtures": "no new files (earlier couch/ files)",
+      "check": "The pack shows 3,969 migrated, 54 quarantined, 27 for unknown customers; the fax_number, broker_notes_old and excess approvals; premium_pence from premium and customer_id from customer_id/custRef; --force is refused.",
+      "followups": [
+        {
+          "when": "turn 2 (add+M)",
+          "intent": "the DBA asks where each new column comes from: the field lineage per target column, the old field or fields and the rule in between",
+          "check": "mapping introspection"
+        },
+        {
+          "when": "turn 3 (remove)",
+          "intent": "the old `--force` flag goes, with a clear message: nobody should bypass approvals",
+          "check": "removal"
+        },
+        {
+          "when": "turn 4 (wrap)",
+          "intent": "README for the DBA",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

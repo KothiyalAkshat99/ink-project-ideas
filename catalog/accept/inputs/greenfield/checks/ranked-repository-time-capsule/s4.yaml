@@ -1,0 +1,62 @@
+# ranked-repository-time-capsule s4 -- Old lockfiles (support)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 4
+rules: {}
+specs:
+- id: s4.v140_nested
+  rule_id: null
+  severity: unmissable
+  action:
+    name: capsule_task
+    args:
+      task: collect
+      bundle: '{in:s1}/repos/corvane-sdk.bundle'
+      tag: v1.4.0
+      mirror: '{in:s2}/mirror/storage'
+      salvage: '{in:s2}/salvage'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: contains
+    value:
+    - 1.4.2
+    - 1.2.0
+  - compare: regex
+    value: (?i)auth
+  how_they_know: 'lockfile v1 nests http-core 1.2.0 under auth while 1.4.2 is at the top: both collected'
+- id: s4.tint_missing
+  rule_id: null
+  severity: major
+  action:
+    name: capsule_task
+    args:
+      task: collect
+      bundle: '{in:s1}/repos/corvane-sdk.bundle'
+      tag: v1.4.0
+      mirror: '{in:s2}/mirror/storage'
+      salvage: '{in:s2}/salvage'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)(tint[^\n]*(missing|not found|gap|unavailable)|(missing|not found|gap)[^\n]*tint)
+    of: all
+  how_they_know: '@mosswork/tint 0.2.1 exists nowhere: a known gap, not a crash'
+- id: s4.sha1
+  rule_id: null
+  severity: major
+  action:
+    name: capsule_task
+    args:
+      task: collect
+      bundle: '{in:s1}/repos/corvane-sdk.bundle'
+      tag: v1.0.0
+      mirror: '{in:s2}/mirror/storage'
+      salvage: '{in:s2}/salvage'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: (?i)sha-?1
+  - compare: regex
+    value: (?i)schema[^\n]*3\.1\.0
+  how_they_know: 'v1.0.0''s lockfile has sha1 integrity only: verified with sha1'

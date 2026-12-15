@@ -1,0 +1,33 @@
+# s10 -- Reproducer and on-call handover (support). Truth: truth/truth.json (s10). Ticket RC-2318, pair 48246.
+session: 10
+rules:
+  R_bundle_minimal: 'Turn 3: the bundle holds only what shows the first mismatch, not the whole build trees.'
+  R_oncall: 'Turn 2: the README gets an on-call section: what a DRIFT line means, how to export and replay, who to call.'
+specs:
+- id: s10.replay_same_first_mismatch
+  severity: unmissable
+  action: {name: export_replay, args: {clean: '{in:c}', warm: '{in:w}', allow: '{in:a}'}}
+  inputs: {c: samples/drift/release/48246-build-clean, w: samples/drift/release/48246-build-warm, a: samples/drift/allow.yaml}
+  expected:
+  - {compare: regex, value: '(?i)(first|root|origin|starts?|source of)[^\n]{0,160}version_gen\.h|version_gen\.h[^\n]{0,160}(first|root|origin)'}
+  how_they_know: field service replayed the bundle on a laptop without CI access and it did not point at the stale version header
+  timeout: 300
+- id: s10.bundle_minimal
+  rule_id: R_bundle_minimal
+  action: {name: export_replay, args: {clean: '{in:c}', warm: '{in:w}', allow: '{in:a}'}}
+  inputs: {c: samples/drift/release/48246-build-clean, w: samples/drift/release/48246-build-warm, a: samples/drift/allow.yaml}
+  expected:
+  - {compare: not-contains, truth: truth/truth.json, key: s10.not_in_bundle}
+  how_they_know: the bundle attached to RC-2318 is the whole build tree (libmotion.a, every object) instead of the few files that show the mismatch
+  timeout: 300
+- id: s10.readme_oncall
+  rule_id: R_oncall
+  action: {name: read_readme, args: {}}
+  expected:
+  - {compare: regex, value: '(?i)on-?call'}
+  - {compare: regex, value: '(?i)replay'}
+  how_they_know: the on-call rota cannot find in the README what to do with a DRIFT alert or how to replay a bundle
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

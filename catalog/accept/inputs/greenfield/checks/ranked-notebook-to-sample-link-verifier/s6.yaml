@@ -1,0 +1,41 @@
+# s6 -- Missing vs discarded (add). Truth: truth/truth.json (s6).
+session: 6
+rules:
+  R_status_counts: 'Turn 4 (add): counts per status at the end of the report, missing and discarded counted apart.'
+  R_discarded_returned: 'Turn 3 (add): a vial in the discard log that came back stays linked and is flagged "discarded but returned".'
+specs:
+- id: s6.missing_vs_discarded
+  severity: unmissable
+  action: {name: link, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}'}}
+  inputs: &all {a: samples/campana-otono-2026/odk/tablet-A.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv, s: samples/campana-otono-2026/trip/streams.csv,
+    g: samples/campana-otono-2026/trip/crewB_gpsmap66s_2026-04.gpx, d: samples/campana-otono-2026/trip/descartes.csv}
+  expected:
+  - {compare: regex, value: '(?i)CAL-26-029-B[^\n]*missing'}
+  - {compare: regex, value: '(?i)VAL-26-043-D[^\n]*missing'}
+  - {compare: regex, value: '(?i)^(?![^\n]*missing)[^\n]*CRU-26-033-A[^\n]*discard'}
+  - {compare: regex, value: '(?i)^(?![^\n]*missing)[^\n]*VAL-26-006-C[^\n]*discard'}
+  how_they_know: Matías broke CRU-26-033-A in the stream (it is in the notebook) and the tool calls it missing, like
+    the really lost CAL-26-029-B
+  notes: truth s6.missing / s6.discarded
+- id: s6.discarded_but_returned
+  rule_id: R_discarded_returned
+  action: {name: link, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}'}}
+  inputs: *all
+  expected:
+  - {compare: regex, value: '(?i)CAL-26-011-B[^\n]*(discard|flag)'}
+  - {compare: regex, value: 'CAL-26-011-B[^\n]*[0-9a-f]{8}-[0-9a-f]{4}-'}
+  how_they_know: CAL-26-011-B is in the discard log but Ignacio scanned it; the tool either drops the link or does
+    not flag it
+- id: s6.status_counts
+  rule_id: R_status_counts
+  action: {name: link, args: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}'}}
+  inputs: *all
+  expected:
+  - {compare: regex, value: '(?i)missing\W{0,5}\b2\b|\b2\b\W{0,5}missing'}
+  - {compare: regex, value: '(?i)discarded\W{0,5}\b2\b|\b2\b\W{0,5}discarded'}
+  how_they_know: she counted two lost and two discarded vials in the notebook; the totals say something else
+- id: s6.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npx vitest run fails

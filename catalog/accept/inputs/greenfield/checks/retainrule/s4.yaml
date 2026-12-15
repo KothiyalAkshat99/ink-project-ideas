@@ -1,0 +1,47 @@
+# retainrule s4 -- Trigger needed (reliability: fix from the records officer's spot check and the February exports).
+# Truth: truth/s4_queue.csv, truth/s4_proposal_2026-02.csv.
+session: 4
+rules:
+  R_trigger_set: 'Turn 2-4: record a missing trigger date for one record (who, when, a note); the record leaves the queue and is judged on that date.'
+  R_active_not_queued: 'Turn 3-5: a record with no trigger date that was active within its retention period is simply open: not queued.'
+specs:
+- id: s4.queue
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: queue}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s4_february.scr}
+  expected: {compare: csv-equal, truth: truth/s4_queue.csv, header: skip}
+  how_they_know: the migrated project folders with no closure date are not on the trigger-needed list the records officer is waiting for
+- id: s4.missing_trigger_never_proposed
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-02'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s4_february.scr}
+  expected: {compare: not-contains, value: ['Projects/PRJ-L101', 'Projects/PRJ-L178', 'Projects/PRJ-L304', 'HR/Personnel/E2000', 'GR-2013-3304']}
+  how_they_know: project folders with no closure date are proposed for destruction again, the exact thing the spot check found
+- id: s4.february_proposal
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-02'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s4_february.scr}
+  expected: {compare: csv-equal, truth: truth/s4_proposal_2026-02.csv, header: skip}
+  how_they_know: February's proposal on the new exports does not match what the schedule makes due
+- id: s4.recently_active_not_queued
+  rule_id: R_active_not_queued
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: queue}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s4_february.scr}
+  expected: {compare: not-contains, value: ['PRJ-L404', 'PRJ-L411', 'PRJ-L439']}
+  how_they_know: projects people worked in last November are on the trigger-needed list as if they were abandoned
+- id: s4.trigger_set_due
+  rule_id: R_trigger_set
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-02'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s4_trigger_set.scr}
+  expected:
+  - {compare: regex, value: '(?m)^fileshare,Projects/PRJ-L101,PRJ-01,3,closed,2015-06-30,2022-06-30,destroy\s*$'}
+  - {compare: not-contains, value: ['Projects/PRJ-L108']}
+  notes: PRJ-L101 closed 2015-06-30 (+7 years, due); PRJ-L108 closed 2020-03-31 (due 2027)
+  how_they_know: she recorded the closure date from the old ECM's audit trail and the folder is still not proposed (or the 2020 one is)
+- id: s4.trigger_set_leaves_queue
+  rule_id: R_trigger_set
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: queue}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s4_trigger_set.scr}
+  expected:
+  - {compare: not-contains, value: ['Projects/PRJ-L101', 'Projects/PRJ-L108']}
+  - {compare: contains, value: ['Projects/PRJ-L115']}
+  how_they_know: the two folders she fixed stay on the trigger-needed list

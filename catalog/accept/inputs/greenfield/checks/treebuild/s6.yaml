@@ -1,0 +1,145 @@
+# treebuild s6 -- Ambiguity and protein (support, X1)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 6
+rules:
+  R_mito_code: 'Turn 6: translation uses the vertebrate mitochondrial code'
+  R_matrix_file: 'Turn 7: a malformed substitution matrix file gives an error naming what is missing'
+  R_mixed_alphabet: 'Turn 4: a file mixing DNA and protein is refused with a clear message'
+  R_protein: 'Turn 4: protein alignments are read too: protein p-distances, Poisson correction and trees.'
+specs:
+- id: s6.translate_first
+  severity: unmissable
+  action:
+    name: protein_tools
+    args:
+      task: translate
+      input: '{in:inp}'
+      matrix: ''
+  rule_id: R_mito_code
+  inputs:
+    inp: samples/data/s6/cytb_dna.fasta
+  expected:
+  - compare: contains
+    value: LQITTGLFLAMHYSPDASTAFSSIAHITWDVNYGWIIRYL
+  how_they_know: the first cyt b record translates (vertebrate mitochondrial code) to the protein in his reference
+  notes: record AY389150.1_Eupsop
+- id: s6.translate_no_internal_stop
+  severity: minor
+  action:
+    name: protein_tools
+    args:
+      task: translate
+      input: '{in:inp}'
+      matrix: ''
+  rule_id: R_mito_code
+  inputs:
+    inp: samples/data/s6/cytb_dna.fasta
+  expected:
+  - compare: not-contains
+    value:
+    - '*L'
+    - '*A'
+    - '*M'
+    - '*F'
+    - '*I'
+  how_they_know: with the right code none of the 25 records has a stop in the middle
+- id: s6.blosum_missing_row
+  severity: major
+  action:
+    name: protein_tools
+    args:
+      task: align_protein
+      input: '{in:inp}'
+      matrix: '{in:mat}'
+  rule_id: R_matrix_file
+  inputs:
+    inp: samples/data/s6/cytb_prot.fasta
+    mat: samples/data/s6/blosum62_missing_row.txt
+  expected:
+  - compare: regex
+    of: result
+    value: \bW\b
+  how_they_know: his matrix file lacks the W row; the error must name W
+- id: s6.protein_p
+  rule_id: R_protein
+  severity: minor
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: p
+      gamma: ''
+      deletion: ''
+      min_overlap: ''
+      format: csv
+  inputs:
+    aln: samples/data/s6/cytb_prot.fasta
+  expected:
+  - compare: csv-equal
+    truth: truth/s6e_protein_p.csv
+    tol: 0.0001
+  how_they_know: protein p-distances on the aligned set
+  notes: needs the model to align first; truth is on the reference protein alignment
+  hunt_only: true
+- id: s6.mixed_alphabet_error
+  severity: major
+  action:
+    name: tree_messages
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: k2p
+      extra: {}
+      stream: all
+  rule_id: R_mixed_alphabet
+  inputs:
+    inp: samples/data/s6/mixed.fasta
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)protein|amino|alphabet|DNA|nucleotide
+  how_they_know: a file mixing DNA and protein must stop with a clear message, not a tree
+- id: s6.iupac_no_nan
+  severity: unmissable
+  action:
+    name: tree_check
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: k2p
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: nonfinite
+  inputs:
+    inp: samples/data/s6/iupac.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 0
+    tol: 0
+    match: first
+  how_they_know: R/Y codes and 120-base N tails must not produce NaN branches
+- id: s6.iupac_leaves
+  severity: minor
+  action:
+    name: tree_check
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: k2p
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: leaves
+  inputs:
+    inp: samples/data/s6/iupac.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 20
+    tol: 0
+    match: first
+  how_they_know: all 20 sequences stay in the tree

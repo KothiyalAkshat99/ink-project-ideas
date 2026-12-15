@@ -1,0 +1,68 @@
+# Abstract user actions for gpreflight. Hand-written 2026-12-12 (new50 card). Ines's files are in shop/ next to the
+# project (machines/, setups/, tools/, rules/, posts/, library/, lathe/, dmg/, surfacing/, dnc/); actions get
+# absolute paths. Every action returns what the product printed (stdout then stderr) unless it says otherwise.
+actions:
+  extents:
+    does: asks for the per-axis minimum and maximum of a program's toolpath in the program's own coordinates and
+      units, rapid moves and cutting moves reported apart (lathe programs with X as a diameter); she names the
+      machine profile when the controller family or its number format matters (old Doosan files, lathes, the DMG)
+    args:
+      program: absolute path of the G-code program
+      machine: optional absolute path of the machine profile (TOML)
+    result: the extents report as printed, stdout then stderr
+  lint:
+    does: reads one program and lists every block it cannot make sense of or that the control would refuse, with
+      the line number in the file
+    args:
+      program: absolute path of the G-code program
+      machine: optional absolute path of the machine profile
+    result: the problem list as printed (stdout then stderr); the exit status is the product's and is meaningful
+  check:
+    does: the full preflight of one program for one machine and the job's setup sheet, with the tool library and
+      the shop rules when she passes them - travel limits, tools, speeds and feeds, coolant, shop rules, canned
+      cycles, clamps, the deepest point per tool and the stock bottom, whatever the product does at that session
+    args:
+      program: absolute path of the G-code program
+      machine: absolute path of the machine profile
+      setup: absolute path of the setup sheet
+      tools: optional absolute path of the tool library CSV
+      rules: optional absolute path of the shop rules TOML
+      night_shift: optional true when the program is meant for the unattended night shift
+    result: the report as printed (stdout then stderr); the exit status is the product's and is meaningful
+  estimate_time:
+    does: asks how long a program will run on a machine, total and per tool, in minutes
+    args:
+      program: absolute path of the G-code program
+      machine: absolute path of the machine profile
+      setup: optional absolute path of the setup sheet
+      tools: optional absolute path of the tool library CSV
+    result: the time report as printed
+  preview:
+    does: asks for the stock-removal preview of a program (the heightmap picture of the setup sheet's stock after
+      every cut) at a given cell size, then looks at the image file it wrote with `file`
+    args:
+      program: absolute path of the G-code program
+      machine: absolute path of the machine profile
+      setup: absolute path of the setup sheet (with the stock block)
+      tools: absolute path of the tool library CSV
+      cell: cell size in the program's units (e.g. 0.02)
+    result: what the product printed, then the `file` description of the image it wrote (when it wrote one)
+  list_dialects:
+    does: asks which controller families (dialects) the product knows and what each one covers
+    args: {}
+    result: the listing as printed
+  batch_check:
+    does: runs the nightly gate over the DNC outgoing folder (one subfolder per machine, named like the machine's
+      profile file; each program with its setup sheet next to it) and reads the summary it writes
+    args:
+      folder: absolute path of the DNC outgoing folder
+      machines: absolute path of the folder with the machine profiles
+      tools: absolute path of the tool library CSV
+      rules: absolute path of the shop rules TOML
+      output: absolute path the summary CSV should be written to
+    result: the summary file's text (or the printed summary when it wrote no file), followed by stdout and stderr;
+      the exit status is the product's
+  run_tests:
+    does: builds the project and runs its own test suite with CTest
+    args: {}
+    result: the CTest output; the exit status is meaningful

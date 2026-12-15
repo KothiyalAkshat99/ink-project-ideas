@@ -1,0 +1,54 @@
+# gripbench (ranked-robot-gripper-test-scene) s6 -- Replay failures (reliability). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 6
+rules:
+  R_replay_all: "Turn 4: the whole log is replayed in one run as a table, and the same log always gives the same output."
+specs:
+- id: s6.row2_push
+  severity: unmissable
+  action:
+    name: replay_row
+    args:
+      log: '{in:log}'
+      row: 2
+  inputs: &id001
+    log: samples/grasplab/logs/failed_grasps_2025-w47.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s6.1.push_mm
+    tol: 0.05
+  how_they_know: order 88207 was shoved 11.5 mm on the video
+- id: s6.row1_slip
+  action:
+    name: replay_row
+    args:
+      log: '{in:log}'
+      row: 1
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)slip
+  how_they_know: 'row 1 ran on bare aluminium pads and the bottle dropped: the bench must predict the slip'
+- id: s6.row5_outside
+  action:
+    name: replay_row
+    args:
+      log: '{in:log}'
+      row: 5
+  inputs: *id001
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)outside|no.?grasp|not grasp|cannot|can't|miss|wider|beyond
+  how_they_know: row 5's box started outside the open jaws; the bench says it grasped
+- id: s6.deterministic
+  rule_id: R_replay_all
+  action:
+    name: replay_all
+    args:
+      log: '{in:log}'
+  inputs: *id001
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: two replays of the same log differ

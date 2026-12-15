@@ -1,0 +1,228 @@
+# One-page card for trayflow (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/trayflow.md. Written 2026-12-12 (new50 card, proposal #34).
+project: trayflow-i1
+idea: trayflow
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: trayflow-i1
+ses_prefix: gftf
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'trayflow: an offline Go CLI (cobra from s1, yaml.v3 from s6) that plans a contract sterile services unit: theatre-list
+  readers for three sites, a deterministic event planner (claims, urgency, washer and steriliser loads, packers by competency),
+  cooling and extended-cycle rules, replanning from the tracking system''s status export with a saved state, what-if scenarios,
+  same-day returns, loan kits, a five-site tender model and bench capacity instead of named staff. No web output.'
+stack:
+  language: Go (jade toolchain, GOTOOLCHAIN=local, >= 1.22), modules vendored, go test
+  deps_by_session:
+    s1:
+    - github.com/spf13/cobra v1.8.1
+    - github.com/spf13/pflag v1.0.5
+    - github.com/inconshreveable/mousetrap v1.1.0
+    s6:
+    - gopkg.in/yaml.v3 v3.0.1
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: the process engineer at a privately
+    run sterile services unit, ex food-packaging line engineer who writes Go'
+roadmap:
+- n: 1
+  theme: Tomorrow's tray demand
+  kind: add
+  turn1_intent: 'wants a Go CLI `trayflow` for the sterile services unit''s planning. First: from tomorrow''s theatre lists
+    (sterile/lists/2026-03-11_norbridge.csv, a comma export, and sterile/lists/2026-03-11_colne.csv, Colne''s semicolon
+    export), the tray catalogue and the procedure-to-tray mapping in sterile/catalogue/, count tray uses per tray type for
+    the day and compare with the sets owned: uses, sets owned, shortfall. Only cobra is vendored, and the unit''s planning PC has no outside network.'
+  fixtures:
+  - sterile/sites.csv
+  - sterile/catalogue/trays.csv
+  - sterile/catalogue/procedure_trays.csv
+  - sterile/lists/2026-03-11_norbridge.csv
+  - sterile/lists/2026-03-11_colne.csv
+  hidden_checks: Demand table equals truth (27 tray types; lumbar decompression takes 2 basic sets); ORTH-POWER 12/9/3 and
+    OPH-CATARACT 15/10/5; ORTH-BASIC 14/14/0 (Colne codes with trailing spaces); the cancelled Colne row is not counted
+    (ORTH-ARTHRO 4); FESS-REV is reported with line 30; trays per site per van equal truth; a start time 0860 and a row dated
+    12/03 are reported.
+- n: 2
+  theme: The unit as stages and machines
+  kind: add
+  turn1_intent: 'model the unit: receipt and sort 15 min, washer-disinfectors with capacity in wash units (55 min), inspect
+    and pack (minutes per tray type), steam sterilisers with capacity in STU (70 min), cooling 30 min (sterile/unit/machines.csv,
+    stages.csv). For the sets the tracking system expects back today (sterile/returns/2026-03-10_due_back.csv) print the earliest
+    each could be ready if nothing ever waited, and a workload summary per stage.'
+  fixtures:
+  - sterile/unit/machines.csv
+  - sterile/unit/stages.csv
+  - sterile/returns/2026-03-10_due_back.csv
+  - sterile/store/2026-03-10_1200_shelf.csv
+  - sterile/store/out_for_repair.txt
+  hidden_checks: Earliest-ready table equals truth (135 sets; ENT-SINUS/04 at 20:45); workload 135 sets, 164 wash units, 158
+    STU; pack minutes split by competency (orthopaedic 1372, general 973, ophthalmic 198); at least 21 washer and 16 steriliser
+    loads.
+- n: 3
+  theme: 'Planning the night: loads and packers'
+  kind: add
+  turn1_intent: 'the real plan from 2026-03-10 12:00: sets claim tomorrow''s uses (shelf first, then in the order they come
+    back; each the earliest unclaimed use of its type whose van has not gone); queues served by urgency (the van the set must
+    catch); washers and sterilisers start a load as soon as one is free with the most urgent waiting sets that fit; and staff
+    allocation: each set packed by a named packer from sterile/unit/roster_2026-03-10.csv who is on shift, has the competency
+    (general, orthopaedic, ophthalmic) and can finish before the shift ends. Output the plan per set, coverage per case tray
+    (ok if it arrives by start minus set-up, late if after that but before the start, missed if after the start or no van
+    is left, shortfall if no set) and a work list per packer.'
+  fixtures:
+  - sterile/unit/roster_2026-03-10.csv
+  hidden_checks: 'Coverage equals truth (124 uses: 114 ok, 1 late, 1 missed, 8 shortfall); CV-77336, CV-77356, CV-77388 ORTH-POWER
+    short; CV-77379 ORTH-POWER missed; CV-77327 ORTH-POWER late; plan ready times equal truth (ties: longest waiting, then
+    barcode; lowest staff code); packer work lists equal truth (ORTH-HIP-PRIM/05 by T12 at 23:30); the report names the missed
+    and short cases.'
+- n: 4
+  theme: Warm trays from Colne
+  kind: reliability
+  turn1_intent: 'Colne''s theatre manager reports warm hip sets and a wet reamer tray on the 11th (`sterile/reports/colne_theatre_report_2026-03-12.txt`).
+    Rhys has weighed every tray type since (`sterile/catalogue/tray_weights_2026-03.csv`), and the Authorising Engineer''s
+    answer at the end of the report sets new rules: cooling time by tray mass, and the heaviest trays only on ST3''s extended-dry
+    program. Plan the 11th again under those rules. Ties as before: longest-waiting set, then barcode, lowest staff code.
+    (New information, not a defect: s3 followed its rules.)'
+  fixtures:
+  - sterile/catalogue/tray_weights_2026-03.csv
+  - sterile/reports/colne_theatre_report_2026-03-12.txt
+  hidden_checks: Coverage equals truth (112 ok, 2 late, 2 missed); CV-77322's ORTH-HIP-PRIM now missed; steriliser loads equal
+    truth with every set of a 10 kg+ type on ST3; ORTH-HIP-PRIM/05 in the 01:23 ST3 load and ready 03:48; plan equals truth;
+    without the weights file the s3 plan is unchanged.
+- n: 5
+  theme: Replanning from the 23:00 status
+  kind: add
+  turn1_intent: 'the noon plan is stale by the time the night lead starts. At 23:00 the tracking system can export where
+    every set is (`sterile/status/2026-03-10_2300_status.csv`: stage, since when, which machine or packer). Replan the rest
+    of the night from that: what runs or is being packed finishes when it should, queued sets keep their place, quarantined
+    sets are out, and sets still expected come when the export says.'
+  fixtures:
+  - sterile/status/2026-03-10_2300_status.csv
+  hidden_checks: 'Coverage from the status equals truth (111 ok, 2 late, 2 missed, 9 shortfall: the quarantined basic set
+    leaves CV-77388 short); plan equals truth (74 passes); `show ORTH-ARTHRO/02` says 2026-03-11 12:55; an unknown barcode
+    ORTH-HIP-PRIM/09 in the export is reported.'
+- n: 6
+  theme: What-ifs for the night lead
+  kind: add
+  turn1_intent: 'ST3 has its annual revalidation in the small hours and the night lead asks what that does to tomorrow.
+    Rhys wrote it down as a scenario file, `sterile/whatif/st3_revalidation.yaml` (yaml.v3 is vendored now): a machine is
+    down for a window and no load may run into it. Run it against the saved 23:00 plan and show the coverage per case under
+    the scenario.'
+  fixtures:
+  - sterile/whatif/st3_revalidation.yaml
+  - sterile/whatif/colne_van_late.yaml
+  - sterile/whatif/extra_trauma.yaml
+  - sterile/whatif/colne_extra_trauma_list.csv
+  hidden_checks: Comparison equals truth (base 111/2/2/9, ST3 revalidation 106/3/6/9, van late 102/13/0/9, extra trauma 115/2/2/15);
+    the ST3 scenario's coverage equals truth; the saved plan's coverage after the what-ifs equals the s5 truth; a scenario
+    naming ST4 is refused naming ST4.
+- n: 7
+  theme: 'Kelsall: one engine, same-day returns'
+  kind: refactor
+  turn1_intent: 'Kelsall Day Surgery joins on 16 March. Its morning sets are collected at noon and must go out again on
+    the 16:00 van for the evening list, and the planner can''t do that: for it everything is back before the plan begins.
+    Rework the planning run so a set can return during it and claim a use again on arrival, then plan 18 March for all three
+    sites. Kelsall''s files are `sterile/sites_from_2026-03-16.csv`, its catalogue, mapping and weights (`*_kelsall.csv`),
+    and its own list layout with planned end times.'
+  fixtures:
+  - sterile/sites_from_2026-03-16.csv
+  - sterile/catalogue/trays_kelsall.csv
+  - sterile/catalogue/procedure_trays_kelsall.csv
+  - sterile/catalogue/tray_weights_kelsall.csv
+  - sterile/lists/2026-03-18_norbridge.csv
+  - sterile/lists/2026-03-18_colne.csv
+  - sterile/lists/2026-03-18_kelsall.csv
+  - sterile/returns/2026-03-17_due_back.csv
+  - sterile/store/2026-03-17_1200_shelf.csv
+  - sterile/unit/roster_2026-03-17.csv
+  hidden_checks: All s3-s6 checks still pass; 18 March coverage equals truth (122 ok, 2 late, 6 missed, 9 shortfall); plan
+    equals truth (160 passes; KDS-CATARACT/03 out in the morning and again at 15:44); K10261 cataract ok via the midday return;
+    K10268 and K10270 missed; K10279 hand shortfall.
+- n: 8
+  theme: Loan kits
+  kind: support
+  turn1_intent: 'revision hips at Colne use loan kits from suppliers. `sterile/loans/2026-03-18_loan_manifest.csv` gives
+    each loan tray a delivery window, and `loans/goods_in_procedure.txt` says how long goods-in takes. Bring these trays
+    into the plan for the 18th: each one arrives at the latest time of its window, goes through goods-in and then the normal
+    stages, and only ever serves its own booking.'
+  fixtures:
+  - sterile/loans/2026-03-18_loan_manifest.csv
+  - sterile/loans/goods_in_procedure.txt
+  hidden_checks: Loan table equals truth (both RSTEM trays ok; ACET-1 missed, flagged at risk; PEN-EXTRACT-1 missed even on
+    the earliest arrival); coverage equals truth; a manifest line without a window is refused naming LN-ARD-RSTEM-1.
+- n: 9
+  theme: Tender modelling at scale
+  kind: optimise
+  turn1_intent: 'the company is bidding to supply two more hospitals, and the bid team wants answers while they sit in the
+    meeting. The tender sample day is in `sterile/tender/`: five sites, 1,150 tray uses, 955 sets through 14 washers and
+    12 sterilisers. Planning it has to take under two seconds, with the plans of the 11th and the 18th unchanged.'
+  fixtures:
+  - sterile/tender/sites.csv
+  - sterile/tender/trays.csv
+  - sterile/tender/procedure_trays.csv
+  - sterile/tender/tray_weights.csv
+  - sterile/tender/lists_2026-04-22.csv
+  - sterile/tender/machines.csv
+  - sterile/tender/roster.csv
+  - sterile/tender/due_back.csv
+  - sterile/tender/shelf.csv
+  hidden_checks: The tender plan runs in under 10 s and 500 MB on a busy check host; coverage equals truth (1047 ok, 103 shortfall)
+    and the report totals say so; two runs give identical bytes; the 11 and 18 March truths are unchanged.
+- n: 10
+  theme: Benches, not names
+  kind: remove
+  turn1_intent: 'from May the e-roster decides who packs, and trayflow no longer needs to know (`sterile/unit/eroster_note.txt`).
+    Take the named staff allocation and the per-packer work lists out, and plan from the e-roster''s bench export instead
+    (`sterile/unit/bench_capacity_2026-03-17.csv`: benches per shift with their competency mix). Try it on the 18th.'
+  fixtures:
+  - sterile/unit/bench_capacity_2026-03-17.csv
+  - sterile/unit/eroster_note.txt
+  hidden_checks: 'The capacity plan''s coverage equals truth (132 ok, 4 missed, 7 shortfall: the night ortho bench saves the
+    PEN extraction set and Kelsall''s morning hand sets); plan equals truth; no staff names in any report; the s3 work-list checks
+    accept a clear removal message instead of the lists; an old roster still plans with a notice, and earlier coverage truths are
+    unchanged.'
+assets:
+  manifest: assets/trayflow/ASSETS.md
+  file_manifest: assets/trayflow/MANIFEST.json
+  samples: assets/trayflow/samples/
+  generators: assets/trayflow/gen/
+  truth: assets/trayflow/truth/
+  check_inputs: assets/trayflow/check_inputs/
+checks:
+  dir: checks/trayflow/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: go
+    version: '>= 1.22 (jade''s toolchain, GOTOOLCHAIN=local)'
+    tools:
+    - go (modules vendored with go mod vendor, GOPROXY=off)
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      go:
+      - github.com/spf13/cobra@v1.8.1
+      - github.com/spf13/pflag@v1.0.5
+      - github.com/inconshreveable/mousetrap@v1.1.0
+    s6:
+      go:
+      - gopkg.in/yaml.v3@v3.0.1
+    s2-s5, s7-s10:
+      go: []
+  check_host_tools:
+  - go (build the snapshot)
+  display: headless
+  staging_per_session_mb: 1
+  build_dirs_mb:
+    vendor: 3
+    gocache: 150
+  difficulty: 4
+  asset_tier: generated

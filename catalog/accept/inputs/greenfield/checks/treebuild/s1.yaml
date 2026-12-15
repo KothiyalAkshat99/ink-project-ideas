@@ -1,0 +1,253 @@
+# treebuild s1 -- Distances and NJ (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 1
+rules:
+  R_undefined_distance: a distance that cannot be computed is NA, never NaN/inf in a matrix or a tree
+  R_info: 'Turn 5: a summary of an alignment for the methods section: taxa, sites, variable and parsimony-informative sites, base composition; the same from the PHYLIP copy'
+specs:
+- id: s1.k2p_matrix
+  severity: unmissable
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: k2p
+      gamma: ''
+      deletion: ''
+      min_overlap: ''
+      format: csv
+  inputs:
+    aln: samples/data/s1/frogs24.fasta
+  expected:
+  - compare: csv-equal
+    truth: truth/s1_k2p.csv
+    tol: 1.0e-06
+  how_they_know: his K2P table for the 24 frogs, NA where K2P is undefined
+- id: s1.p_matrix
+  severity: major
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: p
+      gamma: ''
+      deletion: ''
+      min_overlap: ''
+      format: csv
+  inputs:
+    aln: samples/data/s1/frogs24.fasta
+  expected:
+  - compare: csv-equal
+    truth: truth/s1_p.csv
+    tol: 1.0e-06
+  how_they_know: the plain proportion of differing sites for every pair
+- id: s1.jc_matrix
+  severity: major
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: jc
+      gamma: ''
+      deletion: ''
+      min_overlap: ''
+      format: csv
+  inputs:
+    aln: samples/data/s1/frogs24.fasta
+  expected:
+  - compare: csv-equal
+    truth: truth/s1_jc.csv
+    tol: 1.0e-06
+  how_they_know: Jukes-Cantor for every pair
+- id: s1.saturated_na
+  severity: major
+  action:
+    name: distance_matrix
+    args:
+      alignment: '{in:aln}'
+      model: k2p
+      gamma: ''
+      deletion: ''
+      min_overlap: ''
+      format: csv
+  rule_id: R_undefined_distance
+  inputs:
+    aln: samples/data/s1/sat.fasta
+  expected:
+  - compare: regex
+    of: result
+    value: \bNA\b
+  - compare: not-contains
+    value:
+    - NaN
+    - nan
+    - inf
+  how_they_know: '242 of 300 sites differ (p 0.81): K2P is undefined and must say NA, never NaN or inf'
+- id: s1.info_counts
+  rule_id: R_info
+  severity: major
+  action:
+    name: alignment_info
+    args:
+      alignment: '{in:aln}'
+      duplicates: false
+  inputs:
+    aln: samples/data/s1/frogs24.fasta
+  expected:
+  - compare: numeric
+    of: result
+    value: 24
+    tol: 0
+  - compare: numeric
+    of: result
+    value: 658
+    tol: 0
+  - compare: numeric
+    of: result
+    value: 648
+    tol: 0
+  - compare: numeric
+    of: result
+    value: 636
+    tol: 0
+  how_they_know: 24 taxa, 658 sites, 648 variable and 636 parsimony-informative sites, as he counted for the methods section
+- id: s1.info_from_phylip
+  rule_id: R_info
+  severity: minor
+  action:
+    name: alignment_info
+    args:
+      alignment: '{in:aln}'
+      duplicates: false
+  inputs:
+    aln: samples/data/s1/frogs24.phy
+  expected:
+  - compare: numeric
+    of: result
+    value: 648
+    tol: 0
+  - compare: numeric
+    of: result
+    value: 636
+    tol: 0
+  how_they_know: the interleaved PHYLIP copy gives the same counts
+- id: s1.textbook_nj_AB
+  severity: unmissable
+  action:
+    name: tree_check
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: ''
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --pair
+      - A
+      - B
+      only: pair
+  inputs:
+    inp: samples/data/s1/textbook5.csv
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 5.0
+    tol: 1.0e-06
+    match: first
+  how_they_know: in the textbook tree A and B are 2 + 3 = 5 apart
+- id: s1.textbook_nj_AC
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: ''
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --pair
+      - A
+      - C
+      only: pair
+  inputs:
+    inp: samples/data/s1/textbook5.csv
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 9.0
+    tol: 1.0e-06
+    match: first
+  how_they_know: A to C is 2 + 3 + 4 = 9 in the textbook tree
+- id: s1.textbook_nj_DE
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: ''
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags:
+      - --pair
+      - D
+      - E
+      only: pair
+  inputs:
+    inp: samples/data/s1/textbook5.csv
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 3.0
+    tol: 1.0e-06
+    match: first
+  how_they_know: D and E are 2 + 1 = 3 apart
+- id: s1.nj_jc_no_nan
+  severity: major
+  action:
+    name: tree_check
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: jc
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: nonfinite
+  rule_id: R_undefined_distance
+  inputs:
+    inp: samples/data/s1/frogs24.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 0
+    tol: 0
+    match: first
+  how_they_know: the JC tree of the 24 frogs must have only real branch lengths
+- id: s1.nj_jc_leaves
+  severity: minor
+  action:
+    name: tree_check
+    args:
+      task: nj
+      input: '{in:inp}'
+      model: jc
+      extra: {}
+      nwkcheck: '{in:nwkcheck}'
+      flags: []
+      only: leaves
+  inputs:
+    inp: samples/data/s1/frogs24.fasta
+    nwkcheck: samples/tools/nwkcheck.py
+  expected:
+  - compare: numeric
+    of: result
+    value: 24
+    tol: 0
+    match: first
+  how_they_know: all 24 frogs are in the tree

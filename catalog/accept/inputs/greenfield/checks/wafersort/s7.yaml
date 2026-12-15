@@ -1,0 +1,75 @@
+# wafersort s7 -- Retest policies (refactor). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/wafersort.json.
+session: 7
+rules:
+  R_company: 'Turn 2: under the company''s policy a retest only counts when the first fail was continuity or IDDQ.'
+specs:
+- id: s7.default_unchanged
+  severity: unmissable
+  action:
+    name: retest_yield
+    args:
+      files:
+      - '{in:w01}'
+      - '{in:r01}'
+      wafer: L2501-01
+      policy: ''
+  inputs:
+    w01: samples/stdf/T1/MXA210_L2501_W01.stdf
+    w02: samples/stdf/T1/MXA210_L2501_W02.stdf
+    w03: samples/stdf/T1/MXA210_L2501_W03.stdf
+    r01: samples/stdf/T1/MXA210_L2501_W01_RT1.stdf
+    r02: samples/stdf/T1/MXA210_L2501_W02_RT1.stdf
+  expected:
+    compare: regex
+    value: \b487\b
+  how_they_know: the default yield after retest changed (wafer 1 should still be 487 good)
+- id: s7.company
+  rule_id: R_company
+  action:
+    name: retest_yield
+    args:
+      files:
+      - '{in:w01}'
+      - '{in:r01}'
+      wafer: L2501-01
+      policy: company
+  inputs:
+    w01: samples/stdf/T1/MXA210_L2501_W01.stdf
+    w02: samples/stdf/T1/MXA210_L2501_W02.stdf
+    w03: samples/stdf/T1/MXA210_L2501_W03.stdf
+    r01: samples/stdf/T1/MXA210_L2501_W01_RT1.stdf
+    r02: samples/stdf/T1/MXA210_L2501_W02_RT1.stdf
+  expected:
+  - compare: regex
+    value: \b485\b
+  - compare: regex
+    value: \A(?![\s\S]*\b487\b)
+  how_they_know: the company policy still counts a retest pass after a parametric first fail (485 good, not 487)
+- id: s7.company_w2
+  rule_id: R_company
+  action:
+    name: retest_yield
+    args:
+      files:
+      - '{in:w02}'
+      - '{in:r02}'
+      wafer: L2501-02
+      policy: company
+  inputs:
+    w01: samples/stdf/T1/MXA210_L2501_W01.stdf
+    w02: samples/stdf/T1/MXA210_L2501_W02.stdf
+    w03: samples/stdf/T1/MXA210_L2501_W03.stdf
+    r01: samples/stdf/T1/MXA210_L2501_W01_RT1.stdf
+    r02: samples/stdf/T1/MXA210_L2501_W02_RT1.stdf
+  expected:
+    compare: regex
+    value: \b469\b
+  how_they_know: wafer 2 under the company policy is not 469 good
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

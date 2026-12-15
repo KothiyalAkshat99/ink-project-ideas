@@ -1,0 +1,94 @@
+# mboxer s6 -- Conversations (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Archive specs build a fresh archive from the named folders.
+session: 6
+rules:
+  R_waiting: 'Turn 4: a waiting-for-reply list as of a reference date'
+  R_person_filter: 'Turn 3: the conversation overview filtered by a person''s address'
+  R_overview: 'Turn 3: an overview of all conversations, one line each, with subject, number of mails, people, first and last date.'
+specs:
+- id: s6.conversations
+  rule_id: R_overview
+  severity: unmissable
+  action:
+    name: archive_replay
+    args:
+      imports: &id001
+      - - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Inbox'
+        - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Sent'
+        - '{in:arch}/thunderbird_oude_pc/Mail/Local Folders/Casework'
+        - '{in:arch}/usb_oude_server/Maildir'
+      - - '{in:arch}/apple_mail_bestuur/Bestuur.mbox'
+        - '{in:arch}/apple_mail_bestuur/Fondsen 2019.mbox'
+      - - '{in:arch}/losse_bestanden/kopie_inbox_2018.mbox'
+      - - '{in:arch}/outlook_export_anneke'
+      steps: []
+      show: conversations_count
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - any_of:
+    - compare: numeric
+      value: 2159
+      tol: 0
+      match: any
+    - compare: numeric
+      value: 2559
+      tol: 0
+      match: any
+  how_they_know: 2,159 conversations (2,559 if the 400 newsletter copies are each their own)
+  timeout: 900
+- id: s6.cycle_no_hang
+  rule_id: null
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: thread:<3251aa98ec62.1360262287@mail.onderdak.example.org>
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: no-crash
+  - compare: regex
+    value: (?i)Bestuursvergadering
+  how_they_know: two mails that reference each other must not hang the thread view
+  timeout: 900
+- id: s6.waiting_list
+  rule_id: R_waiting
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: waiting:2026-12-07
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s6.waiting_for_reply.count
+    tol: 5
+    match: any
+  how_they_know: 551 conversations wait for a reply as of 7 December 2026 (last mail from outside, older than 14 days)
+  timeout: 900
+- id: s6.person_filter_ayse
+  rule_id: R_person_filter
+  severity: major
+  action:
+    name: archive_replay
+    args:
+      imports: *id001
+      steps: []
+      show: conversations_for:ayse.yilmaz@mail.example.com
+  inputs:
+    arch: samples/mail_archive
+  expected:
+  - any_of:
+    - compare: regex
+      value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){7}\s*\Z
+    - compare: regex
+      value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){12}\s*\Z
+  how_they_know: Ayşe's address is in 7 conversations (12 counting Bcc on Sent copies)
+  timeout: 900

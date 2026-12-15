@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "id": "ranked-code-review-experiment-attachment",
+  "collection": "shortlist",
+  "title": "pincheck - pin runnable review checks to patch lines and carry them across amended git series",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I review a dozen git format-patch series a week for our routing service and keep writing \"this breaks when the stop list is empty, try X\", then cannot tell whether v3 fixed it. I want a TypeScript CLI that pins a small runnable check (a node script, its fixture and the expected output) to a line of a patch, keeps the pins in the repo, follows them when the author amends or rebases the series, refuses to guess when a line matches twice, re-runs them offline with a history per commit, shares a redacted bundle with the author and exports review evidence.",
+  "persona": "Senior engineer at a fictional logistics company reviewing patch series for the routing service; writes TypeScript on Node, lives in git (format-patch, am, rebase)",
+  "stack": {
+    "language": "TypeScript 5.6 on Node 20+ (node:test, tsc); diff (jsdiff) from s3, tar-stream from s7; git via child_process",
+    "marker": "package.json",
+    "build": "npm run build",
+    "test": "npm test",
+    "starter": "Empty project folder with Hamid's review/ folder (the reviewed repo as a git bundle and the v1 patch series) and review-checks/, plus an offline npm cache (npm-cache/) holding typescript and @types/node; jsdiff and tar-stream are added to the cache before s3 and s7. No network.",
+    "dependencies": {
+      "1": [
+        "typescript 5.6.3",
+        "@types/node 20.17.6"
+      ],
+      "3": [
+        "diff 8.0.2"
+      ],
+      "7": [
+        "tar-stream 3.1.7",
+        "@types/tar-stream 3.1.3"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Pin a check",
+      "kind": "add",
+      "intent": "Hamid reviews a dozen patch series a week, keeps writing \"this breaks when the stop list is empty, try X\", and then cannot tell whether v3 fixed it; so he wants a TypeScript CLI, `pincheck`, that pins a small runnable check to a line of a patch and keeps it with the review (tsc, node:test; typescript and @types/node in `npm-cache/`). The routing repo is `review/routeplanner-base.bundle` (clone it; patches apply with `git am`), the author's series is `review/series-v1/`. First step: pin his check `review-checks/empty-stops.check.json` (command, files, expected output) to line 36 of `src/route.mjs` as the new file shows it in patch 0003; keep pins under `.pincheck/` in the reviewed repo; `list` shows each pin with its file, line, the line's text and the hunk header.",
+      "fixtures": "`review/routeplanner-base.bundle`, `review/series-v1/`, `review-checks/` (empty-stops, service-time, capacity-split)",
+      "check": "The list shows empty-stops on src/route.mjs line 36 in hunk @@ -3,12 +3,39 @@ of patch 0003 with the line's text; a second pin on src/eta.mjs line 20; on request pinning by the line's text and refusing a line no hunk shows.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the pin points at line 36 of the patch file, not of src/route.mjs",
+          "check": "file vs patch lines"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "pin by the text of the line instead of its number",
+          "check": "by text"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "refuse a line the patch does not show, saying why",
+          "check": "outside hunk"
+        }
+      ]
+    },
+    {
+      "theme": "Offline replay",
+      "kind": "add",
+      "intent": "Run a pinned check against the checked-out code (node script with its fixture, compare stdout with the expected file) and save a manifest so the check replays later without him.",
+      "fixtures": "no new files",
+      "check": "empty-stops fails on v1 (the plan crashes with a TypeError) with what came out against what was expected; service-time passes (1513); on request replay from the manifest alone gives the same failure.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the crashing check is reported as passed because nothing was printed",
+          "check": "crash"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "replay from the saved manifest only",
+          "check": "replay"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "run checks in a container; explanation only",
+          "check": "sandbox"
+        }
+      ]
+    },
+    {
+      "theme": "Re-anchor after insertion",
+      "kind": "add",
+      "intent": "The author sent v2, which adds a strict-mode guard above the pinned line; move each pin to the same source text in the new version (the trimmed line plus two trimmed lines above and below must match exactly).",
+      "fixtures": "`review/series-v2/`",
+      "check": "empty-stops moves from line 36 to 39 and is not stale; the src/eta.mjs pin stays on 20; on request a report per pin; the check still fails on v2.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the pin stayed on line 36, which is now the guard",
+          "check": "follow the text"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "per pin: stayed, moved (old and new line) or lost",
+          "check": "report"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "whitespace-only changes; explanation only",
+          "check": "rule"
+        }
+      ]
+    },
+    {
+      "theme": "Duplicate matches",
+      "kind": "support",
+      "intent": "v2.1 copies the capacity loop into a cargo-bike variant, so a pinned line now matches in two functions; do not guess, mark the pin ambiguous and show both places.",
+      "fixtures": "`review/series-v2.1/`",
+      "check": "capacity-split (pinned at line 21 on v2) is ambiguous at lines 21 and 41; empty-stops follows to 59; on request an ambiguous pin is not run.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the pin silently jumped to the bike copy",
+          "check": "ambiguity"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "an ambiguous pin is not run",
+          "check": "no run"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "let him choose one of the two places; explanation only",
+          "check": "resolve"
+        }
+      ]
+    },
+    {
+      "theme": "Amended series",
+      "kind": "add",
+      "intent": "v3 changes the service-time line, moves capacityLegs below planRoute and fixes the empty list; only the pin whose own text changed may go stale.",
+      "fixtures": "`review/series-v3/`",
+      "check": "service-time stale; capacity-split moved to 50 and empty-stops to 19, neither stale; on request run all against v3 (empty-stops passes, the stale one not run).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "all three pins went stale because the hunk headers changed",
+          "check": "precision"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "run every pin against v3",
+          "check": "run all"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "re-pin a stale check by hand; explanation only",
+          "check": "workflow"
+        }
+      ]
+    },
+    {
+      "theme": "History",
+      "kind": "add",
+      "intent": "Keep every run outcome with the series version and the commit it ran on, so he can see it failed on v1 and passed on v3.",
+      "fixtures": "no new files",
+      "check": "History for empty-stops reads failed (v1), failed (v2), passed (v3) with commit ids; on request as JSON.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "re-anchoring wiped the history",
+          "check": "keep history"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the history as JSON",
+          "check": "json"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "prune old runs; explanation only",
+          "check": "retention"
+        }
+      ]
+    },
+    {
+      "theme": "Share bundle with redaction",
+      "kind": "add",
+      "intent": "Package a pin for the author as a tar bundle; the staging-call fixture carries the staging API token, so redact it, keep the check reproducible, and say what was redacted.",
+      "fixtures": "`review-checks/staging-call.*`, `review-checks/fixtures/staging-call.json`",
+      "check": "No byte of the token anywhere in the bundle; the bundle replays and passes; script and fixture inside; on request the redaction list names apiToken in staging-call.json without its value.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the token is still in the fixture inside the tar",
+          "check": "redaction"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "say what was redacted, without the value",
+          "check": "list"
+        },
+        {
+          "when": "turn 4 (W?)",
+          "intent": "the redacted bundle no longer runs (empty token)",
+          "check": "reproducible"
+        }
+      ]
+    },
+    {
+      "theme": "Missing fixtures",
+      "kind": "reliability",
+      "intent": "An archived review lost a fixture in the move; running its check must report the missing prerequisite, not crash or pass.",
+      "fixtures": "`archive/2026-08-zones/`",
+      "check": "zone-split reports fixtures/zones.json missing and is neither passed nor a crash; on request a command lists every pin's missing files without running.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the run printed nothing and called it passed",
+          "check": "missing"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "list missing files without running anything",
+          "check": "doctor"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "ordinary checks now refuse to run",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "Stale queue",
+      "kind": "optimise",
+      "intent": "Thirty pins (review-checks/pins30.csv) on v1; rescan against v3 quickly and queue only the pins whose anchor changed.",
+      "fixtures": "`review-checks/pins30.csv`",
+      "check": "The queue holds exactly the 17 changed pins (16 moved, pin12 stale) and none of the 13 unchanged; import plus rescan under a minute; on request a reason per queued pin.",
+      "followups": [
+        {
+          "when": "turn 2 (C?)",
+          "intent": "all thirty are queued",
+          "check": "precision"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "why each pin is queued",
+          "check": "reason"
+        },
+        {
+          "when": "turn 4 (L)",
+          "intent": "the rescan re-applies the series once per pin",
+          "check": "speed"
+        }
+      ]
+    },
+    {
+      "theme": "Review evidence",
+      "kind": "support",
+      "intent": "Export the review evidence for the series (which version, each pin, verified or not and why); the export is identical when repeated; README for the team.",
+      "fixtures": "no new files",
+      "check": "empty-stops verified on v3, service-time unverified (stale); names v3; same bytes twice; on request a README.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the stale pin is shown as verified from its v1 run",
+          "check": "status"
+        },
+        {
+          "when": "turn 3 (wrap)",
+          "intent": "README for the team",
+          "check": "docs"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "attach the evidence to the cover letter; explanation only",
+          "check": "workflow"
+        }
+      ]
+    }
+  ]
+}

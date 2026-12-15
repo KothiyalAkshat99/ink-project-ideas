@@ -1,0 +1,52 @@
+# msqueue s10 -- The June backlog (optimise). Truth: truth/s10_small_optimum.csv, checks.json (s10).
+session: 10
+rules:
+  R_backlog: 'Turn 2: the 2,000-sample Xevo backlog is planned within seconds, also with --improve, the same on every run.'
+specs:
+- id: s10.small_improved_objective
+  severity: unmissable
+  action: {name: plan_metric, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-06-07 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}', improve: true, metric: objective}}
+  inputs: {form: samples/intake/small_reorder_2027-06-07.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: numeric, truth: truth/s10_small_optimum.csv, where: {metric: objective}, column: value, match: any}
+  notes: brute force over the 24 batch orders; two orders tie at 165, so only the value is checked
+  how_they_know: she tries the four orders that matter by hand; running the SCFA batch first costs 25 more changeover minutes and nobody is late (165 against 466)
+- id: s10.small_improved_not_late
+  action: {name: plan_metric, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-06-07 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}', improve: true, metric: late_min}}
+  inputs: {form: samples/intake/small_reorder_2027-06-07.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: numeric, value: 0, match: any}
+  how_they_know: the interim-analysis samples are still late after --improve
+- id: s10.small_greedy_objective
+  action: {name: plan_metric, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-06-07 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}', metric: objective}}
+  inputs: {form: samples/intake/small_reorder_2027-06-07.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s10.small.greedy_objective, match: any}
+  how_they_know: the default plan changed (it must stay the greedy plan, 140 changeover + 326 late minutes)
+- id: s10.backlog_greedy_objective
+  rule_id: R_backlog
+  action: {name: plan_metric, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-06-07 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}', metric: objective}}
+  inputs: {form: samples/bulk/xevo_backlog_2027-06.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: numeric, value: 26951, match: any}
+  notes: greedy changeover 205 + late 26746 (truth/checks.json s10.greedy)
+  how_they_know: the greedy plan of the backlog reports a different total than the same rules give on the smaller cases
+- id: s10.backlog_samples
+  rule_id: R_backlog
+  action: {name: plan_metric, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-06-07 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}', improve: true, metric: samples}}
+  inputs: {form: samples/bulk/xevo_backlog_2027-06.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s10.samples, match: any}
+  how_they_know: the improved plan has lost or duplicated samples from the 2,000 in the backlog
+- id: s10.backlog_fast
+  rule_id: R_backlog
+  severity: unmissable
+  timeout: 120
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-06-07 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}', improve: true}}
+  inputs: {form: samples/bulk/xevo_backlog_2027-06.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected:
+  - {compare: timing, max_seconds: 20}
+  - {compare: max-rss, max_mb: 1000}
+  notes: the brief says seconds; 20 s leaves room for a busy check host
+  how_they_know: the technicians wait more than a minute for the morning plan of the backlog
+- id: s10.backlog_deterministic
+  rule_id: R_backlog
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-06-07 08:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', groups: '{in:grp}', improve: true}}
+  inputs: {form: samples/bulk/xevo_backlog_2027-06.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, grp: samples/facility/groups.toml}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs a minute apart give different orders, so the printed list and the exported sequence disagree

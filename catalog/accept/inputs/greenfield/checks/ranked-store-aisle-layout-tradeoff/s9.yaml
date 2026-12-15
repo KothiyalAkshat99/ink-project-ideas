@@ -1,0 +1,48 @@
+# aislesim s9 -- Calibrate staffing (add, X3). Hand-written 2026-12-11. Fit: per till start + s/item (card baseline), shared contactless and cash offsets; OK rows only.
+session: 9
+rules:
+  R_resim: 'Turn 4: re-run the Saturday with the fitted rates and the till events, and per till the residual against the staff''s 15-minute counts.'
+  R_defaults_vs_fit: 'Turn 6: residuals of the old default rates next to the fitted ones.'
+specs:
+- id: s9.till4_rate
+  severity: unmissable
+  action: {name: calibrate, args: {pos: '{in:pos}', counts: '{in:cnt}', arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: &cal {pos: samples/store112/pos/pos_transactions_sat_2026-10-17.csv, cnt: samples/store112/pos/observed_queue_counts_2026-10-17.csv, arr: samples/store112/pos/arrivals_sat_2026-10-17.csv, tills: samples/store112/pos/tills_A.toml, ev: samples/store112/pos/till_events_sat_2026-10-17.csv}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s9.fit.per_item_s.4, tol: 0.01, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s9.fit.start_s.4, tol: 0.05, match: any}
+  notes: till 4 had the trainee on Saturday (~4.56 s/item); least squares on the 832 completed sales
+  how_they_know: the trainee on till 4 scans visibly slower; the fitted seconds per item for till 4 don't match a fit in Excel on the same rows
+- id: s9.tender_offsets
+  action: {name: calibrate, args: {pos: '{in:pos}', counts: '{in:cnt}', arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: *cal
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s9.fit.cash_vs_card_s, tol: 0.05, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s9.fit.contactless_vs_card_s, tol: 0.05, match: any}
+  how_they_know: cash should cost about 25.5 s more than card and contactless about 12.7 s less (Excel LINEST on the same rows)
+- id: s9.rows_used
+  action: {name: calibrate, args: {pos: '{in:pos}', counts: '{in:cnt}', arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: *cal
+  expected: {compare: numeric, truth: truth/checks.json, key: s9.fit.n_used, tol: 0, match: any}
+  notes: 843 rows in the export; 6 VOID, 3 SUSP, 2 REFUND excluded
+  how_they_know: voided, suspended and refund rows went into the fit (843 rows instead of the 832 completed sales)
+- id: s9.residual_till4
+  rule_id: R_resim
+  action: {name: calibrate, args: {pos: '{in:pos}', counts: '{in:cnt}', arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: *cal
+  expected: {compare: numeric, truth: truth/checks.json, key: s9.count_residuals.fitted.4.rms, tol: 0.03, match: any}
+  notes: RMS of (simulated - observed) customers at till 4 over the 15 staff counts, fitted rates and the till events = 0.632
+  how_they_know: the till 4 residual against the staff tallies doesn't match what she gets re-simulating with the fitted rates
+- id: s9.resim_fitted
+  rule_id: R_resim
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}', rates: fitted, pos: '{in:pos}', counts: '{in:cnt}'}}
+  inputs: *cal
+  expected: {compare: numeric, truth: truth/checks.json, key: s9.fitted_saturday.mean_wait_s, tol: 0.3, match: any}
+  how_they_know: the Saturday re-run with the fitted rates should average about 39 s, close to what staff saw, not the 90 s of the defaults
+- id: s9.defaults_residual
+  rule_id: R_defaults_vs_fit
+  action: {name: calibrate, args: {pos: '{in:pos}', counts: '{in:cnt}', arrivals: '{in:arr}', tills: '{in:tills}', events: '{in:ev}'}}
+  inputs: *cal
+  expected: {compare: numeric, truth: truth/checks.json, key: s9.count_residuals.defaults.3.mean, tol: 0.03, match: any}
+  notes: the default rates over-predict till 3 by 1.0 customer on average
+  how_they_know: the old defaults should over-count till 3 by about one customer per tally; the comparison doesn't show it

@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "id": "trail-stitch",
+  "title": "Trail Stitch",
+  "collection": "short",
+  "source": "https://github.com/ParichayMago/ink-project-ideas/blob/main/ideas/trail-stitch.md",
+  "about": "An offline Python tool that joins the recordings of one walk from two devices, keeps every source, conflict and gap visible, exports trustworthy GPX with an edit log, and renders map views to SVG/PNG with a JSON view state.",
+  "persona": "GIS technician at a regional hiking-trail office who writes Python daily and records every walk on a watch and a phone",
+  "stack": {
+    "language": "Python",
+    "marker": "pyproject.toml",
+    "build": "python3 -m compileall -q src",
+    "test": "python3 -m unittest discover -s tests",
+    "starter": "Start with a pyproject.toml, a src/trailstitch package with __main__.py, and a unittest folder that prints the project name and a local smoke check.",
+    "dependencies": {
+      "9": [
+        "numpy",
+        "Pillow"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Join overlapping tracks",
+      "kind": "add",
+      "intent": "She records her walks on a watch and a phone, and one of the two usually stops halfway; she wants one walk she can trust, sources never changed. First move: join the practice pair, then the Hohgant walk, into one chronological timeline CSV with the source device per fix and one entry where both logged the same instant.",
+      "fixtures": "walks/practice/A_watch.gpx, walks/practice/B_phone.gpx, walks/practice/B_phone_disagree.gpx, walks/2026-09-13_hohgant/watch_2026-09-13.gpx, walks/2026-09-13_hohgant/phone_2026-09-13.gpx (generated; the card's equator pair plus a real-sized walk).",
+      "check": "Practice pair joins to five chronological fixes with one 10:02 entry labelled both; sources A / both / B at 10:01-10:03; the disagree variant shows both positions and follows her choice without touching the files; B-then-A equals A-then-B; Hohgant keeps each of the 15 shared instants once, runs 08:02:00-09:58:52, watch distance within 1 %.",
+      "followups": [
+        {
+          "when": "When the join works",
+          "intent": "I’d like to know which device contributed the point at the handoff.",
+          "check": "Inspect 10:01, 10:02, and 10:03. Expect A, both sources, and B respectively."
+        },
+        {
+          "when": "After checking sources",
+          "intent": "The devices sometimes disagree at the same timestamp. Show me the choice.",
+          "check": "Move B’s 10:02 fix away from A’s. Confirm the disagreement is visible and picking one does not alter either input."
+        },
+        {
+          "when": "Once the handoff is clear",
+          "intent": "I dropped the files in the opposite order this time. Should I get the same walk?",
+          "check": "Import B then A, choose the same conflict resolution and compare the ordered coordinates and source labels."
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "for any instant she types, which device gave the fix: watch, phone or both; and at the Hohgant overlap, which fix wins where both logged and why",
+          "check": "source per instant, rule clarity"
+        },
+        {
+          "when": "turn 4 (add+T)",
+          "intent": "the disagree variant: show both positions, let her choose, files untouched; then reverse the file order",
+          "check": "conflict choice + order independence"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "how far she walked: a distance line per device and for the joined walk, to compare with her own script",
+          "check": "distance"
+        }
+      ]
+    },
+    {
+      "theme": "Keep gaps honest",
+      "kind": "add",
+      "intent": "Show gaps explicitly with start, end, duration and straight-line jump, never counted as walked; recorded distance per segment; a threshold she sets (default 5 min).",
+      "fixtures": "walks/practice/B_phone_late.gpx, walks/practice/B_phone_late_far.gpx, walks/2026-09-20_lauterbrunnen/phone_2026-09-20.gpx.",
+      "check": "A + late B shows an 18-minute gap 10:02-10:20; no gap on the original pair; the far variant reports a ~500 m jump apart from ~445 m recorded; Lauterbrunnen lists the 26 and 7 minute gaps but not the 90 s dropout, recorded distance and lunch jump per truth; a split then undo leaves two segments.",
+      "followups": [
+        {
+          "when": "When gaps show up",
+          "intent": "A normal one-minute sample interval shouldn’t be giving me gap warnings.",
+          "check": "Try a five-minute threshold on both fixtures. Expect no warning on the original and one on the delayed variant."
+        },
+        {
+          "when": "After finding the real gap",
+          "intent": "Can I compare recorded distance with the straight-line jump across that gap?",
+          "check": "Move the first resumed fix farther away. Verify the jump is reported separately and never increases the recorded segment total."
+        },
+        {
+          "when": "When reviewing the jump",
+          "intent": "I accidentally marked the wrong boundary. Let me undo just that edit.",
+          "check": "Mark another split, undo it, and check the genuine 18-minute gap and prior source choice survive."
+        },
+        {
+          "when": "turn 5 (add+T)",
+          "intent": "she marks a split by hand where she knows the walk broke, gets it wrong, and undoes just that edit; the real gap and the source choice from s1 stay",
+          "check": "edit log + join"
+        }
+      ]
+    },
+    {
+      "theme": "Export a trustworthy walk",
+      "kind": "support",
+      "intent": "Export the joined walk as GPX 1.1 another reader understands without filling gaps: one trkseg per segment, UTC instants, missing elevation left out and 0 m kept; sources stay byte-identical.",
+      "fixtures": "walks/practice/B_phone_local.gpx, walks/practice/A_watch_ele.gpx, walks/2026-07-04_lakeshore/watch_2026-07-04.gpx, walks/2026-07-04_lakeshore/phone_2026-07-04.gpx.",
+      "check": "The gapped practice walk exports 2 trkseg with 6 points; 11:02+01:00 and 10:02Z are one fix; zero elevation kept and missing stays missing; lakeshore exports 378 points with 44 zero heights and the phone's 17:18:50+02:00 as 15:18:50 UTC; the note names the 10:02 conflict, the chosen watch and the gap count.",
+      "followups": [
+        {
+          "when": "After export",
+          "intent": "My phone logs local offsets. I don’t want those points shifting by hours.",
+          "check": "Represent 10:02 UTC as 11:02+01:00 on one device. Export and verify both instants resolve to the same time."
+        },
+        {
+          "when": "Once times line up",
+          "intent": "Some points have no elevation. Keep that different from sea level.",
+          "check": "Give one point zero elevation and omit elevation on its neighbor. Reopen the exported file and distinguish zero from missing."
+        },
+        {
+          "when": "Before filing it away",
+          "intent": "Give me a short note of the choices I made at the join.",
+          "check": "Compare the note with the conflicting fix, chosen source and number of gaps. Verify both source files are byte-identical to their originals."
+        },
+        {
+          "when": "turn 4 (add+T)",
+          "intent": "a short Markdown note next to the export with the choices made at the join (conflicts, chosen source, gaps); try it on the disagree walk with her s1 choice",
+          "check": "join note + export"
+        }
+      ]
+    },
+    {
+      "theme": "Review alternate track matches",
+      "kind": "add",
+      "intent": "List every pass of a junction on an out-and-back walk with times and distance, and join the phone at the pass she picks; the other visit stays untouched.",
+      "fixtures": "walks/2026-08-22_bachsee/watch_2026-08-22.gpx, walks/2026-08-22_bachsee/phone_2026-08-22.gpx, walks/2026-08-22_bachsee/junction.gpx.",
+      "check": "Two passes listed at about 07:03 and 07:35; joining at the second pass spans 06:45:00-07:52:2x and keeps the lake spur fixes; the SVG has a root, viewBox, paths and the junction label; the JSON bbox matches the fixes within 0.001 degrees; Lauterbrunnen gaps are dashed.",
+      "followups": [
+        {
+          "when": "turn 4 (add)",
+          "intent": "she wants to see it: a first map view as an SVG (one path per segment, gaps dashed, the junction marked by name) with a JSON file describing the view (bbox in degrees, projection, segments with fix counts, markers), and a zoom on the junction",
+          "check": "views"
+        }
+      ]
+    },
+    {
+      "theme": "Read changing device formats",
+      "kind": "support",
+      "intent": "Her phone app also exports CSV, and the tool only reads GPX. First step: read `walks/2026-10-03_findeln/phone_2026-10-03_export.csv` (local times with offsets, CRLF, extra columns) as the same fixes as the GPX of that walk, `phone_2026-10-03.gpx`.",
+      "fixtures": "walks/2026-10-03_findeln/phone_2026-10-03.gpx, phone_2026-10-03_export.csv, phone_export_mailed.txt, phone_2026-10-03.geojson, watch_2026-10-03.gpx.",
+      "check": "485 fixes from GPX, CSV, the mailed .txt and GeoJSON, 09:15:00Z-09:47:16Z, GeoJSON not lat/lon swapped; baro_hpa, battery_pct and stepCounts reported; the watch's 243 fixes carry heart rate (110 at 09:15)."
+    },
+    {
+      "theme": "Preserve annotations while editing",
+      "kind": "add",
+      "intent": "Keep named stops tied to the fix at their own time, remove a duplicated segment, and keep every stop on the right fix afterwards; waypoints go out with the export and onto the map.",
+      "fixtures": "walks/2026-06-14_rotstock/watch_2026-06-14.gpx (switchbacks passing the shelter twice, a re-sent 40-fix segment, two waypoints).",
+      "check": "Shelter anchored at 07:13:05 (second pass, its time) and not 07:07:20 (position-nearest); removing segment 2 leaves 384 fixes and the unique distance; spring and shelter anchors unchanged after removal; export carries both waypoints."
+    },
+    {
+      "theme": "Apply reversible cleanup",
+      "kind": "add",
+      "intent": "On the Faulhorn walk (`walks/2026-08-02_faulhorn/phone_2026-08-02.gpx`) two fixes jumped 300–400 m away and back, and they make the walk longer than it was. First step: find the jumped fixes and drop them as edits in her edit log, each listed with its time and what it removed. Her file stays as it is.",
+      "fixtures": "walks/2026-08-02_faulhorn/phone_2026-08-02.gpx (12-minute jitter, two fixes moved 300-400 m).",
+      "check": "The log names 09:04:50 and 09:25:00; cleaned distance about 1.2 km; undo all gives 378 fixes and the raw 3.5 km; redo gives the identical cleaned walk; undoing only the last drop keeps the pause cleaned."
+    },
+    {
+      "theme": "Review sparse or contradictory inputs",
+      "kind": "reliability",
+      "intent": "The joined Isenfluh walk (`walks/2026-09-27_isenfluh/`) zigzags across the valley: for the same minutes the phone and the watch claim to be kilometres apart. The tool must never assume impossible movement. First step: overlapping pieces that cannot both be true stay separate and visible, with the distance between them and the speed it would have taken, so she can choose.",
+      "fixtures": "walks/2026-09-27_isenfluh/watch_2026-09-27.gpx, walks/2026-09-27_isenfluh/phone_2026-09-27.gpx (phone clock 47 min behind).",
+      "check": "The 48-minute overlap 3.4 km apart is reported as a conflict, no zig-zag total of tens of km; an offset of about 47 min is suggested; applied, the walk runs 07:00-08:23:55 in one piece; undo brings the warning back; the Hohgant join is unchanged."
+    },
+    {
+      "theme": "Work with a multi-day trek",
+      "kind": "optimise",
+      "intent": "Summarise a six-day trek per local day (+02:00) with walks, gaps over 5 minutes, recorded distance and first/last fix; the same summary stays fast on a 12-week season at 1 s from both devices, with an index for the second run.",
+      "fixtures": "walks/trek_2026-07/watch_2026-07-18.gpx ... watch_2026-07-23.gpx (files per UTC day, ten gaps, a night walk across local midnight); walks/season_2026/ generated on the machine (136 MB).",
+      "check": "Six local days 18-23 July; 21 July ends 23:59:50 and 22 July starts 00:00:00 local; per-day distances within 2 %; the ten gaps listed and the 4-minute hole not; the season summarises within 120 s and identically twice; the day PNG is a real image of at least 200x200.",
+      "followups": [
+        {
+          "when": "turn 4 (add)",
+          "intent": "an overview picture per day for her notes: a PNG next to the SVG views",
+          "check": "Pillow"
+        }
+      ]
+    },
+    {
+      "theme": "Publish an auditable walk archive",
+      "kind": "add",
+      "intent": "For the tunnel trail (`walks/2026-10-18_tunnel_trail/`) she wants an archive folder that a colleague can read without the tool. First step: the cleaned joined GPX, with the tunnel as an unknown interval and her four stops as waypoints, and next to it a manifest with each source file's sha256 and size.",
+      "fixtures": "walks/2026-10-18_tunnel_trail/watch_2026-10-18.gpx, walks/2026-10-18_tunnel_trail/phone_2026-10-18.gpx.",
+      "check": "The archive GPX has 2 segments and no fix inside 07:50:55-07:54:40; 4 named waypoints; manifest hashes equal the sources; 07:30:00 appears once; rebuilding gives identical bytes; the listing has GPX, SVG, log and manifest; a dropped fix appears in the log."
+    }
+  ]
+}

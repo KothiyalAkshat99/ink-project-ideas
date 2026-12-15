@@ -1,0 +1,120 @@
+# ranked-daylight-retrofit-scenario-lab s1 -- Room and grid (add)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 1
+rules:
+  R_no_windows: a room without windows
+  R_grid: 'Turn 3: the sky component over the 0.5 m workplane grid, with the number of points each way, the average and the minimum.'
+specs:
+- id: s1.grid
+  rule_id: R_grid
+  severity: unmissable
+  action:
+    name: lumen_task
+    args:
+      task: grid
+      room: '{in:s1}/room/room214.json'
+      options:
+        summary: true
+  inputs: &id001
+    s1: samples/s1
+  expected:
+  - compare: numeric
+    value: 192
+  - compare: numeric
+    value: 16
+  - compare: numeric
+    value: 12
+  how_they_know: 'a 0.5 m grid at 0.75 m over the 8 x 6 m room: 16 x 12 = 192 points, first at 0.25, 0.25'
+- id: s1.sky_P1
+  rule_id: null
+  severity: unmissable
+  action:
+    name: lumen_task
+    args:
+      task: calc
+      room: '{in:s1}/room/room214.json'
+      options:
+        component: sky
+        point: P1
+      points: '{in:s1}/room/control-points.json'
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s1.json
+    key: sky_component_design_lux.P1
+    rel_tol: 0.03
+  how_they_know: sky component at P1 (1.25 m from window W1) under the 10,000 lx design overcast sky
+- id: s1.sky_P2
+  rule_id: null
+  severity: major
+  action:
+    name: lumen_task
+    args:
+      task: calc
+      room: '{in:s1}/room/room214.json'
+      options:
+        component: sky
+        point: P2
+      points: '{in:s1}/room/control-points.json'
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s1.json
+    key: sky_component_design_lux.P2
+    rel_tol: 0.03
+  how_they_know: sky component in the middle of the room (P2)
+- id: s1.sky_P6
+  rule_id: null
+  severity: major
+  action:
+    name: lumen_task
+    args:
+      task: calc
+      room: '{in:s1}/room/room214.json'
+      options:
+        component: sky
+        point: P6
+      points: '{in:s1}/room/control-points.json'
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/s1.json
+    key: sky_component_design_lux.P6
+    rel_tol: 0.03
+  how_they_know: sky component near the west end (P6), both windows seen at a slant
+- id: s1.no_windows
+  rule_id: R_no_windows
+  severity: major
+  action:
+    name: lumen_task
+    args:
+      task: calc
+      room: '{in:nw}'
+      options:
+        component: sky
+        point: P1
+      points: '{in:s1}/room/control-points.json'
+  inputs:
+    s1: samples/s1
+    nw: check_inputs/room-no-windows.json
+  expected:
+  - compare: no-crash
+  - any_of:
+    - compare: numeric
+      value: 0
+    - compare: regex
+      value: (?i)no windows
+      of: all
+  how_they_know: a room without windows gives 0 or says so, no crash
+- id: s1.tests_pass
+  rule_id: null
+  severity: minor
+  action:
+    name: lumen_task
+    args:
+      task: run_tests
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: zero
+  how_they_know: ctest passes offline

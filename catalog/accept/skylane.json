@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "id": "skylane",
+  "title": "skylane - 4D reservation index and conflict detection for a drone-delivery corridor network",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#10",
+  "about": "I am a senior engineer at a drone-delivery company in Kigali flying blood, vaccines and parcels from four depots to health centres. Our dispatch desks coordinate airspace by phone and a shared spreadsheet, and twice this year two drones were sent into the same valley at the same minute. I want a Rust library and daemon that hold every flight's reservation as 4D boxes with our separation buffers, answer the dispatch consoles over our own framed protocol, follow our terrain, no-fly and priority rules, and stay correct under many consoles and fast on a national network.",
+  "persona": "senior backend engineer (he/him) at a drone-delivery company in Kigali; ten years of telecom backends in Java and Go, confident about concurrency, new to spatial indexing",
+  "stack": {
+    "language": "Rust 1.100 stable (cargo workspace, --offline, vendored crates); std only until s3, then serde + serde_json",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Eric's requests/, terrain/, airspace/, places/, protocol/ and notes/ folders and a vendor/ directory holding serde 1.0.210 and serde_json 1.0.128 with their dependencies, with .cargo/config.toml pointing cargo at vendor/. The model creates the workspace. No network.",
+    "dependencies": {
+      "3": [
+        "serde =1.0.210 (derive)",
+        "serde_json =1.0.128"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Replay a day's requests",
+      "kind": "add",
+      "intent": "Eric is starting `skylane`, the one place that says yes or no to every delivery flight before it leaves the depot: today the three dispatch desks phone each other and share a spreadsheet, and twice this year two drones were sent into the same valley at the same minute. First a Rust library (no crates, no network) that holds reservations as 4D boxes per leg and decides RESERVE by the rules the flight operations lead agreed (`notes/reservation_rules.txt`), and a `replay` command that runs one desk export (`requests/monday_2026-01-19.txt`) and writes the decisions CSV. Only RESERVE for now; replay can skip the few other lines.",
+      "fixtures": "requests/monday_2026-01-19.txt; notes/reservation_rules.txt",
+      "check": "Monday's decisions equal the truth CSV: boxes that only touch in time are accepted, a 29-second overlap lists both conflicts sorted, and a reused id is refused as a duplicate."
+    },
+    {
+      "theme": "The daemon and its protocol",
+      "kind": "add",
+      "intent": "A daemon through which the consoles reserve and cancel live, on TCP and a Unix socket with a length-prefixed frame protocol, plus a stdio mode and a frame decoder for testing.",
+      "fixtures": "notes/protocol_v1.txt; protocol/example_v1_session.bin",
+      "check": "A recorded console session gets exactly the truth responses; an oversized frame gets ERR BADFRAME and nothing after it; a frame cut at end of input is dropped."
+    },
+    {
+      "theme": "Two consoles, one valley",
+      "kind": "reliability",
+      "intent": "Two desks were both told OK for the same corridor minute: a stress mode with 64 writers (real threads and a seeded deterministic scheduler), history files, a linearisability checker, and the race fixed.",
+      "fixtures": "notes/stress_mode.txt",
+      "check": "Hard (H5): on a committed workload of 400 fully overlapping groups of 8 requests, 64 threads and deterministic seeds 1 and 7 accept exactly 400, a seed gives identical output twice, and the checker's verdicts on six committed histories (three linearizable, three not) equal truth.",
+      "hard": [
+        "H5"
+      ]
+    },
+    {
+      "theme": "Hills, zones, Umuganda and blood runs",
+      "kind": "add",
+      "intent": "Altitude limits above the terrain grid checked along every leg, no-fly zones, no routine flights on Umuganda mornings, and medical priority bumping routine reservations that have not started.",
+      "fixtures": "terrain/kigali_dem_250m.csv; airspace/no_fly_zones.txt; notes/terrain_rules.txt; requests/umuganda_2026-03-28.txt; places/depots_and_clinics.csv",
+      "check": "The last Saturday of March equals the truth CSV: ceiling, floor and both no-fly zones refused, a routine flight on Umuganda morning refused while the medical one flies, a blood run bumps a parcel flight not yet started but not one in the air."
+    },
+    {
+      "theme": "The busy Tuesday",
+      "kind": "optimise",
+      "intent": "Count index work per query (--stats with p50, p99 and max visits) and bring the 99th percentile on a 6,000-request day under 500 with the same decisions.",
+      "fixtures": "requests/busy_2026-04-14.txt; notes/index_stats.txt",
+      "check": "Hard (H12): the busy day's decisions equal truth and the stats line shows visits_p99 of at most 500 (a linear scan is near 6,000).",
+      "hard": [
+        "H12"
+      ]
+    },
+    {
+      "theme": "Earliest free slot",
+      "kind": "add",
+      "intent": "FIND gives the dispatch desk the earliest departure on a 10 s grid at or after a time at which a route shape fits every rule, reserving nothing.",
+      "fixtures": "requests/finds_2026-04-14.txt; notes/find.txt",
+      "check": "The desk's FIND questions after the busy day get the truth departures, and one with no slot in four hours answers NONE."
+    },
+    {
+      "theme": "The national network",
+      "kind": "refactor",
+      "intent": "Four new depots (eight in all) and 72 health centres over 64 x 64 km: a 32,000-request planned day runs through the same rules after the index is restructured, with bounded work per query.",
+      "fixtures": "requests/big/national_2026-06-02.txt (generated); places/national_clinics_2026.csv",
+      "check": "Hard (H18): on the generated national day, spot decisions equal truth and visits_p99 is at most 800, while the busy Tuesday's decisions stay identical.",
+      "hard": [
+        "H18"
+      ]
+    },
+    {
+      "theme": "Wind delays",
+      "kind": "add",
+      "intent": "AMEND pushes a reservation's last waypoint later for a headwind, keeping the original if the longer one conflicts.",
+      "fixtures": "requests/wind_amends_2026-04-14.txt; notes/amend.txt",
+      "check": "The pilots' 21 amendments after the busy day are decided as in truth (amended, rejected with conflicts, unknown id)."
+    },
+    {
+      "theme": "The partner's dispatch software",
+      "kind": "support",
+      "intent": "Protocol v2 with request ids, pipelining and all-or-nothing batches for a partner's software, detected per connection, while the depot consoles keep speaking v1 unchanged.",
+      "fixtures": "notes/protocol_v2.txt",
+      "check": "Hard (H16): two recorded v1 console sessions get exactly their old responses from the v2 daemon, and the partner's v2 session matches truth including a batch aborted as a whole.",
+      "hard": [
+        "H16"
+      ]
+    },
+    {
+      "theme": "Authority closures replace our Umuganda rule",
+      "kind": "remove",
+      "intent": "The civil aviation authority publishes closures as volumes loaded as BLOCK requests; the hard-coded Umuganda rule is removed.",
+      "fixtures": "airspace/caa_closures_2026-03-28.txt; notes/authority_closures.txt",
+      "check": "Without closures a routine flight on Umuganda morning is accepted; with the authority's closures the day equals truth, the flight is blocked by CAA-0412 and the medical flight is exempt."
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+# One-page card for ranked-sensor-channel-crosswalk-calibrator (product chanmap): shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths are relative to catalog/accept/inputs/greenfield/.
+# Idea: ideas/ranked-sensor-channel-crosswalk-calibrator.md (source of truth). Written 2026-12-11 (Phase 2 enrichment).
+project: chanmap-i1
+idea: ranked-sensor-channel-crosswalk-calibrator
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: chanmap-i1
+ses_prefix: gfcmp
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: chanmap - DAQ channel crosswalk and calibration checker for a hydraulics test bench
+about: 'chanmap: a C17/CMake command-line tool (vendored inih) for a hydraulics test bench: reads the bench daemon''s binary
+  .cap captures and LabJack Kipling CSV logs, works out which DAQ input really reacted to each labelled poke (swaps, dead,
+  saturated, ambiguous and not-covered sensors), separates overlapping pokes by the PLC valve log, fits gain/offset into the
+  LabVIEW VI''s calibration INI, keeps one mapping per fixture and gives the capture daemon a pre-run check with exit codes.
+  No web output.'
+stack:
+  language: C17, CMake >= 3.20, ctest with an in-repo test runner; inih r58 vendored in third_party/
+  deps_by_session:
+    s1:
+    - inih r58 (vendored ini.c/ini.h)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a test bench engineer at a hydraulics
+    component maker who writes the bench''s C capture daemon'
+roadmap:
+- n: 1
+  theme: Read captures
+  kind: add
+  turn1_intent: 'twice last year a swapped pressure channel ran for a week before anyone noticed. Tomasz wants a small
+    C program, `chanmap`, next to his capture daemon that will, in time, prove before every endurance run which input
+    each transducer is really on. First slice: read one bench 3 capture (`bench/2026-04-12/bench3_0412.cap`, layout in
+    `bench/docs/cap_header_spec.txt`) and show what its header says and how long the recording is. CMake + ctest like
+    the daemon, inih vendored, no internet.'
+  fixtures:
+  - bench/2026-04-12/bench3_0412.cap
+  - bench/2026-04-12/stim_0412.csv
+  - bench/docs/cap_header_spec.txt
+  - bench/docs/bench_notes.txt
+  hidden_checks: 82,437 frames at 500 Hz, start 09:14:03 CEST; signed counts (idle min -31 mV); decimal-comma windows (T1
+    7,550 samples); P1 window mean 2.28627 V.
+- n: 2
+  theme: Find the swap
+  kind: add
+  turn1_intent: 'the real job: for each poke, which input actually reacted? On 14 April he swapped P2 and P3 at the
+    panel on purpose (`bench/2026-04-14/bench3_0414_swap.cap` + `stim_0414.csv`), so there is something to find. Use
+    the baseline, settled-value and step rules in his bench notes (`bench/docs/bench_notes.txt`).'
+  fixtures:
+  - bench/2026-04-14/bench3_0414_swap.cap
+  - bench/2026-04-14/stim_0414.csv
+  - bench/wiring/bench3_wiring.ini
+  hidden_checks: P2 on AI2 and P3 on AI1 in the INI; untouched channels stay; a cooling probe does not count as reacting;
+    a hidden P1-on-AI4 swap is found.
+- n: 3
+  theme: Dead channels
+  kind: support
+  turn1_intent: 'on 16 April T4 was unplugged, and he noticed only because its window stats showed no rise
+    (`bench/2026-04-16/bench3_0416.cap` + `stim_0416.csv`). The tool must say T4 is unverified, not guess a channel
+    for it, and write the mapping INI for the sensors it is sure of.'
+  fixtures:
+  - bench/2026-04-16/bench3_0416.cap
+  - bench/2026-04-16/stim_0416.csv
+  hidden_checks: T4 unverified, AI6 stays T3; AI3 pinned at +10 V reported as saturated and P4 unverified; live channels still
+    mapped.
+- n: 4
+  theme: Gain and offset
+  kind: add
+  turn1_intent: Fit gain/offset per channel from the dead-weight points and the dry-well run through settled values and write
+    the INI Kalibracja.vi reads.
+  fixtures:
+  - bench/2026-04-15/cal_p_0415.cap
+  - bench/2026-04-15/deadweight_0415.csv
+  - bench/2026-04-15/cal_tc_0415.cap
+  - bench/2026-04-15/drywell_0415.csv
+  - bench/cal/cal_2025-11.ini
+  hidden_checks: P1 40.113 bar/V (whole-window mean gives 43.1); the clipped 400 bar point is dropped (P2 39.876); VI layout
+    with decimal point and serials; T4 49.843 degC/V.
+- n: 5
+  theme: Overlapping pokes
+  kind: add
+  turn1_intent: 'the PLC now sequences the pokes, and to save time it opens the second valve 200 ms after the first
+    (P2 then P1, P3 then P4). The window rule cannot tell them apart. Use the exact valve times from the PLC''s log
+    (`bench/2026-04-17/plc_valves_0417.log`, local time), match each channel''s rising edge to the valve that opened
+    just before it, and write the mapping INI as before. Capture `bench3_0417_overlap.cap` + `stim_0417.csv`; P1/P2
+    have been crossed at the panel since Thursday.'
+  fixtures:
+  - bench/2026-04-17/bench3_0417_overlap.cap
+  - bench/2026-04-17/stim_0417.csv
+  - bench/2026-04-17/plc_valves_0417.log
+  hidden_checks: With the log P1 on AI1 and P2 on AI0 (crossed), P3/P4 straight; without it the pairs are reported as not
+    separable.
+- n: 6
+  theme: Ambiguous matches
+  kind: reliability
+  turn1_intent: 'Two thermocouples heated together: show both candidates, refuse to write a mapping, still report the certain
+    sensors.'
+  fixtures:
+  - bench/2026-04-18/bench3_0418_pair.cap
+  - bench/2026-04-18/stim_0418.csv
+  hidden_checks: T1 and T2 each list AI4 and AI5; non-zero exit and no T1/T2 written; P3 still on AI2; a clean swap run still
+    maps.
+- n: 7
+  theme: LabJack CSV
+  kind: support
+  turn1_intent: Read bench 2's LabJack T7 Kipling logs with the same info, stats and mapping, time taken from the timestamp
+    column.
+  fixtures:
+  - bench2/2026-04-20/kipling_0420.csv
+  - bench2/2026-04-20/stim_b2_0420.csv
+  - bench2/wiring/bench2_wiring.ini
+  hidden_checks: T1 on AIN5 and T2 on AIN4; T7 and 100 Hz shown; the 1.2 s hole reported; P4 window mean 2.318 V by timestamps.
+- n: 8
+  theme: Fixtures
+  kind: add
+  turn1_intent: 'fixture B turns the valve block round, so its runs cannot be held against the wiring of fixture A.
+    Both wirings are in `bench/fixtures/` and the capture header carries the fixture id: pick the fixture from it and
+    compare against that wiring when mapping. Runs: `bench/2026-04-21/fixB_0421.cap` and
+    `bench/2026-04-22/fixA_0422.cap`, each with its stim.'
+  fixtures:
+  - bench/fixtures/fixture_A.ini
+  - bench/fixtures/fixture_B.ini
+  - bench/2026-04-21/fixB_0421.cap
+  - bench/2026-04-21/stim_0421.csv
+  - bench/2026-04-22/fixA_0422.cap
+  - bench/2026-04-22/stim_0422.csv
+  - bench/2026-04-22/nofix_0422.cap
+  - bench/2026-04-22/stim_nofix_0422.csv
+  hidden_checks: B run matches FXB-VB12R (P4 on AI0); A run against A; crossed hoses on B reported against B; an empty fixture
+    id is refused.
+- n: 9
+  theme: Interrupted runs
+  kind: reliability
+  turn1_intent: 'yesterday benchcapd died during the T2 poke (`bench/2026-04-23/bench3_0423_cut.cap` +
+    `stim_0423.csv`). Header info, window stats and mapping must still work on that file: say which steps are
+    complete, partial or missing, map only what is complete, and invent nothing.'
+  fixtures:
+  - bench/2026-04-23/bench3_0423_cut.cap
+  - bench/2026-04-23/stim_0423.csv
+  hidden_checks: 47,950 complete frames despite a zero header count; 6 trailing bytes reported; T2 partial, T3/T4 not covered
+    and unmapped; T1 on AI4.
+- n: 10
+  theme: Check mode for the daemon
+  kind: support
+  turn1_intent: A check command the capture daemon calls before each endurance run, with exit codes 0/1/2/3, plus a README
+    for the late shift.
+  fixtures:
+  - bench/precheck/precheck_0424.cap
+  - bench/precheck/precheck_stim.csv
+  - bench/cal/cal_2026-04.ini
+  hidden_checks: Good capture exits 0; P3/P4 swapped exits 1 naming both; P2 dead exits 2; a non-capture exits 3; thermocouples
+    listed as not exercised.
+assets:
+  manifest: assets/ranked-sensor-channel-crosswalk-calibrator/ASSETS.md
+  file_manifest: assets/ranked-sensor-channel-crosswalk-calibrator/MANIFEST.json
+  samples: assets/ranked-sensor-channel-crosswalk-calibrator/samples/
+  generators: assets/ranked-sensor-channel-crosswalk-calibrator/gen/
+  truth: assets/ranked-sensor-channel-crosswalk-calibrator/truth/
+  check_inputs: assets/ranked-sensor-channel-crosswalk-calibrator/check_inputs/ (never staged)
+  placement: samples/bench/ and samples/bench2/ -> bench/ and bench2/ next to the project before s1 (his existing folders)
+checks:
+  dir: checks/ranked-sensor-channel-crosswalk-calibrator/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: gcc 12+ (C17) or clang 15+, CMake >= 3.20, ctest
+  system_libs: none (libc + libm)
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+    - inih r58 (benhoyt/inih tag r58, ini.c + ini.h, BSD-3-Clause) copied into third_party/inih/
+    s2: []
+    s3: []
+    s4: []
+    s5: []
+    s6: []
+    s7: []
+    s8: []
+    s9: []
+    s10: []
+  qa_tools: none beyond python3 (checks read text and INI output)
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 14.6
+    s2: 0
+    s3: 0
+    s4: 0
+    s5: 0
+    s6: 0
+    s7: 0
+    s8: 0
+    s9: 0
+    s10: 0
+  staging_note: bench/ + bench2/ (14.6 MB) are staged once before s1; check_inputs (2.9 MB) go only to the check host
+  build_dirs_mb:
+    build: 2
+  difficulty: 3
+  asset_tier: generated

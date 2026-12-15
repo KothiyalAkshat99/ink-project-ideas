@@ -1,0 +1,42 @@
+# strobekit s3 -- Perceived motion (add). Truth: truth/s3_perceived.json.
+# perceived = d * R / N with d = (f N / R) wrapped into [-1/2, 1/2); standstill below 0.05 rev/s.
+session: 3
+rules:
+  R_ambiguous: 'Turn 3: within 10% of half a spoke step per frame the direction cannot be seen: flag it as ambiguous.'
+specs:
+- id: s3.ident_50i_reversed
+  severity: unmissable
+  action: {name: analyse, args: {timeline: '{in:t}', deliveries: '{in:d}'}}
+  inputs: {t: samples/motion/ident_50i.yaml, d: samples/motion/deliveries.csv}
+  expected: {compare: regex, value: '(?im)^star_ident,50i,-0\.20*,reversed\s*$'}
+  how_they_know: QC saw the star turn slowly backwards on 50i; the tool says it is fine
+- id: s3.ident_60_reversed_fast
+  action: {name: analyse, args: {timeline: '{in:t}', deliveries: '{in:d}'}}
+  inputs: {t: samples/motion/ident_50i.yaml, d: samples/motion/deliveries.csv}
+  expected: {compare: regex, value: '(?im)^star_ident,60p,-2\.20*,reversed\s*$'}
+  how_they_know: on her 60 Hz monitor the star ran backwards at about two turns a second
+- id: s3.wheel_24_standstill
+  action: {name: analyse, args: {timeline: '{in:t}', deliveries: '{in:d}'}}
+  inputs: {t: samples/motion/wheel.yaml, d: samples/motion/deliveries.csv}
+  expected:
+  - {compare: regex, value: '(?im)^wheel_a,24p,-?0(\.0*)?,standstill\s*$'}
+  - {compare: regex, value: '(?im)^wheel_a,23\.976p,0\.0029\d*,standstill\s*$'}
+  how_they_know: at 24 fps the 8-spoke wheel at 3 rev/s advances exactly one spoke per frame and looks frozen
+- id: s3.wheel_2997_reversed
+  action: {name: analyse, args: {timeline: '{in:t}', deliveries: '{in:d}'}}
+  inputs: {t: samples/motion/wheel.yaml, d: samples/motion/deliveries.csv}
+  expected:
+  - {compare: regex, value: '(?im)^wheel_a,29\.97p,-0\.746\d*,reversed\s*$'}
+  - {compare: regex, value: '(?im)^wheel_a,25p,-0\.1250*,reversed\s*$'}
+  how_they_know: 24 spoke steps a second sampled at 29.97 is 0.8 of a step per frame, seen as 0.2 backwards
+- id: s3.wheel_true_at_60
+  action: {name: analyse, args: {timeline: '{in:t}', deliveries: '{in:d}'}}
+  inputs: {t: samples/motion/wheel.yaml, d: samples/motion/deliveries.csv}
+  expected: {compare: regex, value: '(?im)^wheel_a,60p,3(\.0*)?,true\s*$'}
+  how_they_know: at 60 fps the wheel moves 0.4 of a spoke step per frame and looks right
+- id: s3.wheel_50i_ambiguous
+  rule_id: R_ambiguous
+  action: {name: analyse, args: {timeline: '{in:t}', deliveries: '{in:d}'}}
+  inputs: {t: samples/motion/wheel.yaml, d: samples/motion/deliveries.csv}
+  expected: {compare: regex, value: '(?im)^wheel_a,50i,[^,]*,ambiguous\s*$'}
+  how_they_know: at 50 fields the wheel moves 0.48 of a spoke step per field and flickers both ways in the monitor

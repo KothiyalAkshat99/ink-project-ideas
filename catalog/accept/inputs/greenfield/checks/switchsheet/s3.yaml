@@ -1,0 +1,80 @@
+# switchsheet s3 -- Safety rules (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/switchsheet.json.
+session: 3
+rules:
+  R_step_numbers: 'Turn 2: closing onto an earth is caught as well, and every rule hit names its step number.'
+  R_four_rules: 'Turn 5: all four standing orders are checked: earth on live, close onto earth, disconnector breaking load, paralleling different sources.'
+specs:
+- id: s3.hits
+  rule_id: R_four_rules
+  severity: unmissable
+  action:
+    name: desk_check
+    args:
+      network: '{in:net}'
+      schedules:
+      - '{in:sa}'
+      - '{in:sb}'
+      - '{in:sc}'
+      - '{in:sd}'
+      - '{in:se}'
+      register: ''
+  inputs:
+    net: samples/networks/coldharbour_11kv.net
+    sa: samples/schedules/2025-06/SS-0611-01_F2_cable_joint.sch
+    sb: samples/schedules/2025-06/SS-0612-02_F4_pole_change.sch
+    sc: samples/schedules/2025-06/SS-0612-04_F1_cable_repair.sch
+    sd: samples/schedules/2025-06/SS-0613-01_F5_disconnector.sch
+    se: samples/schedules/2025-06/SS-0613-03_F6_F7_transfer.sch
+  expected:
+  - compare: regex
+    value: 'SS-0612-02[^\n]*(?i:earth\w*[ _-]*(on[ _-]*)?live|live[^\n]*earth|EARTH_LIVE)|(?i:earth\w*[ _-]*(on[ _-]*)?live|live[^\n]*earth|EARTH_LIVE)[^\n]*SS-0612-02|SS-0612-02(?:(?!SS-(?:W33-\d\d|\d{4}-\d\d))[\s\S]){0,4000}?(?i:earth\w*[ _-]*(on[ _-]*)?live|live[^\n]*earth|EARTH_LIVE)'
+  - compare: regex
+    value: 'SS-0612-04[^\n]*(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)|(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)[^\n]*SS-0612-04|SS-0612-04(?:(?!SS-(?:W33-\d\d|\d{4}-\d\d))[\s\S]){0,4000}?(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)'
+  - compare: regex
+    value: 'SS-0613-01[^\n]*(?i:break\w*[ _-]*load|BREAK_LOAD)|(?i:break\w*[ _-]*load|BREAK_LOAD)[^\n]*SS-0613-01|SS-0613-01(?:(?!SS-(?:W33-\d\d|\d{4}-\d\d))[\s\S]){0,4000}?(?i:break\w*[ _-]*load|BREAK_LOAD)'
+  - compare: regex
+    value: 'SS-0613-03[^\n]*(?i:parallel)|(?i:parallel)[^\n]*SS-0613-03|SS-0613-03(?:(?!SS-(?:W33-\d\d|\d{4}-\d\d))[\s\S]){0,4000}?(?i:parallel)'
+  how_they_know: an earth on the live side (SS-0612-02), closing onto an earth (SS-0612-04), a disconnector breaking load
+    (SS-0613-01) or paralleling Coldharbour with Eastfield (SS-0613-03) is missed
+- id: s3.step_numbers
+  rule_id: R_step_numbers
+  action:
+    name: desk_check
+    args:
+      network: '{in:net}'
+      schedules:
+      - '{in:sc}'
+      register: ''
+  inputs:
+    net: samples/networks/coldharbour_11kv.net
+    sb: samples/schedules/2025-06/SS-0612-02_F4_pole_change.sch
+    sc: samples/schedules/2025-06/SS-0612-04_F1_cable_repair.sch
+    sd: samples/schedules/2025-06/SS-0613-01_F5_disconnector.sch
+    se: samples/schedules/2025-06/SS-0613-03_F6_F7_transfer.sch
+  expected:
+    compare: regex
+    value: (?i)(step\s*#?\s*5\b|^\s*5\b)[^\n]*(clos|earth)|(clos|earth)[^\n]*step\s*#?\s*5\b
+  how_they_know: the close onto earth in SS-0612-04 is not tied to step 5
+- id: s3.clean
+  action:
+    name: desk_check
+    args:
+      network: '{in:net}'
+      schedules:
+      - '{in:sa}'
+      register: ''
+  inputs:
+    net: samples/networks/coldharbour_11kv.net
+    sa: samples/schedules/2025-06/SS-0611-01_F2_cable_joint.sch
+  expected:
+    compare: regex
+    value: '\A(?![\s\S]*^(?!(?i:[^\n]*(\bno\b|\bnone\b|\b0\b|\bok\b|\bpass|\bclean|not found|nothing)))[^\n]*((?i:earth\w*[ _-]*(on[ _-]*)?live|EARTH_LIVE)|(?i:clos\w*[ _-]*onto[ _-]*earth|CLOSE_ONTO_EARTH)|(?i:break\w*[ _-]*load|BREAK_LOAD)|(?i:parallel)))'
+  how_they_know: the clean schedule SS-0611-01 gets a rule hit
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

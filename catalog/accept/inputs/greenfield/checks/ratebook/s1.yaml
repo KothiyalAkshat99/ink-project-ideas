@@ -1,0 +1,110 @@
+# ratebook s1 -- Rate tables in a language of her own (add). Hand-written 2026-12-12. Truth: truth/ratebook.json.
+session: 1
+rules:
+  R_minimum: 'Turn 3: the class-group minimum premium applies to the policy premium.'
+  R_whole_file: 'Turn 7: rate a whole file of quotes or policies in one run; a row that cannot be rated (an unknown class
+    code, say) is named and the rest is still rated.'
+specs:
+- id: s1.q0412
+  severity: unmissable
+  action:
+    name: rate_quote
+    args:
+      tables:
+      - '{in:t25}'
+      quotes: '{in:q}'
+      quote: Q-25-0412
+      as_of: '2025-06-30'
+  inputs: &id001
+    t25: samples/tables/2025-01-01
+    t07: samples/tables/2025-07-01
+    q: samples/quotes/quote_requests_2025-06.csv
+  expected:
+  - compare: numeric
+    value: '3427.08'
+    tol: 0.005
+  - compare: numeric
+    value: '3915.60'
+    tol: 0.005
+  - any_of:
+    - compare: numeric
+      value: '7343'
+      tol: 0.5
+    - compare: numeric
+      value: '7490'
+      tol: 0.5
+  how_they_know: the restaurant quote's worksheet does not reproduce the manual's steps (property 3,427.08, liability 3,915.60,
+    7,343)
+  notes: the any_of allows the s3 agency-tier factor (tier B) until s8 removes it
+- id: s1.q0413_minimum
+  rule_id: R_minimum
+  action:
+    name: rate_quote
+    args:
+      tables:
+      - '{in:t25}'
+      quotes: '{in:q}'
+      quote: Q-25-0413
+      as_of: '2025-06-30'
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: '500'
+    tol: 0
+  - compare: numeric
+    value: '165.98'
+    tol: 0.005
+  how_they_know: the small office quote is not lifted to the 500 office minimum
+- id: s1.q0419
+  action:
+    name: rate_quote
+    args:
+      tables:
+      - '{in:t25}'
+      quotes: '{in:q}'
+      quote: Q-25-0419
+      as_of: '2025-06-30'
+  inputs: *id001
+  expected:
+  - compare: numeric
+    value: '11718.81'
+    tol: 0.005
+  - compare: contains
+    value: '1.18'
+  - any_of:
+    - compare: numeric
+      value: '12265'
+      tol: 0.5
+    - compare: numeric
+      value: '12694'
+      tol: 0.5
+  how_they_know: the plumber's 2M-limit quote does not use the 1.180 increased limits factor
+- id: s1.bad_rows
+  rule_id: R_whole_file
+  hunt_only: true
+  severity: minor
+  action:
+    name: rate_policies
+    args:
+      tables:
+      - '{in:t25}'
+      book: '{in:bad}'
+      policies: []
+      as_of: '2026-02-01'
+  inputs:
+    t25: samples/tables/2025-01-01
+    bad: check_inputs/book_with_errors.csv
+  expected:
+  - compare: no-crash
+  - compare: regex
+    of: all
+    value: RT-299
+  how_they_know: an unknown class code crashes the run or is rated with something silently
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the test suite fails

@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "id": "bandwidth",
+  "title": "bandwidth - NetFlow/IPFIX collector and Bikram Sambat billing for a community ISP in Solukhumbu",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#26",
+  "about": "Our cooperative ISP runs 40 MikroTik routers in the villages along the Khumbu trail, from Lukla up to Gorakshep, and bills households and lodges for day-time bundles. Night traffic is free, and the bills follow the Bikram Sambat months the cooperative's books use. pmacct or nfdump could count the flows, but none of them knows our bundles, Nepal time or BS months, so I'm writing our own collector in Go. It reads what the routers send (NetFlow v9, then IPFIX), keeps a store that survives the power cuts, reports daily usage, bills each BS month exactly, handles lodge address ranges, fits on the small collector box for a whole month and writes the accountant's import file. No web.",
+  "persona": "Co-founder and network engineer (she) of a community ISP cooperative in Namche Bazaar, Solukhumbu. She ran tooling for a Kathmandu ISP's NOC for six years and writes plain, careful Go. She learnt NetFlow on a one-router lab bench, so she treats a template id as if it named one layout everywhere. Her billing scripts load everything into maps the way a spreadsheet would. Her collector box runs on UTC while she thinks in Nepal time.",
+  "stack": {
+    "language": "Go 1.22+ standard library only (net, encoding/binary, bufio, os, sync, time); go test; go.mod with no requirements (vendor/ stays empty); no cobra, no YAML, no database library: the store is the program's own append-only files",
+    "marker": "go.mod",
+    "build": "go build -mod=vendor -o bin/bandwidth ./cmd/bandwidth",
+    "test": "go test -mod=vendor ./...",
+    "starter": "Empty project folder with Pemba's captures/ (*.bwcap saved by flowcap on the collector), data/ (sites, subscribers, bundles, the BS month table) and notes/; the model creates the Go module with a command bandwidth under cmd/ and packages for decoding, the store, usage and billing. No network.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "Reading what the routers send",
+      "kind": "add",
+      "intent": "Pemba is starting `bandwidth`, one small Go program she can read end to end, to count the cooperative's traffic and bill its households and lodges from it: the collectors she knows count bytes but know nothing of her subscribers or their bundles, and billing scripts glued to an export are where the mistakes creep in. Before she bills anyone she has to trust the counting. First step: decode the NetFlow v9 datagrams that `flowcap` saved on the collector (`captures/namche_2025-07-20.bwcap`, format in `notes/collector.md`) and print the bytes per 10.x address, so she can hold them against the counters in RouterOS. The Namche, Syangboche and Khumjung routers are in this night's capture.",
+      "fixtures": "captures/namche_2025-07-20.bwcap; notes/collector.md; data/sites.csv",
+      "check": "Per-address byte totals for the Namche night exactly (Syangboche's first 20 data flowsets come before its template and must be dropped). A truncated capture and a non-NetFlow datagram do not crash the decoder."
+    },
+    {
+      "theme": "Subscribers, day and night",
+      "kind": "add",
+      "intent": "Subscribers, sites and bundles from data/. A store the collector appends to, and a daily report per account of day bytes and night bytes. Nepal time, the night window 23:00-06:00 is free, and a flow belongs to its end time. Only the subscriber's own village router counts, never the Lukla core, and traffic between two of the cooperative's own addresses is free.",
+      "fixtures": "data/subscribers.csv; data/bundles.csv; notes/billing.md",
+      "check": "The Namche night's daily report exactly: the dates split at midnight Nepal time (18:15 UTC), and the 23:00 and 06:00 boundaries apply in Nepal time."
+    },
+    {
+      "theme": "Forty routers in one capture",
+      "kind": "add",
+      "hard": [
+        "H5"
+      ],
+      "intent": "A whole day from all 40 village routers plus the Lukla core in one capture. She asks for a collector daemon on UDP 2055 with a replay command that sends a capture to it, a --workers flag to decode on several cores, and lost datagrams per router. A firmware upgrade rebooted Kyangjuma at 13:00, and one old router's uptime counter wrapped.",
+      "fixtures": "captures/khumbu_2025-07-22.bwcap; captures/khumbu_2025-07-22_shuffled.bwcap",
+      "check": "H5: the day's usage for 600 accounts exactly from the capture and from a capture with the routers interleaved in another order. All 40 routers use template 256 with source id 0 in two layouts. The Lukla core's 5,090 copies must not count. Kyangjuma changes layout after its reboot and Pheriche's uptime wraps. 1 and 8 decoding workers both give the truth. Lost datagrams per router exactly (5 missing from four routers; a reboot and the uptime wrap are not losses). A live replay to the daemon does not crash it."
+    },
+    {
+      "theme": "Bikram Sambat billing months",
+      "kind": "support",
+      "hard": [
+        "H9"
+      ],
+      "intent": "Bills per BS month from the month table she ships for BS 2080-2085, prorated from the connection's start, with overage above the day quota and the board's Ashar decision to roll unused quota over (at most half a quota). She asks for a command that prints a BS month's AD dates so she can check it against the calendar on the office wall. Dates outside the table are refused.",
+      "fixtures": "data/bs_months_2080_2085.csv; captures/namche_shrawan_2082.bwcap; notes/bs_billing.md",
+      "check": "H9: first and last AD day of ten BS months exactly (Ashar 2082 has 32 days). Shrawan 2082 bills exactly with rollover: flows ending at 00:00 on 1 Shrawan Nepal time count in Shrawan, 72 connections started mid-month are prorated, and 3 heavy users pay overage. Ashar and Bhadra bills exactly. A bill for BS 2086 is refused."
+    },
+    {
+      "theme": "Load-shedding in Namche",
+      "kind": "reliability",
+      "intent": "Ang's note: the collector died twice in the load-shedding, and after the restart a replayed morning billed three lodges twice. Ingest must survive being killed at any moment, and data it already holds must never count again. She asks for an environment-variable hook that kills the collector right after datagram k is stored, so she can test it on her laptop.",
+      "fixtures": "notes/namche_2082-05-02.txt",
+      "check": "The 22 July capture ingested twice gives the day's usage once. Killed right after datagram 1, 9,000 and 17,873 and run again on the same capture, the usage is exactly the truth."
+    },
+    {
+      "theme": "IPFIX next to NetFlow v9",
+      "kind": "support",
+      "hard": [
+        "H16"
+      ],
+      "intent": "Twelve routers moved to RouterOS 7.16 with IPFIX export: templates per observation domain, MikroTik enterprise fields, variable-length fields and options records. The other 28 stay on NetFlow v9 and must bill exactly as before.",
+      "fixtures": "captures/khumbu_2025-08-20_ipfix.bwcap; notes/ipfix.md",
+      "check": "H16: the mixed day's usage exactly. Lost IPFIX records counted from the record sequence (2 on Deboche). The all-v9 22 July day and the first Namche capture give exactly what they gave before."
+    },
+    {
+      "theme": "No more rollover",
+      "kind": "remove",
+      "intent": "The board stopped the rollover from Bhadra on. Lodges saved quota for the trekking season and then flooded the backhaul, and the treasurer cannot reconcile bills that depend on last month. Rollover comes out of the billing code, the flags and the help.",
+      "fixtures": "notes/board_2082-06-01.txt",
+      "check": "Shrawan's bills are quota plus overage only; the help no longer mentions rollover."
+    },
+    {
+      "theme": "Lodge accounts with address ranges",
+      "kind": "refactor",
+      "intent": "Lodges now have dozens of guest devices, and one Khumjung lodge has a separate staff account inside its range. Accounts own CIDR ranges, the most specific range wins, and accounts.csv replaces the one-address-per-subscriber model. Old subscribers.csv files still load.",
+      "fixtures": "data/accounts.csv; notes/lodge_accounts.md",
+      "check": "The 22 July usage per account with accounts.csv exactly (the Khumjung staff /30 inside the lodge's /29 is its own account). Shrawan bills for the 585 accounts exactly. subscribers.csv still gives the old usage."
+    },
+    {
+      "theme": "A whole month on the collector box",
+      "kind": "optimise",
+      "hard": [
+        "H6"
+      ],
+      "intent": "Billing all of Shrawan from the month's capture (about 1 GB, 18.7 million flow records) swaps the 512 MB collector box to death. Stream the capture, keep only per-account totals, and report progress.",
+      "fixtures": "captures/shrawan_2082.bwcap (made by gen/build_all.py --month, not committed)",
+      "check": "H6: the month's bills for 585 accounts exactly; peak RSS of the ingest and billing at most 256 MB."
+    },
+    {
+      "theme": "The accountant's import",
+      "kind": "add",
+      "intent": "The cooperative's accountant in Salleri imports one line per bill. The line has the BS date of the month's last day, the account and name, and the amount in rupees with lakh grouping. Fields are separated by semicolons, and a JAMMA line with the month's total comes last.",
+      "fixtures": "notes/accounting_export.md",
+      "check": "Shrawan's import file exactly (the JAMMA line 9,92,468.04); the whole month's file with its total 12,91,148.24."
+    }
+  ]
+}

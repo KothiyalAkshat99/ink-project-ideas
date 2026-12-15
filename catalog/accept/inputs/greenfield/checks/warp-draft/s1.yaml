@@ -1,0 +1,84 @@
+# warp-draft s1 -- S1 Read a swatch (add). Hand-written 2026-12-11. Truth: truth/s1.json (reference drawdown).
+session: 1
+rules:
+  R_pictures: 'Turn 6: SVG and PNG pictures of the drawdown, 10 px per cell, no border, the PNG written by hand.'
+  R_colour_view: 'Turn 4: a colour view prints the code of the visible colour in each cell (the codes from her draft).'
+  R_why: 'Turn 3: why for one cell: which end, shaft, pick and treadle, what that treadle lifts, and which thread is on top.'
+  R_edit_undo: 'Turn 3: rethread one end (end 2 onto shaft 1) on a copy, see only that column change, and undo back to all sixteen cells.'
+  R_cell_size: 'Stretch: --cell N sets the pixel size of the PNG/SVG cells.'
+specs:
+- id: s1.practice_grid
+  severity: unmissable
+  action: {name: show_draft, args: {draft: '{in:practice}', view: grid}}
+  inputs: {practice: samples/drafts/practice.draft}
+  expected: {compare: contains, truth: truth/s1.json, key: practice_grid}
+  how_they_know: plain weave on 1,2,1,2 must alternate on every pick and reverse on the next; she checks the 4x4 by eye
+- id: s1.twill_grid
+  action: {name: show_draft, args: {draft: '{in:twill}', view: grid}}
+  inputs: {twill: samples/drafts/twill-2-2.draft}
+  expected: {compare: contains, truth: truth/s1.json, key: twill_grid}
+  how_they_know: the 2/2 twill diagonal steps the wrong way or breaks compared with her squared-paper draft
+- id: s1.same_colour_same_structure
+  action: {name: show_draft, args: {draft: '{in:natural}', view: grid}}
+  inputs: {natural: samples/drafts/practice-natural.draft}
+  expected: {compare: contains, truth: truth/s1.json, key: practice_grid}
+  how_they_know: with one yarn for warp and weft the structure view no longer shows the checkerboard
+- id: s1.colour_view
+  rule_id: R_colour_view
+  action: {name: show_draft, args: {draft: '{in:practice}', view: colour}}
+  inputs: {practice: samples/drafts/practice.draft}
+  expected: {compare: contains, truth: truth/s1.json, key: colour_grid_practice}
+  how_they_know: the colour view does not show navy where the warp is up and cream where the weft is
+- id: s1.why_cell
+  rule_id: R_why
+  action: {name: explain_cell, args: {draft: '{in:practice}', end: 2, pick: 1}}
+  inputs: {practice: samples/drafts/practice.draft}
+  expected:
+  - {compare: regex, value: '(?i)shaft\D{0,12}2'}
+  - {compare: regex, value: '(?i)treadle\D{0,12}1'}
+  - {compare: regex, value: '(?i)weft'}
+  how_they_know: she traces end 2 on shaft 2 and pick 1 on treadle 1 (lifts shaft 1) and the explanation says something else
+- id: s1.rethread_one_column
+  rule_id: R_edit_undo
+  action: {name: show_draft, args: {draft: '{in:practice}', view: grid, edits: ['end 2: shaft 1']}}
+  inputs: {practice: samples/drafts/practice.draft}
+  expected: {compare: contains, truth: truth/s1.json, key: practice_rethread_end2_shaft1}
+  how_they_know: rethreading end 2 changed cells outside column 2
+- id: s1.undo_restores
+  rule_id: R_edit_undo
+  action: {name: show_draft, args: {draft: '{in:practice}', view: grid, edits: ['end 2: shaft 1', undo]}}
+  inputs: {practice: samples/drafts/practice.draft}
+  expected: {compare: contains, truth: truth/s1.json, key: practice_grid}
+  how_they_know: after undo the swatch is not the original checkerboard
+- id: s1.png_valid_size
+  rule_id: R_pictures
+  action: {name: export_picture, args: {draft: '{in:practice}', format: png}}
+  inputs: {practice: samples/drafts/practice.draft}
+  expected: {compare: regex, value: 'PNG image data, 40 x 40'}
+  how_they_know: the image viewer says the PNG is damaged, or it is not 40 by 40 pixels for four ends at 10 px
+- id: s1.svg_size
+  rule_id: R_pictures
+  severity: minor
+  action: {name: export_picture, args: {draft: '{in:practice}', format: svg}}
+  inputs: {practice: samples/drafts/practice.draft}
+  expected:
+    any_of:
+    - {compare: regex, value: 'viewBox="0 0 40 40"'}
+    - {compare: regex, value: 'width="40(px)?"[^>]*height="40(px)?"'}
+  how_they_know: the SVG is not 40 by 40 units for a 4 x 4 swatch at 10 per cell
+- id: s1.bad_line_named
+  action: {name: show_draft, args: {draft: '{in:typo}', view: grid}}
+  inputs: {typo: samples/drafts/practice-typo.draft}
+  expected: {compare: regex, of: all, value: '(?i)line\D{0,3}7\b'}
+  how_they_know: her typo (letter l for 1 in the treadling) gives no message or no line number
+- id: s1.cell_size
+  rule_id: R_cell_size
+  severity: minor
+  action: {name: export_picture, args: {draft: '{in:practice}', format: png, cell_px: 20}}
+  inputs: {practice: samples/drafts/practice.draft}
+  expected: {compare: regex, value: 'PNG image data, 80 x 80'}
+  how_they_know: at 20 px per cell the PNG is not 80 by 80
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: her unittest run fails

@@ -1,0 +1,102 @@
+# ladder s9 -- Why did %QX0.3 go high (add, H13). Truth: truth/ladder.json s9. Hand-written 2026-12-14 (next50 carding pass); no LLM authoring.
+session: 9
+specs:
+- id: s9.the_line
+  severity: unmissable
+  action:
+    name: explain
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      address: '%QX0.3'
+      scan: 412
+  inputs:
+    p: samples/disputes/2026-B10-17/star_delta.st
+    tl: samples/disputes/2026-B10-17/timeline.txt
+  expected:
+  - compare: regex
+    value: (?i:line)\s*21(?![0-9])|(?<![0-9])21:\d+
+  - compare: regex
+    value: (?i)T_Star
+  - compare: regex
+    value: (?i)KM3_Star|%QX0\.1
+  how_they_know: the explanation does not name line 21 (KM2_Delta := Run AND T_Star.Q AND NOT KM3_Star) and the two signals
+    that changed
+- id: s9.causal_chain
+  severity: unmissable
+  action:
+    name: explain
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      address: '%QX0.3'
+      scan: 412
+  inputs:
+    p: samples/disputes/2026-B10-17/star_delta.st
+    tl: samples/disputes/2026-B10-17/timeline.txt
+  expected:
+  - compare: regex
+    value: (?m)^(?=[^\n]*(?i:T_Star))(?=[^\n]*(?<![0-9])12(?![0-9]))[^\n]*$
+  - compare: regex
+    value: (?i)StartPb|%IX0\.1
+  - compare: regex
+    value: (?i:line)\s*15(?![0-9])|(?<![0-9])15:\d+
+  how_they_know: 'it does not go back to why T_Star.Q was TRUE: the timer started in scan 12 when Run went TRUE (line 15)
+    because StartPb was pressed'
+  notes: 'H13: provenance traced through the timer to the input that started it'
+- id: s9.star_same_scan
+  action:
+    name: explain
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      address: '%QX0.1'
+      scan: 412
+  inputs:
+    p: samples/disputes/2026-B10-17/star_delta.st
+    tl: samples/disputes/2026-B10-17/timeline.txt
+  expected:
+  - compare: regex
+    value: (?i:line)\s*20(?![0-9])|(?<![0-9])20:\d+
+  - compare: regex
+    value: (?i)T_Star
+  how_they_know: the explanation for the star contactor dropping in the same scan does not point at line 20 and the timer
+- id: s9.unchanged_output
+  action:
+    name: explain
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      address: '%QX0.3'
+      scan: 600
+  inputs:
+    p: samples/disputes/2026-B10-17/star_delta.st
+    tl: samples/disputes/2026-B10-17/timeline.txt
+  expected:
+    compare: regex
+    value: (?<![0-9])412(?![0-9])
+  how_they_know: asking about scan 600 (delta still on) does not say it has been on since scan 412
+- id: s9.beyond_run
+  hunt_only: true
+  severity: minor
+  action:
+    name: explain
+    args:
+      program: '{in:p}'
+      timeline: '{in:tl}'
+      address: '%QX0.3'
+      scan: 999999
+  inputs:
+    p: samples/disputes/2026-B10-17/star_delta.st
+    tl: samples/disputes/2026-B10-17/timeline.txt
+  expected:
+    compare: no-crash
+  how_they_know: asking about a scan far past the timeline crashes
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails

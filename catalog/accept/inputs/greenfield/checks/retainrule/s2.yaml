@@ -1,0 +1,48 @@
+# retainrule s2 -- Classifying the exports (add). Truth: truth/s2_classification.csv (Ilse's mapping files applied
+# first-match, case-insensitive paths, '*' = one path segment, '**' = any number).
+session: 2
+rules:
+  R_unclassified_report: 'Turn 2-4: an unclassified report: every record no rule matched, per system, with a count.'
+specs:
+- id: s2.classification_matches
+  severity: unmissable
+  action: {name: classify, args: {project: '{in:proj}', exports: ['fileshare=exports/fileshare-2026-01.csv', 'cases=exports/cases-2026-01.csv'], show: classification}}
+  inputs: {proj: samples}
+  expected: {compare: csv-equal, truth: truth/s2_classification.csv, header: skip}
+  how_they_know: she spot-checks twenty folders against the mapping file by hand and several land in the wrong class
+- id: s2.single_star_is_one_segment
+  action: {name: classify, args: {project: '{in:proj}', exports: ['fileshare=exports/fileshare-2026-01.csv'], show: classification}}
+  inputs: {proj: samples}
+  expected: {compare: regex, value: '(?m)^fileshare,Grants/2012/Awards/GR-2012-0122/Final-report,UNCLASSIFIED\s*$'}
+  how_they_know: a sub-folder inside a grant file was classed as a grant file of its own, which her rule Grants/*/Awards/* never meant
+- id: s2.first_match_wins
+  action: {name: classify, args: {project: '{in:proj}', exports: ['fileshare=exports/fileshare-2026-01.csv'], show: classification}}
+  inputs: {proj: samples}
+  expected:
+  - {compare: regex, value: '(?m)^fileshare,HR/Personnel/E1000/Payroll,FIN-03\s*$'}
+  - {compare: regex, value: '(?m)^fileshare,HR/Personnel/E1000,HR-01\s*$'}
+  how_they_know: payroll sub-folders went to personnel files although the payroll rule comes first in her mapping
+- id: s2.paths_not_case_sensitive
+  action: {name: classify, args: {project: '{in:proj}', exports: ['fileshare=exports/fileshare-2026-01.csv'], show: classification}}
+  inputs: {proj: samples}
+  expected:
+  - {compare: regex, value: '(?m)^fileshare,finance/payments/FY2013-14/PV-1388,FIN-03\s*$'}
+  - {compare: regex, value: '(?m)^fileshare,GRANTS/2017/Declined/GR-2017-0910,GRT-02\s*$'}
+  - {compare: regex, value: '(?m)^fileshare,HR/Personnel/E1093/payroll,FIN-03\s*$'}
+  how_they_know: folders someone typed in lower case are unclassified, but the share is Windows and her mapping says case-insensitive
+- id: s2.cases_where_rules
+  action: {name: classify, args: {project: '{in:proj}', exports: ['cases=exports/cases-2026-01.csv'], show: classification}}
+  inputs: {proj: samples}
+  expected:
+  - {compare: regex, value: '(?m)^cases,GR-2012-2042,GRT-02\s*$'}
+  - {compare: regex, value: '(?m)^cases,AUD-2015-03,UNCLASSIFIED\s*$'}
+  - {compare: regex, value: '(?m)^cases,CMP-2016-002,ADM-02\s*$'}
+  how_they_know: a withdrawn application is not classed with the declined ones although her rule says outcome in (DECLINED, WITHDRAWN)
+- id: s2.unclassified_report
+  rule_id: R_unclassified_report
+  action: {name: classify, args: {project: '{in:proj}', exports: ['fileshare=exports/fileshare-2026-01.csv', 'cases=exports/cases-2026-01.csv'], show: unclassified}}
+  inputs: {proj: samples}
+  expected:
+  - {compare: contains, value: ['Shared/Misc/Car-park-permits', 'HR/Recruitment/REC-2016-18/Appointed', 'AUD-2015-03', 'Grants/2012/Awards/GR-2012-0122/Final-report']}
+  - {compare: not-contains, value: ['Finance/Payments/FY2014-15']}
+  how_they_know: the unclassified report misses the appointed-candidate folders she knows have no rule yet

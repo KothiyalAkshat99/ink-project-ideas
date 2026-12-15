@@ -1,0 +1,117 @@
+# One-page card for ranked-boundary-negotiation-layer (product: wardshift), shape of
+# Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs. Paths relative to catalog/accept/inputs/greenfield/.
+# Idea: ideas/ranked-boundary-negotiation-layer.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: wardshift-i1
+idea: ranked-boundary-negotiation-layer
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: wardshift-i1
+ses_prefix: gfws
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: 'wardshift: a C# / .NET 8 CLI (NetTopologySuite, xUnit) for a local electoral area boundary review: loads
+  shapefile drafts, parcels and address points, lists parcels and electors that change area, tabulates against the
+  quota, keeps slivers for review, compares drafts and conflicting edits, carries notes on boundary segments, checks
+  gaps and overlaps, reruns only corrected parcels and writes the committee pack. Offline, no web.'
+stack:
+  language: C# 12 / .NET 8 SDK, NuGet packages restored from a local folder, dotnet test (xUnit)
+  deps_by_session:
+    s1: [NetTopologySuite 2.5.0, NetTopologySuite.IO.Esri.Shapefile 1.2.0, NetTopologySuite.IO.GeoJSON4STJ 4.0.0,
+         System.CommandLine 2.0.0-beta4.22272.1, xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a GIS officer at a county
+    council who writes C# for the council''s .NET systems'
+roadmap:
+- n: 1
+  theme: Load the layers
+  kind: add
+  turn1_intent: 'A C# CLI, wardshift, so that for every draft line of the boundary review Aoife can tell the committee which
+    parcels change area, how many electors move and whether each area stays within the quota. First: load current areas,
+    draft A, parcels and address points; report counts, the CRS each layer states and features without an id.'
+  fixtures: [review/layers/, review/drafts/draft_A.shp, review/README_aoife.txt, review/committee/minutes_2026-11-27.txt]
+  hidden_checks: 3,843 parcels with 3 missing ids, 3,232 address points; draft A's CRS reported unknown (no .prj).
+- n: 2
+  theme: Who moves
+  kind: add
+  turn1_intent: List every parcel whose area changes under draft A, with old and new area and electors.
+  fixtures: [review/layers/electors_2026.csv]
+  hidden_checks: 59 movers exact; a hidden draft with one townland moved.
+- n: 3
+  theme: Area and quota
+  kind: add
+  turn1_intent: Hectares, electors and deviation from the quota per area; mark those outside 10 per cent.
+  fixtures: [review/layers/lea_current.shp]
+  hidden_checks: Three areas outside (-24.4, +11.9, +15.0 per cent); hectares within 0.05.
+- n: 4
+  theme: Slivers
+  kind: support
+  turn1_intent: Pieces under 0.5 m wide are slivers for review, not moves or splits.
+  fixtures: [review/survey_note_slivers.txt]
+  hidden_checks: Four slivers of 0.3 and 0.4 m listed; split flags drop; a hidden 0.2 m wobble found.
+- n: 5
+  theme: Draft B too
+  kind: add
+  turn1_intent: Compare drafts A and B against current and against each other, kept separate.
+  fixtures: [review/drafts/draft_B.shp]
+  hidden_checks: 82 parcels where current, A and B differ, with each assignment.
+- n: 6
+  theme: Notes on a segment
+  kind: add
+  turn1_intent: Attach the committee's reason to the LEA02/LEA05 boundary and keep it when the line is edited.
+  fixtures: [review/committee/minutes_2026-11-27.txt]
+  hidden_checks: The note shows on the edited draft with both area codes.
+- n: 7
+  theme: Conflicting edits
+  kind: support
+  turn1_intent: Two councillors edited the same corner; keep both and show where they disagree.
+  fixtures: [review/drafts/draft_B2_cllr_ward.shp, review/drafts/draft_B3_cllr_keane.shp]
+  hidden_checks: The 25 parcels where the two edits disagree.
+- n: 8
+  theme: No gaps, no overlaps
+  kind: reliability
+  turn1_intent: The area set must tile the district; find where draft B fails and by how much.
+  fixtures: [review/drafts/draft_B.shp]
+  hidden_checks: A 360 m2 gap and a 540 m2 overlap located within 1 m; draft A clean.
+- n: 9
+  theme: Parcel layer corrected
+  kind: refactor
+  turn1_intent: Corrected parcels for one townland; rerun only what they touch and say what was reused.
+  fixtures: [review/layers/parcels_corrected_derryane.shp]
+  hidden_checks: The corrected switch list exact; 3 parcels recomputed.
+- n: 10
+  theme: Committee pack
+  kind: support
+  turn1_intent: Switch list, area table, slivers and a GeoJSON that reimports to the same table; drop the CSV-only export.
+  fixtures: [review/committee/pack_request.txt]
+  hidden_checks: The GeoJSON alone rebuilds the table; same bytes twice; the CSV-only export is gone.
+assets:
+  manifest: assets/ranked-boundary-negotiation-layer/ASSETS.md
+  file_manifest: assets/ranked-boundary-negotiation-layer/MANIFEST.json
+  samples: assets/ranked-boundary-negotiation-layer/samples/
+  check_inputs: assets/ranked-boundary-negotiation-layer/check_inputs/
+  generators: assets/ranked-boundary-negotiation-layer/gen/
+  truth: assets/ranked-boundary-negotiation-layer/truth/
+checks:
+  dir: checks/ranked-boundary-negotiation-layer/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: .NET 8 SDK (C# 12), NuGet restore from a local packages-offline/ folder (no nuget.org)
+  system_libs: none
+  system_packages: []
+  qa_tools: python3 (stdlib) to regenerate the review folder
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: {s1-s10: 2}
+  build_dirs_mb:
+    nuget_packages: 45
+    bin_obj: 30
+  deps_by_session:
+    s1: {nuget: [NetTopologySuite@2.5.0, NetTopologySuite.IO.Esri.Shapefile@1.2.0, NetTopologySuite.IO.GeoJSON4STJ@4.0.0, System.CommandLine@2.0.0-beta4.22272.1, xunit@2.9.2, xunit.runner.visualstudio@2.8.2, Microsoft.NET.Test.Sdk@17.11.1]}
+    s2-s10: {nuget: []}
+  difficulty: 3
+  asset_tier: generated

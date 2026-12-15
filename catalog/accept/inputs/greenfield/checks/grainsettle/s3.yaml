@@ -1,0 +1,79 @@
+# grainsettle s3 -- Re-grades and corrected tickets (reliability). Hand-written 2026-12-12 (new50). Truth files under assets/grainsettle/truth/.
+session: 3
+rules:
+  R_latest_regrade: 'Turn 2-4: corrections apply in date order; a later re-grade replaces only the values it carries (the auditor''s rule).'
+  R_corr_listing: 'Turn 3-5: the auditor''s listing of every corrected ticket with dry bushels before and after.'
+  R_corr_unknown: 'Turn 3-5: a correction for a ticket that does not exist is reported with its ticket number, not silently dropped.'
+specs:
+- id: s3.worksheet_corrected
+  severity: unmissable
+  rule_id: R_latest_regrade
+  action:
+    name: worksheet
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv}
+  expected: {compare: csv-equal, truth: truth/s3_worksheet_week_corrected.csv}
+  how_they_know: the auditor recomputes the corrected Ludell Spur loads from the original weights and the new samples; the worksheet disagrees
+- id: s3.auditor_example
+  action:
+    name: worksheet
+    args:
+      tickets: ['{in:e2}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+  inputs: {e2: samples/coop/scale/2025-10-06/E2.csv, sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv}
+  expected: {compare: regex, value: '(?m)^E2,21865,CORN,[\d.]+,[\d.]+,[\d.]+,811\.42,'}
+  how_they_know: 'the auditor''s letter works ticket 21865 through: 811.42 dry bushels after the resample'
+  notes: the worked example is in coop/audit/regrade_letter_2025-10-28.txt (persona-given)
+- id: s3.regrade_twice_latest
+  rule_id: R_latest_regrade
+  action:
+    name: worksheet
+    args:
+      tickets: ['{in:e2}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+  inputs: {e2: samples/coop/scale/2025-10-06/E2.csv, sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv}
+  expected: {compare: regex, value: '(?m)^E2,21852,CORN,875\.00?,0(\.00?)?,4\.14,838\.78,91\.00?,'}
+  how_they_know: the member appealed 21852 a second time; the third sample (2025-10-21) is the one that counts
+- id: s3.retare_void_reissue
+  action:
+    name: worksheet
+    args:
+      tickets: ['{in:e2}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+  inputs: {e2: samples/coop/scale/2025-10-06/E2.csv, sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv}
+  expected:
+  - {compare: regex, value: '(?m)^E2,21863,CORN,777\.14,'}
+  - {compare: regex, value: '(?m)^E2,21856A,SOYBEANS,795\.67,'}
+  - {compare: not-contains, value: 'E2,21871,'}
+  - {compare: not-contains, value: 'E2,21856,'}
+  how_they_know: the re-tared truck, the voided test weigh and the ticket re-issued to the right customer are still settled the old way
+- id: s3.corrections_listing
+  rule_id: R_corr_listing
+  action:
+    name: corrected_tickets
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv}
+  expected: {compare: csv-equal, truth: truth/s3_corrections.csv}
+  how_they_know: the auditor wants every corrected ticket with dry bushels before and after for the year-end file
+- id: s3.unknown_ticket_reported
+  rule_id: R_corr_unknown
+  action:
+    name: worksheet_report
+    args:
+      tickets: ['{in:e2}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+  inputs: {e2: samples/coop/scale/2025-10-06/E2.csv, sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv}
+  expected: {compare: regex, of: all, value: '(?i)20999'}
+  how_they_know: the night shift keyed a re-grade against ticket 20999, which was never weighed; nobody is told

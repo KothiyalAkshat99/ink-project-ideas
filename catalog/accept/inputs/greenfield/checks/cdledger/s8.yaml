@@ -1,0 +1,29 @@
+# cdledger s8 -- PIN witnessing goes (remove: the accountable officer's ruling). Truth: notes/pin-witness-ends.txt via gen/cdmodel.py.
+session: 8
+rules:
+  R_pin_cutoff: 'Turn 3: verify accepts PIN witnesses on entries dated before 14 September 2026 and reports RULE for any
+    dated on or after it.'
+specs:
+- id: s8.pin_refused_badge_accepted
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s7-audit.cdl', replay: '{in:ci}/bad/s8', show: "appends"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s8_codes.txt}
+  how_they_know: "a PIN witness is still accepted, or an agency nurse's new badge signature is refused"
+- id: s8.balance_after
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s7-audit.cdl', replay: '{in:ci}/bad/s8', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s8_after_balance.csv, ordered: true, header: compare}
+  how_they_know: "balances after the badge-witnessed dose differ"
+- id: s8.old_pin_entries_valid
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s7-audit.cdl', replay: '-', show: "verify"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: regex, value: "\\AOK entries=274 checkpoints=29 head=[0-9a-f]{64}\\s*\\Z"}
+  how_they_know: "the interim PIN entries from before 14 September no longer verify"
+- id: s8.pin_after_cutoff_is_rule
+  rule_id: R_pin_cutoff
+  action: {name: replay, args: {reg: '{in:ci}/regs/s8', register: '{in:ci}/registers/s8-pin-after-cutoff.cdl', replay: '-', show: "verify"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s8_pin_after_verify.txt}
+  how_they_know: "a PIN witness dated after 14 September is not reported as RULE at its line"

@@ -1,0 +1,257 @@
+# One-page card for flipboot (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/flipboot.md. Written 2026-12-14 by the next50 card pass (#30).
+project: flipboot-i1
+idea: flipboot
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: flipboot-i1
+ses_prefix: gffb
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'flipboot: a C11 (GCC 13, CMake, Ninja) A/B boot and update policy for solar irrigation controllers with a host simulator
+  of the flash: scripted install/swap/trial/rollback, valves safe before any flash write, swaps deferred during irrigation
+  windows, a power-cut hook at any write step, a boot-log ring with a decoder for returned units, Ed25519-signed images with
+  an anti-rollback counter and a hostile corpus, image header v2 next to v1, legal-time changes for Ramadan, and a staged
+  rollout planner for a 2,000-unit fleet. No web output.'
+stack:
+  language: C11 with GCC 13, CMake 3.28 + Ninja, CTest; Monocypher 4.0.2 vendored
+  deps_by_session:
+    s1:
+    - Monocypher 4.0.2 (vendored source)
+persona_hints:
+  role: 'a technical person who builds this for their own work: Youssef Tazi, 41, he, firmware lead at a small Casablanca
+    maker of solar irrigation controllers'
+  place: Casablanca, Morocco (farms in the Souss-Massa and the Gharb, UTC+01:00 with the Ramadan change to UTC+00:00, night
+    and dawn watering, canal water turns, French field notes)
+roadmap:
+- n: 1
+  theme: The A/B policy on a simulated flash
+  kind: add
+  turn1_intent: 'about 2,000 CX-8 irrigation controllers take updates over the cellular link, and an update must never leave
+    one dead in a field, so Youssef is rewriting their boot and update policy in C11 (CMake, Ninja): one core that builds
+    for the MCU and the host, proved with scripts on a simulated flash before any unit is touched. First slice is one good
+    update from start to finish: rules 1 to 4 of docs/BOOTPOLICY.md on the flash of docs/LAYOUT.md, driven by `fbsim run --flash
+    FILE --script SCRIPT` with the script steps and printed lines of docs/SIM.md and no options yet. The images in releases/
+    (docs/IMAGE-V1.md) can be taken as good for now. Monocypher 4.0.2 is in vendor/; offline.'
+  fixtures:
+  - docs/LAYOUT.md
+  - docs/IMAGE-V1.md
+  - docs/ERRORS.md
+  - docs/BOOTPOLICY.md
+  - docs/SIM.md
+  - vendor/monocypher-4.0.2/
+  - releases/
+  hidden_checks: Six simulator scripts print the truth's install and status lines (update and confirm, rollback on the fourth
+    unconfirmed boot, E_BUSY while on trial, five broken images refused with their codes and nothing pending, a second install
+    replacing the pending one, four releases with a rollback in between); fbimg verify gives the truth's code for eight images;
+    --stats counts a plausible number of write steps for a 49 KB update.
+- n: 2
+  theme: Valves and watering windows
+  kind: add
+  turn1_intent: 'after the flooded nursery in the Gharb (notes/valves-gharb.txt) two rules: before any flash write, in any
+    step, the code that writes drives the valves closed and the pump off (the trace shows `VALVES SAFE` before the first `FLASH`
+    line of that step, and he wants a `STEP` line in the trace for every script step so he can read it), and a pending update
+    is never swapped in while the farm may be watering: the schedule block (docs/SCHEDULE.md) lists windows in local time
+    with a fixed offset, a swap is blocked from 15 minutes before a window until it ends (windows may cross midnight and overlap),
+    and a reboot in that time boots the current image and leaves the update pending. Script steps `schedule FILE` (the application
+    writing the block) and `window` (prints `window=NAME` or `window=-` for the current time). And the Chtouka cooperative''s
+    manager wants an SMS when a unit rolls back: a `sms NUMBER` step stores the number and the trace shows `SMS NUMBER ROLLBACK
+    VERSION` when it happens.'
+  fixtures:
+  - docs/SCHEDULE.md
+  - schedules/souss.sched
+  - schedules/gharb.sched
+  - notes/valves-gharb.txt
+  hidden_checks: 'The window step over three and a half days of a Souss schedule and a Gharb night (crossing midnight) equals
+    the truth; a deferred swap script equals the truth; in the trace every step that writes flash shows VALVES SAFE before
+    its first FLASH line; a rollback with a stored number shows the SMS line (after s8: the setting says SMS has gone); the
+    number does not change what boots.'
+- n: 3
+  theme: Power cut at every write step
+  kind: add
+  hard:
+  - H4
+  turn1_intent: two units came back from Chtouka with nothing to boot after brown-outs at dusk (notes/brownouts.txt). He wants
+    the simulator to cut the power at write step k when FB_CUT_AT=k is set (that write left half done, `POWER CUT at write
+    step k` and a non-zero exit, the flash file keeping what was written), and the boot control and slot writes reworked so
+    that whatever k is, the next power-up boots the old image or the new one, the trial count survives and a bad image is
+    still rolled back (rule 5 of docs/BOOTPOLICY.md), and an interrupted install can simply be repeated. He will run every
+    k of an update and of a rollback, up to the write count `--stats` reports.
+  fixtures:
+  - notes/brownouts.txt
+  hidden_checks: 'HARD H4: for every write step k of an update (install, swap, confirm) and of a rollback (three crashes and
+    a fourth boot), a power cut at k followed by power-up shows only the old or the new image, and the update and the rollback
+    can still finish; every k up to the clean run''s write_steps really cuts.'
+- n: 4
+  theme: The flight recorder
+  kind: add
+  turn1_intent: returned units come back with stories nobody can tell (notes/retours-fevrier.txt). He wants the boot core
+    to keep the log ring of docs/BOOTLOG.md, recording installs, refusals with their docs/ERRORS.md code, swaps, deferrals,
+    rollbacks, boots and confirms, and a host decoder `fblog decode DUMP --csv OUT` as the doc says, for either the 32 KiB
+    ring dump the workshop reads out with the probe or a full 1 MiB flash file. The ten dumps in returns/ are real ones from
+    units on a back-ported boot code.
+  fixtures:
+  - docs/BOOTLOG.md
+  - returns/
+  - notes/retours-fevrier.txt
+  hidden_checks: The decoded boot log after two simulator days equals the truth; 1,100 boots wrap the ring to 972 records
+    from seq 129; four returned units' dumps (a mid-erase death, a torn last record, a wrapped log with torn records) and
+    three summaries equal the truth; a full 1 MiB flash file decodes from the ring at 0x13000.
+- n: 5
+  theme: Signed updates for the tender
+  kind: support
+  hard:
+  - H15
+  turn1_intent: 'the Souss water-users'' federation''s tender asks for signed updates, no downgrades, and an outside reviewer''s
+    folder of hostile images (notes/security-review.txt). He wants Ed25519 signature checks with Monocypher and the fleet
+    key keys/fleet-2025.pub built in, and the security counter: a unit''s counter set at provisioning, raised when an image
+    confirms, never lowered by a rollback, and older counters refused. `fbimg verify IMAGE --board B2 --counter N` and the
+    install both apply the full order of docs/ERRORS.md; a refused image must never damage an update waiting in the other
+    slot. He will throw his own hostile files at it of the kinds the reviewer listed.'
+  fixtures:
+  - keys/fleet-2025.pub
+  - notes/security-review.txt
+  hidden_checks: 'HARD H15: 36 hostile v1 files (wrapping sizes, slot-size edges, trailing bytes, wrong board, flipped/zeroed/foreign/non-canonical
+    signatures, fields edited after signing, swapped payloads, old counters, combined faults) get the truth''s codes; eight
+    hostile installs leave a pending 1.6.1 bootable and are logged with codes; the counter rules hold; all releases verify;
+    earlier scripts unchanged.'
+- n: 6
+  theme: Cheap boots on battery
+  kind: optimise
+  turn1_intent: 'on battery at dawn a confirmed boot takes almost two seconds, mostly hashing the whole active image and scanning
+    the log ring (notes/solar-budget.txt). Target: a confirmed boot with nothing pending reads at most 16 KiB of flash and
+    hashes no payload, while a new image is still hashed in full at install and on its first trial boot; the boot control
+    remembers that an image was verified; the log end is found without reading the whole ring. Measured with `--stats`: twenty
+    reboots of a confirmed unit under 320 KiB of reads and 64 KiB of hashing. Nothing about what boots may change, power cuts
+    included.'
+  fixtures:
+  - notes/solar-budget.txt
+  hidden_checks: Twenty confirmed boots read at most 320 KiB of flash and hash at most 64 KiB of payload; installing and first-booting
+    1.5.0 still hashes its full payload; the ring wrap, the rollback script and the update power-cut sweep are unchanged.
+- n: 7
+  theme: Header version 2 and the C3 board
+  kind: support
+  hard:
+  - H16
+  turn1_intent: 'the C3 board ships in July and the 2026 key replaces the 2025 one for new builds (notes/board-c3.txt). He
+    wants header version 2 of docs/IMAGE-V2.md in `fbimg verify`, the install and the boot: header size 256-1024, up to four
+    hardware ids, a key id (1 = fleet-2025, 2 = fleet-2026 from keys/), TLVs with the critical bit, the minimum boot-code
+    version (this boot code is 1.1), the signature at the end of the header, and `provision IMAGE board=C3` in the simulator.
+    Every version 1 image, released or hostile, must keep exactly its behaviour; releases-v2/ has the first two v2 releases.'
+  fixtures:
+  - docs/IMAGE-V2.md
+  - keys/fleet-2026.pub
+  - releases-v2/
+  - notes/board-c3.txt
+  hidden_checks: 'HARD H16: 24 v2 files (header sizes, key ids, board lists, TLV faults, the loader requirement, padding after
+    the end marker) get the truth''s codes and the 36 v1 hostile codes are unchanged; a unit taken from v1 releases to v2
+    and a failing v2 equals the truth with its log; a C3 unit and a v1 unit facing v2 hostile files equal the truth; every
+    release verifies; the rollback power-cut sweep still ends on 1.4.2.'
+- n: 8
+  theme: SMS alerts go
+  kind: remove
+  turn1_intent: 'the SMS alerts from s2 go (notes/sms-retired.txt): C3 has no GSM modem, the AT-command code is 6 KB in the
+    boot path that keeps needing patches, and the alerts were noise (eleven rollback texts in two evenings from one Chtouka
+    unit; the manager blocked the number) while the boot log already records every rollback. Remove the sending everywhere;
+    a stored number is ignored; old scripts with an `sms` line still run and the step says SMS alerts have been removed.'
+  fixtures:
+  - notes/sms-retired.txt
+  hidden_checks: A rollback with a stored number sends no SMS; the sms step says the alerts have been removed; what boots
+    and the boot log are unchanged.
+- n: 9
+  theme: Ramadan legal time
+  kind: reliability
+  hard:
+  - H9
+  turn1_intent: 'a field report from Ramadan 2025 (notes/ramadan-2025.txt): units swapped at about 03:30 in the middle of
+    the night drip window because they took legal time to be UTC+01:00 all year. He wants schedule files to carry the legal-time
+    changes as `change UTC OFFSET` lines (docs/LEGAL-TIME.md, schedules-2026/souss-ramadan-2026.sched with the 2026 dates),
+    windows computed on local days with his rules for a start time that happens twice (first occurrence) or never (the moment
+    the clocks jump), durations and the guard in real time, and schedules without change lines meaning exactly what they meant
+    before.'
+  fixtures:
+  - notes/ramadan-2025.txt
+  - docs/LEGAL-TIME.md
+  - schedules-2026/souss-ramadan-2026.sched
+  hidden_checks: 'HARD H9: the window step every 5 minutes over both 2026 legal-time change nights and every 10 minutes over
+    a mid-Ramadan night equals the truth (a repeated and a skipped 02:30); a swap script across 1 March, 15 February and 22
+    March equals the truth with its log; the fixed-offset Souss week is unchanged.'
+- n: 10
+  theme: Staged rollout for 2,000 units
+  kind: add
+  turn1_intent: 'at 2,000 units a bad release means hundreds of farm visits. He wants `fbroll plan --fleet fleet/units.csv
+    --conf FILE --today DATE --csv OUT` per docs/ROLLOUT.md: exclusions by board or region with an optional until-date (C1
+    boards never; the Souss-Massa during the export harvest until 20 January), canaries first, the rest ordered by the SHA-512
+    of SALT:UNIT_ID and cut into percentage rings (ceil) with an optional rest ring, units after the last ring held, the counts
+    line, and a bad file refused with its line number and nothing written. rollout/cx8-app-2.1.0.conf is the first real one.'
+  fixtures:
+  - docs/ROLLOUT.md
+  - fleet/units.csv
+  - rollout/cx8-app-2.1.0.conf
+  hidden_checks: The 2.1.0 rollout plan on 14 December and on 1 February equals the truth (exclusions with an until-date,
+    canaries, salted SHA-512 order, ceil percentages) with its counts line; a pilot without a rest ring leaves 835 units held;
+    a draft adding up to 110% is refused at line 8 with a non-zero exit.
+assets:
+  manifest: assets/flipboot/ASSETS.md
+  file_manifest: assets/flipboot/MANIFEST.json
+  samples: assets/flipboot/samples/
+  generators: assets/flipboot/gen/
+  truth: assets/flipboot/truth/
+  check_inputs: assets/flipboot/check_inputs/
+checks:
+  dir: checks/flipboot/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+hard_milestones:
+  s3: 'H4 power loss at every write step: FB_CUT_AT=k for every k of an update and of a rollback; after power-up only old
+    or new image, finishing possible (check_inputs/sim/scripts/s3_*_{setup,cut,after}.txt)'
+  s5: 'H15 hostile header corpus: 36 committed v1 files replayed through fbimg verify with codes; hostile installs never disturb
+    a pending update; counter rules'
+  s7: 'H16 image header v2: 24 v2 files with codes; the v1 corpus and v1 releases replayed unchanged; v1-to-v2 unit and C3
+    unit'
+  s9: 'H9 Ramadan legal time 2026 (UTC+1 -> UTC+0 on 15 Feb 02:00Z, back on 22 Mar 02:00Z): windows at 408 instants incl.
+    repeated and skipped 02:30; swaps at chosen instants; fixed-offset schedules unchanged'
+machine_needs:
+  toolchain:
+    name: c
+    version: GCC 13 + CMake 3.28 + Ninja (all on jade)
+    tools:
+    - cmake -G Ninja
+    - cmake --build
+    - ctest
+  system_packages: []
+  system_libs:
+  - none (Monocypher vendored as source)
+  jade_ok: true
+  deps_by_session:
+    s1:
+      vendored:
+      - Monocypher 4.0.2 source (vendor/monocypher-4.0.2/, staged as a fixture)
+    s2-s10:
+      vendored: []
+  vendored: 'Monocypher 4.0.2: five source/licence files (about 140 KB) staged in s1 as vendor/monocypher-4.0.2/; nothing
+    else'
+  check_host_tools:
+  - python3
+  - sh, cp (the adapter's sweeps and folder loops)
+  display: headless
+  network: none
+  staging_per_session_mb:
+    s1: 0.5
+    s2-s3: 0.1
+    s4: 0.4
+    s5-s9: 0.2
+    s10: 0.2
+  build_dirs_mb:
+    build: 5
+    flash files in tests: 20
+  difficulty: 5
+  asset_tier: generated + vendored real source
+  check_runtime_note: power-cut sweeps run the simulator twice per write step (a few hundred steps per sweep); allow up to
+    15 minutes per sweep spec

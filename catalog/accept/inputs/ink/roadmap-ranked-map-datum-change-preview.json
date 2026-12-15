@@ -1,0 +1,65 @@
+{
+  "project": "ranked-map-datum-change-preview",
+  "about": "I maintain the nightly asset ETL (in C) of a regional water utility on the NSW Mid North Coast that is moving 2.1 million asset features from GDA94 to GDA2020; I want my own offline C library and CLI that checks each layer's declared CRS, transforms by the published 7-parameter conformal transformation and by the ICSM NTv2 distortion grid, projects MGA zones to the millimetre, reports per-feature shifts and area changes, pauses layers with bad CRS declarations, separates rounding noise from real moves against the GIS team's trial, keeps reviewer notes by asset id, streams the full 2.1 million features within a minute, and exports exceptions with both coordinate sets.",
+  "persona": "Spatial systems developer at a regional water utility (NSW Mid North Coast) who has maintained the utility's nightly asset ETL in C for twelve years and checks every transformation against state survey marks",
+  "empty": "Empty project folder next to Callum's gis/ folder, with cJSON 1.7.18 and cmocka 1.1.7 release sources in third_party/ (no PROJ, no GDAL, no network). The model creates CMakeLists.txt, src/, include/datumshift.h, a static libdatumshift, the datumshift CLI and cmocka tests. No servers, no browser.",
+  "marker": "CMakeLists.txt",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "What's in the layers",
+      "goals": "wants a C tool and library `datumshift` for the GDA2020 move, built to drop into the nightly ETL. First: read each exported layer in `gis/` (mains, valves, hydrants) and print its declared CRS, feature count, bounding box and coordinate precision. cJSON and cmocka are in `third_party/`; no PROJ or GDAL, nothing else, no internet: the ETL server takes no new runtime dependencies.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the valves come out with no CRS; their file writes it differently\n- turn 3 (add) — a layer that declares nothing (the meters import): assume GDA94 MGA56 for now, but say so\n- turn 4 (add) — the valves and hydrants carry a main_id: check the three layers against each other, list ids used twice and valves or hydrants whose main is not in the mains layer",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "One control point",
+      "goals": "transform a survey mark from `gis/control/control_marks.csv` from GDA94 to GDA2020 with the published 7-parameter conformal transformation (ICSM; the coordinate-frame convention), latitude/longitude to 1 mm, reading the sheet's signed DMS.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the first mark lands about 100 km north of where it should be\n- turn 3 (add) — heights too, they matter for the reservoirs\n- turn 4 (add) — the whole sheet in one go: a GDA2020 copy of control_marks.csv in the same columns and the same DMS style, to lay beside the survey office printout",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "MGA zones",
+      "goals": "the asset layers hold MGA zone 56 eastings and northings, not latitude and longitude, so the transformation cannot touch them yet. First the projection on its own: turn a latitude/longitude into MGA easting/northing for a given zone and back again, to the millimetre. No datum change in this step.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — join it to the transformation: an MGA GDA94 point in, the MGA GDA2020 point out, one command\n- turn 3 (B?) — the Tamworth-side test point is 4 cm out\n- turn 4 (add) — prove it on the real data: run every coordinate of the mains, valves and hydrants out and back and report per layer the worst and mean round-trip error in mm and the asset id of the worst",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Before and after",
+      "goals": "the asset team wants to see how far everything moves before they agree to the change. Run a whole layer (mains, valves, hydrants) through the conformal transformation and write a CSV with each feature's shift in metres east and north, keyed by asset id; a feature's first coordinate stands for it.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — the property team asks about the land titles: the reservoir sites' areas before and after\n- turn 3 (B?) — Bellbird site area includes the tank\n- turn 4 (add) — write the moved layer itself: a GDA2020 GeoJSON with its CRS declared (EPSG:7856), the attributes untouched and each layer's own number of decimals, so he can load it in QGIS\n- turn 5 (add) — a summary per layer: least, mean and greatest shift, and the features whose shift is furthest from the layer's mean",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Bad CRS declarations",
+      "goals": "the week's `gis/incoming/` folder goes through as a batch like the ETL: layers with no CRS or with a CRS their coordinates contradict are paused with a reason, the rest are done; GDA2020 layers are left alone.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — the pump stations look 200 m off their mains: catch that kind of thing\n- turn 3 (B?) — the flow meters were held back with the bad ones\n- turn 4 (reliability) — the batch dies half way on a broken file",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Grid vs Helmert",
+      "goals": "the official GDA2020 transformation for the region is the ICSM conformal + distortion grid (the cut in `gis/grids/`); compute it next to the conformal-only result, for one point or a whole layer, both kept per feature and reviewable separately.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the grid moves things east of the conformal result; the manual says west here\n- turn 3 (add) — the intake valve is off the regional grid: say so, don't fall back\n- turn 4 (add) — he does not trust a grid he cannot look into: print what the .gsb holds (sub-grids, extent, spacing, version, datums) and, per asset layer, how many features lie inside it and which do not",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Rounding noise",
+      "goals": "the GIS team's QGIS trial (`gis/trial/…`, 2 decimals) must be compared with his result per valve. His rule: a difference within half a unit of the coarser stored precision (0.005 m in E and N) is noise, not a move; report the rest.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add+M) — some differences look like the conformal result: call those \"method\"\n- turn 3 (add) — the GIS team wants the list back so they can fix their export: a CSV of every valve that is not noise, with his position, theirs, the distance, the class, and for the moved ones the main it belongs to",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Reviewer notes",
+      "goals": "the asset team disputes WM-000417's new alignment (`gis/review/asset_team_dispute_2026-11.txt`): attach their note to the feature by asset id; it must survive re-runs.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — refuse a note on an id that isn't in the layer\n- turn 3 (reliability) — a note file half-written when the ETL is killed",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Corrected input, 2 million features",
+      "goals": "the GIS team re-exported the mains with a fix (`gis/reexport/water_mains_2026-11-28.geojson`), and he must tell the asset team what that does to the GDA2020 preview they have already seen. Compare the results of the old and the new export and list only the mains that really changed, were removed or were added.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the diff lists every main because the order changed\n- turn 3 (reliability) — last month's sign-off must be repeatable: keep a run record (hashes of the input and the grid, method) with each result, run a recorded comparison again to the same bytes, and say which input changed when it cannot\n- turn 4 (optimise) — the property connections have arrived (gis/bulk/property_connections.geojson, 2.1 million features): the grid run has one minute and 1 GB of memory on the ETL box\n- turn 5 (add) — which reviewer notes sit on a main that the re-export changed or removed: list them so the asset team looks again",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Exceptions for sign-off",
+      "goals": "the ETL team is ready to call the library from the nightly job. Give them the public header `datumshift.h` with three calls: `ds_open(grid_path, &ctx)`, `ds_mga94_to_mga2020(ctx, zone, e, n, &e2, &n2)` returning `DS_OK` or `DS_OUTSIDE_GRID`, and `ds_close(ctx)`. The grid result, the same numbers as the command line.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — the asset team has decided on its disputes: record approve or reject per asset id, and export those exceptions with the GDA94 and GDA2020 coordinates side by side\n- turn 3 (remove) — the old assume-GDA94 default goes, everywhere\n- turn 4 (add) — one page for the GIS manager before he signs: features moved per layer, layers paused and why, features outside the grid, exceptions approved and rejected\n- turn 5 (B?) — the probe says OUTSIDE for a point in town",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

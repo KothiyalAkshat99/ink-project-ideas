@@ -1,0 +1,167 @@
+# shelfmark s4 -- Loans (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks, truth/ and the plans' stated rules; no LLM authoring. Every spec starts from an empty data folder.
+session: 4
+rules:
+  R_desk_mode: 'Turn 4: a menu-driven terminal desk mode for the volunteers (no commands to type)'
+  R_lecteur_search: 'Turn 9: lecteur search by name, case- and accent-insensitive'
+specs:
+- id: s4.due_21_days
+  rule_id: null
+  severity: unmissable
+  action:
+    name: library_replay
+    args:
+      setup: &id001
+        catalogue:
+        - '{in:bib}/donnees/export_marc21_sujets.mrc'
+        - '{in:bib}/donnees/export_unimarc.mrc'
+        lecteurs: '{in:bib}/donnees/lecteurs_v2.tsv'
+        loans: '{in:bib}/donnees/loans_excel.csv'
+      steps:
+      - pret:
+        - '00001003'
+        - L0002
+        - '2026-11-04'
+      show: lecteur:L0002
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?:2026-11-25|25/11/2026)
+  how_they_know: lent on 4 November, due back 21 days later, on 25 November
+- id: s4.excel_zeros
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: loans
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - 00003494
+    - 00004099
+  how_they_know: the old loans keep their barcodes with the leading zeros
+- id: s4.two_digit_year
+  rule_id: null
+  severity: minor
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: lecteur:L0177
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: '2026'
+  how_they_know: a loan dated 01/09/26 is from 2026, not 1926
+- id: s4.return_not_on_loan
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - retour:
+        - '00001005'
+        - '2026-11-04'
+      show: loans
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: no-crash
+  - compare: regex
+    value: (?i)pas en prêt|not on loan|n'est pas|aucun prêt|pas prêté
+    of: all
+  how_they_know: returning a book that is not out gives a message, nothing breaks
+- id: s4.double_scan_refused
+  rule_id: R_desk_mode
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - desk:
+        - pret:
+          - '00001006'
+          - L0002
+        - pret:
+          - '00001006'
+          - L0003
+        date: '2026-11-04'
+      show: lecteur:L0003
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: not-contains
+    value:
+    - '00001006'
+  how_they_know: 'Monique''s scanner read the same book twice: the second loan is refused'
+- id: s4.desk_equals_script
+  rule_id: R_desk_mode
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - desk:
+        - pret:
+          - 00001009
+          - L0004
+        - retour:
+          - 00003494
+        date: '2026-11-04'
+      show: lecteur:L0004
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?:2026-11-25|25/11/2026)
+  - compare: contains
+    value:
+    - 00001009
+  how_they_know: a loan typed in the desk mode is the same loan the command would make
+- id: s4.lecteur_search
+  rule_id: R_lecteur_search
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: lecteur_search:muller
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){35}\s*\Z
+  how_they_know: '''muller'' finds all 35 Müllers and Mullers'
+- id: s4.unknown_lecteur
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - pret:
+        - '00001010'
+        - L9999
+        - '2026-11-04'
+      show: loans
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: not-contains
+    value:
+    - '00001010'
+  how_they_know: a loan to a card that does not exist is refused and nothing is written

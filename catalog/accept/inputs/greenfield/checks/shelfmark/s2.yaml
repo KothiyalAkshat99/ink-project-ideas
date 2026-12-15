@@ -1,0 +1,119 @@
+# shelfmark s2 -- Doubles and ISBNs (add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks, truth/ and the plans' stated rules; no LLM authoring. Every spec starts from an empty data folder.
+session: 2
+rules:
+  R_check_report: a report of ISBNs with a wrong check digit and the expected digit
+  R_reason: a reason per double group
+  R_merge_undo: a merge that can be undone
+specs:
+- id: s2.bad_check_digit
+  rule_id: R_check_report
+  severity: unmissable
+  action:
+    name: library_replay
+    args:
+      setup: &id001
+        catalogue:
+        - '{in:bib}/donnees/export_marc21_sujets.mrc'
+        - '{in:bib}/donnees/export_dups.mrc'
+      steps: []
+      show: isbn_report
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - CG680005998
+  - compare: regex
+    value: 3-1358-1650-0[^\n]*\b8\b|\b8\b[^\n]*3-1358-1650-0
+  how_they_know: the ISBN typed wrong is listed with the check digit it should have (8)
+- id: s2.x_digit_valid
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: search:2-2862-6726-X
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: contains
+    value:
+    - CG680005999
+  how_they_know: an ISBN ending in X is valid and found
+- id: s2.pocket_not_double
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: dupes
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?m)\A(?![\s\S]*^(?=[^\n]*CG680005000)(?=[^\n]*CG680005001)[^\n]*(?i:sure|sûr|certain|doublon\b))
+  how_they_know: 'the pocket edition and the normal one are different books for the library: not listed as a sure double'
+  notes: truth s2_dup_groups[0] pocket_not_dup
+- id: s2.reason_per_group
+  rule_id: R_reason
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps: []
+      show: dupes
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: regex
+    value: (?i)isbn
+  - compare: regex
+    value: (?i)titre|title
+  how_they_know: 'each double says why: same ISBN, ISBN-10 vs 13, or title+author+year'
+- id: s2.merge_undo
+  rule_id: R_merge_undo
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup: *id001
+      steps:
+      - merge_first_sure_group: true
+      - undo_last_merge: true
+      show: list
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - any_of:
+    - compare: regex
+      value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){1780}\s*\Z
+    - compare: regex
+      value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){1781}\s*\Z
+  how_they_know: a merge undone leaves the catalogue as it was
+  notes: 1,498 (or 1,499) county records + the 282 records of export_dups.mrc
+- id: s2.region_speed
+  rule_id: null
+  severity: major
+  action:
+    name: library_replay
+    args:
+      setup:
+        catalogue:
+        - '{in:bib}/donnees/export_region.mrc'
+      steps: []
+      show: dupes_count
+  inputs:
+    bib: samples/bibliotheque
+  expected:
+  - compare: timing
+    max_seconds: 60
+  - compare: no-crash
+  how_they_know: 'the county''s whole region file (about 40,000 records): doubles found in under a minute, not hours'
+  notes: export_region.mrc is generated (gen/make_region.py), not committed
+  timeout: 900

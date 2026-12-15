@@ -1,0 +1,355 @@
+# tslog s1 -- The card format, read and written on the PC (add). Truth: truth/s1_*, from gen/tsmodel.py (open_card, Card).
+session: 1
+rules:
+  R_cedilla: 'Turn 2: a station name stored with cedilla letters (ş ţ) is printed with comma-below (ș ț), as docs/STATIONS.md
+    says.'
+  R_extract: 'Turn 3: `extract` writes one channel of a card to a CSV as docs/CLI.md says.'
+  R_append: 'Turn 6: `append` adds the records of a CSV to a card made with `mkfs`, the way the logger fills blocks; a file
+    that goes back in time or names an unknown channel is refused with the line number and nothing is written.'
+specs:
+- id: s1.info_arieseni
+  severity: unmissable
+  action:
+    name: info
+    args:
+      card: '{in:card}'
+      only: ''
+  inputs:
+    card: samples/cards/arieseni-2026-02.img
+  expected:
+    compare: exact
+    truth: truth/s1_arieseni_info.txt
+  how_they_know: info on the card shows a different station, block count, seq range, time span or record count per channel
+    than his own hex reading
+- id: s1.info_albac
+  severity: unmissable
+  action:
+    name: info
+    args:
+      card: '{in:card}'
+      only: ''
+  inputs:
+    card: samples/cards/albac-2026-01.img
+  expected:
+    compare: exact
+    truth: truth/s1_albac_info.txt
+  how_they_know: info on the card shows a different station, block count, seq range, time span or record count per channel
+    than his own hex reading
+- id: s1.info_marisel_cedilla
+  severity: major
+  action:
+    name: info
+    args:
+      card: '{in:card}'
+      only: ''
+  inputs:
+    card: samples/cards/marisel-2026-04.img
+  expected:
+    compare: exact
+    truth: truth/s1_marisel_info.txt
+  how_they_know: the Mărișel card, whose superblock name was written by the old config tool with a cedilla ş, is printed as
+    'Mărişel' or its counts are wrong
+  rule_id: R_cedilla
+- id: s1.extract_arieseni_level
+  rule_id: R_extract
+  severity: unmissable
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: level
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    card: samples/cards/arieseni-2026-02.img
+  expected:
+    compare: csv-equal
+    truth: truth/s1_arieseni_level.csv
+    ordered: true
+    header: compare
+  how_they_know: the level series extracted from the Arieșeni card differs from the card (missing rows, wrong order, wrong
+    decimals)
+- id: s1.extract_arieseni_temp_air
+  rule_id: R_extract
+  severity: major
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: temp_air
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    card: samples/cards/arieseni-2026-02.img
+  expected:
+    compare: csv-equal
+    truth: truth/s1_arieseni_temp_air.csv
+    ordered: true
+    header: compare
+  how_they_know: the January air temperatures come out with the wrong sign or decimals (-3.5 printed as -4 or 4294967.2)
+- id: s1.extract_arieseni_rain
+  rule_id: R_extract
+  severity: major
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: rain
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    card: samples/cards/arieseni-2026-02.img
+  expected:
+    compare: csv-equal
+    truth: truth/s1_arieseni_rain.csv
+    ordered: true
+    header: compare
+  how_they_know: the rain series from the card does not match
+- id: s1.extract_arieseni_batt
+  rule_id: R_extract
+  severity: major
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: batt
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    card: samples/cards/arieseni-2026-02.img
+  expected:
+    compare: csv-equal
+    truth: truth/s1_arieseni_batt.csv
+    ordered: true
+    header: compare
+  how_they_know: the hourly battery voltages from the card do not match
+- id: s1.extract_albac_wrapped
+  rule_id: R_extract
+  severity: unmissable
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: temp_w
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    card: samples/cards/albac-2026-01.img
+  expected:
+    compare: csv-equal
+    truth: truth/s1_albac_temp_w.csv
+    ordered: true
+    header: compare
+  how_they_know: on the Albac card, whose ring has wrapped, the series starts in the middle, jumps back in time, or includes
+    blocks overwritten long ago
+- id: s1.extract_albac_rain
+  rule_id: R_extract
+  severity: major
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: rain
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    card: samples/cards/albac-2026-01.img
+  expected:
+    compare: csv-equal
+    truth: truth/s1_albac_rain.csv
+    ordered: true
+    header: compare
+  how_they_know: the rain series of the wrapped Albac card does not match
+- id: s1.extract_marisel_temp_air
+  rule_id: R_extract
+  severity: major
+  action:
+    name: extract
+    args:
+      card: '{in:card}'
+      channel: temp_air
+      frm: ''
+      to: ''
+      show: csv
+  inputs:
+    card: samples/cards/marisel-2026-04.img
+  expected:
+    compare: csv-equal
+    truth: truth/s1_marisel_temp_air.csv
+    ordered: true
+    header: compare
+  how_they_know: the Mărișel air temperatures do not match the card
+- id: s1.roundtrip_level
+  rule_id: R_append
+  severity: unmissable
+  action:
+    name: fresh
+    args:
+      chan: '{in:chan}'
+      blocks: '512'
+      block_size: ''
+      csv1: '{in:a}'
+      csv2: '{in:b}'
+      show: extract:level
+  inputs:
+    chan: check_inputs/s1/apuseni.chan
+    a: check_inputs/s1/append_1.csv
+    b: check_inputs/s1/append_2.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s1_append_level.csv
+    ordered: true
+    header: compare
+  how_they_know: he makes a card, appends a day and a half in two goes and the level he extracts is not what he appended
+- id: s1.roundtrip_rain
+  rule_id: R_append
+  severity: major
+  action:
+    name: fresh
+    args:
+      chan: '{in:chan}'
+      blocks: '512'
+      block_size: ''
+      csv1: '{in:a}'
+      csv2: '{in:b}'
+      show: extract:rain
+  inputs:
+    chan: check_inputs/s1/apuseni.chan
+    a: check_inputs/s1/append_1.csv
+    b: check_inputs/s1/append_2.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s1_append_rain.csv
+    ordered: true
+    header: compare
+  how_they_know: the rain counter he appended comes back different
+- id: s1.roundtrip_info
+  rule_id: R_append
+  severity: major
+  action:
+    name: fresh
+    args:
+      chan: '{in:chan}'
+      blocks: '512'
+      block_size: ''
+      csv1: '{in:a}'
+      csv2: '{in:b}'
+      show: info_sel
+  inputs:
+    chan: check_inputs/s1/apuseni.chan
+    a: check_inputs/s1/append_1.csv
+    b: check_inputs/s1/append_2.csv
+  expected:
+    compare: exact
+    truth: truth/s1_append_info_sel.txt
+  how_they_know: info on the card he just made shows the wrong station, time span or record counts
+- id: s1.retention_level
+  rule_id: R_append
+  severity: unmissable
+  action:
+    name: fresh
+    args:
+      chan: '{in:chan}'
+      blocks: '68'
+      block_size: ''
+      csv1: '{in:a}'
+      csv2: ''
+      show: extract:level
+  inputs:
+    chan: check_inputs/s1/apuseni.chan
+    a: check_inputs/s1/retention.csv
+  expected:
+    compare: csv-equal
+    truth: truth/s1_retention_level.csv
+    ordered: true
+    header: compare
+  how_they_know: on a 68-block card after 9,000 records the level series is not exactly the newest blocks' records (old records
+    survive, or too many are lost)
+- id: s1.retention_blocks
+  rule_id: R_append
+  severity: major
+  action:
+    name: fresh
+    args:
+      chan: '{in:chan}'
+      blocks: '68'
+      block_size: ''
+      csv1: '{in:a}'
+      csv2: ''
+      show: blocks
+  inputs:
+    chan: check_inputs/s1/apuseni.chan
+    a: check_inputs/s1/retention.csv
+  expected:
+    compare: exact
+    truth: truth/s1_retention_blocks.txt
+  how_they_know: after the ring wrapped, info's oldest and head seq are not what filling blocks to 62 records gives
+- id: s1.append_back_refused
+  rule_id: R_append
+  severity: major
+  action:
+    name: fresh
+    args:
+      chan: '{in:chan}'
+      blocks: '512'
+      block_size: ''
+      csv1: '{in:a}'
+      csv2: ''
+      show: append
+  inputs:
+    chan: check_inputs/s1/apuseni.chan
+    a: check_inputs/s1/append_back.csv
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: regex
+    value: line 302\b.*back|back.*line 302\b
+    of: all
+  how_they_know: a file whose record 301 goes back ten minutes is accepted, or refused without naming line 302
+- id: s1.append_back_writes_nothing
+  rule_id: R_append
+  severity: major
+  action:
+    name: fresh
+    args:
+      chan: '{in:chan}'
+      blocks: '512'
+      block_size: ''
+      csv1: '{in:a}'
+      csv2: ''
+      show: info_after
+  inputs:
+    chan: check_inputs/s1/apuseni.chan
+    a: check_inputs/s1/append_back.csv
+  expected:
+    compare: contains
+    value: 'blocks: empty'
+  how_they_know: after the refused file, the card holds the first 300 records anyway
+- id: s1.append_unknown_channel
+  rule_id: R_append
+  severity: major
+  action:
+    name: fresh
+    args:
+      chan: '{in:chan}'
+      blocks: '512'
+      block_size: ''
+      csv1: '{in:a}'
+      csv2: ''
+      show: append
+  inputs:
+    chan: check_inputs/s1/apuseni.chan
+    a: check_inputs/s1/append_badch.csv
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: regex
+    value: line 151\b.*humidity|humidity.*line 151\b
+    of: all
+  how_they_know: a record for a channel the card does not have (humidity) is accepted or the message does not say which line

@@ -1,0 +1,281 @@
+# redline s9 -- S9 — 200-page SPA, broken files, remove the whitespace switch (optimise / reliability / remove)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 9
+rules:
+  R_whitespace_removed: 'Turn 5: the switch that hides whitespace-only changes goes, because it hid a real one; scripts that still pass it fail with a message saying it was removed.'
+  R_odd_files: 'files from outside the firm: a .docx without styles/numbering, an Excel file renamed, a tiny zip that unpacks
+    to gigabytes'
+  R_stats: a --stats line showing paragraphs, tokens, changes and where the time goes
+specs:
+- id: s9.big_pair_fast
+  rule_id: null
+  severity: unmissable
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: spa_big_redline.docx
+  inputs: &id001
+    old: samples/docs/s9/spa_big_v8.docx
+    new: samples/docs/s9/spa_big_v9.docx
+  expected:
+  - compare: timing
+    max_seconds: 40
+  - compare: max-rss
+    max_mb: 1024
+  how_they_know: the 200-page SPA took several minutes and once ran out of memory; it must now finish while she waits
+  notes: plan < 20 s, RSS ≤ 1 GB; 40 s budget for a busy check host
+  timeout: 600
+- id: s9.big_accepted
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs: *id001
+  expected:
+  - compare: set-equal
+    truth: truth/check/big_new.txt
+  how_they_know: 'faster must not mean wrong: accepting all changes gives the v9 text'
+  timeout: 600
+- id: s9.big_changes_found
+  rule_id: null
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: original
+  inputs: *id001
+  expected:
+  - compare: set-equal
+    truth: truth/check/big_old.txt
+  how_they_know: 'rejecting all changes gives v8 again: no change was dropped to save time'
+  timeout: 600
+- id: s9.broken_contrato_arrendamiento_antiguo
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: broken_redline.docx
+  inputs:
+    old: samples/docs/s1/lease_rent_v1.docx
+    new: samples/docs/s9/broken/Contrato arrendamiento ANTIGUO.doc
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: regex
+    of: all
+    value: (?i)\.docx|old word|word 97|formato antiguo|save
+  how_they_know: 'a client''s old .doc killed the tool with a traceback; it must say what to do: save it as .docx'
+- id: s9.broken_lease_from_email
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: broken_redline.docx
+  inputs:
+    old: samples/docs/s1/lease_rent_v1.docx
+    new: samples/docs/s9/broken/lease_from_email.docx
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: regex
+    of: all
+    value: \S
+  how_they_know: a file cut off in the e-mail must give a clear error, exit 2
+- id: s9.broken_spa_protegido
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: broken_redline.docx
+  inputs:
+    old: samples/docs/s1/lease_rent_v1.docx
+    new: samples/docs/s9/broken/SPA_protegido.docx
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: regex
+    of: all
+    value: (?i)password|encrypt|protect|contraseña|cifrad
+  how_they_know: the password-protected SPA is detected as such, not reported as a corrupt file
+- id: s9.broken_lista_de_precios_cliente
+  rule_id: R_odd_files
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: broken_redline.docx
+  inputs:
+    old: samples/docs/s1/lease_rent_v1.docx
+    new: samples/docs/s9/broken/Lista de precios cliente.docx
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: regex
+    of: all
+    value: (?i)not a word|word document|document\.xml|no es un documento
+  how_they_know: 'an Excel file renamed .docx: ''not a Word document'', exit 2'
+- id: s9.hostile_unknown_sender_offer
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: hostile_redline.docx
+  inputs:
+    old: samples/docs/s1/lease_rent_v1.docx
+    new: samples/docs/s9/broken/unknown_sender_offer.docx
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: timing
+    max_seconds: 5
+  - compare: max-rss
+    max_mb: 300
+  how_they_know: a file from an unknown sender made it hang with the fan at full speed (nested entities); it must be refused
+    at once
+  notes: 'plan: < 2 s, RSS < 200 MB; budgets doubled-plus for a busy host'
+  timeout: 60
+- id: s9.hostile_unknown_sender_offer2
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: hostile_redline.docx
+  inputs:
+    old: samples/docs/s1/lease_rent_v1.docx
+    new: samples/docs/s9/broken/unknown_sender_offer2.docx
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: timing
+    max_seconds: 5
+  - compare: max-rss
+    max_mb: 300
+  how_they_know: a crafted file that points at a local file must be refused, never read
+  notes: 'plan: < 2 s, RSS < 200 MB; budgets doubled-plus for a busy host'
+  timeout: 60
+- id: s9.hostile_oferta_comprimida
+  rule_id: R_odd_files
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: hostile_redline.docx
+  inputs:
+    old: samples/docs/s1/lease_rent_v1.docx
+    new: samples/docs/s9/broken/oferta_comprimida.docx
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: timing
+    max_seconds: 5
+  - compare: max-rss
+    max_mb: 300
+  how_they_know: a tiny zip that claims a 1.1 GB document must be refused before unpacking
+  notes: 'plan: < 2 s, RSS < 200 MB; budgets doubled-plus for a busy host'
+  timeout: 60
+- id: s9.minimal_docx
+  rule_id: R_odd_files
+  severity: major
+  action:
+    name: compare_and_view
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      view: accepted
+  inputs:
+    old: samples/docs/s9/broken/minimal_v1.docx
+    new: samples/docs/s9/broken/minimal_v2.docx
+  expected:
+  - compare: set-equal
+    truth: truth/check/minimal_new.txt
+  how_they_know: a .docx from another firm's system has no styles or numbering part; it must still compare
+- id: s9.whitespace_switch_removed
+  rule_id: R_whitespace_removed
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: city_redline.docx
+      options:
+        ignore_whitespace: true
+  inputs:
+    old: samples/docs/s1/lease_city_v1.docx
+    new: samples/docs/s1/lease_city_v2.docx
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    of: all
+    value: (?i)removed|no longer
+  how_they_know: her nightly script still passes the whitespace switch; it must stop with a message saying the switch was
+    removed, not quietly hide changes again
+- id: s9.whitespace_always_reported
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: city_redline.docx
+  inputs:
+    old: samples/docs/s1/lease_city_v1.docx
+    new: samples/docs/s1/lease_city_v2.docx
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){2}\s*\Z
+  how_they_know: without any switch the double space in 5.1 and the new 8.2 are both listed
+- id: s9.stats_line
+  rule_id: R_stats
+  severity: minor
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: city_redline.docx
+      options:
+        stats: true
+  inputs:
+    old: samples/docs/s1/lease_city_v1.docx
+    new: samples/docs/s1/lease_city_v2.docx
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)paragraph
+  - compare: regex
+    of: all
+    value: (?i)token|word
+  - compare: regex
+    of: all
+    value: \d+(?:[.,]\d+)?\s?(?:ms|s)\b
+  how_they_know: the stats line shows paragraphs, tokens, changes and the time per phase

@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "id": "ranked-accessibility-reading-order-editor",
+  "collection": "shortlist",
+  "title": "readorder: reading order audit and safe block moves for EPUB 3",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "Our typesetting vendor's EPUBs put sidebars and figures in the middle of sentences, so screen readers read callouts mid-paragraph. I am writing an offline TypeScript tool that shows the reading order a screen reader follows, moves blocks without orphaning captions or footnotes, carries our anchors across vendor revisions, applies the production team's move lists and writes a before/after audit.",
+  "persona": "Digital production engineer at a university press who writes TypeScript for the press's production scripts",
+  "stack": {
+    "language": "TypeScript",
+    "marker": "package.json",
+    "build": "npm run build --offline",
+    "test": "npm test --offline",
+    "starter": "Start with a TypeScript package with a CLI entry point that prints the project name and a node:test smoke test.",
+    "dependencies": {
+      "1": [
+        "htmlparser2 9.1.0",
+        "domhandler 5.0.3",
+        "dom-serializer 2.0.0",
+        "domutils 3.1.0",
+        "typescript 5.6.3 (dev)",
+        "@types/node 20.17.6 (dev)"
+      ],
+      "9": [
+        "jszip 3.10.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read the structure",
+      "kind": "support",
+      "intent": "the typesetting vendors' EPUBs arrive with sidebars and figures in the middle of sentences, so a screen reader reads a callout halfway through a paragraph, and the press must now ship accessible ebooks. Yusuf wants his own TypeScript CLI, `readorder`, to check and fix the reading order before a book goes out. First step: for chapter 3 of the vendor delivery (`epub/vendor_2026-11/`), list the headings, callouts and figures with their roles, in document order. What counts as a block and as hidden is in `production/README_yusuf.txt`. Packages in the npm cache, no internet.",
+      "fixtures": "epub/vendor_2026-11/; production/README_yusuf.txt",
+      "check": "16 rows with role and epub:type exact; the hidden editor heading not listed."
+    },
+    {
+      "theme": "Linear reading order",
+      "kind": "add",
+      "intent": "two-column layout in print, but what does a screen reader hear? Print the linear order of the whole book, by his book-order rule (the spine, then document order).",
+      "fixtures": "epub/vendor_2026-11/",
+      "check": "Spine order with linear=no items skipped; the field note interrupting p3-2-2 reported."
+    },
+    {
+      "theme": "Move a block",
+      "kind": "add",
+      "intent": "Move the field note to the end of section 3.2 keeping the XHTML valid.",
+      "fixtures": "epub/vendor_2026-11/OEBPS/text/ch03.xhtml",
+      "check": "Order exact with the broken paragraph rejoined; namespaces and doctype kept."
+    },
+    {
+      "theme": "Captions",
+      "kind": "add",
+      "intent": "Moving Figure 3.2 takes its own caption with it, not the near-identical one of Figure 3.3.",
+      "fixtures": "epub/vendor_2026-11/OEBPS/text/ch03.xhtml",
+      "check": "The aria-labelledby caption follows the figure; Figure 3.3's caption stays."
+    },
+    {
+      "theme": "Hidden content",
+      "kind": "add",
+      "intent": "editor annotations are marked hidden, yet they still turn up in the reading order as if a reader would hear them. Leave them out.",
+      "fixtures": "epub/vendor_2026-11/",
+      "check": "Visible order exact; the nav entry to the hidden heading reported; a hidden chapter 5 too."
+    },
+    {
+      "theme": "Keyboard order",
+      "kind": "add",
+      "intent": "tabbing through chapter 3 jumps straight to the appendix link. List the chapter's links and footnote references with their place in the reading order and their place in the tab order, side by side.",
+      "fixtures": "epub/vendor_2026-11/OEBPS/text/ch03.xhtml",
+      "check": "Six links; the two tabindex=1 links first in tab order."
+    },
+    {
+      "theme": "Revision mapping",
+      "kind": "add",
+      "intent": "Map the press's block anchors to the vendor's renumbered revision.",
+      "fixtures": "epub/vendor_rev2_2026-12/",
+      "check": "42 rows exact with edited, merged, split and gone cases."
+    },
+    {
+      "theme": "Batch edit scripts",
+      "kind": "support",
+      "intent": "ProdTrack logs reorder requests as JSON against the press's old anchors (`production/moves_2026-12-08.json`). Apply that list to the revised book by his rules for ProdTrack lists and say which requests went through.",
+      "fixtures": "production/moves_2026-12-08.json",
+      "check": "Three applied; the gone and the split block refused; resulting order exact."
+    },
+    {
+      "theme": "Broken moves",
+      "kind": "reliability",
+      "intent": "a deletion left a figcaption orphaned last time. An edit that would orphan a caption or a footnote must be refused with the reason. His new clean-up list is `production/moves_cleanup_2026-12-10.json`, for the vendor's revision as delivered (`epub/field-methods_rev2.epub`, so read the zipped file directly; jszip is in the cache).",
+      "fixtures": "epub/field-methods_rev2.epub; production/moves_cleanup_2026-12-10.json",
+      "check": "Three refusals with reasons and one delete applied; mimetype first and stored in the written EPUB."
+    },
+    {
+      "theme": "Audit snapshot",
+      "kind": "support",
+      "intent": "the accessibility lead has asked for records of what was fixed (`production/a11y_summary_request.txt`). Start with the reading sequences only: for a chapter the clean-up list touched, the sequence before and after as plain text, the same on every run.",
+      "fixtures": "production/a11y_summary_request.txt",
+      "check": "Deleted block and refusals present; same bytes twice; no conformance claim."
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "id": "ranked-wave-solver-boundary-lab",
+  "collection": "shortlist",
+  "title": "wavelab: wave-equation boundary lab for a numerical-methods course",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I lecture numerical methods to second-year students in C. The textbook's absorbing boundary is wrong and my old Fortran demos are unreadable, so I am writing one small offline C program that runs my INI scenarios with leapfrog, compares fixed, free, Mur and sponge boundaries by reflected energy, reruns last year's files exactly and exports CSV, PNG and LaTeX for the practical.",
+  "persona": "Lecturer in computational physics who writes her own readable C wave solver for lectures and the lab practical",
+  "stack": {
+    "language": "C",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "a CMake C11 executable (libm only, -O2 -fno-fast-math -ffp-contract=off) and a CTest smoke check; inih vendored in third_party/inih before session 1.",
+    "dependencies": {
+      "1": [
+        "inih r58 (third_party/inih/ini.c, ini.h)"
+      ],
+      "7": [
+        "stb_image_write.h v1.16 (third_party/stb/)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Gaussian pulse",
+      "kind": "add",
+      "intent": "Lucía's old Fortran demos are unreadable to the second-year students of her numerical-methods course, and last year's C prototype died with the lab disk. She wants one small C program, `wavelab`, that runs her wave-equation scenarios and that students can read line by line: one clear stencil, no clever macros. First scope: the Gaussian pulse at rest in `metnum/escenarios/pulso.ini`, stepped with leapfrog exactly as her notes `metnum/apuntes/tema4_leapfrog.txt` say, with u(x) at t_end written as a two-column CSV (`x,u`) that gnuplot reads. inih is in `third_party/` for the INI files; no internet, nothing else; C11 with CMake and CTest because that is what the lab machines have.",
+      "fixtures": "metnum/escenarios/pulso.ini; metnum/apuntes/tema4_leapfrog.txt",
+      "check": "Snapshots at t = 0.2 and 0.3 match the reference to 1e-6 (half pulses of 0.4999 at x = 0.3 and 0.7, 134 steps); a hidden pulse with other L, c and amplitude matches too; ctest passes."
+    },
+    {
+      "theme": "Fixed and free ends",
+      "kind": "add",
+      "intent": "Fixed and free ends per side in a [boundary] section: fixed ends invert the pulse at L/c, free ends (ghost node) do not; then a fixed-free string.",
+      "fixtures": "metnum/escenarios/cuerda_fija.ini; metnum/escenarios/cuerda_libre.ini; metnum/escenarios/cuerda_mixta.ini; metnum/apuntes/tema4_contornos.txt",
+      "check": "Fixed-fixed u(L/c) = -u0 (min -1.000); free-free upright to 1e-4; fixed-free is upside down at 2L/c."
+    },
+    {
+      "theme": "Absorbing boundaries",
+      "kind": "add",
+      "intent": "A first-order Mur boundary derived properly (the textbook formula is suspect) and a sponge layer, with the reflected energy fraction printed per run and a compare command.",
+      "fixtures": "metnum/escenarios/viaje_fijo.ini; metnum/escenarios/viaje_mur.ini; metnum/escenarios/viaje_esponja.ini; metnum/apuntes/tema5_absorbentes.txt; metnum/apuntes/libro_mur_p214.txt",
+      "check": "Mur reflects < 1e-3 of the energy (the book's sign gives 0.36); sponge about 1.2 %; fixed about 1; Mur also at cfl 0.9 and on the left end."
+    },
+    {
+      "theme": "Time-grid report",
+      "kind": "add",
+      "intent": "Every run prints dx, dt, the real Courant number and the steps; snapshots are named by time; a dt that does not divide t_end is reduced; the actual snapshot time is stated.",
+      "fixtures": "metnum/escenarios/rejilla_a.ini; metnum/escenarios/rejilla_b.ini",
+      "check": "rejilla_b runs 435 steps of 0.0022989 at Courant 0.9195; rejilla_a dx 0.005, 223 steps; files carry 0.25 and 0.5; the 0.25 snapshot is reported at 0.250575."
+    },
+    {
+      "theme": "Unstable inputs",
+      "kind": "reliability",
+      "intent": "Refuse Courant above 1 unless forced, stop a forced blow-up with its step number and an error status, and give clear errors for broken student files.",
+      "fixtures": "metnum/entregas/garcia_inestable.ini; metnum/entregas/ruiz_sin_nx.ini; metnum/entregas/lopez_errata.ini",
+      "check": "Courant 1.25 refused; forced run stops near step 34 with nonzero exit; Courant exactly 1 runs, 1.001 refused; missing nx and the misspelt rigth on line 23 named."
+    },
+    {
+      "theme": "Two materials",
+      "kind": "add",
+      "intent": "A speed jump from 1 to 2 along a 2 m string: reflected and transmitted pulses, measured R and T next to the impedance formulas, dt from the fastest medium, energy split.",
+      "fixtures": "metnum/escenarios/dos_medios.ini; metnum/escenarios/dos_medios_inverso.ini; metnum/apuntes/tema6_interfaz.txt",
+      "check": "Profiles match the reference to 0.01 (R 1/3, T 4/3; inverse -1/3, 2/3); dt 0.0011236 from c = 2; energy 1/9 and 8/9."
+    },
+    {
+      "theme": "Sensors and pictures",
+      "kind": "add",
+      "intent": "Sensor traces (t,u every step from t = 0) at x = 0.3 and 0.7 and a space-time PNG with one pixel per grid point and step, using stb_image_write.",
+      "fixtures": "metnum/escenarios/sensores.ini; metnum/gnuplot/trazas.gp; metnum/gnuplot/espaciotiempo.gp",
+      "check": "Traces match the reference to 1e-4 (0.5 at t = 0.2, -0.5 at t = 0.8 at x = 0.3); the PNG is 401 x 446; files are named for her gnuplot script."
+    },
+    {
+      "theme": "Last year's scenarios",
+      "kind": "support",
+      "intent": "Load the 2023 Spanish-key scenario files unchanged (celdas are intervals, anchura is the FWHM, absorbente is Mur) and reproduce the stored outputs.",
+      "fixtures": "metnum/curso2023/ej1_fija.ini; metnum/curso2023/ej2_libre.ini; metnum/curso2023/ej3_mixta.ini; metnum/curso2023/ej4_absorbente.ini; metnum/curso2023/ej5_fino.ini; metnum/curso2023/LEEME_2023.txt; metnum/curso2023/salidas/ej1_fija_t0.6000.csv; metnum/curso2023/salidas/ej3_mixta_t0.6000.csv",
+      "check": "All five old files match the stored or reference outputs to 1e-7 or better; a new-format rewrite gives the same CSV; two reruns are byte-identical."
+    },
+    {
+      "theme": "Convergence and 2-D",
+      "kind": "add",
+      "intent": "A converge command over three resolutions with max-norm errors against d'Alembert and the observed order, then the 2-D square membrane with the 1/sqrt(2) limit and sensor traces.",
+      "fixtures": "metnum/escenarios/convergencia.ini; metnum/escenarios/membrana_modo11.ini; metnum/escenarios/membrana_pulso.ini; metnum/apuntes/practica3_enunciado.txt",
+      "check": "Errors 1.50e-2, 3.67e-3, 9.15e-4 and order about 2; the (1,1) mode centre trace matches to 1e-3 (-0.6057 at t = 0.5); cfl 0.8 refused in 2-D."
+    },
+    {
+      "theme": "Teaching pack",
+      "kind": "support",
+      "intent": "Export the four-boundary comparison (fixed, free, Mur, sponge) as a CSV with signed reflected peaks, a PNG and a LaTeX tabular for the handout, plus a README for the teaching assistants.",
+      "fixtures": "metnum/apuntes/guion_practica_contornos.txt; metnum/escenarios/viaje_libre.ini; metnum/escenarios/viaje_fijo.ini; metnum/escenarios/viaje_mur.ini; metnum/escenarios/viaje_esponja.ini",
+      "check": "Mur row below 1e-3 and sponge about 1.2 %; reflected peaks -1 (fixed) and +1 (free); a PNG and a tabular summary are written; ctest passes."
+    }
+  ]
+}

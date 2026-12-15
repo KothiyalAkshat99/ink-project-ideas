@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "id": "ranked-publication-errata-dependency-map",
+  "collection": "shortlist",
+  "title": "Errata manager for an AsciiDoc handbook series kept in Git",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am the production editor at a small technical publisher; I want my own offline TypeScript CLI that indexes our AsciiDoc handbook editions, turns reader reports into corrections, finds every real use of an error across editions (and none of the look-alikes), tracks fixes per printing, follows passages when authors move them in Git, applies a reprint's batch of fixes across the series and writes the errata page and the printer's change list.",
+  "persona": "Production editor at a technical publisher who maintains the AsciiDoc build scripts in TypeScript and knows Git well",
+  "stack": {
+    "language": "TypeScript 5.6 / Node 20+",
+    "marker": "package.json",
+    "build": "npm ci --offline --cache vendor/npm-cache && npx tsc -p .",
+    "test": "npx vitest run",
+    "starter": "Empty project folder with Ingrid's books/ folder (three editions of the Hydraulic Assembly Handbook) and the vendored npm cache (commander, yaml, vitest, typescript) in vendor/npm-cache/; the model creates package.json, package-lock.json, tsconfig.json and the erratum CLI.",
+    "dependencies": {
+      "1": [
+        "commander 12.1.0",
+        "yaml 2.6.1",
+        "vitest 2.1.8",
+        "typescript 5.6.3",
+        "@types/node 20.17.10"
+      ],
+      "8": [
+        "system git"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Index the editions",
+      "kind": "add",
+      "intent": "Ingrid wants a TypeScript CLI `erratum` next to the books she keeps in Git. A maintenance fitter reported that the M12 bolt torque in the Hydraulic Assembly Handbook is wrong, and the wrong value had been copied into two later editions, a table, a caption and the appendix; her errata process today is a CSV log and memory. Before a correction can be tied to a place, the tool has to know the places. First: index edition 1 (books/hydraulic-assembly-handbook/ed1): every anchored passage (sections, tables, figures) with its anchor id, kind, printed section number and the file and line it really sits in. books/ASCIIDOC-SUBSET.txt says what the house uses of AsciiDoc. commander, yaml, vitest and typescript are in the npm cache; no internet, nothing else.",
+      "fixtures": "`books/hydraulic-assembly-handbook/ed1/`, `ed2/`, `ed3/` (book.adoc, chapter .adoc files, tables/*.csv, images/*.svg), `books/ASCIIDOC-SUBSET.txt`.",
+      "check": "Anchor counts: ed1 25, ed2 29, ed3 28; ids only in ed2/ed3: app-quick-ref, ch-fluids, sec-fluid-viscosity, sec-fluid-cleanliness; ch-seals not in ed3; 24 ids in all three editions.; Section numbers: sec-bolt-torque 2.2 (ed1), 3.2 (ed2), 4.2 (ed3); sec-backup-rings 5.2 / 6.2 / 5.4; the quick reference is appendix A (not chapter 8).; ed3's `[#sec-backup-rings]` shorthand indexed like `[[id]]`.; file:line points into the chapter file, not book.adoc (sec-bolt-torque in ed1 is bolted-joints.adoc:13).; A QA edition with a duplicate anchor (sec-hose-selection twice) and an include of a missing CSV → both reported with file:line, the rest indexed.; `npx vitest run` passes offline.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "editions 2 and 3 the same way, each with the section numbers and appendix letter it was printed with (R_editions)",
+          "check": "per-edition numbering, appendix, `[#id]` shorthand"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "ed2's bolted joints shows as 2.2, but the printed book says 3.2",
+          "check": "chapter inserted, numbering"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "which ids are in which editions, as a matrix, and the index as JSON for her scripts (R_matrix)",
+          "check": "matrix + JSON"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a list of what is wrong in the sources themselves: an anchor used twice, an include whose file is missing, each with its place, while the rest is still indexed (R_problems)",
+          "check": "broken edition"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "how anchors inside included CSV tables are handled; explanation only",
+          "check": "includes"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests for the reader, with ed3's `[#id]` anchors among them",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README and clean build",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Reports to corrections",
+      "kind": "add",
+      "intent": "Ingrid's errata live in an old CSV log and in her inbox; she wants one register, errata/errata.yaml, started from what she has: the old log (errata/errata-log-2019-2024.csv) and this year's reader reports (errata/reader-reports-2025.csv), listed with each entry on the passage it is about. Readers cite the edition and the printed section number, so the index has to turn that into the anchor.",
+      "fixtures": "`errata/errata-log-2019-2024.csv`, `errata/reader-reports-2025.csv`, `errata/MATCHING.txt`.",
+      "check": "R-0101 (ed3 4.2) and R-0102 (ed2 3.2) both map to sec-bolt-torque; R-0103 (ed3 A, the quick reference row) is the same error → one correction E-2025-01 carrying R-0101, R-0102, R-0103.; R-0104 cites ed3 section 9.4 (does not exist) → unresolved, listed with its quoted text.; R-0105 (ed2 6.2, \"Teflon\") → the existing E-2023-02 from the old log, not a new correction.; R-0106 (ed3 6.1) → sec-flushing (a new correction, no fix chosen yet).; Old log imported: E-2021-01 (ed1 3.1 → sec-hose-selection), E-2023-01 (ed2 7.2 → sec-pressure-test), E-2023-02 (ed2 6.2 → sec-backup-rings).; A hand comment in errata.yaml survives an `add` (yaml document round-trip).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the ed2 report about 3.2 landed on the property-classes section",
+          "check": "per-edition numbering"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "three readers wrote about the same torque: reports about one error become one correction carrying all their report ids, and a report about an error that is already in the log joins that entry instead of opening a new one; `erratum show` gives a correction with its reports, dates and channels (R_merge)",
+          "check": "merge rule, existing entries"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a report cites a section that does not exist: reports that cannot be placed are kept in their own list with the section and the quoted text, nothing guessed; next to each the passages whose text matches the quote, and `erratum place R-0104 ANCHOR` puts it where she decides (R_unplaced)",
+          "check": "unresolved list, suggestions"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "she edits errata.yaml by hand too: her comments and her order survive every write of the tool, and a hand mistake (an unknown anchor, a status that does not exist, an id used twice) is refused with its line before anything is written (R_roundtrip)",
+          "check": "yaml round-trip, validation"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "how the tool decides that two reports are the same error; explanation only",
+          "check": "merge rule"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Find every use",
+      "kind": "add",
+      "intent": "the M12 torque error is one correction now (E-2025-01, three reader reports: 58 N·m should be 85 N·m), and before Ingrid writes to the authors she has to know everywhere it sits: `erratum find E-2025-01` over all three editions, each use as edition, file:line, anchor and kind, by rules 1 to 4 of errata/MATCHING.txt.",
+      "fixtures": "none new.",
+      "check": "ed1: bolted-joints.adoc:17 (text), tables/torque-metric.csv:5 (M12 row, class 8.8 N·m), bolted-joints.adoc:34 (caption of fig-flange-sequence), flanges.adoc:8 (xref link text).; ed2: the same four + appendix-quick-reference.adoc:8; ed3: the same with flanges-and-seals.adoc:8 for the xref.; The CSV cell location is the CSV file and line, not the include line in the chapter.; The commissioning chapter's plain `<<sec-bolt-torque>>` (no value) is listed as a reference, not as a use.; E-2021-01: ed1 hoses.adoc:8 and tables/hose-2sn.csv:4; ed2 only the table (the 2021 fix missed it); ed3 none.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the torque table isn't listed",
+          "check": "CSV include cells"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "she works through the list over weeks: the uses found are stored on the correction with the date, and a later `find` says which places are new, which are gone and which only moved to another line (no spec)",
+          "check": "uses kept, compared"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the three corrections from the old log were never searched: `find --all` runs every correction and gives a table of corrections by edition with the number of places; the table keys an old correction needs (the 1/2-inch row of the bend radius) are stored on it (R_second)",
+          "check": "other corrections, table keys"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the series editor lives in a spreadsheet: `erratum report --csv FILE` with one row per place, correction, edition, printed section, file:line, old and new text, and the same as `--json` for Ingrid's scripts (no spec)",
+          "check": "CSV report (goes in s10)"
+        },
+        {
+          "when": "turn 6 (C? (fallback Q))",
+          "intent": "its claim \"covers all editions\" → ed2's appendix missing",
+          "check": "appendix coverage"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Decoys and derived values",
+      "kind": "reliability",
+      "intent": "before the list goes to the authors Ingrid has to trust it. 58 stands all over the books in places that have nothing to do with the M12 bolt: the -10 JIC fitting really is 58 N·m, the flushing relief is 58 bar, the seal kit is part no. 58-1204, the fluid limit is 58 °C, and none of those may ever be flagged. She wants to see it for herself: `erratum find E-2025-01 --explain` also lists every other 58 and the rule that keeps it out.",
+      "fixtures": "none new.",
+      "check": "Not flagged (ed3): tables/jic-torque.csv:5, appendix-quick-reference.adoc:10 (JIC row), hoses.adoc:9 (58 bar), hoses.adoc:23 and flanges-and-seals.adoc:28 (58-1204), fluids.adoc:8 (58 °C).; Derived: bolted-joints.adoc:17 (43 lbf·ft) and tables/torque-metric.csv:5 (lbf·ft column) in every edition, with the right value 63 lbf·ft.; Unit spellings N·m, Nm, N m are one unit (MATCHING rule 1); the lbf·ft column is found by its header.; E-2025-01 use count unchanged by the decoy rules (ed1 4, ed2 5, ed3 5 places).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the JIC table's 58 shows up as a use",
+          "check": "table key rule"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the 43 lbf·ft next to the wrong torque is wrong too: rule 5 of MATCHING.txt, in the text and in the table's lbf·ft column, and a first `erratum apply E-2025-01` that only previews: every line as it is and as it would be, 85 N·m with 63 lbf·ft (R_derived)",
+          "check": "derived values, fix preview"
+        },
+        {
+          "when": "turn 4 (X)",
+          "intent": "a value-only search can't tell the bolt from the fitting: the match needs the place",
+          "check": "place-based matching"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "if one conversion was copied wrong, others may be: `erratum check-units` goes through every torque in text and tables of all editions and lists a pair that does not convert by the house rule and a torque in the text that has no lbf·ft in brackets at all (no spec)",
+          "check": "conversions across the books"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "find and preview together, one test per kind of wrong 58",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README on the rules",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "One change, several places",
+      "kind": "add",
+      "intent": "the 2023 psi → bar correction (E-2023-01) was only half done: somebody fixed ed2's caption and nobody saw the rest. Ingrid wants one correction to hold several places as a change set, so that `erratum find E-2023-01` gives for every edition the sentence, the table header in the included CSV and the figure caption of the pressure test, whichever still say psi.",
+      "fixtures": "none new.",
+      "check": "E-2023-01 ed1: commissioning.adoc:14 (sentence), tables/test-pressure.csv:1 (header), commissioning.adoc:25 (caption); ed2: :14 and the header; ed3: the header only.; \"14.5 psi\" in the units section (sec-units) is not part of the change.; Applying the change set on a copy changes exactly those places; a copy with the header file made read-only → the whole change refused, nothing written.; Re-running find after applying → no places left.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the table header isn't found because it's a header row",
+          "check": "header cells"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now fix it: `erratum apply E-2023-01 --write` changes all places of the set together or none of them, after a dry run that shows each place as a diff; when one file cannot be written nothing is changed and the message names it (R_apply)",
+          "check": "atomic apply"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "sometimes a place must stay as it was printed: `erratum exclude PLACE --reason TEXT` takes one place out of a change set, `find` lists it apart with the reason, `apply` leaves it alone, and `include` brings it back (no spec)",
+          "check": "exceptions with a reason"
+        },
+        {
+          "when": "turn 5 (B? (fallback M))",
+          "intent": "the units section's 14.5 psi is listed as a place of the change",
+          "check": "scope rule"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "an author objects after the fact: `erratum revert E-2023-01` takes an applied change set back in every place, and refuses as a whole when one of the lines has been edited since (no spec)",
+          "check": "taking a change back"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Competing wordings",
+      "kind": "add",
+      "intent": "the flushing sentence (R-0106, ed3 6.1) has two proposed rewordings, one from a service engineer and one from the author, and Ingrid cannot decide yet. Until she does, the correction has to keep both: read the two proposals with their rationale from errata/flushing-proposals.txt and show them under the correction, each next to the sentence as it is printed now.",
+      "fixtures": "`errata/flushing-proposals.txt`.",
+      "check": "Two proposals stored on one correction for sec-flushing, each with text and rationale; status proposed.; Approving B → A marked superseded; approving A afterwards → refused (one approved wording per span).; Dry run after approval: commissioning.adoc:7–8 replaced as one sentence (the line break does not split it), new text \"the cleanliness code required by the pump maker\"; appendix-quick-reference.adoc:12 → 17/15/12.; The other 18/16/13 nowhere else changed.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "she decides: `erratum approve` takes one proposal with who and when, the other becomes superseded but stays readable, and a second approval on the same sentence is refused until the first is withdrawn with a reason (R_approve)",
+          "check": "approval, superseding"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the dry run only replaces the first line of the sentence",
+          "check": "wrapped sentence"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the approved wording goes into the fix: the preview replaces the sentence that runs over two lines as one, wrapped like the source, and the quick-reference row \"Flushing cleanliness\" changes with it to the code of the approved wording (R_quickref)",
+          "check": "linked place"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the next wording comes by email: `erratum propose ID --by NAME --text … --why …` from the command line, word-level differences between any two proposals, and the history of a correction (proposed, approved, withdrawn) in date order (no spec)",
+          "check": "proposals from the command line"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "what happens if both get approved by two people; explanation only",
+          "check": "one approved wording"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Status per printing",
+      "kind": "add",
+      "intent": "a reader asked which printing has the torque right, and Ingrid could not say. errata/printings.csv lists every printing with its date, whether it is in print, and the date up to which approved corrections went in. Every correction that is approved carries its fix and its approval date (E-2025-01: 85 N·m, 2025-10-20); from that she wants `erratum status`: per correction and printing, fixed or still open.",
+      "fixtures": "`errata/printings.csv`.",
+      "check": "E-2021-01: ed2 p2 \"listed fixed, still wrong\" (table row), ed3 p1/p2 fixed; ed1 printings out of print.; E-2023-01: ed2 p2, ed3 p1, ed3 p2 listed fixed, still wrong.; E-2023-02: ed2 p2 listed fixed, still wrong; ed3 fixed.; E-2025-01 (approved 2025-10-20): open in ed2 p2, ed3 p1, ed3 p2.; Out-of-print printings never show open.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the uncomfortable one: ed2 printing 2 counts as fixed for the bend radius, but its table still says 90 mm; when the approval was in time and the source still has the error, the status is \"listed as fixed, still wrong\", with the places (R_stillwrong)",
+          "check": "listed is not fixed"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "nobody will reprint edition 1: printings out of print say so and never show open, and the table gets a line per correction with the first printing a reader can buy that is right, or none (R_oop)",
+          "check": "out of print, first correct printing"
+        },
+        {
+          "when": "turn 4 (B? (fallback M))",
+          "intent": "a correction approved exactly on the cut-off date shows as open",
+          "check": "boundary"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the printer asks what a third printing of ed3 would bring: `erratum next-printing 3 --through DATE` lists the approved corrections it would take in, the ones that need a source fix first, and the ones still waiting for approval (no spec)",
+          "check": "planning a printing"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "status and find together for one correction, tests for the cut-off day",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Follow moved passages",
+      "kind": "support",
+      "intent": "edition 3 now lives in Git (repos/hydraulic-handbook-ed3.bundle, to be cloned into the project), and after E-2025-01 was approved the author moved the torque section into a new Assembly data chapter. The correction still points at the old place. `erratum follow E-2025-01` should find through the history, with the system git and no Git library, where the passage went: which commit moved it, and the file, line and anchor it has now.",
+      "fixtures": "`repos/hydraulic-handbook-ed3.bundle`.",
+      "check": "History: 3 commits; the move is 689d723 (2025-11-03, \"Move torque data into a new Assembly data chapter\").; sec-bolt-torque → sec-assembly-torque, now assembly.adoc:7, section 4.1.; Uses after the move: assembly.adoc:11 (text + derived), tables/torque-metric.csv:5, bolted-joints.adoc:20 (caption), appendix-quick-reference.adoc:8.; Broken xrefs: flanges-and-seals.adoc:8 (with the wrong value) and commissioning.adoc:15.; Works on a clone with the network off; no git config needed.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the renamed anchor isn't followed",
+          "check": "rename detection by content"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "`find` on the Git edition still gives the folder's old line numbers, which now sit in the sequence section: on the current tree every use is found again in its new place with its new printed section number, and the register keeps both the place at approval and the place now (R_refind, R_number)",
+          "check": "folder vs history"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "two other chapters still point at the anchor that is gone: every cross-reference without a target is listed with its place and the commit that broke it, and `--fix-refs` previews pointing them at the new anchor (R_xrefs)",
+          "check": "broken references"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "what did printing 2 really contain: `erratum index` and `find` take `--at COMMIT` and read the books as they were then, without touching the working copy (no spec)",
+          "check": "older states"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "how it decides the moved block is the same passage; explanation only",
+          "check": "similarity rule"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "The reprint batch",
+      "kind": "optimise",
+      "intent": "the whole series is being reprinted: series/ holds 12 titles × 3 editions that share the house chapters, so the M12 error is in most of them, and errata/reprint-batch-2026.yaml has the 30 approved fixes. Before anything is touched Ingrid wants a dry run of the batch: per fix, in approval order, whether it would apply and in how many files, and which fixes are duplicates of an earlier one.",
+      "fixtures": "`series/` (541 files), `errata/reprint-batch-2026.yaml`.",
+      "check": "30 fixes: 28 applied, B-28 and B-29 skipped as duplicates (of B-11 and B-04), B-30 applied after B-13.; 99 files and 132 lines changed; the hydraulic-assembly-handbook ed3 torque row becomes `M12,85,63,120,89`.; Titles without an M12 fix (e.g. hydraulic-fault-finding) keep `M12,58,43,120,89`.; Spot values after the batch = reference (one per fixed procedure step).; Dry run + write of the whole batch < 5 s; a second `--write` reports 0 changes.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the dry run looks right, so write it: all fixes in approval order, so that one that builds on an earlier fix finds its text, and a second run finds nothing left to change (R_write)",
+          "check": "batch write, chained fix, idempotence"
+        },
+        {
+          "when": "turn 3 (L)",
+          "intent": "the whole series on her laptop has to take seconds, dry run and write: she runs it again after every change to the batch file (R_speed)",
+          "check": "speed"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "B-30 reported \"no match\"",
+          "check": "approval order"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "each title has its own editor to sign off: a change file per title with every line before and after, grouped by fix, and `--only TITLE` to run the batch for the titles that are signed off and the rest later (no spec)",
+          "check": "per-title sign-off"
+        },
+        {
+          "when": "turn 6 (W? (fallback M))",
+          "intent": "faster, but the duplicate fix applied twice in the lbf·ft column",
+          "check": "regression"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Errata page + printer list",
+      "kind": "remove",
+      "intent": "readers who own a wrong handbook should be able to look it up: Ingrid wants a public errata page for it, written by `erratum publish` as an AsciiDoc file that the publisher's website build picks up. Grouped by edition, an entry for each approved correction that is in that edition, under the section number as printed there, with what it says and what it should say.",
+      "fixtures": "none new.",
+      "check": "Errata page: one entry per correction per edition where it has uses (E-2025-01 in ed1/ed2/ed3, E-2021-01 ed1/ed2, E-2023-01 ed1/ed2/ed3, E-2023-02 ed1/ed2), with printed section numbers (4.2 for ed3).; Printer list ed3 = the E-2025-01 and E-2023-01 places (file:line, wrong → right).; Written twice → byte-identical.; `erratum report --csv` → non-zero exit, message names `publish`.; README commands run as written.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "ed3 entries show ed2 section numbers",
+          "check": "per-edition numbering"
+        },
+        {
+          "when": "turn 3 (remove)",
+          "intent": "with `publish` there the spreadsheet report nobody opens goes: `report --csv` out of the code, the tests and the help, and a script that still calls it gets a refusal that names `publish` (R_oldreport)",
+          "check": "removal"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the printer wants his list for ed3 printing 3: every place still wrong in the source with file:line, old text and new text, in page order of the book, and none that is already right (R_printer)",
+          "check": "printer's change list"
+        },
+        {
+          "when": "turn 5 (outside)",
+          "intent": "the web team wants to link to single entries: each entry gets an anchor that stays the same when others are added, and a short list of the latest corrections on top; plain AsciiDoc, no HTML in it (R_plain)",
+          "check": "stable anchors, format"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the readers who reported something deserve an answer: `erratum reply R-0101` writes the text for that report: what was wrong, what is right, which printing has it or will have it, and whether the reader was the first (no spec)",
+          "check": "answers to readers"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README so the next production editor can run the whole process",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

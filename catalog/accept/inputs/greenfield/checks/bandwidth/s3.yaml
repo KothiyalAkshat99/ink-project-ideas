@@ -1,0 +1,129 @@
+# bandwidth s3 -- Forty routers in one capture (add, H5). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 3
+rules:
+  R_lost: 'Turn 3: lost datagrams per router, a restarted router is not a loss.'
+specs:
+- id: s3.daily
+  severity: unmissable
+  action:
+    name: daily
+    args:
+      captures: &id001
+      - '{in:cap}'
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+  inputs:
+    cap: samples/captures/khumbu_2025-07-22.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    compare: csv-equal
+    truth: truth/daily_khumbu_2025-07-22.csv
+  how_they_know: 'the day''s usage for 600 accounts is wrong: all 40 village routers use template 256 with source id 0 but
+    two different layouts, so templates must be kept per router; the Lukla core router''s 5,090 copies must not count again;
+    Kyangjuma changes layout after its 13:00 reboot; Pheriche''s uptime wraps'
+- id: s3.shuffled
+  severity: unmissable
+  action:
+    name: daily
+    args:
+      captures: *id001
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+  inputs:
+    cap: samples/captures/khumbu_2025-07-22_shuffled.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    compare: csv-equal
+    truth: truth/daily_khumbu_2025-07-22.csv
+  how_they_know: the same datagrams in a different interleaving of routers give different totals
+  notes: 'H5: same datagrams, each router''s order kept, routers merged in another order'
+- id: s3.workers1
+  action:
+    name: daily_workers
+    args:
+      captures: *id001
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+      workers: 1
+  inputs:
+    cap: samples/captures/khumbu_2025-07-22.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    compare: csv-equal
+    truth: truth/daily_khumbu_2025-07-22.csv
+  how_they_know: with one decoding worker the day's usage is wrong
+- id: s3.workers8
+  severity: unmissable
+  action:
+    name: daily_workers
+    args:
+      captures: *id001
+      people: '{in:people}'
+      sites: '{in:sites}'
+      bundles: '{in:bundles}'
+      bs_table: '{in:bs}'
+      workers: 8
+  inputs:
+    cap: samples/captures/khumbu_2025-07-22_shuffled.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+    bundles: samples/data/bundles.csv
+    bs: samples/data/bs_months_2080_2085.csv
+  expected:
+    compare: csv-equal
+    truth: truth/daily_khumbu_2025-07-22.csv
+  how_they_know: with eight decoding workers the day's usage is wrong (templates read by one worker and used by another, or
+    totals summed without a lock)
+  notes: H5
+- id: s3.lost
+  action:
+    name: lost
+    args:
+      captures:
+      - '{in:cap}'
+  inputs:
+    cap: samples/captures/khumbu_2025-07-22.bwcap
+  expected:
+    compare: csv-equal
+    truth: truth/lost_khumbu_2025-07-22.csv
+  how_they_know: 'lost datagrams per router are wrong: 5 datagrams are missing from four routers, and Kyangjuma''s reboot
+    (sequence back to 0) or Pheriche''s uptime wrap is not a loss'
+- id: s3.live
+  hunt_only: true
+  action:
+    name: live_replay
+    args:
+      capture: '{in:cap}'
+      people: '{in:people}'
+      sites: '{in:sites}'
+  inputs:
+    cap: samples/captures/khumbu_2025-07-22.bwcap
+    people: samples/data/subscribers.csv
+    sites: samples/data/sites.csv
+  expected:
+    compare: no-crash
+  how_they_know: the collector daemon crashes when the day's datagrams arrive on its UDP port in a burst
+  notes: 'live socket: no-crash only (UDP on localhost can drop under load)'
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

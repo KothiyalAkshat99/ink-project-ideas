@@ -1,0 +1,50 @@
+# retainrule s8 -- Closing the loop with the storage team (add). The manifest for the pilot batch is issued on
+# 2026-02-06; storage/confirmations-2026-02-12.csv confirms all but three items and names one path that was never in
+# the manifest; storage/confirmations-2026-03-20.csv confirms the last three.
+session: 8
+rules:
+  R_unexpected_confirmation: 'Turn 2-4: a confirmation for a path that is not in the batch''s manifest is reported as an exception, never silently accepted.'
+  R_age_days: 'Turn 3: `retainrule age` writes reports/ageing.txt with every manifest item still unconfirmed and its age in days since the manifest, flagging anything over 30 days.'
+specs:
+- id: s8.ageing_lists_unconfirmed
+  rule_id: R_age_days
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: ageing}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s8_partial.scr}
+  expected:
+  - {compare: contains, value: ['Finance/Invoices/Cobalt-Travel/FY2016-17', 'Finance/Invoices/Cobalt-Travel/FY2017-18', 'Finance/Invoices/Cobalt-Travel/FY2018-19']}
+  - {compare: not-contains, value: ['Finance/Payments/FY2012-13/PV-1203']}
+  how_they_know: the storage team never confirmed three Cobalt Travel folders and the ageing report does not show them
+- id: s8.ageing_days
+  rule_id: R_age_days
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: ageing}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s8_partial.scr}
+  expected: {compare: regex, value: '(?i)\b37\s*(?:days?|d)\b|days?\W{1,4}37\b'}
+  notes: manifest 2026-02-06, report on 2026-03-15 = 37 days
+  how_they_know: the report does not say the three folders have been waiting 37 days, past the 30 the storage team agreed
+- id: s8.no_certificate_while_incomplete
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'certificate:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s8_partial.scr}
+  expected: {compare: exact, value: ''}
+  how_they_know: a destruction certificate was issued for a batch with three items the storage team never confirmed
+- id: s8.unexpected_confirmation
+  rule_id: R_unexpected_confirmation
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: output}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s8_partial.scr}
+  expected: {compare: contains, value: ['Finance/Payments/FY2019-20/PV-1958']}
+  how_they_know: the storage team confirmed destroying a 2019-20 voucher folder that was never in the batch and nothing flagged it
+- id: s8.certificate_when_complete
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'certificate:2026-01'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s8_complete.scr}
+  expected:
+  - {compare: contains, value: ['2026-01', 'Ilse Vandermeer', 'Head of Legal Services', 'Finance/Payments/FY2012-13/PV-1203', 'Finance/Invoices/Cobalt-Travel/FY2018-19', 'CHG-30577']}
+  - {compare: regex, value: '(?i)\b59\b[^\n]{0,30}(?:items?|folders?|records?)|(?:items?|folders?|records?|total)\W{1,20}59\b'}
+  how_they_know: the certificate for the completed batch is missing, or does not show the items, the approvers and the storage change references
+- id: s8.ageing_clear_when_complete
+  rule_id: R_age_days
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: ageing}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s8_complete.scr}
+  expected: {compare: not-contains, value: ['Finance/Invoices/Cobalt-Travel/FY2016-17', 'Finance/Invoices/Cobalt-Travel/FY2017-18', 'Finance/Invoices/Cobalt-Travel/FY2018-19']}
+  how_they_know: folders confirmed on 20 March still show as unconfirmed

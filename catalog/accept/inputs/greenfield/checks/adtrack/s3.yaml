@@ -1,0 +1,96 @@
+# adtrack s3 -- Compliance and next due (add). Hand-written 2026-12-12. Truth: truth/adtrack.json.
+session: 3
+rules:
+  R_no_logs: 'Turn 2: an AD older than the logs with no record at all is overdue.'
+specs:
+- id: s3.cv04_bsi
+  severity: unmissable
+  action:
+    name: ad_status
+    args:
+      data: '{in:data}'
+      aircraft: CV04
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+  - compare: contains
+    value: PCE-PC1129
+  - compare: numeric
+    value: 7775.2
+    tol: 0.15
+  how_they_know: the next CT blade borescope on CV04's engine is not 500 engine hours after the last one
+- id: s3.cv07_bellcrank
+  action:
+    name: ad_status
+    args:
+      data: '{in:data}'
+      aircraft: CV07
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+  - compare: numeric
+    value: 6331
+    tol: 0
+  - compare: numeric
+    value: 6747
+    tol: 0
+  how_they_know: the next bellcrank eddy current inspection is not 500 landings on the bellcrank after the last
+- id: s3.cv02_life
+  action:
+    name: ad_status
+    args:
+      data: '{in:data}'
+      aircraft: CV02
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+  - compare: contains
+    value: BC4173
+  - compare: numeric
+    value: 7226
+    tol: 0
+  how_they_know: CV02's left bellcrank (6 868 landings) is not tracked against its inspections and 7 000-landing life
+- id: s3.cv05_overdue
+  rule_id: R_no_logs
+  action:
+    name: ad_status
+    args:
+      data: '{in:data}'
+      aircraft: CV05
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+    any_of:
+    - compare: regex
+      value: (?i)2009-15-05[^\n]*overdue|overdue[^\n]*2009-15-05
+    - compare: regex
+      value: (?i)2009-15-05[^\n]*(complied|c/w|done)|(complied|c/w|done)[^\n]*2009-15-05
+  how_they_know: the bridle cable AD on CV05 has no record and is not shown overdue
+- id: s3.notes_count
+  action:
+    name: ad_status
+    args:
+      data: '{in:data}'
+      aircraft: CV01
+      as_of: '2015-03-31'
+  inputs:
+    data: samples/records
+  expected:
+    any_of:
+    - compare: regex
+      value: (?i)\(e\)\(3\)[^\n]*(complied|c/w|done)|(complied|c/w|done)[^\n]*\(e\)\(3\)
+    - compare: regex
+      value: (?i)2006-01-11R1[^\n]*review|review[^\n]*2006-01-11R1
+  how_they_know: a remark-only record is not counted as done
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

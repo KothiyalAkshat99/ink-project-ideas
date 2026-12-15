@@ -1,0 +1,107 @@
+# palletplan s3 -- Upright and unplaceable cartons (add). Truth: truth/palletplan.json; plans measured by check_inputs/plancheck.py.
+session: 3
+rules:
+  R_store_pallet: 'Turn 3: each order goes on the pallet type in its PalletType column (two stores take UK pallets).'
+specs:
+- id: s3.upright
+  severity: unmissable
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-13.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^orientation 0$
+  how_they_know: a 'this way up' carton is laid on its side or a carton has dimensions that are not its own
+- id: s3.parasol_left
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-13.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: contains
+    value: missing_skus PAR-2M-1x2
+  how_they_know: the 1.7 m upright parasol cartons cannot fit under 1656 mm; they are tipped over or forced onto a pallet
+- id: s3.parasol_reported
+  severity: unmissable
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-13.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+    compare: regex
+    value: (?im)^(?!missing_skus).*PAR-2M-1.*(cannot|can't|unplace|too tall|does not fit|not fit|height|exceed)
+  how_they_know: the plan does not say the parasols cannot go on a pallet
+- id: s3.geometry
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-13.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^overlap 0$
+  - compare: regex
+    value: (?m)^overhang 0$
+  - compare: regex
+    value: (?m)^height 0$
+  - compare: regex
+    value: (?m)^support 0$
+  how_they_know: the plan breaks the layer rules from last time
+- id: s3.uk
+  rule_id: R_store_pallet
+  action:
+    name: plan
+    args:
+      orders: '{in:o}'
+      skus: '{in:s}'
+      pallets: '{in:p}'
+      plancheck: '{in:pc}'
+  inputs:
+    o: samples/wms/orders_2026-05-13.csv
+    s: samples/master/sku_master.csv
+    p: samples/master/pallets.json
+    pc: check_inputs/plancheck.py
+  expected:
+  - compare: regex
+    value: (?m)^wrong_pallet_type 0$
+  how_they_know: Harold's Cross and Terenure take UK pallets and got EUR ones
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

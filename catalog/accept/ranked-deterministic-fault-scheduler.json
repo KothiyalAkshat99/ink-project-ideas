@@ -1,0 +1,371 @@
+{
+  "version": 1,
+  "id": "ranked-deterministic-fault-scheduler",
+  "collection": "shortlist",
+  "title": "powercut: power-cut testing for a logger's flash record store",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I do firmware reliability for battery-powered data loggers. Field units lose records when the battery is swapped mid-write and our relay bench finds that maybe once in three weeks, so I am writing a C harness that runs our real record store against a simulated NOR flash and cuts the power at every byte, then shrinks what fails into cases CI can replay.",
+  "persona": "Firmware reliability engineer at a data-logger maker who builds her own C harness to crash-test the logger's flash store",
+  "stack": {
+    "language": "C",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "A CMake C11 project with a powercut executable, a library target and one CTest smoke test; Unity vendored under third_party/.",
+    "dependencies": {
+      "1": [
+        "Unity"
+      ],
+      "2": [
+        "cJSON"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Virtual flash + clock",
+      "kind": "add",
+      "intent": "she wants `powercut`, a C tool that puts the logger's flash code through power cuts on her desk: field units lose records when a battery is swapped mid-write (ticket LOG-212) and the relay bench has caught it once in three weeks. First piece: a simulated SPI NOR flash that behaves as in `bench/docs/flash_notes.md` (chip and timing only, no power cuts yet). Run the five timed operations of `bench/fixtures/fixture1.json` on it, log each one with start and end, and save the final 64 KB image. Unity is vendored; no internet.",
+      "fixtures": "bench/docs/flash_notes.md; bench/fixtures/fixture1.json",
+      "check": "Image matches; bytes at 0x100 are 00 00 02 08; the clock ends at 46200 us.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the bytes at 0x100 show 3C instead of 18",
+          "check": "AND"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why the op at 50 µs starts at 108 (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the log says when a program wrapped inside its page, and which bytes landed back at the page start",
+          "check": "wrap (R_wrap_log)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "look into a saved image without running anything: a hex dump of any address range, and per sector how many bytes are still erased",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "Unity tests for AND, wrap, erase, timing",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Record store",
+      "kind": "add",
+      "intent": "here is the logger's record store from firmware 1.4 (`bench/store/`: `logstore.c/.h`, `bsp_flash.h`, `FORMAT.md`). Implement the three `bsp_flash_*` calls on the simulator, compile the store unchanged, append the ten records in `fixtures/store_demo.json`, reboot (mount) and list what comes back. cJSON is now vendored.",
+      "fixtures": "bench/store/logstore.c; bench/store/FORMAT.md; bench/fixtures/store_demo.json",
+      "check": "Ten records back, 30 page programs, image identical to what the firmware writes.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the store was \"tidied\" while porting",
+          "check": "unchanged code"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what the commit byte is for (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "what each append costs the flash: program operations and bytes per record, and the total number of operations of the run",
+          "check": "ops (R_op_count)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "read a saved flash image on its own, walking it by `FORMAT.md`: every record with address, length and sequence number, and whether its commit byte and CRC are good, so an image off a real unit can be checked too",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "a payload of 65 bytes",
+          "check": "LS_TOO_BIG"
+        }
+      ]
+    },
+    {
+      "theme": "One power cut",
+      "kind": "add",
+      "intent": "cut power once at a chosen operation (`schedules/cut_once.json`: op and bytes, counted as in `flash_notes.md`), save the flash as it was right after the cut, reboot, mount, and check that everything committed before survives and the torn record is gone.",
+      "fixtures": "bench/schedules/cut_once.json",
+      "check": "Six records back; the image after the cut matches.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "record 7 shows up after the cut",
+          "check": "acked set"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what \"acknowledged\" means here (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "imitate the relay rig: a given number of cuts at random points of a workload, drawn from a seed; one line per cut (operation, bytes, records back), and the same seed gives the same cuts",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "show what the torn record looks like in the flash after a cut: which of header, payload, CRC and commit byte are complete, partly written or still erased",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Torn page programs",
+      "kind": "add",
+      "intent": "the relay bench caught one cut on the logic analyser (`captures/`: Logic 2 SPI export and the VDD_OK channel). Work out from the capture which program was cut and how many bytes made it (rule in `flash_notes.md`), then run recovery from that state and list the records that come back.",
+      "fixtures": "bench/captures/bench_cut_2025-10-03_spi.csv; bench/captures/bench_cut_2025-10-03_digital.csv; bench/schedules/torn_header.json",
+      "check": "Operation 25 with 12 of 33 bytes, eight records back; a torn header gives three records and no crash.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the capture is read as \"no bytes programmed\"",
+          "check": "CS-high timing"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why status polling rows are in the export (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a header torn after three bytes (`schedules/torn_header.json`, the length half written): recovery must hold, and after any cut the report says at which address the mount stopped and why (end of log, bad length, never committed, bad CRC)",
+          "check": "torn header (R_torn_header); the stop reason has no spec"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a schedule can give the cut as a moment on the virtual clock (µs) instead of operation and bytes, and the report says which operation and byte that was",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "a capture where VDD never drops",
+          "check": "refuse"
+        }
+      ]
+    },
+    {
+      "theme": "Exhaustive sweep",
+      "kind": "reliability",
+      "intent": "one cut at a time is not enough: for `workloads/field_day_200.json`, cut at every operation and every split point (cut points as in `flash_notes.md`), reboot, let the logger carry on with the following records, reboot again and check recovered = acknowledged. Report how many cut points there are and which ones fail.",
+      "fixtures": "bench/workloads/field_day_200.json",
+      "check": "9130 cut points and 8314 failures on the store as shipped; the report repeats exactly.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "0 failures although the field loses records",
+          "check": "continue step"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why cuts after 1 or 2 bytes pass (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "write any failing cut out as a file with its workload and seed, and a command that replays that file alone and fails the same way",
+          "check": "replayable (R_sweep_repeat)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "what the failures have in common: group them by the part of the record the cut landed in (header, payload, CRC, commit byte), with how many acknowledged records each group loses",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "sweep time on 200 records",
+          "check": "speed"
+        }
+      ]
+    },
+    {
+      "theme": "Fix the store",
+      "kind": "refactor",
+      "intent": "the sweep shows what ticket LOG-212 is about: after a torn write the store loses records it had acknowledged. Fix the store so that the same sweep comes out clean; the bytes it writes in an uninterrupted run stay as in `FORMAT.md`.",
+      "fixtures": "bench/tickets/LOG-212_records_lost_after_battery_swap.md",
+      "check": "Zero failures; the uninterrupted image is identical to the firmware 1.4 one; tests green.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the fix erases the sector on mount",
+          "check": "format / data loss"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why skipping to the next page is safe (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "two battery pulls in a row: on the demo workload, cut again while the first record after the reboot is being written, for every pair of cut points, and no acknowledged record may be lost",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the mount reports what it skipped: address and size of each torn remnant and how much log space is left, so field service can tell that a unit had a battery pull",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "regression test for the failing cut",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Background erase",
+      "kind": "add",
+      "intent": "GC erases spare sectors (`schedules/gc_erase.json`, rules in `gc_rules.md`); today the erase blocks the flash and the sensor FIFO overflows. Model blocking vs erase suspend on the same virtual clock and report dropped samples, worst latency and when each erase finished.",
+      "fixtures": "bench/schedules/gc_erase.json; bench/schedules/gc_rules.md",
+      "check": "Blocking drops 3 samples; suspend drops none with a worst latency of 478 us and the last erase done at 1546870 us.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "background mode still drops samples",
+          "check": "suspend"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why the erases finish later with suspend (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the run as a timeline she can lay next to a Logic capture: a CSV with every sample, program, erase, suspend and resume, with start, end and how full the FIFO is",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "how small the RAM buffer can be: for both modes try FIFO sizes and sensor periods, and list the smallest FIFO that drops nothing for each period",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "an erase requested while another is running waits its turn",
+          "check": "queue"
+        }
+      ]
+    },
+    {
+      "theme": "Shrinking",
+      "kind": "add",
+      "intent": "unit 0417's 300-event trace (`field/unit_0417_trace.json`) loses records on fw 1.4 (the shipped store, `field/fw-1.4/`). Shrink it to the smallest trace that still fails on fw 1.4 and save it in the same format.",
+      "fixtures": "bench/field/unit_0417_trace.json; bench/field/fw-1.4/logstore.c",
+      "check": "Three events that still fail on firmware 1.4; the full trace passes on the fixed store.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the shrunk trace passes when replayed",
+          "check": "replay on fw 1.4"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why the cuts of 0–2 bytes drop out (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "replay any trace on both stores side by side and show the first record where they part",
+          "check": "fixed store passes (R_trace_fixed)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "what can still be saved from 0417: in the flash fw 1.4 leaves after the full trace, look past the point where the mount stops and list the records that are still whole",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "shrink time",
+          "check": "speed"
+        }
+      ]
+    },
+    {
+      "theme": "Fixture versions",
+      "kind": "support",
+      "intent": "the old bench script's fixtures (`fixtures_v1/`, format in `README_v1.txt`: \"write\" / \"sector_erase\", `t_ms` floats, hex-string addresses, seed only in the file name) should run in powercut; migrate them with a documented rule and refuse anything unknown.",
+      "fixtures": "bench/fixtures_v1/README_v1.txt; bench/fixtures_v1/bench_b_s7.json",
+      "check": "Seed 7 and the same image for bench_b_s7; seed 1 without a suffix; an unknown op is refused.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "10.5 ms became 10 000 µs",
+          "check": "rounding"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why the seed matters if ops are explicit (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "migrate in place with a backup, and a second run leaves files that are already migrated alone",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "check a fixture before it runs: addresses outside the 64 KB, programs over 256 bytes, times that go backwards, each listed with its operation number",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Regression pack",
+      "kind": "support",
+      "intent": "failures she has already found must never come back unnoticed. Package the minimal ones (a failing cut from the sweep and the shrunk 0417 trace) as cases in `regression/`, laid out as the team's CI job expects (`ci/ci_job.md`), and replay the whole pack with one command on a chosen store.",
+      "fixtures": "bench/ci/ci_job.md",
+      "check": "The pack passes on the fixed store and fails on firmware 1.4; two replays are byte-identical.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "digests differ between runs",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what goes in a case (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a new failing trace becomes a case in one step: replay it on the store it failed on and on the current one, fill in the expected records and the digest, and refuse a trace that fails on neither",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "GitLab should show every case as a test of its own: a JUnit XML report of the replay next to the printed lines",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "a case whose store file is missing",
+          "check": "error"
+        },
+        {
+          "when": "turn 7 (support)",
+          "intent": "README for the team: run a sweep, shrink a trace, add a case, read a red pipeline",
+          "check": "no spec"
+        }
+      ]
+    }
+  ]
+}

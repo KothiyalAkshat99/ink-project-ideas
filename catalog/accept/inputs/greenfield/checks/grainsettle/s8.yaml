@@ -1,0 +1,185 @@
+# grainsettle s8 -- Checkoffs, liens and the ACH file (add). Hand-written 2026-12-12 (new50). Truth files under assets/grainsettle/truth/.
+session: 8
+rules:
+  R_lien_payee: 'Turn 2-4: a member with a lien on the settled crop is paid by check made out to the member and the lender, never by ACH.'
+  R_bad_routing: 'Turn 3-5: a routing number that fails the ABA check digit is reported and that member paid by check.'
+  R_nacha_blocks: 'Turn 2-5: the ACH file is padded with 9-records to a multiple of ten lines (blocking factor 10).'
+specs:
+- id: s8.payment_summary
+  severity: unmissable
+  rule_id: R_lien_payee
+  action:
+    name: payment_summary
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+      deductions: '{in:ded}'
+      liens: '{in:liens}'
+      banks: '{in:banks}'
+      ach_setup: '{in:achsetup}'
+      pay_date: '2026-09-18'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, ded: samples/coop/payments/deductions.txt, liens: samples/coop/payments/liens.csv,
+    banks: samples/coop/payments/banks.csv, achsetup: samples/coop/payments/ach_setup.txt}
+  expected: {compare: csv-equal, truth: truth/s8_payments.csv}
+  how_they_know: the soybean checkoff remittance and the payment totals don't match what the office figures
+- id: s8.check_register
+  rule_id: R_lien_payee
+  action:
+    name: check_register
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+      deductions: '{in:ded}'
+      liens: '{in:liens}'
+      banks: '{in:banks}'
+      ach_setup: '{in:achsetup}'
+      pay_date: '2026-09-18'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, ded: samples/coop/payments/deductions.txt, liens: samples/coop/payments/liens.csv,
+    banks: samples/coop/payments/banks.csv, achsetup: samples/coop/payments/ach_setup.txt}
+  expected: {compare: csv-equal, truth: truth/s8_check_register.csv}
+  how_they_know: 'the check printer run: payees and amounts; a lender''s name missing from a lien member''s check'
+- id: s8.ach_records_94
+  action:
+    name: payment_run
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+      deductions: '{in:ded}'
+      liens: '{in:liens}'
+      banks: '{in:banks}'
+      ach_setup: '{in:achsetup}'
+      pay_date: '2026-09-18'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, ded: samples/coop/payments/deductions.txt, liens: samples/coop/payments/liens.csv,
+    banks: samples/coop/payments/banks.csv, achsetup: samples/coop/payments/ach_setup.txt}
+  expected: {compare: regex, value: '\A(?:[^\r\n]{94}\r?\n)*[^\r\n]{94}\r?\n?\Z'}
+  how_they_know: 'the bank''s upload portal rejects the file: every record must be 94 characters'
+- id: s8.ach_totals
+  action:
+    name: payment_run
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+      deductions: '{in:ded}'
+      liens: '{in:liens}'
+      banks: '{in:banks}'
+      ach_setup: '{in:achsetup}'
+      pay_date: '2026-09-18'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, ded: samples/coop/payments/deductions.txt, liens: samples/coop/payments/liens.csv,
+    banks: samples/coop/payments/banks.csv, achsetup: samples/coop/payments/ach_setup.txt}
+  expected:
+  - {compare: regex, value: '(?m)^822000005905967704070{12}000104474697'}
+  - {compare: regex, value: '(?m)^9000001\d{6}0000005905967704070{12}000104474697'}
+  how_they_know: 'the portal''s batch summary: 59 credits totalling $1,044,746.97; the control records say otherwise'
+- id: s8.ach_entry
+  action:
+    name: payment_run
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+      deductions: '{in:ded}'
+      liens: '{in:liens}'
+      banks: '{in:banks}'
+      ach_setup: '{in:achsetup}'
+      pay_date: '2026-09-18'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, ded: samples/coop/payments/deductions.txt, liens: samples/coop/payments/liens.csv,
+    banks: samples/coop/payments/banks.csv, achsetup: samples/coop/payments/ach_setup.txt}
+  expected:
+  - {compare: regex, value: '(?m)^6321011437276612739083       0002772450'}
+  - {compare: regex, value: '(?m)^6221011347103799647822       0002969744'}
+  how_they_know: a member's deposit lands in the wrong account type or for the wrong amount
+  notes: transaction code 22 checking / 32 savings, 9-digit routing, account left-justified in 17, amount in cents
+- id: s8.ach_blocked
+  rule_id: R_nacha_blocks
+  action:
+    name: payment_run
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+      deductions: '{in:ded}'
+      liens: '{in:liens}'
+      banks: '{in:banks}'
+      ach_setup: '{in:achsetup}'
+      pay_date: '2026-09-18'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, ded: samples/coop/payments/deductions.txt, liens: samples/coop/payments/liens.csv,
+    banks: samples/coop/payments/banks.csv, achsetup: samples/coop/payments/ach_setup.txt}
+  expected: {compare: regex, value: '\A(?:[^\r\n]{94}\r?\n){69}9{94}\r?\n?\Z'}
+  how_they_know: the bank wants the file in blocks of ten records; theirs bounces it
+- id: s8.bad_routing
+  rule_id: R_bad_routing
+  action:
+    name: payment_report
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+      schedules: ['{in:sch25}']
+      corrections: ['{in:corr}']
+      farms: '{in:farms}'
+      contracts: '{in:contracts}'
+      bids: ['{in:bids25}']
+      basis_pricing: '{in:basis}'
+      from: '2025-10-06'
+      to: '2025-10-11'
+      deductions: '{in:ded}'
+      liens: '{in:liens}'
+      banks: '{in:banks}'
+      ach_setup: '{in:achsetup}'
+      pay_date: '2026-09-18'
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv,
+    sch25: samples/coop/schedules/cy2025.txt, corr: samples/coop/scale/2025-10-06/corrections_E2.csv, farms: samples/coop/farms.csv, contracts: samples/coop/contracts.csv,
+    bids25: samples/coop/bids/cash_bids_2025.csv, basis: samples/coop/basis_pricing.csv, ded: samples/coop/payments/deductions.txt, liens: samples/coop/payments/liens.csv,
+    banks: samples/coop/payments/banks.csv, achsetup: samples/coop/payments/ach_setup.txt}
+  expected: {compare: regex, of: all, value: '(?is)(1015.{0,160}(routing|aba|check digit)|(routing|aba|check digit).{0,160}1015)'}
+  how_they_know: member 1015's routing number has a typo; the deposit would bounce and nobody is told

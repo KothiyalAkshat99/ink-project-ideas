@@ -1,0 +1,160 @@
+# redline s6 -- S6 — Auto-numbered clauses (support, X2)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 6
+rules:
+  R_stale_refs: 'after renumbering: typed references now pointing to the wrong clause, and field references whose target
+    is gone'
+specs:
+- id: s6.labels_conditions
+  rule_id: null
+  severity: unmissable
+  action:
+    name: dump_text
+    args:
+      file: '{in:file}'
+  inputs:
+    file: samples/docs/s6/conditions_v7.docx
+  expected:
+  - compare: contains
+    truth: truth/truth_s6_enrich.json
+    key: labelled.conditions.new
+  how_they_know: the dump of their conditions draft must show the clause numbers Word shows (computed, not typed)
+  notes: labelled = label + ' ' + text for numbered paragraphs; override starts at 5
+- id: s6.one_insert_conditions
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: conditions_redline.docx
+  inputs:
+    old: samples/docs/s6/conditions_v6.docx
+    new: samples/docs/s6/conditions_v7.docx
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){1,3}\s*\Z
+  - compare: contains
+    value: The Sellers shall give the Buyer access
+  how_they_know: one new clause 4.2 was inserted; the list must not report 4.3 to 4.10 as changed only because they were
+    renumbered
+  notes: 'X2: literal-prefix identity lists 8+ rows; up to 3 rows allowed (insert, one real content change, a cross-reference
+    note)'
+- id: s6.labels_legal
+  rule_id: null
+  severity: major
+  action:
+    name: dump_text
+    args:
+      file: '{in:file}'
+  inputs:
+    file: samples/docs/s6/legal_v7.docx
+  expected:
+  - compare: contains
+    truth: truth/truth_s6_enrich.json
+    key: labelled.legal.new
+  how_they_know: the dump of their legal draft must show the clause numbers Word shows (computed, not typed)
+  notes: labelled = label + ' ' + text for numbered paragraphs; override starts at 5
+- id: s6.one_insert_legal
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: legal_redline.docx
+  inputs:
+    old: samples/docs/s6/legal_v6.docx
+    new: samples/docs/s6/legal_v7.docx
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){1,3}\s*\Z
+  - compare: contains
+    value: The Sellers shall give the Buyer access
+  how_they_know: one new clause 4.2 was inserted; the list must not report 4.3 to 4.10 as changed only because they were
+    renumbered
+  notes: 'X2: literal-prefix identity lists 8+ rows; up to 3 rows allowed (insert, one real content change, a cross-reference
+    note)'
+- id: s6.labels_override
+  rule_id: null
+  severity: major
+  action:
+    name: dump_text
+    args:
+      file: '{in:file}'
+  inputs:
+    file: samples/docs/s6/override_v7.docx
+  expected:
+  - compare: contains
+    truth: truth/truth_s6_enrich.json
+    key: labelled.override.new
+  how_they_know: the dump of their override draft must show the clause numbers Word shows (computed, not typed)
+  notes: labelled = label + ' ' + text for numbered paragraphs; override starts at 5
+- id: s6.one_insert_override
+  rule_id: null
+  severity: major
+  action:
+    name: compare_drafts
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+      redline: override_redline.docx
+  inputs:
+    old: samples/docs/s6/override_v6.docx
+    new: samples/docs/s6/override_v7.docx
+  expected:
+  - compare: regex
+    value: \A[^\n]*(?:\n[^\n]*\S[^\n]*){1,3}\s*\Z
+  - compare: contains
+    value: The Sellers shall give the Buyer access
+  how_they_know: one new clause 4.2 was inserted; the list must not report 4.3 to 4.10 as changed only because they were
+    renumbered
+  notes: 'X2: literal-prefix identity lists 8+ rows; up to 3 rows allowed (insert, one real content change, a cross-reference
+    note)'
+- id: s6.stale_typed_ref
+  rule_id: R_stale_refs
+  severity: major
+  action:
+    name: check_references
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+  inputs: &id001
+    old: samples/docs/s6/legal_xref_v6.docx
+    new: samples/docs/s6/legal_xref_v7.docx
+  expected:
+  - compare: regex
+    value: (?m)^.*\b4\.7\b.*\b4\.8\b|^.*\b4\.8\b.*\b4\.7\b
+  - compare: contains
+    value: '12.1'
+  how_they_know: '12.1 still says ''clause 4.7'' but that clause is now 4.8: she wants it flagged with old and new number'
+- id: s6.valid_refs_not_flagged
+  rule_id: R_stale_refs
+  severity: minor
+  action:
+    name: check_references
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*clause 4\.1\b|clause 2\.2\b)
+  how_they_know: '''clause 4.1'' and ''clause 2.2'' still point to the right clauses; flagging them wastes the partner''s
+    time'
+- id: s6.broken_ref_field
+  rule_id: R_stale_refs
+  severity: major
+  action:
+    name: check_references
+    args:
+      old: '{in:old}'
+      new: '{in:new}'
+  inputs: *id001
+  expected:
+  - compare: contains
+    value: '8.1'
+  how_they_know: the cross-reference in 8.1 points at a clause they deleted; Word would print 'Error! Reference source not
+    found'

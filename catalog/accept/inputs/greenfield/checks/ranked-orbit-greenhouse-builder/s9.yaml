@@ -1,0 +1,155 @@
+# ringfarm s9 -- Resilience (optimise). Truth: truth/ringfarm.json (values written into the specs).
+session: 9
+rules:
+  R_cases: 'Turn 3: run the producer''s review cases (named scenarios) and say pass or fail for each.'
+  R_worst: 'Turn 4: the disruption item that fails the layout most often.'
+specs:
+- id: s9.rate
+  severity: unmissable
+  action:
+    name: disrupt
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      orbit: '{in:orbit}'
+      layout: '{in:layout}'
+      model: '{in:model}'
+      runs: 500
+      seed: 42
+  inputs:
+    level: samples/levels/l07.ron
+    crops: samples/balance/crops.ron
+    orbit: samples/orbits/orbit_leo.ron
+    layout: samples/layouts/l07_b.ron
+    model: samples/disruptions/disruptions.ron
+  expected:
+    any_of:
+    - compare: numeric
+      value: 0.596
+      tol: 0.07
+      match: any
+    - compare: numeric
+      value: 59.6
+      tol: 7
+      match: any
+  how_they_know: the exact success probability of option B on the low orbit is 0.596; 500 scenarios should land within 0.07
+    of it
+- id: s9.same_seed
+  action:
+    name: disrupt
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      orbit: '{in:orbit}'
+      layout: '{in:layout}'
+      model: '{in:model}'
+      runs: 500
+      seed: 42
+  inputs:
+    level: samples/levels/l07.ron
+    crops: samples/balance/crops.ron
+    orbit: samples/orbits/orbit_leo.ron
+    layout: samples/layouts/l07_b.ron
+    model: samples/disruptions/disruptions.ron
+  expected:
+    compare: same-bytes-twice
+  how_they_know: the same seed gives different results
+- id: s9.fast
+  action:
+    name: disrupt
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      orbit: '{in:orbit}'
+      layout: '{in:layout}'
+      model: '{in:model}'
+      runs: 500
+      seed: 42
+  inputs:
+    level: samples/levels/l07.ron
+    crops: samples/balance/crops.ron
+    orbit: samples/orbits/orbit_leo.ron
+    layout: samples/layouts/l07_b.ron
+    model: samples/disruptions/disruptions.ron
+  expected:
+    compare: timing
+    max_seconds: 10
+  how_they_know: 500 scenarios take more than 10 seconds
+- id: s9.cases_fail
+  rule_id: R_cases
+  action:
+    name: disrupt_cases
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      orbit: '{in:orbit}'
+      layout: '{in:layout}'
+      model: '{in:model}'
+      cases: '{in:cases}'
+  inputs:
+    level: samples/levels/l07.ron
+    crops: samples/balance/crops.ron
+    orbit: samples/orbits/orbit_leo.ron
+    layout: samples/layouts/l07_b.ron
+    model: samples/disruptions/disruptions.ron
+    cases: samples/disruptions/review_cases.ron
+  expected:
+  - compare: regex
+    value: (?im)^(?=[^\n]*tank pump at 70%)(?![^\n]*J4)[^\n]*\b(fail|failed|no)\b
+  - compare: regex
+    value: (?im)^(?=[^\n]*J1 closed)[^\n]*\b(fail|failed|no)\b
+  how_they_know: the pump at 70% (score 0.311) and J1 closed (0.529) fail the 0.70 pass score
+- id: s9.cases_pass
+  rule_id: R_cases
+  action:
+    name: disrupt_cases
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      orbit: '{in:orbit}'
+      layout: '{in:layout}'
+      model: '{in:model}'
+      cases: '{in:cases}'
+  inputs:
+    level: samples/levels/l07.ron
+    crops: samples/balance/crops.ron
+    orbit: samples/orbits/orbit_leo.ron
+    layout: samples/layouts/l07_b.ron
+    model: samples/disruptions/disruptions.ron
+    cases: samples/disruptions/review_cases.ron
+  expected:
+  - compare: regex
+    value: (?im)^(?=[^\n]*quiet orbit)[^\n]*\b(pass|passed|ok|yes)\b
+  - compare: regex
+    value: (?im)^(?=[^\n]*J4 loop closed)[^\n]*\b(pass|passed|ok|yes)\b
+  - compare: regex
+    value: (?im)^(?=[^\n]*cross-link aged)[^\n]*\b(pass|passed|ok|yes)\b
+  how_they_know: quiet orbit, J4 loop closed (0.705) and cross-link aged pass
+- id: s9.compare_kept
+  action:
+    name: compare
+    args:
+      level: '{in:level}'
+      crops: '{in:crops}'
+      orbit: '{in:orbit}'
+      a: '{in:a}'
+      b: '{in:b}'
+  inputs:
+    level: samples/levels/l07.ron
+    crops: samples/balance/crops.ron
+    orbit: samples/orbits/orbit_leo.ron
+    a: samples/layouts/l07_a.ron
+    b: samples/layouts/l07_b.ron
+  expected:
+    compare: regex
+    value: (?<![\d.])0\.703(?![\d])|(?<![\d.])70\.3\s*%
+  how_they_know: layout scores changed
+- id: s9.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test --offline fails
+  timeout: 1800

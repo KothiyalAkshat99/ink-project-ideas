@@ -1,0 +1,30 @@
+# migdry s4 -- Nested riders (add). Truth: truth/showcase_v3.json (riders of P10, P11).
+session: 4
+rules:
+  R_rider_parent: 'Turn 3: each rider carries its position (seq) and the parent policy number.'
+specs:
+- id: s4.keyed_riders_numeric_order
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-17-900110'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: contains, value: ['"code":"PPS","parent_policy":"HB/17/900110","seq":1,"sum_insured_pence":50000}', '"code":"LEG","parent_policy":"HB/17/900110","seq":2,"sum_insured_pence":100000}', '"code":"ACC","parent_policy":"HB/17/900110","seq":10,"sum_insured_pence":500000}']}
+  rule_id: R_rider_parent
+  notes: the stored object is key-sorted (r1, r10, r2 ...); rider order is r1..r10 by number
+  how_they_know: the tenth rider (accidental damage, £5,000) comes out second because the keys were sorted as text
+- id: s4.array_riders
+  rule_id: R_rider_parent
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-17-900111'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: contains, truth: truth/showcase_v3.json, key: P11.riders}
+  how_they_know: legal expenses cover of "50000" is fifty thousand pounds and comes first, then accidental damage
+- id: s4.riders_is_array
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-17-900110'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected:
+  - {compare: regex, value: '"riders":\['}
+  - {compare: not-contains, value: ['"r1"', '"r10"']}
+  how_they_know: the old keyed form leaks into the new array-only column
+- id: s4.no_riders_empty_array
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-16-900104'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: contains, value: '"riders":[]'}
+  how_they_know: the schema requires riders; a policy with none must still have an empty list

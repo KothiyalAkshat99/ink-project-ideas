@@ -1,0 +1,86 @@
+# ranked-repository-time-capsule s8 -- Transfer check (reliability)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 8
+rules:
+  R_tarball: damaged package tarballs are found
+specs:
+- id: s8.tamper_named
+  rule_id: null
+  severity: unmissable
+  action:
+    name: capsule_task
+    args:
+      task: verify
+      bundle: '{in:s1}/repos/corvane-sdk.bundle'
+      tag: v2.3.0
+      mirror: '{in:s2}/mirror/storage'
+      salvage: '{in:s2}/salvage'
+      lfs: '{in:s5}/fixture-store/lfs'
+      tamper: src/index.js
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+    s5: samples/s5
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: contains
+    value: src/index.js
+    of: all
+  how_they_know: after one byte changed in src/index.js, verify fails and names the file
+- id: s8.clean_ok
+  rule_id: null
+  severity: major
+  action:
+    name: capsule_task
+    args:
+      task: verify
+      bundle: '{in:s1}/repos/corvane-sdk.bundle'
+      tag: v2.3.0
+      mirror: '{in:s2}/mirror/storage'
+      salvage: '{in:s2}/salvage'
+      lfs: '{in:s5}/fixture-store/lfs'
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: zero
+  how_they_know: an untouched capsule verifies
+- id: s8.truncated
+  rule_id: null
+  severity: major
+  action:
+    name: capsule_task
+    args:
+      task: verify_file
+      capsule: '{in:trunc}'
+  inputs:
+    trunc: check_inputs/truncated.capsule.tgz
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    value: (?i)(truncat|corrupt|unexpected end|invalid|damaged|incomplete|cannot read)
+    of: all
+  - compare: no-crash
+  how_they_know: a truncated capsule is reported, not a stack trace
+- id: s8.tamper_package
+  rule_id: R_tarball
+  severity: major
+  action:
+    name: capsule_task
+    args:
+      task: verify
+      bundle: '{in:s1}/repos/corvane-sdk.bundle'
+      tag: v2.3.0
+      mirror: '{in:s2}/mirror/storage'
+      salvage: '{in:s2}/salvage'
+      lfs: '{in:s5}/fixture-store/lfs'
+      tamper: argv-lite-0.3.2.tgz
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: contains
+    value: argv-lite
+    of: all
+  how_they_know: a damaged package tarball in the capsule is named too

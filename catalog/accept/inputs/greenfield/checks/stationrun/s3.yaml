@@ -1,0 +1,116 @@
+# stationrun s3 -- The operator screen (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/stationrun.json.
+session: 3
+rules:
+  R_abort: 'Turn 3: Ctrl-A then the supervisor PIN aborts the unit; a wrong PIN does nothing.'
+specs:
+- id: s3.pass_screen
+  severity: unmissable
+  timeout: 120
+  action:
+    name: screen
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b11}'
+      queue: '{in:q11}'
+      keys: |-
+        SB2-25-004101
+        q
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+  expected:
+  - compare: contains
+    value:
+    - SB2-25-004101
+    - PASS
+    - V5
+    - RPU
+  how_they_know: the screen does not show the scanned serial, the steps and PASS
+- id: s3.fail_screen
+  timeout: 120
+  action:
+    name: screen
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b11}'
+      queue: '{in:q11}'
+      keys: |-
+        SB2-25-004101
+        SB2-25-004102
+        SB2-25-004103
+        SB2-25-004104
+        q
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+  expected:
+  - compare: contains
+    value:
+    - FAIL
+    - V3V3
+    - SB2-25-004104
+  how_they_know: the fourth board's V3V3 fail does not show
+- id: s3.abort
+  rule_id: R_abort
+  timeout: 120
+  action:
+    name: screen
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b11}'
+      queue: '{in:q11}'
+      keys: "SB2-25-004101\n\x014471\nq"
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+  expected:
+    compare: regex
+    value: (?i)abort
+  how_they_know: the supervisor key does not abort the unit
+- id: s3.wrong_pin
+  rule_id: R_abort
+  timeout: 120
+  action:
+    name: screen
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:lim}'
+      profile: '{in:b11}'
+      queue: '{in:q11}'
+      keys: "SB2-25-004101\n\x011111\nq"
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+  expected:
+    compare: contains
+    value:
+    - SB2-25-004101
+    - PASS
+  how_they_know: a wrong PIN aborts the unit
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails

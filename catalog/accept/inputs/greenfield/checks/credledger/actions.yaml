@@ -1,0 +1,43 @@
+# Abstract user actions for credledger. Hand-written 2026-12-14 (next50 card #50).
+# Priya's project folder holds docs/, notes/, mirrors/ (bare git mirrors), reports/ (gitleaks JSON from CI),
+# exports/, later quarantine/, fleet-2026-05-04.tar.xz, ledger-core-sample/, reports-windows/, mirrors-mtl/ and
+# reports-mtl/. An "inventory" is the folder the product owns (`--inv INV`); every action starts from a fresh, empty
+# one in its own working folder; nothing carries over between actions.
+actions:
+  scenario:
+    does: >-
+      runs the steps of a steps file in order against one fresh inventory, then shows something. Each step is one
+      user command; tokens starting `@s/` are paths under the samples folder, `@ci/` under the check-inputs folder.
+      Steps: `ingest REPORT MIRROR [ORG]` (ingest a gitleaks report for that mirror; ORG `mtl` = the Montreal
+      organisation) | `consumers FILE` | `order FILE` | `scan MIRROR` (credl's own scan of the HEAD of one mirror) |
+      `scan-dir DIR` (the same for every *.git mirror directly in DIR, with a log CSV of what was skipped) |
+      `history DIR_OR_TAR` (history scan of every mirror in DIR, or in the folder a .tar.xz snapshot unpacks to) |
+      `rotated CRED DATE` | `breach CRED DETERMINED yes|no` (breach record, RROSH yes/no) | `report ID DATE` (reported
+      to the OPC) | `purge ASOF`. Steps that are refused are kept going past (the next step still runs).
+      With heap set, every product command runs with DOTNET_GCHeapHardLimit=heap.
+    args:
+      samples: absolute path of the samples folder
+      ci: absolute path of the check-inputs folder
+      steps: absolute path of the steps file
+      heap: "'' or a DOTNET_GCHeapHardLimit value such as 0xC000000"
+      show: >-
+        lines (the one line each step printed: stdout, or stderr when stdout is empty; one per step) |
+        list (the inventory CSV) | findings (the findings CSV) | plan (the rotation plan CSV) | status (the rotation
+        state CSV) | breaches:ASOF (the breach-record CSV as of that date) | trace:CRED (the trace CSV of that
+        credential) | skips (the skip log CSV of the last scan step) | stats:COUNTER (the counter from the
+        `stats ...` line the last step printed when run with --stats) | leak:FILE (`leaks=N`: how many of the
+        secrets listed one per line in FILE appear, as plain bytes, in any file of the inventory folder) |
+        stray (files the steps created in the working folder outside the inventory and the log, one per line;
+        empty when none)
+    result: as described under `show`
+  owners:
+    does: asks the product who owns each path of a paths file (one path per line) in a mirror, from its CODEOWNERS
+    args:
+      mirror: absolute path of the mirror (a bare repository)
+      paths: absolute path of the paths file
+      org: "'' (Quillfern, GitHub rules) or mtl (Bassin Labs, GitLab rules)"
+    result: the owners CSV (path,owners) in the order of the paths file
+  run_tests:
+    does: runs the project's own test suite offline
+    args: {}
+    result: the full test output

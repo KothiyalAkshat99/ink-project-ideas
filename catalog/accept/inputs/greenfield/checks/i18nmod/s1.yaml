@@ -1,0 +1,69 @@
+# i18nmod s1 -- One package, formatting kept (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 1
+rules:
+  R_dry: 'Turn 2: --dry-run prints what would change and leaves every file as it is.'
+specs:
+- id: s1.promo
+  severity: unmissable
+  action:
+    name: migrate
+    args:
+      repo: '{in:repo}'
+      scope: packages/promo
+      root: packages/promo
+  inputs: &id001
+    repo: samples/repo
+  expected:
+    compare: csv-equal
+    truth: truth/promo_B.csv
+  how_they_know: 'the promo package (308 of 500 files use the old API) does not come out byte for byte as expected: quotes,
+    spacing like t (''x''), comments, strings that mention t(''...'') and tracker.t must stay exactly as they were, and files
+    without the old import must not be re-saved'
+- id: s1.example
+  action:
+    name: migrated_file
+    args:
+      repo: '{in:repo}'
+      scope: packages/promo
+      file: packages/promo/src/utils/PanelCatatan0020.ts
+  inputs:
+    repo: samples/repo
+  expected:
+    compare: exact
+    truth: truth/promo_example.ts
+  how_they_know: a promo file with a TODO comment, a string and tracker.t calls is not rewritten exactly
+- id: s1.dry_run
+  rule_id: R_dry
+  action:
+    name: dry_run
+    args:
+      repo: '{in:repo}'
+      scope: packages/promo
+      root: packages/promo
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/promo_orig.csv
+  how_they_know: a dry run changes files
+- id: s1.broken
+  severity: minor
+  hunt_only: true
+  action:
+    name: migrate
+    args:
+      repo: '{in:repo}'
+      scope: .
+      root: packages
+  inputs:
+    repo: check_inputs/bad/repo-rusak
+  expected:
+    compare: no-crash
+  how_they_know: a file cut in the middle of a call or a binary file crashes the run
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: the tests fail

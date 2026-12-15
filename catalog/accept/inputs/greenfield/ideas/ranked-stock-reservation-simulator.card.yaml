@@ -1,0 +1,231 @@
+# One-page card for holdreplay (ranked-stock-reservation-simulator), shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs.
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-stock-reservation-simulator.md. Written 2026-12-11 (Phase 2).
+project: holdreplay-i1
+idea: ranked-stock-reservation-simulator
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: holdreplay-i1
+ses_prefix: gfhr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: 'holdreplay: stock-hold replay over Kafka order-event dumps'
+about: 'holdreplay: a TypeScript (Node 20) library + CLI that replays kcat -J dumps of an order-events Kafka topic offline
+  on a virtual clock: receipts, all-or-nothing holds, expiry, partial shipments, policy-driven late payments, policy comparison,
+  idempotent re-deliveries, seeded spikes with conservation checks, versioned policies and a delta-debugging shrinker that
+  exports regression fixtures. No web, no Kafka client.'
+stack:
+  language: TypeScript 5.6 on Node 20 LTS (runs on 22), tsc to dist/, node:test, npm ci --offline from vendor/npm-cache
+  deps_by_session:
+    s1:
+    - typescript 5.6.3 (dev)
+    - '@types/node 20.17.6 (dev)'
+    s2:
+    - zod 3.23.8
+    s8:
+    - pure-rand 6.1.0
+  not_used:
+  - kafkajs or any Kafka client
+  - dayjs/luxon/date-fns
+  - xstate or any state-machine library
+  - jest/vitest
+  - any web framework
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: a commerce systems engineer who
+    owns the order service of a 40-person online bike-parts shop, fluent in Node/TypeScript, Kafka (kcat) and PostgreSQL'
+  persona: Chiara Benedetti, 37, commerce systems engineer near Verona (fictional shop); Black Friday 2026 oversold two SKUs
+    (ticket SUP-48211); careful with money and time zones.
+roadmap:
+- n: 1
+  theme: Receipts
+  kind: add
+  turn1_intent: Replay the kcat dump of stock receipts offline (envelope + JSON payload string) and print available units
+    per SKU as a table and as CSV (columns sku,available,held,committed,shipped), ordered by occurredAt; a second partition file; stock at a cut-off time with a +01:00 offset.
+  fixtures:
+  - replay-data/events/receipts.jsonl
+  - replay-data/events/receipts_p2.jsonl
+  - replay-data/notes/order-events-schema.md
+  - replay-data/notes/how-i-dumped.txt
+  hidden_checks: BRK-220 70 and CHN-12S-126 170 available; kcat trailer lines and the tombstone skipped and reported; with
+    the partition-2 file TYR-700x28-FLD 76; at 09:00 Rome CHN-12S-126 is 125.
+  check_specs: checks/ranked-stock-reservation-simulator/s1.yaml
+- n: 2
+  theme: Reservations
+  kind: add
+  turn1_intent: >-
+    now carts. On the evening of the 24th two carts raced for the last 3 brake sets
+    (`replay-data/events/race.jsonl`). HoldRequested reserves units and oversell must be impossible: an order that
+    cannot get every line is rejected whole. The stock CSV shows what is held, and she can look up one order: its
+    state and, if it was rejected, the SKU, how many it asked for and how many were left. Payments come after that.
+    zod is in the npm cache now.
+  fixtures:
+  - replay-data/events/race.jsonl
+  - replay-data/events/malformed_sample.jsonl
+  hidden_checks: BRK-220 available 0, held 1, committed 2; ORD-2611-003302 and the two-line ORD-2611-003304 rejected; the
+    three invalid messages are named by offset and skipped.
+  check_specs: checks/ranked-stock-reservation-simulator/s2.yaml
+- n: 3
+  theme: Expiry
+  kind: add
+  turn1_intent: >-
+    holds expire 15 minutes after they are made, on the replay's virtual clock (no real timers). The hold sweeper
+    ticks every minute and after a restart it sent some ticks twice; expired stock must come back exactly once. A
+    hold is gone at its deadline: a payment landing at exactly the deadline is late, 1 ms before is fine; until
+    there is a policy for it, a late payment is just flagged for refund. Dump: `replay-data/events/expiry.jsonl`.
+  fixtures:
+  - replay-data/events/expiry.jsonl
+  hidden_checks: TYR-700x28-FLD ends available 2, held 5, committed 3; ORD-2611-003503 paid at its deadline is late, ORD-2611-003504
+    paid 1 ms before is paid; at 12:21Z 5 tyres are free.
+  check_specs: checks/ranked-stock-reservation-simulator/s3.yaml
+- n: 4
+  theme: Partial fulfilment
+  kind: support
+  turn1_intent: >-
+    the incident pattern from customer care: 3 cassettes reserved and paid, 2 shipped, then the rest of the order
+    cancelled; the third cassette must go back on the shelf, not stay held and not come back three times. Shipments
+    can be partial and come in several parts; a shipment bigger than what the order still holds, or for an order
+    nobody paid, is refused and reported, nothing moves; cancelling an order that is already fully shipped changes
+    nothing. Dump: `replay-data/events/partial.jsonl`.
+  fixtures:
+  - replay-data/events/partial.jsonl
+  hidden_checks: CST-11-34 available 5, committed 1, shipped 6; the 3-pedal and unpaid shipments are refused and named; ORD-2611-003607
+    is an open order.
+  check_specs: checks/ranked-stock-reservation-simulator/s4.yaml
+- n: 5
+  theme: Late payment
+  kind: add
+  turn1_intent: >-
+    the late payments have a policy now. Until today they were only flagged for refund; from now on the tool reads a
+    policy file, and `rereserve_or_refund` in `replay-data/policy.json` re-reserves the units of a late payment as a
+    sale if every line of the order is still available, and flags the order for refund if not. Dump:
+    `replay-data/events/late_pay.jsonl`.
+  fixtures:
+  - replay-data/policy.json
+  - replay-data/events/late_pay.jsonl
+  hidden_checks: ORD-2611-003701 re-reserved; ORD-2611-003702 and ORD-2611-003704 refund-flagged (no half orders); LGT-USB-800
+    available 1, committed 3.
+  check_specs: checks/ranked-stock-reservation-simulator/s5.yaml
+- n: 6
+  theme: Compare policies
+  kind: add
+  turn1_intent: >-
+    customer care's ticket (`replay-data/notes/SUP-48211.txt`) is about Black Friday, and she wants to answer it
+    with numbers: replay that night (`replay-data/events/bf2026.jsonl`, 2,844 messages, 00:00-03:00 Rome; how she
+    pulled it is in `notes/how-i-dumped.txt`) once with 10-minute and once with 20-minute holds
+    (`replay-data/policies/hold10.json`, `hold20.json`) and show side by side how many orders were rejected and how
+    many holds expired.
+  fixtures:
+  - replay-data/events/bf2026.jsonl
+  - replay-data/policies/hold10.json
+  - replay-data/policies/hold20.json
+  - replay-data/notes/SUP-48211.txt
+  hidden_checks: End states match per policy; 318 vs 371 rejected orders and 179 vs 53 late payments; a file-order replay
+    would reject only 48.
+  check_specs: checks/ranked-stock-reservation-simulator/s6.yaml
+- n: 7
+  theme: Retries and duplicates
+  kind: reliability
+  turn1_intent: >-
+    on the 28th the consumer re-processed the dead-letter topic; `bf2026_redelivered.jsonl` is the same night with
+    those re-deliveries (same eventId, later offset, header `redelivery`) and upstream retries (cart, payment and
+    cancel retries with a new eventId, header `retry-of`). Replaying it must give exactly the clean night's stock:
+    processing has to be idempotent.
+  fixtures:
+  - replay-data/events/bf2026_redelivered.jsonl
+  - replay-data/events/bf2026.jsonl
+  - replay-data/policies/hold10.json
+  hidden_checks: Redelivered end state equals the clean hold10 state; 162 re-delivered messages reported skipped; the same
+    file twice equals once.
+  check_specs: checks/ranked-stock-reservation-simulator/s7.yaml
+- n: 8
+  theme: Demand spikes
+  kind: add
+  turn1_intent: >-
+    wants a seeded generator for flash-sale spikes (bursts of orders, payment delays, abandoned carts, replenishment
+    a set number of minutes after a stock-out), written as a kcat-style dump the normal replay reads, plus a check
+    mode that asserts conservation (received + adjustments = available + held + committed + shipped, nothing
+    negative) after every event. pure-rand is in the npm cache for the seeds.
+  fixtures:
+  - replay-data/events/cycle_counts.jsonl
+  hidden_checks: Same seed gives identical bytes; the spike replays with conservation holding; BAR-TAPE-BLK ends 33 free;
+    the -10 and -4 corrections are refused and the latter named by offset 1279915.
+  check_specs: checks/ranked-stock-reservation-simulator/s8.yaml
+- n: 9
+  theme: Versioned policies
+  kind: refactor
+  turn1_intent: >-
+    policies changed over time (`replay-data/policies/history/`: 2026-09, the Black Friday week 2026-11-bf from
+    00:00 Rome on 20 Nov, 2026-12 from 06:00Z on 1 Dec; the Black Friday one refunds every late payment, the other
+    two re-reserve when the stock is there). A replay of `nov_dec_2026.jsonl` must use, for each decision, the
+    version that was live at that moment: the deadline is fixed by the version live when the hold was made, a late
+    payment follows the version live when the money arrived. Rework the policy handling rather than adding a flag.
+  fixtures:
+  - replay-data/policies/history/policy-2026-09.json
+  - replay-data/policies/history/policy-2026-11-bf.json
+  - replay-data/policies/history/policy-2026-12.json
+  - replay-data/events/nov_dec_2026.jsonl
+  hidden_checks: ORD-2611-009001 paid (15-minute hold kept), ORD-2611-009002 refund-flagged (Black Friday policy from 23:00Z),
+    ORD-2612-009003 re-reserved under the December rule; policy-at 23:00Z names 2026-11-bf.
+  check_specs: checks/ranked-stock-reservation-simulator/s9.yaml
+- n: 10
+  theme: Regression scenario
+  kind: support
+  turn1_intent: >-
+    the 3 December incident (`replay-data/events/incident_2026-12-03.jsonl`): under the legacy policy that order-svc
+    ran until the hotfix (`replay-data/policies/legacy-2025.json`: late payments always refunded, nothing given back
+    once an order is partly shipped), an order cancelled after a partial shipment kept its last unit on hold. Shrink
+    the dump to the smallest event file that still shows a cancelled order holding units under that policy (drop any
+    one event and it no longer does), and export it as a test fixture with its expected end state for the
+    order-service team.
+  fixtures:
+  - replay-data/policies/legacy-2025.json
+  - replay-data/events/incident_2026-12-03.jsonl
+  - replay-data/policy.json
+  hidden_checks: 466 messages shrink to 5 for ORD-2612-001477; legacy and current end states match; the stranded hold is named;
+    npm test passes with the fixture.
+  check_specs: checks/ranked-stock-reservation-simulator/s10.yaml
+assets:
+  manifest: assets/ranked-stock-reservation-simulator/ASSETS.md
+  file_manifest: assets/ranked-stock-reservation-simulator/MANIFEST.json
+  samples: assets/ranked-stock-reservation-simulator/samples/
+  generators: assets/ranked-stock-reservation-simulator/gen/
+  truth: assets/ranked-stock-reservation-simulator/truth/
+  check_inputs: assets/ranked-stock-reservation-simulator/check_inputs/ (check stage only, never staged)
+  placement: samples/replay-data/ -> replay-data/ next to the project before s1 (all sessions' files; small)
+checks:
+  dir: checks/ranked-stock-reservation-simulator/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Node.js 20 LTS (22 also fine) + npm 9/10; TypeScript compiled locally with the vendored typescript package
+  system_libs: none
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      npm:
+      - typescript@5.6.3
+      - '@types/node@20.17.6'
+      - undici-types@6.19.8
+    s2:
+      npm:
+      - zod@3.23.8
+    s8:
+      npm:
+      - pure-rand@6.1.0
+  vendored: vendor/npm-cache (npm cache add of the packages above, ≈ 9 MB), npm ci --offline
+  qa_tools: none beyond node/npm (checks read CSV/text output)
+  display: headless
+  network: none
+  staging_per_session_mb: 7
+  build_dirs_mb:
+    node_modules: 30
+    npm_cache: 9
+  peak_ram_mb: 512
+  difficulty: 3
+  asset_tier: generated

@@ -1,0 +1,195 @@
+# One-page card for labelspool (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/labelspool.md. Written 2026-12-14 by the next50 carding pass.
+project: labelspool-i1
+idea: labelspool
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: labelspool-i1
+ses_prefix: gfls
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'labelspool: a Go label spooler for a public hospital lab in Lima: specimen labelling rules (order of draw, tube grouping,
+  ids with a check character, UTF-8 Spanish names) rendered as ZPL, 40 Zebra printers in pools over raw TCP 9100, crash safety
+  without printer acknowledgements (UNCERTAIN), fair scheduling of eight windows with a seeded simulation, ~HS failover, the
+  old LIS protocol beside a JSON v2, traces for ISO 15189, a second site with a rules file and a reprint audit. No web output.'
+stack:
+  language: Go 1.22+ standard library only (net, bufio, encoding/csv, encoding/json, os, sync); go test; go.mod with no requirements;
+    the journal is the program's own append-only file
+  deps_by_session: {}
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: lab systems engineer at a public
+    teaching hospital''s central laboratory in Lima'
+roadmap:
+- n: 1
+  theme: Labels by the rules
+  kind: add
+  turn1_intent: 'every tube label in the hospital lab goes through an old Delphi middleware nobody else dares to touch,
+    and it keeps no record of which tube got which label, so Rosa is replacing it with her own label spooler in Go, `labelspool`.
+    First step, without printing yet: render the tube labels of one order export (`ordenes/ordenes_2025-08-14.csv`) by the
+    rules in `notes/reglas_rotulado.md` with the catalogue (`data/pruebas.csv`), as the ZPL in the note.'
+  fixtures:
+  - ordenes/ordenes_2025-08-14.csv
+  - data/pruebas.csv
+  - notes/reglas_rotulado.md
+  hidden_checks: 'Every label of 14 August byte for byte (166 labels: the gel split, two blood culture bottles, a K check
+    character, the sequence restarting after midnight, Ñahui cut by characters). An unknown test code is named. A broken export
+    does not crash.'
+- n: 2
+  theme: Forty printers and the old LIS
+  kind: add
+  turn1_intent: Print in batch mode to the 40 printers in pools over raw 9100. Routing rules P1-P5. One part per order and
+    pool printed together, a round robin per pool, ~HS before each part. A journal, and a daemon that speaks the old LIS's
+    v1 line protocol. Dr. Salas wants urgent ward orders to print a COPIA SALA set on the ward's own printer.
+  fixtures:
+  - config/printers.csv
+  - ordenes/lote_2025-08-15.csv
+  - control/lis_v1_2025-08-15.txt
+  - notes/impresoras.md
+  hidden_checks: Every printer receives exactly the labels and order the notes give for the 420 orders of 15 August, with
+    103 ward copies. The first window's printer gets the exact bytes. A recorded v1 LIS session gets exactly the old replies
+    (ids continue the day's sequence, the LIS error codes).
+- n: 3
+  theme: The simulacro power cut
+  kind: reliability
+  turn1_intent: 'Jorge''s note from the night of the national earthquake drill: the building''s power was cut, the spooler
+    died mid-queue, and two emergency tubes had no label while another got two. Raw 9100 has no acknowledgement. So no label
+    may ever be lost, a label that may already have printed is printed again and listed as UNCERTAIN for reception, and specimen
+    ids never change. She asks for an environment-variable hook that kills the spooler at journal step k.'
+  fixtures:
+  - notes/simulacro_2025-08-15.txt
+  hidden_checks: 'H4: the 15 August batch is killed at journal steps 1, 3, 17 and 250 and run again. Every specimen id reaches
+    a printer. Every label received twice is on the UNCERTAIN list.'
+  hard:
+  - H4
+- n: 4
+  theme: The morning queue
+  kind: optimise
+  turn1_intent: From 06:30 eight windows submit at once, and on Mondays a company group of 40 at one window held up the other
+    seven. The pool serves windows in turn. A seeded simulation of the morning (printing times from her formula) lets her
+    size the TOMA pool. The daemon must keep every order's part together and in order of draw under eight concurrent submitters,
+    and she wants a drain command.
+  fixtures:
+  - ordenes/manana_2025-09-15.csv
+  - ordenes/ventanilla_1_2025-09-15.csv .. ventanilla_8_2025-09-15.csv
+  - notes/cola_manana.md
+  hidden_checks: 'H5: the seeded simulation exactly for two seeds (the others wait at most 1.7 s during the group''s burst
+    instead of 12.3 s first-come-first-served). Per-window waits exactly. With 8 concurrent submitters, every one of the 719
+    parts arrives on one printer, back to back, in order of draw.'
+  hard:
+  - H5
+- n: 5
+  theme: Printers that go down
+  kind: add
+  turn1_intent: Printers run out of paper, get paused, have their head up or simply vanish from the network. Read the ~HS
+    flags, mark a printer down for the run, move the part to the pool's next printer, then once to a fallback pool, and list
+    parts with nowhere to go as held.
+  fixtures:
+  - notes/impresoras.md (fallback table)
+  - a fake printer schedule in the checks only
+  hidden_checks: With seven printers going down mid-run the streams are exactly as the notes give them (6 parts in a fallback
+    pool). With MICRO and HOSP down, 86 parts are held and listed exactly.
+- n: 6
+  theme: Control protocol v2
+  kind: support
+  turn1_intent: 'The new LIS speaks v2: JSON lines with request ids and fixed key order. A connection is v2 when its first
+    line says so. The old LIS stays on v1 until 2026 and must get the same replies as before.'
+  fixtures:
+  - control/lis_v2_ejemplo.jsonl
+  - notes/protocolo_v2.md
+  hidden_checks: 'H16: a v2 session gets exactly the expected replies (ids echoed, compact JSON, unknown op refused as OP).
+    The recorded v1 session replayed against the v2 daemon gets exactly the old replies.'
+  hard:
+  - H16
+- n: 7
+  theme: No more ward copies
+  kind: remove
+  turn1_intent: 'The quality committee''s adverse-event report: a ward copy left in a tray was stuck on another patient''s
+    tube two hours later. Labels print only where the sample is taken, so the ward copies come out of the code and the config,
+    and the SALA printers receive nothing.'
+  fixtures:
+  - notes/comite_calidad_2025-11-03.txt
+  hidden_checks: The 15 August batch prints without any COPIA SALA label, and the help no longer offers copies.
+- n: 8
+  theme: Every label traced
+  kind: add
+  turn1_intent: 'For the ISO 15189 audit: labelspool trace <specimen> shows the order, the label rule (E1-E3), the routing
+    rule (P1-P5), and every printer tried for its part with the outcome, and whether it is UNCERTAIN.'
+  fixtures:
+  - notes/trazabilidad.md
+  hidden_checks: 'H13: ten labels from the run with printers down trace exactly. Among them are a part that tried three printers
+    and fell back from UCI to EMERGENCIA, blood culture bottles, and a gel tube split.'
+  hard:
+  - H13
+- n: 9
+  theme: Sede Comas
+  kind: refactor
+  turn1_intent: The network opens a collection site in Comas with 24 printers, and the four SALA printers become HOSP reserve.
+    Routing moves from code into a rules file with ids and priorities (the lowest number wins), and the old P1-P5 ids are
+    kept. The central lab's printers.csv without a rules file keeps working.
+  fixtures:
+  - config/printers_2sedes.csv
+  - config/reglas_ruteo.conf
+  - ordenes/lote_sedes_2025-12-22.csv
+  - notes/sede_comas.md
+  hidden_checks: 'The two-site batch (460 orders, 64 printers) prints exactly as the rules give: Comas micro goes to COMAS-MICRO
+    by priority, not by line order. The central printers.csv batch is unchanged.'
+- n: 10
+  theme: Reprints and their audit
+  kind: add
+  turn1_intent: Reception reprints damaged or lost labels to the label's pool, marked REIMPRESION n. A third reprint needs
+    a supervisor code, and refusals are audited too. The reprint audit lists every request.
+  fixtures:
+  - reimpresiones/reimpresiones_2025-08-15.csv
+  - config/supervisores.csv
+  - notes/reimpresiones.md
+  hidden_checks: The audit of 19 requests exactly (2 refused as A2). The reprinted labels reach the printers the round robin
+    gives, with the right numbers.
+hard_milestones:
+- H4@s3
+- H5@s4
+- H16@s6
+- H13@s8
+assets:
+  manifest: assets/labelspool/ASSETS.md
+  file_manifest: assets/labelspool/MANIFEST.json
+  samples: assets/labelspool/samples/
+  generators: assets/labelspool/gen/
+  truth: assets/labelspool/truth/
+  check_inputs: assets/labelspool/check_inputs/
+checks:
+  dir: checks/labelspool/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Go 1.22+ (standard library only), go test
+  system_libs: none
+  system_packages: []
+  qa_tools: python3 for the check tools (fake printers on 127.0.0.1:39100-39163, the control port 127.0.0.1:39300)
+  display: headless
+  jade_ok: true
+  deps_by_session: {}
+  staging_per_session_mb:
+    s1: 0.02
+    s2: 0.05
+    s3: 0.01
+    s4: 0.11
+    s5: 0.01
+    s6: 0.01
+    s7: 0.01
+    s8: 0.01
+    s9: 0.06
+    s10: 0.01
+  staging_note: everything is committed (0.63 MB); the check tools and down schedules are never staged
+  build_dirs_mb:
+    bin: 6
+    go build cache: 150
+  ram_note: nothing memory-bound; s4 runs 8 concurrent submitters against the daemon (the check compares outputs, not time);
+    checks use localhost TCP only
+  difficulty: 4
+  asset_tier: generated (orders, printers, sessions; reference rules engine, dispatcher and simulator; fake printers)

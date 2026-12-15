@@ -1,0 +1,65 @@
+{
+  "project": "ranked-halftone-alignment-simulator",
+  "about": "A moire complaint on a carton job turned into an argument between us and the plate supplier. I am writing an offline Rust tool that renders our halftone screens to TIFF, predicts and measures moire between them, applies the supplier's dot-gain curve, measures which colour moved from flatbed scans of the register marks, compares screen settings for the plate and writes a reproducible proof for the night shift.",
+  "persona": "prepress and colour technician at a flexographic packaging printer who writes Rust for her own image-checking tools",
+  "empty": "Start with a cargo binary crate that prints the project name and one unit test, building offline from the vendored crates.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Render a screen",
+      "goals": "wants a Rust CLI `screenlab` to settle the moiré argument with the plate supplier. Start by rendering one screen: 150 lpi, round dot, 15°, a 50 % tint patch at 2400 dpi to TIFF, and print the spacing of the dot centres so she can check it. Conventions in `prepress/README_sunita.txt`. Crates in `vendor/`, no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 3 (B? (fallback M)) — the angle is turned the wrong way (clockwise) against the ticket's convention\n- turn 4 (M) — --dot elliptical",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Two screens overlaid",
+      "goals": "overlay cyan at 15° and magenta at 75° (both 150 lpi, 50 %), then the same with magenta shifted 0.1 mm; write both and report the shift she should see between them.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the shift is applied in pixels, so at 1200 dpi it is half the size\n- turn 4 (M) — shift in x and y separately\n- turn 5 (add) — she wants to see the whole job, not two grey plates: all four inks of the ticket (job_8812_ticket.txt) overlaid in one colour TIFF at their rulings and angles, each tint given per ink, with the first proof's 7.5° yellow as a second file",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Moire",
+      "goals": "predict the moiré period for any two rulings and angles, and measure it from the rendered overlay; prediction and measurement must agree for the classic 15/45/75/0 set and for the 7.5° yellow on the first proof (the complaint).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — 82.5° vs 7.5° comes out as a 75° difference (no 90° symmetry)\n- turn 4 (M) — angle sweep for yellow",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Dot gain",
+      "goals": "apply the plate supplier's measured gain (`prepress/dotgain-flexo.csv`) and report tone value before and after per tint.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — \"13,5\" parsed as 13 (or 135)\n- turn 4 (M) — compensation curve",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Which colour moved",
+      "goals": "a flatbed scan of a 4-colour sheet's register marks (`prepress/scans/sheet_0412_straight.tif`) with one colour out: find each colour's offset from black using `prepress/marks_layout.json`, and say which is off against the ticket tolerance.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the centroid is thrown by paper colour counted as faint ink\n- turn 4 (M) — per-target residuals\n- turn 5 (add) — the crew does not believe a table: write a check picture per target, the crosses enlarged, with the nominal place, the found centre and the offset drawn on it, the colour that is off marked",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Rotated scans",
+      "goals": "scans are never straight on the flatbed; this one (`sheet_0418_skewed.tif`) is about a degree off. Estimate the scan's rotation and scale from the black crosses first, then registration.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the s5 straight scan still gives the same numbers\n- turn 3 (B? (fallback Q)) — the search window for each cross misses after a 1.3° turn\n- turn 4 (support) — yellow is off by rotation only: say so in the output\n- turn 5 (add) — write a straightened copy of a scan, turned and scaled back by the black crosses, so she can lay it over the artwork; measuring the copy must give no rotation and the same colour offsets",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Millimetres",
+      "goals": "report everything in millimetres at the press sheet, using the dpi from the TIFF tags, and refuse a scan with no dpi tag.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — where 1200 was assumed in s5–s6\n- turn 3 (B? (fallback Q)) — the refusal prints but exits 0\n- turn 5 (M) — --dpi override with a warning in the output\n- turn 6 (add) — the whole scans/ folder in one go: one table with every sheet, its dpi, rotation and the offsets per colour, the refused ones with the reason, so she sees from sheet to sheet whether a colour is drifting",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Compare settings",
+      "goals": "the supplier proposes 120 lpi elliptical or 133 lpi round instead of 150 round; show where the output actually differs on the plate (grey levels at 2400 dpi, the 1 % dot size, the smallest tint the plate holds by `prepress/plate_spec.txt`), not just the settings.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the elliptical dot measured by its long axis\n- turn 4 (M) — render a highlight ramp per setting",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Damaged marks, big scans",
+      "goals": "sheet 0425 came back from the press with bad marks: some crosses are smudged, some are cut off by the scan's edge (`prepress/scans/sheet_0425_damaged.tif`), and the numbers are pulled along by them. Recognise such crosses, name them as uncertain with the reason, and leave them out of the fit instead of guessing.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — the s5–s7 scans give the same numbers\n- turn 3 (B? (fallback Q)) — a cross half off the edge still gets a centroid (pulled inwards)\n- turn 4 (optimise) — there is a full-width scan now, 217 MB with its own layout (prepress/scans/big/): measure it in under 30 s (rayon is in vendor/), reading only the parts of the image around the crosses\n- turn 5 (add) — she looks at a mark under the loupe and knows better: let her leave a cross out by name or take an uncertain one back in, per scan, and show in the result which marks were decided by hand\n- turn 6 (reliability) — how many good crosses are enough: a colour left with fewer than two has no rotation and must say \"not measurable\" instead of ok, and with too few black ones the whole sheet is refused",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Proof sheet for the press crew",
+      "goals": "the night shift asked for a proof per sheet (`prepress/proof_request.txt`) so they can check register without her. Build it for the sheet in `prepress/settings_job_8812.toml`: a TIFF for the office proofer and the CSV with the numbers, everything taken from the settings file, so the same file always gives the same proof.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (remove) — the scanner has written tagged TIFF only since October: whatever still reads or offers JPEG goes, and so does the hand-typed --dpi for scans from s7, because a wrong number there makes every millimetre wrong; an untagged scan is simply refused\n- turn 3 (B? (fallback Q)) — the TIFF embeds the run's date, so two runs differ\n- turn 4 (add) — a night has a dozen sheets: proofs for every scan in a folder from one settings file, plus one overview CSV with a line per sheet (off, ok, refused, uncertain marks), worst first\n- turn 5 (M) — guide for the night shift: how to scan, make a proof, read it, and when to stop the press or call her",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

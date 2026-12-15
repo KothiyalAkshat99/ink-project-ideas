@@ -1,0 +1,205 @@
+# One-page card for switchsheet (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/switchsheet.md. Written 2026-12-12 by the new50 carding pass.
+project: switchsheet-i1
+idea: switchsheet
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: switchsheet-i1
+ses_prefix: gfss
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'switchsheet: a Python desk-check tool for 11 kV switching schedules: network and schedule parsers, energisation per
+  step, four standing-order safety rules with step numbers, OpenDSS IEEE feeder import with a mapping report, a Textual TUI,
+  the planned-outage register and same-day cross-checks, training exercise scoring, incremental connectivity for a 20k-node
+  region. A desk-check aid, never used to operate. No web output.'
+stack:
+  language: Python 3.12, pytest; standard library core, Textual from s5
+  deps_by_session:
+    s1:
+    - pytest
+    s5:
+    - textual
+    - rich
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: outage planning engineer (he/him)
+    in a distribution network operator''s control room; former protection engineer who writes Python for the team''s reporting'
+roadmap:
+- n: 1
+  theme: The network and what is live
+  kind: add
+  turn1_intent: 'every week Hamza desk-checks about thirty switching schedules against a printed diagram, and last month
+    one would have closed a ring main unit onto a section still earthed from the day before; he wants a Python 3.12 tool,
+    `switchsheet`, that replays schedules on the network model and catches what a tired eye misses. First step, the network
+    alone: parse his network format (`networks/coldharbour_11kv.net`, described in `notes/network_format.txt`), trace from
+    the sources what is energised in the normal state, and print how many of the connected customers are off supply.'
+  fixtures:
+  - networks/coldharbour_11kv.net
+  - notes/network_format.txt
+  hidden_checks: Nobody is off in the normal state; opening one feeder breaker puts its 879 customers off and lists exactly
+    its nodes as dead; a malformed network file gives an error, not a traceback.
+- n: 2
+  theme: Replaying a schedule
+  kind: add
+  turn1_intent: 'the planners send a switching schedule as a text file (`notes/schedule_format.txt`), and Hamza still moves
+    the open points by hand to see where it ends. Read one, carry out its switching on the network from the normal state,
+    and print the state it leaves behind: what is dead and how many customers are off. Start with `schedules/2025-06/SS-0611-01_F2_cable_joint.sch`.'
+  fixtures:
+  - schedules/2025-06/SS-0611-01_F2_cable_joint.sch
+  - notes/schedule_format.txt
+  hidden_checks: The cable-joint schedule ends with 335 customers off at the two isolated nodes, nobody off after the backfeed
+    and the first open; a malformed schedule gives an error.
+- n: 3
+  theme: Safety rules
+  kind: add
+  turn1_intent: 'now the reason for all this: a desk check that reads a schedule against the control room''s standing orders
+    (`notes/safety_rules.txt`). One order at a time, the worst first: an earth applied to something still live. SS-0612-02
+    (`schedules/2025-06/SS-0612-02_F4_pole_change.sch`) from last week does exactly that; SS-0611-01 is clean and should say
+    so.'
+  fixtures:
+  - schedules/2025-06/SS-0612-02_F4_pole_change.sch
+  - schedules/2025-06/SS-0612-04_F1_cable_repair.sch
+  - schedules/2025-06/SS-0613-01_F5_disconnector.sch
+  - schedules/2025-06/SS-0613-03_F6_F7_transfer.sch
+  - notes/safety_rules.txt
+  hidden_checks: Each of the four schedules gets its breach with the right step; the clean schedule gets none.
+- n: 4
+  theme: IEEE feeders from OpenDSS
+  kind: support
+  turn1_intent: 'Hamza drew the Coldharbour model himself, so it cannot show where the tool only agrees with his drawing.
+    He wants to run it on networks nobody here drew: the IEEE test feeders from the OpenDSS repository. First the 13-bus one
+    (`opendss/IEEE13Nodeckt.dss`): read its source, lines, switches, transformers and loads into a network by `notes/opendss_mapping.txt`,
+    so that opening switch 671692 shows what goes off.'
+  fixtures:
+  - opendss/IEEE13Nodeckt.dss
+  - opendss/ieee34Mod1.dss
+  - opendss/IEEE123Master.dss
+  - opendss/IEEE123Loads.DSS
+  - opendss/IEEE123Regulators.DSS
+  - opendss/License.txt
+  - notes/opendss_mapping.txt
+  hidden_checks: Opening the 13-bus feeder's switch puts four loads off; the report names unmapped capacitors and regulator
+    controls; the 123-bus feeder with its redirected files puts 16 loads off beyond Sw3.
+- n: 5
+  theme: A TUI to step through
+  kind: add
+  turn1_intent: 'a printed replay is hard to follow on a call with the field. Hamza wants a terminal screen (Textual) where
+    he walks through a schedule forward and back: the feeders around its devices as a single line of text, each switch open
+    or closed, what is live, and the customers off at that step. So that tests can see it, the same screen prints as plain
+    text after N steps without a terminal.'
+  fixtures:
+  - none new
+  hidden_checks: Stepping to the third step shows the switch and 335 customers off; stepping to a breach shows the rule.
+- n: 6
+  theme: Outages already in place
+  kind: add
+  turn1_intent: on 14 June planned outage PO-118 had already left switches open and an earth on at N-F5-3, and a schedule
+    checked from the normal state looked clean. The planned-outage register (`register/planned_outages_2025-06.csv`) knows.
+    Desk-check a schedule from that date's state in the register, so that `schedules/2025-06/SS-0614-02_F5_F6_tail.sch` is
+    caught closing onto that earth; without a register the check starts from normal as before.
+  fixtures:
+  - register/planned_outages_2025-06.csv
+  - schedules/2025-06/SS-0614-02_F5_F6_tail.sch
+  - schedules/2025-06/SS-0621-01_F3_overhead.sch
+  - schedules/2025-06/SS-0621-02_F4_F3_backfeed.sch
+  hidden_checks: A close onto an earth left by a planned outage is caught; two schedules on one day clash and the later one
+    alone is clean; the suggestion isolates and earths the node.
+- n: 7
+  theme: One switchboard, two transformers
+  kind: reliability
+  turn1_intent: 'the July network adds Southmoor (`networks/coldharbour_11kv_2025-07.net`): T4 and T5 on one switchboard with
+    the bus section normally open. SS-0703-01 (`schedules/2025-07/SS-0703-01_SUB3_ring.sch`) closes the bus section, which
+    is routine, and the desk check calls it paralleling different sources. Hamza''s definition (`notes/source_identity.txt`):
+    different sources means different busbar groups; transformers on one switchboard are one source. The interconnector in
+    SS-0703-02 (`schedules/2025-07/SS-0703-02_interconnector.sch`) must still be flagged.'
+  fixtures:
+  - networks/coldharbour_11kv_2025-07.net
+  - schedules/2025-07/SS-0703-01_SUB3_ring.sch
+  - schedules/2025-07/SS-0703-02_interconnector.sch
+  - notes/source_identity.txt
+  hidden_checks: Closing the bus section between the two transformers is not flagged; closing the interconnector between substations
+    still is.
+- n: 8
+  theme: Suggestions come from the ADMS
+  kind: remove
+  turn1_intent: 'the control room manager''s note (`notes/adms_generator.txt`): the new ADMS writes switching schedules from
+    the live model, and every generated schedule has to come from there. Take the suggest feature from s6 out; a script that
+    still calls it gets a message saying where to go. The desk check stays as it is, all four standing orders.'
+  fixtures:
+  - notes/adms_generator.txt
+  hidden_checks: The help no longer offers suggest (a script still calling it gets a clear removal message); the desk check gives the same hits as before.
+- n: 9
+  theme: Training exercises
+  kind: add
+  turn1_intent: 'senior engineers want to turn desk-checked schedules into exercises for new control engineers, and the first
+    one is written (`training/EX-01_F2_fault.txt`: CB-F2 trips at 13:52 on a cable fault). Begin with the minutes half of
+    its scoring only: from the network as the fault leaves it, replay an answer and give the customer minutes lost between
+    the trip and 16:00. The model answer (`training/EX-01_model_answer.sch`) and trainee A (`training/answers/EX-01_trainee_A.sch`)
+    are the first two.'
+  fixtures:
+  - training/EX-01_F2_fault.txt
+  - training/EX-01_model_answer.sch
+  - training/answers/EX-01_trainee_A.sch
+  - training/answers/EX-01_trainee_B.sch
+  hidden_checks: The slow safe answer scores 72,632 customer minutes with no hits; the fast answer earths a backfed section
+    and scores 45,727; the model answer 52,976.
+- n: 10
+  theme: The week on the full network
+  kind: optimise
+  turn1_intent: the GIS team has exported the full region (`networks/region_20k.net`, about 20,500 nodes), and the desk check
+    that was instant on Coldharbour now has Hamza waiting. Check the whole folder of week 33 (`schedules/2025-08-week33/`,
+    30 schedules) against it in one run, all four standing orders, in under two seconds and with the hits it would give today.
+  fixtures:
+  - networks/region_20k.net
+  - schedules/2025-08-week33/
+  hidden_checks: The week's schedules get the right hits and the batch runs in under 3 seconds of wall time.
+assets:
+  manifest: assets/switchsheet/ASSETS.md
+  file_manifest: assets/switchsheet/MANIFEST.json
+  samples: assets/switchsheet/samples/
+  generators: assets/switchsheet/gen/
+  truth: assets/switchsheet/truth/
+  check_inputs: assets/switchsheet/check_inputs/
+checks:
+  dir: checks/switchsheet/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.12 (venv); pytest; pip installs from a local wheels/ folder (--no-index)
+  system_libs: none
+  system_packages: []
+  qa_tools: none (the TUI has a headless snapshot mode; everything else is text)
+  display: headless (Textual TUI checked through its headless snapshot)
+  jade_ok: true
+  jade_missing: 'nothing: python3 is on jade; Textual and its pure-Python dependencies come as wheels'
+  deps_by_session:
+    s1:
+    - pytest 8.3.3 (+ iniconfig 2.0.0, packaging 24.2, pluggy 1.5.0)
+    s5:
+    - textual 0.86.2
+    - rich 13.9.4
+    - markdown-it-py 3.0.0
+    - mdurl 0.1.2
+    - pygments 2.18.0
+    - platformdirs 4.3.6
+    - typing_extensions 4.12.2
+  staging_per_session_mb:
+    s1: 0.01
+    s2: 0.01
+    s3: 0.01
+    s4: 0.06
+    s5: 0.0
+    s6: 0.01
+    s7: 0.02
+    s8: 0.01
+    s9: 0.01
+    s10: 2.5
+  build_dirs_mb:
+    venv: 25
+  asset_tier: real+generated
+  difficulty: 3

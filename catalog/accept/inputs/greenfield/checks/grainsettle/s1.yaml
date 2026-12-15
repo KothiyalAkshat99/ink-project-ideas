@@ -1,0 +1,83 @@
+# grainsettle s1 -- Scale tickets, bushels and grades (add). Hand-written 2026-12-12 (new50). Truth files under assets/grainsettle/truth/.
+session: 1
+rules:
+  R_dup_row: 'Turn 2-4: a ticket exported twice by the scale PC (same elevator and ticket number) is kept once and the duplicate is reported.'
+  R_tare_gross: 'Turn 3-5: a ticket whose tare is not below its gross is refused with its elevator, ticket number or line, never settled as negative
+    grain.'
+  R_grade: 'Turn 3: each ticket gets its US numerical grade from the grade-limit table (worst factor decides; Sample grade when it meets no
+    grade).'
+  R_receipts: 'Turn 5: daily receipts as CSV, loads and bushels per day, elevator and crop, to compare with what the elevator managers phone in.'
+specs:
+- id: s1.register_week
+  severity: unmissable
+  rule_id: R_grade
+  action:
+    name: ticket_register
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv}
+  expected: {compare: csv-equal, truth: truth/s1_register.csv}
+  how_they_know: 'she adds up the four scale houses'' tally sheets for the week: 453 loads, and the bushels per load disagree'
+  notes: includes grades; the duplicate E1 row counted once; the E2 tare>gross line absent; E4's TOTAL trailer is not a ticket
+- id: s1.wexford_layout
+  action:
+    name: ticket_register
+    args:
+      tickets: ['{in:e3}']
+  inputs: {e3: samples/coop/scale/2025-10-06/E3.csv}
+  expected:
+  - {compare: regex, value: '(?m)^E3,9022,2025-10-06,1149,SORGHUM,47860,854\.64(,|\s*$)'}
+  - {compare: regex, value: '(?m)^E3,9023,2025-10-06,1134,SOYBEANS,'}
+  how_they_know: Wexford's old scale PC writes semicolons and 10/06/25 dates; the milo load 9022 is missing or dated wrong
+  notes: 'literal from the fixture: 76900 - 29040 lb = 47860 lb / 56 = 854.64 bu'
+- id: s1.pine_ridge_trailer
+  action:
+    name: ticket_register
+    args:
+      tickets: ['{in:e4}']
+  inputs: {e4: samples/coop/scale/2025-10-06/E4.csv}
+  expected:
+    compare: csv-equal
+    truth: truth/s1_register_E4.csv
+    columns: [elevator, ticket, date, member, commodity, net_lb, gross_bu]
+  how_they_know: Pine Ridge's export ends with a TOTAL TICKETS line; it shows up as a ticket or the file is refused
+- id: s1.day_receipts
+  rule_id: R_receipts
+  action:
+    name: day_receipts
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv}
+  expected: {compare: csv-equal, truth: truth/s1_receipts.csv}
+  how_they_know: the elevator managers phone in daily receipts per crop; the report's bushels per day don't match theirs
+- id: s1.duplicate_reported
+  rule_id: R_dup_row
+  action:
+    name: load_tickets
+    args:
+      tickets: ['{in:e1}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv}
+  expected: {compare: regex, of: all, value: '(?is)(42632.{0,120}(duplicat|twice|again|repeat|already)|(duplicat|twice|again|repeat|already).{0,120}42632)'}
+  how_they_know: Hadley's scale PC exported ticket 42632 twice; nothing says so
+- id: s1.tare_over_gross_refused
+  rule_id: R_tare_gross
+  action:
+    name: load_tickets
+    args:
+      tickets: ['{in:e2}']
+  inputs: {e2: samples/coop/scale/2025-10-06/E2.csv}
+  expected: {compare: regex, of: all, value: '(?is)(21969|line\s*119)'}
+  how_they_know: a re-weigh keyed with tare above gross becomes a negative load instead of a message naming ticket 21969
+- id: s1.planted_grades
+  rule_id: R_grade
+  action:
+    name: ticket_register
+    args:
+      tickets: ['{in:e1}', '{in:e2}', '{in:e3}', '{in:e4}']
+  inputs: {e1: samples/coop/scale/2025-10-06/E1.csv, e2: samples/coop/scale/2025-10-06/E2.csv, e3: samples/coop/scale/2025-10-06/E3.csv, e4: samples/coop/scale/2025-10-06/E4.csv}
+  expected:
+  - {compare: regex, value: '(?m)^E2,21852,.*,SG\s*$'}
+  - {compare: regex, value: '(?m)^E1,42617,.*,US4\s*$'}
+  - {compare: regex, value: '(?m)^E1,42615,.*,US2\s*$'}
+  how_they_know: the grader's slips say Sample grade for the 44.8 lb load at Ludell Spur and No. 4 for Hadley's 49.3 lb corn
+  notes: 'E1-42615 sits exactly on the US2 limits (54.0 / 5.0 / 3.0): limits are inclusive'

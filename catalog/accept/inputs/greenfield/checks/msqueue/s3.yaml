@@ -1,0 +1,67 @@
+# msqueue s3 -- Fewer changeovers, open-access slots (add). Truth: truth/s3_plan_*.csv, checks.json (s3).
+session: 3
+rules:
+  R_cancelled_booking: 'Turn 4: PPMS bookings with STATUS:CANCELLED are ignored.'
+  R_after_booking: 'Turn 5: after a booked window the system comes back with the user''s column: a 45-minute changeover,
+    then Blank and QC before the next sample (the QC count restarts); a changeover that falls right after a booking also
+    takes 45 minutes.'
+  R_summary: 'Turn 2: the plan summary gives the number of changeovers and the minutes they take.'
+specs:
+- id: s3.orbi_batched
+  severity: unmissable
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-22 20:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-03-22.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: csv-equal, truth: truth/s3_plan_ORBI.csv, ordered: true}
+  how_they_know: she works out the cheapest order by hand from the changeover table; the Orbitrap list swaps columns more often or in another order
+- id: s3.xevo_batched
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-03-22 20:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-03-22.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: csv-equal, truth: truth/s3_plan_XEVO.csv, ordered: true}
+  how_they_know: the Xevo goes from the amide column to a C18 and back again instead of finishing the amide batches first
+- id: s3.orbi_starts_with_installed_method
+  action: {name: plan_runs, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-22 20:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}'}}
+  inputs: {form: samples/intake/form_export_2027-03-22.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: regex, value: '\Atype,sample_id,method,start\r?\nBlank,,P_DDA90,2027-03-22 20:00\r?\n'}
+  notes: P_DDA90 is installed (instruments.toml), so the striatum batch runs first without a changeover
+  how_they_know: the plan starts with a column change although the 90-minute DDA method is already on the Orbitrap
+- id: s3.changeover_minutes
+  rule_id: R_summary
+  action: {name: plan_metric, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-03-22 20:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', metric: changeover_min}}
+  inputs: {form: samples/intake/form_export_2027-03-22.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s3.XEVO.changeover_min, match: any}
+  how_they_know: polarity 20 + column 45 + polarity and gradient 30 + column 45 = 140 minutes; the summary says otherwise
+- id: s3.qqq_with_bookings
+  rule_id: R_after_booking
+  severity: unmissable
+  action: {name: plan_with_bookings, args: {intakes: ['{in:form}'], instrument: QQQ, start: '2027-03-22 20:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', bookings: '{in:ics}'}}
+  inputs: {form: samples/intake/form_export_2027-03-22.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, ics: samples/bookings/qqq_open_access_2027-03.ics}
+  expected:
+    any_of:
+    - {compare: csv-equal, truth: truth/s3_plan_QQQ.csv, ordered: true}
+    - {compare: regex, of: all, value: '(?i)(booking|open.access|ppms)[^\n]*(removed|no longer|full.service|discontinued|not supported)'}
+  notes: the second alternative only applies after s7 removes booking windows (a clear removal message)
+  how_they_know: a user's booked slot on the QQQ overlaps the platform's run list; two people would inject at once
+- id: s3.cancelled_booking_ignored
+  rule_id: R_cancelled_booking
+  action: {name: plan_with_bookings, args: {intakes: ['{in:form}'], instrument: QQQ, start: '2027-03-22 20:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', bookings: '{in:ics}'}}
+  inputs: {form: samples/intake/form_export_2027-03-22.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, ics: samples/bookings/qqq_open_access_2027-03.ics}
+  expected: {compare: not-contains, value: 'Booked,,,2027-03-23 08:00'}
+  how_they_know: the plant group cancelled their Tuesday morning slot in PPMS, but the plan still leaves the QQQ idle for it
+- id: s3.after_booking_setup
+  rule_id: R_after_booking
+  action: {name: plan_with_bookings, args: {intakes: ['{in:form}'], instrument: QQQ, start: '2027-03-22 20:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', bookings: '{in:ics}'}}
+  inputs: {form: samples/intake/form_export_2027-03-22.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, ics: samples/bookings/qqq_open_access_2027-03.ics}
+  expected:
+    any_of:
+    - {compare: regex, value: '(?m)^Booked,,,2027-03-23 13:00\r?\nChangeover,,L_LIPID_NEG,2027-03-23 17:00\r?\nBlank,,L_LIPID_NEG,2027-03-23 17:45\r?\nQC,,L_LIPID_NEG,2027-03-23 18:05\r?\nSample,PLN2-16,'}
+    - {compare: regex, of: all, value: '(?i)(booking|open.access|ppms)[^\n]*(removed|no longer|full.service|discontinued|not supported)'}
+  how_they_know: after the zebrafish group's afternoon slot the list carries on injecting samples on a column the user may have swapped
+- id: s3.overnight_booking_full_changeover
+  rule_id: R_after_booking
+  action: {name: plan_with_bookings, args: {intakes: ['{in:form}'], instrument: QQQ, start: '2027-03-22 20:00', instruments: '{in:inst}', methods: '{in:meth}', changeover: '{in:chg}', bookings: '{in:ics}'}}
+  inputs: {form: samples/intake/form_export_2027-03-22.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv, chg: samples/facility/changeover.toml, ics: samples/bookings/qqq_open_access_2027-03.ics}
+  expected:
+    any_of:
+    - {compare: regex, value: '(?m)^Booked,,,2027-03-23 03:20\r?\nChangeover,,L_LIPID_NEG,2027-03-23 06:00\r?\nBlank,,L_LIPID_NEG,2027-03-23 06:45\r?\n'}
+    - {compare: regex, of: all, value: '(?i)(booking|open.access|ppms)[^\n]*(removed|no longer|full.service|discontinued|not supported)'}
+  how_they_know: after the overnight user slot the polarity switch is planned as 20 minutes, but the column has to be reinstalled first

@@ -1,0 +1,221 @@
+# sketchmin (ranked-constraint-failure-minimizer): one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-constraint-failure-minimizer.md. Written 2026-12-11 (phase 2 enrichment).
+project: sketchmin-i1
+idea: ranked-constraint-failure-minimizer
+model: null
+machine: null
+sessions: 10
+folder: sketchmin-i1
+ses_prefix: gfskm
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: 'sketchmin: FreeCAD sketch conflict minimiser for a CAD/CAM reseller''s support desk'
+about: A C++20 command-line tool (CMake, vendored Catch2, miniz, pugixml; Eigen from s2) that reads FreeCAD 0.21/1.0 .FCStd
+  sketches, solves them with its own Gauss-Newton/LM solver, names conflicting and redundant constraints with FreeCAD's GUI
+  numbering, shrinks a 412-constraint failure to a proven-minimal witness, suggests repairs that keep pinned driving dimensions,
+  reports free DOF, labels tolerance-dependent conflicts and writes reproducer .FCStd files. No web output.
+stack:
+  language: C++20 (GCC 13+/Clang 17+), CMake >= 3.22 (Ninja if present), CTest + Catch2
+  deps_by_session:
+    s1:
+    - Catch2 2.13.10 (single header)
+    - miniz 3.0.2
+    - pugixml 1.14
+    s2:
+    - Eigen 3.4.0
+  not_used:
+  - FreeCAD / PlaneGCS
+  - OpenCASCADE
+  - any solver library (Ceres, NLopt)
+  - any web framework
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: Piotr Zielinski, 45, application engineer at a small CAD/CAM reseller in Wroclaw (fictional, unnamed firm) supporting
+    ~300 machine shops on FreeCAD; writes C++, has sent small fixes upstream, knows constraint solving from his thesis, rusty
+    on numerics; re-checks every answer by solving again.
+roadmap:
+- n: 1
+  theme: Read the sketch
+  kind: add
+  turn1_intent: "Read customers' .FCStd sketches straight from the file and list geometry and every constraint named as the FreeCAD GUI shows them, with type, references and value."
+  fixtures:
+  - sketches/own/triangle.FCStd
+  - sketches/customers/bracket.FCStd
+  - sketches/customers/mounting_plate.FCStd
+  - sketches/customers/wedge_guide.FCStd
+  - sketches/notes/freecad-xml-notes.txt
+  - sketches/notes/tickets.txt
+  hidden_checks: Triangle lists Constraint1..Constraint8 (no Constraint0); bracket names incl. szer_calk and Constraint23;
+    wedge angle 30 degrees; rozstaw_ref shown as reference and wys_stara as inactive; ctest passes.
+  check_specs: checks/ranked-constraint-failure-minimizer/s1.yaml
+  deps_before: Catch2 v2.13.10, miniz 3.0.2, pugixml 1.14 copied into third_party/ (the s1 message says so).
+- n: 2
+  theme: Solve a good one
+  kind: add
+  turn1_intent: "Solve a sketch from its stored geometry with Eigen: final coordinates, residual, what moved; reference and switched-off constraints left out."
+  fixtures:
+  - sketches/own/triangle_rev.FCStd
+  - sketches/customers/bracket_rev2.FCStd
+  - sketches/json/triangle_kasia.json
+  - sketches/json/bracket_kasia.json
+  hidden_checks: triangle_rev apex at (26.0417, 36.6992); bracket_rev2 right edge moves 15 mm to x 95; mounting_plate solves;
+    the JSON triangle gives apex (22.5, 33.0719).
+  check_specs: checks/ranked-constraint-failure-minimizer/s2.yaml
+  deps_before: Eigen 3.4.0 headers copied into third_party/eigen (the s2 message says so).
+- n: 3
+  theme: 'It fails: who conflicts'
+  kind: reliability
+  turn1_intent: the flange (`customers/flange.FCStd`) went red after the customer typed a new top length, and "solver failed"
+    doesn't help him. The tool must report a conflict and name the constraints involved, by their GUI names, and exit non-zero
+    when there is one. `customers/blanking_plate.FCStd` is the second red one.
+  fixtures:
+  - sketches/customers/flange.FCStd
+  - sketches/customers/spacer.FCStd
+  - sketches/customers/blanking_plate.FCStd
+  hidden_checks: flange names dl_gora and szer_dol; blanking_plate names r_otw and fi_18; spacer exits 0 as redundant naming
+    one of Constraint6/7/12; a hidden angle conflict names dx, dy and kat.
+  check_specs: checks/ranked-constraint-failure-minimizer/s3.yaml
+  deps_before: none new.
+- n: 4
+  theme: Shrink it
+  kind: add
+  turn1_intent: Shrink the 412-constraint customer sketch to the smallest set of constraints that still fails, by GUI name,
+    proven minimal.
+  fixtures:
+  - sketches/customers/customer-412.FCStd
+  - sketches/notes/tickets.txt
+  hidden_checks: The 13-member witness holds szer_calk, a/b/c_stopien, Constraint1-4 and Constraint10-13 (Constraint14 checked
+    next session) and never wys_calk, gl_stopnia, fi_perf or r_rowka; the flange witness has its 8 members.
+  check_specs: checks/ranked-constraint-failure-minimizer/s4.yaml
+  deps_before: none new.
+- n: 5
+  theme: Hidden prerequisites
+  kind: support
+  turn1_intent: 'Every witness must fail on its own and solve when any member is dropped: the Parallel the 412 conflict needs
+    and the hinge plate''s Symmetric constraints must stay in.'
+  fixtures:
+  - sketches/customers/hinge_plate.FCStd
+  - sketches/customers/customer-412.FCStd
+  hidden_checks: The 412 witness contains Constraint14; the hinge witness is dl, dl_gorna, Constraint8, Constraint9; a re-saved
+    412 file gives the same named members.
+  check_specs: checks/ranked-constraint-failure-minimizer/s5.yaml
+  deps_before: none new.
+- n: 6
+  theme: Which to remove
+  kind: add
+  turn1_intent: Suggest removals that make a failing sketch solve, never touching the customer's pinned driving dimensions;
+    pairs when no single removal works.
+  fixtures:
+  - sketches/customers/gearbox_cover.FCStd
+  - sketches/pinned/customer-412_driving.txt
+  - sketches/pinned/gearbox_cover_driving.txt
+  hidden_checks: 412 with the pinned list suggests b_stopien and never szer_calk, a_stopien or c_stopien; only fi_20 fixes
+    the gearbox alone; with fi_20 pinned it offers pairs.
+  check_specs: checks/ranked-constraint-failure-minimizer/s6.yaml
+  deps_before: none new.
+- n: 7
+  theme: Under-constrained
+  kind: support
+  turn1_intent: Report free degrees of freedom and which edges and points can move, separately from conflicts.
+  fixtures:
+  - sketches/customers/guard.FCStd
+  - sketches/customers/bracket_draft.FCStd
+  hidden_checks: guard has 2 DOF with Edge2 and Edge5 movable; bracket_draft has 3 DOF; bracket is fully constrained; the
+    red flange is reported as conflicting.
+  check_specs: checks/ranked-constraint-failure-minimizer/s7.yaml
+  deps_before: none new.
+- n: 8
+  theme: Check the fix
+  kind: reliability
+  turn1_intent: After removing constraints by name, solve the reduced witness and the full original with the same settings;
+    exit 0 only when both pass.
+  fixtures:
+  - sketches/customers/customer-412.FCStd
+  - sketches/customers/gearbox_cover.FCStd
+  hidden_checks: 412 minus b_stopien passes; minus fi_perf still fails; gearbox minus r_otw2 still fails on the second conflict;
+    minus fi_20 passes; a misspelt name is an error.
+  check_specs: checks/ranked-constraint-failure-minimizer/s8.yaml
+  deps_before: none new.
+- n: 9
+  theme: Nearly collinear
+  kind: optimise
+  turn1_intent: 'the same file gets two answers: `customers/strip_a.FCStd` is red on one PC and fine on another, while `strip_b.FCStd`
+    is red everywhere. Its edges are nearly collinear, so the verdict hangs on the tolerance. Label a conflict "tolerance-dependent"
+    when it appears at the strict setting (1e-10) but not at a loose one (1e-6).'
+  fixtures:
+  - sketches/customers/strip_a.FCStd
+  - sketches/customers/strip_b.FCStd
+  - sketches/customers/customer-412.FCStd
+  hidden_checks: strip_a is labelled tolerance-dependent; strip_b is a plain conflict naming dl_ab, dl_bc and rozstaw; the
+    412 minimisation takes under 8 s with the same witness.
+  check_specs: checks/ranked-constraint-failure-minimizer/s9.yaml
+  deps_before: none new.
+- n: 10
+  theme: Reproducer for the devs
+  kind: remove
+  turn1_intent: he wants to report the 412 conflict to the FreeCAD team, and they need a file they can open, not his customer's
+    whole part. Write the minimal witness back as a valid `.FCStd`, with only the geometry the witness uses and the constraint
+    names kept; it must fail the same way when it is read back.
+  fixtures:
+  - sketches/customers/customer-412.FCStd
+  - sketches/json/triangle_kasia.json
+  hidden_checks: The export has 5 geometries and 13 constraints, keeps szer_calk and the a/b/c step names and still conflicts
+    when read back; two exports are identical; JSON input is refused clearly.
+  check_specs: checks/ranked-constraint-failure-minimizer/s10.yaml
+  deps_before: none new.
+assets:
+  manifest: assets/ranked-constraint-failure-minimizer/ASSETS.md
+  index: assets/ranked-constraint-failure-minimizer/MANIFEST.json
+  samples: assets/ranked-constraint-failure-minimizer/samples/
+  generators: assets/ranked-constraint-failure-minimizer/gen/
+  truth: assets/ranked-constraint-failure-minimizer/truth/
+  check_inputs: assets/ranked-constraint-failure-minimizer/check_inputs/
+  placement: samples/sketches/ -> sketches/ next to the project before s1 (one folder, all sessions); check_inputs/ never
+    staged
+checks:
+  dir: checks/ranked-constraint-failure-minimizer/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: c++
+    compiler: g++ 13+ (C++20) or clang 17+
+    build: cmake >= 3.22
+    generator: Ninja if installed, else Unix Makefiles
+  system_libs: []
+  system_packages: []
+  jade_ok: true
+  jade_note: jade has gcc/g++/cmake; everything else is vendored source/headers; Ninja is optional
+  deps_by_session:
+    s1:
+    - name: Catch2
+      version: 2.13.10
+      form: single header catch.hpp (github.com/catchorg/Catch2 release v2.13.10)
+      licence: BSL-1.0
+    - name: miniz
+      version: 3.0.2
+      form: miniz.c + miniz.h (release miniz-3.0.2.zip)
+      licence: MIT
+    - name: pugixml
+      version: '1.14'
+      form: src/pugixml.cpp, pugixml.hpp, pugiconfig.hpp
+      licence: MIT
+    s2:
+    - name: Eigen
+      version: 3.4.0
+      form: headers (Eigen/ directory of eigen-3.4.0.tar.gz)
+      licence: MPL-2.0
+  qa_tools:
+  - python3 (adapter only, stdlib)
+  display: headless
+  network: none
+  staging_per_session_mb: 0.1
+  project_disk_mb: about 70 (third_party ~9 MB from s2, build dir ~60 MB gitignored)
+  peak_ram_mb: 512
+  difficulty: 5
+  asset_tier: generated

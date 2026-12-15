@@ -1,0 +1,916 @@
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 00/12] ksusb: ep0 and gadget fixes
+Date: Wed, 18 Nov 2026 09:31:00 +0100
+Message-Id: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+Hi,
+
+v2 of the ep0/gadget fixes we found while chasing the stuck-endpoint
+reports on the KS-U3 EVK. Patch 9 is the ep0 buffer overrun that the
+security team asked us to get out quickly; the rest are fixes and the
+cleanups they sit on. Patches 3, 8 and 12 are small debug improvements
+that came out of the same hunt.
+
+The series is on top of main (base-commit below), which already has
+Wen-Hsuan's debugfs and trace series.
+
+Changes since v1:
+ - 7/12: stall and restart instead of only warning (Wen-Hsuan)
+ - 9/12: also check against the buffer for IN requests (Mirela)
+ - 11/12: use the new helper from 10/12 (Daniel)
+
+Søren
+
+Daniel Okafor (4):
+  ksusb: gadget: poll endpoint stop with readl_poll_timeout_atomic()
+  ksusb: trace: show the zero-length flag in request events
+  ksusb: gadget: add ksusb_ep_dequeue_all()
+  ksusb: gadget: give back queued requests on disconnect
+
+Mirela Vasilescu (4):
+  ksusb: ep0: factor out ksusb_ep0_stall_and_restart()
+  ksusb: ep0: remember wLength of the pending setup
+  ksusb: ep0: reject a data stage longer than wLength
+  ksusb: ep0: bound the data stage by the ep0 buffer
+
+Søren Kjærgaard (2):
+  ksusb: core: poll soft reset with readl_poll_timeout()
+  ksusb: ep0: remove KS-U2 leftovers
+
+Wen-Hsuan Lin (2):
+  ksusb: debugfs: print the raw link state next to its name
+  ksusb: debugfs: add a link_state file
+
+ drivers/ksusb/core.c    | 20 +++++++++-----------
+ drivers/ksusb/core.h    |  1 +
+ drivers/ksusb/debugfs.c | 11 +++++++++++
+ drivers/ksusb/ep0.c     | 29 +++++++++++++++++++----------
+ drivers/ksusb/gadget.c  | 40 ++++++++++++++++++++++++----------------
+ drivers/ksusb/trace.h   |  6 ++++--
+ 6 files changed, 68 insertions(+), 39 deletions(-)
+
+
+base-commit: 49872cfacfc1223d030ac23d908a9d99c4aa41f1
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 01/12] ksusb: core: poll soft reset with
+ readl_poll_timeout()
+Date: Wed, 18 Nov 2026 09:31:01 +0100
+Message-Id: <20261118083100.41207-2-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+The soft reset loop counted 1000 iterations of cpu_relax(), which is
+anywhere between 4 us and 60 us depending on the CPU clock. The databook
+allows the reset up to 50 ms. Poll the register with a real timeout.
+
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/core.c | 20 +++++++++-----------
+ 1 file changed, 9 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/ksusb/core.c b/drivers/ksusb/core.c
+index a64ef23..ddbe9b1 100644
+--- a/drivers/ksusb/core.c
++++ b/drivers/ksusb/core.c
+@@ -10,6 +10,7 @@
+ #include <linux/dma-mapping.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
++#include <linux/iopoll.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+@@ -53,25 +54,22 @@ static void ksusb_read_revision(struct ksusb *ks)
+ 		 ks->revision >> 8, ks->revision & 0xff);
+ }
+ 
+-#define KSUSB_SOFT_RESET_TRIES  1000
++#define KSUSB_SOFT_RESET_TIMEOUT_US      50000
+ 
+ int ksusb_core_soft_reset(struct ksusb *ks)
+ {
+-	int retries = KSUSB_SOFT_RESET_TRIES;
+ 	u32 reg;
++	int ret;
+ 
+ 	reg = ksusb_readl(ks, KSUSB_GCTL);
+ 	ksusb_writel(ks, KSUSB_GCTL, reg | KSUSB_GCTL_CORESOFTRESET);
+ 
+-	do {
+-		reg = ksusb_readl(ks, KSUSB_GCTL);
+-		if (!(reg & KSUSB_GCTL_CORESOFTRESET))
+-			return 0;
+-		cpu_relax();
+-	} while (--retries);
+-
+-	dev_err(ks->dev, "soft reset did not complete\n");
+-	return -ETIMEDOUT;
++	ret = readl_poll_timeout(ks->regs + KSUSB_GCTL, reg,
++				 !(reg & KSUSB_GCTL_CORESOFTRESET), 20,
++				 KSUSB_SOFT_RESET_TIMEOUT_US);
++	if (ret)
++		dev_err(ks->dev, "soft reset did not complete\n");
++	return ret;
+ }
+ 
+ static int ksusb_probe(struct platform_device *pdev)
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 02/12] ksusb: ep0: factor out ksusb_ep0_stall_and_restart()
+Date: Wed, 18 Nov 2026 09:31:02 +0100
+Message-Id: <20261118083100.41207-3-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+
+Every error path on ep0 stalls and then re-arms the setup stage. Give
+that pair a name so new error paths cannot forget the second half.
+
+No functional change.
+
+Signed-off-by: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/ep0.c | 15 +++++++++------
+ 1 file changed, 9 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/ksusb/ep0.c b/drivers/ksusb/ep0.c
+index 555652b..dfbf20d 100644
+--- a/drivers/ksusb/ep0.c
++++ b/drivers/ksusb/ep0.c
+@@ -43,6 +43,12 @@ static void ksusb_ep0_stall(struct ksusb *ks)
+ 	dep->stalled = 1;
+ }
+ 
++static void ksusb_ep0_stall_and_restart(struct ksusb *ks)
++{
++	ksusb_ep0_stall(ks);
++	ksusb_ep0_prepare_setup(ks);
++}
++
+ static int ksusb_ep0_get_status(struct ksusb *ks, struct usb_ctrlrequest *ctrl)
+ {
+ 	__le16 *response = ks->ep0.buf;
+@@ -144,8 +150,7 @@ static void ksusb_ep0_handle_setup(struct ksusb *ks)
+ 
+ 	if (!ks->driver) {
+ 		dev_dbg(ks->dev, "ep0: setup with no gadget driver bound\n");
+-		ksusb_ep0_stall(ks);
+-		ksusb_ep0_prepare_setup(ks);
++		ksusb_ep0_stall_and_restart(ks);
+ 		return;
+ 	}
+ 
+@@ -160,8 +165,7 @@ static void ksusb_ep0_handle_setup(struct ksusb *ks)
+ 	if (ret < 0) {
+ 		dev_dbg(ks->dev, "ep0: request %02x.%02x failed: %d\n",
+ 			ctrl->bRequestType, ctrl->bRequest, ret);
+-		ksusb_ep0_stall(ks);
+-		ksusb_ep0_prepare_setup(ks);
++		ksusb_ep0_stall_and_restart(ks);
+ 		return;
+ 	}
+ 
+@@ -206,8 +210,7 @@ int ksusb_ep0_queue(struct ksusb_ep *dep, struct ksusb_request *req)
+ 
+ 	if (ks->ep0.state != EP0_DATA) {
+ 		dev_err(ks->dev, "ep0: queue in state %d\n", ks->ep0.state);
+-		ksusb_ep0_stall(ks);
+-		ksusb_ep0_prepare_setup(ks);
++		ksusb_ep0_stall_and_restart(ks);
+ 		return -EINVAL;
+ 	}
+ 
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 03/12] ksusb: debugfs: print the raw link state next to its
+ name
+Date: Wed, 18 Nov 2026 09:31:03 +0100
+Message-Id: <20261118083100.41207-4-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+
+"unknown" is not much help when the link is in a state the table does
+not list. Print the 4-bit value as well.
+
+Signed-off-by: Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/debugfs.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/ksusb/debugfs.c b/drivers/ksusb/debugfs.c
+index ccd9c89..6acea16 100644
+--- a/drivers/ksusb/debugfs.c
++++ b/drivers/ksusb/debugfs.c
+@@ -53,7 +53,8 @@ static int ksusb_state_show(struct seq_file *s, void *unused)
+ 	struct ksusb *ks = s->private;
+ 	u32 dsts = ksusb_readl(ks, KSUSB_DSTS);
+ 
+-	seq_printf(s, "link: %s\n", ksusb_link_state_name(KSUSB_DSTS_LINK(dsts)));
++	seq_printf(s, "link: %s (0x%x)\n", ksusb_link_state_name(KSUSB_DSTS_LINK(dsts)),
++		   KSUSB_DSTS_LINK(dsts));
+ 	seq_printf(s, "speed: %s\n", usb_speed_string(ks->gadget.speed));
+ 	seq_printf(s, "connected: %u\n", ks->connected);
+ 	return 0;
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 04/12] ksusb: ep0: remember wLength of the pending setup
+Date: Wed, 18 Nov 2026 09:31:04 +0100
+Message-Id: <20261118083100.41207-5-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+
+The data stage is queued by the function driver later on. Keep the
+wLength of the setup packet so that path can be checked against it.
+
+Signed-off-by: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/core.h | 1 +
+ drivers/ksusb/ep0.c  | 5 ++++-
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/ksusb/core.h b/drivers/ksusb/core.h
+index 78ee478..e2fc411 100644
+--- a/drivers/ksusb/core.h
++++ b/drivers/ksusb/core.h
+@@ -77,6 +77,7 @@ struct ksusb_ep {
+ struct ksusb_ep0_ctx {
+ 	enum ksusb_ep0_state    state;
+ 	struct usb_ctrlrequest  setup;
++	u16                     pending_len;
+ 	void                    *buf;
+ 	dma_addr_t              buf_dma;
+ 	bool                    three_stage;
+diff --git a/drivers/ksusb/ep0.c b/drivers/ksusb/ep0.c
+index dfbf20d..9ae1e78 100644
+--- a/drivers/ksusb/ep0.c
++++ b/drivers/ksusb/ep0.c
+@@ -154,7 +154,8 @@ static void ksusb_ep0_handle_setup(struct ksusb *ks)
+ 		return;
+ 	}
+ 
+-	ks->ep0.three_stage = !!ctrl->wLength;
++	ks->ep0.pending_len = le16_to_cpu(ctrl->wLength);
++	ks->ep0.three_stage = ks->ep0.pending_len != 0;
+ 	ks->ep0.dir_in = !!(ctrl->bRequestType & USB_DIR_IN);
+ 
+ 	if ((ctrl->bRequestType & USB_TYPE_MASK) == USB_TYPE_STANDARD)
+@@ -213,6 +214,8 @@ int ksusb_ep0_queue(struct ksusb_ep *dep, struct ksusb_request *req)
+ 		ksusb_ep0_stall_and_restart(ks);
+ 		return -EINVAL;
+ 	}
++	if (!ks->ep0.pending_len && req->req.length)
++		dev_dbg(ks->dev, "ep0: data queued without a data stage\n");
+ 
+ 	req->pending = 1;
+ 	list_add_tail(&req->list, &dep->queue);
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 05/12] ksusb: gadget: poll endpoint stop with
+ readl_poll_timeout_atomic()
+Date: Wed, 18 Nov 2026 09:31:05 +0100
+Message-Id: <20261118083100.41207-6-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Daniel Okafor <dokafor@kestrelsi.com>
+
+ksusb_ep_stop() runs under the controller lock with interrupts off,
+where jiffies does not advance on a single-CPU system. The 100 ms loop
+then never ends. Use readl_poll_timeout_atomic(), which counts delays.
+
+Signed-off-by: Daniel Okafor <dokafor@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/gadget.c | 20 +++++++++-----------
+ 1 file changed, 9 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/ksusb/gadget.c b/drivers/ksusb/gadget.c
+index 41856bd..048e3c9 100644
+--- a/drivers/ksusb/gadget.c
++++ b/drivers/ksusb/gadget.c
+@@ -7,6 +7,7 @@
+ 
+ #include <linux/delay.h>
+ #include <linux/dma-mapping.h>
++#include <linux/iopoll.h>
+ #include <linux/list.h>
+ #include <linux/slab.h>
+ #include <linux/spinlock.h>
+@@ -18,6 +19,8 @@
+ #define to_ksusb_ep(e)          container_of(e, struct ksusb_ep, ep)
+ #define to_ksusb_request(r)     container_of(r, struct ksusb_request, req)
+ 
++#define KSUSB_EP_STOP_TIMEOUT_US        100000
++
+ int ksusb_send_ep_cmd(struct ksusb_ep *dep, u32 cmd, u32 param)
+ {
+ 	struct ksusb *ks = dep->ks;
+@@ -63,7 +66,6 @@ void ksusb_gadget_giveback(struct ksusb_ep *dep, struct ksusb_request *req,
+ static int ksusb_ep_stop(struct ksusb_ep *dep)
+ {
+ 	struct ksusb *ks = dep->ks;
+-	unsigned long timeout;
+ 	u32 reg;
+ 	int ret;
+ 
+@@ -71,16 +73,12 @@ static int ksusb_ep_stop(struct ksusb_ep *dep)
+ 	if (ret)
+ 		return ret;
+ 
+-	timeout = jiffies + msecs_to_jiffies(100);
+-	do {
+-		reg = ksusb_readl(ks, KSUSB_DEPSTS(dep->number));
+-		if (!(reg & KSUSB_DEPCMD_ACTIVE))
+-			return 0;
+-		udelay(20);
+-	} while (time_before(jiffies, timeout));
+-
+-	dev_err(ks->dev, "%s: endpoint stop timed out\n", dep->name);
+-	return -ETIMEDOUT;
++	ret = readl_poll_timeout_atomic(ks->regs + KSUSB_DEPSTS(dep->number), reg,
++					!(reg & KSUSB_DEPCMD_ACTIVE), 20,
++					KSUSB_EP_STOP_TIMEOUT_US);
++	if (ret)
++		dev_err(ks->dev, "%s: endpoint stop timed out\n", dep->name);
++	return ret;
+ }
+ 
+ static int ksusb_gadget_ep_enable(struct usb_ep *ep,
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 06/12] ksusb: ep0: remove KS-U2 leftovers
+Date: Wed, 18 Nov 2026 09:31:06 +0100
+Message-Id: <20261118083100.41207-7-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+The KS-U2 is long gone. Drop the comment about its SET_ADDRESS delay
+and the debug message that only fired on its broken bind sequence.
+
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/ep0.c | 4 +---
+ 1 file changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/drivers/ksusb/ep0.c b/drivers/ksusb/ep0.c
+index 9ae1e78..de0a50e 100644
+--- a/drivers/ksusb/ep0.c
++++ b/drivers/ksusb/ep0.c
+@@ -123,8 +123,7 @@ static int ksusb_ep0_delegate(struct ksusb *ks, struct usb_ctrlrequest *ctrl)
+ 
+ /*
+  * Standard requests that the controller answers on its own. Everything
+- * else goes to the gadget driver. The KS-U2 needed a 2 ms delay after
+- * SET_ADDRESS here; the KS-U3 latches the address in hardware.
++ * else goes to the gadget driver.
+  */
+ static int ksusb_ep0_std_request(struct ksusb *ks, struct usb_ctrlrequest *ctrl)
+ {
+@@ -149,7 +148,6 @@ static void ksusb_ep0_handle_setup(struct ksusb *ks)
+ 	trace_ksusb_ctrl_req(ctrl);
+ 
+ 	if (!ks->driver) {
+-		dev_dbg(ks->dev, "ep0: setup with no gadget driver bound\n");
+ 		ksusb_ep0_stall_and_restart(ks);
+ 		return;
+ 	}
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 07/12] ksusb: ep0: reject a data stage longer than wLength
+Date: Wed, 18 Nov 2026 09:31:07 +0100
+Message-Id: <20261118083100.41207-8-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+
+A function driver that queues more than the host asked for makes the
+controller send past the end of the data stage. Stall and restart
+instead of only printing a debug message.
+
+Signed-off-by: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/ep0.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/ksusb/ep0.c b/drivers/ksusb/ep0.c
+index de0a50e..cf6c5ff 100644
+--- a/drivers/ksusb/ep0.c
++++ b/drivers/ksusb/ep0.c
+@@ -212,8 +212,12 @@ int ksusb_ep0_queue(struct ksusb_ep *dep, struct ksusb_request *req)
+ 		ksusb_ep0_stall_and_restart(ks);
+ 		return -EINVAL;
+ 	}
+-	if (!ks->ep0.pending_len && req->req.length)
+-		dev_dbg(ks->dev, "ep0: data queued without a data stage\n");
++	if (req->req.length > ks->ep0.pending_len) {
++		dev_warn_ratelimited(ks->dev, "ep0: data stage %u longer than wLength %u\n",
++				     req->req.length, ks->ep0.pending_len);
++		ksusb_ep0_stall_and_restart(ks);
++		return -EINVAL;
++	}
+ 
+ 	req->pending = 1;
+ 	list_add_tail(&req->list, &dep->queue);
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 08/12] ksusb: trace: show the zero-length flag in request
+ events
+Date: Wed, 18 Nov 2026 09:31:08 +0100
+Message-Id: <20261118083100.41207-9-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Daniel Okafor <dokafor@kestrelsi.com>
+
+Bulk IN transfers that end on a packet boundary need req->zero; show it
+next to the length so missing ZLPs are visible in the trace.
+
+Signed-off-by: Daniel Okafor <dokafor@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/trace.h | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/ksusb/trace.h b/drivers/ksusb/trace.h
+index 6f6d2b0..5a2927c 100644
+--- a/drivers/ksusb/trace.h
++++ b/drivers/ksusb/trace.h
+@@ -46,6 +46,7 @@ DECLARE_EVENT_CLASS(ksusb_log_request,
+ 		__field(struct ksusb_request *, req)
+ 		__field(unsigned int, actual)
+ 		__field(unsigned int, length)
++		__field(bool, zero)
+ 		__field(int, status)
+ 	),
+ 	TP_fast_assign(
+@@ -53,11 +54,12 @@ DECLARE_EVENT_CLASS(ksusb_log_request,
+ 		__entry->req = req;
+ 		__entry->actual = req->req.actual;
+ 		__entry->length = req->req.length;
++		__entry->zero = req->req.zero;
+ 		__entry->status = req->req.status;
+ 	),
+-	TP_printk("%s: req %p length %u/%u status %d", __get_str(name),
++	TP_printk("%s: req %p length %u/%u%s status %d", __get_str(name),
+ 		  __entry->req, __entry->actual, __entry->length,
+-		  __entry->status)
++		  __entry->zero ? " zlp" : "", __entry->status)
+ );
+ 
+ DEFINE_EVENT(ksusb_log_request, ksusb_ep_queue,
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 10/12] ksusb: gadget: add ksusb_ep_dequeue_all()
+Date: Wed, 18 Nov 2026 09:31:10 +0100
+Message-Id: <20261118083100.41207-11-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Daniel Okafor <dokafor@kestrelsi.com>
+
+ep_disable open-codes the loop that gives back every queued request.
+The disconnect path needs the same loop; move it into a helper first.
+
+Signed-off-by: Daniel Okafor <dokafor@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/gadget.c | 16 +++++++++++-----
+ 1 file changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/ksusb/gadget.c b/drivers/ksusb/gadget.c
+index 048e3c9..d4025af 100644
+--- a/drivers/ksusb/gadget.c
++++ b/drivers/ksusb/gadget.c
+@@ -63,6 +63,16 @@ void ksusb_gadget_giveback(struct ksusb_ep *dep, struct ksusb_request *req,
+ 	spin_lock(&ks->lock);
+ }
+ 
++static void ksusb_ep_dequeue_all(struct ksusb_ep *dep)
++{
++	struct ksusb_request *req;
++
++	while (!list_empty(&dep->queue)) {
++		req = list_first_entry(&dep->queue, struct ksusb_request, list);
++		ksusb_gadget_giveback(dep, req, -ESHUTDOWN);
++	}
++}
++
+ static int ksusb_ep_stop(struct ksusb_ep *dep)
+ {
+ 	struct ksusb *ks = dep->ks;
+@@ -106,17 +116,13 @@ static int ksusb_gadget_ep_disable(struct usb_ep *ep)
+ {
+ 	struct ksusb_ep *dep = to_ksusb_ep(ep);
+ 	struct ksusb *ks = dep->ks;
+-	struct ksusb_request *req;
+ 	unsigned long flags;
+ 
+ 	spin_lock_irqsave(&ks->lock, flags);
+ 	if (dep->busy)
+ 		ksusb_ep_stop(dep);
+ 
+-	while (!list_empty(&dep->queue)) {
+-		req = list_first_entry(&dep->queue, struct ksusb_request, list);
+-		ksusb_gadget_giveback(dep, req, -ESHUTDOWN);
+-	}
++	ksusb_ep_dequeue_all(dep);
+ 
+ 	dep->enabled = 0;
+ 	dep->busy = 0;
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 09/12] ksusb: ep0: bound the data stage by the ep0 buffer
+Date: Wed, 18 Nov 2026 09:31:09 +0100
+Message-Id: <20261118083100.41207-10-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+
+A control OUT request with wLength above 512 is accepted and the data
+stage lands in the 512-byte ep0 buffer, overwriting whatever follows
+it. A host can trigger this before any function driver is involved.
+
+>From the host's point of view the transfer then ends early; that is
+fine, the request is invalid anyway.
+
+Check the queued length against the buffer as well as against wLength.
+
+Signed-off-by: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/ep0.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/ksusb/ep0.c b/drivers/ksusb/ep0.c
+index cf6c5ff..02ce31c 100644
+--- a/drivers/ksusb/ep0.c
++++ b/drivers/ksusb/ep0.c
+@@ -212,7 +212,8 @@ int ksusb_ep0_queue(struct ksusb_ep *dep, struct ksusb_request *req)
+ 		ksusb_ep0_stall_and_restart(ks);
+ 		return -EINVAL;
+ 	}
+-	if (req->req.length > ks->ep0.pending_len) {
++	if (req->req.length > ks->ep0.pending_len ||
++		req->req.length > KSUSB_EP0_BUF_SIZE) {
+ 		dev_warn_ratelimited(ks->dev, "ep0: data stage %u longer than wLength %u\n",
+ 				     req->req.length, ks->ep0.pending_len);
+ 		ksusb_ep0_stall_and_restart(ks);
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 11/12] ksusb: gadget: give back queued requests on
+ disconnect
+Date: Wed, 18 Nov 2026 09:31:11 +0100
+Message-Id: <20261118083100.41207-12-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Daniel Okafor <dokafor@kestrelsi.com>
+
+After a disconnect the function driver waits for requests that the
+controller will never complete. Give them back with -ESHUTDOWN before
+calling ->disconnect().
+
+Signed-off-by: Daniel Okafor <dokafor@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/gadget.c | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/ksusb/gadget.c b/drivers/ksusb/gadget.c
+index d4025af..d3dd2d5 100644
+--- a/drivers/ksusb/gadget.c
++++ b/drivers/ksusb/gadget.c
+@@ -63,13 +63,13 @@ void ksusb_gadget_giveback(struct ksusb_ep *dep, struct ksusb_request *req,
+ 	spin_lock(&ks->lock);
+ }
+ 
+-static void ksusb_ep_dequeue_all(struct ksusb_ep *dep)
++static void ksusb_ep_dequeue_all(struct ksusb_ep *dep, int status)
+ {
+ 	struct ksusb_request *req;
+ 
+ 	while (!list_empty(&dep->queue)) {
+ 		req = list_first_entry(&dep->queue, struct ksusb_request, list);
+-		ksusb_gadget_giveback(dep, req, -ESHUTDOWN);
++		ksusb_gadget_giveback(dep, req, status);
+ 	}
+ }
+ 
+@@ -122,7 +122,7 @@ static int ksusb_gadget_ep_disable(struct usb_ep *ep)
+ 	if (dep->busy)
+ 		ksusb_ep_stop(dep);
+ 
+-	ksusb_ep_dequeue_all(dep);
++	ksusb_ep_dequeue_all(dep, -ESHUTDOWN);
+ 
+ 	dep->enabled = 0;
+ 	dep->busy = 0;
+@@ -188,11 +188,15 @@ static const struct usb_ep_ops ksusb_ep_ops = {
+ void ksusb_disconnect_gadget(struct ksusb *ks)
+ {
+ 	struct usb_gadget_driver *driver = ks->driver;
++	int i;
+ 
+ 	ks->connected = 0;
+ 	ks->gadget.speed = USB_SPEED_UNKNOWN;
+ 	usb_gadget_set_state(&ks->gadget, USB_STATE_NOTATTACHED);
+ 
++	for (i = 1; i < KSUSB_NUM_EPS; i++)
++		ksusb_ep_dequeue_all(&ks->eps[i], -ESHUTDOWN);
++
+ 	if (driver && driver->disconnect) {
+ 		spin_unlock(&ks->lock);
+ 		driver->disconnect(&ks->gadget);
+-- 
+2.47.1
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+To: =?UTF-8?q?S=C3=B8ren_Kj=C3=A6rgaard?= <soren.kjaergaard@kestrelsi.com>
+Cc: ksusb@lists.kestrelsi.org
+Subject: Re: [PATCH v2 07/12] ksusb: ep0: reject a data stage longer than wLength
+Date: Thu, 19 Nov 2026 10:02:41 +0800
+Message-Id: <20261119020241.GA88213@wlin-ws>
+In-Reply-To: <20261118083100.41207-8-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+ <20261118083100.41207-8-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+On Wed, Nov 18, 2026 at 09:31:07AM +0100, S=C3=B8ren Kj=C3=A6rgaard wrote:
+> From: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+>
+> A function driver that queues more than the host asked for makes the
+> controller send past the end of the data stage. Stall and restart
+> instead of only printing a debug message.
+>
+> Signed-off-by: Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>
+> Signed-off-by: S=C3=B8ren Kj=C3=A6rgaard <soren.kjaergaard@kestrelsi.com>
+> ---
+>  drivers/ksusb/ep0.c | 8 ++++++--
+>  1 file changed, 6 insertions(+), 2 deletions(-)
+>
+> diff --git a/drivers/ksusb/ep0.c b/drivers/ksusb/ep0.c
+> index de0a50e..cf6c5ff 100644
+> --- a/drivers/ksusb/ep0.c
+> +++ b/drivers/ksusb/ep0.c
+> @@ -212,8 +212,12 @@ int ksusb_ep0_queue(struct ksusb_ep *dep, struct ksu=
+sb_request *req)
+>  		ksusb_ep0_stall_and_restart(ks);
+>  		return -EINVAL;
+>  	}
+> -	if (!ks->ep0.pending_len && req->req.length)
+> -		dev_dbg(ks->dev, "ep0: data queued without a data stage\n");
+> +	if (req->req.length > ks->ep0.pending_len) {
+> +		dev_warn_ratelimited(ks->dev, "ep0: data stage %u longer than wLength =
+%u\n",
+> +				     req->req.length, ks->ep0.pending_len);
+> +		ksusb_ep0_stall_and_restart(ks);
+> +		return -EINVAL;
+> +	}
+> =20
+>  	req->pending =3D 1;
+>  	list_add_tail(&req->list, &dep->queue);
+
+Looks right to me; the stall-and-restart is what v1 was missing.
+
+Reviewed-by: Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+
+From mboxrd@z Thu Jan  1 00:00:00 1970
+From: =?UTF-8?q?S=C3=B8ren=20Kj=C3=A6rgaard?=
+ <soren.kjaergaard@kestrelsi.com>
+To: ksusb@lists.kestrelsi.org
+Cc: Daniel Okafor <dokafor@kestrelsi.com>,
+ Mirela Vasilescu <mirela.vasilescu@kestrelsi.com>,
+ Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Subject: [PATCH v2 12/12] ksusb: debugfs: add a link_state file
+Date: Wed, 18 Nov 2026 09:31:12 +0100
+Message-Id: <20261118083100.41207-13-soren.kjaergaard@kestrelsi.com>
+In-Reply-To: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+References: <20261118083100.41207-1-soren.kjaergaard@kestrelsi.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+List-Id: <ksusb.lists.kestrelsi.org>
+Precedence: bulk
+
+From: Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+
+Test rigs poll the link state every few milliseconds; parsing it out of
+the state file is clumsy. Give it a file of its own and keep the state
+file to the name only.
+
+Signed-off-by: Wen-Hsuan Lin <wenhsuan.lin@kestrelsi.com>
+Signed-off-by: Søren Kjærgaard <soren.kjaergaard@kestrelsi.com>
+---
+ drivers/ksusb/debugfs.c | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/ksusb/debugfs.c b/drivers/ksusb/debugfs.c
+index 6acea16..e4963a2 100644
+--- a/drivers/ksusb/debugfs.c
++++ b/drivers/ksusb/debugfs.c
+@@ -53,14 +53,23 @@ static int ksusb_state_show(struct seq_file *s, void *unused)
+ 	struct ksusb *ks = s->private;
+ 	u32 dsts = ksusb_readl(ks, KSUSB_DSTS);
+ 
+-	seq_printf(s, "link: %s (0x%x)\n", ksusb_link_state_name(KSUSB_DSTS_LINK(dsts)),
+-		   KSUSB_DSTS_LINK(dsts));
++	seq_printf(s, "link: %s\n", ksusb_link_state_name(KSUSB_DSTS_LINK(dsts)));
+ 	seq_printf(s, "speed: %s\n", usb_speed_string(ks->gadget.speed));
+ 	seq_printf(s, "connected: %u\n", ks->connected);
+ 	return 0;
+ }
+ DEFINE_SHOW_ATTRIBUTE(ksusb_state);
+ 
++static int ksusb_link_state_show(struct seq_file *s, void *unused)
++{
++	struct ksusb *ks = s->private;
++	u32 link = KSUSB_DSTS_LINK(ksusb_readl(ks, KSUSB_DSTS));
++
++	seq_printf(s, "%s 0x%x\n", ksusb_link_state_name(link), link);
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(ksusb_link_state);
++
+ void ksusb_debugfs_init(struct ksusb *ks)
+ {
+ 	struct debugfs_regset32 *regset;
+@@ -77,4 +86,5 @@ void ksusb_debugfs_init(struct ksusb *ks)
+ 		debugfs_create_regset32("regdump", 0444, root, regset);
+ 	}
+ 	debugfs_create_file("state", 0444, root, ks, &ksusb_state_fops);
++	debugfs_create_file("link_state", 0444, root, ks, &ksusb_link_state_fops);
+ }
+-- 
+2.47.1
+

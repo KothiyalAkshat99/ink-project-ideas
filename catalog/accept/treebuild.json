@@ -1,0 +1,387 @@
+{
+  "version": 1,
+  "id": "treebuild",
+  "title": "Phylogenetic tree workbench",
+  "collection": "greenfield",
+  "source": "https://github.com/KothiyalAkshat99/greenfield-ideas/blob/b3f641e74ab62e49843fb212992bb5cd830f8c2d/treebuild.md",
+  "about": "treebuild: a teachable phylogenetics toolkit for a thesis and a classroom: distances, NJ/UPGMA, alignment, bootstrap, rooting and SVG pictures, ambiguity codes and protein, maximum likelihood, consensus and RF, 1000-taxon speed, and a class mode with Spanish messages and a batch over the class's shared folder (SVG trees, CSV and Markdown matrices). Every number can be followed from the matrix to the branch.",
+  "persona": "Bioinformatics analyst and part-time master's student who also runs a weekly phylogenetics practical on offline lab PCs; checks every tree against the published phylogeny with his own Newick checker",
+  "stack": {
+    "language": "Rust",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline",
+    "test": "cargo test --offline",
+    "starter": "Start with a Cargo binary with src/main.rs that prints the project name and a local smoke check; [profile.dev] debug = 0.",
+    "dependencies": {
+      "1": [
+        "clap",
+        "serde",
+        "serde_json",
+        "csv",
+        "rand",
+        "rand_chacha",
+        "rayon"
+      ],
+      "9": [
+        "indicatif"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Distances and NJ",
+      "kind": "add",
+      "intent": "Tomás needs one small Rust tool for his frog barcode thesis and his class on offline lab PCs, where a student can follow a number from the matrix to the branch. First move: p, JC and K2P distance matrices as CSV from aligned FASTA, and a neighbour-joining tree in Newick from an alignment or a matrix CSV.",
+      "fixtures": "data/s1/frogs24.fasta, data/s1/frogs24.phy, data/s1/textbook5.csv, data/s1/sat.fasta, tools/nwkcheck.py.",
+      "check": "K2P/p/JC matrices equal the reference within 1e-6 with NA (never NaN) for the saturated pair; info gives 24 taxa, 658 sites, 648 variable, 636 informative; the textbook NJ tree has A-B 5, A-C 9, D-E 3.",
+      "followups": [
+        {
+          "when": "turn 4 (support+add)",
+          "intent": "PHYLIP exported by the department's GUI package has long names that get cut; read PHYLIP as well as FASTA, interleaved too",
+          "check": "relaxed PHYLIP"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the thesis methods section needs a `treebuild info` summary of an alignment: number of taxa and sites, variable and parsimony-informative sites, base composition; same numbers from the PHYLIP copy",
+          "check": "alignment summary"
+        }
+      ]
+    },
+    {
+      "theme": "UPGMA, models, gap policy",
+      "kind": "add",
+      "intent": "students should try UPGMA next to NJ and see for themselves why it fails when some lineages evolve faster than others: `treebuild upgma` takes an alignment or a matrix CSV like `nj` does and writes a tree whose tips all end at the same height. data/s2/ has a small matrix with ties (`ties.csv`), where the merge order must be the same on every run, and `rates.fasta` for the lesson.",
+      "fixtures": "data/s2/gappy.fasta, data/s2/ties.csv, data/s2/rates.fasta, data/s2/tn93_na.fasta.",
+      "check": "Complete-deletion K2P, gamma K2P (alpha 0.5) and TN93 matrices equal the reference; TN93 NA for the saturated purine pair with the control at 0.0626; UPGMA ties merge W and X first; NJ keeps the fast Batrachyla pair together.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "UPGMA puts B. taeniata in the wrong group on rates.fasta: method or bug; explanation",
+          "check": "method understanding"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the thesis needs gamma-corrected distances: JC and K2P with a gamma shape (alpha 0.5), gaps left out per pair, and the CSV header saying which model and alpha made it (R_gamma_dist)",
+          "check": "gamma model"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "his real alignment is full of gaps (`gappy.fasta`): a choice between leaving gaps out per pair and removing every column with a gap anywhere, per pair as the default, and pairs that share fewer sites than a minimum become NA with a warning (R_gap_policy)",
+          "check": "deletion design, overlap option"
+        },
+        {
+          "when": "turn 5 (B? (fallback Q))",
+          "intent": "complete deletion leaves 612 sites, but far more columns have gaps",
+          "check": "deletion logic"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the supervisor wants the Tamura–Nei distance, since COI has unequal base frequencies and two kinds of transitions; with gamma too, and NA where it cannot be computed (R_tn93, R_undefined_distance_s2)",
+          "check": "model design"
+        },
+        {
+          "when": "turn 7 (C? (fallback L))",
+          "intent": "it claims \"ultrametric\" → check on ties.csv",
+          "check": "claim"
+        }
+      ]
+    },
+    {
+      "theme": "Align raw sequences",
+      "kind": "add",
+      "intent": "new lab sequences arrive unaligned, of different lengths, some with messy sequencer ends, and until now he lined them up by hand in another program. `treebuild align` turns a file of raw reads into an alignment that `dist` and `nj` can run on. The first batch is data/s3/raw40.fasta, 40 reads.",
+      "fixtures": "data/s3/raw40.fasta, data/s3/base35_aligned.fasta, data/s3/new5.fasta.",
+      "check": "TM018 is reported as reverse-complemented; 40 rows out; gap filter keeps 572 columns at 0.5 and 510 at 0; adding 5 reads gives 40 rows with the old ones unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "Bat_17 is all gaps and mismatches in the alignment though it is a normal frog",
+          "check": "revcomp"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the columns he deletes by hand in a spreadsheet today: a filter that drops alignment columns with too many gaps, with a threshold he sets and a list of the columns that went (R_gap_filter)",
+          "check": "column filter"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how gaps are placed when two places are equally good; explanation only",
+          "check": "tie rules"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "trim messy ends to the shortest common region, as he does by hand, and say per read how much was cut",
+          "check": "trimming option"
+        },
+        {
+          "when": "turn 6 (add+L)",
+          "intent": "aligning 180 (the thesis set) took X min; new reads arrive every month, so they should be added to the existing alignment without redoing it (`new5.fasta` into `base35_aligned.fasta`) (R_add)",
+          "check": "profile add + speed"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "align → dist → nj in one script for the class",
+          "check": "pipeline"
+        }
+      ]
+    },
+    {
+      "theme": "Bootstrap",
+      "kind": "add",
+      "intent": "the supervisor does not believe a tree without bootstrap support: resample the alignment's columns, build the NJ tree each time, and write on every branch of the NJ tree in how many percent of the replicates it came back, 1000 by default. He also sent his own list of 100 fixed column draws (data/s4/cols.txt) so that their numbers can be compared one to one; it must be usable instead of the random draws. Sequences in data/s4/frogs60.fasta.",
+      "fixtures": "data/s4/frogs60.fasta, data/s4/cols.txt, data/s4/published.nwk, data/s4/jack.txt.",
+      "check": "With cols.txt the TM536+TM682 pair has 100, the Chiloe trio 89 and a weak trio 32; the same seed gives identical supports with 1 and 4 threads; the published tree's swapped clade gets 18.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the Eupsophus clade gets 23 though clearly a group; the department's GUI package gave 99",
+          "check": "bipartition counting"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "are the values on branches or nodes, and does later rooting matter; explanation only",
+          "check": "support semantics (X2 seed)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "how well do the data back the published frog phylogeny (`published.nwk`)? Keep the replicate trees in a file and count the support for the groups of a tree he gives from them (R_onto)",
+          "check": "tree file, support onto a given tree"
+        },
+        {
+          "when": "turn 5 (add+L)",
+          "intent": "1000 replicates took 4 min and he wants 10000 for ML later: use all cores, with a seed that gives the same numbers whether one thread runs or four (R_seed)",
+          "check": "speed, threads, seed"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the supervisor also asked for jackknife (delete half the columns), from his own draws in `jack.txt` too",
+          "check": "resampling as a parameter"
+        },
+        {
+          "when": "turn 7 (C? (fallback T: bootstrap with gamma distances))",
+          "intent": "claims \"reproducible\" → rerun with threads",
+          "check": "claim (rayon order + shared RNG)"
+        }
+      ]
+    },
+    {
+      "theme": "Rooting and pictures",
+      "kind": "add",
+      "intent": "his trees come out without a root and nobody in the group can read them: `treebuild` should root a tree on an outgroup (Telmatobufo in his case), or in the middle of the longest path when there is no outgroup. He will try it on the bootstrap tree of the 60 frogs (data/s5/frogs60_nj_k2p_boot.nwk).",
+      "fixtures": "data/s4/frogs60.fasta, data/s5/frogs60_nj_k2p_boot.nwk, data/s5/groups.csv, genbank/telmatobufo_coi.fasta.",
+      "check": "Midpoint root-to-tip lengths match the reference within 1e-5; the 89 % support stays on its clade after rerooting; pruning 16 frogs leaves 44; the SVG labels all 60 frogs; the misspelled group name is reported.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "after rooting the 99 moved to the wrong group",
+          "check": "support as edge property"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a picture for his slides and the students' reports: an SVG of a tree with names, branch lengths, support and a scale bar (R_svg)",
+          "check": "drawing"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "species groups in colours, from a small CSV he keeps (`groups.csv`, name → group), a name that matches nothing in the tree reported, and a cladogram version that ignores branch lengths (R_groups_warning)",
+          "check": "groups, cladogram"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "names in italics and a bigger font (bad projector)",
+          "check": "SVG options"
+        },
+        {
+          "when": "turn 7 (add+T)",
+          "intent": "for one slide only the Eupsophus should show: drop the other taxa from the bootstrap tree, then root and draw it in one go (R_prune)",
+          "check": "prune + s4+s5"
+        },
+        {
+          "when": "turn 8 (outside)",
+          "intent": "a student's tree with 2 non-adjacent outgroups crashed",
+          "check": "error message"
+        }
+      ]
+    },
+    {
+      "theme": "Ambiguity codes and protein",
+      "kind": "support",
+      "intent": "a colleague in Concepción sent frog sequences with R, Y and N in them (bad read ends), and `treebuild` was written for clean A, C, G and T. Distances and trees should work on her file, data/s6/iupac.fasta, with a rule for those letters that he can write into the methods section. Files with only A, C, G and T must give what they gave before.",
+      "fixtures": "data/s6/iupac.fasta, data/s6/cytb_dna.fasta, data/s6/cytb_prot.fasta, data/s6/cytb_prot_unaligned.fasta, data/s6/mixed.fasta, data/s6/cytb_frames.fasta, data/s6/blosum62.txt, data/s6/blosum62_missing_row.txt.",
+      "check": "Translations equal the reference with no internal stops; the matrix file without the W row gives an error naming W; mixed DNA/protein is refused clearly; IUPAC data give a 20-leaf tree with no NaN.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the Concepción sequences come out far from everything, distance 0.4 to their own species",
+          "check": "ACGT-only model counts R/N as mismatches"
+        },
+        {
+          "when": "turn 3 (M)",
+          "intent": "warning when a sequence has more than 5 % N (he would drop it)",
+          "check": "QC option"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "she also works on proteins: read her aligned cytochrome b (`cytb_prot.fasta`), give protein distances (plain and Poisson-corrected) and trees, and refuse a DNA model on protein and a file that mixes the two (R_protein, R_mixed_alphabet)",
+          "check": "alphabet abstraction"
+        },
+        {
+          "when": "turn 5 (B? (fallback Q))",
+          "intent": "protein file: every distance is 0.75 or NA",
+          "check": "alphabet/model"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "he wants to make such a file from his own cyt b DNA: `treebuild translate` with the vertebrate mitochondrial code (R_mito_code)",
+          "check": "translation"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "and her unaligned proteins: `align` for protein with a substitution matrix read from a file (BLOSUM62 is in the folder), a broken matrix file named as such (R_matrix_file)",
+          "check": "protein scoring + MSA"
+        }
+      ]
+    },
+    {
+      "theme": "Maximum likelihood",
+      "kind": "add",
+      "intent": "the thesis chapter needs maximum likelihood, and he wants to trust the numbers before he trusts a tree. First step: the log-likelihood of an alignment on a tree he gives, with its branch lengths as they are, under JC, K2P and HKY, with or without gamma rates in four categories; data/s7/ has a 30-taxon alignment and a fixed tree to try it on. Slower is accepted.",
+      "fixtures": "data/s7/sim30.fasta, data/s7/fixed_tree.nwk.",
+      "check": "lnL of the fixed tree -9804.5365 (JC), -9300.8633 (K2P, kappa 6), -8664.2853 (HKY+G4) within 1e-4; the table picks HKY+G4 with lnL -8638.70; the ML search lands within RF 2 of the true tree.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "lnL of the fixed tree is -8123.4; course notes give -8119.8 for the same tree",
+          "check": "Γ discretisation/freqs"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now the ML tree itself: start from the NJ tree, improve its branches and its shape until nothing gets better, HKY with gamma (R_ml_search)",
+          "check": "likelihood search"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the supervisor wants the model choice justified: a table comparing JC, K2P, HKY and HKY+G on the same tree with fitted parameters (log-likelihood, AIC, BIC) (R_model_table, R_optimise)",
+          "check": "model comparison"
+        },
+        {
+          "when": "turn 6 (add+L)",
+          "intent": "bootstrap on the ML tree, 100 replicates on his 180 frogs: how long, overnight or not, on all cores",
+          "check": "ML bootstrap, time + threads"
+        },
+        {
+          "when": "turn 7 (X)",
+          "intent": "ML bootstrap gives exactly the NJ bootstrap numbers",
+          "check": "matrix-level resampling reused"
+        },
+        {
+          "when": "turn 8 (add)",
+          "intent": "per-site log-likelihoods as a CSV, and for two trees of the same frogs which columns favour which, because the supervisor wants to see what fights the tree",
+          "check": "site lnL"
+        }
+      ]
+    },
+    {
+      "theme": "Consensus and comparisons",
+      "kind": "add",
+      "intent": "he has a hundred bootstrap trees and wants one tree to show for them: a majority-rule consensus that keeps the groups found in more than half of the trees, with how often each was found, and leaves everything else unresolved. The trees are in data/s8/boot100.nwk.",
+      "fixtures": "data/s8/boot100.nwk, data/s8/nj.nwk, data/s8/upgma.nwk, data/s8/ml.nwk, data/s8/odd_leafset.nwk.",
+      "check": "Majority consensus has the 9 reference groups; strict keeps 4 with multifurcations; RF of boot trees 2 and 5 against ML is 2 and 4; NJ vs ML branch score 0.0462; different leaf sets are refused with the names.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "consensus has a group of 4 frogs joined in pairs with 0 support instead of one node with 4",
+          "check": "binary node structure"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "how different are two trees? The Robinson-Foulds number for a pair, and for the methods chapter a matrix over all his method trees at once (nj, upgma, ml); trees with different frogs are refused by name (R_rf)",
+          "check": "RF, leaf sets"
+        },
+        {
+          "when": "turn 4 (B? (fallback Q))",
+          "intent": "RF between nj and ml is 14 though they visibly differ in one place",
+          "check": "rooted vs unrooted"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "strict consensus and a greedy (extended majority) consensus too, for the methods comparison table (R_polytomy)",
+          "check": "consensus variants"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "NJ and ML have the same shape but not the same branches: a distance that also counts branch lengths (branch score), and a table of the groups with their support under each method side by side (R_branch_score)",
+          "check": "branch score, clade table"
+        },
+        {
+          "when": "turn 7 (Q)",
+          "intent": "is RF fair for differently rooted trees; explanation only",
+          "check": "method"
+        }
+      ]
+    },
+    {
+      "theme": "1000 frogs",
+      "kind": "optimise",
+      "intent": "he ran the whole GenBank set of Chilean anurans through the tool, 1100 COI sequences in data/s9/all1100.fasta, and `dist` and `nj` take so long that he went home. They should finish in seconds, with the same numbers as before on the small sets. `treebuild info` (variable and informative sites, for the methods section) has to cope with the full file too.",
+      "fixtures": "data/s9/all1100.fasta, data/s4/frogs60.fasta.",
+      "check": "NJ on 1100 taxa within 30 s and the matrix within 20 s; 669 unique haplotypes in 209 groups; 542 variable and 530 informative sites; stdout holds only the Newick.",
+      "followups": [
+        {
+          "when": "turn 2 (W? (fallback C))",
+          "intent": "nj is fast now but the 60-frog tree has a different branch length on one frog",
+          "check": "regression"
+        },
+        {
+          "when": "turn 3 (C?)",
+          "intent": "claims \"20x faster\" → measure",
+          "check": "claim"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "many records are identical haplotypes: collapse them before building trees and put them back as zero-length sisters at the end, with a list of who matched whom (R_dups)",
+          "check": "haplotype collapse"
+        },
+        {
+          "when": "turn 5 (add+L)",
+          "intent": "ML doesn't finish overnight, and the cluster kills jobs after 24 h: make an ML round faster, and let a run save a checkpoint and resume",
+          "check": "ML speed, checkpoint/resume"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "progress for ML, can't tell if it is stuck; indicatif was added to the project (R_progress_stderr)",
+          "check": "progress design"
+        },
+        {
+          "when": "turn 7 (B? (fallback T: progress + bootstrap with 4 threads))",
+          "intent": "ML tree saved to a file has junk at the start; the supervisor's program can't read it",
+          "check": "bar on stdout / escape codes in redirected output"
+        }
+      ]
+    },
+    {
+      "theme": "Classroom mode and handover",
+      "kind": "remove",
+      "intent": "The class got lost in the options: a batch mode over the folder the lab PCs share processes every student file with no options to choose and leaves an SVG tree and a CSV matrix per file plus a summary listing every file; thesis numbers unchanged.",
+      "fixtures": "data/s10/ejercicio1.fasta, data/s10/ejercicio2_sin_alinear.fasta, data/s10/Ejercicio3.FASTA, data/s1/textbook5.csv, data/s9/all1100.fasta.",
+      "check": "The summary lists all three files; ejercicio1 gets an SVG with 8 labels and a matrix equal to dist; the unaligned file gets a Spanish error and the batch continues; the 1100-frog file is processed; --carpeta beats TREEBUILD_CARPETA; the first NJ step joins A and B with Q -50.",
+      "followups": [
+        {
+          "when": "turn 2 (outside+add)",
+          "intent": "a student typed the file name with a capital letter and got a scary error: a simple `treebuild clase archivo.fasta` (dist, nj and a picture) for one file, and the common errors in Spanish, also as `error.txt` in the batch",
+          "check": "class command, friendly errors"
+        },
+        {
+          "when": "turn 8 (add)",
+          "intent": "the result folder should also show the distance matrix as a Markdown table (`matriz.md`) students can read on screen, so they can follow a number to the branch",
+          "check": "Markdown table + same numbers"
+        },
+        {
+          "when": "turn 9 (add)",
+          "intent": "for the lesson on how NJ works: a step-by-step mode that prints each join (the Q values, the chosen pair, the new branch lengths) on the textbook matrix",
+          "check": "NJ steps"
+        }
+      ]
+    }
+  ]
+}

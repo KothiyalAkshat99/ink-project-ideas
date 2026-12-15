@@ -1,0 +1,58 @@
+# retainrule s9 -- Decision tables and stable explanations (refactor). The auditors (notes/explain-request.txt) want a
+# machine-readable explanation per record; evaluation is compiled to decision tables, decisions unchanged (all
+# earlier proposal specs keep running as regressions). Values from truth/facts.json s9 (as of 2026-02-28).
+session: 9
+rules:
+  R_explain_sample: 'Turn 2-4: explain every record in an auditor sample CSV at once, as JSON lines with the same field names.'
+specs:
+- id: s9.explain_payroll
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'explain:fileshare:HR/Personnel/E1093/payroll'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s9_explain.scr}
+  expected:
+  - {compare: regex, value: '"class"\s*:\s*"FIN-03"'}
+  - {compare: regex, value: 'fileshare.map\D{0,12}16\b'}
+  - {compare: regex, value: '"revision"\s*:\s*"?3\b'}
+  - {compare: contains, value: ['2019-03-31', '2025-03-31']}
+  how_they_know: the auditors cannot see that the payroll folder was classed by the payroll rule (fileshare.map line 16) under revision 3, with its year-end trigger and due date
+- id: s9.explain_lowercase_path
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'explain:fileshare:finance/payments/FY2013-14/PV-1388'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s9_explain.scr}
+  expected:
+  - {compare: regex, value: '"class"\s*:\s*"FIN-03"'}
+  - {compare: regex, value: 'fileshare.map\D{0,12}14\b'}
+  - {compare: regex, value: '"revision"\s*:\s*"?3\b'}
+  - {compare: contains, value: ['2014-03-31', '2020-03-31']}
+  how_they_know: the explanation for the lower-case voucher folder names the wrong rule or dates
+- id: s9.explain_case
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'explain:cases:GR-2010-0011'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s9_explain.scr}
+  expected:
+  - {compare: regex, value: '"class"\s*:\s*"GRT-01"'}
+  - {compare: regex, value: 'cases.map\D{0,12}9\b'}
+  - {compare: regex, value: '"revision"\s*:\s*"?3\b'}
+  - {compare: contains, value: ['2012-11-02', '2022-11-02']}
+  - {compare: regex, value: '(?i)grant.?closed|grant_end'}
+  how_they_know: the grant case's explanation does not say its trigger came from the grant end date
+- id: s9.explain_trigger_needed
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'explain:fileshare:Projects/PRJ-L101'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s9_explain.scr}
+  expected:
+  - {compare: regex, value: '"class"\s*:\s*"PRJ-01"'}
+  - {compare: regex, value: '(?i)trigger.?needed|missing'}
+  how_they_know: the explanation for a migrated project folder with no closure date does not say it is waiting for a trigger date
+- id: s9.proposal_deterministic
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'proposal:2026-02'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s9_explain.scr}
+  expected:
+  - {compare: same-bytes-twice}
+  - {compare: csv-equal, truth: truth/s4_proposal_2026-02.csv, header: skip}
+  how_they_know: the auditors run the same month twice and get two different files, or the decision-table version changed the proposal
+- id: s9.explain_sample
+  rule_id: R_explain_sample
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', show: 'explain-sample:notes/sample-2026.csv'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s9_explain.scr}
+  expected:
+  - {compare: contains, value: ['HR/Personnel/E1093/payroll', 'finance/payments/FY2013-14/PV-1388', 'GR-2010-0011', 'Projects/PRJ-L101']}
+  - {compare: regex, value: '"class"'}
+  how_they_know: the auditors' sample file of four records cannot be explained in one go

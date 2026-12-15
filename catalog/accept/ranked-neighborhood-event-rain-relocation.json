@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "id": "ranked-neighborhood-event-rain-relocation",
+  "collection": "shortlist",
+  "title": "wetplan: rain-plan relocation for a one-day park festival",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I coordinate site operations for a borough council's free one-day summer fair (40 activities in a park plus the community centre next to it); I want my own offline TypeScript CLI that turns the forecast into a rain plan: which activities move into which rooms at the same times, kit carries and rig times, steward shortages from the rota, step-free routes now the ramp is shut, locks and minimal-change re-plans, and one-page run sheets for the team leaders.",
+  "persona": "Operations coordinator in a London borough council's events team (former QA automation engineer) who writes TypeScript for his own scripts and keeps the fair's site plan in YAML in Git",
+  "stack": {
+    "language": "TypeScript 5.6 on Node 22 LTS",
+    "marker": "package.json",
+    "build": "npm ci --offline --no-audit --no-fund && npx tsc -p .",
+    "test": "npx vitest run",
+    "starter": "Empty project folder next to Dev's fest/ folder; the npm cache already holds commander 12.1.0, yaml 2.6.1, typescript 5.6.3, @types/node 22.10.2 and vitest 2.1.8 (csv-parse 5.6.0 added before s2). The model creates package.json with a `wetplan` bin, tsconfig.json, src/ and vitest tests. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "commander@12.1.0",
+        "yaml@2.6.1",
+        "typescript@5.6.3",
+        "@types/node@22.10.2",
+        "vitest@2.1.8"
+      ],
+      "2": [
+        "csv-parse@5.6.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read the plan",
+      "kind": "add",
+      "intent": "last July a storm hit the summer fair and the rain plan was made by phone; this year he wants `wetplan`, a small TypeScript command-line tool that turns the fair's plan into a rain plan the evening before. First step, still dry: load this year's plan (`fest/festival-2027.yaml`, his own YAML), print the day as a timeline per zone, earliest first, with ids and times, and flag any zone with more activities at once than its `at_once` allows, with the window and the activities. commander, yaml, TypeScript and vitest are in the npm cache; nothing else, no internet.",
+      "fixtures": "`fest/festival-2027.yaml`",
+      "check": "All 40 activities on the timeline; bandstand in programme order (A15, A16, A39, A17, A18, A19, A40); Family Lawn over its limit 11:30-12:00 with A09, A10, A36; walled garden A20/A21 double-booked; back-to-back activities (A16/A39/A17, A03/A04) are not clashes; the zone typo market_rwo is named with A28 or line 336; a draft whose A12 ends before it starts is refused naming A12 or line 170.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the first aid demo is shown as a clash with the singalong; it starts when the other ends",
+          "check": "half-open intervals"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "errors for things that would break later: a zone that does not exist, times that do not make sense, with the line",
+          "check": "LineCounter, validation (R_plan_errors)"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why `opens: 11:00` comes out as text and not a number (explain only)",
+          "check": "YAML 1.2 vs 1.1"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "what is on at a given time: per zone the activity, when it ends and what comes next, and the zones that stand empty then",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests over his plan: the clashes he knows about",
+          "check": "vitest"
+        }
+      ]
+    },
+    {
+      "theme": "Indoor rooms",
+      "kind": "add",
+      "intent": "the centre manager sent the room sheet (`fest/centre-rooms.csv`, exported from their booking system); for each outdoor activity list the rooms it could move into: enough seats or standing room for its layout, the power it needs, step-free if it needs it (lift counts), and not when the room is already booked. csv-parse is now in the npm cache.",
+      "fixtures": "`fest/centre-rooms.csv`",
+      "check": "Storytelling (step_free: no) is offered F01, F03, LG1, G01 and not SH or G03; kids' comedy only F01/G01; the repair cafe F02/F01 but not G05 (16 seats for 20); the choir only SH because the tea dance holds the Main Hall; the craft market fits nowhere.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "storytelling is only offered the step-free rooms, but it doesn't need them",
+          "check": "YAML \"no\" truthy"
+        },
+        {
+          "when": "turn 3 (add+M)",
+          "intent": "the exhibition and the tea dance are already inside; those rooms are taken then",
+          "check": "indoor activities occupy rooms (R_indoor_busy)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "which activities have nowhere to go at all, and for each of them what rules out every room (seats, power, access, booking)",
+          "check": "nowhere list (R_nowhere); the reasons have no spec"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tests for the fits",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Light rain",
+      "kind": "add",
+      "intent": "light rain closes the Main Lawn stage and the Family Lawn; move what is there into rooms at the same times (the programme is printed), leave everything else where it is, never two things in one room at once. His rule: get as many placed as possible; after that, earlier activities get the smaller rooms (don't put the 16-person baby session in the hall); ties by room code. Output the whole plan as CSV (activity, location, start, end), with UNPLACED for what does not fit.",
+      "fixtures": "no new files (earlier fest/ files)",
+      "check": "The light plan equals the unique optimum (15 of 16 placed); storytelling F03 and comedy F01 (the greedy order loses comedy); the Mayor's welcome UNPLACED; bandstand, market and foyer rows unchanged; same output twice; the outdoor-only samba parade CANCELLED.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "kids' comedy unplaced although the mezzanine was free at 11:00",
+          "check": "greedy vs optimal"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "how it decides between two rooms that both fit (explain only)",
+          "check": "tie rule"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "outdoor-only things in a closed area are cancelled, not unplaced",
+          "check": "CANCELLED (R_outdoor_only_cancelled)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a list to read out on the phone: the moves in time order, from which zone to which room by name, then what is not placed and which activities hold the rooms it could have had",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "how long with all 40 activities closed (stress)",
+          "check": "pruning"
+        }
+      ]
+    },
+    {
+      "theme": "Kit moves",
+      "kind": "add",
+      "intent": "the PA and the choir risers have to be carried in and rigged (`fest/kit-list.csv`, `fest/carry-times.csv`): a room is blocked for the setup time before an activity whose kit is not already there, kit moving between places takes the carry minutes, and the plan prints the kit moves.",
+      "fixtures": "`fest/kit-list.csv`, `fest/carry-times.csv`",
+      "check": "The light plan with kit equals truth (14 placed); the choir UNPLACED because the 25-minute PA rig cannot follow the puppet show in the sports hall; choir and steel band both in the Main Hall with the PA left standing; no main-stage act in the Youth Room or on the mezzanine (38 kg pieces); 15 minutes between users of a room.",
+      "followups": [
+        {
+          "when": "turn 2 (add+M)",
+          "intent": "the centre wants 15 minutes between users of a room",
+          "check": "changeover (R_changeover)"
+        },
+        {
+          "when": "turn 3 (M)",
+          "intent": "nothing over 25 kg a piece is carried to a room that has only stairs",
+          "check": "weight rule (R_heavy_no_stairs)"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why the steel band does not need a new rig (explain only)",
+          "check": "kit already in place"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a job list for the crew: each carry and rig with start, end and how many people it takes (the kit list has the crew), and a warning when two jobs overlap and need more people than he says he has",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "kit-move list tests",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Volunteers",
+      "kind": "support",
+      "intent": "the rota export (`fest/rota-export.csv`) says who is on when; for the rain plan, say which team is short of stewards when, against what the placed activities need (the plan's `stewards:` block, team names mapped by `teams:`).",
+      "fixtures": "`fest/rota-export.csv`",
+      "check": "Red fully covered (the 2pm/7.15pm row and 'Stewards - red ' read); blue short 1 from 15:15 to 16:00 (duplicate row counted once); green short from 12:00 to 14:00 (CANCELLED row ignored); centre team short in the light plan (one marshal per occupied room, 3 short 15:20-16:00) but not on a dry day.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "red shows short all afternoon though seven are on",
+          "check": "time formats / name drift"
+        },
+        {
+          "when": "turn 3 (add+M)",
+          "intent": "every room in use needs one centre-team person as fire marshal",
+          "check": "marshal rule (R_centre_marshal)"
+        },
+        {
+          "when": "turn 4 (B? (fallback T))",
+          "intent": "a volunteer listed twice counts twice",
+          "check": "dedupe"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "for each gap, who could fill it: people on shift then whose own team has more than it needs, without opening a new gap there",
+          "check": "(no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Rain profiles",
+      "kind": "add",
+      "intent": "light rain is not the worst case: heavy showers, possibly thunder, are forecast for the afternoon of the fair. Add the full closure agreed with the Safety Advisory Group (`fest/rain-profiles.md`) as a second profile next to light rain and make the full-closure plan, with the same rooms, kit and changeover rules.",
+      "fixtures": "`fest/rain-profiles.md`, `fest/forecast-2027-07-09.txt`",
+      "check": "The full plan equals truth (25 placed, 6 unplaced, 7 cancelled); dog show, food court and inflatables CANCELLED; the light plan is unchanged; the side-by-side CSV (activity, light, full) equals truth.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "light and full side by side, one row per activity",
+          "check": "compare (R_compare_table)"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why comedy loses its room under full closure (explain only)",
+          "check": "interactions"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the day as forecast (`fest/forecast-2027-07-09.txt`): light until 14:00, full from then on. One plan for a day that switches at a given time, with the activities that are running at the switch and what has to happen to them",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (O? (fallback T))",
+          "intent": "the full plan is slow",
+          "check": "search cost"
+        }
+      ]
+    },
+    {
+      "theme": "Locked decisions",
+      "kind": "reliability",
+      "intent": "the Mayor's office confirmed the welcome in the Sports Hall under full closure; once he confirms a placement, re-runs must never move it, and the lock is kept between runs.",
+      "fixtures": "no new files (earlier fest/ files)",
+      "check": "The locked full plan equals truth (the drummers lose the hall); A04 stays in SH 13:35-14:05; two runs give identical bytes; a lock that cannot work (tribute band into Studio 2) is refused with the reason.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a lock disappears after editing the plan file",
+          "check": "lock storage keyed by id"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "refuse locks that cannot work, saying why",
+          "check": "validation (R_bad_lock)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "before he confirms a placement, show what it costs: which activities would change room or lose theirs, and which would get one",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (reliability)",
+          "intent": "a half-written lock file after Ctrl-C",
+          "check": "atomic write"
+        }
+      ]
+    },
+    {
+      "theme": "Step-free routes",
+      "kind": "add",
+      "intent": "the ramp to the main doors is shut this year (`fest/site-notes-2027.txt`); anything needing step-free access must be reachable from the blue-badge drop-off by a step-free route (`fest/site-routes.csv`, `fest/site-room-nodes.csv`), and the report gives the metres.",
+      "fixtures": "`fest/site-routes.csv`, `fest/site-room-nodes.csv`, `fest/site-notes-2027.txt`",
+      "check": "Main Hall 245 m and Sports Hall 246 m by the east door, Studio 2 has no step-free route; the light plan and the locked full plan with routes equal truth; the foyer exhibition (A33) is flagged as unreachable step-free.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Studio 2 still counts as step-free because the sheet says Lift",
+          "check": "route replaces column (X2)"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "flag activities already inside that lost their step-free way in",
+          "check": "fixed activities (R_fixed_unreachable)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "directions for the steward at the blue-badge drop-off: for each activity that needs it, the step-free way point by point with the metres so far",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "route tests",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Sponsor change",
+      "kind": "refactor",
+      "intent": "v8 of the plan (`fest/festival-2027-v2.yaml`) adds a sponsor stage with its own PA, drops face painting and moves the tribute band. The team leaders already hold a rain plan on paper (`fest/confirmed-rain-plan-2027-07-02.csv`), so re-plan full closure for v8 against that one, changing as few rooms as possible.",
+      "fixtures": "`fest/festival-2027-v2.yaml`, `fest/confirmed-rain-plan-2027-07-02.csv`",
+      "check": "The minimal-change plan equals truth; only A10 changes room (a fresh solve also moves A03 and A11); A13 is gone and A06 runs 15:30-16:30; B01/B02 never stay on the sponsor stage in full closure; earlier checks still pass after the split.",
+      "followups": [
+        {
+          "when": "turn 2 (refactor)",
+          "intent": "the CLI file has grown too big to follow: split the solver out of it into a module of its own with the CLI thin on top, every plan unchanged",
+          "check": "structure"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the baby session moved although its room is still free",
+          "check": "min change"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a change note for the team leaders: which activities have another room than on their paper, old and new, and what was dropped, added or moved in time",
+          "check": "changes against the confirmed plan (R_change_list)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why the lantern workshop had to move (explain only)",
+          "check": "diff"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "what staying close to the old plan costs: compare with a plan made from scratch (placed, unplaced, rooms changed) and let him say how many changes he would accept",
+          "check": "(no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Run sheets",
+      "kind": "support",
+      "intent": "the evening before, each team leader should get one page they can hold in the rain: a Markdown run sheet per team for the plan he will confirm, with their activities in time order, the room and the times.",
+      "fixtures": "no new files (earlier fest/ files)",
+      "check": "The red sheet lists A01, A02, A04 (Sports Hall 13:35), A05, A06, A07, A08; the unresolved list has every unplaced activity (A03, A12, A22, A24, A25, A27, A36, A39, B01, B02) plus the cancelled ones; the blue sheet is identical twice; the family sheet lists A09, A10, A11, A14, A35.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "one list of everything unresolved: not placed, cancelled, steward gaps",
+          "check": "unresolved list (R_unresolved)"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "on each sheet also what the team has to carry and rig, when, and where it is short of people, still on one page",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "a sheet runs to two pages",
+          "check": "one page"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the plan changes after the sheets are printed: say which teams need a new sheet and mark the changed lines on it",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (support)",
+          "intent": "a README so his colleague can run the evening-before routine if he is off sick",
+          "check": "handover"
+        }
+      ]
+    }
+  ]
+}

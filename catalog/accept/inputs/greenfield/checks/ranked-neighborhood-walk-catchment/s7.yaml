@@ -1,0 +1,34 @@
+# s7 -- Unsure kerb tags (support, X2). Truth: truth/truth.json (s7).
+session: 7
+rules:
+  R_unknown_crossings: "Turn 3 (add): the graph summary counts the crossing ways without any kerb tag."
+specs:
+- id: s7.verified_population
+  severity: unmissable
+  action: {name: population, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10, profile: wheelchair_verified}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s7.union_verified, tol: 1, match: any}
+  how_they_know: with only kerbs known to be lowered or flush, 7,473 people are within 10 minutes of a health centre;
+    the tool still gives the hopeful 8,353
+- id: s7.possible_population
+  action: {name: population, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10, profile: wheelchair_possible}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s7.union_possible, tol: 1, match: any}
+  how_they_know: the "possible" figure must equal last session's wheelchair figure (8,353), since that is what she
+    assumed then
+- id: s7.cms_verified_length
+  action: {name: catchment, args: {osm: '{in:o}', services: '{in:s}', from: cms_pentes, minutes: 10, profile: wheelchair_verified}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv}
+  expected: {compare: numeric, truth: truth/truth.json, key: s7.verified_len_m, rel_tol: 0.005, match: any}
+  how_they_know: the verified CMS catchment loses the unmarked crossings at the top of the Promenade (3,976 m of path
+    instead of 4,048 m)
+- id: s7.unknown_crossings_counted
+  rule_id: R_unknown_crossings
+  action: {name: graph_summary, args: {osm: '{in:o}'}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm}
+  expected: {compare: numeric, truth: truth/truth.json, key: s7.unknown_crossings, tol: 0, match: any}
+  how_they_know: she counted 31 crossing ways without any kerb tag in JOSM; the summary gives another number or none
+- id: s7.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

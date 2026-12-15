@@ -1,0 +1,395 @@
+{
+  "version": 1,
+  "id": "ranked-daylight-retrofit-scenario-lab",
+  "collection": "shortlist",
+  "title": "First-pass workplane illuminance for office refits, calibrated against lux loggers",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I sign off office refits for our university's estates team; I want my own offline C++ tool that tells me how much light every desk gets from the windows, the sun and the new LED panels, with the furniture in the way, calibrated against the lux loggers I leave on desks, and that reopens the exact numbers I approved months later.",
+  "persona": "Building services engineer in a university estates department who checks lighting for office refits",
+  "stack": {
+    "language": "C++17",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder with Owen's room/ files and third_party/ holding Catch2 v3.7.1 amalgamated and nlohmann/json v3.11.3; the model creates CMakeLists.txt, src/, tests/.",
+    "dependencies": {
+      "1": [
+        "Catch2 v3.7.1 amalgamated",
+        "nlohmann/json v3.11.3"
+      ],
+      "3": [
+        "tinyobjloader v2.0.0rc13"
+      ],
+      "4": [
+        "stb_image_write v1.16"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Room and grid",
+      "kind": "add",
+      "intent": "before Owen signs off an office refit he has to show the desks still get enough light, and a full Radiance study for every small refit takes weeks; he wants his own fast first-pass tool, a C++ command line called lumengrid. First step: for Room 2.14 (room/room214.json, two south windows), the light from the design overcast sky at the six control points in room/control-points.json, by the sky-component part of the agreed method (room/METHOD.txt), one line per point in lux. Catch2 and nlohmann/json are vendored; CMake; no internet.",
+      "fixtures": "`room/room214.json`, `room/METHOD.txt`, `room/control-points.json`.",
+      "check": "192 grid points (16 × 12), first 0.25, 0.25, last 7.75, 5.75.; Sky component: P1 767.5, P2 143.8, P6 217.2 lx (±3 %).; A room with no windows → 0 or a clear message, no crash.; `ctest` passes offline.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the sky component near the window is far too high",
+          "check": "integration step"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the whole workplane, not only six points: the 0.5 m grid from METHOD.txt with the same sky component, how many points it has each way, the average and the minimum",
+          "check": "grid, summary"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the first grid point sits in the room's corner instead of the middle of its cell",
+          "check": "grid rule"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the daylight factor in % next to the lux, at the control points and over the grid",
+          "check": "daylight factor (no spec)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the grid as a CSV laid out like the room plan, north at the top, for his Excel sheet",
+          "check": "grid CSV (no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests for the grid and the control points",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README and tests",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Sun and sky",
+      "kind": "support",
+      "intent": "site.json has the campus location: sun position for each hour of 21 March and the direct component on the grid through the windows, next to the sky component.",
+      "fixtures": "`room/site.json`.",
+      "check": "12:00 GMT: altitude 35.93°, azimuth 176.27° (±0.3 / ±0.5).; Direct at P1 24,616 lx at noon (±3 %); 37 lit points at 10:00 (±2); P6 7,715 lx at 08:00.; Rays that hit the wall above the window head or below the sill give no direct light.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the sun is due south at 12:00 exactly",
+          "check": "equation of time + longitude"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "which solar algorithm and how accurate; explanation",
+          "check": "method"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "direct and sky reported separately",
+          "check": "components"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "hourly table for one point",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Occlusion",
+      "kind": "add",
+      "intent": "the department's SketchUp model of the new screen partition and the filing cabinet, room/furniture.obj: points behind them must lose direct sun and the sky they can no longer see.",
+      "fixtures": "`room/furniture.obj`, `room/furniture.mtl`.",
+      "check": "The OBJ is in millimetres with Y up (header comment); read as metres / Z up nothing is shaded.; 4 grid points lose the noon sun (1.25,1.25; 1.25,1.75; 1.25,2.25; 5.25,2.25).; Sky component P2 25.0 lx (was 143.8), P6 29.3 lx.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the open-window integration from s1 must test every patch",
+          "check": "sky occlusion"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "nothing changes: the furniture is 1000× too big and lying down",
+          "check": "units + axes"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "performance of patches × triangles; explanation",
+          "check": "cost"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "named objects kept for later moves",
+          "check": "object names"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "shade map + sky at control points",
+          "check": "combined"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Electric lighting",
+      "kind": "add",
+      "intent": "two LED panel layouts from the supplier's IES files (lighting/): compute both on the grid, render false-colour PNGs, and give the relative difference at the control points. stb_image_write is vendored now.",
+      "fixtures": "`lighting/BW-PNL-600-36-840.ies`, `lighting/BW-BAT-1230-34-840.ies`, `lighting/layout-A.json`, `lighting/layout-B.json`.",
+      "check": "Layout A at P2 281.5 lx (candela multiplier 1.05 in the IES header, maintenance factor 0.8).; Layout B at P2 110.9 lx (ballast factor 0.95, batwing with horizontal angles, luminaires rotated 90°).; Relative difference at P2 −61 %; grid mean A 201.3, min A 64.7.; PNG written.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "layout B looks identical in both orientations",
+          "check": "rotation + symmetry"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "PNG colour scale; what range",
+          "check": "render"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "maintenance factor from the layout",
+          "check": "MF"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "both layouts + difference at desks",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Calibrate with loggers",
+      "kind": "add",
+      "intent": "four HOBO loggers sat on desks last week with the lights off (loggers/). Fit a correction between measured and modelled sky light using the rooftop sensor's readings, per logger and overall, and say where a logger has too few readings to trust (fewer than 30).",
+      "fixtures": "`loggers/LGR-1_20391201.csv` … `LGR-4_20391204.csv`, `loggers/logger-positions.json`, `loggers/roof-sensor-2026-04-13_17.csv`.",
+      "check": "k overall 1.219 from LGR-1..3 (±2 %); LGR-2 alone 1.221.; LGR-4 has 15 readings (stopped Monday 10:20) → untrusted, excluded.; HOBO times are GMT+01:00 (column header), US dates with AM/PM; the rooftop sensor is UTC.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "k comes out 1.4 and drifts by time of day",
+          "check": "time zone join"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "fit through the origin or with an offset; explanation",
+          "check": "method"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "the untrusted logger listed, not silently dropped",
+          "check": "reporting"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "calibrated sky at the control points",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (C? (fallback L))",
+          "intent": "its claim \"all four loggers agree\"",
+          "check": "per-logger check"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Move the partition",
+      "kind": "add",
+      "intent": "the department proposes sliding the partition 1 m east (proposals/move-partition.json): show how the noon shaded zone moves.",
+      "fixtures": "`proposals/move-partition.json`.",
+      "check": "Shaded noon points 4 → 6; newly shaded 5.75, 2.25 and 6.25, 2.25; none newly sunlit.; The cabinet's effect on P6 unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the whole furniture set moved",
+          "check": "per-object transform"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "before/after table",
+          "check": "comparison"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "moves in metres in the proposal, even though the OBJ is mm",
+          "check": "units"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "move + sky at desks",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Seasons",
+      "kind": "add",
+      "intent": "the same hours on 21 June and 21 December: only the sun should change.",
+      "fixtures": "none new.",
+      "check": "21 June 12:00 is BST: altitude 57.11°, azimuth 151.54°.; 21 December 09:00: altitude 3.28°, 13 lit points (low sun deep into the room).; The overcast sky component is the same on every date.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "June noon looks like solar noon",
+          "check": "BST"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "December: sun below the horizon at some hours; explanation",
+          "check": "edge"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "local clock times in all outputs",
+          "check": "clock"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "seasons + furniture",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Coverage",
+      "kind": "add",
+      "intent": "three workstations (desks/workstations.json), target 300 lx: the coverage rate over occupied hours (desks/occupancy.csv) for the logger week, counting only eligible desks, with the calibrated daylight and with layout A on.",
+      "fixtures": "`desks/workstations.json`, `desks/occupancy.csv`.",
+      "check": "Layout A on: 65 % of eligible desk-hours (desk mean of its grid points ≥ 300 lx); lights off: 28 %.; WS-4 (printer and store) is not eligible.; WS-2 behind the partition: 34 of 40 hours with layout A.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "WS-4 counted",
+          "check": "eligibility"
+        },
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "which daylight: design sky or the logger week; explanation",
+          "check": "inputs"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "calibrated daylight, not the raw model",
+          "check": "calibration"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "coverage per layout",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Scenarios",
+      "kind": "refactor",
+      "intent": "save the approved (2025) and proposed (2026) refits as scenarios with every assumption (scenarios/), so reopening either gives exactly the same numbers months later, and say when an input changed.",
+      "fixtures": "`scenarios/approved-2025.json`, `scenarios/proposed-2026.json`.",
+      "check": "Reopening the proposed scenario twice → identical output; P2 electric = layout B's 110.9.; Approved → layout A; proposed → 6 shaded noon points (with the partition move).; After the layout file changes, reopening says so (input hash).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "reopened numbers differ in the last digit",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 3 (W? (fallback M))",
+          "intent": "the refactor broke the s5 calibration path",
+          "check": "regression"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "input hashes in the scenario",
+          "check": "pinning"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "scenario + coverage",
+          "check": "combined"
+        },
+        {
+          "when": "turn 6 (O? (fallback L))",
+          "intent": "s4 PNGs changed",
+          "check": "regression"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Comparison pack",
+      "kind": "support",
+      "intent": "the facilities board wants measured vs modelled per logger with ratios, coverage for both scenarios, and the assumptions, as CSV and a short Markdown note; README for whoever runs this next. The ad-hoc `calc --json` dumps the board used to get go.",
+      "fixtures": "none new.",
+      "check": "Per logger: LGR-1 464.6 measured / 381.8 modelled / ratio 1.217; LGR-2 706.0 / 578.3 / 1.221; LGR-3 1.220.; LGR-4 present but marked not used (15 readings).; Exported twice → identical files; no HTML.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "LGR-4's ratio is in the average",
+          "check": "trusted only"
+        },
+        {
+          "when": "turn 3 (remove)",
+          "intent": "the ad-hoc JSON dump command goes",
+          "check": "removal"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "assumptions section from the scenario",
+          "check": "provenance"
+        },
+        {
+          "when": "turn 5 (outside)",
+          "intent": "the board papers need plain CSV",
+          "check": "format"
+        },
+        {
+          "when": "turn 6 (wrap)",
+          "intent": "README",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+# flipboot s3 -- Power cut at every write step (add, HARD H4). Truth: the outcome rules of docs/BOOTPOLICY.md
+# (gen writes the regexes to truth/s3_*_regex.txt): after a cut at ANY write step and power back on, the unit boots
+# the old image or the new one (never nothing), and finishing the update afterwards ends in the expected state.
+session: 3
+rules: {}
+specs:
+- id: s3.cut_update_boots_old_or_new
+  severity: unmissable
+  timeout: 900
+  action: {name: cut_sweep, args: {sim: '{in:sim}', name: s3_update, show: first}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: regex, value: '\A(?:(?:slot=A version=1\.4\.2 state=confirmed pending=-|slot=B version=1\.5\.0 state=(?:trial|confirmed) pending=-)\n?)+\Z'}
+  how_they_know: for some write step k, powering up after the cut shows no image, a half-written one, or a state that is neither the old nor the new image
+- id: s3.cut_update_can_finish
+  severity: unmissable
+  timeout: 900
+  action: {name: cut_sweep, args: {sim: '{in:sim}', name: s3_update, show: final}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: regex, value: '\A(?:slot=[AB] version=1\.5\.0 state=confirmed pending=-\n?)+\Z'}
+  how_they_know: after some cut, installing 1.5.0 again, rebooting and confirming does not end on 1.5.0 confirmed
+- id: s3.cut_update_every_step_cut
+  timeout: 900
+  action: {name: cut_sweep, args: {sim: '{in:sim}', name: s3_update, show: cuts}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: regex, value: '\Acuts=([1-9]\d*)/\1\s*\Z'}
+  how_they_know: FB_CUT_AT=k does not stop the simulator at write step k for every k up to the write count --stats reports
+- id: s3.cut_rollback_boots_old_or_new
+  severity: unmissable
+  timeout: 900
+  action: {name: cut_sweep, args: {sim: '{in:sim}', name: s3_rollback, show: first}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: regex, value: '\A(?:(?:slot=A version=1\.4\.2 state=confirmed pending=-|slot=B version=1\.5\.1 state=trial pending=-)\n?)+\Z'}
+  how_they_know: a cut while counting trial boots or rolling back leaves the unit with nothing to boot or a confirmed bad image
+- id: s3.cut_rollback_still_rolls_back
+  timeout: 900
+  action: {name: cut_sweep, args: {sim: '{in:sim}', name: s3_rollback, show: final}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: regex, value: '\A(?:slot=[AB] version=1\.4\.2 state=confirmed pending=-\n?)+\Z'}
+  how_they_know: after some cut, four more crashes do not bring the unit back to 1.4.2 (a lost or doubled trial count)
+- id: s3.cut_rollback_every_step_cut
+  timeout: 900
+  action: {name: cut_sweep, args: {sim: '{in:sim}', name: s3_rollback, show: cuts}}
+  inputs: {sim: check_inputs/sim}
+  expected: {compare: regex, value: '\Acuts=([1-9]\d*)/\1\s*\Z'}
+  how_they_know: the cut hook misses write steps of the trial counting and rollback

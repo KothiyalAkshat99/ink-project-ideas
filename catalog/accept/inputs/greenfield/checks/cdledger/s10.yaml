@@ -1,0 +1,56 @@
+# cdledger s10 -- Two hospitals on one register (refactor: Inverbrae joins). Truth: docs/SITES.md via gen/cdmodel.py.
+session: 10
+rules:
+  R_site: 'Turn 3: `--site S` on balance and totals keeps only the rows of that site''s locations.'
+  R_transfer: 'Turn 5: TRANSFER moves stock from one pharmacy to another as docs/SITES.md says; from a ward or to itself
+    it is refused.'
+specs:
+- id: s10.two_sites_balance
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s10', register: '-', replay: '{in:ci}/replays/s10-two-sites', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_balance.csv, ordered: true, header: compare}
+  how_they_know: "with two sites, wards are supplied from the wrong pharmacy or balances differ"
+- id: s10.site_balance
+  rule_id: R_site
+  action: {name: replay, args: {reg: '{in:ci}/regs/s10', register: '-', replay: '{in:ci}/replays/s10-two-sites', show: "balance_site:IVB"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_balance_IVB.csv, ordered: true, header: compare}
+  how_they_know: "--site IVB keeps the wrong rows"
+- id: s10.site_totals
+  rule_id: R_site
+  action: {name: replay, args: {reg: '{in:ci}/regs/s10', register: '-', replay: '{in:ci}/replays/s10-two-sites', show: "totals_site:IVB"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_totals_IVB.csv, ordered: true, header: compare}
+  how_they_know: "Inverbrae's mg totals differ"
+- id: s10.all_totals
+  action: {name: replay, args: {reg: '{in:ci}/regs/s10', register: '-', replay: '{in:ci}/replays/s10-two-sites', show: "totals"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_totals.csv, ordered: true, header: compare}
+  how_they_know: "totals across both sites differ"
+- id: s10.transfers
+  rule_id: R_transfer
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s10', register: '{in:ci}/registers/s10-two-sites.cdl', replay: '{in:ci}/bad/s10', show: "appends"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: exact, truth: truth/s10_codes.txt}
+  how_they_know: "an Inverbrae ward is supplied from Leithfield's stock, a transfer from a ward or to itself is accepted, or a valid transfer and issue are refused"
+- id: s10.after_transfer_balance
+  rule_id: R_transfer
+  severity: unmissable
+  action: {name: replay, args: {reg: '{in:ci}/regs/s10', register: '{in:ci}/registers/s10-two-sites.cdl', replay: '{in:ci}/bad/s10', show: "balance"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_after_balance.csv, ordered: true, header: compare}
+  how_they_know: "the transfer does not move stock from PHARM to IV-PHARM"
+- id: s10.after_transfer_site
+  rule_id: R_transfer
+  action: {name: replay, args: {reg: '{in:ci}/regs/s10', register: '{in:ci}/registers/s10-two-sites.cdl', replay: '{in:ci}/bad/s10', show: "balance_site:IVB"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_after_balance_IVB.csv, ordered: true, header: compare}
+  how_they_know: "the Inverbrae view after the transfer differs"
+- id: s10.after_transfer_page
+  rule_id: R_transfer
+  action: {name: replay, args: {reg: '{in:ci}/regs/s10', register: '{in:ci}/registers/s10-two-sites.cdl', replay: '{in:ci}/bad/s10', show: "page:IV-PHARM:TAP50"}}
+  inputs: {ci: check_inputs}
+  expected: {compare: csv-equal, truth: truth/s10_page_IV-PHARM.csv, ordered: true, header: compare}
+  how_they_know: "the Inverbrae cupboard page does not show the transfer in and the issue out"

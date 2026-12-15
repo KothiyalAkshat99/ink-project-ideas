@@ -1,0 +1,519 @@
+{
+ "version": 1,
+ "id": "yardplan",
+ "title": "Container depot yard stacking planner",
+ "collection": "new50",
+ "source": "new-ideas-50/README.md#16",
+ "about": "I plan the yard at a rail-road container depot where digs are close to 40 % of our reach-stacker lifts and the plan lives in the senior supervisor's head. What I'm after is an offline C++ program, run on the planning-room PC, that rebuilds the yard from the gate system's exports, checks our stacking rules, plans where each box goes against the first-free habit, shows a bay in a terminal for the shift, and answers what-if questions before the operations meeting.",
+ "persona": "Planning engineer at a fictional inland rail-road container depot in Moravia, the only engineer on site, ex rail-vehicle test-bench C++ developer, trusts numbers she can replay",
+ "stack": {
+  "language": "C++20 (g++ >= 12)",
+  "marker": "CMakeLists.txt",
+  "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4",
+  "test": "ctest --test-dir build --output-on-failure",
+  "starter": "Start with a CMake project building an executable named yardplan that prints its name and version, and a Catch2 test target registered with CTest; Catch2 (amalgamated) and nlohmann/json are vendored in third_party/.",
+  "dependencies": {
+   "1": [
+    "Catch2 3.7.1",
+    "nlohmann/json 3.11.3"
+   ],
+   "3": [
+    "FTXUI 5.0.0"
+   ]
+  }
+ },
+ "milestones": [
+  {
+   "theme": "Yard state from the gate export",
+   "kind": "add",
+   "intent": "digs, lifting boxes off a stack only to reach the one below, are close to 40 % of the depot's reach-stacker lifts, the yard plan lives in Radek's head and a second siding opens in April; Ivana wants her own C++ program, `yardplan`, that plans the yard so the stackers dig less. First step: rebuild the yard as it stands from the year-end stock-take (`yard/stocktake_2027-01-01.csv`) and the gate system's January export (`exports/gate_rail_2027-01.csv`) on `yard/layout.json`, and list which box stands in which slot. Libraries are in `third_party/`.",
+   "fixtures": "yard/layout.json; yard/STACKING_RULES.md; yard/stocktake_2027-01-01.csv; exports/gate_rail_2027-01.csv; exports/EXPORT_NOTES.md",
+   "check": "The yard at the end of January holds 314 boxes in the recorded slots although rail rows were keyed late; the six planted rule breaks are listed with R3/R4, R2, R4, R4 and R5; three resent rows are reported and skipped; OVSU3901941 is shown corrected to OVSU3981941; KTLU4171620's second exit is named; ZEFU4118188's bad check digit is reported; a run from the snapshot alone finds TGRU2187705 at A-01-1-1 under three boxes; ctest passes.",
+   "followups": [
+    {
+     "when": "turn 2 (B? (fallback Q))",
+     "intent": "Radek says 3 trains' worth of boxes are missing on the printout of 4 January (rows in file order)",
+     "check": "sorting by time"
+    },
+    {
+     "when": "turn 3 (add)",
+     "intent": "now the stacking rules: list every break of `yard/STACKING_RULES.md` in January with box, slot and R-number",
+     "check": "rule check"
+    },
+    {
+     "when": "turn 4 (add)",
+     "intent": "she wants to know what the gate export got wrong (`exports/EXPORT_NOTES.md`): a report on odd rows (sent twice, corrected numbers, boxes booked out that are not in the yard)",
+     "check": "odd-rows report"
+    },
+    {
+     "when": "turn 5 (Q)",
+     "intent": "how the program decides a box was sent twice (explain only)",
+     "check": "duplicate semantics"
+    },
+    {
+     "when": "turn 6 (add)",
+     "intent": "a look-up for one box: its slot and what stands on it",
+     "check": "look-up"
+    },
+    {
+     "when": "turn 7 (add)",
+     "intent": "rebuilding from New Year every morning is silly: save the yard as a snapshot (the stock-take's columns, the time in the file name) that the next run can start from",
+     "check": "X2 planted, round trip"
+    },
+    {
+     "when": "turn 8 (support)",
+     "intent": "the gate clerk says the OCR misreads numbers: check every number's check digit and report the bad ones",
+     "check": "ISO 6346"
+    },
+    {
+     "when": "turn 9 (M)",
+     "intent": "the bays in E are numbered from the other end on the new yard plan; nothing changes in the files",
+     "check": "layout robustness"
+    },
+    {
+     "when": "turn 10 (wrap)",
+     "intent": "README for the morning rebuild",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "Planner against first-free",
+   "kind": "add",
+   "intent": "now the real point: choose where each arriving box goes so that fewer boxes have to be dug out later; she has promised Radek a quarter fewer digs than his crew's way of stacking. Replay the first February week (`exports/gate_rail_2027-02.csv`, from the end-of-January yard) with the program choosing every slot and every dig move itself, expecting a box to be picked up with its booked train (`planning/timetable.txt`) or after last year's dwell median (`planning/dwell_2026.csv`). Write the plan as rows in the export's own format, so that the check against `yard/STACKING_RULES.md` can read it and find nothing.",
+   "fixtures": "yard/first_free.md; planning/timetable.txt; planning/dwell_2026.csv; exports/gate_rail_2027-02.csv",
+   "check": "All 813 arrivals are placed; the plan needs at most 75 % of the digs first-free needs on the same week (first-free 1188, so at most 891); first-free reproduces her note within 4 %; the plan passes the rule check; on a one-bay test yard the planner needs at most one dig where first-free needs 13.",
+   "followups": [
+    {
+     "when": "turn 2 (X)",
+     "intent": "the export for 46533 on 3 Feb says \"TR 46533 2027-02-03\" but the planner treats it like an import (estimate from dwell)",
+     "check": "train-booked estimate"
+    },
+    {
+     "when": "turn 3 (add)",
+     "intent": "the proof for Radek: his crew's way, first-free, as a planner option exactly as `yard/first_free.md` has it, and the week side by side: first-free, ours and what was really dug",
+     "check": "baseline, comparison"
+    },
+    {
+     "when": "turn 4 (B? (fallback Q))",
+     "intent": "a dug box was put back onto the stack being dug",
+     "check": "relocation rule"
+    },
+    {
+     "when": "turn 5 (add)",
+     "intent": "Radek picks a box and asks \"why there?\": for one arrival in the plan show the expected pickup, the slots that were allowed, and what each would have buried",
+     "check": "explained choice (no spec)"
+    },
+    {
+     "when": "turn 6 (add)",
+     "intent": "where do the digs still come from: digs per block and per import, export and empty, and the ten boxes that were dug out from under the most others",
+     "check": "dig report (no spec)"
+    },
+    {
+     "when": "turn 7 (L)",
+     "intent": "the week replay takes how long; a month?",
+     "check": "replay speed"
+    },
+    {
+     "when": "turn 8 (Q)",
+     "intent": "why first-free stacks so high so fast (explain only)",
+     "check": "scan order"
+    },
+    {
+     "when": "turn 9 (wrap)",
+     "intent": "README on the comparison",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "Bay view in the terminal",
+   "kind": "add",
+   "intent": "Radek won't read CSV files. He gets a terminal view on the planning-room PC (FTXUI is now in `third_party/`): pick a bay and a moment, and see the stacks the way they look from the aisle. The same screen can be written as text, so Ivana can paste a bay into a mail; A-01 on 3 February at 06:00 is the one they will compare with the yard.",
+   "fixtures": "planning/joblist_2027-02-03_morning.csv",
+   "check": "The print of bay A-01 at 3 Feb 06:00 shows its 11 boxes with the top tier on top; HMRU2310960 is found at E-04-2-1 under five boxes; the morning job list needs 83 digs (within one); moving a 40-footer into the 20-ft block C is refused naming R1 and a legal move is saved.",
+   "followups": [
+    {
+     "when": "turn 2 (B? (fallback Q))",
+     "intent": "the printed bay is upside down: the ground tier is on top",
+     "check": "drawing order"
+    },
+    {
+     "when": "turn 3 (add)",
+     "intent": "Radek plans the morning shift from it: the shift's next moves for `planning/joblist_2027-02-03_morning.csv` with the digs each pickup needs, dug boxes going where no later pickup is buried",
+     "check": "job list"
+    },
+    {
+     "when": "turn 4 (Q)",
+     "intent": "how the digs for the job list are counted (explain only)",
+     "check": "job digs rule"
+    },
+    {
+     "when": "turn 5 (add)",
+     "intent": "a trucker waits at the gate and only knows his number: type a box, get its slot and how many stand on it, and the view jumps to that bay with the box marked; part of a number offers the matches",
+     "check": "search"
+    },
+    {
+     "when": "turn 6 (add)",
+     "intent": "the supervisors enter manual moves in the view; checked against the rules and saved",
+     "check": "manual move, X2"
+    },
+    {
+     "when": "turn 7 (T)",
+     "intent": "a 40-footer typed into block C",
+     "check": "rule check on manual move"
+    },
+    {
+     "when": "turn 8 (wrap)",
+     "intent": "README for Radek",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "Haulier slots and wagon lists",
+   "kind": "support",
+   "intent": "the planner guesses pickups from last year's dwell times, but since February the hauliers book their truck slots on a portal. Use the bookings (`preadvice/haulier_slots_2027-02-08_14.csv`, Windows-1250 with Czech headers) as the expected pickup, each only from the moment it was made, and replay the second February week with them. Bookings that cannot be right, such as a mistyped box number or a box that never was at the depot, are reported.",
+   "fixtures": "preadvice/haulier_slots_2027-02-08_14.csv; rail/wagonlist_46512_2027-02-08.txt; rail/wagonlist_46512_2027-02-09.txt; rail/wagonlist_46512_2027-02-10.txt; rail/wagonlist_46512_2027-02-11.txt; rail/wagonlist_46512_2027-02-12.txt; rail/wagonlist_46533_2027-02-08.txt; rail/wagonlist_46533_2027-02-10.txt; rail/wagonlist_46533_2027-02-12.txt; rail/wagonlist_46553_2027-02-09.txt; rail/wagonlist_46553_2027-02-11.txt",
+   "check": "The report names PLKU3487199 (bad check digit) and KTLU4993448 (never at the depot); wagon 31 54 4557 108-3 is flagged; HMRU2342612 is expected Monday 06:00 after its rebooking; all 735 arrivals are placed with at most 65 % of first-free's 1063 digs.",
+   "followups": [
+    {
+     "when": "turn 2 (B? (fallback Q))",
+     "intent": "Dopravce names come out as garbage (Kovář, ŠTĚPÁN)",
+     "check": "cp1250 decoding"
+    },
+    {
+     "when": "turn 3 (B? (fallback Q: what happens when a haulier rebooks, explain only))",
+     "intent": "HMRU2342612 was planned for Tuesday although the haulier moved it to Monday",
+     "check": "latest booking wins"
+    },
+    {
+     "when": "turn 4 (add)",
+     "intent": "the rail operator now sends a wagon list per outbound train (`rail/wagonlist_<train>_<date>.txt`, fixed width): take those boxes from the list in loading order, from the moment it was sent, and check the wagon numbers, they mistype them",
+     "check": "wagon lists, UIC check digit"
+    },
+    {
+     "when": "turn 5 (add)",
+     "intent": "two hours before loading: for a train, its list against the yard, which boxes are not there and how many digs the ones that are there need",
+     "check": "loading check (no spec)"
+    },
+    {
+     "when": "turn 6 (add)",
+     "intent": "the hauliers swear they are on time: from the export and the bookings, trucks early, late or without a booking, per haulier over the week",
+     "check": "punctuality (no spec)"
+    },
+    {
+     "when": "turn 7 (Q)",
+     "intent": "could the planner have known a booking before it was made (explain only)",
+     "check": "no peeking"
+    },
+    {
+     "when": "turn 8 (wrap)",
+     "intent": "README on bookings",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "What-if replays",
+   "kind": "add",
+   "intent": "before the operations meeting Ivana needs \"what if\" answers, first the one that is certain to happen: the B bays 01-07 are resurfaced from Monday to Wednesday 18:00. The change is written in a scenario file (her JSON, `whatif/close_B_west.json`). Replay the second February week as it is and with the bays closed, and print both: base first, then the variant, then the change, for digs, lifts, peak boxes on site and pickups that wait for a closed bay.",
+   "fixtures": "whatif/close_B_west.json; whatif/late_46512.json; whatif/siding2_draft.json",
+   "check": "Closing B bays 1-7 leaves 8 pickups waiting; with 46512 18 h late the peak on site goes from 369 to 391; the draft siding takes ground positions from 872 to 980; a scenario naming a block that does not exist is refused.",
+   "followups": [
+    {
+     "when": "turn 2 (B? (fallback Q))",
+     "intent": "the closed bays still got boxes on Tuesday",
+     "check": "closure respected"
+    },
+    {
+     "when": "turn 3 (add)",
+     "intent": "the next worry is a train: 46512 comes 18 hours late on Thursday (`whatif/late_46512.json`), its boxes stay and the yard fills up; Mr Holub wants the peak with the hour it happens, not only the count",
+     "check": "delayed train, peak hour"
+    },
+    {
+     "when": "turn 4 (add)",
+     "intent": "the second siding is on the drawing board: run the week with the draft block (`whatif/siding2_draft.json`) and show the ground positions before and after; a scenario naming a block the layout does not have is refused",
+     "check": "added block, positions"
+    },
+    {
+     "when": "turn 5 (add)",
+     "intent": "bad things come together: several scenario files in one run, the late train during the resurfacing, with a column for each alone and for both",
+     "check": "combined scenarios (no spec)"
+    },
+    {
+     "when": "turn 6 (Q)",
+     "intent": "which KPIs depend on the planner and which on the events (explain only)",
+     "check": "KPI semantics"
+    },
+    {
+     "when": "turn 7 (C? (fallback L))",
+     "intent": "it claims the base column equals the plain replay → compare",
+     "check": "no shared state between runs"
+    },
+    {
+     "when": "turn 8 (wrap)",
+     "intent": "README on what-ifs",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "Rules as policy files",
+   "kind": "refactor",
+   "intent": "block S along siding 2 opened on 6 April (`yard/layout_2027-04.json`) with a rule no other block has: only full boxes for a train leaving within 48 hours. Ivana does not want yet another rule in the code. She has written Brezová's rules down as a file, `policies/brezova.json`, the new one included: the rebuild, the rule check, the planner and the what-ifs take their rules from it, and for the weeks before April nothing changes. Then plan the week of 12 April with it.",
+   "fixtures": "policies/README.md; policies/brezova.json; policies/lipnik.json; policies/first_free.json; yard/layout_2027-04.json; exports/gate_rail_2027-03.csv; exports/gate_rail_2027-04.csv",
+   "check": "The 31 January yard checked against Lipník's rules lists exactly 26 R2 and 10 R4 boxes; a policy with a misspelt key is refused naming it; the 12-18 April week places 987 arrivals with no rule break (also in block S) and at most 75 % of first-free's 1417 digs; first-free as a policy gives 1417 within 4 %.",
+   "followups": [
+    {
+     "when": "turn 2 (X)",
+     "intent": "the S rule needs the box's train time inside the rule check",
+     "check": "rule depends on the estimator"
+    },
+    {
+     "when": "turn 3 (add)",
+     "intent": "the supervisors' first-free becomes a policy as well (`policies/first_free.json`): the file says which planner to use, and it digs as much as the old option did",
+     "check": "planner choice in the file"
+    },
+    {
+     "when": "turn 4 (Q)",
+     "intent": "what had to change for two rule sets to run side by side (explain only)",
+     "check": "design"
+    },
+    {
+     "when": "turn 5 (add)",
+     "intent": "she mistyped a key and nobody noticed: read a policy strictly by `policies/README.md`, naming the key that is unknown or missing, a wrong type, or a block the layout does not have",
+     "check": "strict keys"
+    },
+    {
+     "when": "turn 6 (add)",
+     "intent": "Mr Holub's question: check the yard as it stands against a policy, Lipník's rules (`policies/lipnik.json`) on our January yard",
+     "check": "static check"
+    },
+    {
+     "when": "turn 7 (add)",
+     "intent": "and what would Lipník's rules cost us: one command that runs the same week under two policies, the keys that differ, and digs, lifts and boxes without a slot side by side",
+     "check": "two policies compared (no spec)"
+    },
+    {
+     "when": "turn 8 (B? (fallback Q))",
+     "intent": "an empty landed in S in the April replay",
+     "check": "rail-block rule"
+    },
+    {
+     "when": "turn 9 (wrap)",
+     "intent": "README on policies",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "A year in seconds",
+   "kind": "optimise",
+   "intent": "Mr Holub wants answers about a whole year for the board, and the program was built for weeks. 2026 is one file, `exports/history/gate_rail_2026.csv` (132,000 rows), starting from `yard/stocktake_2026-01-01.csv`; rebuilding it takes minutes today. Get the rebuild of the year under 10 seconds and within the office PC's memory (1 GB), ending on the stock-take of 1 January 2027 box for box.",
+   "fixtures": "yard/stocktake_2026-01-01.csv; exports/history/gate_rail_2026.csv",
+   "check": "The 2026 rebuild ends exactly at the 2027 stock-take within 10 s and 1 GB; the yard of 14 Sep 2026 06:00 and the 365 day-end counts match; the planner year places 40,796 arrivals within 30 s with at most 75 % of first-free's 62,713 digs.",
+   "followups": [
+    {
+     "when": "turn 2 (L)",
+     "intent": "now the planner over the same year: it takes minutes, the board meeting needs it under 30 seconds, and it must not plan any worse than before",
+     "check": "planner speed"
+    },
+    {
+     "when": "turn 3 (B? (fallback Q))",
+     "intent": "the faster version gives a different count for March",
+     "check": "equivalence"
+    },
+    {
+     "when": "turn 4 (add)",
+     "intent": "the yard as it stood at any moment of the year without replaying from scratch",
+     "check": "time travel"
+    },
+    {
+     "when": "turn 5 (add)",
+     "intent": "boxes on site at the end of every day for the board",
+     "check": "daily report"
+    },
+    {
+     "when": "turn 6 (add)",
+     "intent": "the board's table: 2026 under Brezová's and Lipník's policy and with two what-ifs, four runs from one command, at once on the PC's cores, one column each",
+     "check": "four variants in one run (no spec)"
+    },
+    {
+     "when": "turn 7 (Q)",
+     "intent": "where the time goes now (explain only)",
+     "check": "profile"
+    },
+    {
+     "when": "turn 8 (wrap)",
+     "intent": "README on long runs",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "Night-shift re-marshalling",
+   "kind": "add",
+   "intent": "From the 22:00 yard and tomorrow's truck slots and wagon lists, a move list for the night driver (at most 40 moves, nothing in the dangerous-goods block, every rule kept) that cuts tomorrow's digs, with digs tomorrow before and after as her note defines it.",
+   "fixtures": "planning/night_shift.md; preadvice/haulier_slots_2027-05-20.csv; rail/wagonlist_46512_2027-05-20.txt; rail/wagonlist_46553_2027-05-20.txt; rail/wagonlist_46573_2027-05-20.txt; exports/gate_rail_2027-05.csv",
+   "check": "For 20 May the count before the night is 100 digs; after the list it is at most 85 with no more than 40 moves; on a test yard with two booked boxes under three others three moves bring it from 3 to 0.",
+   "followups": [
+    {
+     "when": "turn 2 (B? (fallback Q))",
+     "intent": "a night move put a box on top of one picked at 06:15",
+     "check": "destination cost"
+    },
+    {
+     "when": "turn 3 (add)",
+     "intent": "the driver spends half the night driving between blocks: order the list so he changes block as little as possible without spoiling the result, and print it by block with from, to and box, to take into the cab",
+     "check": "driving order (no spec)"
+    },
+    {
+     "when": "turn 4 (M)",
+     "intent": "nothing in S either at night (the siding is being worked)",
+     "check": "extra forbidden block"
+    },
+    {
+     "when": "turn 5 (add)",
+     "intent": "at 23:00 the operator cancels a train: redo the list for what is left of the night, given the moves already done and without that train, and say what changes",
+     "check": "replanning in the night (no spec)"
+    },
+    {
+     "when": "turn 6 (L)",
+     "intent": "the search takes minutes",
+     "check": "incremental cost"
+    },
+    {
+     "when": "turn 7 (Q)",
+     "intent": "why the 40th move gains less than the first (explain only)",
+     "check": "diminishing returns"
+    },
+    {
+     "when": "turn 8 (T)",
+     "intent": "the test yard on paper",
+     "check": "exactness"
+    },
+    {
+     "when": "turn 9 (wrap)",
+     "intent": "README for the night driver",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "Reefer racks and the summer surge",
+   "kind": "reliability",
+   "intent": "the reefer technician found running reefers unplugged all summer. Since 1 June there are racks with sockets (`yard/power_2027-06.json`), and a running reefer has to stand on one; `yard/reefer_racks.md` says what counts as running and what may stand in a rack stack (rule R8). Check June and July as they really happened, from her saved yard of 31 May 22:00 (`state/yard_2027-05-31_2200.csv`), and list every break of R8 next to the other stacking rules.",
+   "fixtures": "yard/power_2027-06.json; yard/reefer_racks.md; state/yard_2027-05-31_2200.csv; exports/gate_rail_2027-06.csv; exports/gate_rail_2027-07.csv",
+   "check": "June-July as recorded shows exactly 151 unpowered placements; the July plan has no rule break; July needs at most 80 % of first-free's 6,316 digs; on a six-socket test rack the last two of eight reefers are listed as waiting and placed when sockets free.",
+   "followups": [
+    {
+     "when": "turn 2 (B? (fallback Q))",
+     "intent": "the empty reefers were counted as unplugged",
+     "check": "running vs empty reefer"
+    },
+    {
+     "when": "turn 3 (add)",
+     "intent": "now plan it right: replay July with the planner keeping every running reefer powered, also after a dig, dry boxes off the racks, and reefers without a free socket waiting at the gate genset in turn, each one listed; digs well below first-free's",
+     "check": "planner with racks, waiting queue"
+    },
+    {
+     "when": "turn 4 (X)",
+     "intent": "a reefer dug out of a full rack has nowhere powered to go",
+     "check": "\"no slot\" as an outcome"
+    },
+    {
+     "when": "turn 5 (reliability)",
+     "intent": "the set temperature has a decimal comma; \"-0,5\" was read as no temperature",
+     "check": "decimal comma"
+    },
+    {
+     "when": "turn 6 (add)",
+     "intent": "should the depot buy another rack: waiting hours per reefer and per haulier in July, the peak of running reefers, and how many sockets per length class would have meant no waiting",
+     "check": "socket demand (no spec)"
+    },
+    {
+     "when": "turn 7 (Q)",
+     "intent": "what happens to a reefer waiting at the genset when the racks stay full (explain only)",
+     "check": "queue semantics"
+    },
+    {
+     "when": "turn 8 (T)",
+     "intent": "the six-socket test rack",
+     "check": "exact waits"
+    },
+    {
+     "when": "turn 9 (wrap)",
+     "intent": "README on reefers",
+     "check": "—"
+    }
+   ]
+  },
+  {
+   "theme": "Saved state as a log",
+   "kind": "refactor",
+   "intent": "two power cuts in a storm, and once the saved yard was gone: the program rewrites one file, and three supervisors now move boxes in it. The saved state becomes a log that is only ever added to: each import and each manual move is one record with its time and user, and the yard is what the log adds up to. After a power cut it loses at most the move that was being written, and says so.",
+   "fixtures": "state/yard_2027-03-31_2200.csv; state/yard_2027-04-30_2200.csv; state/yard_2027-05-31_2200.csv; state/yard_2027-06-30_2200.csv",
+   "check": "After conversion the yards of 30 June and 30 April equal her old saves; the history of PLKU3457953 names rk and A-02-1-4 and undo puts it back; with the log cut inside the last record, reopening keeps rk's move, drops jv's half-written one and does not crash.",
+   "followups": [
+    {
+     "when": "turn 2 (B? (fallback Q))",
+     "intent": "after a power cut the program refuses the whole file",
+     "check": "torn tail"
+    },
+    {
+     "when": "turn 3 (add)",
+     "intent": "Mr Holub asks who moved a box and when: the history of a box out of the log, every slot it stood in, from where, by whom, and the same for a bay over a day",
+     "check": "history"
+    },
+    {
+     "when": "turn 4 (add)",
+     "intent": "Radek wants to take back a wrong move: undo, as its own record in the log, refused with the reason when the box or its old slot has been touched since",
+     "check": "undo"
+    },
+    {
+     "when": "turn 5 (add)",
+     "intent": "her old saves (`state/yard_*.csv`, March to June) must not be lost: convert them into the log, so the yard of any save can be looked at again; between two saves nothing is known, and the history says \"as saved\"",
+     "check": "conversion (X2)"
+    },
+    {
+     "when": "turn 6 (L)",
+     "intent": "a log of half a year takes long to open: write a snapshot into it every so often and start from the last good one, with the same yard as a full read",
+     "check": "snapshots (no spec)"
+    },
+    {
+     "when": "turn 7 (Q)",
+     "intent": "what happens to two supervisors moving at once (explain only)",
+     "check": "single writer"
+    },
+    {
+     "when": "turn 8 (refactor)",
+     "intent": "the bay view and the CLI use the same saved state",
+     "check": "one code path"
+    },
+    {
+     "when": "turn 9 (wrap)",
+     "intent": "README for the supervisors",
+     "check": "—"
+    }
+   ]
+  }
+ ],
+ "followups": [
+  {
+   "when": "after milestone 3",
+   "intent": "Radek wants the boxes on site longer than 14 days listed per block so he can chase the hauliers.",
+   "check": "The list's days on site follow from the arrival column of the snapshot, and its count per block sums to the boxes that qualify."
+  },
+  {
+   "when": "after milestone 6",
+   "intent": "A compare command that runs Brezová's and Lipník's policies on the same week and prints both KPI columns side by side.",
+   "check": "Each column equals a separate run with that policy alone."
+  },
+  {
+   "when": "after milestone 10",
+   "intent": "Compact the log into a fresh snapshot once a month without losing the history needed for undo of the last day.",
+   "check": "The yard after compaction is unchanged and the log file is smaller."
+  }
+ ]
+}

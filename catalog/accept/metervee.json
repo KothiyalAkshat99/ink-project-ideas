@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "id": "metervee",
+  "title": "metervee - interval meter data validation, estimation and editing",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#24",
+  "about": "I am a meter data analyst at an electricity retailer with about 20,000 commercial sites. Billing disputes go back months and nothing records which interval value was estimated, how, or why. I want a Go tool that loads NEM12 and NEM13 files, validates every interval, estimates gaps with auditable methods, never overwrites an original, and gives the complaints team one export per dispute.",
+  "persona": "Meter data analyst (they/them) at an electricity retailer; came from billing operations and writes Go for the data team's loaders",
+  "stack": {
+    "language": "Go 1.23 (go test, vendored modules); modernc.org/sqlite from s1, BurntSushi/toml from s6",
+    "marker": "go.mod",
+    "build": "go build -mod=vendor -o bin/metervee ./cmd/metervee",
+    "test": "go test -mod=vendor ./...",
+    "starter": "Empty project folder with Jordan's nem12/, master/ and notes/ folders and a vendor/ directory holding modernc.org/sqlite (BurntSushi/toml is added to vendor/ before s6). The model creates the module (go.mod, cmd/metervee). No network.",
+    "dependencies": {
+      "1": [
+        "modernc.org/sqlite v1.34.4"
+      ],
+      "6": [
+        "github.com/BurntSushi/toml v1.4.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "NEM12 into a store",
+      "kind": "add",
+      "intent": "Jordan is starting `metervee` in Go. Billing disputes at the retailer go back months, and today nothing records which interval value was estimated, how or why; they want one tool that keeps every value as the metering provider sent it and can show its history later. First step: load the NEM12 file `nem12/MDPNORTH_NEM12_20250120_20250331.csv` into a SQLite store (Go modules from vendor/, no network), say what was loaded, and show one NMI's day: its interval values and the day's total.",
+      "fixtures": "nem12/MDPNORTH_NEM12_20250120_20250331.csv; master/sites.csv",
+      "check": "A site's day totals 102.47 kWh; all 12 NMIs load; substituted intervals keep their flag; register reads are stored; a malformed file gives an error."
+    },
+    {
+      "theme": "Validation",
+      "kind": "add",
+      "intent": "Jordan finds holes in the interval data only when a bill is disputed. They wrote down validation rules (`notes/validation_rules.txt`); the first one the store should check is GAP, on every NMI of the loaded file, each result kept with its rule, NMI, date and interval so that it can be asked for again.",
+      "fixtures": "notes/validation_rules.txt",
+      "check": "Gaps, a missing day, a zero run, a spike at its interval and a 5 % register mismatch are reported; a period with a gap is not register-checked; a clean site is clean."
+    },
+    {
+      "theme": "Estimation with versions",
+      "kind": "add",
+      "intent": "the gaps are found, now they have to be filled without anybody losing track of what was real. First the short ones: the `linear` rule of `notes/estimation_rules.txt` for gaps of one to four intervals, as at Parkway Florists on 12 March. The value the provider sent is never changed; an estimate is a new version next to it that says it was made by that method.",
+      "fixtures": "notes/estimation_rules.txt; profiles/class_profiles.csv",
+      "check": "A short gap gets the straight line, a long gap inside a register period the scaled class profile, a missing day the four previous same weekdays."
+    },
+    {
+      "theme": "Local time across the DST change",
+      "kind": "reliability",
+      "intent": "MDPSOUTH's last file (`nem12/MDPSOUTH_NEM12_20250928_20251012.csv`) has a day with 46 intervals and every day after it sits an hour off: their new system writes local time since the daylight saving change, the provider's email says so (`notes/MDPSOUTH_dst_email.txt`) and they will not resend. The store runs on market time without DST. Jordan wants such a file recognised when it is loaded and its values put where they belong, and the load summary to say so.",
+      "fixtures": "nem12/MDPSOUTH_NEM12_20250928_20251012.csv; notes/MDPSOUTH_dst_email.txt",
+      "check": "The change day and the days after it total right in market time, the repair is reported, and the hour lost at the end is a gap."
+    },
+    {
+      "theme": "Dispute export",
+      "kind": "add",
+      "intent": "the complaints team answers disputes from a spreadsheet somebody rebuilds by hand. They need one export per NMI and period out of the store: every version of every interval side by side with method, reason and time. The first they ask for is Brennan Joinery on 18 March, where the gap was estimated from the class profile.",
+      "fixtures": "none new",
+      "check": "The disputed day shows the original missing values next to the estimate and its method, and no method that was not used."
+    },
+    {
+      "theme": "Contract estimation rules",
+      "kind": "refactor",
+      "intent": "Harbour Cold Stores' supply agreement says how their gaps are to be estimated, and metervee has one rule for everyone in the code. The first line of `config/customer_overrides.txt` is theirs: linear for gaps of up to eight intervals. The choice of method should come from a rule set that can be edited, with an override per customer; everybody without one stays on the rules of `notes/estimation_rules.txt` and gets the same values as today.",
+      "fixtures": "config/customer_overrides.txt",
+      "check": "The cold store's six-interval gap is linear, the mall's like-day uses six weeks, and everyone else's estimates are unchanged."
+    },
+    {
+      "theme": "NEM13 reads and 5-minute NEM12",
+      "kind": "support",
+      "intent": "the retailer takes over small sites whose meters send no intervals, only a reading now and then: NEM13 accumulation files. Jordan has the first one (`nem13/MDPWEST_NEM13_2025Q1.csv`) and wants it in the same store, with the energy of such an NMI shown like that of any other site.",
+      "fixtures": "nem13/MDPWEST_NEM13_2025Q1.csv; nem12/MDPNORTH_NEM12_5MIN_20250301_20250314.csv",
+      "check": "Accumulation reads give the right energy, including a register that rolled over; a 288-interval day totals right and its spike is found at 14:10."
+    },
+    {
+      "theme": "Class profiles lose the dispute",
+      "kind": "remove",
+      "intent": "billing dispute D-2025-117 is lost: the ombudsman's reviewer says a class profile describes the average of many sites and not this one (`notes/dispute_D-2025-117.txt`). First the method itself goes, out of the code, the rule set and the help, so that a gap like Brennan Joinery's on 18 March is estimated by the methods that remain. The estimates already in the store stay as they are for the moment.",
+      "fixtures": "notes/dispute_D-2025-117.txt",
+      "check": "The disputed day is now estimated like-day, the export shows the withdrawn and the new version, and other estimates are unchanged."
+    },
+    {
+      "theme": "Three years for the whole book",
+      "kind": "optimise",
+      "intent": "every time a rule changes the whole book has to be validated again, and for that the tool is far too slow. A slice of it is in `bulk/`: 1,000 NMIs, three years of 30-minute data in 36 gzipped monthly files. Once loaded, revalidating all of it (gaps, zero runs, spikes) has to take less than a minute, with the same results as before.",
+      "fixtures": "bulk/ (generated, 1,000 NMIs x 3 years)",
+      "check": "The injected zero run and spikes are found, and revalidating 52.6 million intervals takes under a minute."
+    },
+    {
+      "theme": "Late actuals",
+      "kind": "support",
+      "intent": "MDPNORTH has sent the real values for the gaps after all (`nem12/MDPNORTH_NEM12_LATE_20250410.csv`). An actual that arrives late takes the place of the estimate, as a new version like everything else, and Jordan wants to see after loading which estimates were replaced, the estimate next to the actual.",
+      "fixtures": "nem12/MDPNORTH_NEM12_LATE_20250410.csv",
+      "check": "All five estimated gaps are replaced and the mean absolute error per method is reported."
+    }
+  ]
+}

@@ -1,0 +1,406 @@
+{
+  "version": 1,
+  "id": "ranked-paper-folding-clearance-simulator",
+  "collection": "shortlist",
+  "title": "creasecheck: carton fold and clearance checker from DXF dielines",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I design folding cartons. Our CAD unfolds at zero thickness, so new tuck-end and crash-lock designs jam on the folder-gluer with 400 micron board. I am writing a C++ command-line checker that folds our DXF dielines with real board thickness, finds where panels clash and at what angle, and prints a fold proof for the sample room.",
+  "persona": "Structural packaging engineer at a folding-carton plant who writes C++ utilities",
+  "stack": {
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Start with a CMake project building a creasecheck executable that prints its name and one GoogleTest test, using the vendored googletest in third_party/.",
+    "dependencies": {
+      "1": [
+        "GoogleTest 1.15.2 (third_party/googletest-1.15.2)"
+      ],
+      "2": [
+        "Eigen 3.4.0 (third_party/eigen-3.4.0)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Load a dieline",
+      "kind": "support",
+      "intent": "new tuck-end and crash-lock boxes keep jamming on the folder-gluer, because the plant's CAD unfolds at zero thickness and 400 µm board does not; Elif wants her own C++ command-line checker, `creasecheck`, that the sample room can run on every revision. First: read `dielines/sleeve4.dxf` (panels from the CUT outline split by CREASE lines, labels on ANNO) and print which panels each hinge joins. GoogleTest is in `third_party/`.",
+      "fixtures": "dielines/sleeve4.dxf; rules/FOLDING_RULES.md",
+      "check": "Hinge/panel pairs match by label, including an unseen file whose outline is separate LINEs.",
+      "followups": [
+        {
+          "when": "turn 3 (add)",
+          "intent": "each panel's size next to its name, width × height in mm and area, so she can hold the list against the spec sheet",
+          "check": "panel list (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "check a drawing before anyone folds it: a crease that stops short of the outline, a panel or crease without a label, two with the same label, each named with its position",
+          "check": "drawing check (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "One fold",
+      "kind": "add",
+      "intent": "the sample room writes every fold down on a sheet (`sequences/fs_sleeve_one.txt`: the base panel, then one crease and its angle per step). Have `creasecheck` fold the dieline by such a sheet, as if the board had no thickness for now, and print where the control points in `dielines/sleeve4_control_points.csv` end up. Which way plus and minus turn is in `rules/FOLDING_RULES.md`. Eigen is now in `third_party/`.",
+      "fixtures": "dielines/sleeve4_control_points.csv; sequences/fs_sleeve_one.txt; boards/boards.csv",
+      "check": "Control points match within 0.01 mm, including a mountain fold on an unseen dieline.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "a crease with a minus angle turns its panel up instead of down",
+          "check": "sign"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "on the bench she folds crease by crease and measures as she goes: print the points after every step, with the angle each crease stands at, not only the end state",
+          "check": "step listing (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the technician mistypes sheets: check a sheet against its dieline before folding, naming the line for a crease or base panel that is not in the drawing, an angle past 180 or a step number out of order",
+          "check": "sheet check (no spec)"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "the technician holds the carton by another panel than the one on the sheet: choose the base when folding, and have the points come out relative to that panel",
+          "check": "base panel (no spec)"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "why moving one crease carries the panels behind it along (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README for what changed",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Board thickness",
+      "kind": "add",
+      "intent": "on real board the folded panels do not sit where the zero-thickness fold puts them. Give the fold a caliper: the same one-crease sheet on 350 µm and 600 µm board (`boards/boards.csv`), with the crease turning about the face that `rules/FOLDING_RULES.md` names.",
+      "fixtures": "sequences/fs_sleeve_closed.txt",
+      "check": "Control points match for 350 and 600 micron board and for the closed tube on the sheet's board.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the folded panel sits inside the base panel's board by one caliper",
+          "check": "pivot"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now the whole sleeve: run the closed-tube sheet (`sequences/fs_sleeve_closed.txt`) on the board the sheet itself names, and say whether the tube closes, with the gap between the glue flap and the front",
+          "check": "closed tube"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "customers ask for inside sizes: the closed sleeve over every grade in `boards/boards.csv`, inside width and depth against the nominal, so she sees which grade needs an allowance",
+          "check": "grade table (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why a valley and a mountain fold turn about different faces (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README for what changed",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Clash detection",
+      "kind": "add",
+      "intent": "the tuck-end sample (`dielines/tuck3.dxf`) jams when the sample room folds it by sheet A (`sequences/fs_tuck3_A.txt`): the top panel seems to hit the dust flap. Go through the sheet on its own board and say after each step which panels overlap; what counts as an overlap is in `rules/FOLDING_RULES.md`.",
+      "fixtures": "dielines/tuck3.dxf; sequences/fs_tuck3_A.txt",
+      "check": "The dust flap and top panel clash from about 79.0 degrees at step 3; the side wall does not clash.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the side wall standing up next to the front is reported as a clash",
+          "check": "hinged neighbours"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "knowing the step is not enough to set the machine: sweep each crease while it turns and give the angle at which each clash starts, to 0.1°, including one that comes and goes inside a step",
+          "check": "onset"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "is it a scrape or a crash: for each clashing pair the deepest overlap in mm and the angle where it is reached, worst first",
+          "check": "depth (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why checking only the end of a step can miss a clash (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README for what changed",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Fold order",
+      "kind": "add",
+      "intent": "the sample room and the line argue about the order: sheet A (`sequences/fs_tuck3_A.txt`) tucks the dust flap first, sheet B (`sequences/fs_tuck3_B.txt`) the top panel. Both close the same carton. Put their clash profiles side by side, step by step, with the crease turned, the panels that newly clash and the angle it starts.",
+      "fixtures": "sequences/fs_tuck3_B.txt",
+      "check": "Both step profiles match: clash step, pairs and onset angles.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "a clash that was already there in step 3 is reported again in step 4",
+          "check": "new clashes only"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "neither order is clean, so is there one that is: try every order of the four creases to the same end angles and rank them, clean ones first, then by how late the clash starts",
+          "check": "order search (no spec)"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "the folder-gluer always turns H1 first and cannot do H3 before H2: let her pin creases or say which comes before which, and search only the orders the machine can run",
+          "check": "constraints (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why order B clashes almost as soon as the flap moves (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README for what changed",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Reverse scores",
+      "kind": "add",
+      "intent": "the revised sleeve (`dielines/sleeve4_rev.dxf`) has two reverse scores, drawn on their own layer CREASE_REV, and they fold the other way from the rest. Fold it by its sheet (`sequences/fs_sleeve_rev.txt`) with that respected; normal creases stay as they are.",
+      "fixtures": "dielines/sleeve4_rev.dxf; sequences/fs_sleeve_rev.txt",
+      "check": "Control points of a sleeve with two reverse creases match; the normal sleeve is unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the reverse-scored panels fold up instead of down",
+          "check": "sign"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the drawing office sends revisions without saying what changed: compare two dielines (`dielines/sleeve4.dxf` and `dielines/sleeve4_rev.dxf`) and list creases that changed layer or moved, and panels that changed size, came or went",
+          "check": "drawing comparison (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the technician should not have to work out signs: turn a sheet and its dieline into bench instructions, one line per step with the crease, the panel that moves, up or down on the table, and from which angle to which",
+          "check": "bench instructions (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "why a board is reverse-scored at all and what that does to the pivot (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README for what changed",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Crash-lock folds",
+      "kind": "support",
+      "intent": "crash-lock bottoms are the next design that jams. The base (`dielines/crashlock_base.dxf`) is new in one way: its glue flap hangs on a diagonal crease, K2, and folds back under the lock panel as a mountain. Fold K2 alone, to -170°, on GC1-400 and print its control points (`dielines/crashlock_control_points.csv`).",
+      "fixtures": "dielines/crashlock_base.dxf; dielines/crashlock_control_points.csv; sequences/fs_crashlock.txt",
+      "check": "Control points match with sheet angles as per-crease targets, not increments.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the glue flap turns about a line parallel to the edge, not about the diagonal",
+          "check": "axis"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "then the real sheet (`sequences/fs_crashlock.txt`): it pre-breaks K1 to 135°, lays it flat again and only later locks it down, so K1 turns three times; run it, and show per crease the angle after each step and how far it has been worked in total, since over-worked board cracks",
+          "check": "pre-break, targets (X2)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a crash-lock base goes through the gluer flat: after any step give the height and footprint of the pack on the base panel and name the panels above a height she sets for the nip",
+          "check": "pack height (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what would go wrong if the angles on a sheet were added up (explain only)",
+          "check": "X2"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README for what changed",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Prototypes",
+      "kind": "add",
+      "intent": "the drawing office moved the dust crease (`dielines/tuck3_rev.dxf`), and the packaging buyer wants to turn the folded carton on screen before anyone cuts a sample. Export the folded state of a dieline, sheet and board as an OBJ with real board thickness. The files go into git, so the same input must always write the same bytes.",
+      "fixtures": "dielines/tuck3_rev.dxf",
+      "check": "The reopened OBJ is byte-identical, exports are reproducible, and the bounding box matches.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "exporting twice gives two different files in git",
+          "check": "reproducible output"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "she keeps losing which sheet and board went with which drawing: save a design as a project (dieline, sheet, board) and reopen it by name, with the reopened one giving the identical OBJ; save the original and the revision",
+          "check": "projects"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the office edits a drawing after she has saved it: a project keeps its own copy, reopening says that the source has changed since, and she can take the new drawing in as the next revision",
+          "check": "revisions (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "did the revision help: compare two saved projects, box size, clash per step and start angle side by side",
+          "check": "comparison (no spec)"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "saving a project half-way (full disk, Ctrl-C) must not damage the one already there",
+          "check": "safe saving (no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "README for what changed",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Uncertain caliper",
+      "kind": "add",
+      "intent": "the mill does not deliver 400 µm, it delivers 380 to 420 (`boards/mill_sheet_GC1-400.txt`), and the revised tuck box passed here and still jammed on one reel. Check the folded carton over the mill sheet's range: each pair of panels is clear, clashing, or uncertain when its verdict changes inside the range.",
+      "fixtures": "boards/mill_sheet_GC1-400.txt",
+      "check": "The revised dust flap is uncertain against the top panel; the original clashes across the range.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "a pair that clashes at both ends is called uncertain",
+          "check": "verdicts"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "purchasing asks what they may accept: for every uncertain pair the caliper at which the verdict flips, to 1 µm, and on which side it is safe",
+          "check": "flip caliper (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the range has to reach the fold order too: the step profile of a sheet at the thin and the thick end side by side, each step clear, uncertain or clashing with its earliest and latest start angle; sheets A and B on the revision",
+          "check": "range profile (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "whether checking only the two ends is enough (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README for what changed",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Fold proof",
+      "kind": "add",
+      "intent": "the sample room still folds from a photo. Print the approved sequence as a fold proof: one SVG per step showing the carton as it stands after that step, with the step number and a scale bar in mm.",
+      "fixtures": "none new",
+      "check": "Four valid SVGs labelled steps 1-4 with scale bars; tests pass.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the panels at the back are drawn over the ones in front",
+          "check": "drawing order"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the proof should warn as well as show: on the step where panels clash, mark the two panels and write the start angle next to them, and mark the uncertain ones differently",
+          "check": "clash marks (no spec)"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the customer's buyer signs one page: all steps on a single A4 sheet with a title block (design, board, mill range, sheet number, verdict) and a place to sign",
+          "check": "sign-off sheet (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "which view angle shows a tuck box best (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README for the sample room: from a drawing to a printed proof",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+# furnaced s1 -- A recipe language (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/furnaced.json.
+session: 1
+rules:
+  R_register: 'Turn 2: recipes are stored with version and approval; the register lists them.'
+  R_diff: 'Turn 3: a diff between two versions of a recipe shows the changed setpoints and soak times.'
+specs:
+- id: s1.check_ok
+  severity: unmissable
+  action:
+    name: recipe_check
+    args:
+      files:
+      - '{in:q3}'
+      - '{in:q10}'
+      - '{in:t4}'
+  inputs:
+    q2: samples/recipes/Q-4140-HARDEN_v2.rcp
+    q3: samples/recipes/Q-4140-HARDEN_v3.rcp
+    q10: samples/recipes/Q-1045-HARDEN_v1.rcp
+    t4: samples/recipes/T-4140-TEMPER_v1.rcp
+  expected:
+  - compare: contains
+    value:
+    - Q-4140-HARDEN
+    - Q-1045-HARDEN
+    - T-4140-TEMPER
+  - compare: regex
+    value: (?i)\A(?![\s\S]*(\berror\s*:|\b[1-9]\d*\s+errors?\b))
+  how_they_know: her three good recipes are rejected
+- id: s1.check_bad
+  action:
+    name: recipe_check
+    args:
+      files:
+      - '{in:bad}'
+  inputs:
+    bad: check_inputs/bad_recipe.rcp
+  expected:
+  - compare: regex
+    value: (?i)version
+  - compare: regex
+    value: (?i)approv
+  - compare: regex
+    value: (?i)band
+  - compare: regex
+    value: (?i)class
+  - compare: regex
+    value: (?i)soak
+  how_they_know: a recipe with no version or approval, a bad class, an inverted band and two soaks at one temperature passes
+    the checker
+- id: s1.diff
+  rule_id: R_diff
+  action:
+    name: recipe_diff
+    args:
+      old: '{in:q2}'
+      new: '{in:q3}'
+  inputs:
+    q2: samples/recipes/Q-4140-HARDEN_v2.rcp
+    q3: samples/recipes/Q-4140-HARDEN_v3.rcp
+    q10: samples/recipes/Q-1045-HARDEN_v1.rcp
+    t4: samples/recipes/T-4140-TEMPER_v1.rcp
+  expected:
+  - compare: contains
+    value:
+    - '860'
+    - '845'
+    - '50'
+    - '60'
+  how_they_know: the diff of Q-4140 v2 and v3 does not show the setpoint going 860 to 845 C and the soak 50 to 60 min
+- id: s1.register
+  rule_id: R_register
+  action:
+    name: recipe_list
+    args:
+      files:
+      - '{in:q3}'
+      - '{in:q10}'
+      - '{in:t4}'
+      - '{in:q2}'
+  inputs:
+    q2: samples/recipes/Q-4140-HARDEN_v2.rcp
+    q3: samples/recipes/Q-4140-HARDEN_v3.rcp
+    q10: samples/recipes/Q-1045-HARDEN_v1.rcp
+    t4: samples/recipes/T-4140-TEMPER_v1.rcp
+  expected:
+  - compare: regex
+    value: Q-4140-HARDEN[^\n]*\b3\b
+  - compare: regex
+    value: (?m)KH|2025-04-14
+  how_they_know: the register does not show Q-4140 at version 3 with its approval
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails

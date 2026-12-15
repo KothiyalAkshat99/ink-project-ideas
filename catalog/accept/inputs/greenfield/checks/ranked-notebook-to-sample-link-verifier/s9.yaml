@@ -1,0 +1,57 @@
+# s9 -- Interrupted review (reliability, X3). Truth: truth/truth.json (s9).
+session: 9
+rules:
+  R_damaged_log: 'Turn 3 (reliability): a damaged last line of the decision log is skipped with a warning and the answers before it still count.'
+  R_replay_stale: 'Turn 4 (add): on a corrected export a saved decision counts only if its note is still held and the vial is still a free candidate; otherwise it is reported as stale and the note is worked out again.'
+specs:
+- id: s9.reopen_keeps_decisions
+  severity: unmissable
+  action:
+    name: reopen
+    args:
+      first: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}', decisions: '{in:k}'}
+  inputs: &all {a: samples/campana-otono-2026/odk/tablet-A.csv, b: samples/campana-otono-2026/odk/tablet-B.csv,
+    i: samples/campana-otono-2026/intake/recepcion_2026-04-08.csv, s: samples/campana-otono-2026/trip/streams.csv,
+    g: samples/campana-otono-2026/trip/crewB_gpsmap66s_2026-04.gpx, d: samples/campana-otono-2026/trip/descartes.csv,
+    k: check_inputs/decisions_s9.csv, r: samples/campana-otono-2026/odk/tablet-B_reexport_2026-04-14.csv}
+  expected:
+  - {compare: regex, value: '(?i)^(?![^\n]*\bheld\b)[^\n]*VAL-26-012-A[^\n]*b48a712e-48c2-490a-b734-1a14110c78be'}
+  - {compare: regex, value: '(?i)^(?![^\n]*\bheld\b)[^\n]*CRU-26-017-B[^\n]*0cd214a6-a97c-46d1-b89d-9bdf72913b59'}
+  - {compare: regex, value: '(?i)CRU-26-012-A[^\n]*held'}
+  how_they_know: she reopens the tool after the laptop restart and her picks from the morning are gone
+  notes: truth s9.reopen (her pick VAL-26-012-A for the CRU note is wrong but must be kept as decided)
+- id: s9.replay_on_reexport
+  rule_id: R_replay_stale
+  action:
+    name: reopen
+    args:
+      first: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}', decisions: '{in:k}'}
+      then_notes: ['{in:a}', '{in:r}']
+  inputs: *all
+  expected:
+  - {compare: regex, value: '(?i)^(?![^\n]*(\bheld\b|b48a712e))[^\n]*VAL-26-012-A[^\n]*2840a18f-7321-4a03-96c6-76403322d712'}
+  - {compare: regex, value: '(?i)^(?![^\n]*(\bheld\b|2840a18f))[^\n]*CRU-26-012-A[^\n]*b48a712e-48c2-490a-b734-1a14110c78be'}
+  - {compare: regex, of: all, value: '(?i)(stale|no longer|out of date|outdated|not applied|superseded|obsolete|dropped)'}
+  how_they_know: after the 14 April re-export VAL-26-012-A has its own full-code form, yet her old pick still ties it
+    to the CRU form (or to both), and nothing tells her the decision no longer applies
+  notes: truth s9.replay
+- id: s9.damaged_log
+  rule_id: R_damaged_log
+  action:
+    name: reopen
+    args:
+      first: {notes: ['{in:a}', '{in:b}'], intake: '{in:i}', streams: '{in:s}', gpx: '{in:g}', discards: '{in:d}', answers: "1\n1\n1\n1\n"}
+      damage_store: true
+  inputs: *all
+  expected:
+  - {compare: no-crash}
+  - {compare: regex, of: all, value: '(?i)(damag|corrupt|incomplete|truncat|skipp|unreadable|could not (read|parse)|invalid|broken|partial line)'}
+  - {compare: regex, value: '(?i)^(?![^\n]*\bheld\b)[^\n]*VAL-26-017-B[^\n]*a13231d8-3036-4db4-b74d-31f2a614828c|^(?![^\n]*\bheld\b)[^\n]*CRU-26-017-B[^\n]*0cd214a6-a97c-46d1-b89d-9bdf72913b59'}
+  how_they_know: the laptop died while saving the fourth answer; on restart the tool crashes, or silently loses all
+    four answers
+  timeout: 120
+  notes: at most the last saved answer is lost; at least one of the two 017-B picks survives whichever order the questions came in
+- id: s9.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: npx vitest run fails

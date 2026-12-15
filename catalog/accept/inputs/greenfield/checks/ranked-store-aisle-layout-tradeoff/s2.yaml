@@ -1,0 +1,38 @@
+# aislesim s2 -- Shopper path (add). Hand-written 2026-12-11. Routes: 300 mm off fixtures, square corners (notes/how_i_measure_walks.txt).
+session: 2
+rules:
+  R_more_routes: 'Turn 4: any list of points from waypoints.toml, e.g. door -> dairy -> checkout, legs printed.'
+  R_goods_in: 'Turn 5: a walk that starts at the goods-in door at the back.'
+specs:
+- id: s2.door_bakery_till3
+  severity: unmissable
+  action: {name: walk_route, args: {plan: '{in:plan}', waypoints: '{in:wp}', via: [entrance, bakery_bay, till_3]}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf, wp: samples/store112/routes/waypoints.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s2.entrance_bakery_till3_m, tol: 0.15, match: any}
+  notes: rounded (not mitred) offsets give ~44.39 m and fail on purpose; the persona's rule is squared corners
+  how_they_know: her own scale-rule measurement of door -> bakery -> till 3 on rev C is about 45 m and the tool's differs
+- id: s2.door_till1
+  action: {name: walk_route, args: {plan: '{in:plan}', waypoints: '{in:wp}', via: [entrance, till_1]}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf, wp: samples/store112/routes/waypoints.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s2.entrance_till1_m, tol: 0.15, match: any}
+  how_they_know: the walk from the door to till 1 along the front is about 14 m on the plan
+- id: s2.door_dairy_checkout
+  rule_id: R_more_routes
+  action: {name: walk_route, args: {plan: '{in:plan}', waypoints: '{in:wp}', via: [entrance, dairy_back, checkout]}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf, wp: samples/store112/routes/waypoints.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s2.entrance_dairy_checkout_m, tol: 0.2, match: any}
+  how_they_know: door to the dairy chillers and back to the checkouts is about 56 m by hand
+- id: s2.goods_in_till6
+  rule_id: R_goods_in
+  action: {name: walk_route, args: {plan: '{in:plan}', waypoints: '{in:wp}', via: [goods_in, till_6]}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf, wp: samples/store112/routes/waypoints.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s2.goods_in_till6_m, tol: 0.15, match: any}
+  how_they_know: from the goods-in door down the right side past the freezers to till 6 is about 21.7 m
+- id: s2.unknown_point
+  hunt_only: true
+  action: {name: walk_route, args: {plan: '{in:plan}', waypoints: '{in:wp}', via: [entrance, florist]}}
+  inputs: {plan: samples/store112/cad/store112_salesfloor_A_rev-C.dxf, wp: samples/store112/routes/waypoints.toml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)florist'}
+  how_they_know: she typed a point that isn't in the file and got a traceback (or a number) instead of the point's name

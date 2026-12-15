@@ -1,0 +1,31 @@
+# wetplan s7 -- Locked decisions (reliability). Truth: truth/s7_locked_plan.csv (full closure, A04 locked in SH).
+session: 7
+rules:
+  R_bad_lock: 'Turn 3-5: a lock that cannot work (too small, wrong power, booked) is refused with the reason.'
+specs:
+- id: s7.locked_full_plan
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: full, kit: '{in:kit}', carry: '{in:carry}',
+      locks: [A04=SH]}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv, kit: samples/fest/kit-list.csv,
+    carry: samples/fest/carry-times.csv}
+  expected: {compare: csv-equal, truth: truth/s7_locked_plan.csv}
+  how_they_know: with the Mayor confirmed in the sports hall, the drummers lose the hall and the choir gets it; he reads the moves
+- id: s7.lock_holds
+  severity: unmissable
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: full, locks: [A04=SH]}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv}
+  expected: {compare: regex, value: '(?m)^A04,SH,13:35,14:05'}
+  how_they_know: he confirmed the Mayor's welcome in the Sports Hall and the re-run moved it
+- id: s7.locked_rerun_identical
+  action: {name: rain_plan, args: {plan: '{in:plan}', rooms: '{in:rooms}', profile: full, locks: [A04=SH]}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv}
+  expected: {compare: same-bytes-twice}
+  how_they_know: two runs after confirming gave different plans
+- id: s7.impossible_lock_refused
+  rule_id: R_bad_lock
+  action: {name: lock_activity, args: {plan: '{in:plan}', rooms: '{in:rooms}', activity: A06, room: F01, profile: full}}
+  inputs: {plan: samples/fest/festival-2027.yaml, rooms: samples/fest/centre-rooms.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)capacity|too small|\b40\b|\b180\b|32A|power'}
+  how_they_know: the tribute band draws 180 standing and Studio 2 holds 40 with a 13A supply; the lock was accepted

@@ -1,0 +1,141 @@
+# trail-stitch s6 -- Preserve annotations while editing (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 6
+rules:
+  R_wpt_export: the waypoints go out with the exported GPX and appear on the map views
+specs:
+- id: s6.shelter_anchor_time
+  severity: major
+  action:
+    name: edit_walk
+    args:
+      files:
+      - '{in:f}'
+      edits: []
+      show: waypoints
+  inputs:
+    f: samples/walks/2026-06-14_rotstock/watch_2026-06-14.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^[^\n]*Shelter[^\n]*07:13:05|^[^\n]*07:13:05[^\n]*Shelter
+  how_they_know: she reached the shelter on the second pass at 07:13 by her watch; the waypoint's own time says so too
+- id: s6.shelter_not_first_pass
+  severity: major
+  action:
+    name: edit_walk
+    args:
+      files:
+      - '{in:f}'
+      edits: []
+      show: waypoints
+  inputs:
+    f: samples/walks/2026-06-14_rotstock/watch_2026-06-14.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?![\s\S]*(?:Shelter[^\n]*07:07:20|07:07:20[^\n]*Shelter))[\s\S]*
+  how_they_know: on the first pass at 07:07 she walked past below the shelter; tying it there puts the stop on the wrong leg
+- id: s6.remove_duplicate_points
+  severity: major
+  action:
+    name: edit_walk
+    args:
+      files:
+      - '{in:f}'
+      edits:
+      - remove segment 2
+      show: summary
+  inputs:
+    f: samples/walks/2026-06-14_rotstock/watch_2026-06-14.gpx
+  expected:
+  - compare: numeric
+    of: result
+    value: 384
+    match: any
+  how_they_know: the watch re-sent 40 fixes after a sync; without that copy the walk has 384 fixes
+- id: s6.remove_duplicate_distance
+  severity: major
+  action:
+    name: edit_walk
+    args:
+      files:
+      - '{in:f}'
+      edits:
+      - remove segment 2
+      show: summary
+  inputs:
+    f: samples/walks/2026-06-14_rotstock/watch_2026-06-14.gpx
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s6.json
+    key: distance_unique_m
+    rel_tol: 0.01
+  how_they_know: her own script on the fixes without the copy gives about 1.9 km
+- id: s6.anchors_survive_removal
+  severity: major
+  action:
+    name: edit_walk
+    args:
+      files:
+      - '{in:f}'
+      edits:
+      - remove segment 2
+      show: waypoints
+  inputs:
+    f: samples/walks/2026-06-14_rotstock/watch_2026-06-14.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^[^\n]*Shelter[^\n]*07:13:05|^[^\n]*07:13:05[^\n]*Shelter
+  - compare: regex
+    of: result
+    value: (?m)^[^\n]*Spring[^\n]*07:02:05|^[^\n]*07:02:05[^\n]*Spring
+  how_they_know: after removing the copy the spring and the shelter are still at 07:02 and 07:13, not shifted 40 fixes along
+- id: s6.export_waypoints
+  severity: major
+  action:
+    name: export_gpx
+    args:
+      files:
+      - '{in:f}'
+      prefer: ''
+      edits:
+      - remove segment 2
+      part: gpx
+  rule_id: R_wpt_export
+  inputs:
+    f: samples/walks/2026-06-14_rotstock/watch_2026-06-14.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: \A(?:(?:(?!<wpt\b)[\s\S])*+(?:<wpt\b)){2}(?:(?!<wpt\b)[\s\S])*+\Z
+  - compare: regex
+    of: result
+    value: Shelter Rotstock
+  - compare: regex
+    of: result
+    value: Spring
+  how_they_know: the exported GPX must carry both stops so the shelter shows up in her other map app
+- id: s6.view_shows_stops
+  severity: minor
+  action:
+    name: render_view
+    args:
+      files:
+      - '{in:f}'
+      view: whole
+      place: ''
+      part: svg
+  rule_id: R_wpt_export
+  inputs:
+    f: samples/walks/2026-06-14_rotstock/watch_2026-06-14.gpx
+  expected:
+  - compare: regex
+    of: result
+    value: Shelter
+  - compare: regex
+    of: result
+    value: Spring
+  how_they_know: on the map of the walk both named stops are labelled

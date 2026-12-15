@@ -1,0 +1,120 @@
+# stationrun s5 -- Limits versions on every result (add). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/stationrun.json.
+session: 5
+rules:
+  R_by_version: 'Turn 3: a report of results by limits version.'
+specs:
+- id: s5.customer_limits
+  severity: unmissable
+  timeout: 300
+  action:
+    name: run_lot
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:nor}'
+      profile: '{in:b13}'
+      queue: '{in:q13}'
+      dmm: A
+      policy: ''
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+    nor: samples/limits/SB-200_revC_NORRVIK.csv
+    hal: samples/limits/SB-200_revC_KELBROOK.csv
+    b13: samples/bench/boards_lot2513.csv
+    q13: samples/queues/lot2513.txt
+    stB: samples/config/station_B.ini
+  expected:
+  - compare: regex
+    value: SB2-25-004303[^\n]*\bFAIL\b
+  - compare: regex
+    value: SB2-25-004306[^\n]*\bFAIL\b
+  - compare: regex
+    value: SB2-25-004309[^\n]*\bFAIL\b
+  - compare: regex
+    value: SB2-25-004301[^\n]*\bPASS\b
+  - compare: regex
+    value: SB2-25-004302[^\n]*\bPASS\b
+  - compare: regex
+    value: SB2-25-004304[^\n]*\bPASS\b
+  how_they_know: Norrvik's tighter V3V3 and VREF limits do not fail the three boards they should
+- id: s5.hash_stamped
+  timeout: 300
+  action:
+    name: run_lot_records
+    args:
+      station: '{in:stA}'
+      plan: '{in:plan}'
+      limits: '{in:nor}'
+      profile: '{in:b13}'
+      queue: '{in:q13}'
+      dmm: A
+      policy: ''
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+    nor: samples/limits/SB-200_revC_NORRVIK.csv
+    hal: samples/limits/SB-200_revC_KELBROOK.csv
+    b13: samples/bench/boards_lot2513.csv
+    q13: samples/queues/lot2513.txt
+    stB: samples/config/station_B.ini
+  expected:
+  - compare: contains
+    value:
+    - e7eea8d2a763
+    - 4e92db8bea63
+  - compare: regex
+    value: \A(?![\s\S]*5b0f3f89986e)
+  how_they_know: the records do not carry the SHA-256 of the limits file and plan they ran under
+- id: s5.by_version
+  rule_id: R_by_version
+  timeout: 600
+  action:
+    name: report
+    args:
+      runs:
+      - station: '{in:stA}'
+        plan: '{in:plan}'
+        limits: '{in:hal}'
+        profile: '{in:b13}'
+        queue: '{in:q13}'
+        dmm: A
+        policy: ''
+      - station: '{in:stB}'
+        plan: '{in:plan}'
+        limits: '{in:nor}'
+        profile: '{in:b13}'
+        queue: '{in:q13}'
+        dmm: A
+        policy: ''
+  inputs:
+    stA: samples/config/station_A.ini
+    plan: samples/plans/SB-200_revC.plan
+    lim: samples/limits/SB-200_revC_ALL.csv
+    b11: samples/bench/boards_lot2511.csv
+    q11: samples/queues/lot2511.txt
+    nor: samples/limits/SB-200_revC_NORRVIK.csv
+    hal: samples/limits/SB-200_revC_KELBROOK.csv
+    b13: samples/bench/boards_lot2513.csv
+    q13: samples/queues/lot2513.txt
+    stB: samples/config/station_B.ini
+  expected:
+  - compare: regex
+    value: (?i)NORRVIK[^\n]*\b7\b
+  - compare: regex
+    value: (?i)KELBROOK[^\n]*\b10\b
+  how_they_know: results are not separated by limits version (Kelbrook 10 of 10, Norrvik 7 of 10)
+- id: s5.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails

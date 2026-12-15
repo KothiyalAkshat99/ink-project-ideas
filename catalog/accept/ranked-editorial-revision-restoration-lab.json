@@ -1,0 +1,389 @@
+{
+  "version": 1,
+  "id": "ranked-editorial-revision-restoration-lab",
+  "collection": "shortlist",
+  "title": "stet: accept, reject and restore editorial changes across manuscript rounds",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I'm the production editor at a small university press. Our chapters go through rounds (volume editor's draft, copy-edit, reply) and Word's tracked changes are lost once we convert to Pandoc Markdown, so I am writing a TypeScript CLI that lists the edits between rounds, lets me accept, reject or restore them one by one and keeps the decisions in git with the manuscript.",
+  "persona": "Production editor at a small university press who scripts the press's TypeScript Markdown pipeline and wants editorial decisions stored with the manuscript",
+  "stack": {
+    "language": "TypeScript",
+    "marker": "package.json",
+    "build": "npm ci --offline && npx tsc -p .",
+    "test": "npx vitest run",
+    "starter": "A TypeScript Node package stet with a commander CLI in src/cli.ts compiled to dist/, a tsconfig.json and one vitest smoke test.",
+    "dependencies": {
+      "1": [
+        "commander",
+        "typescript",
+        "@types/node",
+        "vitest"
+      ],
+      "2": [
+        "diff",
+        "@types/diff"
+      ],
+      "7": [
+        "remark-parse",
+        "unified"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read the rounds",
+      "kind": "add",
+      "intent": "late rounds keep undoing copy-edits (\"stet that\") and Word's tracked changes are lost once a chapter is converted to Markdown, so he wants `stet`, a TypeScript CLI that keeps the editorial decisions on a manuscript next to it. First: chapter 4 (`manuscript/ch04/`) has three rounds (volume editor's draft r1, copy-edit r2, reply r3); load them in order and give each a stable id from its file hash and round name. commander, typescript and vitest are in the offline npm cache; no internet.",
+      "fixtures": "manuscript/ch04/r1.md; manuscript/ch04/r2.md; manuscript/ch04/r3.md",
+      "check": "r1, r2, r3 in order; ids identical on rerun; a BOM + CRLF round does not crash.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "ids change after a checkout",
+          "check": "hash of content"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why not use git commit ids (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "word and paragraph counts per round, and print any paragraph of any round by its number",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a house-style check of a round (`notes/house_style.md`): straight quotes, double hyphens and hyphens in number ranges, each with its paragraph number and the words around it",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "vitest",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "List the edits",
+      "kind": "add",
+      "intent": "show every change between two rounds as separate edits (inserts, deletes, replacements), with tokens and edits counted as in `notes/stet_rules.md`; a re-punctuation is not a rewrite of the sentence. Only the list for now: moved paragraphs, accepting and the evidence copy are for later. diff (jsdiff) is now installed.",
+      "fixtures": "manuscript/notes/stet_rules.md; manuscript/notes/house_style.md",
+      "check": "Paragraph 5 shows whcih to which and a comma as two edits; paragraph 12 en dashes; r2 to r3 sentence in paragraph 20.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "¶5 shown as one sentence-long replacement",
+          "check": "segmentation"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why spaces are tokens (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "sort the edits into house style (dashes, quotes), other punctuation, spelling slips and wording, and list one sort only, so that he reads the wording changes first",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the same list as JSON for his pipeline, where every edit has an id that stays the same from run to run",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "identical rounds",
+          "check": "empty"
+        }
+      ]
+    },
+    {
+      "theme": "Accept some",
+      "kind": "add",
+      "intent": "accept the copy-editor's changes in paragraphs 3 and 7 only and write the result; nothing else may change.",
+      "fixtures": "manuscript/ch04/r1.md; manuscript/ch04/r2.md",
+      "check": "Output byte-exact (sha256).",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "an extra newline at the end",
+          "check": "exact output"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what \"paragraph 7\" means after a move (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "keep the decisions in a file next to the chapter: a later accept adds to it, and the text can be written again from the rounds and that file alone",
+          "check": "decision file (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "decide on one edit instead of a whole paragraph: accept or reject it as it stands in the listing, change his mind later, and a status of what is accepted, rejected and still pending",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Moved text",
+      "kind": "add",
+      "intent": "the copy editor moved paragraph 9 after 10 and fixed a typo inside it; treat the move and the fix as two edits; rejecting the move must say the fix depends on it.",
+      "fixtures": "manuscript/ch04/r2.md",
+      "check": "Dependency reported; accepting all edits gives round 2 exactly.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the move shows as delete + insert",
+          "check": "move detection"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "accepting the fix without the move (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a shortcut for chapters he trusts: accept everything from a round in one go; the written text must then be that round exactly",
+          "check": "accept-all = r2 (R_accept_all); the shortcut s10 removes"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "for any edit show what hangs on it, and let him decide an edit together with everything that depends on it",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "a paragraph moved twice",
+          "check": "edge"
+        }
+      ]
+    },
+    {
+      "theme": "Stet",
+      "kind": "reliability",
+      "intent": "the volume editor wants paragraph 12 restored as in round 1 (`notes/ch04_author_note.txt`), but the copy editor's en-dash fixes in it stay; do it on top of round 3 and write the text.",
+      "fixtures": "manuscript/notes/ch04_author_note.txt",
+      "check": "Output byte-exact.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the en dashes vanished",
+          "check": "selective keep"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "how the keep rule is stored (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (reliability)",
+          "intent": "undo the restore, also when other decisions were taken after it, and get exactly the text from before",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a short reply he can send to the volume editor: which wording came back in the paragraph, which later fixes stayed and why",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "restore one sentence of a paragraph instead of all of it",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Review loop",
+      "kind": "add",
+      "intent": "deciding edits one command at a time is slow. Step through the pending edits of a chapter in the terminal with a (accept), r (reject), s (skip), q (quit), and write the text from what he decided there.",
+      "fixtures": "manuscript/ch04/r1.md; manuscript/ch04/r2.md",
+      "check": "All rejected gives round 1 exactly; all accepted gives round 2 exactly.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "keys from a pipe are ignored",
+          "check": "stdin handling"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "raw mode vs line mode (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "show each edit in its place: the whole sentence with the changed words marked, the paragraph number, and how many edits are left",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "go back to the edit before and change the answer, and jump to a paragraph",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "Ctrl-C mid-review: what he decided so far stays and the terminal works normally afterwards",
+          "check": "exit cleanly"
+        }
+      ]
+    },
+    {
+      "theme": "Same sentence twice",
+      "kind": "support",
+      "intent": "chapter 9 (`manuscript/ch09/`) repeats a definition in the Headnote and the Notes; the copy editor curled the quotes in the Notes copy only. Edits to one copy must never land on the other: anchor edits to sections. remark-parse and unified are now installed.",
+      "fixtures": "manuscript/ch09/r1.md; manuscript/ch09/r2.md",
+      "check": "Accepting only Notes paragraph 1 is byte-exact and leaves the Headnote copy untouched.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the Headnote changed",
+          "check": "first-match bug"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "section + paragraph vs character offsets (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "list and status by section: how many edits are pending in each, and accept or reject a whole section at once",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "find the passages that occur more than once in a chapter, with section and paragraph, and flag the ones where the copy editor changed only one copy",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Crash mid-review",
+      "kind": "reliability",
+      "intent": "his laptop died halfway through reviewing chapter 9 and he no longer knows what he had decided. Every key he pressed before a crash must still count when he reopens the review, and the status says how many edits are decided, accepted and rejected.",
+      "fixtures": "manuscript/ch09/r1.md; manuscript/ch09/r2.md",
+      "check": "Five keys then SIGKILL gives five decisions, four accepted; vitest green.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the decision file is empty after a kill",
+          "check": "write-through"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "append-only log vs rewrite (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (reliability)",
+          "intent": "a decision file that is itself damaged (last line cut off in the middle, or a stray line from a git merge): keep the good decisions and say which lines were dropped",
+          "check": "recovery (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "reopening goes on at the first edit not yet decided and shows the last few decisions, so he can check them before he continues",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the same chapter open in two terminals: the second one must not overwrite the first; say who has it open and offer read-only",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests",
+          "check": "no spec"
+        }
+      ]
+    },
+    {
+      "theme": "Whole book",
+      "kind": "optimise",
+      "intent": "run it over all 14 chapters (`manuscript/ch01`–`ch14`, about 90k words) in seconds, with the same edits per chapter as before.",
+      "fixtures": "manuscript/ch01/r1.md; manuscript/ch14/r2.md",
+      "check": "Accept-all per chapter equals its round 2; under 20 seconds.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "one chapter takes 30 s",
+          "check": "quadratic diff"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "where the time goes (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 4 (optimise)",
+          "intent": "run it again after one chapter changed: only that chapter is worked out anew (the round ids tell), the others come from the last run",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "one page on the whole book: per chapter the edits by sort, accepted, rejected and pending, and the chapters that still need him",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (L)",
+          "intent": "use the other cores, and keep an eye on memory",
+          "check": "speed"
+        }
+      ]
+    },
+    {
+      "theme": "Hand-off to the typesetter",
+      "kind": "remove",
+      "intent": "chapter 4 goes to the typesetter next, and from now on every change in a chapter must have been decided by a person. Remove the old shortcut that accepts everything from a round in one go, from the commands, the help and the README; whoever still types it is told to use the review. The whole-book run stays as it is.",
+      "fixtures": "manuscript/ch04/r1.md; manuscript/notes/stet_rules.md",
+      "check": "Accepted text byte-exact; evidence marks accepted and rejected edits; the shortcut is gone.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "export a chapter for the typesetter: the accepted text, and an evidence copy with every decision marked as in `stet_rules.md`, both rebuilt from the decision file",
+          "check": "export (R_evidence_export)"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the evidence copy lists only accepted edits",
+          "check": "completeness"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what the typesetter needs (explain only)",
+          "check": "explanation only"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "chapters that went through the shortcut earlier: find the decisions taken in one go and put them back to pending, keeping the ones he made himself",
+          "check": "(no spec)"
+        },
+        {
+          "when": "turn 6 (support)",
+          "intent": "a guide for the freelance copy editors: from receiving a round to sending back decisions",
+          "check": "handover"
+        },
+        {
+          "when": "turn 7 (M)",
+          "intent": "export with no decisions",
+          "check": "edge"
+        }
+      ]
+    }
+  ]
+}

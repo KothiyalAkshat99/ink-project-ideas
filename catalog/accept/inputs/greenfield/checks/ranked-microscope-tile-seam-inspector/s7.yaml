@@ -1,0 +1,114 @@
+# seamcheck s7 -- Blending (add). Truth: truth/seamcheck.json.
+session: 7
+rules:
+  R_cosine: 'Turn 3: a cosine ramp as an option next to the linear one.'
+specs:
+- id: s7.linear
+  severity: unmissable
+  action:
+    name: stitch
+    args:
+      dir: '{in:dir}'
+      blend: linear
+      tiffpx: '{in:px}'
+      points:
+      - 232,128
+  inputs:
+    dir: samples/scans/s7
+    px: check_inputs/tiffpx.py
+  expected:
+    compare: regex
+    value: px 232,128 = (14[7-9]\d|15\d\d)\b
+  how_they_know: 8 px into the 32 px overlap a linear ramp gives about 1531 (1000 to 3000); the preview has another value
+- id: s7.size
+  action:
+    name: stitch
+    args:
+      dir: '{in:dir}'
+      blend: linear
+      tiffpx: '{in:px}'
+      points:
+      - 100,128
+  inputs:
+    dir: samples/scans/s7
+    px: check_inputs/tiffpx.py
+  expected:
+  - compare: contains
+    value: size 480 256 bits 16
+  - compare: contains
+    value: px 100,128 = 1000
+  how_they_know: the stitched 16-bit image is not 480 x 256 or the left tile is not passed through unchanged
+- id: s7.centre
+  action:
+    name: stitch
+    args:
+      dir: '{in:dir}'
+      blend: linear
+      tiffpx: '{in:px}'
+      points:
+      - 240,128
+  inputs:
+    dir: samples/scans/s7
+    px: check_inputs/tiffpx.py
+  expected:
+    compare: regex
+    value: px 240,128 = (19[6-9]\d|20[0-3]\d)\b
+  how_they_know: the middle of the overlap is not the average (about 2000)
+- id: s7.raw_untouched
+  severity: unmissable
+  action:
+    name: stitch
+    args:
+      dir: '{in:dir}'
+      blend: linear
+      tiffpx: '{in:px}'
+      points:
+      - 0,0
+  inputs:
+    dir: samples/scans/s7
+    px: check_inputs/tiffpx.py
+  expected:
+    compare: contains
+    value:
+    - a0cbc1c3c5c9afeec2627966586b34aa937da321cc0f28052f00756dfd97e30c
+    - ff4ae46739bdd0f1fd89b6c9f1ed731e273216ad91a958e94f293db09fae1ce1
+  how_they_know: the raw tiles were rewritten by stitching
+- id: s7.cosine
+  rule_id: R_cosine
+  action:
+    name: stitch
+    args:
+      dir: '{in:dir}'
+      blend: cosine
+      tiffpx: '{in:px}'
+      points:
+      - 232,128
+  inputs:
+    dir: samples/scans/s7
+    px: check_inputs/tiffpx.py
+  expected:
+    compare: regex
+    value: px 232,128 = (12[7-9]\d|13[0-8]\d)\b
+  how_they_know: 8 px into the overlap a cosine ramp gives about 1328
+- id: s7.solve_kept
+  action:
+    name: solve
+    args:
+      dir: '{in:dir}'
+      tcparse: '{in:tc}'
+      ref: brain_10x_s001
+  inputs:
+    dir: samples/scans/s5
+    tc: check_inputs/tcparse.py
+  expected:
+    compare: contains
+    value: brain_10x_s009 x=6 y=448
+  how_they_know: the 4 x 4 solution changed
+- id: s7.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: ctest fails or the build breaks

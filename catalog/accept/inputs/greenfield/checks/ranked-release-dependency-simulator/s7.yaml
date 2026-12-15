@@ -1,0 +1,59 @@
+# ranked-release-dependency-simulator s7 -- Cycles (support)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 7
+rules: {}
+specs:
+- id: s7.dev_cycle
+  rule_id: null
+  severity: unmissable
+  action:
+    name: st_task
+    args:
+      task: cycles
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+  inputs: &id001
+    s1: samples/s1
+    s2: samples/s2
+  expected:
+  - compare: regex
+    value: (?s)react.*test-utils
+  - compare: regex
+    value: (?i)dev
+  how_they_know: 'main has one cycle, react -> test-utils (dev) -> react: reported and broken at the dev edge'
+- id: s7.prod_cycle
+  rule_id: null
+  severity: unmissable
+  action:
+    name: st_task
+    args:
+      task: cycles
+      stage:
+      - '{in:s7}/branches/table-pagination-merge'
+  inputs:
+    s1: samples/s1
+    s2: samples/s2
+    s5: samples/s5
+    s7: samples/s7
+  expected:
+  - compare: regex
+    value: (?s)pagination.*table|table.*pagination
+  - compare: exit-code
+    value: nonzero
+  how_they_know: 'the branch has a production cycle table <-> pagination: error, no plan'
+- id: s7.no_false_cycle
+  rule_id: null
+  severity: major
+  action:
+    name: st_task
+    args:
+      task: cycles
+      stage:
+      - '{in:s1}/ds-monorepo'
+      - '{in:s2}/ds-monorepo'
+  inputs: *id001
+  expected:
+  - compare: regex
+    value: ^(?![\s\S]*codemods[^\n]*cycle)
+  how_they_know: codemods -> react (dev) is not a cycle

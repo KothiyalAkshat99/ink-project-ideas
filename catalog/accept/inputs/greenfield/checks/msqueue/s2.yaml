@@ -1,0 +1,70 @@
+# msqueue s2 -- Sequence files for the instrument PCs (support). Truth: truth/s2_export_*.csv (CRLF, as written by the instruments).
+session: 2
+rules:
+  R_too_many: 'Turn 3: a run list that needs more than two plates is refused with a message.'
+  R_masslynx: 'Turn 4: the Xevo run list is written as a MassLynx sample list like the February example.'
+  R_masshunter: 'Turn 6: the triple-quad run list is written as a MassHunter worklist like the February example.'
+specs:
+- id: s2.xcalibur_header
+  severity: unmissable
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-15.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: regex, value: '\A\ufeff?Bracket Type=4,*\r?\n'}
+  - {compare: regex, value: '(?m)^Sample Type,File Name,Sample ID,Path,Instrument Method,Process Method,Calibration File,Position,Inj Vol,Level,Sample Wt,Sample Vol,ISTD Amt,Dil Factor,Comment,Sample Name\r?$'}
+  how_they_know: Xcalibur's import rejects the file; the example export starts with the bracket line and this header
+- id: s2.xcalibur_first_sample
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-15.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: regex, value: '(?m)^Unknown,270316_ORBI_003_XL-01,XL-01,D:\\Data\\2027\\03,C:\\Xcalibur\\methods\\DIA_60min_v3,,,R:A1,2,'}
+  how_they_know: the first crosslink fraction lands in the wrong vial or with the wrong file name in Xcalibur's sequence view
+- id: s2.qc_numbered_as_injection
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-15.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: regex, value: '(?m)^QC,270316_ORBI_013_QC,QC,[^\n]*,B:A2,'}
+  how_they_know: the QC after ten samples must be injection 013 from the QC vial B:A2, as in the February export
+- id: s2.second_plate
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-15.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: regex, value: '(?m)^Unknown,270316_ORBI_107_LV-TAC2-32,[^\n]*,R:H12,'}
+  - {compare: regex, value: '(?m)^Unknown,270316_ORBI_108_LV-TAC2-33,[^\n]*,G:A1,'}
+  how_they_know: the 97th sample points at vial R:I1 or R:A1 again; the autosampler would inject an empty or wrong well
+- id: s2.xcalibur_full
+  severity: minor
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-15.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: set-equal, truth: truth/s2_export_ORBI.csv}
+  notes: set of lines; the layout is copied from instrument_examples/xcalibur_sequence_2027-02-12.csv
+  how_they_know: the technician compares the imported sequence with the February one; comment or sample-name columns differ
+- id: s2.masslynx_row
+  rule_id: R_masslynx
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-15.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: regex, value: '(?m)^Index,FILE_NAME,FILE_TEXT,MS_FILE,MS_TUNE_FILE,INLET_FILE,BOTTLE,INJ_VOL,TYPE\r?$'}
+  - {compare: regex, value: '(?m)^3,270316_XEVO_003_FEC2-01,SUB-2027-0333 faecal water b2 1,SCFA_3NPH_NEG_v4,TQXS_2027_02,RP_8min,"1:A,1",1,Analyte\r?$'}
+  how_they_know: MassLynx shows the bottle split into two columns or the wrong inlet method for the SCFA run
+- id: s2.masslynx_full
+  rule_id: R_masslynx
+  severity: minor
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: XEVO, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-15.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected: {compare: set-equal, truth: truth/s2_export_XEVO.csv}
+  how_they_know: the sample list differs from what MassLynx itself exported for the same layout in February
+- id: s2.masshunter_row
+  rule_id: R_masshunter
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: QQQ, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: samples/intake/form_export_2027-03-15.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: regex, value: '(?m)^Sample Name,Sample Position,Method,Data File,Sample Type,Inj Vol \(ul\),Comment\r?$'}
+  - {compare: regex, value: '(?m)^PLN-01,P1-A1,D:\\MassHunter\\Methods\\Lipidyzer_NEG_v7\.m,D:\\MassHunter\\Data\\2027\\270316_QQQ_003_PLN-01\.d,Sample,2,SUB-2027-0334\r?$'}
+  how_they_know: MassHunter's worklist import cannot find the method or writes the data file to the wrong folder
+- id: s2.too_many_samples_refused
+  rule_id: R_too_many
+  action: {name: export_sequence, args: {intakes: ['{in:form}'], instrument: ORBI, start: '2027-03-16 08:00', instruments: '{in:inst}', methods: '{in:meth}', strategy: fifo}}
+  inputs: {form: check_inputs/form_export_too_many.csv, inst: samples/facility/instruments.toml, meth: samples/facility/methods.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(plate|192|capacity|autosampler|too many|split)'}
+  how_they_know: 200 fractions do not fit two plates; the file invents a third plate or the tool crashes

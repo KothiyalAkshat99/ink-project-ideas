@@ -1,0 +1,124 @@
+# unmix s1 -- First flight, field scores (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/.
+session: 1
+rules:
+  R_pixels: "Turn 4: the pixels used and the coverage are shown next to each field's score."
+  R_affected: 'Turn 2: affected area per field (pixels with necrotic >= 0.20, in ha).'
+specs:
+- id: s1.necrotic
+  severity: unmissable
+  action:
+    name: unmix_flight
+    args:
+      flight: '{in:f01}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - necrotic_pct
+  inputs: &id001
+    f01: project:flights/2025-06-24_F01.hdr
+    fields: samples/fields/percelen_2025.geojson
+    lib: samples/library/v1
+  expected:
+    compare: csv-equal
+    truth: truth/F01_necrotic.csv
+    tol: 0.5
+  how_they_know: 'the necrotic % per field of the first flight is off: 7 of 16 fields should sit at 1-2 %, the two early foci
+    a little higher, and EM-047 has no score'
+  notes: FCLS on library v1 over bbl=1 bands minus the deleted splib07 channel 122; reference FCLS lands within 0.11
+- id: s1.pixels
+  rule_id: R_pixels
+  action:
+    name: unmix_flight
+    args:
+      flight: '{in:f01}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - pixels
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/F01_pixels.csv
+  how_they_know: the pixel counts per field do not follow her rule (centre inside, 10 m from every edge, farmyard of EM-041
+    not field); EM-034 and EM-046 run off the clip
+  notes: exact counts; the L-shaped EM-036 and the hole in EM-041 are the traps
+- id: s1.not_in_flight
+  action:
+    name: unmix_flight
+    args:
+      flight: '{in:f01}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - status
+  inputs: *id001
+  expected:
+    compare: regex
+    value: (?im)^EM-047,\s*not in flight\s*$
+  how_they_know: EM-047 lies 6 km away and is shown as a 0 % field instead of 'not in flight'
+- id: s1.affected
+  rule_id: R_affected
+  action:
+    name: unmix_flight
+    args:
+      flight: '{in:f01}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - affected_ha
+  inputs: *id001
+  expected:
+    compare: csv-equal
+    truth: truth/F01_affected.csv
+    tol: 0.03
+  how_they_know: the affected area of the two early foci (EM-033, EM-045) does not match the pixels she counted in the quicklook
+- id: s1.truncated
+  severity: minor
+  hunt_only: true
+  action:
+    name: unmix_flight
+    args:
+      flight: '{in:bad}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - necrotic_pct
+  inputs:
+    bad: check_inputs/broken/2025-07-01_F02_truncated.hdr
+    fields: samples/fields/percelen_2025.geojson
+    lib: samples/library/v1
+  expected:
+    compare: no-crash
+  how_they_know: a cube whose copy was interrupted crashes the tool with a traceback
+- id: s1.no_wavelengths
+  severity: minor
+  hunt_only: true
+  action:
+    name: unmix_flight
+    args:
+      flight: '{in:bad}'
+      fields: '{in:fields}'
+      library: '{in:lib}'
+      columns:
+      - perceel_id
+      - necrotic_pct
+  inputs:
+    bad: check_inputs/broken/no_wavelengths.hdr
+    fields: samples/fields/percelen_2025.geojson
+    lib: samples/library/v1
+  expected:
+    compare: no-crash
+  how_they_know: a header without a wavelength list crashes the tool
+- id: s1.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: pytest fails

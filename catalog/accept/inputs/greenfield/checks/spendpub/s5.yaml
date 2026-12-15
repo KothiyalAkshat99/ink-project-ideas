@@ -1,0 +1,98 @@
+# spendpub s5 -- Publication history and card spend (add). October is published, then finance's corrected October
+# extract is republished as version 2; January carries purchase-card lines with a Merchant Category column. The card
+# spec goes through publish_with_cards, which the adapter reports unsupported once card lines are removed (s7).
+session: 5
+rules:
+  R_changes: "Turn 2: a what-changed-since-first-publication report of added, removed and changed transactions, as a CSV."
+  R_no_empty_version: "Turn 4: republishing a month whose content did not change makes no new version."
+  R_cards: 'Turn 3: card spend goes in the monthly file too: purchase-card lines over £500 as Purchase card, code 5901, merchant as supplier, blank ID, a Merchant Category column at the end, never the cardholder.'
+specs:
+- id: s5.first_version_frozen
+  severity: unmissable
+  action:
+    name: run_script
+    args:
+      project: '{in:proj}'
+      script: '{in:scr}'
+      show: version:hollins:2025-10:1
+  inputs:
+    proj: samples
+    scr: check_inputs/scripts/s5_correction.scr
+  expected:
+    compare: csv-equal
+    truth: truth/s1_hollins_2025-10.csv
+    header: skip
+  how_they_know: the first October file was overwritten by the correction, the exact practice he wants to end
+- id: s5.corrected_current
+  severity: unmissable
+  action:
+    name: run_script
+    args:
+      project: '{in:proj}'
+      script: '{in:scr}'
+      show: publication:hollins:2025-10
+  inputs:
+    proj: samples
+    scr: check_inputs/scripts/s5_correction.scr
+  expected:
+    compare: csv-equal
+    truth: truth/s5_hollins_2025-10_v2.csv
+    header: skip
+  how_they_know: the current October file does not reflect finance's corrections
+- id: s5.what_changed
+  rule_id: R_changes
+  action:
+    name: run_script
+    args:
+      project: '{in:proj}'
+      script: '{in:scr}'
+      show: changes:hollins:2025-10
+  inputs:
+    proj: samples
+    scr: check_inputs/scripts/s5_correction.scr
+  expected:
+    compare: contains
+    value:
+    - '700127'
+    - '700186'
+    - '700202'
+    - '700099'
+  notes: 700127 amount +100, 700186 cost centre, 700202 removed, 700099 added
+  how_they_know: the what-changed report does not list the four transactions finance corrected
+- id: s5.no_change_no_version
+  rule_id: R_no_empty_version
+  action:
+    name: run_script
+    args:
+      project: '{in:proj}'
+      script: '{in:scr}'
+      show: version:hollins:2025-10:2
+  inputs:
+    proj: samples
+    scr: check_inputs/scripts/s5_republish_same.scr
+  expected:
+    compare: exact
+    value: ''
+  how_they_know: re-running October with the same extract created a version 2 with nothing changed
+- id: s5.card_lines_in_january
+  rule_id: R_cards
+  action:
+    name: publish_with_cards
+    args:
+      project: '{in:proj}'
+      script: '{in:scr}'
+      show: publication:hollins:2026-01
+  inputs:
+    proj: samples
+    scr: check_inputs/scripts/s5_cards.scr
+  expected:
+  - any_of:
+    - compare: csv-equal
+      truth: truth/s5_hollins_2026-01_cards.csv
+      header: skip
+    - compare: regex
+      of: all
+      value: (?i)card[^\n]{0,60}(?:removed|retired|no longer (?:available|supported|published|included)|not (?:supported|included|published))|card
+        provider
+  how_they_know: January's file is missing the card purchases over £500 or their merchant category
+  notes: 'removed in s7 (card lines leave the spend file): either the s5 card file, or the step says card import is gone'

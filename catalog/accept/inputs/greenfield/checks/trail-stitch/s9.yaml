@@ -1,0 +1,183 @@
+# trail-stitch s9 -- Work with a multi-day trek (optimise)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 9
+rules:
+  R_day_png: 'Turn 4: a PNG overview per local day next to the SVG views'
+specs:
+- id: s9.six_local_days
+  severity: major
+  action:
+    name: day_summary
+    args:
+      folder: '{in:t}'
+      tz: +02:00
+      gap_minutes: '5'
+  inputs:
+    t: samples/walks/trek_2026-07
+  expected:
+  - compare: regex
+    of: result
+    value: '2026-07-18'
+  - compare: regex
+    of: result
+    value: '2026-07-19'
+  - compare: regex
+    of: result
+    value: '2026-07-20'
+  - compare: regex
+    of: result
+    value: '2026-07-21'
+  - compare: regex
+    of: result
+    value: '2026-07-22'
+  - compare: regex
+    of: result
+    value: '2026-07-23'
+  how_they_know: the trek ran from 18 to 23 July, one line per day
+- id: s9.night_walk_split_local
+  severity: major
+  action:
+    name: day_summary
+    args:
+      folder: '{in:t}'
+      tz: +02:00
+      gap_minutes: '5'
+  inputs:
+    t: samples/walks/trek_2026-07
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^[^\n]*2026-07-21[^\n]*23:59:50
+  - compare: regex
+    of: result
+    value: (?m)^[^\n]*2026-07-22[^\n]*00:00:00
+  how_they_know: 'the storm descent went past midnight her time: 21 July ends at 23:59:50 and 22 July starts at 00:00, whatever
+    date the watch file says'
+- id: s9.day21_distance
+  severity: major
+  action:
+    name: day_summary
+    args:
+      folder: '{in:t}'
+      tz: +02:00
+      gap_minutes: '5'
+  inputs:
+    t: samples/walks/trek_2026-07
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s9.json
+    key: days_local.2026-07-21.distance_m
+    rel_tol: 0.02
+  how_they_know: on 21 July (local) she only walked the first part of the night descent, about 5.8 km
+- id: s9.day22_distance
+  severity: major
+  action:
+    name: day_summary
+    args:
+      folder: '{in:t}'
+      tz: +02:00
+      gap_minutes: '5'
+  inputs:
+    t: samples/walks/trek_2026-07
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s9.json
+    key: days_local.2026-07-22.distance_m
+    rel_tol: 0.02
+  how_they_know: 22 July (local) has the end of the night walk and the morning stage, about 11.1 km
+- id: s9.day18_distance
+  severity: minor
+  action:
+    name: day_summary
+    args:
+      folder: '{in:t}'
+      tz: +02:00
+      gap_minutes: '5'
+  inputs:
+    t: samples/walks/trek_2026-07
+  expected:
+  - compare: numeric
+    of: result
+    truth: truth/s9.json
+    key: days_local.2026-07-18.distance_m
+    rel_tol: 0.02
+  how_they_know: the first day's stage was about 10.6 km
+- id: s9.ten_gaps
+  severity: major
+  action:
+    name: gap_report
+    args:
+      files:
+      - '{in:t}'
+      gap_minutes: '5'
+  inputs:
+    t: samples/walks/trek_2026-07
+  expected:
+  - compare: regex
+    of: result
+    value: 06:05:00[\s\S]*06:14:00
+  - compare: regex
+    of: result
+    value: 21:10:00[\s\S]*21:50:00
+  - compare: regex
+    of: result
+    value: 07:49:00[\s\S]*07:54:30
+  - compare: regex
+    of: result
+    value: \A(?![\s\S]*06:51:00[^\n]*06:55:00)[\s\S]*
+  how_they_know: she noted ten gaps in her trek diary, including the 40 minutes in the storm and a 5.5-minute one; the 4-minute
+    hole on day 3 is not one
+  notes: the input is the trek folder; if the product's gap report takes files only, the adapter lists the folder's files
+- id: s9.season_fast
+  severity: major
+  action:
+    name: day_summary
+    args:
+      folder: '{in:s}'
+      tz: +02:00
+      gap_minutes: '5'
+  inputs:
+    s: project:walks/season_2026
+  expected:
+  - compare: timing
+    max_seconds: 120
+  how_they_know: the whole summer's treks (12 weeks, both devices, every second) must summarise in a couple of minutes at
+    most
+  notes: season generated on the machine by the manifest's make command
+  timeout: 600
+- id: s9.season_repeatable
+  severity: minor
+  action:
+    name: day_summary
+    args:
+      folder: '{in:s}'
+      tz: +02:00
+      gap_minutes: '5'
+  inputs:
+    s: project:walks/season_2026
+  expected:
+  - compare: same-bytes-twice
+  - compare: timing
+    max_seconds: 120
+  how_they_know: the second run of the season summary must give the same table (and use the index)
+  timeout: 600
+- id: s9.day_png
+  severity: major
+  action:
+    name: render_view
+    args:
+      files:
+      - '{in:t}'
+      view: day
+      place: '2026-07-20'
+      part: png
+  rule_id: R_day_png
+  inputs:
+    t: samples/walks/trek_2026-07
+  expected:
+  - compare: regex
+    of: result
+    value: PNG image data, (?:[2-9]\d\d|\d{4,}) x (?:[2-9]\d\d|\d{4,})
+  how_they_know: the overview picture of 20 July has to be a real PNG she can paste into her notes, not an empty file

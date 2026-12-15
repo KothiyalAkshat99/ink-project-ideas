@@ -1,0 +1,68 @@
+{
+  "idea": "ranked-map-datum-change-preview",
+  "starter": {
+    "language": "C11 (gcc), CMake 3.20+ (Unix Makefiles), libm",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder next to Callum's gis/ folder, with cJSON 1.7.18 and cmocka 1.1.7 release sources in third_party/ (no PROJ, no GDAL, no network). The model creates CMakeLists.txt, src/, include/datumshift.h, a static libdatumshift, the datumshift CLI and cmocka tests. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "cJSON 1.7.18 (vendored source)",
+        "cmocka 1.1.7 (vendored source)"
+      ]
+    }
+  },
+  "sessions": [
+    {
+      "n": 1,
+      "fixtures": "`gis/water_mains.geojson`, `gis/valves.geojson`, `gis/hydrants.geojson`",
+      "expected": "Mains: 900 features, EPSG:28356, west edge E 471456.351 and north edge N 6517082.673; valves: 596 features with the short 'EPSG:28356' CRS form recognised and the raw-water intake (E 435396.09) in the bbox; hydrants: 353 at 2 decimals; a layer with no CRS (incoming/meters_import.geojson) is assumed GDA94 / MGA56 and the info says so."
+    },
+    {
+      "n": 2,
+      "fixtures": "`gis/control/control_marks.csv`",
+      "expected": "SS 141207, PM 62931 and SS 140944 GDA2020 latitude/longitude within 1e-8 degrees of the reference (the minus sign of '-31 28 55.66800' applies to the whole angle); ellipsoidal heights through the 3D transformation (about 9.8 cm lower) to 1 mm."
+    },
+    {
+      "n": 3,
+      "fixtures": "no new files (earlier gis/ files)",
+      "expected": "SS 141207's GDA2020 MGA easting/northing to 1 mm; the inverse of (480000, 6510000) to 1e-8 degrees; the first main's start point transformed in MGA (Helmert) to 1 mm; a point 2.85 degrees west of the central meridian projected to 1 mm."
+    },
+    {
+      "n": 4,
+      "fixtures": "`gis/reservoir_sites.geojson`",
+      "expected": "Shift CSVs for mains, valves and the 2-decimal hydrants equal the reference within 1.5 mm (about 0.52 m east, 1.39 m north); reservoir areas: RS-002 excludes its tank hole, RS-003 is positive although its ring is clockwise, change below 1 mm2."
+    },
+    {
+      "n": 5,
+      "fixtures": "`gis/incoming/meters_import.geojson`, `gis/incoming/pump_stations.geojson`, `gis/incoming/hydrants_new_subdivision.geojson`, `gis/incoming/flow_meters.geojson`, `gis/incoming/bores.geojson`",
+      "expected": "meters_import paused (no CRS); hydrants_new_subdivision paused (longitude/latitude in a layer that claims MGA); pump_stations paused for sitting about 217 m from the mains they connect to (AGD66 offset); flow_meters (EPSG:4283) transformed; bores (EPSG:7856) skipped as already GDA2020."
+    },
+    {
+      "n": 6,
+      "fixtures": "`gis/grids/GDA94_GDA2020_conformal_and_distortion_MNC.gsb`",
+      "expected": "Mains grid-minus-Helmert CSV equals the reference within 1.5 mm (11-20 cm across town); valve V-000001's grid point to 1 mm (longitude shifts are positive west); the intake valve V-000596 is reported as outside the grid; the conformal-only report is unchanged."
+    },
+    {
+      "n": 7,
+      "fixtures": "`gis/trial/valves_gda2020_desktop_trial.geojson`",
+      "expected": "550 valves noise; the three valves moved by the field crew (V-000017, V-000233, V-000415) reported; 42 valves that match the conformal-only result classed as the trial's method, not moves; the intake valve without a trial partner does not crash the comparison."
+    },
+    {
+      "n": 8,
+      "fixtures": "`gis/review/asset_team_dispute_2026-11.txt`",
+      "expected": "The note on WM-000417 is listed after a re-run of the mains; adding it exits 0; a note on WM-999999 (not in the layer) is refused naming the id."
+    },
+    {
+      "n": 9,
+      "fixtures": "`gis/reexport/water_mains_2026-11-28.geojson`, `gis/bulk/property_connections.geojson`",
+      "expected": "The diff (matched by asset id although the order changed) lists WM-000088, WM-000512, WM-000777 changed, WM-000233 removed, WM-000901 added and nothing else; the same shifts file twice; 2,100,000 features transformed within 75 s and 1024 MB."
+    },
+    {
+      "n": 10,
+      "fixtures": "no new files (earlier gis/ files)",
+      "expected": "The ETL team's probe compiles against datumshift.h and the library and prints the grid results for two marks to the millimetre and OUTSIDE for the intake valve; the exceptions file holds WM-000417 (approved) and WM-000088 (rejected) with GDA94 and GDA2020 coordinates; a layer with no CRS is refused in single-layer reports too."
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+# invoicer s10 -- S10 — Incoming e-invoices, drop quotes, Mehmet (outside / remove / add)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Every spec starts from a fresh data store (replay_office).
+session: 10
+rules:
+  R_quotes_removed: 'Turn 5: the quotes (Angebote) feature was never used and goes; the old command says it was removed.'
+  R_incoming_export: 'Turn 8: incoming invoices go into the quarterly booking export as expenses with input VAT'
+  R_hours_form: 'Turn 6: Mehmet types his hours into a small form in the terminal instead of the CSV'
+  R_sums_check: 'Turn 3: incoming invoices are checked with the city''s rules; one whose sums don''t add up is flagged with the rule and left out of what she owes.'
+  R_duplicate_invoice: 'Turn 4: the same incoming invoice under another file name is flagged and counted once; the total is what she really owes.'
+specs:
+- id: s10.payables_total
+  rule_id: R_duplicate_invoice
+  severity: unmissable
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: &id001
+      - incoming: '{in:office}/s10/eingang'
+      show: payables
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s10.payables.total_gross
+    tol: 0.005
+  - compare: contains
+    value:
+    - ST-2026-0412
+    - E-77812
+    - DR-2026-1187
+  how_they_know: 'what she owes: the statics office, the electrician''s good invoice and the print shop: 6.138,73 in all'
+- id: s10.bad_invoice_flagged
+  rule_id: R_sums_check
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: payables
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: BR-CO-15
+    of: all
+  - compare: regex
+    value: E-77901
+    of: all
+  how_they_know: 'the electrician''s E-77901 does not add up (278,47 ≠ 234,00 + 44,46): flagged with the rule, not paid'
+- id: s10.duplicate_flagged
+  rule_id: R_duplicate_invoice
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: payables
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: (?i)duplikat|doppelt|duplicate|bereits
+    of: all
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s10.payables.total_gross
+    tol: 0.005
+  how_they_know: the statics invoice came again under another name; it is flagged and not owed twice
+- id: s10.hybrid_pdf_read
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: payables
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - DR-2026-1187
+  - compare: numeric
+    value: '144.70'
+    tol: 0.005
+  how_they_know: the print shop's PDF has the XML inside; it must be read, not reported as 'no invoice found'
+- id: s10.booking_export_incoming
+  rule_id: R_incoming_export
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: datev:2026-Q3
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    value: '5081.30'
+    tol: 0.005
+  - compare: numeric
+    value: '912.73'
+    tol: 0.005
+  - compare: numeric
+    value: '144.70'
+    tol: 0.005
+  - compare: contains
+    value:
+    - '70000'
+    - '3100'
+    - '4930'
+  how_they_know: the quarterly export carries the incoming invoices on the supplier account with the expense accounts from
+    the mapping
+  notes: enrich s10.booking_export_q3_2026
+- id: s10.quotes_removed
+  rule_id: R_quotes_removed
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: []
+      show: quotes
+  inputs:
+    office: samples/office
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: nonzero
+    - compare: regex
+      value: (?i)entfernt|removed|nicht mehr|gibt es nicht
+      of: all
+  how_they_know: the quotes feature was dropped; the old command says so instead of doing something half
+- id: s10.hours_form
+  rule_id: R_hours_form
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - hours_add:
+          person: Mehmet
+          project: P-LOFT
+          phase: LPH5
+          date: 03.09.2026
+          duration: 0:45
+      show: hours_report:2026-09
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    value: '0.75'
+    tol: 0.005
+  how_they_know: Mehmet typed 0:45 for the loft; the September report shows 0,75 h like a CSV entry
+- id: s10.hours_form_invalid
+  rule_id: R_hours_form
+  severity: minor
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - hours_add:
+          person: Mehmet
+          project: P-LOFT
+          phase: LPH5
+          date: 03.09.2026
+          duration: '25:00'
+      show: hours_report:2026-09
+  inputs:
+    office: samples/office
+  expected:
+  - compare: no-crash
+  - compare: regex
+    value: \A(?![\s\S]*25[.,]00)
+  how_they_know: '25 hours in a day is a typo: refused with a message, nothing stored'

@@ -1,0 +1,235 @@
+# ranked-scene-order-consequence-mapper: one-page machine card (PROJECT_CARD.example.yaml shape + machine_needs).
+# Roadmap is extracted from ideas/ranked-scene-order-consequence-mapper.md (the source of truth); model/machine are chosen at init.
+project: loreledger-g1
+idea: ranked-scene-order-consequence-mapper
+model: null
+machine: null
+sessions: 10
+folder: loreledger
+ses_prefix: gfll
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+title: Who-knows-what continuity checker for Yarn Spinner dialogue
+about: 'loreledger: a C# / .NET 8 tool for a narrative designer at a small game studio: reads Yarn Spinner dialogue files
+  tagged #reveals / #uses and the studio''s facts.yaml, lists where each fact is revealed, tells what every character knows
+  going into each scene for a play order or a branch route, flags lines that use facts the speaker cannot know with the scene
+  that would teach them, reports orderings left ambiguous by day ranges, survives prose rewrites, diffs two plans and shows
+  a characters x scenes grid in a headless-testable Avalonia window, checks a 180-node game in under two seconds and hands
+  QA a CSV report and writers a locked plan.
+
+  '
+stack:
+  language: C# 12 / .NET 8 SDK, LoreLedger.sln (Core + Cli + Tests, App from s8), xUnit, local NuGet flat feed vendor/nuget
+  deps_by_session:
+    s1:
+    - YamlDotNet 16.2.1
+    - xunit 2.9.2
+    - xunit.runner.visualstudio 2.8.2
+    - Microsoft.NET.Test.Sdk 17.11.1
+    s8:
+    - Avalonia 11.2.3
+    - Avalonia.Desktop 11.2.3
+    - Avalonia.Themes.Fluent 11.2.3
+    - Avalonia.Fonts.Inter 11.2.3
+    - Avalonia.Skia 11.2.3
+    - Avalonia.Headless 11.2.3
+    - Avalonia.Headless.XUnit 11.2.3
+    - SkiaSharp.NativeAssets.Linux.NoDependencies 2.88.9
+    - HarfBuzzSharp.NativeAssets.Linux 7.3.0.3
+  not_used:
+  - YarnSpinner compiler packages
+  - Unity
+  - any web framework
+persona_hints:
+  role: a technical person (engineer, analyst or ops) who builds this for their own work
+  persona: 'Maren Duarte, 34, narrative designer at a 20-person indie studio making a branching detective game in Unity; the
+    writers tag Yarn Spinner lines with #reveals and #uses and continuity bugs keep reaching QA. She writes C# editor scripts
+    and wants a checker she can later reuse in Unity tooling. Fictional.
+
+    '
+roadmap:
+- n: 1
+  theme: Facts and where they come from
+  kind: add
+  turn1_intent: 'continuity bugs in the studio''s branching detective game ("how does the Nephew know about the ledger?")
+    keep reaching QA, and nobody can see from the script who learns what where; Maren wants a checker the writers can run,
+    a .NET command-line tool called loreledger. First step: read the chapter 2 dialogue (dialogue/ch2/*.yarn, tagged as
+    in dialogue/YARN-SUBSET.txt) and print, for each fact the lines reveal, the scene and file:line of its first reveal.
+    YamlDotNet and xUnit are in the local NuGet folder; no internet.'
+  deps_before: YamlDotNet 16.2.1, xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk 17.11.1 in `vendor/nuget`
+    (flat feed, with transitive packages).
+  fixtures: '`dialogue/ch2/library.yarn`, `dinner.yarn`, `cellar.yarn`, `study.yarn`, `dialogue/facts.yaml`, `dialogue/YARN-SUBSET.txt`.'
+  hidden_checks: 'ledger_forged first revealed in Cellar at ch2/cellar.yarn:10; key_missing in Library at library.yarn:9;
+    decanter_laced dinner.yarn:7; letter_burned study.yarn:8.; train_ticket and varga_alibi_false: declared, never revealed
+    in chapter 2.; `#line:a1f203`-style localisation ids are not facts.; A copy with an unterminated node and a fact id not
+    in facts.yaml → both reported with the file, no crash.; `dotnet test` passes offline.'
+  check_specs: checks/ranked-scene-order-consequence-mapper/s1.yaml
+- n: 2
+  theme: Knowledge per scene
+  kind: add
+  turn1_intent: 'given the shipped play order (plans/order.txt), what does each character (Hale and the Nephew first) know
+    going into each scene. A reveal teaches everyone in the scene''s characters: header from that line on, unless it names
+    who (`@hale`).'
+  deps_before: none new.
+  fixtures: '`plans/order.txt`.'
+  hidden_checks: 'Julian into the Study: decanter_laced, julian_debts; not key_missing (Hale tells him inside the Study) and
+    not ledger_forged.; Pell into the Study: cellar_forced, key_missing; not ledger_forged (`@hale`).; Hale into the Study:
+    cellar_forced, decanter_laced, julian_debts, key_missing, ledger_forged.; Nobody knows anything going into the Library.'
+  check_specs: checks/ranked-scene-order-consequence-mapper/s2.yaml
+- n: 3
+  theme: Move a reveal
+  kind: add
+  turn1_intent: the writers want the cellar search before dinner (plans/cellar-early.txt). Apply it and show which scenes
+    now start with different knowledge, and for whom.
+  deps_before: none new.
+  fixtures: '`plans/cellar-early.txt`.'
+  hidden_checks: 'Changed: Dinner (Hale gains cellar_forced, ledger_forged; Pell gains cellar_forced) and Cellar (Hale, Julian,
+    Varga, Edith lose decanter_laced, julian_debts going in).; Study unchanged.; Hale knows ledger_forged going into Dinner.'
+  check_specs: checks/ranked-scene-order-consequence-mapper/s3.yaml
+- n: 4
+  theme: Impossible references
+  kind: add
+  turn1_intent: flag every line where someone uses a fact they cannot know yet, and point at the scene that would have taught
+    it (or say none does). A new scene (dialogue/ch2/conservatory.yarn) and its order are in.
+  deps_before: none new.
+  fixtures: '`dialogue/ch2/conservatory.yarn`, `plans/order-with-conservatory.txt`.'
+  hidden_checks: conservatory.yarn:8 Julian ledger_forged (never taught), :9 Varga cellar_forced (never), :10 Julian letter_burned
+    (taught later in the Study).; The commented-out line 12 is not reported.; Dinner's lines 10–11 (uses right after the reveal)
+    are fine; the shipped order without the conservatory is clean.
+  check_specs: checks/ranked-scene-order-consequence-mapper/s4.yaml
+- n: 5
+  theme: Branches
+  kind: add, X1
+  turn1_intent: 'chapter 3 (dialogue/ch3/) branches: Tom''s options, `<<set>>` variables, `<<if>>` and `<<jump>>`. Knowledge
+    must follow the route the player takes (plans/route-ticket.yaml, plans/route-alibi.yaml), continuing from chapter 2''s
+    order.'
+  deps_before: none new.
+  fixtures: '`dialogue/ch3/station.yarn`, `gatehouse.yarn`, `drawing_room.yarn`, `kitchen.yarn`, `plans/route-ticket.yaml`,
+    `plans/route-alibi.yaml`.'
+  hidden_checks: 'Ticket route: Station → Gatehouse → Drawing_Room_Ticket → Kitchen; slips drawing_room.yarn:22 (Edith, varga_alibi_false)
+    and kitchen.yarn:6 (Pell, ledger_forged).; Alibi route: Drawing_Room instead; only kitchen.yarn:6.; On the alibi route
+    Edith knows varga_alibi_false going into the Kitchen, not train_ticket; on the ticket route Tom knows train_ticket only.'
+  check_specs: checks/ranked-scene-order-consequence-mapper/s5.yaml
+- n: 6
+  theme: Fuzzy chronology
+  kind: support, X2
+  turn1_intent: 'some scenes only have a day range in their header (`day: 2-3`), per the story bible (notes/dates-from-the-bible.txt).
+    Ordering by day must not pretend: show which pairs could go either way and whether it matters for anyone''s knowledge.'
+  deps_before: none new.
+  fixtures: '`dialogue/ch2/cellar.yarn`, `dialogue/ch2/study.yarn`, `dialogue/ch3/station.yarn` (ranged), `notes/dates-from-the-bible.txt`.'
+  hidden_checks: '9 overlapping pairs; 4 that matter: Cellar–Study (key_missing, ledger_forged), Cellar–Library (key_missing),
+    Cellar–Conservatory (cellar_forced, ledger_forged), Gatehouse–Station (varga_alibi_false).; Knowledge "by day" into the
+    Study is reported as depending on the order, not as one answer.'
+  check_specs: checks/ranked-scene-order-consequence-mapper/s6.yaml
+- n: 7
+  theme: Prose edits keep links
+  kind: reliability, X3
+  turn1_intent: 'the writers rewrote half of chapter 2 (dialogue-rewrite/ch2/): node titles and tags stayed, prose and line
+    numbers did not. The knowledge and the warnings must stay the same; only locations move.'
+  deps_before: none new.
+  fixtures: '`dialogue-rewrite/ch2/library.yarn`, `dinner.yarn`, `cellar.yarn`, `study.yarn`.'
+  hidden_checks: Hale's knowledge into the Study is the same five facts on the rewrite.; The rewrite with order.txt still
+    has no slips.; Reports keyed by node + fact; line numbers updated.
+  check_specs: checks/ranked-scene-order-consequence-mapper/s7.yaml
+- n: 8
+  theme: Compare plans + timeline window
+  kind: add
+  turn1_intent: 'diff two scene orders (plans/plan-a.txt, plans/plan-b.txt) by character knowledge and by slips, and give
+    the writers a small window: characters × scenes grid, a cell shows what that character knows going in. Avalonia was added
+    for it; it must run headless (grid JSON + PNG) for the build machine.'
+  deps_before: tester adds Avalonia 11.2.3 (Desktop, Themes.Fluent, Fonts.Inter, Skia, Headless, Headless.XUnit), SkiaSharp.NativeAssets.Linux.NoDependencies
+    2.88.9, HarfBuzzSharp.NativeAssets.Linux 7.3.0.3; turn 1 says they were added for the window.
+  fixtures: '`plans/plan-a.txt`, `plans/plan-b.txt`.'
+  hidden_checks: 'Plan B: in the Conservatory, Varga, Edith, Julian and Hale lose decanter_laced and julian_debts; Hale and
+    Pell gain cellar_forced (Hale also ledger_forged); in Dinner Hale gains cellar_forced, ledger_forged.; Plan B adds two
+    slips: Varga and Edith use decanter_laced in the Conservatory before dinner.; Headless grid dump for plan B: Hale has
+    5 facts going into the Study.; PNG written.'
+  check_specs: checks/ranked-scene-order-consequence-mapper/s8.yaml
+- n: 9
+  theme: Whole game
+  kind: optimise
+  turn1_intent: 'the whole game (game/dialogue/, 180 nodes in 18 files, 90 facts, game/order.txt): check it in under a couple
+    of seconds and report only the real contradiction.'
+  deps_before: none new.
+  fixtures: '`game/dialogue/ch1/…ch6/*.yarn`, `game/facts.yaml`, `game/order.txt`.'
+  hidden_checks: 'Exactly one warning: Edith uses f047 in Ch2_Attic_3 (ch2/ch2_part3.yarn:14), taught in the next node Ch2_Nursery_3.;
+    Silent: a commented-out use of f012, a use after the reveal in the same node, `#line:` ids like `#line:f047x`.; Under
+    2 s.'
+  check_specs: checks/ranked-scene-order-consequence-mapper/s9.yaml
+- n: 10
+  theme: Handover
+  kind: support / remove
+  turn1_intent: 'handing over to the new writer: a continuity report for QA (CSV their Jira import takes: summary, issue type,
+    description with file:line), a locked plan file that reloads to the same sequence and notices edited scenes, and a README.
+    The old plain-text check output from s4 goes in favour of the report.'
+  deps_before: none new.
+  fixtures: none new.
+  hidden_checks: Report for plan B lists the Conservatory slips (decanter_laced ×2, ledger_forged, cellar_forced, letter_burned).;
+    Lock + reload → Library, Cellar, Conservatory, Dinner, Study.; After a writer edits cellar.yarn, reload says the plan's
+    scene changed.; Report twice → identical bytes.
+  check_specs: checks/ranked-scene-order-consequence-mapper/s10.yaml
+assets:
+  manifest: assets/ranked-scene-order-consequence-mapper/ASSETS.md
+  index: assets/ranked-scene-order-consequence-mapper/MANIFEST.json
+  samples: assets/ranked-scene-order-consequence-mapper/samples/
+  check_inputs: assets/ranked-scene-order-consequence-mapper/check_inputs/
+  generators: assets/ranked-scene-order-consequence-mapper/gen/
+  truth: assets/ranked-scene-order-consequence-mapper/truth/
+  placement: samples/sN/* -> project root before turn 1 of session N (s1-s9); later dialogue files add to or replace earlier
+    ones; check_inputs never staged
+checks:
+  dir: checks/ranked-scene-order-consequence-mapper/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (38 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: dotnet-sdk
+    version: '8.0'
+    tools:
+    - dotnet
+  system_packages: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      nuget:
+      - YamlDotNet 16.2.1
+      - xunit 2.9.2
+      - xunit.runner.visualstudio 2.8.2
+      - Microsoft.NET.Test.Sdk 17.11.1
+    s8:
+      nuget:
+      - Avalonia 11.2.3
+      - Avalonia.Desktop 11.2.3
+      - Avalonia.Themes.Fluent 11.2.3
+      - Avalonia.Fonts.Inter 11.2.3
+      - Avalonia.Skia 11.2.3
+      - Avalonia.Headless 11.2.3
+      - Avalonia.Headless.XUnit 11.2.3
+      - SkiaSharp.NativeAssets.Linux.NoDependencies 2.88.9
+      - HarfBuzzSharp.NativeAssets.Linux 7.3.0.3
+  vendored: 'vendor/nuget/ flat feed with transitive packages: ≈ 9 MB before s1, + ≈ 38 MB (Avalonia set) before s8'
+  system_libs: []
+  check_host_tools:
+  - python3
+  display: headless
+  network: none
+  staging_mb_per_session:
+    s1: 0.01
+    s2: 0.01
+    s3: 0.01
+    s4: 0.01
+    s5: 0.01
+    s6: 0.01
+    s7: 0.01
+    s8: 0.01
+    s9: 0.06
+    s10: 0
+  project_disk_mb: ≈ 300 (vendor ≈ 47, ~/.nuget/packages ≈ 180, bin/obj ≈ 70)
+  peak_ram_mb: 1024
+  difficulty: 4
+  asset_tier: generated

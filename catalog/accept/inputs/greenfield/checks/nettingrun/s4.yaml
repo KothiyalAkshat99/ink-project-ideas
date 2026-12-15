@@ -1,0 +1,173 @@
+# nettingrun s4 -- The first netting run (add). Hand-written 2026-12-12. Truth: truth/nettingrun.json.
+session: 4
+rules:
+  R_auto_settle_flag: 'Turn 3: disputed invoices auto-settled and flagged; a switch turns it off.'
+specs:
+- id: s4.fr03
+  severity: unmissable
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s4.net_eur.FR03
+    tol: 0.02
+  how_they_know: FR03's March net position (largest payer, -760 794.45 EUR) is wrong
+- id: s4.de01
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s4.net_eur.DE01
+    tol: 0.02
+  how_they_know: DE01's net position is wrong
+- id: s4.us02_usd
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s4.settle_local.US02
+    tol: 0.05
+  how_they_know: US02's USD settlement amount is off (rate read the wrong way round?)
+- id: s4.gb01_gbp
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s4.settle_local.GB01
+    tol: 0.05
+  how_they_know: GB01's GBP settlement amount is off
+- id: s4.se02_sek
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: numeric
+    truth: truth/nettingrun.json
+    key: s4.settle_local.SE02
+    tol: 0.05
+  how_they_know: SE02's SEK settlement amount is off
+- id: s4.disputed_flagged
+  rule_id: R_auto_settle_flag
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    compare: contains
+    truth: truth/nettingrun.json
+    key: s3.disputed
+  how_they_know: the four disputed invoices are not flagged in the cycle report
+  notes: after s8 removes auto-settle they are listed as carried forward instead, so the ids still appear
+- id: s4.auto_settle_off
+  rule_id: R_auto_settle_flag
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+      auto_settle: false
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/nettingrun.json
+      key: s4.net_eur_excl_disputed.DE03
+      tol: 0.02
+    - compare: regex
+      of: all
+      value: '(?i)\b(removed|retired|no longer (available|supported|offered|read))\b'
+  how_they_know: with auto-settle off, DE03's March position still includes its disputed invoice (-73 454.57 instead of -134 776.04)
+  notes: 'auto-settle removed in s8 (disputed invoices always left out): the same DE03 figure, or a removal message for the old switch'
+- id: s4.auto_settle_off_gb03
+  rule_id: R_auto_settle_flag
+  action:
+    name: run_cycle
+    args:
+      month: 2025-03
+      register: '{in:reg}'
+      rates: '{in:rates}'
+      statements: '{in:st}'
+      auto_settle: false
+  inputs:
+    reg: samples/register/IC_invoices_2025-03.csv
+    rates: samples/rates/eurofxref-hist-2025.csv
+    st: samples/statements/2025-03
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/nettingrun.json
+      key: s4.net_eur_excl_disputed.GB03
+      tol: 0.02
+    - compare: regex
+      of: all
+      value: '(?i)\b(removed|retired|no longer (available|supported|offered|read))\b'
+  how_they_know: with auto-settle off, GB03's March position does not move to -399 566.90
+  notes: 'auto-settle removed in s8: either answer'
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: dotnet test fails

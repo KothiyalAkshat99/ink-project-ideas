@@ -1,0 +1,46 @@
+# sketchmin s10 -- Reproducer for the devs (remove). Hand-written 2026-12-11 (phase 2). Truth: truth/sketches.json (s10.*).
+session: 10
+rules:
+  R_json_gone: 'Turn 3: the old JSON input format is removed; a JSON file gets a clear refusal.'
+  R_same_bytes: 'Turn 6: two exports give identical bytes.'
+specs:
+- id: s10.export_keeps_names
+  severity: unmissable
+  timeout: 300
+  action: {name: export_reproducer, args: {file: '{in:c}'}}
+  inputs: {c: samples/sketches/customers/customer-412.FCStd}
+  expected:
+  - {compare: contains, truth: truth/sketches.json, key: s10.customer_412_export.named}
+  - {compare: regex, value: '(?i)conflict'}
+  how_they_know: the reproducer file does not show szer_calk and the a/b/c steps, or read back it no longer conflicts, so the FreeCAD developers cannot reproduce anything
+- id: s10.export_counts
+  timeout: 300
+  action: {name: export_reproducer, args: {file: '{in:c}'}}
+  inputs: {c: samples/sketches/customers/customer-412.FCStd}
+  expected:
+  - {compare: regex, value: '\b13\b'}
+  - {compare: not-contains, value: [Edge6, Edge9, Edge142]}
+  notes: truth s10.customer_412_export (5 geometries, 13 constraints); an export without GeoId renumbering points at Edge6+ of the original
+  how_they_know: the exported sketch does not have the 13 witness constraints, or its constraints point at edges that are not in the file
+- id: s10.export_same_bytes
+  rule_id: R_same_bytes
+  timeout: 300
+  action: {name: export_reproducer, args: {file: '{in:c}'}}
+  inputs: {c: samples/sketches/customers/customer-412.FCStd}
+  expected: {compare: same-bytes-twice}
+  how_they_know: exporting twice gives two different files, so the bug report attachment changes every run
+- id: s10.json_removed
+  rule_id: R_json_gone
+  action: {name: sketch_info, args: {file: '{in:k}'}}
+  inputs: {k: samples/sketches/json/triangle_kasia.json}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(json|not supported|no longer|removed|FCStd)'}
+  how_they_know: Kasia's old JSON test sketches still load (the format was meant to be gone), or fail with a crash instead of a clear message
+- id: s10.fcstd_still_reads
+  action: {name: sketch_info, args: {file: '{in:t}'}}
+  inputs: {t: samples/sketches/own/triangle.FCStd}
+  expected:
+  - {compare: exit-code, value: zero}
+  - {compare: contains, value: [Constraint8]}
+  how_they_know: removing the JSON reader broke reading his own FCStd triangle

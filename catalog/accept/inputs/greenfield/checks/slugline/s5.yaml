@@ -1,0 +1,66 @@
+# slugline s5 -- S5 Breakdown reports (add). Hand-written 2026-12-11. Truth: truth/s5.json (scene model, stated rules
+# in truth.json v3c_rules). Row regexes look for one cell with the count on the location / character row.
+session: 5
+rules:
+  R_dn_inherit: "Turn 6: LATER, MOMENTS LATER and CONTINUOUS inherit day/night from the previous scene of the same location (else the previous scene); Kasia needs D or N."
+  R_location_filter: "Turn 7: any report can be filtered to one location (e.g. HARBOUR, which is not HARBOUR WALL)."
+  R_one_liner: "Turn 8: a one-liner: scenes grouped by location then day/night with total eighths per group, quick even on the 131-page feature."
+  R_cast_list: "Turn 2: a cast list with scene counts; SAFIYA, SAFIYA (V.O.) and SAFIYA (CONT'D) are one person."
+  R_location_list: "Turn 4: a location list with scene counts, each place once."
+specs:
+- id: s5.locations_normalised
+  rule_id: R_location_list
+  action: {name: script_report, args: {script: '{in:v3c}', report: locations}}
+  inputs: {v3c: samples/scripts/s5/low-tide-v3c.fountain}
+  expected:
+  - {compare: contains, truth: truth/s5.json, key: locations}
+  - {compare: not-contains, value: ['THE BEACH HUT', 'beach hut']}
+  how_they_know: the beach hut appears three times in the location list (with THE, in lower case, and plain)
+- id: s5.location_scene_counts
+  rule_id: R_location_list
+  action: {name: script_report, args: {script: '{in:v3c}', report: locations}}
+  inputs: {v3c: samples/scripts/s5/low-tide-v3c.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^[^\n]*\bMUDFLATS\b[^\n]*[,;\t|] *"?12"? *([,;\t|]|$)'}
+  - {compare: regex, value: '(?m)^[^\n]*\bBEACH HUT\b[^\n]*[,;\t|] *"?11"? *([,;\t|]|$)'}
+  - {compare: regex, value: '(?m)^[^\n]*\bANCHOR\b[^\n]*[,;\t|] *"?13"? *([,;\t|]|$)'}
+  how_they_know: Kasia counts the mudflats scenes by hand (12) and the beach hut (11) and the report says otherwise
+- id: s5.cast_identity
+  rule_id: R_cast_list
+  action: {name: script_report, args: {script: '{in:v3c}', report: cast}}
+  inputs: {v3c: samples/scripts/s5/low-tide-v3c.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^[^\n]*\bSAFIYA\b[^\n]*[,;\t|] *"?50"? *([,;\t|]|$)'}
+  - {compare: contains, truth: truth/s5.json, key: separate_people}
+  - {compare: not-contains, truth: truth/s5.json, key: never_cast}
+  how_they_know: Safiya is split into SAFIYA (V.O.) and SAFIYA (CONT'D) rows, or Young Safiya is merged into her
+- id: s5.nonspeaking_intro
+  severity: minor
+  action: {name: script_report, args: {script: '{in:v3c}', report: breakdown}}
+  inputs: {v3c: samples/scripts/s5/low-tide-v3c.fountain}
+  expected: {compare: contains, value: 'JUNE'}
+  how_they_know: June asleep in the back of the car is in the scene but not in the breakdown
+- id: s5.dn_inherited
+  rule_id: R_dn_inherit
+  action: {name: script_report, args: {script: '{in:v3c}', report: breakdown}}
+  inputs: {v3c: samples/scripts/s5/low-tide-v3c.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^\W*11\W[^\n]*[,;\t|] *"?(D|DAY)"? *([,;\t|]|$)'}
+  - {compare: regex, value: '(?m)^\W*44\W[^\n]*[,;\t|] *"?(N|NIGHT)"? *([,;\t|]|$)'}
+  how_they_know: scene 11 (THE BEACH HUT - LATER) follows a day scene there but has no D, scene 44 (CONTINUOUS) no N
+- id: s5.harbour_filter
+  rule_id: R_location_filter
+  action: {name: script_report, args: {script: '{in:v3c}', report: breakdown, options: {filter: location=HARBOUR}}}
+  inputs: {v3c: samples/scripts/s5/low-tide-v3c.fountain}
+  expected:
+  - {compare: contains, value: 'HARBOUR'}
+  - {compare: not-contains, value: ['HARBOUR WALL', 'MUDFLATS']}
+  how_they_know: the HARBOUR day list includes the harbour wall or other locations
+- id: s5.one_liner_feature_fast
+  rule_id: R_one_liner
+  action: {name: script_report, args: {script: '{in:feat}', report: one_liner}}
+  inputs: {feat: samples/scripts/s2/devs-feature.fountain}
+  expected:
+  - {compare: timing, max_seconds: 5}
+  - {compare: contains, value: ['MUDFLATS', 'SLIPWAY']}
+  how_they_know: the one-liner for Dev's feature takes ages or misses locations

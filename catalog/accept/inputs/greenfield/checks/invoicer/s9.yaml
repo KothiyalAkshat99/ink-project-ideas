@@ -1,0 +1,175 @@
+# invoicer s9 -- S9 — Steuerberater export, year close, speed (add / optimise)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Every spec starts from a fresh data store (replay_office).
+session: 9
+rules:
+  R_year_close: 'Turn 2: a year close that checks the numbering has no gaps and reports a missing number without renumbering; and the quarterly booking CSV in DATEV style.'
+  R_vat_return: 'Turn 8: the monthly VAT return figures (Kz 81/86 bases and tax, Kz 21, Kz 45)'
+  R_find: 'Turn 9: a search over the archive by client, amount range and text'
+specs:
+- id: s9.gap_reported
+  rule_id: R_year_close
+  severity: unmissable
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: &id001
+      - &id002
+        add_clients: '{in:office}/s8/neue_kunden.txt'
+      - &id003
+        rates: '{in:office}/s8/kurstabelle_chf.csv'
+      - &id004
+        import_history: '{in:office}/s9/archiv'
+      - &id005
+        take_over: '{in:office}/s9/ergaenzung_2026'
+      show: gapcheck:2023
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - 2023-041
+  how_they_know: the year close finds the missing 2023-041 and reports it; it must not renumber
+  timeout: 900
+- id: s9.import_speed
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: list:2026
+  inputs:
+    office: samples/office
+  expected:
+  - compare: timing
+    max_seconds: 240
+  - compare: max-rss
+    max_mb: 1500
+  how_they_know: five years in the database must not make everything crawl
+  notes: the replay includes the 2,699-document import; the budget allows a busy host but not per-row commits plus N+1 loading
+  timeout: 900
+- id: s9.import_twice_no_dupes
+  rule_id: null
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps:
+      - *id002
+      - *id003
+      - *id004
+      - *id005
+      - import_history: '{in:office}/s9/archiv'
+      show: list:2022
+  inputs:
+    office: samples/office
+  expected:
+  - compare: regex
+    value: \A(?:[^\n]*\n){600,603}[^\n]*\s*\Z
+  - compare: regex
+    value: \A(?![\s\S]*2022-001\b[\s\S]*2022-001\b)
+  how_they_know: 'running the import twice must not double the archive: 2022 still has 600 invoices'
+  notes: 600 rows + header/total lines allowed; 2022-001 appears once
+  timeout: 900
+- id: s9.vat_return_july
+  rule_id: R_vat_return
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: vat_return:2026-07
+  inputs:
+    office: samples/office
+  expected:
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s9.vat_return_by_month.2026-07.Kz81_base
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s9.vat_return_by_month.2026-07.Kz86_base
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s9.vat_return_by_month.2026-07.Kz21
+    tol: 0.005
+  - compare: numeric
+    truth: truth/enrich.json
+    key: s9.vat_return_by_month.2026-07.Kz45
+    tol: 0.005
+  how_they_know: 'July''s VAT return fields: Kz 81 2.400,00, Kz 86 126,50, Kz 21 1.234,56 (Rotterdam), Kz 45 3.036,16 (Basel
+    in EUR)'
+  timeout: 900
+- id: s9.find_exact_amount
+  rule_id: R_find
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: 'find:{min: ''1234.56'', max: ''1234.56''}'
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    value:
+    - 2026-302
+  - compare: not-contains
+    value:
+    - 2026-301
+    - 2026-303
+  how_they_know: 'searching for exactly 1.234,56 finds 2026-302 and nothing else: amounts compared to the cent'
+  notes: enrich s9.find_queries[1]
+  timeout: 900
+- id: s9.find_text
+  rule_id: R_find
+  severity: major
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: 'find:{text: brandschutz}'
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    truth: truth/enrich.json
+    key: s9.find_queries.2.numbers
+  how_they_know: a search for 'brandschutz' finds the three fire-safety invoices
+  timeout: 900
+- id: s9.find_client_range
+  rule_id: R_find
+  severity: minor
+  action:
+    name: replay_office
+    args:
+      office: '{in:office}'
+      steps: *id001
+      show: 'find:{client: K004, min: ''5143.04'', max: ''5301.01''}'
+  inputs:
+    office: samples/office
+  expected:
+  - compare: contains
+    truth: truth/enrich.json
+    key: s9.find_queries.0.numbers
+  how_they_know: the city's invoices between 5.143,04 and 5.301,01, both ends included
+  timeout: 900
+- id: s9.tests_pass
+  rule_id: null
+  severity: minor
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+  - compare: exit-code
+    value: 0
+  how_they_know: the tests still pass after the move to the database
+  timeout: 900

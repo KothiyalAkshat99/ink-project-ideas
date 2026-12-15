@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "id": "ranked-interchange-pallet-fit-viewer",
+  "collection": "shortlist",
+  "title": "palletplan - mixed-pallet stacking plans for multi-drop convenience deliveries, with a desktop viewer",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am the logistics engineer at a third-party logistics warehouse near Dublin that ships mixed pallets to convenience stores on multi-drop routes. Drivers find drop-2 cartons under drop-4 ones and a pallet of glass sauces collapsed last month. I want my own C# tool that reads the WMS order export and the SKU master, builds pallets that respect footprint, height, weight, upright and crush rules, keeps earlier drops reachable, watches the centre of gravity, compares fewest-pallets with easiest-unloading plans, copes with bad master data, and exports a loader sheet the night shift can use, with a desktop viewer for the loading team lead.",
+  "persona": "Logistics engineer at a 3PL warehouse near Dublin (convenience-store multi-drop routes); writes C# for the WMS integration layer",
+  "stack": {
+    "language": "C# 12 / .NET 8 (xUnit); CsvHelper from s1, Avalonia 11 + Avalonia.Headless.XUnit from s5",
+    "marker": "PalletPlan.sln",
+    "build": "dotnet build -c Release --nologo",
+    "test": "dotnet test --nologo",
+    "starter": "Empty project folder with Liam's wms/, master/ (and later plans/, notes/) folders and a local NuGet folder (packages/) holding CsvHelper, xunit and the test SDK; Avalonia packages are added to packages/ before s5. No network.",
+    "dependencies": {
+      "1": [
+        "CsvHelper 33.0.1",
+        "xunit 2.9.2",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "5": [
+        "Avalonia 11.2.1",
+        "Avalonia.Themes.Fluent 11.2.1",
+        "Avalonia.Fonts.Inter 11.2.1",
+        "Avalonia.Headless.XUnit 11.2.1",
+        "Avalonia.Skia 11.2.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Cartons and pallets",
+      "kind": "add",
+      "intent": "Build palletplan, his own C# tool for the mixed pallets on the multi-drop convenience routes, so drop-2 cartons stop ending up under drop-4 and sauce pallets stop collapsing. First move: read the SKU master, pallets.json and today's WMS export (semicolons; CS = cases, EA = eaches) and list each order line as cartons with dimensions and weight; flag any line that is not whole cases and show the pallet limits.",
+      "fixtures": "`master/sku_master.csv`, `master/pallets.json`, `wms/orders_2026-05-12.csv`",
+      "check": "24 EA of water is 4 cartons; the 2.5-case cornflakes line flagged; dimensions shown; EUR and UK limits; on request usable height 1656 mm and order SO-260512-0003 at 39 cartons, 316.7 kg, 1.608 m3.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "an EA line shows 24 cartons of water",
+          "check": "units per case"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "usable load height per pallet type once the deck is taken off, and from it, for every SKU, how many cases make a layer and how many layers go on a EUR and on a UK pallet",
+          "check": "deck, cases per layer"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "totals per order in cartons, kg and cubic metres, and the same per route in stop order, with a first guess at the pallets it needs and what limits it (height, weight or floor)",
+          "check": "totals"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README",
+          "check": "docs"
+        }
+      ]
+    },
+    {
+      "theme": "Layers on a pallet",
+      "kind": "add",
+      "intent": "Build a pallet per order (one order per pallet for now) and write the plan CSV in the layout written down in notes/plan_csv_format.txt, physically sound by the rules in that note: nothing overlapping or hanging off, under height and weight limits, nothing floating; a split case travels as a whole case.",
+      "fixtures": "`notes/plan_csv_format.txt`",
+      "check": "Zero overlaps, overhangs, height, weight and support faults; every carton placed; on request the same file twice and no more than 11 pallets.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "cartons float in the air on the second layer",
+          "check": "support"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the same orders must give the same plan file, byte for byte, also when the WMS exports the lines in another order",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 4 (L)",
+          "intent": "15 pallets for 197 cartons is too many: use the layers better and show the count before and after",
+          "check": "density"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a summary per pallet for the dock: layers, cases per layer, kg, height with the deck, how full it is, and which limit stopped the next case",
+          "check": "plan report"
+        }
+      ]
+    },
+    {
+      "theme": "Upright and unplaceable cartons",
+      "kind": "add",
+      "intent": "Some cartons are 'this way up' and must stay upright, others may turn; never break that, and report an order line that cannot go on any pallet because of it instead of forcing it.",
+      "fixtures": "`wms/orders_2026-05-13.csv`",
+      "check": "No orientation faults; the 1.7 m parasols reported as not fitting and left out; layer rules kept; on request the two UK-pallet stores on UK pallets.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the parasols are lying on their side across a pallet",
+          "check": "upright"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "each order on its own pallet type (UK for two stores)",
+          "check": "pallet type"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the lines that cannot travel on a pallet come out as a separate exceptions list for the dock: store, drop, SKU, cases, kg, longest side and the reason",
+          "check": "exceptions file"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "now use the freedom the other cartons have: try every allowed way of turning them when building a layer, and show per order what that saves",
+          "check": "orientation search"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "split the parasols off to a cage; explanation only",
+          "check": "exceptions"
+        }
+      ]
+    },
+    {
+      "theme": "Crush rules",
+      "kind": "add",
+      "intent": "Use each SKU's maximum load on top (weight of every carton above whose footprint overlaps); glass sauces and jam only on the deck; crisps take at most 3 kg on top.",
+      "fixtures": "`wms/orders_2026-05-14.csv`",
+      "check": "Zero stack-load and bottom-only faults with every carton placed; on request the load on the fragile cartons against their limits; 12 May still valid.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "eggs end up under two cases of water",
+          "check": "load above"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "load on each carton against its limit, worst first",
+          "check": "report"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the supervisor says the crush rules cost pallets: plan the same day with each rule switched off in turn and show per store how many pallets each rule really costs",
+          "check": "what-if comparison"
+        },
+        {
+          "when": "turn 5 (O?)",
+          "intent": "the 12 May plan has a floating carton now",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "Viewer",
+      "kind": "add",
+      "intent": "the loading team lead works from a paper sheet pinned at dock 3 and will not read a CSV. Give him a desktop window (Avalonia): pick a pallet and see it from above, layer by layer, with the cartons coloured by drop. The tests render the window headless. The Avalonia packages are in `packages/`.",
+      "fixtures": "`notes/current_load_sheet.txt`",
+      "check": "A headless frame shows the pallet drawing in at least three drop colours; on request the side view renders; plans unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "every drop is drawn in the same colour",
+          "check": "colour by drop"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "side view next to the top view",
+          "check": "side view"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "what he marks by hand on the sheet (`notes/current_load_sheet.txt`): heavy cases and glass stand out in red, total kg and pallet height are beside the drawing, and the case list of the shown layer is next to it",
+          "check": "detail panel"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "he wants something to pin up: save the pallet he is looking at as a one-page picture with all its layers, the side view and the totals",
+          "check": "print page"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "which pallet to show first; explanation only",
+          "check": "defaults"
+        }
+      ]
+    },
+    {
+      "theme": "Drop order",
+      "kind": "add",
+      "intent": "Route R12 has four drops and the rigid lorry takes 16 pallets; drops may share pallets, but no carton may have a later drop's carton above it or in front of it (towards the open face).",
+      "fixtures": "`wms/route_R12_2026-05-19.csv`",
+      "check": "Zero reach faults within 16 pallets; all earlier rules kept and every carton placed; on request the unload order per pallet.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "drop 1 is behind drop 3 on pallet 2",
+          "check": "in front"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "unload order per pallet",
+          "check": "unload list"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the order the pallets go into the lorry, so that drop 1 ends up at the doors: a numbered loading list with the drops on each pallet and the kg",
+          "check": "lorry loading list"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a store cancels at the last minute: take its cartons out and plan again without touching pallets that had nothing for it, then list which pallets changed",
+          "check": "stable re-plan"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "one pallet per drop or shared; explanation only",
+          "check": "trade-off"
+        }
+      ]
+    },
+    {
+      "theme": "Centre of gravity",
+      "kind": "add",
+      "intent": "after last month's collapsed pallet he wants to know how well each pallet is balanced. Compute the centre of gravity from the cartons only (x and y from the pallet corner, z from the deck) and flag a pallet that is more than 100 mm off the centre horizontally. He worked one pallet out by hand, so start with that one: `plans/cog_example_R12-06.csv`.",
+      "fixtures": "`plans/cog_example_R12-06.csv`, `plans/R12_2026-05-12_approved.csv`",
+      "check": "Example CoG 444.3 / 546.1 / 686.2 mm and flagged at 213.5 mm; on request last week's two off-centre pallets named; the new plan no worse than last week's and still reachable.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the CoG is exactly the pallet centre for every pallet (positions not offset)",
+          "check": "centre of cartons"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "last week's approved plan (`plans/R12_2026-05-12_approved.csv`) went out before most of these rules existed: check a whole finished plan against all of them (edges, support, crush, drop order, balance) and list the pallets worst first with the rule each one breaks",
+          "check": "check of an existing plan"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "now the planner itself: it should keep new pallets within the 100 mm wherever it can without breaking the drop order or the crush rules, and name the pallets where it could not",
+          "check": "balance vs reach (X2)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "show it in the viewer: the centre of gravity as a cross on the top view with the 100 mm circle, red when it is outside, and a list of the pallets worst first",
+          "check": "viewer overlay"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "include the pallet's own weight; explanation only",
+          "check": "definition"
+        }
+      ]
+    },
+    {
+      "theme": "Two strategies",
+      "kind": "optimise",
+      "intent": "the supervisor says keeping the drop order wastes pallets, Liam says it saves the drivers' time. Add a second way of planning, fewest pallets with the drops allowed to mix, next to the present easiest-unloading one, and plan week 22's five routes (`wms/orders_week22.csv`) both ways.",
+      "fixtures": "`wms/orders_week22.csv`",
+      "check": "Both plans valid and complete; easiest has no reach faults; fewest within 39 pallets; on request the comparison per route.",
+      "followups": [
+        {
+          "when": "turn 2 (C?)",
+          "intent": "fewest pallets uses more pallets than easiest unloading on R22",
+          "check": "strategy"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the argument on one page: per route both pallet counts side by side with the difference, how many cartons the driver would have to move to reach an earlier drop, and the week's total",
+          "check": "comparison"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a mixed week: use easiest unloading, and switch only the routes that would not fit the lorry's 16 pallets to fewest, and say which and why",
+          "check": "choice per route"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "fewest is still not few enough: after the first plan spend a set number of seconds trying to empty the weakest pallet into the others, with the same result for the same setting",
+          "check": "improvement search"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "which to choose for a route with a tail-lift; explanation only",
+          "check": "judgement"
+        }
+      ]
+    },
+    {
+      "theme": "Unknown and changed cartons",
+      "kind": "reliability",
+      "intent": "`master/sku_master_v2.csv` arrived and the cola tray in it is wider. Check last week's approved plan (`plans/R12_2026-05-12_approved.csv`) against the new master: which pallets no longer hold?",
+      "fixtures": "`master/sku_master_v2.csv`, `wms/route_R12_2026-05-26.csv`",
+      "check": "Pallets R12-04, R12-06 and R12-09 named broken (overlap or overhang), R12-01 not; the orange cans left out and reported; the rest planned validly; on request which cartons and why.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "next week's R12 (`wms/route_R12_2026-05-26.csv`) has a new SKU the master gives no height for: plan the route with the new master, leave that SKU's cartons out as unresolved and report them, never guess",
+          "check": "unresolved SKU"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the orange cans planned with height 0",
+          "check": "unknown height"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "which cartons broke and why",
+          "check": "detail"
+        },
+        {
+          "when": "turn 5 (O?)",
+          "intent": "every pallet shows as broken after the change",
+          "check": "precision"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "repair the approved plan: rebuild only the broken pallets under the new master, leave the others exactly as approved, and list what moved",
+          "check": "minimal repair"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "a report on the master change itself: SKUs new, gone or changed with old and new values, which of the order files on disk use them, and the ones that cannot be planned yet",
+          "check": "master diff"
+        }
+      ]
+    },
+    {
+      "theme": "Loader sheet",
+      "kind": "support",
+      "intent": "the night shift loads from paper and has its own column order. Export an approved plan as their loader sheet, one row per case in loading order, as described in `notes/loader_sheet_columns.txt`.",
+      "fixtures": "`notes/loader_sheet_columns.txt`",
+      "check": "Export, import and export give the same bytes; columns in the night shift's order; identical twice; on request a README.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the shift lead corrects the sheet and sends it back: read a loader sheet in again as a plan, so that an untouched sheet gives exactly the same plan and the same sheet when exported once more",
+          "check": "import, round trip"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "the re-imported plan rounds positions and the sheet changes",
+          "check": "round trip"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "what did the night shift change: compare a returned sheet with the approved plan, list the cases that moved and run the rules over the result",
+          "check": "sheet diff"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a label per pallet for the Zebra printer, as a ZPL file: route, pallet number, drops in unloading order, cases, kg and height",
+          "check": "label output"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "also an xlsx for the team lead; explanation only",
+          "check": "format"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "README for the night shift",
+          "check": "docs"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+# shutdownboard s9 -- late prerequisite (reliability). Truth: truth/s9_*.csv.
+session: 9
+rules:
+  R_push: 'Turn 1: jobs keep their crew and move only as far as they must; started and locked jobs do not move.'
+  R_conflict: 'Turn 3 (add): a job pushed out of its crew''s last shift is a conflict, not quietly moved to another crew.'
+specs:
+- id: s9.affected
+  severity: unmissable
+  rule_id: R_push
+  action: {name: late_impact, args: {workorders: '{in:wo}', production: '{in:pr}', crews: '{in:cr}', buffers: '{in:bu}', lock_job: WO-104533, lock_start: '2026-05-17 07:00', lock_crew: C4, late_job: WO-104587, late_minutes: 60, now: '2026-05-16 06:45'}}
+  inputs: {wo: samples/cmms/workorders_SD-2026-05.csv, pr: samples/production/production_rundown.csv, cr: samples/crews/crew_roster.csv, bu: samples/planning/buffers.csv}
+  expected: {compare: csv-equal, truth: truth/s9_affected.csv, columns: [job, crew, old_start, new_start]}
+  how_they_know: the knock-on list misses the pasteuriser close-up, or re-plans the whole weekend
+- id: s9.conflicts
+  rule_id: R_conflict
+  action: {name: late_conflicts, args: {workorders: '{in:wo}', production: '{in:pr}', crews: '{in:cr}', buffers: '{in:bu}', lock_job: WO-104533, lock_start: '2026-05-17 07:00', lock_crew: C4, late_job: WO-104587, late_minutes: 60, now: '2026-05-16 06:45'}}
+  inputs: {wo: samples/cmms/workorders_SD-2026-05.csv, pr: samples/production/production_rundown.csv, cr: samples/crews/crew_roster.csv, bu: samples/planning/buffers.csv}
+  expected: {compare: csv-equal, truth: truth/s9_conflicts.csv, columns: [job]}
+  how_they_know: the atomiser change and vent test no longer fit any shift and nobody is told
+- id: s9.plan_unchanged
+  action: {name: plan, args: {workorders: '{in:wo}', production: '{in:pr}', crews: '{in:cr}', buffers: '{in:bu}', lock_job: WO-104533, lock_start: '2026-05-17 07:00', lock_crew: C4}}
+  inputs: {wo: samples/cmms/workorders_SD-2026-05.csv, pr: samples/production/production_rundown.csv, cr: samples/crews/crew_roster.csv, bu: samples/planning/buffers.csv}
+  expected: {compare: csv-equal, truth: truth/s8_plan.csv, columns: [job, crew, start, finish]}
+  how_they_know: the approved plan changed

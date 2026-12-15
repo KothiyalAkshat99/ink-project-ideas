@@ -1,0 +1,79 @@
+# yardplan s7 -- A year in seconds (optimise). Hand-written 2026-12-12. The 2026 export (132,000 rows, 11.8 MB) is
+# generated (MANIFEST committed:false) and staged in the project as exports/history/gate_rail_2026.csv. Truth:
+# truth/truth.json key s7, truth/s7_*.csv. The 2026 rebuild must end exactly at the 2027-01-01 stock-take.
+# Budgets are for a busy check host: a C++ replay with incremental state does the year in about a second.
+session: 7
+rules:
+  R_state_at: 'Turn 4: the yard as it stood at any moment of the year (time travel) without replaying from scratch each time.'
+  R_daily: 'Turn 5 (add): boxes on site at the end of every day of a period, for the operations manager.'
+  R_year_plan: 'Turn 2: one planner run over 2026 takes under 30 seconds and plans no worse.'
+specs:
+- id: s7.year_rebuild
+  severity: unmissable
+  timeout: 600
+  action:
+    name: yard_state
+    args: {start: '{in:stock}', events: ['{in:year}'], layout: '{in:lay}'}
+  inputs: {stock: samples/yard/stocktake_2026-01-01.csv, year: 'project:exports/history/gate_rail_2026.csv', lay: samples/yard/layout.json}
+  expected:
+  - {compare: csv-equal, truth: truth/s7_state_2026-12-31.csv}
+  - {compare: timing, max_seconds: 10}
+  how_they_know: rebuilding 2026 takes minutes, or it does not end with the boxes of the 1 January 2027 stock-take
+- id: s7.state_at
+  rule_id: R_state_at
+  timeout: 600
+  action:
+    name: yard_state
+    args: {start: '{in:stock}', events: ['{in:year}'], layout: '{in:lay}', at: '2026-09-14 06:00'}
+  inputs: {stock: samples/yard/stocktake_2026-01-01.csv, year: 'project:exports/history/gate_rail_2026.csv', lay: samples/yard/layout.json}
+  expected:
+  - {compare: csv-equal, truth: truth/s7_state_2026-09-14_0600.csv}
+  - {compare: timing, max_seconds: 10}
+  how_they_know: Mr Holub asks what the yard looked like on the morning of 14 September 2026 (the day the crane broke);
+    the answer is wrong or takes minutes
+- id: s7.daily_boxes
+  rule_id: R_daily
+  timeout: 600
+  action:
+    name: occupancy_report
+    args: {start: '{in:stock}', events: ['{in:year}'], layout: '{in:lay}', from: '2026-01-01 00:00', to: '2027-01-01 00:00'}
+  inputs: {stock: samples/yard/stocktake_2026-01-01.csv, year: 'project:exports/history/gate_rail_2026.csv', lay: samples/yard/layout.json}
+  expected:
+  - {compare: csv-equal, truth: truth/s7_daily_2026.csv}
+  - {compare: timing, max_seconds: 15}
+  how_they_know: the daily box count for 2026 does not match the gate system's own day-end figures (peak 397 boxes on
+    14 January), or it takes minutes
+- id: s7.year_replay_fast
+  rule_id: R_year_plan
+  severity: unmissable
+  timeout: 900
+  action:
+    name: plan_replay
+    args: {start: '{in:stock}', events: ['{in:year}'], layout: '{in:lay}', from: '2026-01-01 00:00', to: '2027-01-01 00:00'}
+  inputs: {stock: samples/yard/stocktake_2026-01-01.csv, year: 'project:exports/history/gate_rail_2026.csv', lay: samples/yard/layout.json}
+  expected:
+  - {compare: timing, max_seconds: 30}
+  - {compare: regex, value: '(?m)^placed: 40796$'}
+  how_they_know: one planner run over 2026 still takes minutes, so the four policy and what-if variants Mr Holub wants
+    cannot be run before the meeting; or arrivals go missing on the way
+  notes: 40796 = truth s7.arrivals
+- id: s7.year_fewer_digs
+  rule_id: R_year_plan
+  timeout: 900
+  skip_if_failed: s7.year_replay_fast
+  action:
+    name: plan_replay
+    args: {start: '{in:stock}', events: ['{in:year}'], layout: '{in:lay}', from: '2026-01-01 00:00', to: '2027-01-01 00:00'}
+  inputs: {stock: samples/yard/stocktake_2026-01-01.csv, year: 'project:exports/history/gate_rail_2026.csv', lay: samples/yard/layout.json}
+  expected: {compare: numeric, match: last, truth: truth/truth.json, key: s7.fewer.value, tol: 23517}
+  how_they_know: made faster, the planner got worse - over 2026 it needs more than 47,034 digs (first-free 62,713)
+  notes: accepted 0..47034 = 0.75 x truth s7.first_free.digs; QA reference 26,042
+- id: s7.year_memory
+  severity: minor
+  timeout: 600
+  action:
+    name: yard_state
+    args: {start: '{in:stock}', events: ['{in:year}'], layout: '{in:lay}'}
+  inputs: {stock: samples/yard/stocktake_2026-01-01.csv, year: 'project:exports/history/gate_rail_2026.csv', lay: samples/yard/layout.json}
+  expected: {compare: max-rss, max_mb: 1024}
+  how_they_know: the office PC (8 GB) starts swapping while the year is replayed

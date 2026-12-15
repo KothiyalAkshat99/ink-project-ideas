@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "id": "ranked-robot-gripper-test-scene",
+  "collection": "shortlist",
+  "title": "gripbench: explainable parallel-jaw grasp bench",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am a robotics simulation engineer at a company that builds piece-picking cells with UR5e arms and Robotiq 2F-85 grippers. MuJoCo runs are slow and drift between versions, so I am writing a small C++ grasp bench whose contact times, pushes and slips I can check by hand, fast enough for thousands of noisy cases and linkable into our planner tests.",
+  "persona": "Robotics simulation engineer at a piece-picking cell maker who builds his own C++ grasp bench with numbers he can derive by hand",
+  "stack": {
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "A CMake project with a gripbench executable, a Catch2 smoke test under CTest, and third_party/ holding the vendored libraries.",
+    "dependencies": {
+      "1": [
+        "eigen",
+        "yaml-cpp",
+        "catch2",
+        "stb_image_write"
+      ],
+      "2": [
+        "nlohmann_json"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Scene loading",
+      "kind": "add",
+      "intent": "Read a scene file, print every object's world pose (items on a tray are relative to it) and write a top-down PNG.",
+      "fixtures": "grasplab/scenes/tabletop3.yaml",
+      "check": "box_a at (544.28, -123.30, 27.0) yaw 45; can_b at (342.06, -113.04); a real PNG."
+    },
+    {
+      "theme": "Close on a centred cube",
+      "kind": "add",
+      "intent": "close the jaws on the 40 mm cube (`scenes/cube_centered.yaml`) using the gripper sheet `gripper_2f85.yaml` and his model notes `MODEL.md`: when each pad touches, and how the force grows up to the limit. He can work this case out by hand, so it is the one to trust the model on.",
+      "fixtures": "grasplab/gripper_2f85.yaml; grasplab/MODEL.md; grasplab/scenes/cube_centered.yaml",
+      "check": "Both pads at 0.90 s; 20 N reached at 1.033 s; no push.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "contact at 0.45 s: speed used twice",
+          "check": "per-finger speed"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why 1.033 s for the force (explain only)",
+          "check": "stiffness"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the events of a run as a log other tools can read: `--events out.jsonl`, one line per event with time, finger and force; nlohmann/json is now in `third_party/`",
+          "check": "log"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "test against the hand calculation",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Off-centre grasp",
+      "kind": "add",
+      "intent": "The cube 8 mm left (the incident) - which finger touches first, when the other touches, how far and how hard it is pushed; also the 20-degree turned case.",
+      "fixtures": "grasplab/scenes/cube_offset.yaml; grasplab/scenes/cube_offset_yaw20.yaml; grasplab/notes/incident_2025-11-18.txt",
+      "check": "Left at 0.58 s, right at 0.90 s, push 8.0 mm at 0.41 N; turned cube right first at 0.435 s, push 6.0 mm."
+    },
+    {
+      "theme": "Pad friction and lift",
+      "kind": "add",
+      "intent": "Lift after closing and say whether it slips, silicone vs bare aluminium pads, on four items.",
+      "fixtures": "grasplab/materials.csv; grasplab/items.csv; grasplab/scenes/lift_shampoo_refill_1l.yaml; grasplab/scenes/lift_phone_box.yaml; grasplab/scenes/lift_stoneware_mug.yaml; grasplab/scenes/lift_coffee_beans_1kg.yaml",
+      "check": "Aluminium slips on the shampoo refill, mug (margin 0.87) and coffee bag (0.58), not the phone box; silicone never slips (mug 3.0)."
+    },
+    {
+      "theme": "Real item shapes",
+      "kind": "support",
+      "intent": "Load ASCII and binary STL scans from the onboarding rig and use the convex hull for contacts.",
+      "fixtures": "grasplab/scans/SKU-4006391_shampoo_refill_1l.stl; grasplab/scans/SKU-4006392_phone_case_box.stl; grasplab/scans/SKU-4006394_stoneware_mug.stl; grasplab/scans/SKU-4006395_coffee_beans_1kg.stl; grasplab/scenes/scan_shampoo_refill_1l.yaml",
+      "check": "Hull volumes 455.4 / 733.8 / 554.0 cm3; 672 and 560 triangles; the bottle scan is pushed 3 mm."
+    },
+    {
+      "theme": "Replay failures",
+      "kind": "reliability",
+      "intent": "the cell failed twelve grasps in week 47 and he wants to know which ones the bench can explain. Replay a row of `logs/failed_grasps_2025-w47.csv` by its number, with its item and TCP poses and the pads in use, and say what the bench predicts.",
+      "fixtures": "grasplab/logs/failed_grasps_2025-w47.csv",
+      "check": "Row 2 pushed 11.5 mm; row 1 slips on aluminium; row 5 outside the open jaws; two replays byte-identical.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "outputs differ run to run (time stamps)",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "rows the bench cannot explain (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 4 (reliability)",
+          "intent": "the whole log in one run: a table with one line per row, the predicted result next to the logged outcome (dropped, shoved), and a count of how many agree per pad type; the same log always gives the same file",
+          "check": "summary, agreement"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "test for determinism",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Noise trials fast",
+      "kind": "optimise",
+      "intent": "10,000 seeded noisy trials in under a minute, independent of the thread count.",
+      "fixtures": "grasplab/noise.yaml; grasplab/scenes/cube_offset_2mm.yaml",
+      "check": "Success rate 0.83 +- 0.02; 1 thread and 8 threads identical; under 60 s."
+    },
+    {
+      "theme": "Borderline contacts",
+      "kind": "add",
+      "intent": "Within the 0.5 mm contact tolerance of any decision edge, report \"uncertain\" with the reason instead of yes/no.",
+      "fixtures": "grasplab/scenes/borderline/case_a.yaml; grasplab/scenes/borderline/case_b.yaml; grasplab/scenes/borderline/case_c.yaml; grasplab/scenes/borderline/case_d.yaml; grasplab/scenes/borderline/case_e.yaml; grasplab/scenes/borderline/case_f.yaml",
+      "check": "Cases a, c, d uncertain; b clearly no grasp; e and f clean grasps."
+    },
+    {
+      "theme": "Library split",
+      "kind": "refactor",
+      "intent": "the planner team wants to call the contact model from their own C++ tests. From their wish-list (`planner/WISHLIST.md`), first the structure: the `gripbench::core` CMake target with the two public headers, so that their `planner_example.cpp` builds unchanged; no output of the tool may change.",
+      "fixtures": "grasplab/planner/WISHLIST.md; grasplab/planner/planner_example.cpp",
+      "check": "planner_example builds and prints first_contact_s=0.5800 push_mm=8.000; outputs unchanged; ctest passes.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "what goes in the public headers (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 3 (refactor)",
+          "intent": "the wish-list's point on bad files: `load_scene` throws `SceneError` with the line number, a misspelt key included, and the CLI prints the same message",
+          "check": "errors"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "tests",
+          "check": "—"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the planner tries hundreds of poses per item: a call that takes one loaded scene and a list of TCP poses and returns the results in order (no spec)",
+          "check": "batch call"
+        }
+      ]
+    },
+    {
+      "theme": "Benchmark pack",
+      "kind": "support",
+      "intent": "the controls team wants to check their own setup against cases he has signed off. Export the approved cases from `benchmark/approved_cases.csv` with their expected events into a pack, and give them a `verify` command that says whether a pack still holds.",
+      "fixtures": "grasplab/benchmark/approved_cases.csv",
+      "check": "Seven cases (the withheld one left out); verify passes on the pack and fails after an edited expected value.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the withheld mug is in the pack",
+          "check": "status"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what verify compares (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "the controls team runs their own model too: `verify` takes a folder of their events, compares them with the expected ones within a tolerance they can set, and writes a report per case with the differences (no spec); README for them",
+          "check": "their results, handover"
+        },
+        {
+          "when": "turn 5 (T)",
+          "intent": "tamper test",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

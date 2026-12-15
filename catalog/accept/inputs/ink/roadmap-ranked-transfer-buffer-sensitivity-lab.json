@@ -1,0 +1,65 @@
+{
+  "project": "ranked-transfer-buffer-sensitivity-lab",
+  "about": "I plan the feeder buses that meet our hourly train; I want my own offline Go tool that reads our GTFS export and the AVL and rail actuals, shows which promised connections really break and how often, compares buffer holds in lost passengers, follows realtime predictions and station walking paths, runs fair paired scenarios, handles the whole network for a year and writes a decision note my manager can rerun.",
+  "persona": "Bus service planner at a regional operator who writes Go tools alongside the operator's data team",
+  "empty": "Empty project folder with Henrik's gtfs/ export and a vendor/ folder with cobra (go.mod, go.sum, vendor/modules.txt prepared); the model writes the module, cmd/connbuf and the packages.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Trips from GTFS",
+      "goals": "customers complain about watching the train leave, and the scheduling package knows nothing about how its connections hold up, so Henrik wants a Go command-line tool, connbuf, to find the bus-train connections that need more time. First step: read the GTFS export from the scheduling system (gtfs/rutedata-2026-vaar.zip) and print one passenger's trip through an interchange, with each leg, the dwell and the minutes to change; he starts with the route 410 bus from Bjørkhaug to the 07:42 train at Vossgata. cobra is vendored; build with -mod=vendor and GOTOOLCHAIN=local; no internet.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the night bus is missing / shows as 00:40 before the train\n- turn 3 (add+Q) — a driver asks whether the 412 ran on 13 March: which days a route runs in a month, and how many; what calendar_dates means for 13 March\n- turn 4 (M) — nobody at the station knows a trip_id: trains go by their train number in the trip\n- turn 5 (T) — trip + days together for a date\n- turn 6 (wrap) — README and tests",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Planned connections",
+      "goals": "wants every planned connection at the interchanges on a weekday, with the gap, the minimum transfer time and the slack, impossible ones marked. The rule the planning group uses is in notes/CONNECTIONS.txt; the transfer times come from gtfs/transfers.txt, which the scheduling system exports separately.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — a 0-minute transfer at Vossgata looks too good\n- turn 3 (Q) — first departure per route and direction only? explanation\n- turn 4 (M) — type 3 rows mean impossible, not \"use the default\"\n- turn 5 (T) — connections + trip view for one bus\n- turn 6 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Real delays",
+      "goals": "wants a month of reality: the AVL vendor's March export (avl/avl-2026-03.csv) for the buses and the rail operator's actuals (rail/togdata-2026-03.csv, by train number and station name, clock times only). How often did each connection break? A day only counts if both trips ran and both times were logged.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the night bus never breaks, but 19 March was a mess\n- turn 3 (add+Q) — an SVG chart of the break rates; what to do with blank rows\n- turn 4 (M) — the cancelled Friday must not count\n- turn 5 (T) — reliability + connections in one table\n- turn 6 (C? (fallback L)) — its claim \"no duplicates in the export\" → 25 duplicates\n- turn 7 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Buffer options",
+      "goals": "two proposals for the autumn timetable: hold the 415 at Eikeland two minutes for the southbound train, or hold the 412 at Vossgata two minutes. Which loses fewer passengers on March's delays? The riders per connection are in survey/overgang-telling-2026-02.csv and the agreed model in notes/MODEL.txt (delays replay; the connections stay the ones promised today; everyone transferring misses).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the held bus now \"loses\" its connection because it left the 15-minute window\n- turn 3 (X) — replaying one month can't say anything about luck\n- turn 4 (M) — riders, not breaks, decide\n- turn 5 (T) — compare + reliability for the winner\n- turn 6 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Rebooking",
+      "goals": "when a connection breaks, what happens to the passenger: the next departure of the same route and direction they can still make, and how much later than planned; when there is none (the last bus of the night), say so. A summary of how late people end up (median and 90th percentile, gonum is vendored now).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the night bus \"rebooks\" onto tomorrow morning\n- turn 3 (add+Q) — quantiles of the extra wait; which quantile definition\n- turn 4 (M) — the next bus might be late too: use its actual time\n- turn 5 (T) — rebook + options: lost minutes per option\n- turn 6 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Realtime snapshots",
+      "goals": "the vendor's new GTFS-Realtime TripUpdates feed: an archive of snapshots every 30 s for the morning of 14 April (rt/2026-04-14/). For each connection, when did the predictions first say it would break, and when was it first at risk once the uncertainty is counted (worst case both ways)? notes/gtfs-rt-fields.txt has the field numbers; protobuf is vendored (wire-format level, no generated code).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — all times two hours early\n- turn 3 (Q) — what \"at risk\" should mean with uncertainty; explanation\n- turn 4 (M) — some buses send only delay\n- turn 5 (T) — realtime + the planned connection list\n- turn 6 (wrap) — README",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Station walking",
+      "goals": "the new export (gtfs/rutedata-2026-04.zip) has pathways.txt for Vossgata. From now on the transfer time there is the shortest walk + 60 s, separately for step-free passengers (no stairs, no escalators), and the lift to platform 2 is out from 20 April to 15 May (notes/vossgata-heis-ute.txt).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — transfers.txt said 8 minutes; the walk says less: which wins\n- turn 3 (B? (fallback Q)) — from the bus to platform 2 it uses the exit gate backwards\n- turn 4 (Q) — step-free and escalators; explanation\n- turn 5 (M) — the outage only on its dates\n- turn 6 (T) — pathways + reliability at Vossgata\n- turn 7 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Paired scenarios",
+      "goals": "the planning manager does not trust one month: scenarios/hold-412.yaml draws whole recorded days with replacement (2000 draws, seed 4421) for before and after, and the draws must be the same for both so only the hold differs. Reruns must give identical files. scenarios/replay-415.yaml is a plain replay.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — before and after differ on connections the hold doesn't touch\n- turn 3 (W? (fallback M)) — faster with goroutines, but reruns differ\n- turn 4 (M) — replay as a scenario method too\n- turn 5 (T) — scenario + compare agree\n- turn 6 (wrap) — README",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Whole network",
+      "goals": "the whole network: 60 routes (gtfs/rutedata-2025-2026-hele-nettet.zip), a year of the AVL vendor's daily files (avl/avl-YYYY-MM-DD.csv.gz, 252 of them) and the rail actuals for the year. Break counts for every connection, by interchange, in under a minute on the planning PC.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — how long and how much memory\n- turn 3 (B? (fallback Q)) — Easter shows as a month of broken connections\n- turn 4 (W? (fallback M)) — parallel reading, but the totals changed\n- turn 5 (M) — per interchange, not just totals\n- turn 6 (O? (fallback L)) — the March month gives different numbers than in s3\n- turn 7 (wrap) — README",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Decision note",
+      "goals": "the planning manager wants the decision: the chosen option with before/after numbers, the connections it changes, and every input pinned by its sha256 so he can rerun it, as a Markdown note plus CSV (and the SVG chart). The old single-file `--avl` reliability path from s3 goes (the daily folder replaced it). README for the next planner.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the pinned hash differs from sha256sum\n- turn 3 (remove) — the single-file --avl goes\n- turn 4 (add) — the connections the option changes as CSV\n- turn 5 (outside) — the manager wants the note in the format their wiki imports (Markdown only)\n- turn 6 (wrap) — README",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

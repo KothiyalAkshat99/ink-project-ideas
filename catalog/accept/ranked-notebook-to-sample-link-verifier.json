@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "id": "ranked-notebook-to-sample-link-verifier",
+  "title": "fieldlink: field-note to specimen-vial link verifier",
+  "collection": "shortlist",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am a field and collections technician for a museum's freshwater invertebrate collection in Valdivia, Chile. After each survey trip two ODK Collect tablets come back with one form per vial, the lab scans every returned vial's QR code, and I have to say which vial belongs to which note before we publish to GBIF. I am writing an offline TypeScript CLI that links them by exact and partial labels, lets me review the doubtful ones in the terminal, repairs a tablet clock that reset to 2019, keeps resubmissions, missing and discarded vials apart, compares times in Chile time, releases only consented streams and writes a Darwin Core occurrence register.",
+  "persona": "Field and collections technician at a natural-history museum who builds her own field-note to vial linker in TypeScript",
+  "stack": {
+    "language": "TypeScript / Node.js",
+    "marker": "package.json",
+    "build": "npm run build",
+    "test": "npx vitest run",
+    "starter": "Start with an npm package (type module), a tsconfig that compiles src/ to dist/, a src/cli.ts that prints the project name, and one vitest smoke test.",
+    "dependencies": {
+      "1": [
+        "commander",
+        "csv-parse",
+        "typescript",
+        "@types/node",
+        "vitest"
+      ],
+      "3": [
+        "@inquirer/prompts"
+      ],
+      "7": [
+        "luxon",
+        "@types/luxon"
+      ],
+      "8": [
+        "csv-stringify"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Load notes and vials",
+      "kind": "add",
+      "intent": "Build fieldlink, her own TypeScript CLI linking the crews' ODK field notes to the vials that come back to the lab, so the register rests on evidence. First move: read both tablet exports and the lab's intake scan list and list every note (by instanceID) and vial (by QR) with counts per tablet and per stream, whatever the row order.",
+      "fixtures": "campana-otono-2026/odk/tablet-A.csv; campana-otono-2026/odk/tablet-B.csv; campana-otono-2026/intake/recepcion_2026-04-08.csv",
+      "check": "137 notes (68 and 69) including a two-line comment; 131 vials from 134 scans; CRU-26-021 has four vials; a reordered export keeps the same ids; on request the three double scans are listed."
+    },
+    {
+      "theme": "Exact links",
+      "kind": "add",
+      "intent": "Link vials to notes by the rules in her trip notes (exact label on the bag date, conflicts, date mismatches, the by-time trick), one line per vial.",
+      "fixtures": "campana-otono-2026/odk/tablet-A.csv; campana-otono-2026/odk/tablet-B.csv; campana-otono-2026/intake/recepcion_2026-04-08.csv; campana-otono-2026/trip/trip_notes.md",
+      "check": "CRU-26-003-A links exactly; a lower-case label still links; CAL-26-008-C is a conflict with both note ids; a bag-date typo is a date mismatch; VAL-26-047-C has no note; on request the unmatched notes are listed and the output is the same twice."
+    },
+    {
+      "theme": "Partial codes and review",
+      "kind": "support",
+      "intent": "Notes often carry only the end of the code (`017-B`), and stream numbers repeat across basins, so those vials are still open. First step: the \"Partial labels\" rule of her trip notes. A note with one candidate links, the others are held and their candidates ranked by distance to each stream's point in `trip/streams.csv`, with the metres. Going through the held ones together comes after that.",
+      "fixtures": "campana-otono-2026/trip/streams.csv",
+      "check": "Four held notes ranked by distance; CAL-26-023-A and CRU-26-040-C link as unique partials; the decisions file gives three reviewed links; on request piped answers work without a terminal."
+    },
+    {
+      "theme": "The tablet that went back to 2019",
+      "kind": "support",
+      "intent": "Nineteen vials come out as date mismatches because tablet B's clock went back to 2019 after the flat battery. Crew B's Garmin marked a waypoint on arrival at every stream (`trip/crewB_gpsmap66s_2026-04.gpx`), and her trip notes say how to get the real times back from it (\"Tablet B's clock\"). First step: do that, and link those notes on the day they were really taken.",
+      "fixtures": "campana-otono-2026/trip/crewB_gpsmap66s_2026-04.gpx",
+      "check": "Five anchors give an offset of 228,901,695 s; CAL-26-014-A is inferred at 09:26 on 3 April and links; VAL-26-041-A links without its own waypoint."
+    },
+    {
+      "theme": "Duplicates and corrections",
+      "kind": "add",
+      "intent": "Crews resubmit a form to fix a value, and those vials now stand as conflicts. A later note from the same tablet with the same label, within 50 m of the first note's GPS and within 3 hours of the previous one, is a correction: the notes are one event at the first note's time, and the later values win. The vial line gets the event's depth and its note ids. Two notes that don't fit that stay a conflict.",
+      "fixtures": "campana-otono-2026/odk/tablet-A.csv; campana-otono-2026/odk/tablet-B.csv",
+      "check": "CAL-26-008-B is one event with the corrected 53 cm; the resubmission inside the reset segment merges; the typo'd CAL-26-008-C stays a conflict."
+    },
+    {
+      "theme": "Missing vs discarded",
+      "kind": "add",
+      "intent": "Some notes have a full code and no vial in the boxes. Ignacio asks every time whether he should keep looking. First step: such a note is \"missing\", unless the field notebook's discard log (`trip/descartes.csv`) has its label; then it is \"discarded\", with the reason written there.",
+      "fixtures": "campana-otono-2026/trip/descartes.csv",
+      "check": "CAL-26-029-B and VAL-26-043-D are missing; CRU-26-033-A and VAL-26-006-C are discarded; CAL-26-011-B is linked and flagged."
+    },
+    {
+      "theme": "Chile time",
+      "kind": "support",
+      "intent": "All the night vials from tablet A say date mismatch: that tablet was on UTC, tablet B on a fixed GMT-03:00 that did not follow the change of hour, and the bags carry Chile time (trip notes, \"Time in Chile\"). First step: a note's day is its date in America/Santiago, and the vials link on that. luxon is now in `node_modules`.",
+      "fixtures": "campana-otono-2026/trip/trip_notes.md",
+      "check": "The seven night Aegla vials of tablet A link; CAL-26-038-D belongs to 5 April at 23:10; CAL-26-040-A shows 10:27 -04:00 instead of 11:27."
+    },
+    {
+      "theme": "Release only consented records",
+      "kind": "add",
+      "intent": "Write a release CSV of linked vials from consented streams only (vials flagged \"discarded but returned\" held back too) with Darwin Core column names.",
+      "fixtures": "campana-otono-2026/trip/streams.csv",
+      "check": "No rows from CAL-26-019, VAL-26-047 or CRU-26-051; CAL-26-011-B is withheld; on request the withheld list gives a reason for each of the eleven vials."
+    },
+    {
+      "theme": "Interrupted review",
+      "kind": "reliability",
+      "intent": "Her laptop died in the middle of a review and the answers were gone. First step: every answer is on disk the moment it is given, appended to a decision log and never rewritten, whether it was typed, piped in or came from a decisions file. A later run without any answers starts from exactly the decisions that were saved.",
+      "fixtures": "campana-otono-2026/odk/tablet-B_reexport_2026-04-14.csv",
+      "check": "Reopening keeps her picks; on the re-export VAL-26-012-A links exactly, CRU-26-012-A becomes a partial and the old pick is reported stale; a damaged log tail is skipped."
+    },
+    {
+      "theme": "Darwin Core register",
+      "kind": "remove",
+      "intent": "The register goes to the museum's IPT this week, and everything in it has to rest on evidence. Her old by-time trick doesn't: it is a guess. First step: take it out. The vials it linked become \"no note\", and nothing else in the links changes.",
+      "fixtures": "campana-otono-2026/ (incl. ipt/mapeo_dwc_AQUA-INV.md)",
+      "check": "CAL-26-008-B has 0.53 m, 09:46 -03:00 and both note ids; reset and night vials carry the right eventDate; withheld and former by-time vials are absent and listed as unresolved; on request a README for next season."
+    }
+  ]
+}

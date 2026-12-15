@@ -1,0 +1,147 @@
+# One-page card for ranked-map-datum-change-preview (datumshift) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-map-datum-change-preview.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: datumshift-i1
+idea: ranked-map-datum-change-preview
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: datumshift-i1
+ses_prefix: gfds
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'datumshift: an offline C11 library + CLI (vendored cJSON, cmocka) that checks GeoJSON layers'' CRS declarations, transforms
+  GDA94 to GDA2020 by the 7-parameter conformal transformation and by the real ICSM NTv2 grid, projects MGA by the Krueger
+  series to 1 mm, reports per-feature shifts and areas, pauses bad layers, classifies rounding noise against a QGIS trial,
+  keeps notes by asset id, streams 2.1 M features in a minute, and exports exceptions for sign-off. No web output.'
+stack:
+  language: C11, CMake (Unix Makefiles), cmocka via ctest; cJSON and cmocka vendored in third_party/
+  deps_by_session:
+    s1:
+    - cJSON 1.7.18 (third_party, MIT)
+    - cmocka 1.1.7 (third_party, Apache-2.0)
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Callum Nguyen, 46, spatial systems
+    developer at a regional water utility, senior C developer, maintains the nightly asset ETL, knows geodesy'
+roadmap:
+- n: 1
+  theme: What's in the layers
+  kind: add
+  turn1_intent: 'Read the exported GeoJSON layers: declared CRS, feature count, bounding box, coordinate precision.'
+  fixtures:
+  - gis/water_mains.geojson
+  - gis/valves.geojson
+  - gis/hydrants.geojson
+  hidden_checks: 900/596/353 features; both CRS spellings; hydrants 2 decimals; no-CRS layer assumed and said so.
+- n: 2
+  theme: One control point
+  kind: add
+  turn1_intent: One survey mark GDA94 to GDA2020 by the 7-parameter transformation, to 1 mm.
+  fixtures:
+  - gis/control/control_marks.csv
+  hidden_checks: Three marks to 1e-8 deg; signed DMS; heights in 3D.
+- n: 3
+  theme: MGA zones
+  kind: add
+  turn1_intent: "The layers are in MGA zone 56: project one point from latitude/longitude to MGA and back, to 1 mm."
+  fixtures: []
+  hidden_checks: Mark MGA2020; inverse; MGA point transform; zone-edge accuracy.
+- n: 4
+  theme: Before and after
+  kind: add
+  turn1_intent: Per-feature shift (east and north, by asset id) for the mains, valves and hydrants under the conformal transformation.
+  fixtures:
+  - gis/reservoir_sites.geojson
+  hidden_checks: Shift CSVs per layer; areas with hole and clockwise ring.
+- n: 5
+  theme: Bad CRS declarations
+  kind: reliability
+  turn1_intent: Batch run that pauses layers with missing or contradictory CRS and does the rest.
+  fixtures:
+  - gis/incoming/meters_import.geojson
+  - gis/incoming/pump_stations.geojson
+  - gis/incoming/hydrants_new_subdivision.geojson
+  - gis/incoming/flow_meters.geojson
+  - gis/incoming/bores.geojson
+  hidden_checks: Paused set exact with reasons; geographic layer transformed; GDA2020 layer skipped.
+- n: 6
+  theme: Grid vs Helmert
+  kind: add
+  turn1_intent: NTv2 grid results next to the conformal-only results, per feature.
+  fixtures:
+  - gis/grids/GDA94_GDA2020_conformal_and_distortion_MNC.gsb
+  hidden_checks: Grid minus Helmert per main; grid point; outside-grid reported; conformal kept.
+- n: 7
+  theme: Rounding noise
+  kind: support
+  turn1_intent: Compare with the QGIS trial; differences within half the stored precision are noise.
+  fixtures:
+  - gis/trial/valves_gda2020_desktop_trial.geojson
+  hidden_checks: 550 noise; 3 moved ids; 42 method; missing partner handled.
+- n: 8
+  theme: Reviewer notes
+  kind: add
+  turn1_intent: Reviewer notes attached by asset id that survive re-runs.
+  fixtures:
+  - gis/review/asset_team_dispute_2026-11.txt
+  hidden_checks: Note survives re-run; unknown id refused.
+- n: 9
+  theme: Corrected input, 2 million features
+  kind: optimise
+  turn1_intent: Compare the corrected mains re-export with the earlier export and list only real changes.
+  fixtures:
+  - gis/reexport/water_mains_2026-11-28.geojson
+  - gis/bulk/property_connections.geojson
+  hidden_checks: Diff by asset id; byte-reproducible; bulk within 75 s and 1 GB.
+- n: 10
+  theme: Exceptions for sign-off
+  kind: handover
+  turn1_intent: "Public C API for the ETL: ds_open, ds_mga94_to_mga2020, ds_close in datumshift.h, same numbers as the CLI."
+  fixtures: []
+  hidden_checks: ETL probe compiles and matches; exceptions with both sets; no-CRS refused everywhere.
+assets:
+  manifest: assets/ranked-map-datum-change-preview/ASSETS.md
+  file_manifest: assets/ranked-map-datum-change-preview/MANIFEST.json
+  samples: assets/ranked-map-datum-change-preview/samples/
+  generators: assets/ranked-map-datum-change-preview/gen/
+  truth: assets/ranked-map-datum-change-preview/truth/
+  check_inputs: assets/ranked-map-datum-change-preview/check_inputs/
+checks:
+  dir: checks/ranked-map-datum-change-preview/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: c
+    version: C11, gcc 13+ (or clang 16+), CMake >= 3.20
+    tools:
+    - cmake
+    - make
+    - ctest
+  system_packages: []
+  system_libs:
+  - libm (glibc)
+  jade_ok: true
+  deps_by_session:
+    s1:
+      vendored_c_sources:
+      - cJSON==1.7.18 (https://github.com/DaveGamble/cJSON/archive/refs/tags/v1.7.18.tar.gz)
+      - cmocka==1.1.7 (https://cmocka.org/files/1.1/cmocka-1.1.7.tar.xz)
+    s2-s10:
+      vendored_c_sources: []
+  check_host_tools:
+  - cc (gcc) for the s10 ETL probe
+  - cmake
+  display: headless
+  staging_per_session_mb:
+    s1-s8: 0.9
+    s9-s10: 266
+  build_dirs_mb:
+    build: 5
+    third_party: 1.5
+  difficulty: 4
+  asset_tier: real

@@ -1,0 +1,50 @@
+# retainrule s6 -- Revision 4 and its transitional rules (support). Truth: truth/s6_*; revision 4 (effective
+# 2026-04-01) is added to schedule/ from schedule-incoming/ by the action.
+session: 6
+rules:
+  R_diff_transition: "Turn 2: schedule diff shows the transitional rules of a revision as well as the period changes."
+  R_revision_column: "Turn 4: every proposal row names the revision whose period was applied (3 for records kept on the old period by a transition)."
+specs:
+- id: s6.rev4_checks_clean
+  severity: unmissable
+  action: {name: schedule_check, args: {schedule: '{in:rev4}'}}
+  inputs: {rev4: samples/schedule-incoming/rev4-2026-04-01.rrs}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: the published revision 4 with its transition lines fails the check
+- id: s6.april_proposal
+  rule_id: R_revision_column
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', extra_revision: '{in:rev4}', show: 'proposal:2026-04'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s6_april.scr, rev4: samples/schedule-incoming/rev4-2026-04-01.rrs}
+  expected: {compare: csv-equal, truth: truth/s6_proposal_2026-04.csv, header: skip}
+  how_they_know: April's proposal under revision 4 does not match the schedule and its transitional rules
+- id: s6.transition_keeps_old_period
+  severity: unmissable
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', extra_revision: '{in:rev4}', show: 'proposal:2026-04'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s6_april.scr, rev4: samples/schedule-incoming/rev4-2026-04-01.rrs}
+  expected: {compare: not-contains, value: ['GR-2023-2003,', 'GR-2023-2016,', 'GR-2023-2029,', 'GR-2023-2042,', 'GR-2023-2055,', 'GR-2023-2068,', 'GR-2023-2081,', 'GR-2023-2094,', 'GR-2023-2107,', 'GR-2023-2120,', 'GR-2023-2133,', 'GR-2023-2146,', 'GR-2023-2159,', 'GR-2023-2172,', 'GR-2023-2185,', 'GR-2023-2198,', 'GR-2023-2224,', 'Grants/2023/Declined/GR-2023-0503,', 'Grants/2023/Declined/GR-2023-0532,', 'Grants/2023/Declined/GR-2023-0561,', 'Grants/2023/Declined/GR-2023-0590,', 'Grants/2023/Declined/GR-2023-0619,', 'Grants/2023/Declined/GR-2023-0648,', 'Grants/2023/Declined/GR-2023-0677,', 'Grants/2023/Declined/GR-2023-0706,', 'Grants/2023/Declined/GR-2023-0735,', 'Grants/2023/Declined/GR-2023-0764,', 'Grants/2023/Declined/GR-2023-0793,', 'Grants/2023/Declined/GR-2023-0822,', 'Grants/2023/Declined/GR-2023-0851,', 'Grants/2023/Declined/GR-2023-0880,', 'Projects/PRJ-1624,', 'Projects/PRJ-1731,', 'Projects/PRJ-1926,']}
+  notes: applications closed before 1 April 2026 keep revision 3's three years; under a naive two years these would be due
+  how_they_know: applications declined in 2023 are proposed after two years although revision 4 says records closed before 1 April keep three
+- id: s6.longer_period_applies_to_all
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', extra_revision: '{in:rev4}', show: 'proposal:2026-04'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s6_april.scr, rev4: samples/schedule-incoming/rev4-2026-04-01.rrs}
+  expected: {compare: not-contains, value: ['HR/Personnel/E1012,', 'HR/Personnel/E1036,', 'HR/Personnel/E1039,', 'HR/Personnel/E1066,', 'HR/Personnel/E1072,', 'HR/Personnel/E1093,', 'HR/Personnel/E1114,', 'HR/Personnel/E1120,', 'HR/Personnel/E1147,', 'HR/Personnel/E1174,', 'HR/Personnel/E1177,', 'HR/Personnel/E1201,', 'HR/Personnel/E1228,', 'HR/Personnel/E1255,', 'HR/Personnel/E1282,', 'HR/Personnel/E1309,', 'HR/Personnel/E1324,', 'HR/Personnel/E1336,', 'HR/Personnel/E1363,', 'HR/Personnel/E1390,', 'HR/Personnel/E1417,']}
+  how_they_know: personnel files of people who left in 2019-20 are proposed after six years although revision 4 keeps them seven and has no transition for them
+- id: s6.revision_column
+  rule_id: R_revision_column
+  action: {name: run_script, args: {project: '{in:proj}', script: '{in:scr}', extra_revision: '{in:rev4}', show: 'proposal:2026-04'}}
+  inputs: {proj: samples, scr: check_inputs/scripts/s6_april.scr, rev4: samples/schedule-incoming/rev4-2026-04-01.rrs}
+  expected:
+  - {compare: regex, value: '(?m)^cases,GR-2012-2003,GRT-02,3,closed,2012-12-09,2015-12-09,destroy\s*$'}
+  - {compare: regex, value: '(?m)^fileshare,HR/Personnel/E1003,HR-01,4,closed,2011-10-16,2018-10-16,destroy\s*$'}
+  - {compare: regex, value: '(?m)^fileshare,Projects/PRJ-0802,PRJ-01,3,closed,2011-07-07,2018-07-07,destroy\s*$'}
+  how_they_know: the auditors ask which revision's period was applied to an old application and the proposal says 4
+- id: s6.diff_shows_transition
+  rule_id: R_diff_transition
+  action: {name: schedule_diff, args: {old: '{in:old}', new: '{in:new}'}}
+  inputs: {old: samples/schedule/rev3-2025-04-01.rrs, new: samples/schedule-incoming/rev4-2026-04-01.rrs}
+  expected:
+  - {compare: contains, value: ['GRT-02', 'PRJ-01', 'HR-01', '2026-04-01']}
+  - {compare: regex, value: '(?i)transition'}
+  - {compare: not-contains, value: ['FIN-04', 'ADM-01']}
+  how_they_know: the diff of revision 4 shows the shorter periods but not that old records keep the old ones

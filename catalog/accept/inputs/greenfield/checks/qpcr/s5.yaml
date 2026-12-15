@@ -1,0 +1,91 @@
+# qpcr s5 -- 30-plate study (add, X1)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 5
+rules:
+  R_irc: inter-run calibration per plate and assay; missing or off calibrators are reported
+  R_coverage: 'Turn 4: the study coverage report lists unmeasured and multi-plate combinations'
+specs:
+- id: s5.missing_irc
+  severity: unmissable
+  action:
+    name: analysis
+    args:
+      task: study
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+      select: []
+  rule_id: R_irc
+  inputs:
+    f0: samples/data/s5/
+    f1: samples/data/s5/study.txt
+  expected:
+  - compare: regex
+    of: result
+    value: P17
+  how_they_know: 'plate P17 has no inter-run calibrator wells: it must be named, not silently corrected'
+- id: s5.irc_offset_flag
+  severity: major
+  action:
+    name: analysis
+    args:
+      task: study
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+      select:
+      - P25
+  rule_id: R_irc
+  inputs:
+    f0: samples/data/s5/
+    f1: samples/data/s5/study.txt
+  expected:
+  - compare: regex
+    of: result
+    value: (?i)irc|calibrat|offset|flag
+  how_they_know: 'P25''s calibrators are off: flagged'
+- id: s5.coverage_missing
+  severity: major
+  action:
+    name: analysis
+    args:
+      task: study
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+      select: []
+  rule_id: R_coverage
+  inputs:
+    f0: samples/data/s5_v2/
+    f1: samples/data/s5_v2/study.txt
+  expected:
+  - compare: regex
+    of: result
+    value: Cont d3 R2
+  - compare: regex
+    of: result
+    value: P5CS
+  how_they_know: 'Cont d3 R2 × P5CS was never measured: the coverage report says so'
+- id: s5.rerun_plate
+  severity: minor
+  action:
+    name: analysis
+    args:
+      task: study
+      inputs:
+      - '{in:f0}'
+      - '{in:f1}'
+      options: {}
+      select: []
+  rule_id: R_coverage
+  inputs:
+    f0: samples/data/s5_v2/
+    f1: samples/data/s5_v2/study.txt
+  expected:
+  - compare: regex
+    of: result
+    value: P31
+  how_they_know: the re-run plate P31 measures Seve d3 R1 × DREB2 a second time; the report shows both plates

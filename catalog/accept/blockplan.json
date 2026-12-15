@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "id": "blockplan",
+  "title": "blockplan: operating-theatre block-time planner with release rules, plan versions and a suggested allocation",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#33",
+  "about": "I am an operational-research engineer seconded to a teaching hospital's theatres directorate (8 main theatres and a 3-room day-surgery unit). What I need is an offline Java tool of my own that reads the theatre system's and the day unit's case exports, reports block and service utilisation under our written rules (closures, alternate weeks, 72-hour releases, audit rules, raw and adjusted definitions), lets the coordinator edit the block grid in a terminal UI, compares what-if options against demand and waiting lists, keeps approved quarterly plan versions, and suggests a template with ojAlgo that honours the blocks I lock.",
+  "persona": "Operational-research engineer from rail crew rostering, seconded to a teaching hospital's theatres directorate, who writes Java with Maven and ojAlgo and prefers terminal tools",
+  "stack": {
+    "language": "Java 21 (Temurin), Maven 3.9.9 offline",
+    "marker": "pom.xml",
+    "build": "mvn -o -q -DskipTests package",
+    "test": "mvn -o -q test",
+    "starter": "Empty project folder next to Marta's theatres/ folder; ~/.m2/repository is pre-filled for offline Maven with picocli 4.7.6, JUnit Jupiter 5.11.3 and the pinned build plugins (compiler 3.13.0, surefire 3.5.2, jar 3.4.2, shade 3.6.0, resources 3.3.1, clean 3.4.0); Lanterna 3.1.2 added before s4, Jackson 2.18.2 before s5, ojAlgo 54.0.0 before s10. The model writes pom.xml for one module producing target/blockplan.jar. No servers, no browser.",
+    "dependencies": {
+      "1": [
+        "info.picocli:picocli:4.7.6",
+        "org.junit.jupiter:junit-jupiter:5.11.3 (test)"
+      ],
+      "4": [
+        "com.googlecode.lanterna:lanterna:3.1.2"
+      ],
+      "5": [
+        "com.fasterxml.jackson.core:jackson-databind:2.18.2"
+      ],
+      "10": [
+        "org.ojalgo:ojalgo:54.0.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Block utilisation from the case exports",
+      "kind": "add",
+      "intent": "The new clinical director wants evidence before every Theatre User Group and every service says it is the busiest, so Marta starts blockplan, a Java 21 command-line tool for planning theatre block time from the directorate's own rules. First move: read the Q1 block template (theatres/template_2026Q1.csv) and the theatre system's monthly case exports, and report Q1 utilisation per block and per service, closed sessions (closures_2026.csv) skipped. Maven runs offline against the local repository, which already holds picocli and JUnit; her files are in theatres/ next to the project.",
+      "fixtures": "`theatres/template_2026Q1.csv`, `theatres/cases/theatre_cases_2026-01.csv`, `theatres/cases/theatre_cases_2026-02.csv`, `theatres/cases/theatre_cases_2026-03.csv`, `theatres/theatres.csv`, `theatres/services.csv`, `theatres/closures_2026.csv`, `theatres/NOTES.txt`",
+      "check": "The Q1 block table (block, service, occurrences, allocated, used, utilisation) equals truth; per-service figures equal truth (other services' minutes never count to the owner); TH4 Monday AM has 12 occurrences (shutdown 16-20 Feb); the alternating Wednesday TH6 AM slot is ENT odd / GYN even, 6 occurrences each; surgeon blocks own/cover minutes equal truth; rows for unknown theatre TH9 and out-before-in are named by CaseRef and left out.",
+      "followups": [
+        {
+          "when": "turn 2 (B? fallback Q)",
+          "intent": "the Wednesday TH6 morning shows ENT every week, but Gynaecology has it on even weeks",
+          "check": "ISO-week parity"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the personal blocks: minutes the named surgeon operated vs cover, per surgeon block",
+          "check": "surgeon dimension (removed in s9)"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why an 08:15 start does not raise utilisation (explain only)",
+          "check": "window clipping"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "rows the tool cannot use listed with case ref and reason",
+          "check": "TC2609990, TC2609991 named"
+        }
+      ]
+    },
+    {
+      "theme": "Releases and picked-up time",
+      "kind": "add",
+      "intent": "services complain that their figures ignore the sessions they gave back. The release log for Q1 is in `theatres/releases/release_log_2026Q1.csv`; take the early releases (point 2 of `theatres/releases/RELEASE_POLICY.txt`) out of the owning service's allocated time, in the service report and the block report alike. A session given back too late stays in, as now.",
+      "fixtures": "`theatres/releases/release_log_2026Q1.csv`, `theatres/releases/RELEASE_POLICY.txt`",
+      "check": "Per-service figures after releases equal truth; release columns equal truth; the block table after releases equals truth; the Breast release exactly 72:00 before Tue 3 Feb TH6 PM is early and the 71:59 one before 10 Mar is late (BRST early 1440, late 240).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Breast's early-release minutes look one session short",
+          "check": "exact 72 h boundary"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a release report per service for the TUG: minutes given back early, given back late, and picked up from other services, as points 2 to 4 of the policy say (R_72h_boundary)",
+          "check": "release columns, picked-up time"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "does a picked-up list count to the picking service's own utilisation (explain only)",
+          "check": "policy point 4"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "ENT has dropped its Wednesday afternoon four times this quarter: list the blocks given back three times or more in the quarter, and the sessions that stood empty without anyone giving them back, with dates and how many hours ahead each release came (no spec)",
+          "check": "habitual releases, empty sessions"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests for early/late/picked-up",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "The day-surgery unit's export",
+      "kind": "support",
+      "intent": "the day-surgery unit (3 rooms, all-day lists 08:00-18:00) is now in scope for the theatre user group. Its booking system exports differently (theatres/dsu/: semicolon CSV in Windows-1252, dd/mm/yyyy, HHMM times, 'DSU A' room names, long specialty names, DNA rows without times; see README_dsu_export.txt) and has its own template. Read it alongside the theatre system's exports and report all 11 theatres together.",
+      "fixtures": "`theatres/dsu/dsu_theatres.csv`, `theatres/dsu/template_dsu_2026Q1.csv`, `theatres/dsu/dsu_cases_2026Q1.csv`, `theatres/dsu/README_dsu_export.txt`",
+      "check": "Q1 per service across all theatres equals truth; the full block table including 600-minute DSU blocks equals truth (Mon DSUA AD: 13 lists, 7800 min); DNA rows ignored; the DSU row with out before in (DS2601481) reported; main-theatre figures unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Ophthalmology's DSU figures are zero (names do not match the service list)",
+          "check": "name mapping"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "what the unit loses to patients who do not turn up: DNA bookings per room and specialty, as a share of what was booked and per weekday; and the DSU rows the tool cannot use are listed by Ref like the theatre system's (R_dsu_bad_row)",
+          "check": "DNA report, shared data-quality path"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how the two systems' session models were unified (explain only)",
+          "check": "design"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "for the services that work in both places, the DSU next to the main theatres: cases, average minutes per case, cases per list and utilisation side by side, because the TUG will ask which lists belong in the unit (no spec)",
+          "check": "DSU against main"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a test that the main-theatre figures are the same with and without the DSU files",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "Week grid in the terminal",
+      "kind": "add",
+      "intent": "the theatre coordinator keeps the template as an A3 sheet on her office wall and wants to see it on screen: a terminal grid (days across, theatres down, AM/PM, the DSU at the bottom) with each block's service, surgeon and Q1 utilisation. She only needs to look for now, and to get the same screen as a text file for the TUG pack. Lanterna is now in the local repository.",
+      "fixtures": "`theatres/tug/tug_requests_2026-03.txt`",
+      "check": "The screen dump shows TH1-TH8, DSUA-DSUC and ORT-KMA; TH2 Monday AM shows 56.7 % (±0.6); setting Wed TH6 PM to URO and saving gives a template with that row as URO; Vascular on Thu TH6 AM is refused or warned (no imaging); editing only the odd weeks of Wed TH6 AM keeps GYN on even weeks.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the DSU rooms fall off the bottom of an 80 by 24 terminal",
+          "check": "screen size"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now she wants to change it there: give a block to another service and save the template, one week of an alternating slot on its own as well; the first one is Wed TH6 PM from ENT to Urology (`theatres/tug/tug_requests_2026-03.txt`) (R_grid_edit, R_alternate_edit)",
+          "check": "edit and save"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "Vascular asked for Thu TH6 AM and there is no imaging in TH6: the grid warns when a service needs a feature the theatre lacks (`theatres.csv`, `services.csv`), and can show for any service which sessions in the week it could use at all (R_feature_check)",
+          "check": "validation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "Plastics want to see their Thursday afternoon next to ORTH's: open a block from the grid and see its sessions of the quarter date by date, used, released or shut, and a second block beside it (no spec)",
+          "check": "block detail"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a headless test with Lanterna's virtual terminal",
+          "check": "screen dump"
+        }
+      ]
+    },
+    {
+      "theme": "What-if against demand",
+      "kind": "add",
+      "intent": "before the TUG the clinical director wants to know what moving blocks would do. Project one option without touching the real template: blocks moved between services, each service's weekly capacity against its demand (Q1 actual minutes, own lists plus the time it picked up from others, all theatres, plus the waiting-list backlog, over 13 weeks), with projected utilisation and unmet minutes per week. Option A in `theatres/scenarios/q2_options.txt` is the first to try; the backlog is in `waiting_list_2026-03-31.csv` beside it.",
+      "fixtures": "`theatres/scenarios/q2_options.txt`, `theatres/scenarios/waiting_list_2026-03-31.csv`",
+      "check": "Option A and option B tables (current and scenario minutes per week, demand, projected utilisation, unmet) equal truth; under option A Breast still misses 72 minutes a week; comparing the two saved options shows URO unmet 0 vs 60 and BRST 72 vs 0.",
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "how alternating blocks count in weekly capacity (explain only)",
+          "check": "0.5 weighting"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "option B is in the same file and he wants both on one page: save options by name and compare two side by side per service (Jackson is now in the local repository for the files) (R_compare_saved)",
+          "check": "Jackson persistence"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "after a what-if the grid shows the moved blocks as real",
+          "check": "isolation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "\"so how many lists does Breast actually need?\": for each service with unmet minutes under an option, how many more sessions a week would cover it and how many weeks the backlog lasts if nothing changes, for the theatres that service can work in (no spec)",
+          "check": "sessions needed"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a test that a what-if never changes the template file",
+          "check": "isolation"
+        }
+      ]
+    },
+    {
+      "theme": "April audit findings",
+      "kind": "reliability",
+      "intent": "the theatre manager put blockplan's week 15 (6-10 April) next to the theatre system's own report and they differ: since April the system records emergency cases put onto elective lists, and one case was cancelled after the patient had arrived. Start with what counts as used time: follow points 1 and 4 of `theatres/audit/audit_memo_W15.txt` and give W15 per service with the emergency minutes shown separately. The Q1 figures already sent out must not move.",
+      "fixtures": "`theatres/cases/theatre_cases_2026-04a.csv`, `theatres/releases/release_log_2026-04a.csv`, `theatres/audit/audit_memo_W15.txt`",
+      "check": "W15 per service (allocated, used, utilisation, emergency, lost to overrun) equals truth; Breast loses 42 and Gynaecology 25 minutes to the 10 April morning overruns; emergency minutes credited to the list owner; the case without out time (TC2602427) listed and not counted; Q1 figures unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the case cancelled after arrival is left out like the ones cancelled the day before",
+          "check": "rule 4"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the morning lists that ran over on 10 April: point 2 of the memo, the minutes taken from the afternoon owner come off its allocated time and are shown as lost to overrun (R_overrun)",
+          "check": "cross-session dependency"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "the 10 April afternoon lists in TH5 and TH8 still show full allocated time",
+          "check": "cross-session dependency"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a data-quality report for the theatre system team: cases left out or treated specially with case ref, reason and what was done with them, the one that went straight to ICU first (point 3) (R_missing_out)",
+          "check": "reporting"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "she has to defend every number in that meeting: for one service and week, list each case with its times, the minutes counted, the minutes not counted and which rule decided, adding up to the figure in the report (no spec)",
+          "check": "drill-down"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "one test per memo rule",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "One metrics module, two definitions",
+      "kind": "refactor",
+      "intent": "utilisation is now worked out in three places, the reports, the grid and the what-ifs, and the board's quarterly pack will soon want a second definition of it. Before that, move every utilisation calculation into one metrics module that all three use. No figure that has already gone out may change.",
+      "fixtures": "`theatres/policy/turnover_allowances_2026.csv`, `theatres/policy/utilisation_definitions_draft.txt`",
+      "check": "Q1 raw and adjusted utilisation per service (all theatres) equal truth; adjusted never exceeds a list's allocated minutes; raw figures in reports, block table and grid unchanged; the definitions are printed (raw, adjusted, turnover).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the grid rounds TH2 Monday differently from the report since the move",
+          "check": "consistency"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the second definition: adjusted utilisation per service next to the raw one, with the turnover allowances in `theatres/policy/turnover_allowances_2026.csv` and the wording in `utilisation_definitions_draft.txt` (R_adjusted)",
+          "check": "adjusted figure"
+        },
+        {
+          "when": "turn 4 (B?)",
+          "intent": "adjusted utilisation above 100 % for an ophthalmology list",
+          "check": "per-list cap"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the page for the board pack in one command: both definitions in words, the allowances used, and Q1 raw and adjusted per service (R_definitions_text)",
+          "check": "documentation"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the coordinator wants to switch the grid between raw and adjusted, and the what-ifs to project either one (no spec)",
+          "check": "both figures everywhere"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests that grid, report and what-if agree",
+          "check": "consistency"
+        }
+      ]
+    },
+    {
+      "theme": "Quarterly plan versions",
+      "kind": "add",
+      "intent": "from 13 April the theatres run on the Q2 template (`theatres/template_2026Q2_draft.csv`) and the April report must not judge the whole month by one of them. Keep templates as plan versions, each with a date it takes effect: Q1 approved from 1 January, Q2 from 13 April; they can be listed and shown, and a report over a period uses the version in effect on each date. Give April per service that way, with the week-15 audit rules (`theatres/audit/audit_memo_W15.txt`) applied; the second April extract is `cases/theatre_cases_2026-04b.csv`.",
+      "fixtures": "`theatres/template_2026Q2_draft.csv`, `theatres/cases/theatre_cases_2026-04b.csv`, `theatres/releases/release_log_2026-04b.csv`",
+      "check": "The Q1→Q2 diff equals truth (URO +3 sessions / +12 h, GEN −2, ORTH −1, PLAS −0.5, BRST +0.5); April per service under the versions in effect equals truth (URO allocated 9,840 not 8,160); editing the approved Q2 version is refused.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "April shows Urology's new Tuesday TH3 session as other-specialty time",
+          "check": "effective dates"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "what did Q2 change? The difference between two versions: sessions and hours a week gained or lost per service, and the blocks that changed hands (R_plan_diff)",
+          "check": "diff"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how alternating slots show in the diff (explain only)",
+          "check": "half sessions"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the coordinator changed a block in the plan the TUG had already approved: drafts are approved with a date and a name, an approved version can no longer be edited in the grid or anywhere else, and a change starts from a copy as a new draft (R_approved_immutable)",
+          "check": "immutability"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests for a report that spans the change of plan",
+          "check": "effective dates"
+        }
+      ]
+    },
+    {
+      "theme": "Service-level blocks only",
+      "kind": "remove",
+      "intent": "the directorate has ended personal surgeon blocks from Q3 (`theatres/memos/service_level_blocks_from_Q3.txt`): services decide themselves who operates. Take the surgeon dimension out again: the own/cover report, the surgeon in the grid and in every other output. A personal block becomes plain time of its service, old template files that still carry the column can still be read, and the Q1 figures stay what they were.",
+      "fixtures": "`theatres/memos/service_level_blocks_from_Q3.txt`",
+      "check": "The grid dump has no surgeon codes; the stored Q1 version shows Mon TH2 AM as ORTH with no surgeon; the Q1 block table at service level equals truth (unchanged figures); template_2026Q1.csv with its surgeon column still loads with a note; the Q1→Q2 diff still works.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the old Q1 template file no longer loads",
+          "check": "backward compatibility"
+        },
+        {
+          "when": "turn 3 (support)",
+          "intent": "the stored Q1 and Q2 versions and the saved what-ifs still have consultant codes inside: migrate them to service level, showing first what would change and keeping a copy of the old files (R_migrate_versions)",
+          "check": "migration"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "what happened to the cover-minutes figures (explain only)",
+          "check": "product decision"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the coordinator still has the old template files: loading one says that its surgeon column is ignored, and a convert command rewrites a folder of them to the new form and lists the blocks that used to be personal (R_old_template_note)",
+          "check": "old files"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "migration tests on the stored versions",
+          "check": "migration"
+        }
+      ]
+    },
+    {
+      "theme": "Suggested Q3 allocation",
+      "kind": "add",
+      "intent": "the clinical director asks for a suggested Q3 main-theatre template: one service per session every week, locked blocks kept, each service between its min and max sessions, theatre features respected, and the objective in theatres/planning/q3_constraints.txt (weighted unmet forecast minutes from q3_demand_forecast.csv + 120 per session moved from its Q2 owner) minimised with ojAlgo, now in the local repository; print the objective, the plan and the changes, and save it as a draft version.",
+      "fixtures": "`theatres/planning/q3_demand_forecast.csv`, `theatres/planning/q3_constraints.txt`",
+      "check": "The reported objective is the optimum, 660 (any optimal plan); the 8 locked blocks kept; Vascular only in TH3, Orthopaedics only in TH1/TH2/TH4, Ophthalmology only in TH8; each of the 80 main sessions has exactly one service; an infeasible constraint set (Vascular minimum above TH3's capacity) is explained with a nonzero exit.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the suggestion moves the locked Monday TH2 block",
+          "check": "lock constraints"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "explain an infeasible constraint set",
+          "check": "diagnostics"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why the optimum leaves 260 minutes of orthopaedic demand unmet (explain only)",
+          "check": "laminar-flow capacity"
+        }
+      ]
+    }
+  ]
+}

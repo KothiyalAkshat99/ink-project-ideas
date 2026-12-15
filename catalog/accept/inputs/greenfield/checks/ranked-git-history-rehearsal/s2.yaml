@@ -1,0 +1,53 @@
+# s2 -- Dry run in a throwaway worktree (add). Truth: truth/truth.json (s2, refs).
+session: 2
+rules:
+  R_quick_mode: 'Turn 4: a quick mode without a worktree (--no-worktree): each patch checked on its own against the branch tip, nothing written.'
+specs:
+- id: s2.final_tree
+  severity: unmissable
+  action: {name: rehearse, args: {bundle: '{in:b}', series: '{in:m}', branch: bsp-5.15}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected: {compare: contains, truth: truth/truth.json, key: s2.tree7}
+  how_they_know: her own git am -3 run by hand, skipping what fails, ends on a different tree id than the rehearsal reports
+- id: s2.patch2_three_way
+  action: {name: rehearse, args: {bundle: '{in:b}', series: '{in:m}', branch: bsp-5.15}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: '(?im)^[^\n]*(?<![\d.])0?2(?![\d.])[^\n]*\b(3-way|three-way|3way|3 way)\b'}
+  how_they_know: patch 2 only goes in with the 3-way fallback (our rate-limited dev_dbg sits in its context) and the report calls it clean or failed
+- id: s2.patch5_fails
+  action: {name: rehearse, args: {bundle: '{in:b}', series: '{in:m}', branch: bsp-5.15}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: '(?im)^[^\n]*(?<![\d.])0?5(?![\d.])[^\n]*\b(fail|failed|conflict|conflicts|rejected|does not apply|skipped)\b'}
+  - {compare: contains, truth: truth/truth.json, key: s2.tree7}
+  how_they_know: patch 5 conflicts with our 200 ms stop timeout and the rehearsal stops there or calls it clean
+- id: s2.branch_untouched
+  severity: unmissable
+  action: {name: rehearse, args: {bundle: '{in:b}', series: '{in:m}', branch: bsp-5.15}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: 'b477ece107ef4f99137b8e80a3e458d9ed7b0958 refs/heads/bsp-5\.15\n'}
+  - {compare: regex, value: 'status:\n=== end ==='}
+  how_they_know: after the dry run bsp-5.15 has moved or her checkout has staged changes; git log shows commits she never made
+  notes: bsp-5.15 commit id = truth refs.bsp-5_15
+- id: s2.nothing_left_behind
+  action: {name: rehearse, args: {bundle: '{in:b}', series: '{in:m}', branch: bsp-5.15}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: 'worktrees:\n(?:(?!worktree )[^\n]*\n)*worktree [^\n]*\n(?:(?!worktree )[^\n]*\n)*status:'}
+  - {compare: regex, value: 'refs:\n(?![\s\S]*?refs/heads/(?!bsp-5\.1[05]\n)[\s\S]*?worktrees:)'}
+  how_they_know: git worktree list and git branch show leftover rehearsal worktrees or branches after the run finished
+- id: s2.quick_mode
+  rule_id: R_quick_mode
+  action: {name: quick_check, args: {bundle: '{in:b}', series: '{in:m}', branch: bsp-5.15}}
+  inputs: {b: samples/backport/ksusb.bundle, m: samples/backport/series/ksusb-ep0-gadget-fixes-v2.mbox}
+  expected:
+  - {compare: regex, value: '(?im)^[^\n]*(?<![\d.])0?7(?![\d.])[^\n]*(fail|not apply|doesn''t apply|does not apply|\bno\b|reject|error|✗)'}
+  - {compare: regex, value: 'b477ece107ef4f99137b8e80a3e458d9ed7b0958 refs/heads/bsp-5\.15\n'}
+  - {compare: regex, value: 'worktrees:\n(?:(?!worktree )[^\n]*\n)*worktree [^\n]*\n(?:(?!worktree )[^\n]*\n)*status:\n=== end ==='}
+  how_they_know: on its own patch 7 cannot apply to the tip (it rewrites lines patch 4 adds), yet the quick check says it does, or the quick check left a worktree behind
+- id: s2.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

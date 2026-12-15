@@ -1,0 +1,117 @@
+# traverse s6 -- The boundary dispute (add, X1)
+# Hand-written 2026-12-11 (green-field fork enrichment) from the idea's hidden checks and truth/; no LLM authoring. Tolerances: 0.1 mm coordinates, 0.1" angles unless noted.
+session: 6
+rules:
+  R_redundancy: redundancy numbers per observation
+specs:
+- id: s6.blunder_found
+  rule_id: null
+  severity: unmissable
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files: &id001
+      - '{in:jobs}/s6/dispute_network.csv'
+      options:
+        fixed: '{in:jobs}/s6/fixed.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: regex
+    value: N02[^\n]*N10|N10[^\n]*N02
+  how_they_know: the 25 mm blunder on the N02–N10 distance is the largest standardised residual
+- id: s6.sigma0_with_blunder
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files: *id001
+      options:
+        fixed: '{in:jobs}/s6/fixed.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 7.311
+    tol: 0.06
+  how_they_know: variance factor 7.31 with the blunder in
+- id: s6.sigma0_without
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files: *id001
+      options:
+        fixed: '{in:jobs}/s6/fixed.csv'
+        exclude:
+        - DIST N02 N10
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 1.0935
+    tol: 0.01
+  how_they_know: 1.09 once N02–N10 is left out
+- id: s6.datum_defect
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files: *id001
+      options:
+        fixed: '{in:jobs}/s6/fixed_only_one.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: regex
+    value: (?i)datum|fixed|defect|not enough|underdetermin|singular
+    of: all
+  - compare: regex
+    value: \A(?![\s\S]*Traceback)
+    of: all
+  how_they_know: 'one fixed point is not enough: a clear message, not a traceback'
+- id: s6.redundancy_sum
+  rule_id: R_redundancy
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files: *id001
+      options:
+        fixed: '{in:jobs}/s6/fixed.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: numeric
+    value: 33
+    tol: 0.01
+  how_they_know: the redundancy numbers sum to the 33 degrees of freedom
+- id: s6.practice60_speed
+  rule_id: null
+  severity: major
+  action:
+    name: survey_task
+    args:
+      task: lsa
+      files:
+      - '{in:jobs}/s6/practice60/dispute_network.csv'
+      options:
+        fixed: '{in:jobs}/s6/practice60/fixed.csv'
+  inputs:
+    jobs: samples/jobs
+  expected:
+  - compare: timing
+    max_seconds: 10
+  - compare: numeric
+    value: 1.0979
+    tol: 0.01
+  how_they_know: the 60-station practice network adjusts in seconds with variance factor 1.10
+  timeout: 300

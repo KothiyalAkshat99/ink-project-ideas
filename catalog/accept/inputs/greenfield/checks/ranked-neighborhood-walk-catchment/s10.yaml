@@ -1,0 +1,47 @@
+# s10 -- Worksheet and clean-up (remove). Truth: truth/truth.json (s10).
+session: 10
+rules:
+  R_car_removed: 'Turn 2 (remove): the old car profile is dropped with a clear message.'
+  R_readme: 'Turn 6 (wrap): a README for her colleague who will rerun it for the next commune - the wheelchair rules and how to make the worksheet.'
+specs:
+- id: s10.worksheet_totals
+  severity: unmissable
+  action: {name: worksheet, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected:
+  - {compare: numeric, truth: truth/truth.json, key: s10.pop_foot_10, tol: 1, match: any}
+  - {compare: numeric, truth: truth/truth.json, key: s10.pop_wheel_verified_10, tol: 1, match: any}
+  how_they_know: the total row must repeat the council figures, 11,614 on foot and 7,473 by wheelchair (verified)
+- id: s10.cell_row
+  action: {name: worksheet, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected:
+  - {compare: regex, value: 'CRS3035RES200mN2540200E4019000[^\n]*\b2[.,]8[67]?\b'}
+  - {compare: regex, value: 'CRS3035RES200mN2540200E4019000[^\n]*\b15[.,]7[01]?\b'}
+  how_they_know: the Plateau cell with 531 people is 2.9 minutes on foot but 15.7 by wheelchair once only verified kerbs
+    count; its row shows something else
+- id: s10.limits_listed
+  severity: minor
+  action: {name: worksheet, args: {osm: '{in:o}', services: '{in:s}', grid: '{in:g}', kind: sante, minutes: 10}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv, g: samples/walk/insee/grille200m_pentes.csv}
+  expected: {compare: regex, of: all, value: '(?i)(kerb|nearest node|opening.?hours|200 ?m|limit)'}
+  how_they_know: the worksheet does not say what the figures can't tell (unknown kerbs, nearest-node rule)
+- id: s10.car_removed
+  rule_id: R_car_removed
+  action: {name: catchment, args: {osm: '{in:o}', services: '{in:s}', from: cms_pentes, minutes: 10, profile: car}}
+  inputs: {o: samples/walk/osm/quartier_pentes_2026-12.osm, s: samples/walk/services.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)(removed|no longer|unknown|invalid|not supported|possible values)'}
+  how_they_know: the dropped car profile still runs (or panics) instead of saying it is gone
+- id: s10.readme
+  rule_id: R_readme
+  action: {name: read_readme, args: {}}
+  expected:
+  - {compare: regex, value: '(?i)wheelchair'}
+  - {compare: regex, value: '(?i)(worksheet|population)'}
+  how_they_know: her colleague can't find in the README how to make the worksheet or what the wheelchair profile does
+- id: s10.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

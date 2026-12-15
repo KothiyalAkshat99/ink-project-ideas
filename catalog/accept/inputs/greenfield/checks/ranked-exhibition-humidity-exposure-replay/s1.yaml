@@ -1,0 +1,105 @@
+# caseclimate (ranked-exhibition-humidity-exposure-replay) s1 -- Read loggers (add). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 1
+rules:
+  R_daily: "Turn 4: a daily summary CSV per logger, min/max/mean RH and temperature per day, days as the logger clock shows them."
+specs:
+- id: s1.count_vitrine_07
+  severity: unmissable
+  action:
+    name: logger_summary
+    args:
+      files:
+      - '{in:f}'
+  inputs:
+    f: samples/klimaat/hobo/L-2026-07/vitrine_07.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1_20871431.count
+  how_they_know: HOBOware says 5,846 points for Vitrine 07; the event rows are not readings
+- id: s1.fahrenheit_mean
+  action:
+    name: logger_summary
+    args:
+      files:
+      - '{in:f}'
+  inputs:
+    f: samples/klimaat/hobo/L-2026-07/vitrine_12.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1_20871456.mean_t_c
+    tol: 0.02
+  - compare: regex
+    of: all
+    value: '20871456'
+  how_they_know: 'Vitrine 12 shows a mean of 69 degrees: the logger was launched in Fahrenheit'
+- id: s1.min_rh_v12
+  action:
+    name: logger_summary
+    args:
+      files:
+      - '{in:f}'
+  inputs:
+    f: samples/klimaat/hobo/L-2026-07/vitrine_12.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1_20871456.min_rh
+    tol: 0.005
+  how_they_know: the HOBOware graph's lowest RH for Vitrine 12 is 41.97
+- id: s1.tapestry_max_temp
+  action:
+    name: logger_summary
+    args:
+      files:
+      - '{in:f}'
+  inputs:
+    f: samples/klimaat/hobo/L-2026-07/zaal_3.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1_20871478.max_t_c
+    tol: 0.01
+  how_they_know: the opening night peak in Zaal 3 was 23.5 °C on the HOBOware graph
+- id: s1.daily_v12_mean
+  rule_id: R_daily
+  action:
+    name: daily_summary
+    args:
+      file: '{in:f}'
+      day: '2026-03-29'
+  inputs:
+    f: samples/klimaat/hobo/L-2026-07/vitrine_12.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1_v12_day_2026-03-29.mean_t_c
+    tol: 0.02
+  how_they_know: the 29 March row for Vitrine 12 should average about 20.75 °C
+- id: s1.daily_v12_min_rh
+  rule_id: R_daily
+  action:
+    name: daily_summary
+    args:
+      file: '{in:f}'
+      day: '2026-03-29'
+  inputs:
+    f: samples/klimaat/hobo/L-2026-07/vitrine_12.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1_v12_day_2026-03-29.min_rh
+    tol: 0.005
+  how_they_know: the lowest RH on 29 March in HOBOware is 44.14
+- id: s1.truncated_export
+  hunt_only: true
+  action:
+    name: read_broken_export
+    args:
+      file: '{in:f}'
+  inputs:
+    f: check_inputs/zaal_3_afgebroken.csv
+  expected:
+  - compare: no-crash
+  how_they_know: a half-copied export from the shuttle crashes the tool

@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "id": "sunspec-commission",
+  "title": "scom: inverter Modbus commissioning tool with a device simulator",
+  "collection": "new50",
+  "source": "new-ideas-50/README.md#23",
+  "about": "I am a senior commissioning engineer at a solar O&M contractor that looks after about 80 commercial rooftop arrays with four inverter brands. A visit is a laptop, one vendor tool per brand, modpoll and a paper checklist; I'd rather carry one TypeScript tool of my own that scans any SunSpec inverter or meter over Modbus, checks it against my site sheet, writes settings carefully with read-back, signs off a report, and has a simulator so I can rehearse sites from the captures I bring back.",
+  "persona": "Senior commissioning engineer at a solar O&M contractor who builds her own Modbus/SunSpec commissioning tool and device simulator in TypeScript",
+  "stack": {
+    "language": "TypeScript",
+    "marker": "package.json",
+    "build": "npm ci --offline --no-audit --no-fund && npm run build",
+    "test": "npm test",
+    "starter": "Start with a TypeScript package (tsc to dist/, node:test) whose CLI prints the project name, and a smoke test.",
+    "dependencies": {
+      "1": [
+        "typescript@5.6.3",
+        "@types/node@22.10.2",
+        "undici-types@6.20.0"
+      ],
+      "4": [
+        "yaml@2.6.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Modbus client and simulator",
+      "kind": "add",
+      "intent": "Her own commissioning tool `scom` (TypeScript, Node 22) to read, check and set inverter settings on site; first the plumbing: a hand-written Modbus TCP client (read and write registers, exceptions shown by code and name) and a simulator serving her register dumps (the Arvenko service tool's CSV export) on a local port so she can work without the bench unit. No Modbus package from npm; tests with node:test.",
+      "fixtures": "commissioning/dumps/bench/ax20_bench_2026-09-03.csv; commissioning/dumps/bench/ax20_bench_modpoll.txt",
+      "check": "Reading 40000 shows 5375 6E53; 39990 gives exception 02 and 130 registers are refused; a write of 700 reaches 40233; the simulator answers EXC 01/02/03, reads back FC6/FC16 writes, keeps transaction ids apart and serves the modpoll capture at address 40000, not 40001."
+    },
+    {
+      "theme": "SunSpec discovery",
+      "kind": "add",
+      "intent": "Raw registers are no use on a roof, so now the SunSpec part. First the inverters: `scom scan` finds the block at register 40000 (\"SunS\"), walks the models by ID and length to the end marker, and prints the device's identity and every point with its unit, decoded with the SunSpec JSON she copied into `commissioning/sunspec-models/` (types, scale factors, enum names); `scom get` prints one of those points by name, `103.W`. Vendor models that aren't in the JSON (Arvenko's 64110) are listed with their length. Against the bench dump in her simulator.",
+      "fixtures": "commissioning/sunspec-models/; commissioning/dumps/bench/ax20_bench_2026-09-03.csv; commissioning/dumps/bench/ax10_training_rig.csv; commissioning/dumps/datasheet/wendmark_wm3ct.csv",
+      "check": "Chain 1-103-120-121-122-123 with unknown 64110; W 14520 with a positive scale factor, Hz 50.02, WH 48213700, WMaxLim_Ena DISABLED; the meter at base 0 gives W -11250; the 65-register Common model still leads to model 101."
+    },
+    {
+      "theme": "The bench unit",
+      "kind": "reliability",
+      "intent": "The client has only ever talked to her own simulator, and the real AX20 on the office network behaves differently; she wrote down how in `commissioning/notes/bench-ax20.md`. First step: `scom scan` against the bench unit gives exactly the same report as against the plain dump, every time and within half a minute, without her babysitting it.",
+      "fixtures": "commissioning/notes/bench-ax20.md; commissioning/dumps/bench/ax20_bench_2026-09-03.csv",
+      "check": "A scan through the bench quirks gives the same chain and values as the plain dump (W 14520, ECPNomHz 50.00) with no stale answer used, in under 30 s."
+    },
+    {
+      "theme": "Commissioning sheets and signed reports",
+      "kind": "add",
+      "intent": "YAML site sheets (format in the header of sheets/haverleigh-farm-shop.yaml) and `scom check` of a device against a sheet: expected, actual and PASS/FAIL per setting, an overall verdict, exit code 0 only on PASS, and a Markdown report (site, job, device identity, table, verdict, engineer, date).",
+      "fixtures": "commissioning/sheets/haverleigh-farm-shop.yaml",
+      "check": "Haverleigh on the bench is FAIL; firmware 2.8.1 fails a 2.10.0 minimum; the export limit 100.0 and DISABLED fail, VRef 230.0 passes within tolerance; a report edited by hand fails verification; a misspelt key is named."
+    },
+    {
+      "theme": "Guarded writes and apply",
+      "kind": "add",
+      "intent": "Checking is half the job, the other half is fixing settings. First step: `scom set <point> <value>` for one setting in engineering units (or an enum name). It shows the current and the new value and writes the register, refuses points the model marks read-only, and keeps a line per write in an append-only write log (time, device serial, point, before, requested, engineer).",
+      "fixtures": "commissioning/sheets/haverleigh-farm-shop.yaml",
+      "check": "70 % reaches 40233 as raw 700, ENABLED as 1 at 40237; WRtg and 230.25 V are refused with nothing written; a clamped WMax read back as 20000 fails; apply writes exactly the two differing settings and names the firmware line."
+    },
+    {
+      "theme": "The first real site",
+      "kind": "reliability",
+      "intent": "Back from Oakfield Cold Store (`commissioning/notes/oakfield-visit.md`, captures in `commissioning/dumps/site/oakfield-cold-store/`) with nonsense on the screen: heat sinks at -3276.8 °C, timestamps of 4294967295. These firmwares fill what they don't implement with SunSpec's not-implemented patterns, which her simulator files never had. First the six inverters in `scan` and `get`: such a point says \"not implemented\" instead of a number. Sheets and the meter come after that.",
+      "fixtures": "commissioning/notes/oakfield-visit.md; commissioning/dumps/site/oakfield-cold-store/; commissioning/sheets/oakfield-cold-store.yaml",
+      "check": "TmpTrns, DCA under a 0x8000 scale factor, ActVAh, Tms, TmSrc and INV04's WH are not implemented; the meter reads -24180.5 W and PFphA is not NaN; INV02 is INCOMPLETE, never 655.35 Hz; INV05 fails on 264.5 V; the replay serves 8000/FFFF raw."
+    },
+    {
+      "theme": "Whole-site check",
+      "kind": "optimise",
+      "intent": "Eastgate DC has 40 AX33s behind four RS-485 gateways (`commissioning/sites/eastgate-dc/inventory.csv`), and checking them against `sheets/eastgate-dc.yaml` one after another takes 40 s and calls C07 dead half the time. First step: `scom site` checks the whole inventory in one run in under 10 seconds, within what `commissioning/notes/eastgate-gateways.md` says the hardware tolerates, and prints one line per inverter with tag, serial and verdict, unreachable ones included.",
+      "fixtures": "commissioning/notes/eastgate-gateways.md; commissioning/sites/eastgate-dc/inventory.csv; commissioning/sheets/eastgate-dc.yaml; commissioning/dumps/site/eastgate-dc/",
+      "check": "A04, B09 and C03 fail, D10 is unreachable, C07 and the other 35 pass; the site takes under 10 s with no request inside 50 ms to one inverter and at most 2 connections per gateway.",
+      "followups": [
+        {
+          "when": "turn 4 (add)",
+          "intent": "the ops manager wants a site report for the job file: totals, every failing setting with expected and actual grouped by inverter, the unreachable ones with the reason, and a CSV summary beside it",
+          "check": "site report, CSV"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "block C had a gateway swapped: recheck just those ten inverters and put the result into the existing site report instead of a new full run; the report shows both runs with their times (no spec)",
+          "check": "partial run merged into a saved result"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "she wants to rehearse a site before driving there: the simulator plays all of Eastgate from the exports in `dumps/site/eastgate-dc/`, four gateways with their units, the queueing, the connection limit and the 50 ms rule, D10 dead (no spec)",
+          "check": "multi-unit simulator with gateway limits"
+        }
+      ]
+    },
+    {
+      "theme": "Solvane hybrids",
+      "kind": "support",
+      "intent": "Eleven sites with Solvane HX6-H / HX10-H hybrids are coming (`commissioning/notes/solvane-hybrids.md`, exports in `commissioning/dumps/datasheet/`), and they use the newer DER models, where the volt-var curves in 705 repeat: NCrv curves of NPt points. First step: `scan` and `get` read both exports, with a curve point addressed 1-based like the Solvane app shows it, `705.Crv[2].Pt[3].V`. Model 160 for the trackers can stay a plain entry in the list for now.",
+      "fixtures": "commissioning/notes/solvane-hybrids.md; commissioning/dumps/datasheet/solvane_hx10_fw240.csv; commissioning/dumps/datasheet/solvane_hx6_fw172.csv; commissioning/sheets/solvane-hybrid.yaml",
+      "check": "The HX10 chain survives 702's four extra registers; Crv[2].Pt[3].V is 105.0 and tracker 3 exists but not 4; the HX6 curve has 6 points; the sheet fails only curve 1 point 2 (97.0) and the HX6 firmware; -20 var lands as 0xFF38 at 40415; the read-only curve is refused."
+    },
+    {
+      "theme": "One write at a time",
+      "kind": "remove",
+      "intent": "At Kingsway Primary `apply` wrote a template's export-limit lines over correct settings on two inverters with one confirmation (`commissioning/notes/kingsway-near-miss.md`), and ops decided that the bulk apply she asked for in the spring goes. First step: take `apply` out, with a clear message for anyone who still types it, and let `set` be the only way to write: it shows serial, point, current → new, and the engineer confirms that one setting as the note says. The list of differences is for later.",
+      "fixtures": "commissioning/notes/kingsway-near-miss.md; commissioning/sheets/kingsway-primary.yaml",
+      "check": "asking for the bulk apply gets a clear removal message and writes nothing; plan lists the export limit 100.0 to 60 and ENABLED without writing; y and no write nothing, yes writes raw 600 once and the prompt names AX20T2318K0457."
+    },
+    {
+      "theme": "Pellam on RS-485",
+      "kind": "refactor",
+      "intent": "Mill Lane Garage has three Pellam PS-8 on one RS-485 chain (`commissioning/notes/pellam-rs485.md`): no SunSpec, no TCP, only a register table that she typed into `commissioning/maps/pellam-ps8.yaml`. First step: `scom get` reads a Pellam point over Modbus RTU on a serial device path, described by that map file, with the RTU side and the map as second kinds of transport and register description beside the ones she has. The Arvenko side stays as it is. `commissioning/tools/ptypair.py` gives two linked pseudo-terminals for tests.",
+      "fixtures": "commissioning/notes/pellam-rs485.md; commissioning/maps/pellam-ps8.yaml; commissioning/dumps/site/mill-lane/; commissioning/sheets/mill-lane-pellam.yaml; commissioning/tools/ptypair.py",
+      "check": "Unit 1 reads 6054 W (low word first) despite a garbled first CRC, 48214.8 kWh and -2.7 C; unit 2 fails GridCode and unit 3 the limit and firmware 3.98; 60 % reaches unit 3 over RTU after yes; her simulator answers RTU; TCP checks unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (refactor)",
+          "intent": "the check, the scan and the report still assume SunSpec paths: they should work the same on a Pellam, starting with the three units against `sheets/mill-lane-pellam.yaml` (R_pellam_check)",
+          "check": "seam reaches every command"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the simulator on RTU, tested with ptypair",
+          "check": "RTU simulator"
+        },
+        {
+          "when": "turn 6 (support)",
+          "intent": "unit 3 is still at 100 %: `set` over RTU with the usual confirmation, read-back and log, the map deciding what may be written and within which limits; a write whose answer was garbled must not be sent twice without looking first (R_pellam_set)",
+          "check": "set over RTU, safe retry"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "Eastgate's gateways also have a transparent mode that passes RTU frames inside TCP: the same code should go through it (no spec)",
+          "check": "RTU framing over a TCP stream"
+        }
+      ]
+    }
+  ]
+}

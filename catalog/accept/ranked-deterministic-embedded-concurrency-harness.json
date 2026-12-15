@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "id": "ranked-deterministic-embedded-concurrency-harness",
+  "collection": "shortlist",
+  "title": "irqreplay: interrupt replay harness for logger firmware",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am the firmware test engineer for a small cold-chain logger maker. Field units lose a record around power dips and a docking-station command once corrupted the flash log, and neither reproduces on the bench, so I am writing a C++ host harness that compiles our C firmware modules unchanged, replays timed interrupts on a virtual clock, finds unprotected shared state, sweeps power cuts against our commit rules and shrinks field replays to the events that matter.",
+  "persona": "Firmware test engineer at a small cold-chain logger maker who builds his own host-side interrupt replay harness in C++20",
+  "stack": {
+    "language": "C++",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build && cmake --build build",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "a CMake C++20 executable irqreplay with doctest and nlohmann/json single headers in third_party/, and a CTest smoke check.",
+    "dependencies": {
+      "1": [
+        "doctest 2.4.11",
+        "nlohmann/json 3.11.3"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Event scenarios",
+      "kind": "add",
+      "intent": "Field units lose a record around a power dip, and a docking-station command once corrupted the flash log; neither reproduces on the bench. Matteo wants `irqreplay`, a C++20 host harness (CMake/CTest) that will run the logger's own C modules against timed interrupts, the same way every time. First move, before any firmware runs: read his bench session `scen/basic.json` (`scen/FORMAT.md` describes the format; what this file uses is enough for now) and print its events in the order they will happen, with their absolute ticks. doctest and nlohmann/json are in `third_party/`; no internet, no simulator frameworks: he wants every scheduling decision in the project's own code.",
+      "fixtures": "logger-fw/hal.h; logger-fw/record.c; logger-fw/record.h; logger-fw/storage.h; logger-fw/storage_ram.c; logger-fw/app_basic.c; logger-fw/NOTES.md; logger-fw/variants/basic.list; scen/basic.json; scen/broken_times.json; scen/FORMAT.md",
+      "check": "basic.json lists 15 events from tick 4500 to 592000 in time order; the broken file is refused naming 1:30, 2.0005s, beep and -200ms; every time form lands on its tick; ctest passes."
+    },
+    {
+      "theme": "Virtual clock",
+      "kind": "add",
+      "intent": "Run the main loop on a virtual 1 kHz tick with TIM2 deadlines and scenario events as in his run-rules note, keeping everything the firmware sends on the UART.",
+      "fixtures": "notes/host-run-rules.md; scen/cold_room2_door.json",
+      "check": "basic.json gives the board's REC lines exactly, including REC 12 at tick 600000; the two-hour door scenario has 123 records with the 8.93 degC peak and runs in under 60 s."
+    },
+    {
+      "theme": "Interrupt ordering",
+      "kind": "add",
+      "intent": "Order interrupts pending at the same tick by the CubeMX NVIC priorities (preemption, then sub-priority, then IRQ number).",
+      "fixtures": "cube/logger_l476.ioc; scen/same_tick.json",
+      "check": "DMA1_Channel1, TIM2, EXTI0 at tick 60000 give WAKE 60000 src=button; without a priorities file the IRQ number order gives src=timer."
+    },
+    {
+      "theme": "Unprotected shared state",
+      "kind": "reliability",
+      "intent": "Flag every variable an ISR writes and the main loop writes outside a critical section, with the first such write as file:line and its tick; Davide's fix must come out clean.",
+      "fixtures": "logger-fw/uart_cmd.c; logger-fw/uart_cmd.h; logger-fw/uart_cmd_fix.c; logger-fw/app_logger.c; logger-fw/variants/uart.list; logger-fw/variants/uart_fix.list; notes/yield-points.md; scen/uart_burst.json",
+      "check": "g_rx_count at uart_cmd.c:43 is the only race; the fix is clean; a byte at yield point 5 loses the STAT command on the old build only."
+    },
+    {
+      "theme": "Power cut",
+      "kind": "add",
+      "intent": "Cut power after any flash operation, reboot with RAM lost and flash and RTC kept, check the firmware team's commit rules, and sweep every cut point.",
+      "fixtures": "logger-fw/flash_ring.c; logger-fw/flash_ring_v2.c; logger-fw/flash_commit_rules.md; logger-fw/variants/field.list; logger-fw/variants/field_v2.list; scen/powercut_sweep.json; scen/brownout_0311.json",
+      "check": "72 of 134 cut points break rules on firmware 2.3.4 (cut 6 breaks R5 and R6, cut 7 is clean); the 2.4 draft passes all 90; the brownout reboots with last=9 on 2.3.4 and last=10 on the draft."
+    },
+    {
+      "theme": "Priority schemes",
+      "kind": "add",
+      "intent": "Run the same scenario under the old and the reworked .ioc and report the first interrupt dispatch where the runs differ.",
+      "fixtures": "cube/logger_l476_rev2.ioc; scen/day_mix.json",
+      "check": "The first divergence is at tick 300000 (TIM2 before, EXTI0 after); the rev2 run wakes with src=timer at 5:00 and 7:00; a file compared with itself is identical."
+    },
+    {
+      "theme": "Shrink a failure",
+      "kind": "add",
+      "intent": "Replay the SN0172 field session so it fails like the unit did, then shrink it to the smallest scenario that still fails the same way.",
+      "fixtures": "rtt/tl40_sn0172_rtt.log; scen/field_0172.json",
+      "check": "The replay breaks R3 and R6 and prints the RTT log's garbage record; the shrunk file keeps only SET PERIOD 30 and the CLR and still fails; the 2.4 draft passes."
+    },
+    {
+      "theme": "Tick wraparound",
+      "kind": "support",
+      "intent": "Run straight through the 32-bit tick wrap at 49.7 days and show what the firmware's own timeouts do there.",
+      "fixtures": "scen/wrap_49d.json",
+      "check": "REC 4 at tick 4294966296 is followed by REC 5 at tick 0; the command typed across the wrap gives three ERR TIMEOUT and an ERR CMD."
+    },
+    {
+      "theme": "Digests and CI",
+      "kind": "optimise",
+      "intent": "A digest per run for CI, 2,000 scenarios in under a minute, and a check mode against stored digests.",
+      "fixtures": "scen/ci/",
+      "check": "The 2,000 scenarios digest in under 60 s and identically twice; a 0.01 degC change in ci_0137 fails the check naming it; an unchanged copy passes."
+    },
+    {
+      "theme": "Old scenarios and guide",
+      "kind": "support",
+      "intent": "Load the 2024 format-1 scenario files with the NVIC reset default and write the guide for the firmware team.",
+      "fixtures": "scen/v1/bench_2024_03.json; scen/v1/button_storm_2024_04.json; scen/v1/docking_2024_05.json; scen/v1/README.txt",
+      "check": "The button-storm file gives WAKE 60000 src=timer and REC 1 with F=07; the docking file answers OK PERIOD 20 and OK 4; format-2 files are unchanged; ctest passes."
+    }
+  ]
+}

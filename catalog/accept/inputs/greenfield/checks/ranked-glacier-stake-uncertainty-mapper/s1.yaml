@@ -1,0 +1,60 @@
+# stakeflow (ranked-glacier-stake-uncertainty-mapper) s1 -- Import a visit (support). Hand-written 2026-12-11 (phase 2 enrichment).
+session: 1
+rules:
+  R_duplicate: 'Turn 5: a stake measured twice in one export is flagged.'
+specs:
+- id: s1.s01_utm
+  severity: unmissable
+  action:
+    name: import_visit
+    args:
+      export: '{in:a}'
+      benchmarks: '{in:bm}'
+  inputs: &id001
+    a: samples/survey/exports/2026-04_stakes.csv
+    b: samples/survey/exports/2026-09_stakes.csv
+    bm: samples/survey/benchmarks.csv
+    rn: samples/survey/renames.csv
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1.S01_E
+    tol: 0.002
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1.S01_N
+    tol: 0.002
+  how_they_know: S01 in UTM 33N should be E 542697.878, N 7535160.869; QGIS shows that
+- id: s1.tie
+  action:
+    name: import_visit
+    args:
+      export: '{in:a}'
+      benchmarks: '{in:bm}'
+  inputs: *id001
+  expected:
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1.tie_dE
+    tol: 0.001
+  - compare: numeric
+    truth: truth/checks.json
+    key: s1.tie_dN
+    tol: 0.001
+  how_they_know: the April tie from the two benchmarks is +19 mm east, -32 mm north
+- id: s1.duplicate
+  rule_id: R_duplicate
+  hunt_only: true
+  action:
+    name: import_visit
+    args:
+      export: '{in:d}'
+      benchmarks: '{in:bm}'
+  inputs:
+    d: check_inputs/2026-04_duplicate.csv
+    bm: samples/survey/benchmarks.csv
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)S03.{0,60}(duplicate|twice|more than once)|(duplicate|twice|more than once).{0,60}S03
+  how_they_know: a stake measured twice in one export is not flagged

@@ -1,0 +1,33 @@
+# chromqc s6 -- Review and approval, edits with reasons, locking (add). Script: s6_review.scr.
+session: 6
+rules:
+  R_refusals: "Turn 2-4: the analyst cannot review or approve their own batch; the reviewer cannot approve; refused attempts are recorded."
+specs:
+- id: s6.audit
+  severity: unmissable
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "audit:B2601-021"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s6_review.scr"}
+  expected:
+  - {compare: "contains", value: ["I.Qureshi", "R.Tregear", "M.Osei", "tail cut short by noise spike"]}
+  - {compare: "regex", value: "(?is)process.*edit.*review.*approv"}
+  how_they_know: "the audit trail misses who changed what and why"
+- id: s6.locked
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "audit:B2601-021"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s6_review.scr"}
+  expected:
+  - {compare: "regex", value: '(?i)\b(refus\w*|reject\w*|denied|not allowed)\b'}
+  - {compare: "not-contains", value: ["late change after approval\napplied"]}
+  how_they_know: "an edit after approval went through"
+- id: s6.status
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "status:B2601-021"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s6_review.scr"}
+  expected:
+  - {compare: "regex", value: "(?i)approved"}
+  - {compare: "contains", value: ["M.Osei"]}
+  how_they_know: "the batch does not show as approved by M.Osei"
+- id: s6.self_review
+  rule_id: R_refusals
+  action: {name: run_script, args: {project: "{in:proj}", script: "{in:scr}", show: "output"}}
+  inputs: {proj: "samples", scr: "check_inputs/scripts/s6_review.scr"}
+  expected: {compare: "regex", value: "(?i)(own batch|analyst cannot|same person|must differ|not allowed|refus)"}
+  how_they_know: "the analyst reviewing their own batch is not refused"

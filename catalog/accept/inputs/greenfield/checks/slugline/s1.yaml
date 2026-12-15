@@ -1,0 +1,112 @@
+# slugline s1 -- S1 A real-looking draft (add). Hand-written 2026-12-11.
+# The text proof is the 10-cpi Courier grid counted from the left paper edge (stated in the turn-1 ask): action 15,
+# cue 37, dialogue 25, parenthetical 31, transitions end at 75. Regexes allow +-1 column where centring is involved.
+session: 1
+rules:
+  R_scene_csv: 'Turn 8: a CSV of the scenes with their start page, and a per-page CSV (page, first and last line, scenes on the page).'
+  R_centred_lyrics: 'Turn 3: centred text (>THE END<) is centred on the text line, lyrics (~) print at the action indent, and >CUT TO: without the closing < stays a transition.'
+  R_page_breaks: 'Turn 3: the === lines in her draft are explicit page breaks and must start a new page (printing nothing).'
+  R_page_number_dot: 'Turn 5: page numbers carry a trailing dot (12.), top right, from page 2.'
+  R_crlf_bom: 'Turn 7: Dev writes on Windows; a script with CRLF line endings and a UTF-8 BOM must read exactly like the same script with LF.'
+  R_byte_identical: 'Stretch: two renders of one script are byte-identical, and /Info Title comes from the title page or the file stem.'
+specs:
+- id: s1.pdf_written
+  severity: unmissable
+  action: {name: render_pdf, args: {script: '{in:traps}', output: traps.pdf}}
+  inputs: {traps: samples/scripts/traps.fountain}
+  expected:
+  - {compare: file-exists, value: '*.pdf', nonempty: true}
+  - {compare: contains, value: "Who's there?"}
+  how_they_know: she opens the PDF of her traps page and it is empty or missing
+- id: s1.pdf_literals_escaped
+  action: {name: render_pdf, args: {script: '{in:traps}', output: traps.pdf}}
+  inputs: {traps: samples/scripts/traps.fountain}
+  expected: {compare: contains, truth: truth/s1.json, key: traps_literals}
+  how_they_know: the cafe line prints caf? or the PDF viewer says it is damaged where her line has (cash) and a backslash
+  notes: brackets and backslashes must be escaped in PDF strings; cafe must come out in WinAnsi
+- id: s1.bang_is_action
+  action: {name: render_proof, args: {script: '{in:traps}'}}
+  inputs: {traps: samples/scripts/traps.fountain}
+  expected: {compare: regex, value: '(?m)^ {15}BANG!\s*$'}
+  how_they_know: BANG! prints in the middle of the page like a character name with no speech after it
+- id: s1.forced_character
+  action: {name: render_proof, args: {script: '{in:traps}'}}
+  inputs: {traps: samples/scripts/traps.fountain}
+  expected: {compare: regex, value: '(?m)^ {37}McALLISTER\s*$'}
+  how_they_know: '@McALLISTER prints at the left as action (or with the @) instead of as the character cue'
+- id: s1.cut_to_the_chase_is_action
+  action: {name: render_proof, args: {script: '{in:traps}'}}
+  inputs: {traps: samples/scripts/traps.fountain}
+  expected: {compare: regex, value: '(?m)^ {15}Cut to the chase\.'}
+  how_they_know: her action line "Cut to the chase." is pushed to the right margin like a transition
+- id: s1.dialogue_and_parenthetical_indents
+  action: {name: render_proof, args: {script: '{in:traps}'}}
+  inputs: {traps: samples/scripts/traps.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^ {25}Who''s there\?\s*$'}
+  - {compare: regex, value: '(?m)^ {31}\(softly\)\s*$'}
+  - {compare: regex, value: '(?m)^ {66,70}CUT TO:\s*$'}
+  how_they_know: 'she holds the page against a printed Final Draft page and the dialogue, parenthetical or CUT TO: sit in the wrong place'
+- id: s1.v1_page_count
+  action: {name: page_count, args: {script: '{in:v1}'}}
+  inputs: {v1: samples/scripts/low-tide-v1.fountain}
+  expected: {compare: numeric, truth: truth/s1.json, key: page_count.v1, tol: 2}
+  how_they_know: her draft is about 35 pages in every other tool; a count far off means lines or margins are wrong
+- id: s1.v1_scenes_listed
+  rule_id: R_scene_csv
+  action: {name: list_scenes, args: {script: '{in:v1}'}}
+  inputs: {v1: samples/scripts/low-tide-v1.fountain}
+  expected: {compare: contains, truth: truth/s1.json, key: v1_headings}
+  how_they_know: a scene she wrote is missing from the scene list
+- id: s1.page_two_numbered
+  action: {name: render_proof, args: {script: '{in:v1}'}}
+  inputs: {v1: samples/scripts/low-tide-v1.fountain}
+  expected: {compare: regex, value: '(?m)^ {55,}2\.?\s*$'}
+  how_they_know: page 2 has no page number at the top right
+- id: s1.centred_text
+  rule_id: R_centred_lyrics
+  action: {name: render_proof, args: {script: '{in:forced}'}}
+  inputs: {forced: samples/scripts/forced.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^ {40,42}PART ONE\s*$'}
+  - {compare: regex, value: '(?m)^ {40,42}THE END\s*$'}
+  how_they_know: PART ONE and THE END are not centred on the page
+- id: s1.lyrics_and_forced_transition
+  rule_id: R_centred_lyrics
+  action: {name: render_proof, args: {script: '{in:forced}'}}
+  inputs: {forced: samples/scripts/forced.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^ {15}TIDE COMES IN, TIDE GOES OUT\s*$'}
+  - {compare: regex, value: '(?m)^ {66,70}CUT TO:\s*$'}
+  how_they_know: 'the sung line prints as a character name, or >CUT TO: comes out centred instead of as a transition'
+- id: s1.explicit_page_breaks
+  rule_id: R_page_breaks
+  action: {name: page_count, args: {script: '{in:forced}'}}
+  inputs: {forced: samples/scripts/forced.fountain}
+  expected: {compare: numeric, truth: truth/s1.json, key: page_count.forced, tol: 0}
+  how_they_know: her two === breaks should give three short pages
+- id: s1.page_number_dot
+  rule_id: R_page_number_dot
+  action: {name: render_proof, args: {script: '{in:v1}'}}
+  inputs: {v1: samples/scripts/low-tide-v1.fountain}
+  expected: {compare: regex, value: '(?m)^ {55,}2\.\s*$'}
+  how_they_know: the page number at the top of page 2 has no trailing dot
+- id: s1.crlf_bom_reads_the_same
+  rule_id: R_crlf_bom
+  action: {name: render_proof, args: {script: '{in:win}'}}
+  inputs: {win: samples/scripts/traps-windows.fountain}
+  expected:
+  - {compare: regex, value: '(?m)^ {37}McALLISTER\s*$'}
+  - {compare: not-contains, value: ['Title:', 'Draft date:']}
+  how_they_know: Dev's Windows copy prints the title page keys as action, or the character names land in the wrong place
+- id: s1.render_byte_identical
+  rule_id: R_byte_identical
+  severity: minor
+  action: {name: render_pdf, args: {script: '{in:traps}', output: traps.pdf}}
+  inputs: {traps: samples/scripts/traps.fountain}
+  expected: {compare: same-bytes-twice}
+  how_they_know: git shows her committed PDF changed although the script did not
+- id: s1.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails on a clean checkout

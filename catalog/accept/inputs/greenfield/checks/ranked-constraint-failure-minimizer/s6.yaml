@@ -1,0 +1,35 @@
+# sketchmin s6 -- Which to remove (add). Hand-written 2026-12-11 (phase 2). Truth: truth/sketches.json (s6.*).
+session: 6
+rules:
+  R_unknown_pinned: 'Turn 5 (T): a pinned name that is not in the file is reported, not silently ignored.'
+specs:
+- id: s6.pinned_never_offered
+  severity: unmissable
+  timeout: 300
+  action: {name: suggest_repair, args: {file: '{in:c}', pinned: '{in:p}'}}
+  inputs: {c: samples/sketches/customers/customer-412.FCStd, p: samples/sketches/pinned/customer-412_driving.txt}
+  expected:
+  - {compare: contains, value: [b_stopien]}
+  - {compare: not-contains, value: [szer_calk, a_stopien, c_stopien]}
+  notes: pinned names come from the customer's list he has; truth s6.customer_412.single_fixes_unpinned lists every valid suggestion
+  how_they_know: the customer said overall width and the outer steps are driving; the tool offers to drop them, or misses the middle step b_stopien
+- id: s6.gearbox_single_fix
+  action: {name: suggest_repair, args: {file: '{in:g}'}}
+  inputs: {g: samples/sketches/customers/gearbox_cover.FCStd}
+  expected: {compare: contains, truth: truth/sketches.json, key: s6.gearbox_cover.single_fixes}
+  how_they_know: dropping the bearing seat fi_20 alone fixes both problems in FreeCAD; the tool does not offer it
+- id: s6.gearbox_pinned_pairs
+  action: {name: suggest_repair, args: {file: '{in:g}', pinned: '{in:p}'}}
+  inputs: {g: samples/sketches/customers/gearbox_cover.FCStd, p: samples/sketches/pinned/gearbox_cover_driving.txt}
+  expected:
+  - {compare: regex, value: '(r_otw2|Constraint14\b)'}
+  - {compare: regex, value: '(szer_kanalu|Constraint(5|9|10)\b)'}
+  how_they_know: with fi_20 pinned no single removal works; he needs a pair (r_otw2 or its Equal, plus the slot width or a tangent) and the tool gives none
+- id: s6.unknown_pinned_name
+  rule_id: R_unknown_pinned
+  hunt_only: true
+  timeout: 300
+  action: {name: suggest_repair, args: {file: '{in:c}', pinned: '{in:p}'}}
+  inputs: {c: samples/sketches/customers/customer-412.FCStd, p: check_inputs/customer-412_driving_typo.txt}
+  expected: {compare: regex, of: all, value: 'a_stopein'}
+  how_they_know: a typo in the pinned list (a_stopein) is silently ignored and the tool then offers to drop a_stopien

@@ -1,0 +1,65 @@
+{
+  "project": "ipdrift",
+  "about": "I'm the network engineer at a ferry company with a head office, three terminals and two ships, and the insurer and a buyer's due-diligence list both want every addressed device per site with when it was last seen. Our phpIPAM has been stale since Arne left. My plan is a Rust command-line tool that reads the DHCP lease files, zone files, neighbour tables and switch dumps my nightly job already collects, tells me what drifted from the plan per subnet, remembers what it saw night by night, and writes a phpIPAM import I can review first.",
+  "persona": "Mid-level network engineer in a four-person IT team at a Norwegian ferry operator, ex-ISP NOC, writes small Rust tools, careful about anything that writes back to the system of record",
+  "empty": "Start with a Cargo binary named ipdrift with src/main.rs that prints its name and version; crates are vendored in vendor/ with .cargo/config.toml pointing at them.",
+  "marker": "Cargo.toml",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Plan versus Kea leases",
+      "goals": "Start ipdrift, a Rust CLI that shows where the network has drifted from the address plan: import the old phpIPAM subnets and addresses export and the two Kea lease4 files (HQ with its .csv.2, Alvøy), judge each export at its own capture time, and print used versus planned per subnet.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Terminals, ships and zone files",
+      "goals": "The other three DHCP servers are old ISC dhcpd boxes: Skorvik and Nesvåg terminals and the bridge PC on MF Lauvøy (netdata/exports/sko|nes|lauvoy/dhcpd.leases, same MANIFEST). The terminals and the ship are where nobody in the office can look, so Eirik wants them in the same usage table as HQ and ALV, with their leases outside the plan listed too.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Drift report",
+      "goals": "Now the actual point: the drift report. Eirik wrote down what he calls drift in netdata/notes/drift-classes.md. First the classes that the plan and the leases alone can answer: undocumented, outside-plan, mac-conflict, stale-reservation and declined, one line per address and class, grouped by planned subnet.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Where is it plugged in",
+      "goals": "When something at a terminal misbehaves the technician on site asks which switch port it is on: a locate command for an address, starting with ALV, from the firewall's neighbour table (MAC) and the two switches' MAC-table dumps (port), leaving out the uplinks named in notes/switch-ports.md.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "IPv6 pilot at HQ",
+      "goals": "HQ started an IPv6 pilot and the drift report is blind to it: take the DHCPv6 leases, ip -6 neigh, the pilot zones and the v6 plan into the drift report, with one address counted as one however it is written and shown in the short lower-case form.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "One observation model",
+      "goals": "The sources keep coming: notes/sources.md lists nine, MF Breisund is back from refit with its own leases and neighbour table (exports/breisund/), and Sundbåt and Kea 2.6 are next. Before adding more: one timestamped, source-tagged observation model for everything, and a sites.toml that says which folder is which site and source kind instead of folder-name conventions. Breisund comes in through that file alone, a neighbour entry counting as seen like everywhere else, and everything the tool says today stays the same.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Nightly history",
+      "goals": "Import the nightly copies in history/<date>/<site>/ into a SQLite history and answer first seen, last seen and nights seen per address and MAC and the addresses a MAC used, with Oslo dates and no double counting on re-import.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Sundbåt's Windows DHCP and Kea 2.6",
+      "goals": "Add the two Sundbåt sites (a PowerShell lease export and the DHCP console's Unicode export list, plus their phpIPAM export) to usage and drift.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "SNMP out, switch dumps in",
+      "goals": "The security review wants no SNMP community strings on laptops (item 3 in notes/security-review-2026-04.md), the polling never worked from the terminals over the VPN anyway, and the ships can't be polled. Take the SNMP poller from s4 out. Old config files that still have SNMP settings keep working, with a clear note that they are ignored.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Back into phpIPAM",
+      "goals": "Time to feed phpIPAM again, and nothing goes in before Eirik has read it line by line. His rules are in notes/ipam-update-rules.md. First the dry run: apply the rules to the plan and the nightly history and print what would change, the counts per kind, the lines, and the addresses that need a subnet first, without writing anything.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

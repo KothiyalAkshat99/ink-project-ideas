@@ -1,0 +1,73 @@
+# ipdrift s2 -- dhcpd terminals and BIND zones (support). Hand-written 2026-12-12. Truth: truth/checks.json.
+session: 2
+rules:
+  R_octal_names: 'Turn 3: dhcpd writes non-ASCII hostnames as octal escapes; show the real name.'
+  R_relative_ptr: 'Turn 4: read PTR targets the way BIND does (no trailing dot = origin appended), so the mistake shows.'
+  R_zones: 'Turn 4: the zone master files are read the way BIND reads them, and every A, AAAA and PTR record is listed.'
+specs:
+- id: s2.sko_two_ranges
+  severity: unmissable
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.32\.1\.0/24)(?=.*\b30\b)(?=.*\b102\b).*$'}
+  how_they_know: SKO ticketing has two DHCP ranges (81 + 21 addresses); the line should say 30 in use of 102
+  notes: truth s2.usage["10.32.1.0/24"]
+- id: s2.lauvoy_own_capture_time
+  severity: unmissable
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: regex, value: '(?m)^(?=.*10\.41\.0\.0/24)(?=.*\b22\b)(?=.*\b101\b).*$'}
+  how_they_know: MF Lauvøy's export was pulled the evening before; judged at the terminals' time one lease looks expired (21 instead of 22)
+  notes: truth s2.usage["10.41.0.0/24"], s2.lauvoy_late_lease
+- id: s2.dhcpd_states
+  action: {name: active_leases, args: {netdata: '{in:nd}', site: sko}}
+  inputs: {nd: 'project:netdata'}
+  expected:
+  - {compare: not-contains, value: ['10.32.1.161', '10.32.3.198']}
+  - {compare: contains, value: ['10.32.3.207']}
+  how_they_know: a free lease, or one that still says "binding state active" but ended two hours before the export, is listed as in use
+  notes: truth s2.sko_nes_inactive (10.32.1.147 is abandoned and may be listed with that state)
+- id: s2.lauvoy_ends_never
+  action: {name: active_leases, args: {netdata: '{in:nd}', site: lauvoy}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, value: ['10.41.0.30', '10.41.0.188']}
+  how_they_know: the bridge PC's lease ("ends never") or the crew tablet's lease is missing from the ship's list
+- id: s2.octal_hostname
+  rule_id: R_octal_names
+  action: {name: active_leases, args: {netdata: '{in:nd}', site: sko}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.octal_host}
+  how_they_know: the iPhone shows as Ingrid\342\200\231s iPhone instead of Ingrid’s iPhone
+- id: s2.zone_includes_and_generate
+  rule_id: R_zones
+  severity: unmissable
+  action: {name: dns_records, args: {dns: '{in:dns}'}}
+  inputs: {dns: 'project:netdata/dns'}
+  expected:
+  - {compare: regex, value: '(?im)^(?=.*gate-02\.alv\.ykf\.internal)(?=.*10\.31\.1\.32\b).*$'}
+  - {compare: regex, value: '(?im)^(?=.*dhcp-150\.sko\.ykf\.internal)(?=.*10\.32\.1\.150\b).*$'}
+  - {compare: regex, value: '(?im)^(?=.*pos-sko-01\.sko\.ykf\.internal)(?=.*10\.32\.1\.21\b).*$'}
+  - {compare: regex, value: '(?im)^(?=.*bro-pc1\.lauvoy\.ykf\.internal)(?=.*10\.41\.0\.30\b).*$'}
+  how_they_know: names from terminals.inc / vessels.inc ($INCLUDE, $ORIGIN), the $GENERATE pool names or the upper-case GATE-02 line are missing or get the wrong domain
+  notes: truth s2.a_records_sample
+- id: s2.relative_ptr
+  rule_id: R_relative_ptr
+  action: {name: dns_records, args: {dns: '{in:dns}'}}
+  inputs: {dns: 'project:netdata/dns'}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.relative_ptr_name, ignore_case: true}
+  how_they_know: dig -x 10.31.1.35 answers gate-05.alv.ykf.internal.31.10.in-addr.arpa, but the tool shows a cleaned-up name
+- id: s2.outside_plan_vessel
+  action: {name: usage_report, args: {netdata: '{in:nd}'}}
+  inputs: {nd: 'project:netdata'}
+  expected: {compare: contains, truth: truth/checks.json, key: s2.outside_plan_leases}
+  how_they_know: the Lauvøy crew Wi-Fi leases on 10.41.2.x are not listed as outside the plan
+- id: s2.include_loop
+  rule_id: R_zones
+  hunt_only: true
+  action: {name: dns_records, args: {dns: '{in:loop}'}}
+  inputs: {loop: check_inputs/dns-loop}
+  timeout: 60
+  expected:
+  - {compare: no-crash}
+  - {compare: timing, max_seconds: 30}
+  how_they_know: a zone that $INCLUDEs itself hangs the tool or blows the stack

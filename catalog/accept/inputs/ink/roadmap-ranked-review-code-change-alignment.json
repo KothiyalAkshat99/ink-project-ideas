@@ -1,0 +1,65 @@
+{
+  "project": "ranked-review-code-change-alignment",
+  "about": "I am a software quality engineer at an infusion-pump maker. Every pull request to our C firmware needs a change-impact record: which requirements the change touches, which tests verify them, whether they ran and passed, and whether the changed lines were executed. I am writing one offline Go tool that reads the git diff, both exported revisions, our Polarion SRS export, the Ceedling JUnit report and the gcovr coverage file, follows renames, refuses smoke tests as sole evidence, records bench exceptions, re-reviews amended PRs, runs a whole release and writes the report the auditor reads.",
+  "persona": "Software quality engineer at an infusion-pump maker who builds her own PR traceability gate in Go",
+  "empty": "Start with a Go module and a main package that prints the project name and a local smoke check.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Parse the diff",
+      "goals": "Orla wants `tracegate`, her own Go CLI that gates the pump firmware's pull requests on traceability: each changed function tied to a requirement and a test. First move: read PR 412's diff (`evidence/prs/pr412/pr412.diff`; `base/` and `head/` sit next to it, the tool never runs git) and list the changed functions per file by the coding standard (CS-7 excerpt in `evidence/notes/`): added, deleted or modified, with added line ranges (new numbering) and removed ones (old). cobra is in `vendor/`.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — it says occl_get_threshold changed; the PR never touches it\n- turn 4 (add) — the new #defines and the header prototype are missing: show them as \"file scope\"",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Requirement tags",
+      "goals": "read the `Implements:` tags of the changed functions (CS-7) and the Polarion export (`evidence/srs/srs_export_2026-11-18.csv`) and say which requirements PR 412 touches: one line per requirement with id, safety class, title and the changed functions. A tag in the old revision or the new one counts (a removed tag still touches). Only `src/` counts; a changed function with no tag in either revision is \"untraced\", the auditor's finding. Ids not in the export are reported as unknown.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — SRS-024 is missing although alarm_raise lists it on the second line\n- turn 4 (add) — flag requirements Polarion marks Obsolete\n- turn 5 (add) — the other direction, for her monthly SRS meeting: over the whole head/ tree, which functions implement each requirement in the export, which approved requirements no function implements, and which tags name ids the export does not have",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Tests that verify",
+      "goals": "for the touched requirements, find the tests: a test is a `test_*` function under `test/` in the new revision whose `Verifies:` tag lists the id. Read the Ceedling JUnit report (`evidence/prs/pr412/junit_pr412.xml`) and give each requirement one status on its line: FAILED if any of its tests failed, VERIFIED if at least one passed, NOT RUN if it has tests but none ran (missing from the report or ignored), NO TEST if nothing verifies it; list the tests with their results.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — SRS-043 shows FAILED; the occlusion test passed, a pressure test with the same name failed\n- turn 4 (add) — show the failure message next to the failed test\n- turn 5 (add) — the test tags need a check of their own: tests with no Verifies: tag, tests that verify an id the SRS does not have or marks Obsolete, and test cases in the JUnit report that no file under test/ contains\n- turn 6 (C? (fallback T)) — it says \"all occlusion requirements verified\": check SRS-045 and SRS-046",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Changed lines executed",
+      "goals": "the auditor also asks whether the changed code ran. Use gcovr's Cobertura file (`evidence/prs/pr412/coverage_pr412.xml`; file names are relative to the workspace `<source>`): an added line in `src/` is executable if the file has a `<line>` entry for it and executed if its hits are above 0; lines without an entry (comments, braces) do not count. Per changed function: executed/executable as \"5/6\" and the line numbers that never ran. A file that is not in the coverage file has \"no coverage data\", which is neither covered nor zero.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the self-check change shows \"0 of 1 executed\"; it is not in the host build at all\n- turn 4 (add) — mark requirements whose changed code did not all run\n- turn 5 (add) — the author asks which lines: write the added lines that never ran as a comment she can paste into the PR, per function, with file, line number, the source text and the condition they sit under",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Renamed tests",
+      "goals": "Aoife's PR 418 (files in `evidence/prs/pr418/`) moves the occlusion tests to `test/occlusion/`, and git reports the moves as renames. The review has to follow them: show which files moved where, keep the requirement links and statuses with the tests at their new place (the JUnit suite is now `test_occlusion_downstream`), and do not call a function changed that only travelled with its file.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — it reports eight occlusion tests deleted and seven new ones\n- turn 3 (B? (fallback Q)) — the two 100 % moves have no hunks and crash or vanish\n- turn 4 (add) — a section on what the PR does to the tests themselves: each test removed, added or edited, in which file, with the Verifies: ids it had before and has now, and the moved ones only counted\n- turn 6 (add) — tell her when a requirement loses all its tests, also one whose functions the PR does not touch",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Generic tests",
+      "goals": "the boot smoke test `test_power_on_self_test_all_modules` lists 30 requirements and is now the only \"evidence\" for several of them. Team rule: a test whose `Verifies:` lists more than 8 ids is generic; a requirement whose only passing tests are generic is UNVERIFIED, not VERIFIED. A failing generic test still makes a requirement FAILED. No new files.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (X) — SRS-030 still shows VERIFIED though only the smoke test lists it\n- turn 3 (B? (fallback Q)) — SRS-020 dropped to UNVERIFIED; its alarm table test lists 8, which is allowed\n- turn 4 (M) — the what-if switch for the trend chart\n- turn 5 (add) — how big is the problem in the whole firmware: over the head/ tree, every generic test with its number of ids, and the requirements that nothing but generic tests verifies",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Manual exceptions",
+      "goals": "some requirements are verified on the bench by a protocol, not by a unit test. Let her record an exception (requirement, protocol, owner, date) with the PR's evidence, accepted only if the protocol in `evidence/manual/test_protocols.csv` is Released and lists the requirement, refused with the reason otherwise. An accepted exception turns NO TEST, NOT RUN or UNVERIFIED into MANUAL with protocol, owner and date; FAILED stays FAILED. Today's four: SRS-045/TP-044, SRS-044/TP-019, SRS-034/TP-031 and SRS-046/TP-052.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — SRS-046 now shows MANUAL; the unit test is still red\n- turn 3 (B? (fallback Q)) — TP-031 was accepted; its rev B is superseded\n- turn 4 (add) — list the exceptions for the PR with owner and date (Ciarán Ó Briain recorded two on 20 Nov, Aoife Mulcahy the others): names exactly as typed\n- turn 5 (add) — an exception can be recorded by mistake: withdraw it with a reason; the requirement goes back to the status it had, and the auditor can still see who recorded and who withdrew it, and when\n- turn 6 (C? (fallback T)) — it says \"all bench requirements covered\": check SRS-034",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Amended PRs",
+      "goals": "the author pushed fix-ups to PR 412 after Orla had reviewed it, and she does not want to read all of it again. `evidence/prs/pr412/v2/` has the amended PR, with the interdiff from what she saw to what is there now (`pr412_v1_to_v2.diff`). First: which functions did the new commits change, by the same function rule as before.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — now the gate on what would be merged: statuses, coverage and untraced functions for v2 from its own diff, tree, JUnit and coverage files, with nothing left over from v1\n- turn 3 (add) — she recorded exceptions against v1 and does not want to type them again: carry them over, but one whose requirement is implemented by a function the new commits changed is stale and no longer counts\n- turn 4 (add) — once the bench run has been repeated, confirm a stale exception with the new date and owner: it counts again, and both dates stay on record\n- turn 5 (M) — what did the fix-ups buy: the requirements whose status differs between v1 and v2, then and now, and the functions whose added lines now all run",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The release, resumable",
+      "goals": "release r3.2 goes to the auditor and has 60 merged PRs; `evidence/release/r3.2/index.csv` lists each one's diff, snapshots, JUnit and coverage. Run the gate over all of them: one line per PR with its status counts, then the release totals, the same output every time, and a broken PR must not stop the run. The generic-test rule applies; no exceptions in the release.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (L) — it becomes a Jenkins stage, and that stage gets one minute: work on several PRs at once without changing the output, and print what each PR cost so a slow one can be found\n- turn 3 (reliability) — the agent was killed at PR 470 and the re-run started from the top: keep a progress file and go on from there, ending on the same totals\n- turn 4 (M) — name the PRs whose files are missing or broken, listed at the end\n- turn 5 (add) — the module owners each ask for their part: the same totals per module of the pump firmware (functions changed, requirements per status, untraced), adding up to the release totals",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Auditor report",
+      "goals": "write the change-impact report the auditor reads, for PR 412 as merged (v2, with its exceptions; one whose function changed after the bench run no longer counts): a Markdown file with one row per changed function and requirement (file, function, requirement, status, the tests or the exception with protocol, owner and date), untraced functions included as rows of their own.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (remove) — drop the what-if switch\n- turn 3 (B? (fallback Q)) — the SRS-045 row says MANUAL though the exception went stale\n- turn 5 (add) — the open items at the end: what still blocks the PR",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

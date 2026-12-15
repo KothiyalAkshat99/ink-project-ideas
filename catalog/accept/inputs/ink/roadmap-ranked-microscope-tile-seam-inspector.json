@@ -1,0 +1,65 @@
+{
+  "project": "ranked-microscope-tile-seam-inspector",
+  "about": "I run the widefield and confocal systems in a university bioimaging core. Users bring tiled scans and Fiji's stitching sometimes fails silently, so I spend afternoons finding which tile moved. I want my own C++ tool, a CLI and a Qt viewer, that reads the 16-bit TIFF tiles and the stage-position export, measures every seam (shift and gain), solves all positions together, refuses ambiguous matches on repetitive samples, blends without touching the raw data, copes with a missing tile, keeps the approved correction in a project file, and exports a TileConfiguration Fiji can read plus seam evidence for the users.",
+  "persona": "Imaging technician in a university bioimaging core facility (physics PhD, wrote C++ for detector work); supports users' tiled widefield and confocal acquisitions and their Fiji stitching",
+  "empty": "Empty project folder with her scans/ folder; libtiff, Catch2, Qt 6 and Eigen are installed system-wide (pkg-config / find_package); pocketfft_hdronly.hpp is put in third_party/pocketfft/ before s2. Tests run the GUI with QT_QPA_PLATFORM=offscreen. No network.",
+  "marker": "CMakeLists.txt",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "Load tiles",
+      "goals": "Fiji's stitching fails silently and she spends afternoons finding which tile moved, so she wants her own C++ tool. First a CLI that reads a folder of 16-bit TIFF tiles and the microscope's positions.csv (stage micrometres, stage Y pointing up, 0.65 um per pixel) and prints each tile's size, bit depth, position in um and in pixels relative to the first tile.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback Q)) — the bottom row is drawn above the top row\n- turn 3 (add) — the mosaic size in pixels and um\n- turn 4 (add) — a non-TIFF file in the folder is reported and skipped\n- turn 5 (wrap) — README",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Overlap and shift",
+      "goals": "For each neighbouring pair cut the 32 px overlap strips and measure the shift relative to the stage positions by phase correlation (pocketfft is in third_party/); one tile in this scan is off by about 2 px.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — every seam reports 0 (window or sign wrong)\n- turn 3 (add) — which tile moved, not only which seams\n- turn 4 (add) — the seam table as CSV",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Viewer",
+      "goals": "the seam table tells Dr. Okafor a number, not whether she would believe it; she wants to look. First step: a Qt window that shows a scan's mosaic from its 16-bit tiles, with every seam drawn in colour by how well it matches. Tests grab the window offscreen.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — 16-bit tiles show black\n- turn 3 (add) — click a seam and see its two overlap strips side by side, large\n- turn 4 (Q) — one contrast or per tile; explanation only\n- turn 5 (add) — going through a scan seam by seam: the keys step from the worst seam to the best, and she marks each one accepted or rejected, with the counts in the window (no spec)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Gain across seams",
+      "goals": "a user's lung scan (`scans/s4/`) comes out of Fiji with one quarter visibly brighter, and nobody can say by how much. First step: the intensity ratio across each seam. The microscope darkens the edges of every tile, which are just where the seams are, so the tiles are divided by the flat field (`flatfield_10x.tif`) first.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — equal tiles 13 % apart\n- turn 3 (add) — from the seams to the tiles: one gain per tile relative to the first, so that she knows which tile is the bright one\n- turn 4 (Q) — median or mean; explanation only\n- turn 5 (add) — see it in the viewer: a switch between the tiles as they are and with the gains evened out, each seam labelled with its ratio (no spec)\n- turn 6 (add) — users often forget to send a flat field: estimate the shading from the scan's own tiles, and say in the report that it was estimated (no spec)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Global placement",
+      "goals": "One row of a 4 x 4 scan (acquired in a snake) slipped; solve all positions together (Eigen least squares, first tile fixed) and write them as a Fiji TileConfiguration, so only the bad seams change.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B? (fallback C)) — the solution follows file numbers, so the snake row is mirrored\n- turn 3 (add) — only the seams that changed\n- turn 4 (Q) — weight seams by score; explanation only",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Ambiguous fits",
+      "goals": "A calibration grid fools the correlation; flag a seam when the second peak is nearly as strong as the first, leave it out of the solve, and still place every tile.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — s006 lands 8 px off (the grid seam was used)\n- turn 3 (add) — the threshold as a setting and the ratio in the table\n- turn 4 (O?) — the 4 x 4 solution changed",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Blending",
+      "goals": "users want the repaired picture itself, not only the positions, and it must not show where the tiles meet. First step: stitch a scan with its solved positions to one 16-bit TIFF, with a linear ramp across each overlap. The raw tiles are evidence and are never written to. `scans/s7/` has two flat tiles (1000 and 3000) to test it on.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — dark line along the seams\n- turn 3 (add) — a cosine ramp as an option next to the linear one\n- turn 4 (Q) — blend gain-corrected or raw; explanation only\n- turn 5 (add) — as an option the tile gains are evened out before blending, so the lung scan loses its bright quarter; values that would not fit into 16 bits are counted and reported (no spec)",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Missing tile",
+      "goals": "a user's last tile never saved and they ask whether they can still have the rest (their email is in `notes/s8_missing_tile.txt`, the scan in `scans/s8/`). First step: solving such a scan says which tile is missing and places the other eight.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — stops on the missing file\n- turn 3 (add) — the picture for the user: stitched and in the viewer the place of the missing tile stays an empty hole, zero, with nothing stretched into it\n- turn 4 (Q) — advice to the user; explanation only\n- turn 5 (add) — most of this is noticed days too late: a check of a scan folder that the technicians run before the user leaves, naming tiles that are missing, empty, cut off, of another size or not in the positions list (no spec)\n- turn 6 (add) — so that the user can repair the scan: a positions file in the microscope's own layout with only the tiles to acquire again (no spec)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Project files",
+      "goals": "what she decides about a scan is lost when she closes the program, and when a user comes back in spring she starts again. First step: save the approved correction of a scan as a project file and reopen it to exactly the same stitched image, byte for byte.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (O?) — reopened positions rounded, image differs\n- turn 3 (M) — she wants to read and correct the file in an editor: text with positions, gains, approved seams and blend, and a line that makes no sense is named when it is opened\n- turn 4 (refactor) — the viewer should open and save projects too, and the solver sits half in the command line code: one core library that the viewer and the CLI both use, each of them thin (no spec)\n- turn 5 (Q) — what goes in the core; explanation only\n- turn 6 (add) — somebody replaced a tile after the project was approved: reopening notices tiles that changed, vanished or were added, and says which approvals no longer hold (no spec)",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Evidence export",
+      "goals": "users go on working in Fiji, so a correction is only worth something if Fiji takes it. First step: an export folder for an approved scan with `TileConfiguration.registered.txt` exactly as Fiji writes it (an example from another scan is in `fiji/`).\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — Fiji rejects the file\n- turn 3 (add) — users ask what was changed: a seam CSV in the export, every seam before and after the correction\n- turn 4 (add) — and they want to see it: preview PNGs of the mosaic before and after, small enough to mail, with the corrected seams marked\n- turn 5 (Q) — layout per user or scan; explanation only\n- turn 6 (add) — Friday is export day: all approved projects of the week in one go, each into its own folder, with an overview of scans, worst seams and anything that failed (no spec)",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

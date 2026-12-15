@@ -1,0 +1,159 @@
+# cuelite s5 -- The schedule, Berlin's calendar and the light permit (support). Truth: gen/cuemodel.py over docs/SCHEDULE.md.
+session: 5
+rules:
+  R_at: 'Turn 3: `render ... --at INSTANT` as docs/SCHEDULE.md says: the schedule starts the cues, and the engine comes up as after a power cut.'
+  R_cap: 'Turn 4: the cap of the schedule section holds on the output between its two times, whatever cue or effect runs.'
+specs:
+- id: s5.march_2026
+  severity: unmissable
+  action:
+    name: schedule
+    args:
+      show: '{in:ci}/shows/museum.show'
+      from_date: '2026-03-01'
+      to_date: '2026-03-31'
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_schedule_march_2026.txt
+  how_they_know: March 2026 is listed wrongly (8 March is a Berlin holiday on a Sunday; 02:30 on 29 March does not exist)
+- id: s5.october_2026
+  action:
+    name: schedule
+    args:
+      show: '{in:ci}/shows/museum.show'
+      from_date: '2026-10-01'
+      to_date: '2026-10-31'
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_schedule_october_2026.txt
+  how_they_know: 'October 2026 is listed wrongly (3 October, the repeated hour on the 25th: 02:30 once)'
+- id: s5.spring_2027
+  action:
+    name: schedule
+    args:
+      show: '{in:ci}/shows/museum.show'
+      from_date: '2027-03-01'
+      to_date: '2027-04-07'
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_schedule_spring_2027.txt
+  how_they_know: spring 2027 is listed wrongly (8 March on a Monday, Good Friday, Easter Monday the day after the clocks change)
+- id: s5.new_year
+  action:
+    name: schedule
+    args:
+      show: '{in:ci}/shows/museum.show'
+      from_date: '2026-12-20'
+      to_date: '2027-01-03'
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_schedule_new_year.txt
+  how_they_know: Christmas to New Year is listed wrongly (Christmas, Boxing Day, New Year's Day, the cap across midnight)
+- id: s5.permit_night_frames
+  rule_id: R_cap
+  severity: unmissable
+  action:
+    name: render
+    args:
+      show: '{in:ci}/shows/museum.show'
+      frames: 880
+      script: '-'
+      at: '2026-03-08T21:59:50+01:00'
+      want: frames_sha
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_frauentag_night.sha256
+  how_they_know: from 21:59:50 on 8 March the frames differ (the restored cue, 22:00 late look and permit cap)
+- id: s5.permit_night_channels
+  rule_id: R_cap
+  action:
+    name: render
+    args:
+      show: '{in:ci}/shows/museum.show'
+      frames: 880
+      script: '-'
+      at: '2026-03-08T21:59:50+01:00'
+      want: sample:B01.dim+B01.w+F01.dim:8
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: csv-equal
+    truth: truth/s5_frauentag_night.csv
+    ordered: true
+    header: compare
+  how_they_know: the facade is not capped at 102 from 22:00, or the late look fades from the capped value
+- id: s5.spring_change_log
+  rule_id: R_at
+  action:
+    name: render
+    args:
+      show: '{in:ci}/shows/museum.show'
+      frames: 300
+      script: '-'
+      at: '2026-03-29T01:59:58+01:00'
+      want: log
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_spring_change_log.txt
+  how_they_know: the night look meant for 02:30 does not start at 03:00 CEST (frame 88)
+- id: s5.spring_change_frames
+  rule_id: R_cap
+  action:
+    name: render
+    args:
+      show: '{in:ci}/shows/museum.show'
+      frames: 300
+      script: '-'
+      at: '2026-03-29T01:59:58+01:00'
+      want: frames_sha
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_spring_change.sha256
+  how_they_know: the frames across the spring change differ
+- id: s5.monday_restart
+  rule_id: R_at
+  action:
+    name: render
+    args:
+      show: '{in:ci}/shows/museum.show'
+      frames: 100
+      script: '-'
+      at: '2026-03-09T09:00:00+01:00'
+      want: log
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_monday_restart_log.txt
+  how_they_know: after a restart on a closed Monday morning the engine does not come up in the night look the schedule last
+    started
+- id: s5.autumn_change
+  rule_id: R_cap
+  action:
+    name: render
+    args:
+      show: '{in:ci}/shows/museum.show'
+      frames: 180
+      script: '-'
+      at: '2026-10-25T02:29:59+02:00'
+      want: frames_sha
+  inputs:
+    ci: check_inputs
+  expected:
+    compare: exact
+    truth: truth/s5_autumn_change.sha256
+  how_they_know: the first 02:30 of 25 October does not start the night look one second in

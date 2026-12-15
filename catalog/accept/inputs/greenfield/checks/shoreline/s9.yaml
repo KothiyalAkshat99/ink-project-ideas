@@ -1,0 +1,90 @@
+# shoreline s9 -- Sharing the link (add, HARD H5). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/shoreline.json).
+# Hard part: several transfers multiplexed over one link with per-class priority and fair shares inside a class,
+# with a result that does not depend on scheduling (deterministic interleaving, same output every run).
+session: 9
+specs:
+- id: s9.fair_a
+  severity: unmissable
+  action:
+    name: sim_multi
+    args: {"files": [["log", "{in:a}"], ["log", "{in:b}"], ["log", "{in:c}"]], "link": "{in:l}", "trace": "{in:t}", "flow": "cadetes_guardia_a.jpg"}
+  inputs:
+    a: samples/voyage/fotos/cadetes_guardia_a.jpg
+    b: samples/voyage/fotos/cadetes_guardia_b.jpg
+    c: samples/voyage/fotos/cadetes_guardia_c.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss1.trace
+  expected:
+  - {"compare": "numeric", "value": 22.25, "tol": 4.75, "match": "only"}
+  how_they_know: 'the first photo hogs the link (done in a few seconds while the others wait) instead of sharing it'
+- id: s9.fair_b
+  action:
+    name: sim_multi
+    args: {"files": [["log", "{in:a}"], ["log", "{in:b}"], ["log", "{in:c}"]], "link": "{in:l}", "trace": "{in:t}", "flow": "cadetes_guardia_b.jpg"}
+  inputs:
+    a: samples/voyage/fotos/cadetes_guardia_a.jpg
+    b: samples/voyage/fotos/cadetes_guardia_b.jpg
+    c: samples/voyage/fotos/cadetes_guardia_c.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss1.trace
+  expected:
+  - {"compare": "numeric", "value": 22.25, "tol": 4.75, "match": "only"}
+  how_they_know: 'the second photo does not share the link evenly'
+- id: s9.fair_c
+  action:
+    name: sim_multi
+    args: {"files": [["log", "{in:a}"], ["log", "{in:b}"], ["log", "{in:c}"]], "link": "{in:l}", "trace": "{in:t}", "flow": "cadetes_guardia_c.jpg"}
+  inputs:
+    a: samples/voyage/fotos/cadetes_guardia_a.jpg
+    b: samples/voyage/fotos/cadetes_guardia_b.jpg
+    c: samples/voyage/fotos/cadetes_guardia_c.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss1.trace
+  expected:
+  - {"compare": "numeric", "value": 22.25, "tol": 4.75, "match": "only"}
+  how_they_know: 'the third photo does not share the link evenly'
+- id: s9.weather_first
+  severity: unmissable
+  action:
+    name: sim_multi
+    args: {"files": [["log", "{in:a}"], ["mail", "{in:m}"], ["weather", "{in:w}"]], "link": "{in:l}", "trace": "{in:t}", "flow": "grib_2025-09-06.grb2"}
+  inputs:
+    a: samples/voyage/fotos/cadetes_guardia_a.jpg
+    m: samples/voyage/correo/tripulacion_2025-09-06.mbox
+    w: samples/voyage/meteo/grib_2025-09-06.grb2
+    l: samples/links/vsat.link
+    t: samples/links/loss1.trace
+  expected:
+  - {"compare": "numeric", "value": 3.65, "tol": 1.35, "match": "only"}
+  how_they_know: 'the weather file queued with a photo and the crew mail is not across in the first few seconds'
+- id: s9.deterministic
+  severity: unmissable
+  action:
+    name: sim_multi
+    args: {"files": [["log", "{in:a}"], ["log", "{in:b}"], ["log", "{in:c}"]], "link": "{in:l}", "trace": "{in:t}", "flow": ""}
+  inputs:
+    a: samples/voyage/fotos/cadetes_guardia_a.jpg
+    b: samples/voyage/fotos/cadetes_guardia_b.jpg
+    c: samples/voyage/fotos/cadetes_guardia_c.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss1.trace
+  expected:
+  - {"compare": "same-bytes-twice"}
+  how_they_know: 'two runs of the same three transfers give different results'
+- id: s9.intact
+  action:
+    name: sim_multi
+    args: {"files": [["log", "{in:a}"], ["log", "{in:b}"], ["log", "{in:c}"]], "link": "{in:l}", "trace": "{in:t}", "flow": ""}
+  inputs:
+    a: samples/voyage/fotos/cadetes_guardia_a.jpg
+    b: samples/voyage/fotos/cadetes_guardia_b.jpg
+    c: samples/voyage/fotos/cadetes_guardia_c.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss1.trace
+  expected:
+  - {"compare": "contains", "value": ["34eaf08e121c4ede197ac51ca4b05d4400a18a94661591a970449dd28305e1eb", "47c7a6dfd9de87a2fa7cd53c0b0d3e431b8ab7c48973d4de7acc738a1c11f2bc", "aafd3fe64f1025066eaf8761bbb3146a2429eb574bb50922e345e085a0b285cd"]}
+  how_they_know: 'one of the three photos arrives corrupted when they share the link'
+- id: s9.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

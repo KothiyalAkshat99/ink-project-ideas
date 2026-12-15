@@ -1,0 +1,65 @@
+{
+  "project": "analyzerlink",
+  "about": "Our reference lab is moving off its middleware vendor, whose per-connection licence we will not pay for the new haematology line; I want a TypeScript daemon that talks ASTM to our analysers over TCP and serial, learns each analyser's dialect from captured traffic, applies versioned hold and rerun rules, hands results to the LIS through a journal that can replay, and answers 'what happened to this sample?'.",
+  "persona": "lab informatics engineer at a veterinary diagnostic reference lab with chemistry, haematology and immunoassay analysers; looks after the LIS interfaces and writes TypeScript",
+  "empty": "Empty project folder next to Ngozi's lab informatics share (captures/, analysers/, rules/, field/, lis/, orders/, notes/ arrive with their sessions). The model creates the npm project: the middleware daemon, the CLI, an analyser simulator that plays captures, and node:test tests. Runtime dependencies: none (node:net, node:fs, node:readline); dev: typescript and @types/node.",
+  "marker": "package.json",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "ASTM over TCP",
+      "goals": "the lab is replacing its middleware with a small daemon of its own: the vendor's renewal charges per analyser connection, and the new haematology line would double the bill. Ngozi starts with one analyser on the network, the CX-400: a Node daemon that takes its session over TCP and prints one CSV line per result (analyser, sample, species, test, value, units, time). The wire protocol is in notes/astm_notes.txt. To try it, a small simulator plays captures/CHEM-01_2027-01-11.astm, a clean morning off the line, at the daemon; noise on the cable can wait until this works. TypeScript on Node 22, node:test, no runtime npm packages, no internet; animal samples only.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the first sample with a long clinic note loses its results\n- turn 3 (add) — the LIS picks up files, not her terminal: the results of each transfer go into a hand-off file it can collect\n- turn 4 (H) — a frame with a wrong checksum: NAK and take the re-sent frame once\n- turn 5 (add) — she restarted the daemon and could not tell what it had already taken: an append-only journal of every result received, and the hand-off written from it\n- turn 6 (T) — tests with hand-built frames",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Learning dialects",
+      "goals": "every analyser bends the standard its own way, and writing each mapping by hand from the vendor manual is how the old middleware went wrong. Record the raw traffic per analyser to session files, and a `learn` command that proposes a dialect from captures (delimiters, which records appear, the test-code list, comment records, components used) for her to edit and approve; the daemon only talks to an analyser with an approved dialect. A day from three analysers is in captures/ (CHEM-02, HEM-03, IMM-04) and the Hemora's interface excerpt in analysers/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the Immunix's results come out with ~~~ in the test code\n- turn 3 (add) — approve and a diff between a draft and the approved dialect\n- turn 4 (Q) — what learn cannot infer from traffic alone (explain only)\n- turn 5 (T) — tests: one capture per dialect",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Serial analysers",
+      "goals": "the two CX-200s in the chemistry room only have RS-232 ports. Same protocol stack over a serial line: the daemon opens the device as a file, line settings from the analyser list. To test without the hardware, a small pseudo-terminal pair helper (Python's os.openpty, or socat when it is there) so the simulator can sit on one end; no native Node modules. captures/CHEM-07_2027-02-20_serial.astm is a morning from one of them.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the daemon reads nothing until the line closes\n- turn 3 (L) — why not the serialport package here\n- turn 4 (add) — a reconnect when the device disappears and comes back\n- turn 5 (T) — tests over the pty pair",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Rule sets",
+      "goals": "the lab quality manager approved result rules (rules/rule_policy.txt) and reference ranges per species in two versions (rules/rulesets.csv: RS-2027.1 from 1 March, RS-2027.2 from 15 March with a new feline ALT limit and canine glucose limit). Holds for review outside the range, rerun flags outside critical limits, dilution reruns for over-range results, haemolysed samples held, and in-range results released straight to the LIS file so the bench is not swamped. Each result is judged by the rule set in force at its time and stamped with the version. Nine days of CX-400 results across the change are in captures/.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — results from the 18th are judged with the 1 March ranges\n- turn 3 (add) — the hand-off carries rule_set and decision\n- turn 4 (Q) — why a critical result is rerun before it is held (explain only)\n- turn 5 (T) — tests: one result per rule, both versions",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "The Hemora retransmit",
+      "goals": "field report from 7 April (field/HEM-03_field_report_2027-04-07.txt): two samples from the afternoon are missing in the LIS. The line trace shows noise, a NAK, and the Hemora (firmware 2.3) re-sending the frame with the next frame number instead of the same one; the vendor will not change it. The raw capture is in field/. Accept that behaviour for this analyser only, as a quirk in its dialect, and count retransmits in per-analyser traffic statistics.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the quirk is applied to every analyser\n- turn 3 (add) — traffic statistics per analyser\n- turn 4 (Q) — why not accept any frame number after a NAK (explain only)\n- turn 5 (T) — tests: both retransmit behaviours",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Auto-release goes",
+      "goals": "the quality manager's memo (notes/lis_autoverification_go_live.txt): from 6 May the LIS's own autoverification module, validated and audited by the accreditation body, decides every release. Remove auto-release from the middleware: results go to the LIS with the hold, rerun and dilution flags as information, never released by the middleware. For the retrospective review, list from the LIS export (lis/lis_results_export_2027-03.csv) the results the middleware released on its own.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (add) — old rule files that still mention auto-release load with a warning\n- turn 3 (B? (fallback Q)) — the hand-off still has a released column\n- turn 4 (Q) — what the bench loses (explain only)\n- turn 5 (T) — tests: an in-range result is not released",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Host query",
+      "goals": "the CX-400s can ask the host for a sample's work when a tube is loaded (a Q record) instead of the tech typing it. Answer from the LIS order files (orders/lis_orders_2027-05-03.csv) with O records for the ordered tests, and the standard 'no orders' answer for an unknown accession. The analyser side is in captures/CHEM-01_2027-05-03_host_query.astm.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the answer goes out while the analyser still holds the line\n- turn 3 (add) — STAT orders flagged in the answer\n- turn 4 (Q) — what happens when the order file changes during the day (explain only)\n- turn 5 (T) — tests: known, unknown, STAT",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Sample history",
+      "goals": "the most common phone call from the bench is 'what happened to this sample?'. `history <sample>` shows every frame, record, rule decision (with the rule-set version), hold, rerun and hand-off with times; traffic statistics per analyser for the weekly review.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the history misses the frames of a record split over two\n- turn 3 (add) — history by animal id across samples\n- turn 4 (Q) — how long raw frames are kept (explain only)\n- turn 5 (T) — tests: one sample end to end",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Crash and replay",
+      "goals": "on 2 June the LIS interface engine was down for hours and lost everything after 11:00 (notes/lis_outage_2027-06-02.txt), and the same week the middleware server was power-cycled in the middle of a run. Unacknowledged hand-offs and half-finished sessions must come back from the journal after a crash, and `replay --from` re-sends hand-offs from a time for the LIS team.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — a transfer cut by the crash is handed off half\n- turn 3 (add) — replay --from with a dry run\n- turn 4 (H) — the journal file is cut mid-entry\n- turn 5 (T) — tests: crash at each step",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Firmware drift",
+      "goals": "the Hemora goes to firmware 2.4 in September (notes/hem03_firmware_2.4_release_note.txt). Before go-live she runs the new firmware on a test bench and captures a session (captures/HEM-03_2027-09-14_fw2.4.astm). `drift` compares new captures with the approved dialect and lists the differences: new or missing test codes, changed units, changed header fields, new records.\nPossible follow-ups, only when their conditions are met:\n- turn 2 (B?) — the flag values of an ordinary day show up as drift\n- turn 3 (add) — accept the drift into a new dialect version\n- turn 4 (Q) — which differences should block go-live (explain only)\n- turn 5 (T) — tests: drift on each kind of change",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

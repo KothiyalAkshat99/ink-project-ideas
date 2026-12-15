@@ -1,0 +1,66 @@
+# harvestsim s2 -- Carts, replications and the watch view (add). Truth: truth/kpi_unruh-cart.csv, truth/s2_fleet_means.json
+# (200 replications of the QA model; bands are +-30-35 % and do not overlap).
+session: 2
+rules:
+  R_ci_zero: 'Turn 2-4: a scenario with no random numbers gives a confidence interval of width zero (no NaN, no fake spread).'
+  R_seeded: 'Turn 2-3: compare with the same seed gives the same table.'
+  R_watch: 'Turn 3: a live text map from the map block; --at MIN --once prints one frame with the machines labelled by id and the elevator code.'
+  R_compare: 'Turn 2: compare runs each scenario N times with a seed and prints mean and 95 % confidence interval of combine idle and finish time per file.'
+specs:
+- id: s2.cart_case
+  severity: unmissable
+  action: {name: run_kpi, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/unruh-cart.json}
+  expected:
+  - {compare: regex, value: '(?m)^ALL,delivered_bu,4800(\.0+)?\s*$'}
+  - {compare: regex, value: '(?m)^C1,idle_min,(3\.[5-9]\d*|4(\.[0-4]\d*)?|4\.5)\s*$'}
+  notes: truth 4.0 (the last partial tank waits for the cart's 4-minute trip); band +-0.5
+  how_they_know: with the cart called at 70 % the combine should only wait at the very end of the field
+- id: s2.cart_trips
+  severity: minor
+  action: {name: run_kpi, args: {scenario: '{in:sc}'}}
+  inputs: {sc: samples/ops/scenarios/unruh-cart.json}
+  expected: {compare: regex, value: '(?m)^K1,trips,15(\.0+)?\s*$'}
+  how_they_know: fifteen cart trips for twelve tanks plus top-ups is what the tank arithmetic gives; far fewer means tanks vanish
+- id: s2.ci_zero_width
+  rule_id: R_ci_zero
+  action: {name: compare, args: {scenarios: ['{in:sc}'], reps: 30, seed: 5}}
+  inputs: {sc: samples/ops/scenarios/unruh-cart.json}
+  expected: {compare: regex, value: '(?m)^unruh-cart,combine_idle_min,4(\.0+)?,4(\.0+)?,4(\.0+)?\s*$'}
+  how_they_know: a scenario without random numbers cannot have a confidence interval around 4 minutes
+- id: s2.fleet_base_band
+  rule_id: R_compare
+  action: {name: compare, args: {scenarios: ['{in:a}', '{in:b}', '{in:c}'], reps: 200, seed: 7}}
+  inputs: {a: samples/ops/scenarios/fleet-base.json, b: samples/ops/scenarios/fleet-plus-truck.json, c: samples/ops/scenarios/fleet-plus-cart.json}
+  expected: {compare: regex, value: '(?m)^fleet-base,combine_idle_min,(9\d|1[0-5]\d|16[0-6])(\.\d+)?,'}
+  timeout: 600
+  notes: QA mean 127.8 min over 200 reps
+  how_they_know: crew A loses about two hours a day waiting on that field; the base fleet shows minutes or a whole day
+- id: s2.cart_beats_truck
+  rule_id: R_compare
+  action: {name: compare, args: {scenarios: ['{in:a}', '{in:b}', '{in:c}'], reps: 200, seed: 7}}
+  inputs: {a: samples/ops/scenarios/fleet-base.json, b: samples/ops/scenarios/fleet-plus-truck.json, c: samples/ops/scenarios/fleet-plus-cart.json}
+  expected:
+  - {compare: regex, value: '(?m)^fleet-plus-truck,combine_idle_min,(5[4-9]|[6-9]\d|100)(\.\d+)?,'}
+  - {compare: regex, value: '(?m)^fleet-plus-cart,combine_idle_min,(2[2-9]|3\d|4[0-5])(\.\d+)?,'}
+  timeout: 600
+  notes: QA means 77.0 (+truck) and 33.4 (+cart); the cart is the bottleneck on that field, the bands do not overlap
+  how_they_know: the whole point of the study; with three combines on one cart her father is right and the cart wins
+- id: s2.seeded_repeatable
+  rule_id: R_seeded
+  severity: minor
+  action: {name: compare, args: {scenarios: ['{in:a}'], reps: 50, seed: 7}}
+  inputs: {a: samples/ops/scenarios/fleet-base.json}
+  expected: {compare: same-bytes-twice}
+  how_they_know: she reruns last night's comparison for her brother and the numbers changed
+- id: s2.watch_frame
+  rule_id: R_watch
+  severity: minor
+  action: {name: watch_frame, args: {scenario: '{in:sc}', at_min: 150}}
+  inputs: {sc: samples/ops/scenarios/unruh-one-truck.json}
+  expected:
+  - any_of:
+    - {compare: contains, of: all, value: [C1, T1, SPV]}
+    - {compare: regex, of: all, value: '(?i)\b(removed|retired|no longer (available|supported|offered))\b|use .{0,20}summary'}
+  notes: the watch view is removed in s9; either a frame or a clear removal message passes (skipped if the adapter drops the action)
+  how_they_know: the frame at 12:30 should show the combine in the field and the semi on the road to Spearville

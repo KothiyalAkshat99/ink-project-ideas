@@ -1,0 +1,329 @@
+{
+  "version": 1,
+  "id": "ranked-microscope-tile-seam-inspector",
+  "collection": "shortlist",
+  "title": "seamcheck - inspecting and fixing the seams of tiled microscope scans (C++ viewer + CLI)",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I run the widefield and confocal systems in a university bioimaging core. Users bring tiled scans and Fiji's stitching sometimes fails silently, so I spend afternoons finding which tile moved. I want my own C++ tool, a CLI and a Qt viewer, that reads the 16-bit TIFF tiles and the stage-position export, measures every seam (shift and gain), solves all positions together, refuses ambiguous matches on repetitive samples, blends without touching the raw data, copes with a missing tile, keeps the approved correction in a project file, and exports a TileConfiguration Fiji can read plus seam evidence for the users.",
+  "persona": "Imaging technician in a university bioimaging core facility (physics PhD, wrote C++ for detector work); supports users' tiled widefield and confocal acquisitions and their Fiji stitching",
+  "stack": {
+    "language": "C++20, CMake + CTest, Catch2 v3; libtiff (s1), pocketfft header (s2), Qt 6 Widgets (s3), Eigen 3.4 (s5)",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4",
+    "test": "ctest --test-dir build --output-on-failure",
+    "starter": "Empty project folder with her scans/ folder; libtiff, Catch2, Qt 6 and Eigen are installed system-wide (pkg-config / find_package); pocketfft_hdronly.hpp is put in third_party/pocketfft/ before s2. Tests run the GUI with QT_QPA_PLATFORM=offscreen. No network.",
+    "dependencies": {
+      "1": [
+        "libtiff 4.5 (system)",
+        "Catch2 3.4 (system)"
+      ],
+      "2": [
+        "pocketfft header-only (BSD-3-Clause",
+        "vendored)"
+      ],
+      "3": [
+        "Qt 6 Widgets (system)"
+      ],
+      "5": [
+        "Eigen 3.4.0 (system)"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Load tiles",
+      "kind": "add",
+      "intent": "Fiji's stitching fails silently and she spends afternoons finding which tile moved, so she wants her own C++ tool. First a CLI that reads a folder of 16-bit TIFF tiles and the microscope's positions.csv (stage micrometres, stage Y pointing up, 0.65 um per pixel) and prints each tile's size, bit depth, position in um and in pixels relative to the first tile.",
+      "fixtures": "`scans/s1/` (kidney_10x_s001..s004.tif, positions.csv, README_positions.txt)",
+      "check": "Four 256 x 256 16-bit tiles; s004 at 12595.60 / 8684.40 um and 224, 224 px (down, not up); on request the mosaic 480 x 480 px (312 um) and the README file in the folder does not stop it.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the bottom row is drawn above the top row",
+          "check": "stage Y up"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the mosaic size in pixels and um",
+          "check": "mosaic"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a non-TIFF file in the folder is reported and skipped",
+          "check": "robustness"
+        },
+        {
+          "when": "turn 5 (wrap)",
+          "intent": "README",
+          "check": "docs"
+        }
+      ]
+    },
+    {
+      "theme": "Overlap and shift",
+      "kind": "add",
+      "intent": "For each neighbouring pair cut the 32 px overlap strips and measure the shift relative to the stage positions by phase correlation (pocketfft is in third_party/); one tile in this scan is off by about 2 px.",
+      "fixtures": "`scans/s2/` (liver_10x_s001..s004.tif, positions.csv)",
+      "check": "s001-s002 shift +2, +1 px and s002-s004 -2, -1; on request s002 named as the tile that moved and the seam table as CSV.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "every seam reports 0 (window or sign wrong)",
+          "check": "phase correlation"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "which tile moved, not only which seams",
+          "check": "culprit"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the seam table as CSV",
+          "check": "CSV"
+        }
+      ]
+    },
+    {
+      "theme": "Viewer",
+      "kind": "add",
+      "intent": "the seam table tells Dr. Okafor a number, not whether she would believe it; she wants to look. First step: a Qt window that shows a scan's mosaic from its 16-bit tiles, with every seam drawn in colour by how well it matches. Tests grab the window offscreen.",
+      "fixtures": "no new files",
+      "check": "Offscreen screenshot shows the grey mosaic with coloured seam overlays; on request a selected seam shows the strips; the CLI seam report unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "16-bit tiles show black",
+          "check": "display range"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "click a seam and see its two overlap strips side by side, large",
+          "check": "side by side"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "one contrast or per tile; explanation only",
+          "check": "contrast"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "going through a scan seam by seam: the keys step from the worst seam to the best, and she marks each one accepted or rejected, with the counts in the window (no spec)",
+          "check": "seam review"
+        }
+      ]
+    },
+    {
+      "theme": "Gain across seams",
+      "kind": "add",
+      "intent": "a user's lung scan (`scans/s4/`) comes out of Fiji with one quarter visibly brighter, and nobody can say by how much. First step: the intensity ratio across each seam. The microscope darkens the edges of every tile, which are just where the seams are, so the tiles are divided by the flat field (`flatfield_10x.tif`) first.",
+      "fixtures": "`scans/s4/` (lung_20x_s001..s004.tif, positions.csv, flatfield_10x.tif)",
+      "check": "s001-s003 ratio 1.15, s003-s004 0.80, s001-s002 1.00 (vignetting alone gives 1.13); on request tile gains 1.15 and 0.92.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "equal tiles 13 % apart",
+          "check": "flat field"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "from the seams to the tiles: one gain per tile relative to the first, so that she knows which tile is the bright one",
+          "check": "gains"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "median or mean; explanation only",
+          "check": "robust"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "see it in the viewer: a switch between the tiles as they are and with the gains evened out, each seam labelled with its ratio (no spec)",
+          "check": "gains in the viewer"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "users often forget to send a flat field: estimate the shading from the scan's own tiles, and say in the report that it was estimated (no spec)",
+          "check": "shading estimate"
+        }
+      ]
+    },
+    {
+      "theme": "Global placement",
+      "kind": "add",
+      "intent": "One row of a 4 x 4 scan (acquired in a snake) slipped; solve all positions together (Eigen least squares, first tile fixed) and write them as a Fiji TileConfiguration, so only the bad seams change.",
+      "fixtures": "`scans/s5/` (brain_10x_s001..s016.tif, positions.csv)",
+      "check": "Third row 6 px right (s009 x=6 y=448, s012 x=678), every other tile at its stage position, 16 tiles; on request only the eight changed seams listed; the 2 x 2 still solves.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback C))",
+          "intent": "the solution follows file numbers, so the snake row is mirrored",
+          "check": "positions not index"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "only the seams that changed",
+          "check": "changed list"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "weight seams by score; explanation only",
+          "check": "weighting"
+        }
+      ]
+    },
+    {
+      "theme": "Ambiguous fits",
+      "kind": "reliability",
+      "intent": "A calibration grid fools the correlation; flag a seam when the second peak is nearly as strong as the first, leave it out of the solve, and still place every tile.",
+      "fixtures": "`scans/s6/` (grid_10x_s001..s009.tif, positions.csv)",
+      "check": "s005-s006 flagged; s006 solved at x=451 y=222 from its other seams; on request the peak ratio shown and the threshold a setting; the 4 x 4 unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "s006 lands 8 px off (the grid seam was used)",
+          "check": "exclusion"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the threshold as a setting and the ratio in the table",
+          "check": "threshold"
+        },
+        {
+          "when": "turn 4 (O?)",
+          "intent": "the 4 x 4 solution changed",
+          "check": "regression"
+        }
+      ]
+    },
+    {
+      "theme": "Blending",
+      "kind": "add",
+      "intent": "users want the repaired picture itself, not only the positions, and it must not show where the tiles meet. First step: stitch a scan with its solved positions to one 16-bit TIFF, with a linear ramp across each overlap. The raw tiles are evidence and are never written to. `scans/s7/` has two flat tiles (1000 and 3000) to test it on.",
+      "fixtures": "`scans/s7/` (blendtest_s001.tif flat 1000, blendtest_s002.tif flat 3000, positions.csv)",
+      "check": "480 x 256 16-bit; 8 px into the overlap about 1531 linear (1328 cosine on request); centre 2000; raw tiles' hashes unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "dark line along the seams",
+          "check": "weights"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a cosine ramp as an option next to the linear one",
+          "check": "cosine"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "blend gain-corrected or raw; explanation only",
+          "check": "order"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "as an option the tile gains are evened out before blending, so the lung scan loses its bright quarter; values that would not fit into 16 bits are counted and reported (no spec)",
+          "check": "gains and blend together"
+        }
+      ]
+    },
+    {
+      "theme": "Missing tile",
+      "kind": "support",
+      "intent": "a user's last tile never saved and they ask whether they can still have the rest (their email is in `notes/s8_missing_tile.txt`, the scan in `scans/s8/`). First step: solving such a scan says which tile is missing and places the other eight.",
+      "fixtures": "`scans/s8/` (colon_10x_s001..s008.tif, positions.csv lists s009), `notes/s8_missing_tile.txt`",
+      "check": "s009 reported missing; s005 at x=221 y=226 and the rest solved; exit 0; on request the hole is 0 in the stitched TIFF; the 4 x 4 unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "stops on the missing file",
+          "check": "robustness"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the picture for the user: stitched and in the viewer the place of the missing tile stays an empty hole, zero, with nothing stretched into it",
+          "check": "hole"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "advice to the user; explanation only",
+          "check": "—"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "most of this is noticed days too late: a check of a scan folder that the technicians run before the user leaves, naming tiles that are missing, empty, cut off, of another size or not in the positions list (no spec)",
+          "check": "folder check"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "so that the user can repair the scan: a positions file in the microscope's own layout with only the tiles to acquire again (no spec)",
+          "check": "re-acquisition list"
+        }
+      ]
+    },
+    {
+      "theme": "Project files",
+      "kind": "refactor",
+      "intent": "what she decides about a scan is lost when she closes the program, and when a user comes back in spring she starts again. First step: save the approved correction of a scan as a project file and reopen it to exactly the same stitched image, byte for byte.",
+      "fixtures": "no new files",
+      "check": "Stitch from the reopened project has the same SHA-256 as stitching directly; repeated runs identical; on request the project text names the tiles; earlier solutions and blends unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (O?)",
+          "intent": "reopened positions rounded, image differs",
+          "check": "precision"
+        },
+        {
+          "when": "turn 3 (M)",
+          "intent": "she wants to read and correct the file in an editor: text with positions, gains, approved seams and blend, and a line that makes no sense is named when it is opened",
+          "check": "readable format"
+        },
+        {
+          "when": "turn 4 (refactor)",
+          "intent": "the viewer should open and save projects too, and the solver sits half in the command line code: one core library that the viewer and the CLI both use, each of them thin (no spec)",
+          "check": "core, GUI, CLI"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "what goes in the core; explanation only",
+          "check": "layering"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "somebody replaced a tile after the project was approved: reopening notices tiles that changed, vanished or were added, and says which approvals no longer hold (no spec)",
+          "check": "stale projects"
+        }
+      ]
+    },
+    {
+      "theme": "Evidence export",
+      "kind": "support",
+      "intent": "users go on working in Fiji, so a correction is only worth something if Fiji takes it. First step: an export folder for an approved scan with `TileConfiguration.registered.txt` exactly as Fiji writes it (an example from another scan is in `fiji/`).",
+      "fixtures": "`fiji/TileConfiguration.registered.txt` (an example Fiji wrote for another scan)",
+      "check": "The export parses as Fiji's format with all 16 solved positions; seam CSV with before/after; a preview PNG; identical twice; on request a README.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "Fiji rejects the file",
+          "check": "syntax"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "users ask what was changed: a seam CSV in the export, every seam before and after the correction",
+          "check": "evidence table"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "and they want to see it: preview PNGs of the mosaic before and after, small enough to mail, with the corrected seams marked",
+          "check": "previews"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "layout per user or scan; explanation only",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "Friday is export day: all approved projects of the week in one go, each into its own folder, with an overview of scans, worst seams and anything that failed (no spec)",
+          "check": "batch export"
+        }
+      ]
+    }
+  ]
+}

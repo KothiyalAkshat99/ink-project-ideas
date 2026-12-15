@@ -1,0 +1,145 @@
+# One-page card for powercut (file id ranked-deterministic-fault-scheduler; shape of PROJECT_CARD.example.yaml +
+# machine_needs). Paths relative to catalog/accept/inputs/greenfield/. Written 2026-12-11 by the phase 2 enrichment pass.
+project: powercut-i1
+idea: ranked-deterministic-fault-scheduler
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: powercut-i1
+ses_prefix: gfpc
+seed: null
+prompt_engine: driver
+turn_work_target_min: [10, 15]
+about: >
+  powercut: a C11 library + CLI (CMake/CTest, Unity; cJSON from s2) that runs a data logger's flash record store,
+  linked unchanged, against a simulated SPI NOR flash on a virtual clock: AND programming and page wrap, power cuts at
+  any byte of any program, mount/continue/verify, cut points from a logic-analyser capture, exhaustive sweeps, the
+  store fix, erase suspend timing, ddmin shrinking of field traces, v1 fixture migration and a CI regression pack.
+stack:
+  language: C11 (gcc), CMake >= 3.20, CTest; Unity and cJSON vendored as sources
+  deps_by_session:
+    s1: [Unity]
+    s2: [cJSON]
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: firmware reliability
+    engineer at a maker of battery-powered data loggers'
+roadmap:
+- n: 1
+  theme: Virtual flash + clock
+  kind: add
+  turn1_intent: >-
+    she wants `powercut`, a C tool that puts the logger's flash code through power cuts on her desk: field units
+    lose records when a battery is swapped mid-write (ticket LOG-212) and the relay bench has caught it once in
+    three weeks. First piece: a simulated SPI NOR flash that behaves as in `bench/docs/flash_notes.md` (chip and
+    timing only, no power cuts yet). Run the five timed operations of `bench/fixtures/fixture1.json` on it, log each
+    one with start and end, and save the final 64 KB image. Unity is vendored; no internet.
+  fixtures: [bench/docs/flash_notes.md, bench/fixtures/fixture1.json]
+  hidden_checks: Image matches; bytes at 0x100 are 00 00 02 08; the clock ends at 46200 us.
+- n: 2
+  theme: Record store
+  kind: add
+  turn1_intent: >-
+    here is the logger's record store from firmware 1.4 (`bench/store/`: `logstore.c/.h`, `bsp_flash.h`,
+    `FORMAT.md`). Implement the three `bsp_flash_*` calls on the simulator, compile the store unchanged, append the
+    ten records in `fixtures/store_demo.json`, reboot (mount) and list what comes back. cJSON is now vendored.
+  fixtures: [bench/store/logstore.c, bench/store/FORMAT.md, bench/fixtures/store_demo.json]
+  hidden_checks: Ten records back, 30 page programs, image identical to what the firmware writes.
+- n: 3
+  theme: One power cut
+  kind: add
+  turn1_intent: >-
+    cut power once at a chosen operation (`schedules/cut_once.json`: op and bytes, counted as in `flash_notes.md`),
+    save the flash as it was right after the cut, reboot, mount, and check that everything committed before survives
+    and the torn record is gone.
+  fixtures: [bench/schedules/cut_once.json]
+  hidden_checks: Six records back; the image after the cut matches.
+- n: 4
+  theme: Torn page programs
+  kind: add
+  turn1_intent: >-
+    the relay bench caught one cut on the logic analyser (`captures/`: Logic 2 SPI export and the VDD_OK channel).
+    Work out from the capture which program was cut and how many bytes made it (rule in `flash_notes.md`), then run
+    recovery from that state and list the records that come back.
+  fixtures: [bench/captures/bench_cut_2025-10-03_spi.csv, bench/captures/bench_cut_2025-10-03_digital.csv, bench/schedules/torn_header.json]
+  hidden_checks: Operation 25 with 12 of 33 bytes, eight records back; a torn header gives three records and no crash.
+- n: 5
+  theme: Exhaustive sweep
+  kind: reliability
+  turn1_intent: >-
+    one cut at a time is not enough: for `workloads/field_day_200.json`, cut at every operation and every split
+    point (cut points as in `flash_notes.md`), reboot, let the logger carry on with the following records, reboot
+    again and check recovered = acknowledged. Report how many cut points there are and which ones fail.
+  fixtures: [bench/workloads/field_day_200.json]
+  hidden_checks: 9130 cut points and 8314 failures on the store as shipped; the report repeats exactly.
+- n: 6
+  theme: Fix the store
+  kind: refactor
+  turn1_intent: >-
+    the sweep shows what ticket LOG-212 is about: after a torn write the store loses records it had acknowledged.
+    Fix the store so that the same sweep comes out clean; the bytes it writes in an uninterrupted run stay as in
+    `FORMAT.md`.
+  fixtures: [bench/tickets/LOG-212_records_lost_after_battery_swap.md]
+  hidden_checks: Zero failures; the uninterrupted image is identical to the firmware 1.4 one; tests green.
+- n: 7
+  theme: Background erase
+  kind: add
+  turn1_intent: >-
+    GC erases spare sectors (`schedules/gc_erase.json`, rules in `gc_rules.md`); today the erase blocks the flash
+    and the sensor FIFO overflows. Model blocking vs erase suspend on the same virtual clock and report dropped
+    samples, worst latency and when each erase finished.
+  fixtures: [bench/schedules/gc_erase.json, bench/schedules/gc_rules.md]
+  hidden_checks: Blocking drops 3 samples; suspend drops none with a worst latency of 478 us and the last erase done at
+    1546870 us.
+- n: 8
+  theme: Shrinking
+  kind: add
+  turn1_intent: >-
+    unit 0417's 300-event trace (`field/unit_0417_trace.json`) loses records on fw 1.4 (the shipped store,
+    `field/fw-1.4/`). Shrink it to the smallest trace that still fails on fw 1.4 and save it in the same format.
+  fixtures: [bench/field/unit_0417_trace.json, bench/field/fw-1.4/logstore.c]
+  hidden_checks: Three events that still fail on firmware 1.4; the full trace passes on the fixed store.
+- n: 9
+  theme: Fixture versions
+  kind: support
+  turn1_intent: >-
+    the old bench script's fixtures (`fixtures_v1/`, format in `README_v1.txt`: "write" / "sector_erase", `t_ms`
+    floats, hex-string addresses, seed only in the file name) should run in powercut; migrate them with a documented
+    rule and refuse anything unknown.
+  fixtures: [bench/fixtures_v1/README_v1.txt, bench/fixtures_v1/bench_b_s7.json]
+  hidden_checks: Seed 7 and the same image for bench_b_s7; seed 1 without a suffix; an unknown op is refused.
+- n: 10
+  theme: Regression pack
+  kind: support
+  turn1_intent: >-
+    failures she has already found must never come back unnoticed. Package the minimal ones (a failing cut from the
+    sweep and the shrunk 0417 trace) as cases in `regression/`, laid out as the team's CI job expects
+    (`ci/ci_job.md`), and replay the whole pack with one command on a chosen store.
+  fixtures: [bench/ci/ci_job.md]
+  hidden_checks: The pack passes on the fixed store and fails on firmware 1.4; two replays are byte-identical.
+assets:
+  manifest: assets/ranked-deterministic-fault-scheduler/ASSETS.md
+  file_manifest: assets/ranked-deterministic-fault-scheduler/MANIFEST.json
+  samples: assets/ranked-deterministic-fault-scheduler/samples/     # placed next to the project as bench/
+  check_inputs: assets/ranked-deterministic-fault-scheduler/check_inputs/
+  generators: assets/ranked-deterministic-fault-scheduler/gen/
+  truth: assets/ranked-deterministic-fault-scheduler/truth/
+checks:
+  dir: checks/ranked-deterministic-fault-scheduler/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml (32 specs)
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: gcc 12+ (C11), CMake >= 3.20, CTest; third-party C sources vendored under third_party/
+  system_libs: none
+  system_packages: []
+  qa_tools: sha256sum, grep (coreutils, used by the adapter)
+  display: headless
+  jade_ok: true
+  staging_per_session_mb: 1
+  build_dirs_mb: {build: 5}
+  difficulty: 4
+  asset_tier: generated
+  deps_by_session:
+    s1: [ThrowTheSwitch/Unity@v2.6.0]
+    s2: [DaveGamble/cJSON@v1.7.18]

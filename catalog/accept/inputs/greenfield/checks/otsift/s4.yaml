@@ -1,0 +1,77 @@
+# otsift s4 -- The 72-hour outage capture (optimise; hard H6). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/otsift.json.
+session: 4
+specs:
+- id: s4.big_findings
+  severity: unmissable
+  timeout: 3600
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:big}'
+      orders:
+      - '{in:sh}'
+      - '{in:st}'
+      points: '{in:pts}'
+  inputs:
+    big: project:captures/big/QASR380_TAP_20251110_72h.pcapng
+    pts: samples/config/points.csv
+    sh: samples/orders/sheets
+    st: samples/orders/standing
+  expected:
+  - compare: regex
+    value: (?im)^(?=.*(?:\bDS-412A\b))(?=.*(?:03:12:0[78]))(?=.*(?:unauthori[sz]ed)).*$
+  - compare: regex
+    value: (?im)^(?=.*(?:\bCB-424\b))(?=.*(?:22:47:3[78]))(?=.*(?:unauthori[sz]ed)).*$
+  - compare: regex
+    value: (?im)^(?=.*(?:\bCB-201\b))(?=.*(?:09:05:0[78]))(?=.*(?:out.?of.?window)).*$
+  how_they_know: the 72-hour capture does not finish, or its three findings are missing
+- id: s4.after_gap
+  rule_id: R_matched
+  timeout: 3600
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:big}'
+      orders:
+      - '{in:sh}'
+      - '{in:st}'
+      points: '{in:pts}'
+  inputs:
+    big: project:captures/big/QASR380_TAP_20251110_72h.pcapng
+    pts: samples/config/points.csv
+    sh: samples/orders/sheets
+    st: samples/orders/standing
+  expected:
+    compare: regex
+    value: (?im)^(?=.*(?:\bCB-201\b))(?=.*(?:07:20:0[78]))(?=.*(?:SO-1447-0241)).*$
+  how_they_know: the 104 link's bus-coupler open after the 11 Nov capture gap is lost (reassembly never recovered)
+- id: s4.peak_memory
+  timeout: 3600
+  action:
+    name: reconcile
+    args:
+      captures:
+      - '{in:big}'
+      orders:
+      - '{in:sh}'
+      - '{in:st}'
+      points: '{in:pts}'
+  inputs:
+    big: project:captures/big/QASR380_TAP_20251110_72h.pcapng
+    pts: samples/config/points.csv
+    sh: samples/orders/sheets
+    st: samples/orders/standing
+  expected:
+    compare: max-rss
+    max_mb: 256
+  how_they_know: reconciling the 3 GB capture needs more than 256 MB of memory
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

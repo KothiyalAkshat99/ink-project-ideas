@@ -1,0 +1,37 @@
+# asrun s1 -- Kids: schedule vs as-run (add). Truth: truth/recon/KID_<day>_spots.csv from docs/reconciliation-rules.md.
+session: 1
+rules:
+  R_unscheduled: "Turn 2: commercials that played but match nothing in the schedule are listed as unscheduled with their house ID and time."
+  R_same_bytes: "Turn 5: reconciling the same day twice gives a byte-identical file."
+specs:
+- id: s1.kid_day
+  severity: unmissable
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "KID", day: "2026-03-05", kind: "spots", show: "result"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "csv-equal", truth: "truth/recon/KID_20260305_spots.csv", header: "skip"}
+  how_they_know: "Jules's reconciliation for Kids on 5 March disagrees with what master control's log shows"
+- id: s1.kid_heldout_day
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "KID", day: "2026-03-23", kind: "spots", show: "result"}}
+  inputs: {proj: "check_inputs/holdout-kid"}
+  expected: {compare: "csv-equal", truth: "truth/holdout/KID_20260323_spots.csv", header: "skip"}
+  how_they_know: "a day nobody tested by hand comes out wrong: aired, early, late and missed are mixed up"
+- id: s1.statuses
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "KID", day: "2026-03-05", kind: "spots", show: "result"}}
+  inputs: {proj: "samples"}
+  expected:
+  - {compare: "regex", value: "(?m)^\\d+,KID-C-\\d+,\\d\\d:\\d\\d:\\d\\d:\\d\\d,,,missed\\r?$"}
+  - {compare: "regex", value: "(?m)^\\d+,KID-C-\\d+,\\d\\d:\\d\\d:\\d\\d:\\d\\d,\\d\\d:\\d\\d:\\d\\d:\\d\\d,-?\\d+\\.\\d\\d,(late|early)\\r?$"}
+  - {compare: "regex", value: "(?m)\\A\\ufeff?event_no,house_id,scheduled,actual,offset_s,status\\r?$"}
+  how_they_know: "the file does not follow the ops procedure's columns, timecodes or status words"
+- id: s1.unscheduled
+  rule_id: R_unscheduled
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "KID", day: "2026-03-02", kind: "spots", show: "unscheduled"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "contains", value: ["KID-X-0141"]}
+  how_they_know: "a commercial that played at 10:29 but was never scheduled is nowhere in the report"
+- id: s1.same_bytes
+  rule_id: R_same_bytes
+  action: {name: reconcile, args: {project: "{in:proj}", channel: "KID", day: "2026-03-05", kind: "spots", show: "result"}}
+  inputs: {proj: "samples"}
+  expected: {compare: "same-bytes-twice"}
+  how_they_know: "two runs of the same day give different files"

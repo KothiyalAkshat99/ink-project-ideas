@@ -1,0 +1,39 @@
+# flipboot s10 -- Staged rollout for 2,000 units (add). Truth: truth/s10_*, from gen/fbmodel.py (parse_rollout,
+# assign: exclusions, canaries, SHA-512 of SALT:UNIT_ID order, ceil percentages; docs/ROLLOUT.md).
+session: 10
+rules: {}
+specs:
+- id: s10.plan_december
+  severity: unmissable
+  action: {name: rollout, args: {fleet: '{in:f}', conf: '{in:c}', today: '2026-12-14', show: csv}}
+  inputs: {f: samples/fleet/units.csv, c: samples/rollout/cx8-app-2.1.0.conf}
+  expected: {compare: csv-equal, truth: truth/s10_plan_dec.csv, header: compare, ordered: true}
+  how_they_know: a Souss farm in harvest or a C1 board gets 2.1.0, a canary is not first, or the rings are not the units the salt picks
+- id: s10.counts_december
+  action: {name: rollout, args: {fleet: '{in:f}', conf: '{in:c}', today: '2026-12-14', show: counts}}
+  inputs: {f: samples/fleet/units.csv, c: samples/rollout/cx8-app-2.1.0.conf}
+  expected: {compare: exact, truth: truth/s10_plan_dec_counts.txt}
+  how_they_know: the counts line does not add up to the plan (a canary in an excluded region counts as excluded)
+- id: s10.plan_after_harvest
+  severity: unmissable
+  action: {name: rollout, args: {fleet: '{in:f}', conf: '{in:c}', today: '2027-02-01', show: csv}}
+  inputs: {f: samples/fleet/units.csv, c: samples/rollout/cx8-app-2.1.0.conf}
+  expected: {compare: csv-equal, truth: truth/s10_plan_feb.csv, header: compare, ordered: true}
+  how_they_know: after 20 January the Souss units are still held out, or the rings are not recut over the bigger eligible set
+- id: s10.pilot_leaves_units_held
+  action: {name: rollout, args: {fleet: '{in:f}', conf: '{in:c}', today: '2026-12-14', show: csv}}
+  inputs: {f: samples/fleet/units.csv, c: check_inputs/rollout/pilot-half.conf}
+  expected: {compare: csv-equal, truth: truth/s10_plan_pilot.csv, header: compare, ordered: true}
+  how_they_know: with no rest ring the units after the last ring are not marked held
+- id: s10.pilot_counts
+  action: {name: rollout, args: {fleet: '{in:f}', conf: '{in:c}', today: '2026-12-14', show: counts}}
+  inputs: {f: samples/fleet/units.csv, c: check_inputs/rollout/pilot-half.conf}
+  expected: {compare: exact, truth: truth/s10_plan_pilot_counts.txt}
+  how_they_know: the pilot's counts line is wrong
+- id: s10.bad_conf_refused
+  action: {name: rollout, args: {fleet: '{in:f}', conf: '{in:c}', today: '2026-12-14', show: all}}
+  inputs: {f: samples/fleet/units.csv, c: check_inputs/rollout/draft-bad.conf}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, value: '(?i)line 8\b[^\n]*(110|100|percent|%)'}
+  how_they_know: a draft whose rings add up to 110% is planned anyway, or refused without saying which line

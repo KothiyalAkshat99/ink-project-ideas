@@ -1,0 +1,49 @@
+# blockplan s10 -- Suggested Q3 allocation (add). Truth: truth/s10_optimum.json (objective 660; the plan is not unique).
+session: 10
+rules:
+  R_infeasible: 'Turn 3-5: an infeasible constraint set is explained (which constraint cannot be met) with a nonzero exit, not a stack trace.'
+specs:
+- id: s10.objective_optimal
+  severity: unmissable
+  action: {name: suggest, args: {templates: ['{in:t2}', '{in:td}'], constraints: '{in:con}', forecast: '{in:fc}'}}
+  inputs: {t2: samples/theatres/template_2026Q2_draft.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, con: samples/theatres/planning/q3_constraints.txt, fc: samples/theatres/planning/q3_demand_forecast.csv}
+  expected: {compare: regex, value: '(?i)(objective|cost|score|total)[^\n]{0,60}\b660\b'}
+  notes: any optimal plan has objective 660 (300 weighted unmet minutes + 3 changes x 120); truth/s10_optimum.json
+  timeout: 600
+  how_they_know: she solves the same model by hand-checking a better plan with fewer moves; the tool's plan costs more
+- id: s10.locks_kept
+  action: {name: suggest, args: {templates: ['{in:t2}', '{in:td}'], constraints: '{in:con}', forecast: '{in:fc}'}}
+  inputs: {t2: samples/theatres/template_2026Q2_draft.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, con: samples/theatres/planning/q3_constraints.txt, fc: samples/theatres/planning/q3_demand_forecast.csv}
+  expected:
+  - {compare: regex, value: '(?m)^"?Mon TH2 AM"?\s*,\s*"?ORTH\b'}
+  - {compare: regex, value: '(?m)^"?Mon TH2 PM"?\s*,\s*"?ORTH\b'}
+  - {compare: regex, value: '(?m)^"?Thu TH3 AM"?\s*,\s*"?VASC\b'}
+  - {compare: regex, value: '(?m)^"?Thu TH8 AM"?\s*,\s*"?OPH\b'}
+  - {compare: regex, value: '(?m)^"?Fri TH6 AM"?\s*,\s*"?ENT\b'}
+  timeout: 600
+  how_they_know: the suggestion moves Monday TH2, the block she locked for the arthroplasty team
+- id: s10.features_respected
+  action: {name: suggest, args: {templates: ['{in:t2}', '{in:td}'], constraints: '{in:con}', forecast: '{in:fc}'}}
+  inputs: {t2: samples/theatres/template_2026Q2_draft.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, con: samples/theatres/planning/q3_constraints.txt, fc: samples/theatres/planning/q3_demand_forecast.csv}
+  expected:
+  - {compare: regex, value: '\A(?![\s\S]*^"?(?:Mon|Tue|Wed|Thu|Fri) TH[124-8] (?:AM|PM)"?\s*,\s*"?VASC\b)'}
+  - {compare: regex, value: '\A(?![\s\S]*^"?(?:Mon|Tue|Wed|Thu|Fri) TH[35-8] (?:AM|PM)"?\s*,\s*"?ORTH\b)'}
+  - {compare: regex, value: '\A(?![\s\S]*^"?(?:Mon|Tue|Wed|Thu|Fri) TH[1-7] (?:AM|PM)"?\s*,\s*"?OPH\b)'}
+  timeout: 600
+  how_they_know: a hip replacement list in TH6, which has no laminar flow, would be refused by the infection-control lead
+- id: s10.every_session_once
+  action: {name: suggest, args: {templates: ['{in:t2}', '{in:td}'], constraints: '{in:con}', forecast: '{in:fc}'}}
+  inputs: {t2: samples/theatres/template_2026Q2_draft.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, con: samples/theatres/planning/q3_constraints.txt, fc: samples/theatres/planning/q3_demand_forecast.csv}
+  expected: {compare: regex, value: '\A(?:[\s\S]*?^"?(?:Mon|Tue|Wed|Thu|Fri) TH[1-8] (?:AM|PM)"?\s*,){80}(?![\s\S]*^"?(?:Mon|Tue|Wed|Thu|Fri) TH[1-8] (?:AM|PM)"?\s*,)'}
+  notes: exactly 80 main-theatre slot lines (5 days x 8 theatres x 2)
+  timeout: 600
+  how_they_know: the coordinator counts the grid; a session is missing, or Wednesday TH6 still alternates
+- id: s10.infeasible_explained
+  rule_id: R_infeasible
+  action: {name: suggest, args: {templates: ['{in:t2}', '{in:td}'], constraints: '{in:con}', forecast: '{in:fc}'}}
+  inputs: {t2: samples/theatres/template_2026Q2_draft.csv, td: samples/theatres/dsu/template_dsu_2026Q1.csv, con: check_inputs/q3_constraints_infeasible.txt, fc: samples/theatres/planning/q3_demand_forecast.csv}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '(?i)infeasible|no (feasible )?solution|cannot be (met|satisfied)|impossible'}
+  timeout: 600
+  how_they_know: with Vascular asking for 13 sessions the tool either crashes or prints a plan that breaks the minimum

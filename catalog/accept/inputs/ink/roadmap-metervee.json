@@ -1,0 +1,65 @@
+{
+  "project": "metervee",
+  "about": "I am a meter data analyst at an electricity retailer with about 20,000 commercial sites. Billing disputes go back months and nothing records which interval value was estimated, how, or why. I want a Go tool that loads NEM12 and NEM13 files, validates every interval, estimates gaps with auditable methods, never overwrites an original, and gives the complaints team one export per dispute.",
+  "persona": "Meter data analyst (they/them) at an electricity retailer; came from billing operations and writes Go for the data team's loaders",
+  "empty": "Empty project folder with Jordan's nem12/, master/ and notes/ folders and a vendor/ directory holding modernc.org/sqlite (BurntSushi/toml is added to vendor/ before s6). The model creates the module (go.mod, cmd/metervee). No network.",
+  "marker": "go.mod",
+  "total": 10,
+  "min_turns": 4,
+  "max_turns": 10,
+  "default_wrap": "run the offline checks, fix any failures, and summarize the result",
+  "upload": false,
+  "push": false,
+  "trajectories": [
+    {
+      "theme": "NEM12 into a store",
+      "goals": "Jordan is starting `metervee` in Go. Billing disputes at the retailer go back months, and today nothing records which interval value was estimated, how or why; they want one tool that keeps every value as the metering provider sent it and can show its history later. First step: load the NEM12 file `nem12/MDPNORTH_NEM12_20250120_20250331.csv` into a SQLite store (Go modules from vendor/, no network), say what was loaded, and show one NMI's day: its interval values and the day's total.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Validation",
+      "goals": "Jordan finds holes in the interval data only when a bill is disputed. They wrote down validation rules (`notes/validation_rules.txt`); the first one the store should check is GAP, on every NMI of the loaded file, each result kept with its rule, NMI, date and interval so that it can be asked for again.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Estimation with versions",
+      "goals": "the gaps are found, now they have to be filled without anybody losing track of what was real. First the short ones: the `linear` rule of `notes/estimation_rules.txt` for gaps of one to four intervals, as at Parkway Florists on 12 March. The value the provider sent is never changed; an estimate is a new version next to it that says it was made by that method.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Local time across the DST change",
+      "goals": "MDPSOUTH's last file (`nem12/MDPSOUTH_NEM12_20250928_20251012.csv`) has a day with 46 intervals and every day after it sits an hour off: their new system writes local time since the daylight saving change, the provider's email says so (`notes/MDPSOUTH_dst_email.txt`) and they will not resend. The store runs on market time without DST. Jordan wants such a file recognised when it is loaded and its values put where they belong, and the load summary to say so.",
+      "style": "This is a reliability session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Dispute export",
+      "goals": "the complaints team answers disputes from a spreadsheet somebody rebuilds by hand. They need one export per NMI and period out of the store: every version of every interval side by side with method, reason and time. The first they ask for is Brennan Joinery on 18 March, where the gap was estimated from the class profile.",
+      "style": "This is a add session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Contract estimation rules",
+      "goals": "Harbour Cold Stores' supply agreement says how their gaps are to be estimated, and metervee has one rule for everyone in the code. The first line of `config/customer_overrides.txt` is theirs: linear for gaps of up to eight intervals. The choice of method should come from a rule set that can be edited, with an override per customer; everybody without one stays on the rules of `notes/estimation_rules.txt` and gets the same values as today.",
+      "style": "This is a refactor session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "NEM13 reads and 5-minute NEM12",
+      "goals": "the retailer takes over small sites whose meters send no intervals, only a reading now and then: NEM13 accumulation files. Jordan has the first one (`nem13/MDPWEST_NEM13_2025Q1.csv`) and wants it in the same store, with the energy of such an NMI shown like that of any other site.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Class profiles lose the dispute",
+      "goals": "billing dispute D-2025-117 is lost: the ombudsman's reviewer says a class profile describes the average of many sites and not this one (`notes/dispute_D-2025-117.txt`). First the method itself goes, out of the code, the rule set and the help, so that a gap like Brennan Joinery's on 18 March is estimated by the methods that remain. The estimates already in the store stay as they are for the moment.",
+      "style": "This is a remove session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Three years for the whole book",
+      "goals": "every time a rule changes the whole book has to be validated again, and for that the tool is far too slow. A slice of it is in `bulk/`: 1,000 NMIs, three years of 30-minute data in 36 gzipped monthly files. Once loaded, revalidating all of it (gaps, zero runs, spikes) has to take less than a minute, with the same results as before.",
+      "style": "This is a optimise session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    },
+    {
+      "theme": "Late actuals",
+      "goals": "MDPNORTH has sent the real values for the gaps after all (`nem12/MDPNORTH_NEM12_LATE_20250410.csv`). An actual that arrives late takes the place of the estimate, as a new version like everything else, and Jordan wants to see after loading which estimates were replaced, the estimate next to the actual.",
+      "style": "This is a support session. Make one concrete request at a time and base follow-ups on what was actually observed."
+    }
+  ]
+}

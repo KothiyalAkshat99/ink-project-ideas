@@ -1,12 +1,6 @@
 # Ready cards
 
-Ideas from `cards/all` that are ready to run: all ten sessions open with one step and leave real work for later turns, the check specs validate, and the card imports into the live pipeline. Cards are added as they pass. **Ready: 1.**
-
-"Ready" means checked on paper. These cards have not had an end-to-end run yet.
-
-| Rank | Idea | Title |
-| --- | --- | --- |
-| 196 | `ranked-large-file-removal-simulator` | Large-file removal simulator |
+139 ideas from `cards/all` that can be run now. Every card here opens with one step instead of the whole product, has valid check specs, and imports into the live pipeline without problems. These are static checks: no end-to-end run is recorded for these cards yet, so try a few before starting many.
 
 Import one, from the pipeline folder:
 
@@ -16,3 +10,156 @@ python3 tools/import_card.py path/to/this/checkout <id>
 
 - Work from one fixed commit of this branch, and do not re-import a card in the middle of its run.
 - Libraries named in `deps_by_session` (`catalog/accept/inputs/greenfield/ideas/<id>.card.yaml`) are not in the assets. Put them on the machine before the session that needs them.
+
+## Start here (81)
+
+Session 1 and the later sessions have been reworked.
+
+| Rank | Idea | Title | Language | Extra system packages |
+| --- | --- | --- | --- | --- |
+| 102 | `ranked-robot-gripper-test-scene` | Robot gripper test scene | C++ |  |
+| 104 | `slugline` | Screenplay formatting workbench | Rust | not listed, see the card |
+| 106 | `ranked-sensor-channel-crosswalk-calibrator` | Sensor channel crosswalk calibrator | C |  |
+| 109 | `ranked-shoreline-position-register` | Shoreline position register | Python 3.12 |  |
+| 112 | `ranked-store-aisle-layout-tradeoff` | Store aisle layout tradeoff | Python |  |
+| 113 | `ranked-structured-document-migration-rehearsal` | Structured document migration rehearsal | TypeScript 5.6 on Node 22 LTS |  |
+| 114 | `ranked-student-proof-branch-explorer` | Student proof branch explorer | Rust |  |
+| 120 | `warp-draft` | Warp Draft | Python | not listed, see the card |
+| 121 | `ranked-hermeticity-trace-report` | Hermeticity trace report | Go |  |
+| 123 | `ranked-exhibition-humidity-exposure-replay` | Exhibition humidity exposure replay | Python |  |
+| 131 | `ranked-git-history-rehearsal` | Git history rehearsal | Rust |  |
+| 132 | `ranked-neighborhood-event-rain-relocation` | Neighborhood event rain relocation | TypeScript 5.6 on Node 22 LTS |  |
+| 133 | `ranked-accessible-kerb-survey` | Accessible kerb survey | TypeScript / Node.js 22 |  |
+| 134 | `ranked-actuator-backlash-visualization` | Actuator backlash visualization | C11 |  |
+| 138 | `ranked-civic-works-project-evidence-register` | Civic works project evidence register | C# 12 / .NET 8 |  |
+| 139 | `ranked-community-monitoring-coverage` | Community monitoring coverage | Python |  |
+| 142 | `ranked-editorial-revision-restoration-lab` | Editorial revision restoration lab | TypeScript |  |
+| 145 | `ranked-facility-maintenance-window-planner` | Facility maintenance window planner | C# | libfontconfig1 |
+| 146 | `ranked-grant-restriction-cost-planner` | Grant restriction cost planner | C# 12 / .NET 8 |  |
+| 147 | `ranked-inclusive-chart-description-builder` | Inclusive chart description builder | TypeScript |  |
+| 148 | `invoicer` | Invoicing and payment ledger | C# 12 / .NET 8 | not listed, see the card |
+| 149 | `ranked-microscope-tile-seam-inspector` | Microscope tile seam inspector | C++20 | build-essential, cmake, pkg-config, libtiff-dev, qt6-base-dev, libgl-dev, libeigen3-dev, catch2, fonts-dejavu-core, python3 |
+| 150 | `ranked-multi-team-handoff-change-map` | Multi-team handoff change map | TypeScript | git (>= 2.30, base image) |
+| 151 | `ranked-museum-object-handling-calendar` | Museum object handling calendar | Go 1.23 |  |
+| 152 | `ranked-neighborhood-walk-catchment` | Neighborhood walk catchment | Rust |  |
+| 153 | `mboxer` | Offline mail archive organizer | Go 1.27 | not listed, see the card |
+| 154 | `ranked-pitch-bend-channel-allocator` | Pitch bend channel allocator | Rust stable |  |
+| 157 | `ranked-repeat-transect-deviation-guide` | Repeat transect deviation guide | Go |  |
+| 159 | `ranked-shared-stage-accessibility-scenarios` | Shared stage accessibility scenarios | C# |  |
+| 163 | `traverse` | Survey calculation workbench | Python 3.12 | not listed, see the card |
+| 164 | `trail-stitch` | Trail Stitch | Python | not listed, see the card |
+| 167 | `embedded-relational-database` | Embedded relational database | Rust | not listed, see the card |
+| 172 | `audio-dsp-language-and-compiler` | Audio DSP language and compiler | C++ | not listed, see the card |
+| 173 | `ranked-constraint-failure-minimizer` | Constraint failure minimizer | C++ |  |
+| 174 | `treebuild` | Phylogenetic tree workbench | Rust | not listed, see the card |
+| 176 | `ranked-exhibit-label-distance-audit` | Exhibit label distance audit | TypeScript / Node.js |  |
+| 178 | `ranked-listening-panel-double-blind-tool` | Listening panel double-blind tool | Python 3.11+ | python3-tk, xvfb |
+| 179 | `ranked-notebook-to-sample-link-verifier` | Notebook-to-sample link verifier | TypeScript / Node.js |  |
+| 180 | `ranked-publication-errata-dependency-map` | Publication errata dependency map | TypeScript 5.6 / Node 20+ |  |
+| 181 | `ranked-incremental-build-drift-watcher` | Incremental build drift watcher | Go |  |
+| 182 | `qpcr` | Amplification curve analysis | Python | not listed, see the card |
+| 184 | `ranked-halftone-alignment-simulator` | Halftone alignment simulator | Rust |  |
+| 187 | `ranked-paper-folding-clearance-simulator` | Paper folding clearance simulator | C++ |  |
+| 188 | `ranked-visual-field-occlusion-experiment` | Visual field occlusion experiment | C++ | qt6-base-dev, qt6-base-dev-tools, qt6-tools-dev, qt6-tools-dev-tools, libgl-dev, ninja-build, cmake, g++, file |
+| 190 | `ranked-deterministic-fault-scheduler` | Deterministic fault scheduler | C |  |
+| 191 | `ranked-stock-reservation-simulator` | Stock reservation simulator | TypeScript |  |
+| 194 | `ranked-review-code-change-alignment` | Review-code-change alignment | Go |  |
+| 195 | `ranked-interchange-pallet-fit-viewer` | Interchange pallet fit viewer | C# 12 / .NET 8 | libfontconfig1 |
+| 196 | `ranked-large-file-removal-simulator` | Large-file removal simulator | C |  |
+| 197 | `ranked-map-datum-change-preview` | Map datum change preview | C11 |  |
+| 198 | `ranked-reproducible-archive-lab` | Reproducible archive lab | C |  |
+| 199 | `ranked-visual-motion-aliasing-lab` | Visual motion aliasing lab | C++20 |  |
+| 200 | `ranked-accessibility-reading-order-editor` | Accessibility reading-order editor | TypeScript |  |
+| 205 | `assetbook` | assetbook - fixed-asset register and month-end depreciation for a geotechnical consultancy | Python 3.12 |  |
+| 207 | `collateralloc` | collateralloc - daily collateral allocation planner for a mortgage bank's treasury | Java 21 | temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine) |
+| 212 | `adjusterdesk` | adjusterdesk - case diary, SLA clocks, reserves and fee notes for an independent loss-adjusting firm | Go 1.23 |  |
+| 216 | `yardplan` | Container depot yard stacking planner | C++20 |  |
+| 217 | `lottrace` | lottrace - lot genealogy and recall case desk for a two-plant snack maker | Go 1.23 |  |
+| 218 | `wafersort` | wafersort - STDF wafer-sort yield history, patterns and excursions | Rust stable |  |
+| 222 | `switchsheet` | switchsheet - switching schedule desk-checker for an 11 kV network | Python 3.12 |  |
+| 223 | `sunspec-commission` | scom: inverter Modbus commissioning tool with a device simulator | TypeScript |  |
+| 224 | `metervee` | metervee - interval meter data validation, estimation and editing | Go 1.23 |  |
+| 228 | `splicebook` | Fibre splice records with field changesets and merge | Go |  |
+| 229 | `ipdrift` | IP address management drift reconciler | Rust |  |
+| 233 | `blockplan` | blockplan: operating-theatre block-time planner with release rules, plan versions and a suggested allocation | Java 21 | temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine) |
+| 234 | `trayflow` | trayflow: sterile services tray turnaround planner for a contract decontamination unit | Go |  |
+| 238 | `retainrule` | retainrule: the records retention schedule as code for a research funding agency (revisions with transitions, classification, holds, approval chain, storage-team manifests and destruction certificates) | C# 12 / .NET 8 |  |
+| 239 | `spendpub` | spendpub: council spending-over-£500 publication desk (publication profiles for two councils, supplier register driving redaction, review queue, immutable publication history, netting, checks pack) | Python 3.12 |  |
+| 240 | `playlog-royalty` | playlog: playout logs to music-royalty returns for a small group of local FM stations | TypeScript 5.6 / Node 22 |  |
+| 241 | `asrun` | asrun: TV as-run reconciliation and make-goods (traffic schedules vs two playout systems' logs, broadcast days, breaks, make-good proposals, rate-card value, group delivery, affidavits) | TypeScript 5.6 on Node.js 22 |  |
+| 245 | `msqueue` | msqueue: LC-MS platform run-queue planner with instrument sequence export | Python 3.12 |  |
+| 246 | `ratingshift` | ratingshift: stage-discharge ratings, shifts and approved flow records for a contract gauge network | C11 | libncurses-dev (s10 only; ncursesw 6.x headers + libs) |
+| 249 | `ossreturn` | ossreturn: EU VAT one-stop-shop returns ledger (a finance-owned rule file, ECB conversion, filed-returns ledger, cross-quarter corrections, adviser export, marketplace reconciliation) | TypeScript 5.6 on Node.js 22 |  |
+| 259 | `passplan` | passplan - ground-station pass planner and uplink-plan editor for a student cubesat team | Rust 1.100 stable |  |
+| 267 | `shoreline` | shoreline - reliable file transfer for a sail-training ship's satellite link | Rust 1.100 |  |
+| 269 | `asof` | asof - bitemporal feature engine for a fraud ML team | Rust 1.100 |  |
+| 272 | `unmix` | unmix - field-season late-blight survey on hyperspectral flights, built on spectral unmixing | Python 3.12 |  |
+| 281 | `tslog` | tslog: a crash-consistent time-series store for SD-card river loggers in the Apuseni, with a host CLI (retention ring, seek by time, per-channel CSV, fsck after brown-outs, legacy v2 cards and their migration, hydrological days, 2 GB cards in 64 MB, a bounded power-up check, 4096-byte blocks, stitching a station's cards) | C11 |  |
+| 288 | `cdledger` | cdledger: a tamper-evident controlled-drugs register for a hospital pharmacy (hash-chained entries, witness signatures with .NET ECDsa, signed checkpoints, exact quantities in mL and mg, corrections by dated note, crash-safe appends, an inspectors' verify naming the first bad entry, the night the clocks go back, two hospitals on one register) | F# 8 on .NET 8 SDK |  |
+| 289 | `fixturegen` | fixturegen: a fixture scheduler for a regional netball zone (circle-method draws, a checker that explains every problem, travel and the harbour bridge, a constraint language with exact error positions, a whole-zone search under a counted node budget, washouts, an editor with undo, merging two convenors' copies, Wednesday grades) | F# 8 on .NET 8 SDK |  |
+| 298 | `cuelite` | cuelite: an unattended lighting playback engine for a museum's foyer and facade (show files, a cue stack with exact crossfades, Art-Net output, sandboxed Lua effects from visiting designers with counted work, a schedule on Berlin's calendar and the district's light permit, an edit console with undo, show format 2 with 16-bit channels, several stacks in one show) | C11 |  |
+
+## Also ready (58)
+
+Session 1 has been reworked. Some later sessions still ask for a lot in their first turn and are being revised; take these from a newer commit if you can wait.
+
+| Rank | Idea | Title | Language | Extra system packages |
+| --- | --- | --- | --- | --- |
+| 103 | `ranked-scene-order-consequence-mapper` | Scene order consequence mapper | C# 12 / .NET 8 |  |
+| 107 | `ranked-settlement-duration-waterfall` | Settlement duration waterfall | C# 12 / .NET 8 |  |
+| 111 | `ranked-stained-glass-piece-planner` | Stained-glass piece planner | Rust |  |
+| 115 | `ranked-transfer-buffer-sensitivity-lab` | Transfer buffer sensitivity lab | Go 1.21+ |  |
+| 117 | `ranked-uncertainty-aware-volume-landmarks` | Uncertainty-aware volume landmarks | C++20 |  |
+| 125 | `ranked-glacier-stake-uncertainty-mapper` | Glacier stake uncertainty mapper | Python |  |
+| 127 | `ranked-sunroom-geometry-puzzle` | Sunroom geometry puzzle | C# |  |
+| 128 | `ranked-surface-articulation-planner` | Surface articulation planner | C++20 |  |
+| 129 | `ranked-wave-solver-boundary-lab` | Wave solver boundary lab | C |  |
+| 130 | `ranked-code-review-experiment-attachment` | Code-review experiment attachment | TypeScript 5.6 on Node 20+ | git, tar |
+| 137 | `ranked-boundary-negotiation-layer` | Boundary negotiation layer | C# |  |
+| 140 | `ranked-daylight-retrofit-scenario-lab` | Daylight retrofit scenario lab | C++17 |  |
+| 141 | `redline` | Document revision comparison | Python 3.12 | not listed, see the card |
+| 144 | `ranked-exhibit-opening-crowd-model` | Exhibit opening crowd model | Go |  |
+| 156 | `ranked-release-dependency-simulator` | Release dependency simulator | TypeScript 5.6 / Node 22 |  |
+| 158 | `ranked-repository-time-capsule` | Repository time capsule | TypeScript 5.6 / Node 22 |  |
+| 161 | `shelfmark` | Small library catalog and circulation | Go 1.27 | not listed, see the card |
+| 162 | `ranked-statistical-recipe-diff` | Statistical recipe diff | Python |  |
+| 169 | `ranked-modular-digital-twin-reconciliation` | Modular digital twin reconciliation | C# 12 / .NET 8 |  |
+| 171 | `ranked-orbit-greenhouse-builder` | Orbit greenhouse builder | Rust 2021 |  |
+| 175 | `ranked-damaged-parcel-photo-sequence` | Damaged parcel photo sequence | C# 12 on .NET 8 SDK |  |
+| 183 | `ranked-generated-file-forensic-diff` | Generated-file forensic diff | Rust |  |
+| 186 | `ranked-occultation-clock-reconciliation` | Occultation clock reconciliation | Python |  |
+| 189 | `ranked-deterministic-embedded-concurrency-harness` | Deterministic embedded concurrency harness | C++ |  |
+| 201 | `breakdesk` | breakdesk - FIX drop-copy break reconciler and break queue for a trade support desk | Java 21 | temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine) |
+| 203 | `nettingrun` | nettingrun - monthly intercompany netting with bank statement intake for an industrial group | C# 12 / .NET 8 |  |
+| 204 | `restatewatch` | restatewatch - restatement watch over SEC financial statement data | Python 3.12 |  |
+| 208 | `ratebook` | ratebook - versioned rating tables and in-force impact studies for small-business package policies | TypeScript 5.6 on Node 22 |  |
+| 215 | `adtrack` | adtrack - airworthiness directive compliance tracker for a small turboprop fleet | C# 12 / .NET 8 |  |
+| 219 | `stationrun` | stationrun - end-of-line test station runner for a contract manufacturer | C11 |  |
+| 220 | `gpreflight` | gpreflight: CNC program preflight against the shop's machines | C++ |  |
+| 221 | `furnaced` | furnaced - furnace run supervisor with recipe and pyrometry registers | C11 |  |
+| 235 | `analyzerlink` | analyzerlink: analyser middleware for a veterinary diagnostic lab | TypeScript 5.6 on Node 22 |  |
+| 237 | `pactd` | pactd: contract obligations daemon with a query language | Python 3.12 |  |
+| 243 | `harvestsim` | harvestsim: harvest-day simulator, crew planner and dispatcher practice for a custom harvesting business | C# 12 / .NET 8 |  |
+| 244 | `grainsettle` | grainsettle: grain elevator settlement for a farmer-owned co-op | Kotlin 2.0.21 on Temurin JDK 21 | temurin-21-jdk (or openjdk-21-jdk-headless; a user-space Temurin 21 tarball is fine), maven 3.9.9 (user-space tarball is fine) |
+| 247 | `chromqc` | chromqc: chromatography batch QC with a method register and trending (ANDI netCDF reader, integration, calibration, bracketing, system suitability, review and sign-off, column trending) | C++20 |  |
+| 248 | `articulate` | articulate: transfer credit articulation engine (a rule language for course-equivalency agreements, transcript evaluation with explanations, legacy import, effective dating, best allocation, faculty review) | Rust |  |
+| 250 | `blueroom` | blueroom: synthetic attack range for detection testing (seeded worlds of company logs, a scenario language with exact ground truth, rule scoring, rule-change regression, a minimal query and terminal view) | Rust |  |
+| 253 | `ladder` | ladder - training and grading bench for a PLC course | Rust 1.100.1 |  |
+| 255 | `hivecell` | hivecell - firmware and bench sim for beehive weight loggers | Rust 1.100.1 |  |
+| 258 | `otsift` | otsift - substation control commands in DNP3 and IEC 104 captures, reconciled against approved switching orders | Rust 1.100 stable |  |
+| 260 | `skylane` | skylane - 4D reservation index and conflict detection for a drone-delivery corridor network | Rust 1.100 stable |  |
+| 261 | `floodcore` | floodcore - Rust rewrite of a flood-routing kernel behind its old C ABI, called by a legacy C driver and Python | Rust 1.100 stable | gcc, python3 |
+| 262 | `fieldbook` | fieldbook - offline excavation notebook synced between dig tablets by USB bundle, with a Harris matrix and a find register | Rust 1.100 stable |  |
+| 263 | `lockstep` | lockstep - deterministic RTS simulation core with fixed-point combat, lockstep over a simulated lossy link, and replays | Rust 1.100 stable |  |
+| 264 | `stationbox` | stationbox - sandboxed runner for regional offices' QC scripts in a hydromet station-data pipeline, without root | Rust 1.100 stable | python3 |
+| 265 | `pktgen` | pktgen - CCSDS space-packet code generator and decoder for a two-satellite mission | Rust 1.100 |  |
+| 268 | `inkrail` | inkrail - e-paper departure-sign renderer with Thai shaping and a panel cost model | Rust 1.100 |  |
+| 270 | `flamediff` | flamediff - offline profiler for a robot vacuum's main MCU | Rust 1.100 |  |
+| 271 | `voicebank` | voicebank - speech-corpus ledger for an Accra speech lab | Python 3.12 |  |
+| 274 | `strait` | strait - ship-transit simulator for the Strait of Istanbul | C++20 |  |
+| 276 | `bandwidth` | bandwidth - NetFlow/IPFIX collector and Bikram Sambat billing for a community ISP in Solukhumbu | Go 1.22+ standard library only |  |
+| 277 | `labelspool` | labelspool - specimen label spooler for a hospital lab's Zebra printers in Lima | Go 1.22+ standard library only |  |
+| 278 | `i18nmod` | i18nmod - codemod moving a Jakarta marketplace monorepo from its in-house i18n API to the new one | TypeScript 5.6 on Node.js 24 |  |
+| 279 | `overs` | overs: a ball-by-ball scoring REPL for a Lahore club cricket league (undo and edit, season figures, the league office's scoresheets, merging two scorers' books, a query language, smog and Ramadan interruptions with revised targets, a ten-season archive) | TypeScript 5.8 / Node 24 |  |
+| 280 | `flipboot` | flipboot: an A/B boot policy for solar irrigation controllers, proved on a host simulator (power cuts at every write step, valves safe before flash writes, no swaps while the farm is watering, a boot-log flight recorder, signed images, header version 2, Ramadan legal time, staged rollouts) | C11 |  |
+| 300 | `credledger` | credledger: a credential inventory and rotation planner for 300 git repositories (gitleaks JSON and SARIF ingest, CODEOWNERS owners, consumers and a dependency-ordered rotation plan, PIPEDA breach records kept 24 months, its own scan of bare mirrors through git cat-file, hostile mirrors, history read once across forks, a trace of each credential to its commits, a monorepo under a heap limit, a second organisation) | C# 12 on .NET 8 SDK |  |

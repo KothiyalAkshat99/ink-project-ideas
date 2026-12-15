@@ -1,0 +1,106 @@
+# lottrace s3 -- The relabelled pallet (reliability). Hand-written 2026-12-12 (new50 carding pass). Truth: truth/lottrace.json.
+session: 3
+rules:
+  R_relabel_backward: 'Turn 2: a backward trace starts from either label of a relabelled pallet.'
+specs:
+- id: s3.relabel_forward
+  severity: unmissable
+  action:
+    name: trace_forward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      - '{in:si}'
+      - '{in:rw}'
+      - '{in:re}'
+      - '{in:rl}'
+      lot: R1-250226-004
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+    si: samples/erp/p1/silo_2025-03.csv
+    rw: samples/erp/p1/rework_2025-03.csv
+    re: samples/master/recipes.csv
+    rl: samples/wms/relabels_2025-03.csv
+  expected:
+  - compare: contains
+    truth: truth/lottrace.json
+    key: s3.relabelled_shipments
+  how_they_know: the delivery that left with relabelled pallets is still missing from the trace, as in the drill
+- id: s3.relabel_cases
+  action:
+    name: trace_forward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      - '{in:si}'
+      - '{in:rw}'
+      - '{in:re}'
+      - '{in:rl}'
+      lot: R1-250226-004
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+    si: samples/erp/p1/silo_2025-03.csv
+    rw: samples/erp/p1/rework_2025-03.csv
+    re: samples/master/recipes.csv
+    rl: samples/wms/relabels_2025-03.csv
+  expected:
+  - compare: regex
+    value: (C105|Halden Vending)[^\n]*\b420\b
+  - compare: regex
+    value: (C108|Larkfield Stores)[^\n]*\b600\b
+  how_they_know: the cases per customer leave out the relabelled pallets
+- id: s3.backward_new_label
+  rule_id: R_relabel_backward
+  action:
+    name: trace_backward
+    args:
+      files:
+      - '{in:rc}'
+      - '{in:co}'
+      - '{in:pr}'
+      - '{in:pa}'
+      - '{in:sh}'
+      - '{in:si}'
+      - '{in:rw}'
+      - '{in:re}'
+      - '{in:rl}'
+      pallet: 050999990009000036
+  inputs:
+    rc: samples/erp/p1/receipts_2025-03.csv
+    co: samples/erp/p1/consumption_2025-03.csv
+    pr: samples/erp/p1/production_2025-03.csv
+    pa: samples/erp/p1/pallets_2025-03.csv
+    sh: samples/erp/p1/shipments_2025-03.csv
+    si: samples/erp/p1/silo_2025-03.csv
+    rw: samples/erp/p1/rework_2025-03.csv
+    re: samples/master/recipes.csv
+    rl: samples/wms/relabels_2025-03.csv
+  expected:
+    compare: contains
+    value:
+    - B1-250304-L11
+  how_they_know: scanning the label the customer has finds no batch
+- id: s3.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: go test ./... fails

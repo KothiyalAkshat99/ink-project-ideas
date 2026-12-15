@@ -1,0 +1,81 @@
+# Abstract user actions for shoreline. Hand-written 2026-12-14 (next50 carding pass, w3).
+# Hernán's files sit in the project folder: voyage/ (files to send), links/ (link profiles and loss traces),
+# notes/, outbox/ (s2), captures/ (s7), voyage_petrel/ (s10). Every transfer runs on the product's simulated link
+# with a virtual clock (asked for in s1 turn 1): never real sockets, never wall-clock time.
+actions:
+  sim_send:
+    does: sends one file from the ship to the shore over the simulated link with the given link profile and loss
+      trace (fresh state each time), then hashes the file the receiver wrote. With a field name, returns only that
+      value from the run's key=value stats line (or only the hash for sha256); without one, the whole output
+      followed by sha256=<hash of the received file>
+    args:
+      file: the file to send
+      link: link profile (links/*.link)
+      trace: loss trace (links/*.trace), or empty for none
+      field: a stats key (virtual_s, data_bytes_sent, retransmitted_bytes, parity_bytes, queue_drops, ...), sha256,
+        or empty
+    result: the value, or the whole output and the hash
+  sim_crash_resume:
+    does: sends one file over the simulated link with SHORELINE_CRASH set for each listed crash point in turn
+      (every one of those runs must die), keeping both ends' state between runs, then runs once more without a
+      crash point to finish. Returns each crashed run's exit status, the final run's data_bytes_sent value, and
+      the hash of the received file
+    args:
+      file: the file to send
+      link: link profile
+      trace: loss trace or empty
+      crashes: list of crash points, e.g. receiver:2600 or sender:1500
+    result: final_data_bytes_sent=<n> on the first line, then crash_<i>_exit=<status> lines, then sha256=<hash>
+  queue_report:
+    does: loads an outbox list (queued time UTC, class, file) into the outbox and prints the office's queue report
+      with the cost estimate
+    args:
+      queue: the outbox list file
+    result: the report as printed
+  sim_outbox:
+    does: loads an outbox list (every item counts as already queued when sending starts) and sends the whole outbox
+      over the simulated link, then lists the received files in the order the receiver completed them
+    args:
+      queue: the outbox list file
+      link: link profile
+      trace: loss trace or empty
+    result: the product's output followed by the completion order, one file name per line
+  sim_delta:
+    does: sends an old version of a file to a fresh receiver, then the new version under the same name to the
+      same receiver (the receiver keeps the old copy), and returns the second transfer's data_bytes_sent and the
+      hash of the file the receiver ends up with
+    args:
+      old: the file as the receiver already has it
+      new: the new version
+      link: link profile
+      trace: loss trace or empty
+    result: data_bytes_sent=<n> and sha256=<hash>
+  replay_capture:
+    does: feeds a recorded capture (.slcap) into the receiver and returns the replies it would send, in capture
+      format, then the hash and modification time (seconds since 1970) of each file it wrote, and its exit status
+    args:
+      capture: the capture file
+    result: the replies, then sha256/mtime lines for written files, then exit=<status>
+  sim_multi:
+    does: sends several files at once from the ship over the simulated link, each with its class, and returns the
+      virtual completion time of one named transfer (from the per-transfer flow=<name> done_s=<s> lines), or the
+      whole output when no name is given
+    args:
+      files: list of [class, file] pairs
+      link: link profile
+      trace: loss trace or empty
+      flow: file name whose completion time is wanted, or empty
+    result: one number, or the whole output
+  sim_two_ships:
+    does: runs the shore station receiving from two ships at once (each over its own copy of the link profile),
+      then hashes every file under the shore's receive area with its path
+    args:
+      file_a: the file the Cormorán sends
+      file_b: the file the Petrel sends
+      link: link profile
+      trace: loss trace or empty
+    result: one line per received file, <sha256>  <relative path>
+  run_tests:
+    does: runs the project's own test suite (cargo test --offline)
+    args: {}
+    result: the test output and exit status

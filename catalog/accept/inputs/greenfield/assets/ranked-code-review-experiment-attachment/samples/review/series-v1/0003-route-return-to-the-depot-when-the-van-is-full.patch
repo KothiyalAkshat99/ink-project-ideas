@@ -1,0 +1,65 @@
+From 37764b9f4fdffc91381f72c03d62534a61364ed3 Mon Sep 17 00:00:00 2001
+From: Niamh Brennan <niamh.brennan@fenlane.example>
+Date: Wed, 2 Sep 2026 12:10:00 +0100
+Subject: [PATCH 3/4] route: return to the depot when the van is full
+
+Split the nearest-neighbour order into van loads. When the next stop would overflow the van it goes back
+to the depot first, and the next leg starts from the depot again.
+---
+ src/route.mjs | 34 +++++++++++++++++++++++++++++++---
+ 1 file changed, 31 insertions(+), 3 deletions(-)
+
+diff --git a/src/route.mjs b/src/route.mjs
+index faf221c..9a0257b 100644
+--- a/src/route.mjs
++++ b/src/route.mjs
+@@ -3,12 +3,39 @@ import { normaliseStops } from './stops.mjs';
+ 
+ export const DEFAULT_DEPOT = { id: 'depot', lat: 53.3438, lon: -6.2546 };
+ 
+-/** Nearest-neighbour ordering from the depot. */
++/**
++ * Split an ordered stop list into van loads: when the next stop would overflow the van, the van goes back to the
++ * depot first. Returns one array of stops per leg.
++ */
++export function capacityLegs(ordered, capacity) {
++  const legs = [];
++  let current = [];
++  let load = 0;
++  for (const stop of ordered) {
++    if (load + stop.parcels > capacity) {
++      legs.push(current);
++      current = [];
++      load = 0;
++    }
++    current.push(stop);
++    load += stop.parcels;
++  }
++  if (current.length) legs.push(current);
++  return legs;
++}
++
++/**
++ * Nearest-neighbour ordering from the depot, then split into van loads. The van returns to the depot between
++ * legs, so each leg starts from the depot again.
++ */
+ export function planRoute(rawStops, opts = {}) {
+   const depot = opts.depot ?? DEFAULT_DEPOT;
++  const capacity = opts.capacity ?? Infinity;
+   const stops = normaliseStops(rawStops);
++  // start from the stop nearest the depot
++  const first = stops[0];
++  let here = first.lat === depot.lat && first.lon === depot.lon ? first : depot;
+   const ordered = [];
+-  let here = depot;
+   const left = [...stops];
+   while (left.length) {
+     let best = 0;
+@@ -18,5 +45,6 @@ export function planRoute(rawStops, opts = {}) {
+     here = left.splice(best, 1)[0];
+     ordered.push(here);
+   }
+-  return ordered.map((s) => s.id);
++  const legs = capacityLegs(ordered, capacity);
++  return legs.map((leg) => leg.map((s) => s.id));
+ }

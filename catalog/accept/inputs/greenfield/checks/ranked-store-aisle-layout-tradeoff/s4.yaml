@@ -1,0 +1,47 @@
+# aislesim s4 -- Checkout queues (add). Hand-written 2026-12-11. Rules: notes/queue_rules.txt; truth from gen/queuesim.py.
+session: 4
+rules:
+  R_bad_row: 'Turn 5 (reliability): a mistyped time in an arrivals file is refused with its line number.'
+specs:
+- id: s4.case_a
+  severity: unmissable
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}'}}
+  inputs: {arr: samples/store112/pos/handworked/case_a_arrivals.csv, tills: samples/store112/pos/handworked/case_a_tills.toml}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s4.cases.case_a.summary.mean_wait_s, tol: 0.05, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s4.cases.case_a.summary.max_wait_s, tol: 0.5, match: any}
+  notes: A1/A2 tie at 09:00:00 (lowest till), A4 arrives the second A2 finishes (completion first), A5 the second A1 finishes
+  how_they_know: her hand-worked case A gives an average wait of 26.3 s and a longest wait of 84 s (A5)
+- id: s4.case_b
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}'}}
+  inputs: {arr: samples/store112/pos/handworked/case_b_arrivals.csv, tills: samples/store112/pos/handworked/case_b_tills.toml}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s4.cases.case_b.summary.mean_wait_s, tol: 0.05, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s4.cases.case_b.summary.max_wait_s, tol: 0.5, match: any}
+  how_they_know: her hand-worked case B (express till 6, two same-second pairs) gives 42.8 s average and 166 s for B10
+- id: s4.saturday_mean
+  severity: unmissable
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}'}}
+  inputs: {arr: samples/store112/pos/arrivals_sat_2026-10-17.csv, tills: samples/store112/pos/tills_A.toml}
+  expected:
+  - {compare: numeric, truth: truth/checks.json, key: s4.saturday_A.mean_wait_s, tol: 0.1, match: any}
+  - {compare: numeric, truth: truth/checks.json, key: s4.saturday_A.customers, tol: 0, match: any}
+  how_they_know: with the rules she follows by hand, Saturday's 832 baskets average about 65 s of waiting; the tool says something else
+- id: s4.saturday_p90
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}'}}
+  inputs: {arr: samples/store112/pos/arrivals_sat_2026-10-17.csv, tills: samples/store112/pos/tills_A.toml}
+  expected: {compare: numeric, truth: truth/checks.json, key: s4.saturday_A.p90_wait_s, tol: 0.5, match: any}
+  notes: nearest-rank p90 (sorted[ceil(0.9 n) - 1]) = 183 s; interpolated percentiles land elsewhere
+  how_they_know: the 90th-percentile wait isn't the nearest-rank one her note asks for (183 s)
+- id: s4.bad_time_line
+  rule_id: R_bad_row
+  action: {name: simulate_queues, args: {arrivals: '{in:arr}', tills: '{in:tills}'}}
+  inputs: {arr: check_inputs/arrivals_sat_bad_line214.csv, tills: samples/store112/pos/tills_A.toml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: '214'}
+  how_they_know: an arrivals file with 10:67:31 on line 214 runs anyway (or crashes) instead of naming the line
+- id: s4.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: pytest fails

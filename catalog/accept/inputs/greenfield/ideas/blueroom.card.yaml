@@ -1,0 +1,178 @@
+# One-page card for blueroom (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/blueroom.md. Written 2026-12-12 by the new50 card pass (#50).
+project: blueroom-i1
+idea: blueroom
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: blueroom-i1
+ses_prefix: gfbr
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'blueroom: a Rust command-line tool (serde, serde_json; ratatui from s7) that generates seeded, reproducible worlds
+  of authentication, DNS, firewall and process logs for a fictional logistics company with daily and weekly rhythms, injects
+  attack storylines written in its own scenario language with a ground-truth label per event, scores the team''s Sigma-like
+  rules into a hit/miss matrix per scenario step and false positives per day, emits a pre-built alert layer (later removed
+  because rules were tuned to it), fixes realism after an analyst pilot, compares a rule change against a baseline rule set,
+  offers a minimal query and a terminal view, scales to 30 days x 2,000 hosts with scenario-only regeneration and loads versioned
+  scenario packs with a coverage diff. No web output.'
+stack:
+  language: Rust (stable), serde, serde_json; ratatui from s7; hand-written PRNG and parsers
+  deps_by_session:
+    s1:
+    - serde 1.0.215
+    - serde_json 1.0.133
+    s7:
+    - ratatui 0.29.0
+    - crossterm 0.28.1
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: the MSSP''s detection engineer'
+roadmap:
+- n: 1
+  theme: A world of logs
+  kind: add
+  turn1_intent: 'Kit looks after about 300 detection rules for client environments. The rules get tested on whatever logs
+    happen to be around, and the detection lead now wants every rule change reviewed against a baseline before it merges.
+    So they want a Rust tool, blueroom, that generates a seeded world of logs for a fictional logistics company (sites, hosts,
+    users, services): authentication, DNS, firewall and process events that follow office hours, written in the format of
+    docs/world-format.md. The same seed must give the same bytes and the scale is configurable from the start (1.0 is about
+    5 million events a month). Crates are in vendor/; no internet.'
+  fixtures:
+  - docs/world-format.md
+  hidden_checks: Same seed, same bytes; scale 0.02 over 3 days gives about 10,000 events and 0.04 about 20,000; events follow
+    the format.
+- n: 2
+  theme: Storylines
+  kind: add
+  turn1_intent: 'wants the attack storylines written down (docs/scenario-language.md, scenarios/pack-v1/): a parser for the
+    scenario language and injection into a world, every injected event labelled with its scenario and step in labels.csv.'
+  fixtures:
+  - docs/scenario-language.md
+  - scenarios/pack-v1/
+  hidden_checks: The labelled events per scenario step equal what the pack v1 files define, for any seed and scale.
+- n: 3
+  theme: Scoring rules
+  kind: add
+  turn1_intent: 'wants the team''s rules (rules/v12/, a Sigma-like subset described in docs/rules-and-scoring.md) run over
+    a world: which rules catch each scenario step, and false positives per day and rule from the background.'
+  fixtures:
+  - docs/rules-and-scoring.md
+  - rules/v12/
+  hidden_checks: On fixed worlds (A and N) the matrix and false positives equal a hand evaluation of the rules.
+- n: 4
+  theme: Alerts for analysts
+  kind: add
+  turn1_intent: 'analysts want a starting point (notes/alert-layer.txt): the generator also writes alerts.csv with the alerts
+    a SIEM would have raised for each injected step.'
+  fixtures:
+  - notes/alert-layer.txt
+  hidden_checks: A generated world with pack v1 has alerts for all three scenarios (after s8 the spec accepts a clear removal
+    message).
+- n: 5
+  theme: The pilot
+  kind: reliability
+  turn1_intent: 'two analysts found the injected activity in minutes (notes/pilot-report.txt): whole-second timestamps, victim
+    hosts with no other activity, tools nobody else runs. Fix all three and add a control for how much look-alike activity
+    there is.'
+  fixtures:
+  - notes/pilot-report.txt
+  hidden_checks: Injected events carry milliseconds; admins run psexec from the jump host in the background; label counts
+    are unchanged.
+- n: 6
+  theme: Rule review
+  kind: add
+  turn1_intent: 'the detection lead wants every rule-set change reviewed against the current set (notes/rule-review.txt):
+    `score --baseline` for rules/v13 against rules/v12, with the scenario steps gained and lost and how false positives move
+    per day and rule.'
+  fixtures:
+  - notes/rule-review.txt
+  - rules/v13/
+  hidden_checks: On world A, v13 loses phish-to-staging step 2 (R-0203) and the false-positive deltas equal the truth; v13's
+    own matrix and false positives are right; on world N (no look-alikes) the same step is lost and no false positive changes.
+- n: 7
+  theme: Looking inside
+  kind: add
+  turn1_intent: 'wants to look inside a world: the small query language in docs/query-language.md, and a terminal view (ratatui)
+    of a world with its events, labels and the rules that fired on them.'
+  fixtures:
+  - docs/query-language.md
+  hidden_checks: Five queries on world A (counts, two-field groups, 10- and 60-minute buckets, denied ports) equal the truth;
+    the terminal view is reviewed by reading.
+- n: 8
+  theme: No more pre-built alerts
+  kind: remove
+  turn1_intent: 'rule authors tuned rules to the pre-built alerts, so coverage numbers from those worlds mean nothing (notes/alert-layer-removal.txt).
+    Remove what s4 added: alerts come only from our own rules over a world.'
+  fixtures:
+  - notes/alert-layer-removal.txt
+  hidden_checks: Generated worlds contain no alerts.csv but still their labels and world.json; scoring is unchanged; every
+    scoring spec still passes.
+- n: 9
+  theme: Full scale
+  kind: optimise
+  turn1_intent: 'clients are bigger than the default (notes/scale-2026-06.txt): 30 days for 2,000 hosts, about 5 million events,
+    generated in a few minutes, and when one scenario changes only its events regenerated, the background byte-identical.'
+  fixtures:
+  - notes/scale-2026-06.txt
+  hidden_checks: A full-scale month generates within 300 s with about 5 million events; regenerating one scenario reports
+    the background unchanged.
+- n: 10
+  theme: Pack v2
+  kind: support
+  turn1_intent: 'the team rewrote the storylines as pack v2 (scenarios/pack-v2/, with a PACK file): lateral movement over
+    WMI, a slower spray. Load versioned packs, keep v1 working, and show which rules'' coverage changes between the packs.'
+  fixtures:
+  - scenarios/pack-v2/
+  hidden_checks: Pack v2 injects the right steps; pack v1 (no PACK file) still loads; the pack diff for v13 equals the truth;
+    scoring a v2 world with v12 and v13 is right.
+assets:
+  manifest: assets/blueroom/ASSETS.md
+  file_manifest: assets/blueroom/MANIFEST.json
+  samples: assets/blueroom/samples/
+  generators: assets/blueroom/gen/
+  truth: assets/blueroom/truth/
+  check_inputs: assets/blueroom/check_inputs/
+checks:
+  dir: checks/blueroom/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: rust
+    version: stable >= 1.74 (jade has cargo/rustc), edition 2021
+    tools:
+    - cargo
+    - rustc
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      cargo:
+      - serde 1.0.215 (features derive; serde_derive 1.0.215)
+      - serde_json 1.0.133
+    s2-s6:
+      cargo: []
+    s7:
+      cargo:
+      - 'ratatui 0.29.0 (default crossterm backend: crossterm 0.28.1)'
+    s8-s10:
+      cargo: []
+  vendored: vendor/ via `cargo vendor` of the lockfile tree for all crates above (≈ 45 MB), before s1
+  check_host_tools:
+  - python3
+  display: headless (the s7 terminal view is checked by reading; specs use the CLI)
+  network: none
+  staging_per_session_mb:
+    s1-s10: 0.2
+  build_dirs_mb:
+    target: 600
+    vendor: 45
+    worlds_s9: 1200
+  difficulty: 4
+  asset_tier: generated

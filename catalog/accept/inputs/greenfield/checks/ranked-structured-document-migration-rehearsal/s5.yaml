@@ -1,0 +1,33 @@
+# migdry s5 -- Approved drops only (add). Truth: truth/s5_approvals.json; check-time inputs in check_inputs/.
+session: 5
+rules:
+  R_optin: 'Turn 3-5: marketing_optin (Y/N/yes/true...) maps to marketing_opt_in true/false, null when absent.'
+  R_loss_needs_approval: 'Turn 2-4: every lossy rule (rounding, truncation) needs its approval id too, not only drops.'
+specs:
+- id: s5.unapproved_field_stops_run
+  severity: unmissable
+  action: {name: run_migration, args: {export: '{in:export}', approvals: '{in:approvals}'}}
+  inputs: {export: check_inputs/policies-extra-field.ndjson, approvals: samples/couch/approvals.yaml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, of: all, value: [legacy_uw_score]}
+  how_they_know: three docs carry an underwriting score nobody mapped; the run finished and silently dropped it
+- id: s5.approved_drops_gone
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-21-900120'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: not-contains, value: [fax_number, broker_notes_old, '0113 496 0412']}
+  how_they_know: Legal signed off dropping the fax and the old notes; they still appear in the new record
+- id: s5.optin_boolean
+  rule_id: R_optin
+  action: {name: migrate_record, args: {export: '{in:export}', id: 'pol:HB-20-900119'}}
+  inputs: {export: samples/couch/policies-sample.ndjson}
+  expected: {compare: contains, value: '"marketing_opt_in":true'}
+  how_they_know: the customer ticked Y for marketing; the new record says false or nothing
+- id: s5.unapproved_rounding_stops_run
+  rule_id: R_loss_needs_approval
+  action: {name: run_migration, args: {export: '{in:export}', approvals: '{in:approvals}'}}
+  inputs: {export: samples/couch/policies-sample.ndjson, approvals: check_inputs/approvals-no-excess.yaml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: contains, of: all, value: [excess]}
+  how_they_know: with the older approvals draft (no underwriting sign-off on excess rounding) the run still went through

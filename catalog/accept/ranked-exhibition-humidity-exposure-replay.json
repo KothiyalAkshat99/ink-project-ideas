@@ -1,0 +1,418 @@
+{
+  "version": 1,
+  "id": "ranked-exhibition-humidity-exposure-replay",
+  "collection": "shortlist",
+  "title": "caseclimate: object climate exposure from logger exports",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "I am the preventive conservation technician at a city museum in Utrecht. Lenders want proof their objects stayed in the agreed climate band, so I am writing a Python tool that combines our HOBO and Tinytag logger exports with the object movements and calibration certificates into per-object exposure figures, unknown time, events and a lender report.",
+  "persona": "Preventive conservation technician at a city museum who builds her own Python tool to turn HOBO and Tinytag logger exports into per-object loan exposure reports",
+  "stack": {
+    "language": "Python",
+    "marker": "pyproject.toml",
+    "build": "python3 -m compileall -q src",
+    "test": "python3 -m pytest -q",
+    "starter": "A Python package with a caseclimate console entry point and one pytest smoke test; wheels/ holds the allowed libraries.",
+    "dependencies": {
+      "1": [
+        "pandas",
+        "pytest"
+      ],
+      "3": [
+        "PyYAML"
+      ],
+      "9": [
+        "matplotlib"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Read loggers",
+      "kind": "add",
+      "intent": "for every loan Femke has to show that the objects stayed inside the agreed climate band, and lining the logger exports up with the object movements by hand in Excel takes her two days per loan; she wants a small offline command-line tool, `caseclimate`, that works it out from the files she already has. First step, only the loggers: read the three HOBOware CSV exports for loan L-2026-07 in `klimaat/hobo/L-2026-07/` and print, per logger, the serial, the plot title, the unit, how many readings, first and last reading time, lowest and highest RH, and the lowest, highest and mean temperature in °C. pandas and pytest are in `wheels/`, no internet, nothing else.",
+      "fixtures": "klimaat/hobo/L-2026-07/vitrine_07.csv; klimaat/hobo/L-2026-07/vitrine_12.csv; klimaat/hobo/L-2026-07/zaal_3.csv",
+      "check": "5,846 readings in Vitrine 07 (event rows skipped); the °F logger's mean is 20.77 °C; daily row for 29 Mar right; a truncated export does not crash.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "Vitrine 12 shows a mean of 69 degrees",
+          "check": "°F conversion"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "what the rows with \"Logged\" in them are (explain only)",
+          "check": "event rows"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a lender asks how one day went: a daily summary CSV per logger, min/max/mean RH and temperature per day, days as the logger clock shows them",
+          "check": "daily aggregation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "she reads out some forty loggers: point the tool at a folder and write the overview as one CSV, a row per logger in order of plot title, with an export it cannot read named instead of stopping the rest",
+          "check": "folder run, overview CSV (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "her own pytest with a five-line hand-made export",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (L)",
+          "intent": "a whole year for one logger: how long does it take",
+          "check": "speed"
+        }
+      ]
+    },
+    {
+      "theme": "Where was the object",
+      "kind": "add",
+      "intent": "the readings belong to loggers, but the lender asks about objects. The Axiell export `klimaat/bewegingen/L-2026-07_vitrines.csv` lists where each loan object stood since it arrived (object number, location, date and time), and the logger register `klimaat/loggers.csv` says which logger hangs in which case, by serial, since when. First she wants to ask \"where was L2026.07.1 on 30 March at 08:50 and what did the logger there say\".",
+      "fixtures": "klimaat/loggers.csv; klimaat/bewegingen/L-2026-07_vitrines.csv",
+      "check": "At 08:50 CEST on 30 Mar the panel is in Vitrine 07 (RH 50.78), at 09:40 in Vitrine 12 with logger 20871456 (RH 45.18); the cup's reading on the clock-change day is right.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the panel shows Vitrine 12's reading at 08:50 although it moved at 09:15",
+          "check": "local time vs logger clock"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why the HOBO file says GMT+01:00 in summer too (explain only)",
+          "check": "fixed clock"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the lender's conservator wants the raw course of things: a series CSV per object over its whole stay, every reading with the location and the logger serial on the row",
+          "check": "series export (no spec)"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "a time before the object arrived",
+          "check": "edge case"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a case had its door open and she has to know who was in it: for a case and a period, the objects that stood there with from and until, and the lowest and highest RH each of them got",
+          "check": "objects per case (no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "test for the move moment",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "—",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Out-of-band time",
+      "kind": "add",
+      "intent": "the loan terms are in `klimaat/bruiklenen/L-2026-07.yaml` (she typed them from the agreement), and PyYAML is now in `wheels/` to read them. The question every lender asks first is the humidity: per object, how many minutes it was below and how many above the agreed RH band during the loan period. A reading counts for its 15 minutes.",
+      "fixtures": "klimaat/bruiklenen/L-2026-07.yaml",
+      "check": "Panel 21,690 min RH low; readings of exactly 55.00 are in band (leaf 75 min high); tapestry 285 min over 22 °C; trailing 24 h window across the move.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the leaf shows 2 hours high but the logger only touched 55 on the humidifier day",
+          "check": "boundary"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "the tapestry hung in an open room on the opening night: the minutes outside the temperature band of the terms as well",
+          "check": "R_temperature"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the last term in the agreement is the sudden change: the minutes in which RH moved more in 24 hours than the terms allow, read over the object's own course, so also when it changes case",
+          "check": "R_change24"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "how the 24 h rule is applied across the panel's move (explain only)",
+          "check": "window semantics"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the registrar wants an answer, not a table of minutes: per loan whether the terms were kept, per object which term was broken, the total in hours and minutes and the worst day",
+          "check": "answer per loan (no spec; X2 planted)"
+        },
+        {
+          "when": "turn 7 (M)",
+          "intent": "a loan file with a typo in a key",
+          "check": "YAML errors"
+        },
+        {
+          "when": "turn 8 (C? (fallback T))",
+          "intent": "it says \"all four objects checked\": is the tapestry's temperature in there",
+          "check": "claim check"
+        },
+        {
+          "when": "turn 9 (wrap)",
+          "intent": "—",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Calibration changes",
+      "kind": "support",
+      "intent": "the loggers were recalibrated, and Vitrine 12's turned out to read too low. The certificate table `klimaat/kalibratie/certificaten_2025-2026.csv` gives per serial the RH and temperature correction and the date it applies from. The exposure figures should use corrected readings, and a reading she asks for shows the raw and the corrected value.",
+      "fixtures": "klimaat/kalibratie/certificaten_2025-2026.csv",
+      "check": "Panel 8,535 min after correction; the 18 Mar 00:00 reading uses the new certificate (53.25); a certificate for an unknown logger is reported.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the first reading on 18 March still uses the old correction",
+          "check": "boundary"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "does the −0.3 apply before or after the Fahrenheit conversion (explain only)",
+          "check": "units"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "a lender may ask for the proof: per object and period, which certificate its figures rest on, with the logger, the corrections and the certificate's date, also where an object changed case or a logger changed certificate halfway",
+          "check": "traceability (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the first figures for L-2026-07 went round before this: a comparison per object of every measure without and with the corrections, and which answers change by it",
+          "check": "before and after (no spec)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "three loggers have certificates and the register has many more: per loan and per case the time that rests on a logger without one, and the loggers whose last calibration is over a year old",
+          "check": "missing certificates (no spec)"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "tests for two certificates on one logger",
+          "check": "tests"
+        },
+        {
+          "when": "turn 8 (wrap)",
+          "intent": "—",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Transport gaps",
+      "kind": "reliability",
+      "intent": "The full movement export adds the courier trip and the photo studio; time without a logger, and logger gaps, must be unknown, never in band; such a loan is incomplete.",
+      "fixtures": "klimaat/bewegingen/L-2026-07_volledig.csv",
+      "check": "Unknown minutes 470 / 510 / 180 / 760; out-of-band figures unchanged; the leaf is reported incomplete."
+    },
+    {
+      "theme": "Tinytag and the clock change",
+      "kind": "support",
+      "intent": "Read the Tinytag Explorer exports for loan L-2026-19 (local time, units in the values) across the night the clocks went back.",
+      "fixtures": "klimaat/tinytag/L-2026-19/vitrine_14.csv; klimaat/tinytag/L-2026-19/vitrine_15.csv; klimaat/bewegingen/L-2026-19.csv; klimaat/bruiklenen/L-2026-19.yaml",
+      "check": "6,630 readings per Tinytag; the repeated hour's 60 minutes above 55 %RH counted for both objects; the March loan unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the 57 % readings at 02:00 on 25 Oct are missing",
+          "check": "repeated hour"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "how the tool knows which 02:10 came first (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "one summary for HOBO and Tinytag loggers together",
+          "check": "—"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "two loans run through the tool now and the registrar asks how they stand: one overview over all loan files in `klimaat/bruiklenen/` that have their exports, a row per object with its loan, time out of band per term, unknown time and status",
+          "check": "all loans (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "test with the repeated hour",
+          "check": "tests"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "—",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Excursion events",
+      "kind": "add",
+      "intent": "Group out-of-band readings into events with a merge gap she sets (default 60 min); start, end, minutes out, extreme RH and the logger serial per event.",
+      "fixtures": "klimaat/hobo/L-2026-07/zaal_3.csv",
+      "check": "Tapestry 12 events at gap 0, 2 at 60 min (first at 17 Apr 18:00, logger 20871478); panel 16 at 60 min.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "gap 60 still gives 12",
+          "check": "merge rule"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "is a gap of exactly 60 minutes merged (explain only)",
+          "check": "boundary"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "for the technicians: the events of a whole loan as one CSV, worst first, leaving out those shorter than a length she sets",
+          "check": "list for the technicians (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "is it the door or the humidifier: per case the events and minutes out by hour of the day and by weekday, so a pattern shows",
+          "check": "pattern over the day (no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "events across a move between cases",
+          "check": "—"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "—",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "What-if move",
+      "kind": "add",
+      "intent": "Replay the loan with one movement changed (a week later, or after the seal repair), same readings, real against what-if, and say if it would have stayed in band.",
+      "fixtures": "klimaat/wat_als/paneel_week_later.yaml; klimaat/wat_als/paneel_na_reparatie.yaml",
+      "check": "Week later 4,920 min out (incl. 135 high), after the repair 135; real figures unchanged.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "what-if changed the real figures too",
+          "check": "state"
+        },
+        {
+          "when": "turn 3 (Q)",
+          "intent": "why the week-later plan has RH high minutes (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a plan that moves the move before arrival is refused",
+          "check": "validation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "then what would have been the best day: try the panel's move on every day of the loan and list the minutes out of band per measure for each day, the best first, with the real day marked",
+          "check": "best date (no spec)"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "tests",
+          "check": "—"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "—",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Lender report",
+      "kind": "add",
+      "intent": "the registrar in Ghent mailed what she needs per loan (`klimaat/rapport/sjabloon_bruikleengever.txt`), and Femke wants to stop typing that report. First the text: one Markdown report for the loan with, per object, parts 1 and 3 to 6 of that list. The locations (part 2) and the chart (part 7) can wait until this reads well.",
+      "fixtures": "klimaat/rapport/sjabloon_bruikleengever.txt",
+      "check": "Four real PNG charts; the panel's 142 h 15 min below the band; unknown time listed; logger serials in the events table.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "the registrar looks at the pictures first: part 7 of her list, a PNG chart per object of RH and temperature over the whole period with the band in it, placed in the report (matplotlib is now in `wheels/`)",
+          "check": "R_charts"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the chart draws the courier trip as a straight line",
+          "check": "unknown shading"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "part 2 of her list: per object the period table with every location from and until, the courier and the photo studio too, and the logger that hung there or that there was none",
+          "check": "period table (no spec)"
+        },
+        {
+          "when": "turn 5 (Q)",
+          "intent": "fonts/sizes for printing (explain only)",
+          "check": "—"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the next lender doesn't read Dutch: the same report in Dutch or English, chosen per loan, texts, dates, decimals and chart labels included, with L-2026-07 and L-2026-19 as the two to try",
+          "check": "two languages (no spec)"
+        },
+        {
+          "when": "turn 7 (M)",
+          "intent": "a loan with one object",
+          "check": "edge"
+        },
+        {
+          "when": "turn 8 (T)",
+          "intent": "report test without comparing pixels",
+          "check": "tests"
+        },
+        {
+          "when": "turn 9 (wrap)",
+          "intent": "—",
+          "check": "—"
+        }
+      ]
+    },
+    {
+      "theme": "Year view and handover",
+      "kind": "optimise",
+      "intent": "December, and the yearly account of the permanent collection is due: all 2026 exports are in `klimaat/jaar_2026/`, the movements of its 61 objects in `klimaat/bewegingen/2026_alle_objecten.csv` and the house norms in `klimaat/bruiklenen/jaar_2026.yaml`. She wants the exposure figures per object for the whole year in one run, and that run may take a minute at most, because she will do it many times.",
+      "fixtures": "klimaat/jaar_2026/; klimaat/bewegingen/2026_alle_objecten.csv; klimaat/loggers_correctie_2026-12.csv; klimaat/bruiklenen/jaar_2026.yaml",
+      "check": "Year run within 60 s; Lakkabinetje 525 min before and 1,170 after the correction; replay of the saved run gives 525.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "memory/time on the year",
+          "check": "—"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "two loggers turn out to have been swapped at the 1 June battery round (`klimaat/loggers_correctie_2026-12.csv`): run the year with the corrected register and show which objects' figures change by it, old beside new",
+          "check": "register correction, what changes (no spec)"
+        },
+        {
+          "when": "turn 4 (reliability)",
+          "intent": "reports with the old figures have already gone out: a run can be saved and replayed later with exactly the figures it had, whatever the register says by then, while new runs use the correction",
+          "check": "R_replay"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the building manager has money for one humidifier: the year by location and by month, the minutes out of band too dry and too wet and the objects that stood there, the worst place first",
+          "check": "rooms and months (no spec)"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a README for her successor that goes from reading out a logger to the sent report, every command tried on the files in `klimaat/`, and how to redo an old report",
+          "check": "handover (no spec)"
+        },
+        {
+          "when": "turn 7 (wrap)",
+          "intent": "—",
+          "check": "—"
+        }
+      ]
+    }
+  ]
+}

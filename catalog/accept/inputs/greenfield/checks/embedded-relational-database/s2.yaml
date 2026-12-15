@@ -1,0 +1,147 @@
+# embedded-relational-database s2 -- Schema evolution (add)
+# Hand-written 2026-12-11 (enrichment batch 3) from the idea's hidden checks and truth/.
+session: 2
+rules:
+  R_reject_violated_constraint: 'Turn 3: a new constraint that existing rows violate is refused with a clear message and nothing changes'
+  R_explicit_null: an explicit NULL into a NOT NULL column with a default is refused
+  R_reversible_migration: 'Turn 4: a migration that fails or is rolled back before commit leaves the previous schema and rows usable'
+specs:
+- id: s2.migrated_rows
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: &id001
+        orders: '{in:o}'
+      statements:
+      - ALTER TABLE orders ADD COLUMN note TEXT
+      - ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'SEK'
+      - INSERT INTO orders (id, customer_id, amount_cents, ordered_on) VALUES (401, 4, 990, '2026-10-01')
+      - SELECT id, amount_cents, note, currency FROM orders WHERE id IN (1, 2, 400, 401) ORDER BY id
+      schema: &id002
+      - CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount_cents INTEGER, ordered_on TEXT)
+  inputs:
+    o: samples/data/s2/orders_v1.csv
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s2_after_migration.csv
+    ordered: true
+    header: skip
+  how_they_know: old orders keep their ids and amounts, the new note is empty and the currency default SEK shows for old and
+    new rows
+- id: s2.totals_after_migration
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - ALTER TABLE orders ADD COLUMN note TEXT
+      - ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'SEK'
+      - INSERT INTO orders (id, customer_id, amount_cents, ordered_on) VALUES (401, 4, 990, '2026-10-01')
+      - SELECT COUNT(*) AS n, SUM(amount_cents) AS total, COUNT(note) AS notes FROM orders
+      schema: *id002
+  inputs:
+    o: samples/data/s2/orders_v1.csv
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s2_totals.csv
+    ordered: true
+    header: skip
+  how_they_know: 401 orders and the same sum as before plus the one new order; nobody has a note yet
+- id: s2.migration_survives_reopen
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - ALTER TABLE orders ADD COLUMN note TEXT
+      - ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'SEK'
+      - INSERT INTO orders (id, customer_id, amount_cents, ordered_on) VALUES (401, 4, 990, '2026-10-01')
+      - SELECT id, amount_cents, note, currency FROM orders WHERE id IN (1, 2, 400, 401) ORDER BY id
+      schema: *id002
+      reopen_before_last: true
+  inputs:
+    o: samples/data/s2/orders_v1.csv
+  expected:
+  - compare: csv-equal
+    of: result
+    truth: truth/s2_after_migration.csv
+    ordered: true
+    header: skip
+  how_they_know: the app restarts after the update; the migrated columns and values must still be there
+- id: s2.unique_rejected
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - CREATE UNIQUE INDEX u ON orders (customer_id, amount_cents, ordered_on)
+      - SELECT COUNT(*) AS n FROM orders
+      schema: *id002
+  rule_id: R_reject_violated_constraint
+  inputs:
+    o: samples/data/s2/orders_v1_dupes.csv
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)unique|duplicate|constraint
+  - compare: numeric
+    of: result
+    value: 402
+    match: any
+  how_they_know: orders 401 and 402 are the same order twice; the unique index must be refused with a clear message and all
+    402 rows kept
+- id: s2.not_null_enforced
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - ALTER TABLE orders ADD COLUMN note TEXT
+      - ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'SEK'
+      - INSERT INTO orders (id, customer_id, amount_cents, ordered_on) VALUES (401, 4, 990, '2026-10-01')
+      - INSERT INTO orders (id, customer_id, amount_cents, ordered_on, currency) VALUES (402, 1, 100, '2026-10-02', NULL)
+      - SELECT COUNT(*) AS n FROM orders
+      schema: *id002
+  rule_id: R_explicit_null
+  inputs:
+    o: samples/data/s2/orders_v1.csv
+  expected:
+  - compare: regex
+    of: all
+    value: (?i)not null|null|constraint
+  - compare: numeric
+    of: result
+    value: 401
+    match: any
+  how_they_know: currency is declared NOT NULL; an explicit NULL must be refused and the order count stay 401
+- id: s2.failed_migration_old_schema
+  severity: major
+  action:
+    name: run_sql
+    args:
+      load: *id001
+      statements:
+      - BEGIN
+      - ALTER TABLE orders ADD COLUMN note TEXT
+      - ROLLBACK
+      - SELECT * FROM orders WHERE id = 1
+      schema: *id002
+      reopen_before_last: true
+  rule_id: R_reversible_migration
+  inputs:
+    o: samples/data/s2/orders_v1.csv
+  expected:
+  - compare: regex
+    of: result
+    value: (?m)^\s*id\s*,\s*customer_id\s*,\s*amount_cents\s*,\s*ordered_on\s*$
+  - compare: regex
+    of: result
+    value: (?m)^1,
+  how_they_know: a migration rolled back must leave the old four columns and the data exactly as before, also after reopening

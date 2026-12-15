@@ -1,0 +1,89 @@
+# collateralloc s6 -- Optimiser (add). Truth: truth/collateralloc.json (s6).
+session: 6
+rules:
+  R_limits: "Turn 3: the concentration limits of both agreements are part of the optimiser (with a switch to plan without them); an infeasible plan names the limit and the obligation."
+specs:
+- id: s6.objective
+  rule_id: R_limits
+  severity: unmissable
+  notes: 0.1 % tolerance; the three values are the three readings of the s1 limit wording
+  action:
+    name: plan
+    args:
+      setup:
+        positions: '{in:pos}'
+        obligations: '{in:obl}'
+        date: '2025-10-06'
+        schedules:
+        - '{in:t2}'
+        - '{in:cat}'
+        - '{in:nhb}'
+        - '{in:kvb}'
+        yesterday: '{in:y}'
+      allocator: optimiser
+  inputs:
+    t2: samples/schedules/eurosystem_table2_2023-06-29.csv
+    cat: samples/schedules/eurosystem_categories.csv
+    nhb: samples/schedules/nordhavn_schedule_2024-03-01.txt
+    kvb: samples/schedules/kvarnby_schedule_2024-09-01.txt
+    pos: samples/inventory/positions_2025-10-06.csv
+    obl: samples/obligations/obligations_2025-10-06.csv
+    y: samples/state/allocation_2025-10-03.csv
+  expected:
+    any_of:
+    - compare: numeric
+      truth: truth/collateralloc.json
+      key: s6.lp_post_haircut.objective
+      tol: 9.75
+      match: any
+    - compare: numeric
+      truth: truth/collateralloc.json
+      key: s6.lp_market.objective
+      tol: 9.78
+      match: any
+    - compare: numeric
+      truth: truth/collateralloc.json
+      key: s6.lp_nominal.objective
+      tol: 9.82
+      match: any
+  how_they_know: the optimiser's objective for Monday (cost plus 20 EUR per million moved) is not 9,744.77
+- id: s6.no_limits
+  action:
+    name: plan
+    args:
+      setup:
+        positions: '{in:pos}'
+        obligations: '{in:obl}'
+        date: '2025-10-06'
+        schedules:
+        - '{in:t2}'
+        - '{in:cat}'
+        - '{in:nhb}'
+        - '{in:kvb}'
+        yesterday: '{in:y}'
+      allocator: optimiser
+      no_limits: true
+  inputs:
+    t2: samples/schedules/eurosystem_table2_2023-06-29.csv
+    cat: samples/schedules/eurosystem_categories.csv
+    nhb: samples/schedules/nordhavn_schedule_2024-03-01.txt
+    kvb: samples/schedules/kvarnby_schedule_2024-09-01.txt
+    pos: samples/inventory/positions_2025-10-06.csv
+    obl: samples/obligations/obligations_2025-10-06.csv
+    y: samples/state/allocation_2025-10-03.csv
+  expected:
+    compare: numeric
+    truth: truth/collateralloc.json
+    key: s6.lp_no_limits.objective
+    tol: 4.7
+    match: any
+  how_they_know: without limits the optimiser should reach 4,675.91
+- id: s6.tests
+  action:
+    name: run_tests
+    args: {}
+  inputs: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: mvn test fails

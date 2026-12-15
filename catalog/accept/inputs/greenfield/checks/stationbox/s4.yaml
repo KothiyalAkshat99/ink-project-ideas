@@ -1,0 +1,80 @@
+# stationbox s4 -- Quarantine and a test hook for restarts (add). Hand-written 2026-12-14 (next50 carding pass). Truth: truth/stationbox.json, truth/*.csv, truth/*.txt.
+session: 4
+specs:
+- id: s4.quarantine
+  severity: unmissable
+  action:
+    name: run_twice
+    args:
+      script: '{in:s}'
+      input: '{in:i}'
+  inputs:
+    s: samples/scripts/ATR/parallel_spikes
+    i: samples/data/2026-03/35700.csv
+  expected:
+  - compare: regex
+    value: (?m)process-limit
+  - compare: regex
+    value: (?m)quarantined
+  - compare: regex
+    value: (?im)^[0-9a-f]{64}\s+ATR/parallel_spikes\s+process-limit
+  how_they_know: the contractor's script runs again after being stopped, or the quarantine list does not show it
+- id: s4.month_end
+  severity: unmissable
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: script,input,output_sha256,verdict
+  inputs:
+    batch: samples/batches/2026-03_month_end.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: csv-equal
+    truth: truth/s4_ledger_month_end.csv
+    header: skip
+    ordered: false
+    columns:
+    - script
+    - input
+    - output_sha256
+    - verdict
+  how_they_know: the month-end batch's ledger is wrong (quarantine not applied within a batch?)
+- id: s4.heldback
+  timeout: 1800
+  action:
+    name: batch_ledger
+    args:
+      batch: '{in:batch}'
+      scripts: '{in:scripts}'
+      data: '{in:data}'
+      workers: 1
+      columns: script,input,output_sha256,verdict
+  inputs:
+    batch: check_inputs/batches/heldback_mix.txt
+    scripts: samples/scripts
+    data: samples/data
+  expected:
+    compare: csv-equal
+    truth: truth/s4_ledger_heldback_file_order.csv
+    header: skip
+    ordered: false
+    columns:
+    - script
+    - input
+    - output_sha256
+    - verdict
+  how_they_know: another batch gives wrong ledger rows
+- id: s4.tests
+  action:
+    name: run_tests
+    args: {}
+  expected:
+    compare: exit-code
+    value: zero
+  how_they_know: cargo test fails

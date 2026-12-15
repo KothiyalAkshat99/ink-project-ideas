@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "id": "passplan",
+  "title": "passplan - ground-station pass planner and uplink-plan editor for a student cubesat team",
+  "collection": "next50",
+  "source": "next-ideas-50/README.md#9",
+  "about": "I lead the ground station of our student cubesat team in Bandung. Our 2U satellite and a partner university's satellite share one rotator on the faculty roof, and the week's plan lives in a spreadsheet filled from my old MATLAB pass script while uplink commands sit in a group chat. I want a Rust tool with my own SGP4, checked against Vallado's published vectors, that predicts passes against our horizon mask in WIB, builds the week's plan by our antenna and staffing rules, lets operators edit it in a terminal editor with undo, and merges two operators' copies.",
+  "persona": "final-year aerospace engineering undergraduate (she/her) in Bandung, ground-station lead of a student cubesat team; strong on orbital mechanics, new to Rust and to stateful software",
+  "stack": {
+    "language": "Rust 1.100 stable (cargo --offline, vendored crates); chrono from s1, serde + serde_json from s2, ratatui + crossterm from s5",
+    "marker": "Cargo.toml",
+    "build": "cargo build --offline --release",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder with Dewi's tle/, config/ and notes/ folders and a vendor/ directory holding chrono 0.4.38, serde 1.0.210 and serde_json 1.0.128 with their dependencies, with .cargo/config.toml pointing cargo at vendor/ (ratatui 0.28.1 and crossterm 0.28.1 are added to vendor/ before s5). The model creates the crate. No network.",
+    "dependencies": {
+      "1": [
+        "chrono =0.4.38 (default-features = false, std)"
+      ],
+      "2": [
+        "serde =1.0.210 (derive)",
+        "serde_json =1.0.128"
+      ],
+      "5": [
+        "ratatui =0.28.1",
+        "crossterm =0.28.1"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "TLEs, hand-written SGP4 and a pass list",
+      "kind": "add",
+      "intent": "Dewi starts `passplan` in Rust to replace her MATLAB pass script: read the TLE file the operators saved (`tle/BDG-SAT1_2025-11.txt`) by the format notes she wrote (`notes/tle_rules.txt`, checksums included), propagate with SGP4 written by hand from Vallado's report (near-earth, WGS-72), and list the week's passes over the roof station (`config/station_bdg-itx.txt`) with AOS, LOS and maximum elevation, in WIB.",
+      "fixtures": "tle/BDG-SAT1_2025-11.txt; config/station_bdg-itx.txt; notes/tle_rules.txt",
+      "check": "The overhead pass on 17 November rises at 22:53:35 WIB (within 2 s) to 86.3 degrees and sets at 23:05:11, times are WIB not UTC, its Doppler offset runs from about +10.3 kHz to -10.3 kHz at 435 MHz, and a TLE with a typo is refused for its checksum."
+    },
+    {
+      "theme": "Horizon mask, two satellites, one antenna, staffing",
+      "kind": "add",
+      "intent": "The station now serves KUSUMA-2 as well (`tle/KUSUMA-2_2025-11.txt`, `config/satellites.csv`) with one rotator, and for two weeks the operators have argued in the chat about who gets the antenna. Dewi agreed rules with the station manager; the first step is the antenna half of `notes/antenna_rules.txt`: make the week's plan for both satellites against the measured horizon mask (`config/horizon_mask_bdg-itx.csv`), only passes that reach 10 degrees, and print it with the passes that lose the antenna marked LOST.",
+      "fixtures": "tle/KUSUMA-2_2025-11.txt; config/horizon_mask_bdg-itx.csv; config/satellites.csv; config/operators.txt; config/campus_calendar_2025-2026.txt; notes/antenna_rules.txt",
+      "check": "The week's logbook CSV equals the truth; the Friday 11:36 pass is unstaffed, KUSUMA-2's 09:59 Friday pass is lost to BDG-SAT1, the mask moves the overhead pass's AOS to 22:54:12, and an 8.8-degree pass is left out."
+    },
+    {
+      "theme": "The New Year plan was wrong",
+      "kind": "reliability",
+      "intent": "After the holidays Rini reports that the passes printed for New Year's Day were wrong and the morning session was missed. The files are the year-end TLEs (`tle/BDG-SAT1_2025-12.txt` with epochs 25363 and 25365.91, `tle/KUSUMA-2_2026-01.txt` with 25362 and 26001.04). Dewi wants the passes of 31 December and 1 January right for both satellites, each computed from the TLE her rule picks.",
+      "fixtures": "tle/BDG-SAT1_2025-12.txt; tle/KUSUMA-2_2026-01.txt; tle/archive/KUSUMA-2_first-contact_2024-12.txt",
+      "check": "Hard (H9): passes from both year-end files and from the day-366 archive file match truth within 2 s and 0.1 degree (BDG-SAT1 1 January 10:33:29 and 31 December 23:20:39, KUSUMA-2 1 January 09:17:51, first contact 31 December 2024 21:56:21 and 1 January 2025 09:51:29), and the 23:55 pass that ends after midnight is one pass.",
+      "hard": [
+        "H9"
+      ]
+    },
+    {
+      "theme": "Checking our SGP4 against Vallado",
+      "kind": "support",
+      "intent": "The advisor will not sign the flight-ops review until the propagator matches the published verification set. Dewi adds `verification/SGP4-VER.TLE` and wants a `verify` command that prints position and velocity at a time since epoch for any one satellite in it: near-earth within 1 m and 1 mm/s of Vallado's output, an error for the satellite that decays, a refusal for deep-space orbits.",
+      "fixtures": "verification/SGP4-VER.TLE",
+      "check": "Seven verification satellites match Vallado's published vectors within 1 m and 1 mm/s (a stated tolerance), satellite 28872 reports a decay error at 55 minutes, the Molniya orbit 08195 is refused as deep space, and --stats prints 'stats: sgp4_calls=N'."
+    },
+    {
+      "theme": "The plan editor with a scripted mode",
+      "kind": "add",
+      "intent": "Operators keep editing the shared spreadsheet and overwrite each other's shifts. Dewi wants a terminal editor (ratatui) over the plan file: make January's week from the new TLEs (`tle/BDG-SAT1_2026-01-11.txt`, `tle/KUSUMA-2_2026-01-11.txt`; Isra Mi'raj on the 16th is a campus holiday, nobody is on duty; the logbook CSV stays as it is), open it, pick a pass, assign an operator, leave a note, skip or take a pass, and save. Those keys and `:` commands are in `notes/editor_commands.txt`; the rest of that file can wait.",
+      "fixtures": "tle/BDG-SAT1_2026-01-11.txt; tle/KUSUMA-2_2026-01-11.txt; notes/editor_commands.txt; notes/uplink_commands.txt",
+      "check": "The January plan with the Isra Mi'raj holiday equals the truth CSV, a scripted session with refused commands exports exactly the truth CSV, and the dumped screen shows the assignments and the taken pass as planned."
+    },
+    {
+      "theme": "Undo and redo across every edit",
+      "kind": "add",
+      "intent": "After the first week Putu undid a mistake by retyping half a pass, and got it wrong. Dewi wants undo and redo in the editor and in `--script` sessions, for everything that changes the plan. The case that bites is a `:take` that skipped other passes: it must come back in one undo. What counts as a step is in the first half of `notes/undo_redo.txt`; the status line and the templates in it are for later.",
+      "fixtures": "notes/undo_redo.txt",
+      "check": "Hard (H1): two committed editor scripts full of undo, redo, takes, skips and templates export exactly the truth CSVs, and the dumped status line shows 6 undoable steps after the first.",
+      "hard": [
+        "H1"
+      ]
+    },
+    {
+      "theme": "A second ground station",
+      "kind": "refactor",
+      "intent": "The partner campus in Surabaya brings its station into the arrangement (`config/station_sby-gs2.txt`, `config/horizon_mask_sby-gs2.csv`, 45 s turnaround), and `passplan` has Bandung baked in everywhere. Dewi wants the station to be part of every plan and pass instead of a constant; first check: Surabaya's own passes for 12–13 January, with Bandung's week unchanged.",
+      "fixtures": "config/station_sby-gs2.txt; config/horizon_mask_sby-gs2.csv",
+      "check": "Surabaya's BDG-SAT1 passes on 12-13 January match truth within 2 s and 0.1 degree, and the Bandung January plan is unchanged."
+    },
+    {
+      "theme": "Merging two operators' copies",
+      "kind": "add",
+      "intent": "At the Surabaya campaign Rini and Agus each edited a copy of the same plan on their laptops with no network, and Dewi is merging them by eye. She wants `passplan merge BASE OURS THEIRS -o MERGED` to write one plan by the rules in `notes/merge_rules.txt`, for passes and for command lists, and the same plan whichever copy is given first. Only the merged plan for now.",
+      "fixtures": "notes/merge_rules.txt",
+      "check": "Hard (H7): base, Rini and Agus editor scripts build three copies; merging in both argument orders exports exactly the truth CSV (no edit lost, one-sided take honoured), and the conflict list names the downlink note with both values and the command-order clash.",
+      "hard": [
+        "H7"
+      ]
+    },
+    {
+      "theme": "Doppler tables go",
+      "kind": "remove",
+      "intent": "The faculty's new SDR steers its own frequency from the TLE; last night an operator entered the printed Doppler offsets on top of that and the team lost the first minutes of a KUSUMA-2 pass (`notes/logbook_2026-03-04_new_radio.txt`). Dewi wants the Doppler table and its code removed so nobody uses it again.",
+      "fixtures": "notes/logbook_2026-03-04_new_radio.txt",
+      "check": "The help no longer offers a Doppler table and the January plan is unchanged."
+    },
+    {
+      "theme": "The consortium's 24 satellites",
+      "kind": "optimise",
+      "intent": "The national cubesat consortium asks member stations for a fortnight's usable passes of its 24 satellites over Bandung and Surabaya (`tle/consortium_2026-02.txt`, from 1 February), recomputed nightly on the station's old PC next to the rotator controller. The first run crawls: `--stats` shows millions of SGP4 calls, one per second step per satellite per station. Dewi wants a summary with the usable passes counted per station, and the search itself made far cheaper without losing or moving a pass.",
+      "fixtures": "tle/consortium_2026-02.txt",
+      "check": "Usable-pass counts per station equal truth within 4, the stats line shows at most 750,000 SGP4 calls, and a KONS-07 pass over Bandung is unchanged."
+    }
+  ]
+}

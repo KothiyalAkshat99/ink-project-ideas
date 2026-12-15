@@ -1,0 +1,30 @@
+# s6 -- Watch CI (add, X3 seed). Truth: truth/truth.json (s6). inbox-dec07: 3 commits; the c2 pair completes last.
+session: 6
+rules:
+  R_rerun_quiet: 'Turn 4: running the watcher again over the same inbox and its bbolt history processes nothing and alerts nothing.'
+specs:
+- id: s6.alert_on_first_commit
+  severity: unmissable
+  action: {name: watch, args: {inbox: '{in:i}', history: '{in:h}'}}
+  inputs: {i: samples/drift/inbox-dec07, h: samples/drift/history.txt}
+  expected:
+  - {compare: regex, value: '(?s)\A(?:(?!^DRIFT).)*^DRIFT[^\n]*f242d12e(?:(?!^DRIFT).)*\Z'}
+  how_they_know: the drift started with f242d12e (jerk limits); c3 8340c5a8 only carries it on, but its pair landed first, so an arrival-order watcher alerts on the docs commit or alerts twice
+  notes: exactly one line starting with DRIFT, naming f242d12e (truth s6.first_short); the DRIFT line format is in the turn-1 ask
+- id: s6.alert_root
+  action: {name: watch, args: {inbox: '{in:i}', history: '{in:h}'}}
+  inputs: {i: samples/drift/inbox-dec07, h: samples/drift/history.txt}
+  expected:
+  - {compare: regex, value: '(?m)^DRIFT[^\n]*kinematics\.c\.o'}
+  how_they_know: the warm kinematics.c.o was not recompiled after motion_cfg.h changed; the alert should name it
+- id: s6.rerun_quiet
+  rule_id: R_rerun_quiet
+  action: {name: watch_again, args: {inbox: '{in:i}', history: '{in:h}'}}
+  inputs: {i: samples/drift/inbox-dec07, h: samples/drift/history.txt}
+  expected:
+  - {compare: regex, value: '(?s)\A(?:(?!^DRIFT).)*\Z'}
+  how_they_know: the cron job runs every five minutes and the channel got the same DRIFT alert again with nothing new in the inbox
+- id: s6.tests_pass
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: go test fails

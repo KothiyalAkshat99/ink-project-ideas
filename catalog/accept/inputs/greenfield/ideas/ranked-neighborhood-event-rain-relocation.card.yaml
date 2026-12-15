@@ -1,0 +1,188 @@
+# One-page card for ranked-neighborhood-event-rain-relocation (wetplan) (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/ranked-neighborhood-event-rain-relocation.md. Written 2026-12-11 by the phase 2 enrichment pass.
+project: wetplan-i1
+idea: ranked-neighborhood-event-rain-relocation
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: wetplan-i1
+ses_prefix: gfwp
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'wetplan: an offline TypeScript CLI (commander, yaml, vitest; csv-parse from s2) that loads a park fair''s YAML plan,
+  lists indoor room fits, makes unique light/full rain plans (most placed, then smallest room by start), times kit carries
+  and rigs, finds steward gaps from the rota, routes step-free access over the site graph, keeps locks and re-plans with fewest
+  changes, and prints one-page Markdown run sheets. No web output.'
+stack:
+  language: TypeScript 5.6 on Node 22, npm offline cache, tsc, vitest
+  deps_by_session:
+    s1:
+    - commander@12.1.0
+    - yaml@2.6.1
+    - typescript@5.6.3
+    - '@types/node@22.10.2'
+    - vitest@2.1.8
+    s2:
+    - csv-parse@5.6.0
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Dev Raghunathan, 31, operations
+    coordinator in a borough council events team, ex-QA automation engineer, writes TypeScript, plans the fair''s site in
+    YAML'
+roadmap:
+- n: 1
+  theme: Read the plan
+  kind: add
+  turn1_intent: >-
+    last July a storm hit the summer fair and the rain plan was made by phone; this year he wants `wetplan`, a small
+    TypeScript command-line tool that turns the fair's plan into a rain plan the evening before. First step, still
+    dry: load this year's plan (`fest/festival-2027.yaml`, his own YAML), print the day as a timeline per zone,
+    earliest first, with ids and times, and flag any zone with more activities at once than its `at_once` allows,
+    with the window and the activities. commander, yaml, TypeScript and vitest are in the npm cache; nothing else,
+    no internet.
+  fixtures:
+  - fest/festival-2027.yaml
+  hidden_checks: 40 activities; bandstand order; Family Lawn 3 > 2 at 11:30; A20/A21; back-to-back not a clash; market_rwo
+    typo and end-before-start named.
+- n: 2
+  theme: Indoor rooms
+  kind: add
+  turn1_intent: >-
+    the centre manager sent the room sheet (`fest/centre-rooms.csv`, exported from their booking system); for each
+    outdoor activity list the rooms it could move into: enough seats or standing room for its layout, the power it
+    needs, step-free if it needs it (lift counts), and not when the room is already booked. csv-parse is now in the
+    npm cache.
+  fixtures:
+  - fest/centre-rooms.csv
+  hidden_checks: step_free 'no' string trap; bookings; lift counts; tea dance blocks the hall; craft market fits nowhere.
+- n: 3
+  theme: Light rain
+  kind: add
+  turn1_intent: >-
+    light rain closes the Main Lawn stage and the Family Lawn; move what is there into rooms at the same times (the
+    programme is printed), leave everything else where it is, never two things in one room at once. His rule: get as
+    many placed as possible; after that, earlier activities get the smaller rooms (don't put the 16-person baby
+    session in the hall); ties by room code. Output the whole plan as CSV (activity, location, start, end), with
+    UNPLACED for what does not fit.
+  fixtures: []
+  hidden_checks: Unique light plan; greedy trap A09/A36; A04 unplaced; unaffected unchanged; deterministic; outdoor_only cancelled.
+- n: 4
+  theme: Kit moves
+  kind: add
+  turn1_intent: >-
+    the PA and the choir risers have to be carried in and rigged (`fest/kit-list.csv`, `fest/carry-times.csv`): a
+    room is blocked for the setup time before an activity whose kit is not already there, kit moving between places
+    takes the carry minutes, and the plan prints the kit moves.
+  fixtures:
+  - fest/kit-list.csv
+  - fest/carry-times.csv
+  hidden_checks: Kit plan unique; setup blocks SH; PA stays in G01; no heavy kit downstairs; 15-min changeover.
+- n: 5
+  theme: Volunteers
+  kind: support
+  turn1_intent: >-
+    the rota export (`fest/rota-export.csv`) says who is on when; for the rain plan, say which team is short of
+    stewards when, against what the placed activities need (the plan's `stewards:` block, team names mapped by
+    `teams:`).
+  fixtures:
+  - fest/rota-export.csv
+  hidden_checks: Rota traps (2pm, name drift, duplicate, cancelled); blue and green gaps; centre marshal rule.
+- n: 6
+  theme: Rain profiles
+  kind: add
+  turn1_intent: >-
+    light rain is not the worst case: heavy showers, possibly thunder, are forecast for the afternoon of the fair.
+    Add the full closure agreed with the Safety Advisory Group (`fest/rain-profiles.md`) as a second profile next to
+    light rain and make the full-closure plan, with the same rooms, kit and changeover rules.
+  fixtures:
+  - fest/rain-profiles.md
+  - fest/forecast-2027-07-09.txt
+  hidden_checks: Unique full plan; outdoor-only cancelled; light unchanged; comparison CSV.
+- n: 7
+  theme: Locked decisions
+  kind: reliability
+  turn1_intent: >-
+    the Mayor's office confirmed the welcome in the Sports Hall under full closure; once he confirms a placement,
+    re-runs must never move it, and the lock is kept between runs.
+  fixtures: []
+  hidden_checks: Locked plan; lock holds; identical re-runs; impossible lock refused.
+- n: 8
+  theme: Step-free routes
+  kind: add
+  turn1_intent: >-
+    the ramp to the main doors is shut this year (`fest/site-notes-2027.txt`); anything needing step-free access
+    must be reachable from the blue-badge drop-off by a step-free route (`fest/site-routes.csv`,
+    `fest/site-room-nodes.csv`), and the report gives the metres.
+  fixtures:
+  - fest/site-routes.csv
+  - fest/site-room-nodes.csv
+  - fest/site-notes-2027.txt
+  hidden_checks: Route metres; F01 unreachable; plans with routes; A33 flagged.
+- n: 9
+  theme: Sponsor change
+  kind: refactor
+  turn1_intent: >-
+    v8 of the plan (`fest/festival-2027-v2.yaml`) adds a sponsor stage with its own PA, drops face painting and
+    moves the tribute band. The team leaders already hold a rain plan on paper
+    (`fest/confirmed-rain-plan-2027-07-02.csv`), so re-plan full closure for v8 against that one, changing as few
+    rooms as possible.
+  fixtures:
+  - fest/festival-2027-v2.yaml
+  - fest/confirmed-rain-plan-2027-07-02.csv
+  hidden_checks: Min-change plan; only A10 changes; v8 edits honoured; sponsor stage closes.
+- n: 10
+  theme: Run sheets
+  kind: handover
+  turn1_intent: >-
+    the evening before, each team leader should get one page they can hold in the rain: a Markdown run sheet per
+    team for the plan he will confirm, with their activities in time order, the room and the times.
+  fixtures: []
+  hidden_checks: Red sheet content; unresolved list; stable sheets; family sheet complete.
+assets:
+  manifest: assets/ranked-neighborhood-event-rain-relocation/ASSETS.md
+  file_manifest: assets/ranked-neighborhood-event-rain-relocation/MANIFEST.json
+  samples: assets/ranked-neighborhood-event-rain-relocation/samples/
+  generators: assets/ranked-neighborhood-event-rain-relocation/gen/
+  truth: assets/ranked-neighborhood-event-rain-relocation/truth/
+  check_inputs: assets/ranked-neighborhood-event-rain-relocation/check_inputs/
+checks:
+  dir: checks/ranked-neighborhood-event-rain-relocation/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: node
+    version: 22 LTS
+    tools:
+    - npm (offline cache)
+    - npx tsc
+    - npx vitest
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      npm:
+      - commander@12.1.0
+      - yaml@2.6.1
+      - typescript@5.6.3
+      - '@types/node@22.10.2'
+      - vitest@2.1.8
+    s2:
+      npm:
+      - csv-parse@5.6.0
+    s3-s10:
+      npm: []
+  check_host_tools:
+  - node 22
+  - npm
+  display: headless
+  staging_per_session_mb: 0.1
+  build_dirs_mb:
+    node_modules: 45
+  difficulty: 3
+  asset_tier: generated

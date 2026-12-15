@@ -1,0 +1,123 @@
+# ranked-civic-works-project-evidence-register s7 -- Prime and subs on one item (support, X2)
+# Hand-written 2026-12-11 (phase 2 enrichment) from the idea's hidden checks and truth/; no LLM authoring.
+session: 7
+rules:
+  R_approvals: "Turn 3: work a subcontractor is not approved for is flagged with its report; wildcards and items added by change order count."
+  R_statement: "Turn 5: per-subcontractor statement for a month."
+specs:
+- id: s7.edge_line_credit
+  rule_id: null
+  severity: unmissable
+  action:
+    name: pay_task
+    args:
+      task: credit
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        item: 642E00100
+      setup: &id001
+      - import: '{in:s2}/dwr/2026-04'
+      - import: '{in:s2}/dwr/2026-05'
+      - paid_from_workbook: '{in:s3}/estimates/Estimate_01_workbook_export.csv'
+      - paid_from_workbook: '{in:s3}/estimates/Estimate_02_workbook_export.csv'
+      - apply_cos: '{in:s5}/change_orders/CO_log.csv'
+      - pay_estimate: 3
+      - import: '{in:s6}/dwr/2026-06'
+      - import: '{in:s7}/dwr/2026-07'
+      - subcontractors: '{in:s7}/contract/approved_subcontractors.csv'
+  inputs: &id002
+    s1: samples/s1
+    s2: samples/s2
+    s3: samples/s3
+    s5: samples/s5
+    s6: samples/s6
+    s7: samples/s7
+  expected:
+  - compare: numeric
+    value: 3.29
+    tol: 0.005
+  - compare: numeric
+    value: 2.1
+    tol: 0.005
+  - compare: contains
+    value: Linewright
+  - compare: contains
+    value: Kessler
+  how_they_know: 'edge line through July: Linewright 3.29 mi, the prime''s own crew 2.10 mi'
+- id: s7.unapproved
+  rule_id: R_approvals
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: flags
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 5
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: contains
+    value:
+    - 114-0148
+    - 606E26550
+  - compare: contains
+    value: Tolan
+  how_they_know: Tolan reported a guardrail anchor it is not approved for (report 114-0148)
+- id: s7.wildcard_ok
+  rule_id: R_approvals
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: flags
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        number: 5
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: regex
+    value: \A(?![\s\S]*611E10320[^\n]*(?i:not approved|unapproved))
+  how_they_know: Tolan's 30-inch conduit (added by CO-1) is covered by its 611* approval and is not flagged
+- id: s7.statement
+  rule_id: R_statement
+  severity: major
+  action:
+    name: pay_task
+    args:
+      task: statement
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        contractor: Linewright Markings LLC
+        month: 2026-07
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: contains
+    value:
+    - 614E12460
+    - 642E00100
+    - 642E00300
+  - compare: numeric
+    truth: truth/s7.json
+    key: linewright_july_amount
+    tol: 0.005
+  how_they_know: 'Linewright''s July statement for prompt payment: its three items and $6,866.80'
+- id: s7.item_total_kept
+  rule_id: null
+  severity: minor
+  action:
+    name: pay_task
+    args:
+      task: installed
+      bid: '{in:s1}/contract/bidtab_CR-2026-114.csv'
+      options:
+        as_of: '2026-07-31'
+      setup: *id001
+  inputs: *id002
+  expected:
+  - compare: numeric
+    value: 5.39
+    tol: 0.005
+  how_they_know: credit split or not, edge line to date is 5.39 mi

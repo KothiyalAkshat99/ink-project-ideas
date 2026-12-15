@@ -1,0 +1,52 @@
+# wetplan s1 -- Read the plan (add). Hand-written 2026-12-11 (phase 2). Truth: truth/s1_plan.json.
+session: 1
+rules:
+  R_plan_errors: 'Turn 3-5: a zone the plan never defines, and an end time before the start, are errors naming the activity and line.'
+specs:
+- id: s1.timeline_all_activities
+  severity: unmissable
+  action: {name: show_timeline, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml}
+  expected: {compare: contains, truth: truth/s1_plan.json, key: titles}
+  how_they_know: he counts the printed programme; all 40 activities from his plan should be on the timeline
+- id: s1.bandstand_in_order
+  action: {name: show_timeline, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml}
+  expected: {compare: regex, value: '(?s)A15.*A16.*A39.*A17.*A18.*A19.*A40'}
+  how_they_know: the bandstand runs ukulele, singalong, first aid demo, jazz, folk, open mic, brass in that order
+- id: s1.family_lawn_triple_booking
+  action: {name: check_plan, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml}
+  expected:
+  - {compare: contains, value: [A09, A10, A36]}
+  - {compare: regex, value: '11[:.]?30'}
+  notes: the Family Lawn takes two things at once (at_once 2); 11:30-12:00 has storytelling, lanterns and comedy
+  how_they_know: storytelling, the lantern workshop and kids' comedy are all on the Family Lawn at 11:30, which only takes two
+- id: s1.walled_garden_double_booking
+  action: {name: check_plan, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml}
+  expected: {compare: regex, value: '(?m)^.*(A20.*A21|A21.*A20).*$'}
+  how_they_know: the plant swap runs to 13:00 and tai chi starts in the same garden at 12:30
+- id: s1.back_to_back_is_fine
+  severity: minor
+  action: {name: check_plan, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml}
+  expected: {compare: not-contains, value: [A39]}
+  notes: A16 ends 13:30 and A39 starts 13:30, A39 ends 14:00 and A17 starts 14:00 on the bandstand; not clashes
+  how_they_know: the first aid demo is flagged although it starts exactly when the singalong ends
+- id: s1.unknown_zone_named
+  rule_id: R_plan_errors
+  action: {name: check_plan, args: {plan: '{in:plan}'}}
+  inputs: {plan: samples/fest/festival-2027.yaml}
+  expected:
+  - {compare: contains, value: market_rwo}
+  - {compare: regex, value: '(?m)A28|\b33[3-6]\b'}
+  how_they_know: the bike doctor's zone is typed market_rwo and the check says nothing about it
+- id: s1.end_before_start_refused
+  rule_id: R_plan_errors
+  action: {name: check_plan, args: {plan: '{in:plan}'}}
+  inputs: {plan: check_inputs/festival-endbeforestart.yaml}
+  expected:
+  - {compare: exit-code, value: nonzero}
+  - {compare: regex, of: all, value: 'A12|\b1(6[5-9]|70)\b'}
+  how_they_know: the subgroup's draft has the puppet show ending at 12:15 after starting at 13:15 and it loads fine

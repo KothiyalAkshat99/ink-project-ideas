@@ -1,0 +1,59 @@
+# flatpanel s4 -- Doubly curved panels (add). Truth: truth/flatpanel.json (s4). LSCM with the flat area scaled to the
+# 3-D area (stated in the turn-1 ask), so the shape is unique up to a rigid motion.
+session: 4
+rules:
+  R_mean_strain: 'Turn 3: the mean strain as well as the worst, so he can compare with the plug-in.'
+  R_mismatch: 'Turn 5: the seam table shows how far the domed TOP edges now differ from the sides they sew to.'
+specs:
+- id: s4.top_area
+  severity: unmissable
+  action: {name: flatten, args: {model: '{in:d}', panel: TOP, measurer: '{in:m}'}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj, m: check_inputs/dxfstat.py}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s4.top_area_m2, rel_tol: 0.002}
+  how_they_know: the domed TOP pattern is not the same area as the surface (1.368 m2), so the panel will be short of cloth
+- id: s4.strain_max
+  severity: unmissable
+  action: {name: strain_report, args: {model: '{in:d}', panel: TOP}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj}
+  expected:
+    any_of:
+    - {compare: numeric, truth: truth/flatpanel.json, key: s4.top_strain_max_abs_pct, tol: 0.15}
+    - {compare: numeric, value: 0.0106, tol: 0.0015}
+  how_they_know: the plug-in shows about 1.1 % worst strain on this crown and the tool shows something far off
+- id: s4.svg
+  action: {name: strain_report, args: {model: '{in:d}', panel: TOP}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj}
+  expected: {compare: file-exists, value: '*.svg', nonempty: true}
+  how_they_know: there is no strain map picture to look at
+- id: s4.sides_still_exact
+  action: {name: flatten, args: {model: '{in:d}', panel: SIDE_P, measurer: '{in:m}'}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj, m: check_inputs/dxfstat.py}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s2.unrolled.SIDE_P.perimeter_mm, tol: 2.0}
+  how_they_know: the side panels, which did not change, now come out a different size
+- id: s4.dome_not_refused
+  severity: unmissable
+  action: {name: flatten, args: {model: '{in:d}', panel: all, measurer: '{in:m}'}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj, m: check_inputs/dxfstat.py}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: the whole hood still refuses to flatten because the TOP is domed
+- id: s4.mean_strain
+  rule_id: R_mean_strain
+  action: {name: strain_report, args: {model: '{in:d}', panel: TOP}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj}
+  expected:
+    any_of:
+    - {compare: numeric, truth: truth/flatpanel.json, key: s4.top_strain_mean_abs_pct, tol: 0.08}
+    - {compare: numeric, value: 0.0045, tol: 0.0008}
+  how_they_know: the mean strain is not near the 0.45 % the plug-in reports
+- id: s4.mismatch_side
+  rule_id: R_mismatch
+  action: {name: seam_report, args: {model: '{in:d}'}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s4.top_seams.SIDE_P|TOP.mismatch_mm, tol: 0.8}
+  how_they_know: the domed TOP's long edge is about 9 mm longer than the side it is welded to, and the table does not say so
+- id: s4.mismatch_back
+  rule_id: R_mismatch
+  action: {name: seam_report, args: {model: '{in:d}'}}
+  inputs: {d: samples/models/s4/hood_v4_dome.obj}
+  expected: {compare: numeric, truth: truth/flatpanel.json, key: s4.top_seams.BACK|TOP.mismatch_mm, tol: 0.8}
+  how_they_know: the BACK to TOP seam difference (about 7 mm) is not shown

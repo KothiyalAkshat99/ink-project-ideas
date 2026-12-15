@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "id": "ranked-shared-stage-accessibility-scenarios",
+  "collection": "shortlist",
+  "title": "sightcheck: sightlines and step-free routes for temporary event seating",
+  "source": "https://product-idea-shortlist.parichaymago.chatgpt.site/",
+  "about": "Licensing officers now want evidence that wheelchair positions in our temporary seating get a real view of the stage and a usable route while the get-in is still going on. I am writing an offline C# tool that reads our venue CAD exports, computes C-values for every row and bay, finds step-free routes over the get-in timeline, compares furniture options and writes a plain-text access statement with a plan PNG.",
+  "persona": "Technical production manager at a touring festival production company who writes C# for the company's .NET tools",
+  "stack": {
+    "language": "C#",
+    "marker": "*.csproj",
+    "build": "dotnet build --no-restore",
+    "test": "dotnet test --no-restore",
+    "starter": "Start with a .NET 8 console project that prints the project name and an xUnit smoke test, restored from the local package folder.",
+    "dependencies": {
+      "1": [
+        "xunit 2.9.2",
+        "xunit.runner.visualstudio 2.8.2",
+        "Microsoft.NET.Test.Sdk 17.11.1"
+      ],
+      "3": [
+        "SkiaSharp 2.88.9",
+        "SkiaSharp.NativeAssets.Linux.NoDependencies 2.88.9"
+      ],
+      "6": [
+        "QuikGraph 2.5.0"
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "theme": "Venue model",
+      "kind": "support",
+      "intent": "wants a C# CLI `sightcheck` for the sightline and access evidence licensing officers keep asking for. Start by loading `venue/hall_a_rev01.json` (his CAD export: stage, three riser rows, two doors) and printing the dimensions back in metres so he can see it read right. Conventions in `venue/README_femi.txt`. xUnit packages are in `packages-offline/`, no internet.",
+      "fixtures": "venue/hall_a_rev01.json; venue/README_femi.txt",
+      "check": "Stage 12 x 6 m at 1.0 m, rows 0.85 m treads at 0.9/1.2/1.5 m, doors 1.8 and 2.4 m wide.",
+      "followups": [
+        {
+          "when": "turn 3 (B? (fallback M))",
+          "intent": "door heights printed as 2100 m",
+          "check": "unit handling"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "rows printed front to back with their floor heights",
+          "check": "output"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "venue drawings arrive with mistakes: a check of the export that names rows overlapping each other or the stage, a row floor lower than the one in front, doors without a size, and units that are neither mm nor m",
+          "check": "layout check (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Seating and paths",
+      "kind": "add",
+      "intent": "the full export (`venue/hall_a_rev02.json`) has the two wheelchair bays, the corridor graph and a third door. For each bay, find a step-free route to a door (rules in the README: 1200 mm clear, ramps 1:12 or shallower) and show the narrowest corridor on it.",
+      "fixtures": "venue/hall_a_rev02.json",
+      "check": "Both bays from the side door (17.0 m and 24.0 m); the nearer fire exit with a 1:10 ramp is never used.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback Q))",
+          "intent": "the fire exit is offered for W2",
+          "check": "gradient rule"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "route printed as landmarks, not node ids",
+          "check": "output"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the venue will ask why not the other doors: per bay, every door with its best step-free route and length, and for a door that cannot be used the corridor or ramp that rules it out, with its width or gradient",
+          "check": "all doors with reasons (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Sightlines",
+      "kind": "add",
+      "intent": "the C-value for every riser row and bay to the stage lip, for a 1.0 m and a 1.2 m stage; his method and a hand calc for R2 are in `venue/sightline_notes.md`.",
+      "fixtures": "venue/sightline_notes.md",
+      "check": "All within 2 mm with bands (R1 and W2 fail, W1 93 then 161); R2 = 166; a hidden marquee layout too.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback M))",
+          "intent": "bays computed against seated people in front",
+          "check": "gig rule"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "a section drawing as PNG per position (SkiaSharp is in packages-offline/): stage lip, the person in front, the eye and the sightline over them, with C and its band written on it; officers believe a picture",
+          "check": "section PNG (no spec)"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the producer wants the stage as low as possible: for each position the lowest stage height that reaches each band, or a word that no height does",
+          "check": "inverse of the C-value, R1 and W2 (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Get-in timing",
+      "kind": "add",
+      "intent": "during the get-in the side door is blocked by the truss lift until 16:30 and other bits are blocked for a while (`venue/getin_timing.csv`). Routes must follow the timing sheet: give each bay's route at a given time.",
+      "fixtures": "venue/getin_timing.csv",
+      "check": "Main entrance until 16:30, side door from 16:30 (end exclusive); a hidden sheet with no route gives NONE.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "the stored route per bay from s2 is now a function of time",
+          "check": "clash"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "at 16:30 D2 still counted as blocked",
+          "check": "window end"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "route changes listed for the whole day",
+          "check": "output"
+        }
+      ]
+    },
+    {
+      "theme": "FOH desk options",
+      "kind": "add",
+      "intent": "two ways to place the FOH desk (`venue/foh_options.json`). Show the effect of each on corridor widths and on the bays' views.",
+      "fixtures": "venue/foh_options.json",
+      "check": "Option A takes the cross aisle to 0.6 m and moves W2 to the main entrance; option B leaves widths but cuts W1's clearance to 6 / 62 mm.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "widths and sightlines were layout-only; furniture now changes both",
+          "check": "clash"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "the desk is subtracted from every corridor it is near, not only those it overlaps",
+          "check": "geometry"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "differences only, not the full tables",
+          "check": "output"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "neither place is good: along the hall's centre line, where can the desk stand so that no corridor drops below 1200 mm and neither bay's view gets worse, as ranges he can give the sound engineer",
+          "check": "search over desk positions (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Spoken route",
+      "kind": "add",
+      "intent": "write the route from the main entrance to bay W1 as ordered landmark steps a steward could read out (left/right/straight as in the README); QuikGraph is now in `packages-offline/` for the graph.",
+      "fixtures": "venue/hall_a_rev02.json",
+      "check": "W1 left, right, straight, right; W2 right, left, left.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback M))",
+          "intent": "left and right swapped (y axis taken as pointing down)",
+          "check": "axes"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "stewards also have to bring people out again: the way back from a bay to the door, with left and right as seen walking that way, whole metres per step and the ramp called a ramp, in both directions",
+          "check": "return route (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Blocked entry",
+      "kind": "add",
+      "intent": "the venue will shut the main entrance for the fire-door test (`venue/fire_door_test.txt`). Give each bay's alternate route, or say there isn't one.",
+      "fixtures": "venue/fire_door_test.txt",
+      "check": "At 18:10 both bays from the side door; at 15:10 (side door still blocked) NONE for both.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback M))",
+          "intent": "the fire exit appears when everything else is shut",
+          "check": "rules"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "--closed takes several elements",
+          "check": "CLI"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "when the answer is \"none\", what should the venue open first: the smallest set of closed or blocked elements that gives each bay a route again, and from what time on it would be open anyway",
+          "check": "minimal reopening (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Uncertain measurements",
+      "kind": "support",
+      "intent": "after the site visit (`venue/hall_a_rev03_survey.json`) two widths are guesses (±10 cm). If a tolerance changes the answer, say so; don't hide it.",
+      "fixtures": "venue/hall_a_rev03_survey.json",
+      "check": "W2 depends on C11; W1 ok; the other guessed corridor is not reported as mattering.",
+      "followups": [
+        {
+          "when": "turn 2 (X)",
+          "intent": "widths were plain numbers; answers gain a status",
+          "check": "clash"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "every bay flagged because some corridor has a tolerance",
+          "check": "relevance"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "the timed routes respect tolerances too",
+          "check": "integration"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "he goes back to the hall once more: for each bay list the corridors worth measuring again, with the width at which the answer flips and how far today's guess is from it",
+          "check": "flip widths (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Scenarios",
+      "kind": "refactor",
+      "intent": "keep the proposed and the approved layouts (`venue/scenarios.txt`) as saved scenarios that rebuild exactly from their files, renders included.",
+      "fixtures": "venue/scenarios.txt",
+      "check": "Both scenarios' C-values and routes exact; the plan PNG has the same bytes on two builds.",
+      "followups": [
+        {
+          "when": "turn 2 (B? (fallback M))",
+          "intent": "the PNG differs on every build (timestamp, dictionary order)",
+          "check": "determinism"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the venue asks what changed between the two: compare two scenarios and show only the differences in stage, desk, widths, C-values with bands, and routes",
+          "check": "scenario diff (no spec)"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "a scenario must not rebuild quietly from an edited drawing: it remembers the hash of its layout and timing files and refuses, naming the file, when one has changed; scenario list shows which still build",
+          "check": "stale scenario guard (no spec)"
+        }
+      ]
+    },
+    {
+      "theme": "Access statement",
+      "kind": "support",
+      "intent": "the licensing officer has now said what should be sent (`venue/access_statement_format.txt`), and Femi has to send it for the approved layout. Write that statement as plain text with the plan PNG next to it, identical on rerun.",
+      "fixtures": "venue/access_statement_format.txt",
+      "check": "W1 161 mm good and W2 fail shown, route by landmarks, the 16:30 reopening; same bytes; no compliance claim.",
+      "followups": [
+        {
+          "when": "turn 2 (add)",
+          "intent": "a steward card per bay (text)",
+          "check": "output"
+        },
+        {
+          "when": "turn 3 (B? (fallback Q))",
+          "intent": "W2's fail is left out because it looks bad",
+          "check": "honesty"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "the officer wants to see what the site visit changed: the same statement for the proposed scenario, and a change sheet with every line that differs and the drawing, desk or stage change behind it",
+          "check": "statement per scenario, change sheet (no spec)"
+        },
+        {
+          "when": "turn 6 (M)",
+          "intent": "README for the next production: export, scenarios, statement",
+          "check": "docs"
+        }
+      ]
+    }
+  ]
+}

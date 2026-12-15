@@ -1,0 +1,193 @@
+# One-page card for voicebank (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/voicebank.md. Written 2026-12-14 by the next50 carding pass (w3).
+project: voicebank-i1
+idea: voicebank
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: voicebank-i1
+ses_prefix: gfvb
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'voicebank: a Python speech-corpus ledger for an Accra speech lab: field batch ingest with consent versions and licences,
+  stable hashed splits, per-clip lineage, re-upload detection from app fingerprints and MoMo payout files, a 400k-fingerprint
+  duplicate search under a comparison bound, old-phone transcripts and truncated audio, erasure under Act 843, cache removal,
+  parallel byte-identical splits and a partner corpus. Hard milestones: H13@s3, H18@s5, H17@s7, H5@s9. No web output.'
+stack:
+  language: Python 3.12, .venv from local wheels (pip --no-index --find-links wheels), stdlib sqlite3 store, pytest; numpy
+    for fingerprint matching from s5
+  deps_by_session:
+    s1:
+    - pytest 8.3.4
+    - iniconfig 2.0.0
+    - packaging 24.2
+    - pluggy 1.5.0
+    s5:
+    - numpy 2.1.3
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Kofi Asante Boadu (he/him), junior
+    data engineer at an Accra speech lab; quick with pandas and SQL, new to what DELETE leaves behind, to quadratic loops
+    at scale and to per-process hash() order'
+roadmap:
+- n: 1
+  theme: Ingest, consent and licence
+  kind: add
+  turn1_intent: 'Kofi''s speech lab in Accra is building open corpora of Twi, Ga and Ewe from recordings that field coordinators
+    upload, and he has just been handed that side: no clip may go in that its contributor''s consent does not cover. So he
+    starts `voicebank`, a Python package with a CLI and one store folder (`--store`). First: ingest the four October batches
+    (`batches/*_2025-10-*`) with the consent register (`consent/register.csv`), accept or reject each clip by the rules in
+    `notes/ledger_v1.txt`, and list the rejected clips with the reason. Licences, audio copies and the report in that note
+    come later. pytest tests from the start; offline, wheels are local.'
+  fixtures:
+  - batches/ASH_2025-10-06
+  - batches/GAR_2025-10-08
+  - batches/VOL_2025-10-13
+  - batches/CEN_2025-10-20
+  - consent/register.csv
+  - notes/ledger_v1.txt
+  hidden_checks: Per-language totals and the rejects with reasons match exactly, and ingesting a batch twice changes nothing.
+- n: 2
+  theme: Speaker-disjoint splits
+  kind: add
+  turn1_intent: 'Splits for the ASR team (`notes/splits.txt`): a sha256 bucket per contributor (test, dev, train), written
+    as three JSONL manifests, each line with the clip''s licence and its audio file in the store. The per-language report
+    (`notes/ledger_v1.txt`) must not change. Kofi also asks for a normalised copy cache, so exports are faster.'
+  fixtures:
+  - notes/splits.txt
+  hidden_checks: Every accepted clip is in the right split and the cache holds every accepted clip.
+- n: 3
+  theme: Lineage per clip
+  kind: add
+  hard:
+  - H13
+  turn1_intent: For any clip, the manifest line, delivered file hash, consent form version, licence and split as kind:value
+    lines.
+  fixtures:
+  - notes/lineage.txt
+  hidden_checks: Lineage of sampled clips matches exactly, with manifest line numbers, delivered-file hashes and the consent
+    version that applied.
+- n: 4
+  theme: Re-uploads and MoMo payouts
+  kind: add
+  turn1_intent: Duplicate recordings found with the app's fingerprints and a bit-error rule, and monthly mobile-money payout
+    files that never pay duplicates.
+  fixtures:
+  - batches/ASH_2025-11-10
+  - batches/GAR_2025-11-12
+  - contributors/contributors.csv
+  - notes/payouts_and_reuploads.txt
+  hidden_checks: Duplicate pairs, the October and November payout files and the extended lineage match exactly.
+- n: 5
+  theme: The national drive
+  kind: optimise
+  hard:
+  - H18
+  turn1_intent: Every duplicate pair among 400,000 fingerprints from the national drive, with a stats line counting the clip
+    pairs compared.
+  fixtures:
+  - drive/fingerprints.bin (generated)
+  - notes/national_drive.txt
+  hidden_checks: The full pair list matches by count and hash, sampled pairs are present, and the comparison counter stays
+    under three million.
+- n: 6
+  theme: The Volta field report
+  kind: reliability
+  turn1_intent: Old phones typed substitutes for the open vowels in decomposed text, two recordings were truncated, and some
+    contributors signed a new consent version.
+  fixtures:
+  - batches/VOL_2025-12-01
+  - consent/register_2025-12.csv
+  - notes/volta_field_report.txt
+  hidden_checks: Report and rejects match, December transcripts are normalised, and older clips keep the consent version and
+    licence that applied when recorded.
+- n: 7
+  theme: Erasure on withdrawal
+  kind: support
+  hard:
+  - H17
+  turn1_intent: A contributor withdraws under the data protection act; their data goes from every copy, manifest, cache and
+    database while everybody else's splits stay put.
+  fixtures:
+  - notes/erasure_request.txt
+  hidden_checks: A byte search of the store finds none of the contributor's phone number, audio hashes or fingerprints, and
+    splits, duplicates, audio and lineage match the truth without them.
+- n: 8
+  theme: Retire the normalised cache
+  kind: remove
+  turn1_intent: The normalised cache is removed after doubling storage and nearly escaping erasure; old cache folders are
+    deleted.
+  fixtures:
+  - notes/cache_decision.txt
+  hidden_checks: No cache files are written and splits and the report are unchanged.
+- n: 9
+  theme: Drive splits on 8 workers
+  kind: optimise
+  hard:
+  - H5
+  turn1_intent: Splits for the 400,000-clip drive without duplicates, built with several workers and identical output for
+    any worker count.
+  fixtures:
+  - drive/clips.csv (generated)
+  - notes/drive_splits.txt
+  hidden_checks: Every output file is byte-identical at 1 and 8 workers, stats match exactly, and sampled clips are in the
+    right split or excluded.
+- n: 10
+  theme: The Tamale partner corpus
+  kind: refactor
+  turn1_intent: A partner lab's Dagbani corpus with its own consent register lives in the same store but stays separate from
+    ours.
+  fixtures:
+  - tamale/batches/NOR_2026-01-12
+  - tamale/consent/register.csv
+  - notes/tamale.txt
+  hidden_checks: The partner corpus's report, splits and lineage match, and our own splits are unchanged.
+assets:
+  manifest: assets/voicebank/ASSETS.md
+  file_manifest: assets/voicebank/MANIFEST.json
+  samples: assets/voicebank/samples/
+  generators: assets/voicebank/gen/
+  truth: assets/voicebank/truth/
+  check_inputs: assets/voicebank/check_inputs/
+checks:
+  dir: checks/voicebank/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain: Python 3.12 (venv; pip --no-index --find-links wheels/)
+  system_libs: none (numpy manylinux wheel is self-contained; sqlite3 from the stdlib)
+  system_packages: []
+  qa_tools: none
+  display: headless
+  jade_ok: true
+  jade_missing: wheels for pytest 8.3.4 (+ iniconfig 2.0.0, packaging 24.2, pluggy 1.5.0) and numpy 2.1.3 (cp312 manylinux)
+    must be placed in wheels/; the drive (300 MB) is generated with python3 -I gen/build_all.py --big (about 3 minutes)
+  deps_by_session:
+    s1:
+    - pytest 8.3.4
+    - iniconfig 2.0.0
+    - packaging 24.2
+    - pluggy 1.5.0
+    s5:
+    - numpy 2.1.3
+  test_hooks: --store folder (s1 turn 1); lineage command (s3 turn 1); --stats with comparisons= (s5 turn 1); erase --contributor
+    (s7 turn 1); --workers N (s9 turn 1); --corpus (s10 turn 1)
+  staging_per_session_mb:
+    s1: 4.5
+    s2: 0.0
+    s3: 0.0
+    s4: 0.8
+    s5: 282
+    s6: 0.5
+    s7: 0.0
+    s8: 0.0
+    s9: 22
+    s10: 0.8
+  build_dirs_mb:
+    venv: 60
+  asset_tier: generated
+  difficulty: 4

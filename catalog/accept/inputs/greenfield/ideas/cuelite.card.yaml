@@ -1,0 +1,212 @@
+# One-page card for cuelite (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/cuelite.md. Written 2026-12-14 by the next50 card pass (#48).
+project: cuelite-i1
+idea: cuelite
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: cuelite-i1
+ses_prefix: gfcu
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'cuelite: a C playback engine with Lua 5.4.7 vendored as source for a Berlin museum''s unattended lighting installation:
+  show files with a canonical form, a cue stack with integer crossfades, frames rendered on a simulated 44 Hz clock, ArtDmx
+  output (dumped to files for testing), Lua effects with one state each, a sandbox with instruction budgets and a counting
+  allocator, counted Lua work per render, a schedule with Berlin holidays, CET/CEST and the district''s light permit, an edit
+  console with undo/redo, show format 2 with 16-bit channels and palettes, print logging removed, several stacks with HTP.
+  No web output.'
+stack:
+  language: C11 (GCC 13, make) with Lua 5.4.7 vendored as source
+  deps_by_session:
+    s1:
+    - Lua 5.4.7 source (third_party/lua-5.4.7, MIT)
+persona_hints:
+  role: 'a technical person who builds this for their own work: Jonas Brandt, 36, they, freelance lighting programmer (twelve
+    years on desks, writes C tools) looking after a museum''s permanent installation'
+  place: Berlin, Germany (Berlin public holidays incl. 8 March, CET/CEST, the district office's light permit capping the facade
+    from 22:00 to 06:00, European DMX/Art-Net practice and the Artistic Licence credit)
+roadmap:
+- n: 1
+  theme: Show files, the stack and Art-Net
+  kind: add
+  turn1_intent: 'Jonas is writing `cuelite`, a small, dependable playback engine in C for the lights of the museum''s permanent installation, to replace their weekend Python prototype: the installation runs unattended for months, with nobody in the building at 2 a.m. to press GO. GCC and make only, offline. Nobody can check 44 frames a second by eye, so the first step is the test render: `cuelite render SHOW --frames N --clock sim --out FRAMES` reads shows/foyer.show as docs/SHOW.md says and writes the frames of one GO at frame 0. From docs/PLAYBACK.md that needs only the clock, the crossfade and the frame layout for now.'
+  fixtures:
+  - docs/SHOW.md
+  - docs/PLAYBACK.md
+  - docs/ARTNET.md
+  - shows/foyer.show
+  - scripts/foyer-evening.txt
+  - third_party/lua-5.4.7/
+  - third_party/LUA-LICENSE.txt
+  hidden_checks: The foyer for 600 frames and with an evening script (GO during a fade, BACK, GOTO 4.5, GO past the last cue,
+    a missing cue) gives the truth's frames, channels on every frame and log; a second two-universe show likewise; ArtDmx
+    dumps byte for byte with the sequence wrapping 255 to 1; a show with an unknown fixture refused naming line 34; the README
+    carries the Art-Net credit.
+- n: 2
+  theme: Lua effects
+  kind: add
+  turn1_intent: 'the museum lets visiting designers bring lighting effects, so cues must be able to run Lua: the 5.4.7 in third_party/ compiled into the engine, and the house effects in effects/ playing in shows/hall.show with scripts/hall-rehearsal.txt. From docs/EFFECTS.md that is the `effect` line, what the script sees and the `frame` call for now; first Jonas wants to see the wave, the chase and the candles move in the rendered frames.'
+  fixtures:
+  - docs/EFFECTS.md
+  - effects/
+  - shows/hall.show
+  - scripts/hall-rehearsal.txt
+  hidden_checks: 'The hall rehearsal (flicker, wave, chase and breathe, fades out of effects, BACK restarting effects) gives
+    the truth''s frames, effect channels and log with print lines (after s8: without them); a second hall show with an effect
+    that does not compile gives the truth''s frames and the stop line at its cue''s start.'
+- n: 3
+  theme: Guest scripts cannot hurt the show
+  kind: add
+  hard:
+  - H11
+  turn1_intent: 'at the Glut opening one guest designer''s script froze the whole building (notes/glut-opening.txt; the scripts are in guest/ as sent). The museum will go on letting guests bring scripts, so the engine has to survive them as docs/SANDBOX.md says. Jonas tests it the way they test everything: render shows/glut.show with scripts/glut.txt on the simulated clock, read the stop lines in the log, and expect every frame of the well-behaved effects as if the bad ones were not there.'
+  fixtures:
+  - docs/SANDBOX.md
+  - notes/glut-opening.txt
+  - guest/
+  - shows/glut.show
+  - scripts/glut.txt
+  hidden_checks: 'HARD H11: the Glut show of guest scripts (a spinning loop, a pcall-wrapped loop, a 2 MB string inside pcall,
+    os.execute, a 2-million-entry table, load, a script replacing math.sin, NaN and string values) and a second guest show
+    give the truth''s frames, a channel of every group on every frame, and stop lines with the truth''s frame and reason (instructions,
+    memory, error).'
+- n: 4
+  theme: The facade box at 100 %
+  kind: optimise
+  hard:
+  - H12
+  turn1_intent: 'the facade (shows/facade.show, 96 bars) puts the box in the cellar at 100 % and visitors film the stutter (notes/pi-load.txt). Jonas wants exactly the same frames with the Lua side doing only the effects'' own work. The measure is `--stats` on render as docs/STATS.md says, over scripts/facade-night.txt (4,400 frames), and the targets are the note''s: at most 12,000,000 instructions and 40,000 allocations.'
+  fixtures:
+  - docs/STATS.md
+  - notes/pi-load.txt
+  - shows/facade.show
+  - scripts/facade-night.txt
+  hidden_checks: 'HARD H12: the facade night (96 bars, 4 universes, 4,400 frames on the simulated clock) and a second facade
+    show give the truth''s frames, and the product''s --stats report at most 12,000,000 Lua instructions and 40,000 allocations
+    for each (efficient host 9.2M / 6.8k, naive 26.5M / 1.3M).'
+- n: 5
+  theme: Opening hours, holidays and the permit
+  kind: support
+  turn1_intent: 'nobody presses GO in the building, and the museum office keeps its hours by the Berlin calendar (notes/opening-hours.txt): shows get the schedule section of docs/SCHEDULE.md. First only reading and listing it: `cuelite schedule SHOW --from D --to D` prints the events, caps included, for shows/museum.show, so Jonas can go through March and October with the office before anything plays by itself.'
+  fixtures:
+  - docs/SCHEDULE.md
+  - notes/opening-hours.txt
+  - notes/permit-2026.txt
+  - shows/museum.show
+  hidden_checks: Schedule listings for March 2026, October 2026, spring 2027 and Christmas to New Year equal truth (8 March,
+    Easter holidays, the missing and repeated 02:30); rendering from 21:59:50 on 8 March gives the truth's frames, capped
+    facade and log; the spring and autumn change nights and a Monday-morning restart give the truth's log and frames.
+- n: 6
+  theme: Undo on the console
+  kind: add
+  hard:
+  - H1
+  turn1_intent: 'on the night of 9 June a guest designer deleted cue 12 and changed nine more before anyone noticed, and there was no way back (notes/night-edit.txt). Jonas wants an edit console where every change can be undone back to the start of the session: `cuelite edit SHOW` as docs/EDITING.md says. They test it with `--script FILE`: a few hundred random edits, undo all the way, SAVE, and an empty git diff.'
+  fixtures:
+  - docs/EDITING.md
+  - notes/night-edit.txt
+  hidden_checks: 'HARD H1: 1,500 random edits then undo all and SAVE give the original foyer bytes and the truth''s answers;
+    a mixed edit/save/undo/redo file gives the truth''s show, answers and frames; hall edits with effect lines and 400 edits
+    with 250 undos on a second show give the truth''s files.'
+- n: 7
+  theme: The annex nodes stay dark
+  kind: reliability
+  turn1_intent: 'the new nodes in the annex get packets and stay dark, and the foyer node has been complaining since they were added: the installer''s report is in notes/node-report.txt, the patch in shows/annex.show. Jonas wants the packets of that show right, for every universe in it, as docs/ARTNET.md describes them; they check it on the `--artnet` dump of a render.'
+  fixtures:
+  - notes/node-report.txt
+  - shows/annex.show
+  hidden_checks: The annex packets (subnet 1, net 1, net 127 subnet 15 uni 15) are byte for byte the truth's, packet headers
+    around frame 255 show per-universe sequences and the right SubUni/Net bytes; annex frames and hall packets equal truth.
+- n: 8
+  theme: Effects stop writing to the log
+  kind: remove
+  turn1_intent: 'the facade box''s SD card died, the second one this year, of effect prints nobody reads (notes/sd-card.txt). Jonas and the technical director decided that effects no longer write to the log; `print` in a script has to stay harmless, and the cue lines and stop lines stay in the log.'
+  fixtures:
+  - notes/sd-card.txt
+  hidden_checks: The hall logs have no print lines and keep cue and stop lines; hall frames unchanged; the Glut log keeps
+    every stop line.
+- n: 9
+  theme: Moving heads and show format 2
+  kind: support
+  hard:
+  - H16
+  turn1_intent: 'the new gallery has eight moving heads whose dimmer, pan and tilt are 16-bit, and the designers want percent and named looks (notes/gallery-heads.txt), so there is a show format 2. First the engine plays it: shows/gallery.show rendered as the list of changes in docs/SHOW2.md says. Every format 1 show must go on playing exactly as before; Jonas renders the old ones against frames from before the change.'
+  fixtures:
+  - docs/SHOW2.md
+  - notes/gallery-heads.txt
+  - shows/gallery.show
+  hidden_checks: 'HARD H16: the format 2 gallery (16-bit channels, percent, palettes, an effect on a 16-bit dimmer) gives
+    the truth''s frames and 16-bit values; the upgraded foyer and hall equal truth and the upgraded foyer plays the s1 frames;
+    the format 1 hall and the old evening script give their earlier frames; a format 3 show is refused.'
+- n: 10
+  theme: One box for foyer and facade
+  kind: refactor
+  turn1_intent: 'the foyer and the facade have had a box each, and the door lights in both shows fight each other; the museum wants one box (notes/one-engine.txt). First move: shows/house.show, one show with a foyer and a facade stack, renders with both stacks playing at once and meeting on the door as docs/STACKS.md says, driven by GO, BACK and GOTO from one script. Scripts written for one stack still work. The stack names in the log can wait.'
+  fixtures:
+  - docs/STACKS.md
+  - notes/one-engine.txt
+  - shows/house.show
+  hidden_checks: The two-stack house show gives the truth's frames, log with stack names and door channels (HTP, per-stack
+    fades); a script without stack names drives the first stack with the truth's frames and log.
+assets:
+  manifest: assets/cuelite/ASSETS.md
+  file_manifest: assets/cuelite/MANIFEST.json
+  samples: assets/cuelite/samples/
+  generators: assets/cuelite/gen/
+  truth: assets/cuelite/truth/
+  check_inputs: assets/cuelite/check_inputs/
+checks:
+  dir: checks/cuelite/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+hard_milestones:
+  s3: 'H11 sandboxed scripts: instruction budgets (count hook), a counting allocator, own state per effect, pcall cannot dodge
+    a stop; the Glut and a second guest show rendered on the simulated clock (frames, channels, stop lines) (check_inputs/shows/glut.show,
+    guest-b.show, guest/)'
+  s4: 'H12 counted Lua work: --stats lua_instructions <= 12,000,000 and lua_allocs <= 40,000 over 4,400 simulated frames of
+    two facade shows, frames unchanged (check_inputs/shows/facade.show, facade-b.show; truth/s4_calibration.json)'
+  s6: 'H1 undo: 1,500 random edits then undo all gives the original bytes; mixed edit/undo/redo/save files; hall edits with
+    effects; a second show (check_inputs/edits/)'
+  s9: 'H16 show format 2 with old shows unchanged: gallery frames and 16-bit values, upgrade files and their frames, format
+    1 shows and scripts against earlier truths, format 3 refused (check_inputs/shows/gallery.show, future.show)'
+machine_needs:
+  toolchain:
+    name: gcc
+    version: GCC 13 + GNU make (on jade)
+    tools:
+    - make
+    - cc
+    - ./cuelite
+  system_packages: []
+  system_libs:
+  - libm (with libc)
+  jade_ok: true
+  deps_by_session:
+    s1:
+      vendored:
+      - Lua 5.4.7 source in third_party/lua-5.4.7 (staged as a fixture)
+    s2-s10: {}
+  vendored: third_party/lua-5.4.7 (Makefile, README, src/ of the official release; sha256 of the tarball 9fbf5e28ef86c69858f6d3d34eccc32e911c1a28b4120ff3e84aaa70cfbf1e30),
+    staged in s1
+  check_host_tools:
+  - python3
+  - sh, cp, rm, mkdir, cat, sha256sum (adapter copies and frame hashes)
+  display: headless
+  network: none (the live Art-Net mode is never used by a check)
+  staging_per_session_mb:
+    s1: 1.1
+    s2: 0.02
+    s3: 0.02
+    s4-s10: 0.01
+  build_dirs_mb:
+    objects + binary: 3
+    rendered frames in tests: 20
+  difficulty: 5
+  asset_tier: generated (seeded) + hand-written docs and Lua scripts + vendored Lua source
+  check_runtime_note: renders run on the simulated clock; the 4,400-frame facade renders with ~25 effects take seconds in
+    C (allow up to 15 minutes); the Glut show must finish although its scripts try not to

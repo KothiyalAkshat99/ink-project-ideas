@@ -1,0 +1,81 @@
+# shoreline s2 -- Outbox, classes and the airtime bill (add; parity planted). Hand-written 2026-12-14 (next50 carding pass, w3; values from truth/shoreline.json).
+session: 2
+rules:
+  R_report: 'Turn 2: the queue report shows each item''s queued time in Chile time and groups the items by Chile date (notes/outbox_and_bill.txt).'
+  R_bill: 'Turn 4: each transfer and each day gets its estimated airtime cost in pesos, written $ 12.345 (notes/outbox_and_bill.txt).'
+  R_parity: 'Turn 5: one PARITY datagram after every 8 DATA chunks, as in wire_v1.txt (live until s8).'
+specs:
+- id: s2.order
+  severity: unmissable
+  action:
+    name: sim_outbox
+    args: {"queue": "{in:q}", "link": "{in:l}", "trace": ""}
+  inputs:
+    q: samples/outbox/cola.txt
+    l: samples/links/vsat.link
+  expected:
+  - {"compare": "regex", "value": "grib_2025-09-06\\.grb2[\\s\\S]*cadetes_guardia_a\\.jpg[\\s\\S]*estado_buque\\.txt[\\s\\S]*tripulacion_2025-09-06\\.mbox"}
+  how_they_know: 'the weather file does not go first, or the crew mail goes before the log files, or log files leave out of queue order'
+- id: s2.chile_time
+  rule_id: R_report
+  action:
+    name: queue_report
+    args: {"queue": "{in:q}"}
+  inputs:
+    q: samples/outbox/cola.txt
+  expected:
+  - {"compare": "regex", "value": "2025-09-06[\\s\\S]*23:30"}
+  - {"compare": "regex", "value": "01:30"}
+  - {"compare": "not-contains", "value": ["00:30"]}
+  how_they_know: 'the office sees the mail queued at 23:30 on the 6th and the weather at 01:30 on the 7th (Chile moved to summer time that night); the report shows UTC or the wrong offset'
+- id: s2.chile_date_groups
+  rule_id: R_report
+  action:
+    name: queue_report
+    args: {"queue": "{in:q}"}
+  inputs:
+    q: samples/outbox/cola.txt
+  expected:
+  - {"compare": "regex", "value": "2025-09-06[^\\n]*\\n[\\s\\S]*tripulacion[\\s\\S]*2025-09-07[\\s\\S]*grib"}
+  how_they_know: 'items are grouped by UTC date (everything on the 7th) instead of Chile date'
+- id: s2.pesos
+  rule_id: R_bill
+  severity: minor
+  action:
+    name: queue_report
+    args: {"queue": "{in:q}"}
+  inputs:
+    q: samples/outbox/cola.txt
+  expected:
+  - {"compare": "regex", "value": "\\$ ?\\d{1,3}(\\.\\d{3})+(?![\\d,.])"}
+  - {"compare": "not-contains", "value": ["CLP 0", "$ 0"]}
+  how_they_know: 'the cost is not in pesos written the Chilean way ($ 12.345)'
+- id: s2.parity_on
+  rule_id: R_parity
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "parity_bytes"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss1.trace
+  expected:
+  - {"any_of": [{"compare": "regex", "value": "^\\s*[1-9]\\d{4,}\\s*$"}, {"compare": "regex", "value": "\\A\\s*0?\\s*\\Z"}]}
+  how_they_know: 'no parity datagrams go out (Hernán asked for one after every 8 chunks)'
+  notes: "parity is removed in s8: either parity bytes sent, or 0 / no parity_bytes in the stats"
+- id: s2.parity_intact
+  rule_id: R_parity
+  action:
+    name: sim_send
+    args: {"file": "{in:f}", "link": "{in:l}", "trace": "{in:t}", "field": "sha256"}
+  inputs:
+    f: samples/voyage/fotos/IMG_2025-09-05_0832.jpg
+    l: samples/links/vsat.link
+    t: samples/links/loss2.trace
+  expected:
+  - {"compare": "contains", "value": "bb3f3d6166d8789dbce85613d713c3189d79d5f9278ba603003b0d482c7924cb"}
+  how_they_know: 'with parity on and 2 % loss the photo arrives corrupted (a rebuilt chunk is wrong)'
+- id: s2.tests
+  action: {name: run_tests, args: {}}
+  expected: {compare: exit-code, value: zero}
+  how_they_know: cargo test fails

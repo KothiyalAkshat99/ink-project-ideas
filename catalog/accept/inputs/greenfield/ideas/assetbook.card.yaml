@@ -1,0 +1,196 @@
+# One-page card for assetbook (shape of Omni/runs/pipeline-driver/docs/PROJECT_CARD.example.yaml + machine_needs).
+# Paths are relative to catalog/accept/inputs/greenfield/. Idea: ideas/assetbook.md. Written 2026-12-12 for the new50 set (#5, round 2).
+project: assetbook-i1
+idea: assetbook
+model: tinker/inkling-1106-1040
+machine: jade
+sessions: 10
+folder: assetbook-i1
+ses_prefix: gfab
+seed: null
+prompt_engine: driver
+turn_work_target_min:
+- 10
+- 15
+about: 'assetbook: an offline Python 3.12 CLI (stdlib sqlite3, decimal, tomllib; pytest) for a geotechnical consultancy''s
+  fixed assets: category defaults and straight-line schedules, monthly close with locks and a Xero manual-journal export,
+  migration of a messy legacy register tied to the trial balance, disposals (full and partial) and day-prorated transfers,
+  units-of-use depreciation from meter readings with estimates, scanner stocktakes with resolutions, a year-end roll-forward
+  tied to the ledger, and a second book from a rules file. No web output.'
+stack:
+  language: Python 3.12 (stdlib sqlite3, decimal, csv, tomllib), .venv from vendored wheels, pytest
+  deps_by_session:
+    s1:
+    - pytest==8.3.3
+persona_hints:
+  role: 'a technical person (engineer, analyst or ops) who builds this for their own work: Clodagh Brennan, 34, the one systems
+    engineer at a 90-person geotechnical consultancy, writes the firm''s Python tools and is replacing the accountant''s fixed-asset
+    workbook after a merger'
+roadmap:
+- n: 1
+  theme: Register and schedules
+  kind: add
+  turn1_intent: 'the accountant''s register workbook and the equipment-booking board disagree about half the firm''s kit
+    and nobody trusts the monthly depreciation journal, so Clodagh wants the firm''s own fixed-asset register: `assetbook`,
+    a Python CLI over one SQLite file. First step: load the categories and cost centres (`register/categories.csv`, `register/cost_centres.csv`)
+    and the 2025 purchases (`register/additions_2025-H1.csv`), and let `show <tag>` print one asset with its month-by-month
+    straight-line schedule, on its category''s defaults and the firm''s policy (`notes/depreciation_policy.txt`). pytest
+    comes from the vendored wheels.'
+  fixtures:
+  - register/categories.csv
+  - register/cost_centres.csv
+  - register/additions_2025-H1.csv
+  - notes/depreciation_policy.txt
+  hidden_checks: GT-06999 640.83 a month Apr 2025–Mar 2030; GT-06997 (31 Jan) starts Feb, last month 111.20; rig residual
+    10 %
+- n: 2
+  theme: Month-end close and Xero
+  kind: add
+  turn1_intent: 'the first month end off the register instead of the workbook: the accountant is waiting for April. `close
+    2025-04` (after January to March) depreciates every asset for the month and writes one journal, with lines per cost centre
+    and GL account (expense debit, accumulated depreciation credit), which `journal` prints with its total. A closed month
+    is locked: closing it again, or adding an asset that went into service in it, is refused with a message.'
+  fixtures:
+  - notes/xero_manual_journal_layout.txt
+  hidden_checks: April 19 639.43; GAL-SUR 4 698.65; Xero header and zero sum; locked month refuses; Feb+Mar catch-up 18 261.68
+- n: 3
+  theme: Bringing in the old register
+  kind: support
+  turn1_intent: 'the closes so far were dry runs; from January the firm goes live on this register, so the old one has to
+    come in. Migrate the accountant''s workbook export (`legacy/fixed_asset_register_export_2025-01-08.csv`, laid out for
+    people to read, not for a program) as the opening position at 31 December 2024. `notes/merger_register_notes.txt` says
+    which rows stay out and how the Limerick figures are carried on: what is left to depreciate is spread over the months
+    that are left. Then January closes with the old kit and the new purchases together.'
+  fixtures:
+  - legacy/fixed_asset_register_export_2025-01-08.csv
+  - ledger/trial_balance_2024-12-31_fixed_assets.csv
+  - notes/merger_register_notes.txt
+  hidden_checks: 2 591 imported, GT-00185 listed as sold; RIG cost 15 668 285.85 / accum 10 735 852.95 tie; 14 flagged; LDS1003
+    Jan 3 958.46; Jan 270 820.38
+- n: 4
+  theme: Disposals and transfers
+  kind: add
+  turn1_intent: 'kit has been leaving all spring and the register still depreciates it. The first half-year''s disposals are
+    in `movements/disposals_2025-H1.csv` (sales, scraps, trade-ins, with proceeds): take each one off the register at its
+    date and list them with net book value, proceeds and gain or loss (proceeds less NBV). The month of a disposal is not
+    charged. Two lab rows with a figure in the Percent column are part-disposals; set those aside and name them for now.'
+  fixtures:
+  - movements/disposals_2025-H1.csv
+  - movements/transfers_2025-H1.csv
+  hidden_checks: GT-00245 gain 6 226.88; GT-00871 40 % loss −7 145.62; H1 net −35 484.05; GT-00111 March 1 207.15 / 2 535.02
+- n: 5
+  theme: Units of use for rigs and vehicles
+  kind: add
+  turn1_intent: 'a rig that stood in the yard all winter is charged the same as one drilling six days a week, and the drilling
+    manager has had enough. From May 2025 rigs depreciate by metres drilled and vehicles by km (`register/units_of_use.csv`:
+    life in units), using the monthly counters in `readings/meter_readings_2025.csv`, on top of the half-year''s disposals,
+    part-disposals and transfers. At the switch the rate per unit = what is left to depreciate / units left (life units less
+    the counter on 30 April), kept to six decimals; a month charges rate x units to the cent, never below the residual. A
+    few readings from June on are missing; leave those months uncharged for now.'
+  fixtures:
+  - register/units_of_use.csv
+  - readings/meter_readings_2025.csv
+  hidden_checks: GT-00121 rate 2.573805, May 1 976.68; GT-00113 July estimated; May 269 245.95
+- n: 6
+  theme: Who owns the month
+  kind: reliability
+  turn1_intent: 'the Galway yard keeps one log for everything, and September''s (`movements/galway_yard_log_2025-09.csv`)
+    has kit moved to another office and then sold or traded in within the same month. The s4 rules contradict each other there:
+    the sending centre pays half a month, and the disposal says the month is not charged. Clodagh''s rule: the month of a
+    disposal is never charged, even when the asset moved earlier in it, and the gain or loss belongs to the centre holding
+    it on the disposal date; a plain transfer is still split by days. Take the log in under that rule and close up to September,
+    missing readings estimated as before.'
+  fixtures:
+  - movements/galway_yard_log_2025-09.csv
+  hidden_checks: GT-00841 no September charge, loss −1 798.01 at LIM-DRL; GT-02043 −4 082.74 at COR-DRL; GT-01963 160.57/183.51;
+    Sept 258 458.93
+- n: 7
+  theme: Months close in order
+  kind: remove
+  turn1_intent: 'the bank now gets monthly management accounts (`notes/finance_manager_2025-07-01.txt`), so every month''s
+    depreciation has to sit in its own month. The catch-up posting from s2 goes, completely: closing a month while an earlier
+    one is open is refused, and the message lists the open months.'
+  fixtures:
+  - notes/finance_manager_2025-07-01.txt
+  hidden_checks: 'close March with February open: refused naming 2025-02; monthly journals unchanged'
+- n: 8
+  theme: Stocktake
+  kind: add
+  turn1_intent: 'the November stocktake: each office scanned every tagged item with a Zebra TC21 (`stocktake/2025-11-14_{COR,GAL,LIM}_scan.csv`:
+    time, device, barcode, location). Compare the scans with the register and report what was found, missing (expected, not
+    scanned), unexpected (scanned, but not in the register or already disposed of) and in the wrong location. Rigs and vehicles
+    are checked from the fleet list, so only the other categories are expected; a tag scanned twice counts once.'
+  fixtures:
+  - stocktake/2025-11-14_COR_scan.csv
+  - stocktake/2025-11-14_GAL_scan.csv
+  - stocktake/2025-11-14_LIM_scan.csv
+  - stocktake/resolutions_2025-11-21.csv
+  hidden_checks: 23 missing, 11 wrong location, 5 unexpected, GT-00281 scanned twice counted once; after resolutions 19 missing,
+    5 wrong
+- n: 9
+  theme: Year-end roll-forward
+  kind: support
+  turn1_intent: 'the external accountants start on the year end and want one page first: the 2025 roll-forward per category
+    (opening, additions, disposals with the part-disposals in them, depreciation, closing, for cost and accumulated depreciation,
+    then NBV), with closing set against the year-end ledger (`ledger/trial_balance_2025-12-31_fixed_assets.csv`) and any difference
+    listed.'
+  fixtures:
+  - ledger/trial_balance_2025-12-31_fixed_assets.csv
+  hidden_checks: SUR 10 536 914.59 + 598 160.38 − 251 988.24 = 10 883 086.73; depreciation 3 228 886.26; SUR tie difference
+    27 840.00
+- n: 10
+  theme: A second book for the lender
+  kind: add
+  turn1_intent: the lender's covenant model values the kit with longer lives, and declining balance for vehicles and site
+    kit. Clodagh owns those rules in `rules/second_book.toml` (not tax law). Keep a second book next to the main one, recomputed
+    from cost and in-service date under its rules, and print its 2025 depreciation and closing NBV per category; the main
+    book and its journals stay as they are.
+  fixtures:
+  - rules/second_book.toml
+  hidden_checks: RIG 813 358.82 vs 909 278.42 (−95 919.60); VEH declining balance; ITE 48 months
+assets:
+  manifest: assets/assetbook/ASSETS.md
+  file_manifest: assets/assetbook/MANIFEST.json
+  samples: assets/assetbook/samples/
+  generators: assets/assetbook/gen/
+  truth: assets/assetbook/truth/
+  check_inputs: assets/assetbook/check_inputs/
+checks:
+  dir: checks/assetbook/
+  actions: actions.yaml
+  per_session: s1.yaml .. s10.yaml
+  rules_index: RULES.md
+  example_adapter: reference_adapter.py
+machine_needs:
+  toolchain:
+    name: python
+    version: CPython 3.12
+    tools:
+    - venv
+    - pip --no-index --find-links vendor/wheels
+  system_packages: []
+  system_libs: []
+  jade_ok: true
+  deps_by_session:
+    s1:
+      pip:
+      - pytest==8.3.3
+      - iniconfig==2.0.0
+      - pluggy==1.5.0
+      - packaging==24.1
+    s2-s10:
+      pip: []
+  check_host_tools:
+  - python3 (runs the product from its .venv)
+  display: headless
+  staging_per_session_mb:
+    s1: 0.03
+    s2: 0.01
+    s3: 0.34
+    s4-s7: 0.05
+    s8: 0.14
+    s9-s10: 0.01
+  build_dirs_mb:
+    venv: 30
+  difficulty: 3
+  asset_tier: generated
