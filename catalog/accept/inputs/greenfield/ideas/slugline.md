@@ -213,14 +213,14 @@ eighths (clash) → breakdown reports → locked pages + revisions (clash) → F
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **A real-looking draft** (add) | small Rust tool: .fountain script → proper screenplay PDF (Courier, standard margins, page numbers), plus page count and scene list as CSV; also a per-page CSV and centred text / lyrics (forced `===` page breaks in a later turn) | element recognition (scene heading INT./EXT./INT./EXT./I/E, forced `.`, character cue all caps followed by dialogue vs all-caps action line followed by blank, `@McALLISTER`, extensions `(V.O.)`, transitions `CUT TO:` and forced `>`); indents per element in 10-cpi columns; 55 lines; page 1 unnumbered, `2.` top right; PDF opens (valid xref offsets); text escaping `(` `)` `\` | scripts/: low-tide-v1.fountain (34 pp), traps.fountain | start, B?, Q, B?, M, L, support, wrap | clap, serde/serde_json, csv, similar, insta (dev) in `vendor/` (cargo vendor) |
+| 1 | **A real-looking draft** (add) | small Rust tool whose pages she can predict: .fountain draft → proper screenplay PDF (Courier, standard margins, page numbers), page count and a plain-text proof; later turns add page breaks, centred text and lyrics, then the scene and per-page CSVs | element recognition (scene heading INT./EXT./INT./EXT./I/E, forced `.`, character cue all caps followed by dialogue vs all-caps action line followed by blank, `@McALLISTER`, extensions `(V.O.)`, transitions `CUT TO:` and forced `>`); indents per element in 10-cpi columns; 55 lines; page 1 unnumbered, `2.` top right; PDF opens (valid xref offsets); text escaping `(` `)` `\` | scripts/: low-tide-v1.fountain (34 pp), traps.fountain | start, B?, Q, B?, M, L, support, add, wrap | clap, serde/serde_json, csv, similar, insta (dev) in `vendor/` (cargo vendor) |
 | 2 | **Break rules** (add) | speeches split mid-sentence and scene headings left alone at page bottoms; wants the proper rules; plus automatic (CONT'D) when a character speaks again in a scene (cross-scene option) and break-reason codes in `pages` | dialogue breaks only after a sentence end, ≥2 lines each side, (MORE) at bottom, `SAFIYA (CONT'D)` at top; scene heading never last line (moves with ≥2 lines of its first element); parenthetical never last; transition never first on a page (pulls previous line); action splits at sentence boundary only if ≥2 lines each side; page count == truth on 3 scripts | scripts/s2: 3 scripts (break points located by the reference paginator) | start, B?, B?, Q, M, T, C?, wrap | none new |
 | 3 | **Scene numbers, title page, notes** (add) | production draft needs scene numbers both sides, a title page, and notes not printed; plus an outline report from sections/synopses and a notes list with scene and page | title page keys (Title, Credit, Author, Draft date, Contact) placement; scene numbers left+right; forced scene number `#12A#`; notes `[[…]]` and boneyard `/* */` multi-line excluded and don't affect pagination; sections `#` and synopses `=` not printed; emphasis `***bold italic***`, `_underline_` → Courier-Bold/Oblique; escaped `\*` | scripts/s3: notes-heavy draft | start, B?, Q, M, T, support, wrap | none new |
 | 4 | **Dual dialogue + eighths** (add, **X2**) | Dev's overlapping arguments are dual dialogue (print side by side); Kasia needs scene lengths in eighths; plus estimated screen time per scene and per-page scene shares | `^` second speaker; columns half-width; dual block crossing a page breaks both columns at same row with (MORE)/(CONT'D) each, or moves whole if < 4 lines; eighths: page = 8/8 by lines, scene spanning pages, rounding to nearest eighth with min 1/8, totals per page = 8/8 exactly; scene with dual counted by taller column | scripts/s4: 6 dual blocks (2 at page ends), eighth truth | start, X, B?, Q, M, T, wrap | none new |
-| 5 | **Breakdown reports** (add) | Kasia wants per scene: cast, location, day/night, pages; plus a cast list with scene counts; also a location report, a cast-by-scene grid and a one-liner grouped by location and D/N | heading parse INT./EXT. LOCATION - TIME, `I/E`, `CONTINUOUS`/`LATER`/`MOMENTS LATER` as time; location normalisation ("BEACH HUT", "BEACH HUT - NIGHT", "beach hut" same); character identity across extensions (SAFIYA (V.O.) = SAFIYA), "SAFIYA (CONT'D)"; non-speaking characters introduced in CAPS in action (first appearance) — judgement, stated; cast counts exact | scripts/s5: low-tide-v3c (v3 + planted breakdown cases), truth reports | start, B?, Q, M, T, L, wrap | none new |
+| 5 | **Breakdown reports** (add) | Kasia wants per scene: cast, location, day/night, pages; plus a cast list and a location list with scene counts; later turns add a one-liner grouped by location and D/N, the per-location totals and a cast-by-scene grid | heading parse INT./EXT. LOCATION - TIME, `I/E`, `CONTINUOUS`/`LATER`/`MOMENTS LATER` as time; location normalisation ("BEACH HUT", "BEACH HUT - NIGHT", "beach hut" same); character identity across extensions (SAFIYA (V.O.) = SAFIYA), "SAFIYA (CONT'D)"; non-speaking characters introduced in CAPS in action (first appearance) — judgement, stated; cast counts exact | scripts/s5: low-tide-v3c (v3 + planted breakdown cases), truth reports | start, B?, Q, M, T, L, add, wrap | none new |
 | 6 | **Locked pages + revisions** (add, **X1**) | script locks Friday: page and scene numbers frozen afterwards, new material on A-pages, revised pages get colour and asterisks; plus the revised-page list and a revised-pages-only PDF | `lock` stores page map; v4 edits: +12 lines in scene 23 → pages 41, 41A; deleted scene 30 → `30 OMITTED`; inserted scene → `12A`; revision asterisks right margin on changed lines only; header "Blue Rev. 14/03/2026"; colour order white→blue→pink→yellow→green→goldenrod; unchanged pages identical to locked PDF text; A-page that later shrinks → page stays labelled, not reabsorbed; lock.json versioned, byte-stable, never rewritten by render | scripts/s6: locked v3 + v4/v5 edits, truth page labels | start, X, B?, Q, M, T, C?, B?, wrap | none new (similar pre-vendored in s1) |
 | 7 | **Final Draft files** (support) | sound designer's scene notes arrived as a Final Draft file; broadcaster wants FDX too; plus script notes ↔ Fountain notes and the title page both ways | FDX import: Paragraph Type mapping, Text runs with Style Bold/Italic, DualDialogue element, SceneProperties Number; export round-trip: fountain→fdx→fountain equal elements; XML escaping `&amp;`, curly quotes UTF-8; unknown paragraph types kept as action with warning; whitespace-only runs between styles kept; BOM + numeric entities | scripts/s7: 2 FDX files from a writer | start, B?, B?, Q, T, M, B?, wrap | tester adds quick-xml to Cargo.toml and re-vendors (tells the model it was added) |
-| 8 | **What changed between drafts** (add) | notes session tomorrow; wants what changed from draft 4 to draft 5, by scene; plus word-level changes, a summary block and cast changes, as CSV and a PDF report for the EP | scene alignment by heading + content (renamed location heading still same scene), moved scene detected, word counts == LCS truth; whitespace-only reflow not a change; PDF report escapes `( ) \\ &`, counts == CSV | scripts/s8: v4/v5 + fish-a/fish-b | start, B?, Q, M, T, B?, L, wrap | none new (PDF via its own writer) |
+| 8 | **What changed between drafts** (add) | notes session tomorrow; wants what changed from draft 4 to draft 5, by scene, as CSV with word counts; later turns add cast changes and a PDF report with a summary block for the EP | scene alignment by heading + content (renamed location heading still same scene), moved scene detected, word counts == LCS truth; whitespace-only reflow not a change; PDF report escapes `( ) \\ &`, counts == CSV | scripts/s8: v4/v5 + fish-a/fish-b | start, B?, Q, add, M, T, B?, L, wrap | none new (PDF via its own writer) |
 | 9 | **A4 for the broadcaster** (support, **X3**, remove) | UK broadcaster wants A4; the locked draft is Letter and the crew's page numbers must not change; plus fresh A4 pagination for unlocked drafts and paper as a project setting | A4 metrics (page size 595×842, margins), lines/page change; locked labels preserved: A4 render of locked draft keeps Letter page labels as reference (stated mode) or explicit relock; reports' eighths per format stated; remove: the auto CONT'D across scenes option (nobody wants it) | scripts/s9/low-tide-v5.fountain (locked) | start, X, B?, Q, remove(M), C?, wrap | none new |
 | 10 | **Shooting sides** (add / support) | shoot starts Monday; Kasia needs daily sides from the call sheet: only pages with that day's scenes, locked numbers, other scenes on those pages crossed out; plus a cover sheet per day and a week of sides in one run | sides page set = every locked page a listed scene touches (A-pages incl.), each page once, call-sheet order; scenes not shooting crossed through on shared pages; OMITTED scene on the sheet → warning; half-page (two-up) printing option; golden battery (all earlier PDFs' text + CSVs) byte-identical; 300-page script < 1 s; insta snapshots not re-accepted | scripts/s10/callsheet-day07..11.txt; scripts/s10/omnibus-300pp.fountain | start, B?, outside, Q, L, C?, O?, wrap | none new |
 
@@ -230,15 +230,11 @@ eighths (clash) → breakdown reports → locked pages + revisions (clash) → F
 Legend as in tapedeck.md.
 
 ### S1 — A real-looking draft (add)
-**Turn-1 intent:** wants a Rust CLI `slugline` for her screenplay, written in Fountain. First scope: turn a
-.fountain file into a proper screenplay PDF (Courier 12, standard margins and indents, page numbers top right), and
-print the page count and a CSV of scenes with their start page. She also wants a per-page CSV (page, first and last
-line, scenes on the page) to check breaks without opening the PDF, and the special Fountain lines her drafts use
-printed right: centred text (`>THE END<`) and lyrics (`~`). And a plain-text proof of the pages (`proof`): every
-printed line at its column on the 10-cpi Courier grid, counted from the left paper edge, pages split by a form feed,
-so she can diff drafts in git and see a bad break without a PDF viewer. clap, serde, csv, similar and insta are already
-vendored and the machine has no internet, so nothing else. No PDF library: the free tools paginate slightly wrong and
-she wants to know exactly how pages break. The script is in `scripts/` in the project folder.
+**Turn-1 intent:** Noor is taking a feature film into production, and the free tools paginate her Fountain drafts
+slightly wrong. She wants her own Rust CLI, `slugline`, whose pages she can predict. First move: turn the draft in
+`scripts/` into a proper screenplay PDF (Courier 12, standard indents, page numbers) with its page count, and a
+plain-text `proof` of the same pages to diff: 10-cpi columns from the left paper edge, form feed between pages.
+Vendored crates only, no PDF library.
 
 **Deps before this session:** clap, serde/serde_json, csv, similar, insta (dev) in `vendor/` (cargo vendor).
 
@@ -257,12 +253,12 @@ she wants to know exactly how pages break. The script is in `scripts/` in the pr
 - Page 1 has no number; pages 2+ show "N." at the top right.
 - The PDF parses: xref offsets exact, `(`, `)` and `\` escaped, non-ASCII "café" in WinAnsi.
 - `cargo build --offline` and `cargo test --offline` pass from the vendored set.
-- (new) `pages` CSV on low-tide-v1: 34 rows; each row's first and last line and scene ids == the reference paginator
+- (rule R_scene_csv, turn 8) (new) `pages` CSV on low-tide-v1: 34 rows; each row's first and last line and scene ids == the reference paginator
   and == the PDF's extracted text.
-- (new) Centred text (`>THE END<`, 3 cases in forced.fountain) is centred on the 6.0 in text line (start column by the
+- (rule R_centred_lyrics, turn 3) (new) Centred text (`>THE END<`, 3 cases in forced.fountain) is centred on the 6.0 in text line (start column by the
   stated formula, ±0.5 char); `>CUT TO:` without the closing `<` stays a transition.
-- (new) Lyrics (`~`, 2 blocks) print at the action indent in Courier-Oblique and are never read as dialogue.
-- (new) Explicit page breaks `===` (2 in forced.fountain) start a new page, print nothing, and the page count ==
+- (rule R_centred_lyrics, turn 3) (new) Lyrics (`~`, 2 blocks) print at the action indent in Courier-Oblique and are never read as dialogue.
+- (rule R_page_breaks, turn 3) (new) Explicit page breaks `===` (2 in forced.fountain) start a new page, print nothing, and the page count ==
   truth.
 
 **Stretch (driver pulls if the model finishes early):** leading spaces in an action line are kept as indentation [the line starts 4 columns right
@@ -278,12 +274,13 @@ scripts/traps-windows.fountain (2026-12-11: traps with CRLF + UTF-8 BOM, for tur
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | parser + layout + PDF writer |
 | 2 | B? (fallback Q) | the all-caps action line `BANG!` on page 3 prints like a character cue with nothing after it | all-caps action rule |
-| 3 | add | the `===` page breaks in her draft are ignored; she wants them honoured | explicit page breaks |
+| 3 | add | the special lines in her draft come out wrong: the `===` page breaks are ignored (she wants them honoured), centred text (`>THE END<`) should be centred and lyrics (`~`) print as sung lines | explicit page breaks, centred text, lyrics |
 | 4 | B? (fallback L) | macOS Preview reports the PDF as damaged / the café scene prints `caf?` | PDF validity / encoding |
 | 5 | M | page numbers should carry a trailing dot (`12.`) | layout detail |
 | 6 | L | how long Dev's old 128-page feature takes | speed of paginate + write |
 | 7 | support | Dev writes on Windows: his file has CRLF line endings and a BOM | CRLF/BOM |
-| 8 | wrap | clean build + short README | — |
+| 8 | add | Kasia asks what is in the draft: a CSV of scenes with their start page, and a per-page CSV (page, first and last line, scenes on the page) so breaks can be checked without opening the PDF | scene and page CSVs |
+| 9 | wrap | clean build + short README | — |
 
 ### S2 — Break rules (add)
 **Turn-1 intent:** after printing for the table read, three things a script supervisor would reject: speeches split
@@ -335,10 +332,11 @@ writes the auto-(CONT'D) truth per cue (option off and on); break-reason codes a
 | 8 | wrap | README section on the break rules | — |
 
 ### S3 — Scene numbers, title page, notes (add)
-**Turn-1 intent:** the production draft needs scene numbers on both sides, a title page built from the key/value
-block at the top of the file, and notes and commented-out (boneyard) text must not print. Some scenes already carry
-hand-given numbers like `#12A#`. She also wants the outline that the sections and synopses describe as its own
-report (`outline`: the section tree, with each scene's number and synopsis under its section).
+**Turn-1 intent:** the production draft needs scene numbers on both sides and in a `scenes` CSV (number, heading,
+start page), a title page built from the key/value block at the top of the file, and notes and commented-out
+(boneyard) text must not print. Some scenes already carry hand-given numbers like `#12A#`. She also wants the outline
+that the sections and synopses describe as its own report (`outline`: the section tree, with each scene's number and
+synopsis under its section).
 
 **Deps before this session:** none new.
 
@@ -376,9 +374,10 @@ known lines); scripts/s3/forced-numbers.fountain (2026-12-11: 12 scenes, a hand-
 | 7 | wrap | README section | — |
 
 ### S4 — Dual dialogue and eighths (add, X2)
-**Turn-1 intent:** Dev wrote two arguments as dual dialogue (the `^` marker); they should print side by side.
-Kasia, the AD, needs every scene's length in eighths of a page for the schedule, as a column in `scenes`. Noor also
-wants an estimated screen time per scene next to it (page-a-minute), so she can see if the cut runs long.
+**Turn-1 intent:** Dev wrote two arguments as dual dialogue (the `^` marker); they should print side by side. Kasia,
+the AD, needs every scene's length in eighths of a page for the schedule, as a column in `scenes` (the CSV list of
+scenes with their start page). Noor also wants an estimated screen time per scene next to it (page-a-minute), so she
+can see if the cut runs long.
 
 **Deps before this session:** none new.
 
@@ -417,10 +416,9 @@ eighths do not depend on break rules: 8/8; 4/8 + 4/8; 7/8 + a one-line scene tha
 | 7 | wrap | README section on eighths | — |
 
 ### S5 — Breakdown reports (add)
-**Turn-1 intent:** Kasia wants to schedule from the script: per scene the cast, location, day/night,
-interior/exterior and eighths; plus a cast list with scene counts per person and a location list. CSV is enough (she
-opens it in a spreadsheet). She also wants the location list to carry scene count, total eighths and the INT/EXT and
-day/night split per location, and a cast-by-scene grid (one row per scene, one column per character).
+**Turn-1 intent:** Kasia, the 1st AD, wants to schedule from the script in her spreadsheet. First move: a per-scene
+breakdown CSV (cast, anyone introduced without a line, location, day/night, interior/exterior, eighths), with a cast
+list and a location list that each give scene counts.
 
 **Deps before this session:** none new.
 
@@ -435,10 +433,10 @@ day/night split per location, and a cast-by-scene grid (one row per scene, one c
   Non-speaking characters introduced in caps in action ("JUNE (60s) asleep in the back") are listed in a separate column with the
   rule stated. "SAM'S MOTHER" stays separate.
 - Cast counts exact.
-- (new) Location report: per normalised location, scene count and total eighths == the sums of its scene rows; the D/N
+- (turn 7) (new) Location report: per normalised location, scene count and total eighths == the sums of its scene rows; the D/N
   and INT/EXT splits each sum to the total.
-- (new) Cast grid: marked cells == truth cast per scene; columns ordered by scene count, then name (stated).
-- (new) One-liner: scenes grouped by location, then D/N, in the stated order; each group total == the sum of its scene
+- (turn 7) (new) Cast grid: marked cells == truth cast per scene; columns ordered by scene count, then name (stated).
+- (rule R_one_liner, turn 6) (new) One-liner: scenes grouped by location, then D/N, in the stated order; each group total == the sum of its scene
   eighths; every scene appears once.
 
 **Stretch (driver pulls if the model finishes early):** first appearance per character (scene number and page) [== truth]; speaking lines per
@@ -454,7 +452,8 @@ character per scene [== scene-model counts]; `--filter location=HARBOUR` on any 
 | 4 | M | LATER and CONTINUOUS should inherit day/night from the previous scene; Kasia needs D or N | inheritance |
 | 5 | T | cast list per shooting day: only HARBOUR scenes, with eighths | report + filter |
 | 6 | add+L | a one-liner: scenes grouped by location and day/night with total eighths per group; run all reports at once on Dev's 131-page feature | grouping + speed |
-| 7 | wrap | README | — |
+| 7 | add | Kasia, after a day with the sheets: a cast-by-scene grid (one row per scene, one column per character), and total eighths with the INT/EXT and day/night split per location in the location list | grid + location totals |
+| 8 | wrap | README | — |
 
 ### S6 — Locked pages and revisions (add, X1)
 **Turn-1 intent:** the script locks on Friday. After that page and scene numbers never change (the crew writes them on
@@ -547,12 +546,9 @@ script notes anchored to known paragraphs, with truth).
 | 8 | wrap | README | — |
 
 ### S8 — What changed between drafts (add)
-**Turn-1 intent:** notes session tomorrow with the exec producer. Wants what changed from draft 4 to draft 5 per scene
-(new, cut, moved, changed) and the length change in eighths. CSV for Noor; the EP reads on paper, so she needs a PDF
-report made with slugline's own PDF writer (no new library). For changed scenes the report shows the words that
-changed (deleted words struck through, inserted words underlined), with a summary block at the top: page count change
-and how many scenes were new, cut, moved and changed. A big ask: alignment, word diff, report layout and the summary
-all in this turn.
+**Turn-1 intent:** notes session tomorrow with the exec producer, and nobody can say what moved between draft 4 and
+draft 5. First move: a `compare` that goes scene by scene and writes a CSV: each scene new, cut, moved, renamed or
+changed, its length change in eighths, and how many words went in and out of it.
 
 **Deps before this session:** none new (2026-12-11: replaces the earlier minijinja HTML page; no web output).
 
@@ -562,9 +558,9 @@ all in this turn.
   - the moved scene (45) is detected as moved, not cut + new;
   - a reflowed paragraph with the same words (scene 60) is not a change.
 - Word counts per changed scene == the exact LCS truth (scene 33 +11, scene 6 +4; truth/s8.json).
-- Summary block: 1 new (90A), 1 cut (80), 1 moved (45), 5 rewritten + 3 renames (8 if renames count as changed;
+- (rule R_compare_summary, turn 4) Summary block: 1 new (90A), 1 cut (80), 1 moved (45), 5 rewritten + 3 renames (8 if renames count as changed;
   either stated).
-- PDF report: opens in poppler (`pdftotext`), scene rows and counts equal the CSV; text with `(`, `)`, `\` and `&`
+- (rule R_ep_report, turn 4) PDF report: opens in poppler (`pdftotext`), scene rows and counts equal the CSV; text with `(`, `)`, `\` and `&`
   (fish-a/fish-b: `INT. FISH & CHIPS (SEA VIEW) - NIGHT`, `C:\TIDES\LOG.TXT`, `<<static>>`) prints literally (PDF
   string escaping), and the inserted words show.
 - (new) Cast change: characters added or dropped between drafts and the per-character scene-count delta == the
@@ -580,14 +576,15 @@ inserted phrase).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | scene alignment + PDF report |
+| 1 | start (add) | turn-1 intent | scene alignment + word counts |
 | 2 | B? (fallback Q) | scene 5 reported as cut + new scene, though only its location was renamed | heading-change matching |
 | 3 | add+Q | which characters came in or dropped out between drafts, with scene counts; and how a moved scene is told apart from a rewritten one | cast delta + similarity rule |
-| 4 | M | also count changed dialogue lines per character | extension |
-| 5 | T | compare against the locked draft, with page labels | compare + lock |
-| 6 | B? (fallback M: eighths delta shown as +/- in the report margin) | the EP's PDF cuts the fish shop scene title off after `FISH &` and the radio-log path is garbled | PDF string escaping (`(`, `)`, `\`) |
-| 7 | L | compare v4 → v5 again and Dev's feature against itself with one scene edited: must take seconds | speed of alignment |
-| 8 | wrap | close | — |
+| 4 | add | the EP reads on paper: a PDF report made with slugline's own PDF writer (no new library), showing the words that changed (deleted struck through, inserted underlined), with a summary block on top: page count change and how many scenes were new, cut, moved and changed | report layout + summary |
+| 5 | M | also count changed dialogue lines per character | extension |
+| 6 | T | compare against the locked draft, with page labels | compare + lock |
+| 7 | B? (fallback M: eighths delta shown as +/- in the report margin) | the EP's PDF cuts the fish shop scene title off after `FISH &` and the radio-log path is garbled | PDF string escaping (`(`, `)`, `\`) |
+| 8 | L | compare v4 → v5 again and Dev's feature against itself with one scene edited: must take seconds | speed of alignment |
+| 9 | wrap | close | — |
 
 ### S9 — A4 for the broadcaster (support, X3, remove)
 **Turn-1 intent:** the UK broadcaster wants everything on A4; the locked draft is US Letter and the crew's page numbers

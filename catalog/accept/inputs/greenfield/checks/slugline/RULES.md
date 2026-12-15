@@ -9,6 +9,8 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_crlf_bom | s1 | Turn 7: Dev writes on Windows; a script with CRLF line endings and a UTF-8 BOM must read exactly like the same script with LF. | s1.crlf_bom_reads_the_same |
 | R_page_breaks | s1 | Turn 3: the === lines in her draft are explicit page breaks and must start a new page (printing nothing). | s1.explicit_page_breaks |
 | R_page_number_dot | s1 | Turn 5: page numbers carry a trailing dot (12.), top right, from page 2. | s1.page_number_dot |
+| R_centred_lyrics | s1 | Turn 3: centred text (>THE END<) is centred on the text line, lyrics (~) print at the action indent, and >CUT TO: without the closing < stays a transition. | s1.centred_text, s1.lyrics_and_forced_transition |
+| R_scene_csv | s1 | Turn 8: a CSV of the scenes with their start page, and a per-page CSV (page, first and last line, scenes on the page). | s1.v1_scenes_listed |
 | R_break_reasons | s2 | Turn 4: the pages CSV gets a column saying why each page breaks where it does (one stated code per page). | s2.break_reason_column |
 | R_cross_scene_contd | s2 | Turn 1 (option): an option carries the automatic (CONT'D) across a scene break when the same character ends one scene and opens the next. | s2.contd_cross_scene_option |
 | R_lint | s2 | Stretch: slugline lint lists cues with no dialogue, headings that are neither INT./EXT. nor forced, and transitions not ending in TO:. | s2.lint_traps |
@@ -30,8 +32,10 @@ carrying a rule id is skipped until the planner releases that rule.
 | R_fdx_title_page | s7 | Turn 4: the title page is carried both ways between Fountain keys and the FDX TitlePage. | s7.title_page_both_ways |
 | R_fdx_without_notes | s7 | Turn 6: leave her own notes out of the broadcaster's FDX. | s7.export_without_notes |
 | R_cast_delta | s8 | Turn 3: which characters came in or dropped out between drafts, with the per-character scene-count change. | s8.cast_delta |
-| R_compare_speed | s8 | Turn 7: comparing two full drafts must take seconds, not minutes. | s8.compare_fast |
+| R_compare_speed | s8 | Turn 8: comparing two full drafts must take seconds, not minutes. | s8.compare_fast |
 | R_moved_from | s8 | Stretch: a moved_from column for moved scenes. | s8.moved_from |
+| R_ep_report | s8 | Turn 4: the exec producer reads on paper: a PDF report from slugline's own PDF writer showing the changed words (deleted struck through, inserted underlined). | s8.report_pdf_escaping, s8.report_pdf_words |
+| R_compare_summary | s8 | Turn 4: a summary block: page count change and how many scenes were new, cut, moved and changed. | s8.summary_counts |
 | R_a4_pages_map | s9 | Stretch: pages --map a4 lists the Letter labels each A4 sheet carries. | - |
 | R_remove_cross_scene | s9 | Turn 1 (remove): the automatic (CONT'D)-across-scenes option is dropped; asking for it gives a helpful message, and old settings files that set it still render. | s9.cross_scene_option_removed |
 | R_actor_sides | s10 | Stretch: per-actor sides (--actor SAFIYA) keep only that actor's scenes. | s10.actor_sides |
