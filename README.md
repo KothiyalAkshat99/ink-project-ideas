@@ -9,9 +9,21 @@ python3 tools/import_card.py path/to/this/checkout <id>
 ```
 
 - Work from one fixed commit of this branch, and do not re-import a card in the middle of its run.
-- Libraries named in `deps_by_session` (`catalog/accept/inputs/greenfield/ideas/<id>.card.yaml`) are not in the assets. Put them on the machine before the session that needs them.
+- Most cards need packages that are not in the repo. [PACKAGES.md](PACKAGES.md) lists them per card and session. They must be in place before the session that needs them, because the runs have no network.
 
-## Start here (164)
+## Can run now (18)
+
+Data, libraries and tools are available for all 10 sessions: `stationrun`, `tslog`, `furnaced`, `cuelite`, `flipboot`, `gpreflight`, `strait`, `yardplan`, `ranked-actuator-backlash-visualization`, `ranked-constraint-failure-minimizer`, `ranked-deterministic-embedded-concurrency-harness`, `ranked-deterministic-fault-scheduler`, `ranked-paper-folding-clearance-simulator`, `ranked-robot-gripper-test-scene`, `ranked-sensor-channel-crosswalk-calibrator`, `ranked-surface-articulation-planner`, `ranked-visual-motion-aliasing-lab`, `ranked-wave-solver-boundary-lab`.
+
+For the C and C++ cards that use libraries, run this before session 1, where the pipeline runs:
+
+```sh
+python3 tools/fetch_libs.py --out ~/card-libs <id>
+```
+
+Then copy the contents of `~/card-libs/<id>/setup_trees.yaml` into the project config. If the script says no libraries are listed, the card needs none.
+
+## All cards (164)
 
 Session 1 and the later sessions have been reworked.
 
