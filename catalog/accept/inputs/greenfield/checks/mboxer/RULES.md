@@ -17,7 +17,7 @@ A spec carrying a rule id is skipped until the planner releases that rule.
 | R_skipped | s4 | Turn 3: non-mail files in the export are skipped and listed with a reason | s4.skipped_files |
 | R_labels | s4 | Turn 5: Outlook folder names map to the existing labels; project sub-folders keep their own | s4.labels |
 | R_identity_explained | s4 | Turn 6: every doubles group names the rule that joined it | s4.rule_named |
-| R_count | s5 | a count-only mode whose count equals the listed rows | s5.count_01, s5.count_02, s5.count_03, s5.count_04, s5.count_05, s5.count_06, s5.count_07, s5.count_08, s5.count_09, s5.count_10, s5.listing_matches_count |
+| R_count | s5 | a count-only mode whose count equals the listed rows | s5.count_01, s5.count_02, s5.count_03, s5.count_04, s5.count_05, s5.count_06, s5.count_07, s5.count_08, s5.count_09, s5.count_10, s5.listing_matches_count, s5.scans_not_merged |
 | R_waiting | s6 | a waiting-for-reply list as of a reference date | s6.waiting_list |
 | R_person_filter | s6 | the conversation overview filtered by a person's address | s6.person_filter_ayse |
 | R_checksums | s7 | a sha256 checksum file for the whole package | s7.checksums_pass |
