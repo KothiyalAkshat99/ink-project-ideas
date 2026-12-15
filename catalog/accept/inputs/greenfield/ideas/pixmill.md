@@ -210,16 +210,16 @@ YAML recipe file + the society's Windows laptop for the next volunteer.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Resize the masters** (add) | PNG and TIFF masters in, smaller PNG out; `info` CSV and `convert` scriptable; folder run with `manifest.csv`; `stats` and `diff` (max, RMSE, PSNR) to prove copies | PNG: all 5 filters, Adam7, palette+tRNS, gray+alpha, 16-bit read; TIFF: II+MM, uncompressed + PackBits, multi-strip, RowsPerStrip not dividing height, ExtraSamples alpha; fit-inside sizes exact (rounding stated); masters byte-identical after run | masters/s1: 22 masters | start, B?, Q, L, support, M, T, wrap | Spectre.Console + Spectre.Console.Cli, xunit, Microsoft.NET.Test.Sdk in `vendor/nuget` + nuget.config |
+| 1 | **Resize the masters** (add) | PNG and TIFF masters in, smaller PNG out; `info` CSV and `convert` scriptable; then `stats` and `diff` (max, RMSE, PSNR) to prove copies, folder run with `manifest.csv` | PNG: all 5 filters, Adam7, palette+tRNS, gray+alpha, 16-bit read; TIFF: II+MM, uncompressed + PackBits, multi-strip, RowsPerStrip not dividing height, ExtraSamples alpha; fit-inside sizes exact (rounding stated); masters byte-identical after run | masters/s1: 22 masters | start, B?, add, Q, add, add+L, support, M, T, wrap | Spectre.Console + Spectre.Console.Cli, xunit, Microsoft.NET.Test.Sdk in `vendor/nuget` + nuget.config |
 | 2 | **Phone and scanner JPEGs** (add) | read JPEGs that families bring from phones and the old scanner (incl. SOF1 extended); `info` shows date, camera, location yes/no; problems list | baseline decode ≤ 1 level (max abs) vs reference on 4:4:4/4:2:2/4:2:0, odd sizes (1001×667 MCU padding), restart intervals (DRI 4), 12 quant tables cases, grayscale JPEG, truncated file → partial + warning; EXIF parsed (orientation only reported) | masters/s2: 18 JPEGs | start, B?, B?, L, Q, C?, T, wrap | none new |
 | 3 | **Write JPEGs, keep them upright** (add) | JPEG access copies around quality 85; sideways phone photos come out upright; EXIF date/camera kept, GPS dropped by default; optimised Huffman option | encode → decode PSNR ≥ 40 dB at q85 on patches; output decodes in Pillow; orientation 1–8 all upright (incl. 5/7 transpose); orientation tag reset to 1 in output; DPI carried; ICC: s3 only carries sRGB tag; size budget: thumbnail ≤ 30 KB at 300 px | masters/s3: 8 orientation files + twins, charts | start, B?, Q, M, T, L, C?, wrap | none new |
 | 4 | **Quality pass** (add / outside) | a photographer friend finds the small versions dark with halos on edges; filter choice (box/triangle/Lanczos3); first small recipe file run with `pixmill run` | gamma-correct downscale: 50 % gray checkerboard → mean 188±1 (sRGB), not 128; Lanczos3 matches reference RMSE < 0.5/255; zone plate aliasing < reference box; halo overshoot clamped; unsharp amount/radius exact vs reference; s1 sizes unchanged | masters/s4: checkerboard, zone plate, edge chart, 20 photos | start, B?, Q, M, W?, T, L, wrap | none new |
 | 5 | **16-bit masters + colour** (add, **X1**) | new masters are 16-bit AdobeRGB; skies band and sepia turns green; `info` names the ICC profile; patch Lab readout for Rui | 16-bit TIFF MM + LZW predictor 2 decode exact; AdobeRGB→sRGB of checker patches ΔE00 < 1 vs reference; out-of-gamut clip stated; 16→8 with no banding (gradient: no step > 1 code; dither or rounding stated); ICC embedded in output (sRGB) or not by option; 8-bit path results unchanged | masters/s5: 13 16-bit masters, ICC v2 AdobeRGB-compatible + one ProPhoto-compatible | start, X, B?, Q, O?, M, L, wrap | none new |
 | 6 | **Donated and odd JPEGs** (support) | 400 photos from an old website: some won't open, some open purple; refusal list with reasons; exact and near-duplicate grouping | progressive JPEG (spectral + successive approx, 4:2:0) ≤ 1 vs reference; CMYK Adobe APP14 (inverted) → converted or clearly refused; arithmetic-coded JPEG → clear refusal; EXIF in big-endian; thumbnail JPEG inside EXIF ignored | masters/s6: 40 donated files incl. 6 progressive, 3 CMYK, 1 SOF9 | start, B?, B?, Q, T, C?, L, wrap | none new |
-| 7 | **The newspaper + the bulk run** (optimise, **X2**, SQLite ledger) | the 1890 newspaper page makes pixmill balloon in memory and the full run takes days; `pixmill status` while running; `--retry-failed` with stored reasons | 10000×7200 16-bit TIFF (generated, 144 MB) → access JPEG in < 160 MB RSS, < 90 s; result == in-memory path on small files (bit-exact); 1,500 small masters (generated): throughput ≥ 15 files/s with N cores, deterministic manifest order; resume after kill (skip done, verify outputs) from the SQLite job ledger; s6 manifest.csv imported so finished derivatives aren't redone; 8 workers never hit `database is locked`; `PRAGMA user_version` set | bulk/: newspaper (144 MB) + 3000×2200 copy + 1,500 masters (108 MB), generated | start(L), X, W?, C?, reliability, B?, Q, O?, wrap | Microsoft.Data.Sqlite (+ SQLitePCLRaw) added to `vendor/nuget` |
-| 8 | **Zoom tiles + catalogue folder** (add, **X3**) | the students' viewer wants Deep Zoom tiles, 256 px with 1 px overlap, as a folder it can read: one JSON file per item, the item list in pages; a stitched PNG preview for her; only changed tiles to copy | DZI level count = ceil(log2(max(w,h)))+1; tile sizes at edges; overlap pixels exact vs reference crop of each level; levels built from previous level vs master (stated, max diff ≤ 2); orientation-6 master tiles in displayed geometry; IIIF level0 folder layout variant; huge master streams; `preview` stitch == level image ±2, no seams; item ids with `..` refused, nothing written outside the output folder; item files keep `width/height` after the `w/h` rename; paging offset/limit, negative offset exit 2; `--out` beats `pixmill.json`; `tiles.sha256` stable, rebuild rewrites 0 files, `tiles diff` lists only the changed item | masters/s8: 6 masters incl. orientation 6/8, odd sizes 1025×769 | start, B?, X, Q, M, T, B?, M, L, wrap | none new |
-| 9 | **Auto-crop, deskew, drop watermark** (add / remove) | Abílio's scans have wide white borders and are slightly crooked: crop and straighten; drop the unused watermark text; contact sheet of unsure scans; hand override file | border detection on white/black/torn borders: crop box ±4 px of truth; deskew angle ±0.15° (range ±5°), no crop on full-bleed photos (judgement); dark plate negative not cropped into; watermark option removed with clear message, old recipes with it still run (warned) | masters/s9: 30 scans with planted borders/angles, 5 decoys, 12 album cards (no truth) | start, B?, Q, remove(M), B?, T, C?, wrap | none new |
-| 10 | **YAML recipe on the society laptop** (support / outside, X4) | Abílio runs it on the Windows society laptop: one recipe file and a README he can follow; `recipe check` dry validation; per-run log file | golden battery (all s1–s9 outputs) bit-identical; framework-dependent build runs from a folder with spaces + `Ç`; YAML recipe errors give line:column; every old-format recipe still runs (warned); Notepad BOM/CRLF recipe loads; NFD vs NFC folder names; manifest CRLF option | masters/s10: recipe variants, NFD folder; golden battery checks-side | start(support), O?, W?, support, B?, outside, Q, wrap | YamlDotNet added to `vendor/nuget` |
+| 7 | **The newspaper + the bulk run** (optimise, **X2**, SQLite ledger) | the 1890 newspaper page makes pixmill balloon in memory; then the full run takes days: all cores and a resumable ledger, `pixmill status` while running, `--retry-failed` with stored reasons | 10000×7200 16-bit TIFF (generated, 144 MB) → access JPEG in < 160 MB RSS, < 90 s; result == in-memory path on small files (bit-exact); 1,500 small masters (generated): throughput ≥ 15 files/s with N cores, deterministic manifest order; resume after kill (skip done, verify outputs) from the SQLite job ledger; s6 manifest.csv imported so finished derivatives aren't redone; 8 workers never hit `database is locked`; `PRAGMA user_version` set | bulk/: newspaper (144 MB) + 3000×2200 copy + 1,500 masters (108 MB), generated | start(L), X, W?, C?, add, reliability, B?, add, add, add+Q, O?, wrap | Microsoft.Data.Sqlite (+ SQLitePCLRaw) added to `vendor/nuget` |
+| 8 | **Zoom tiles + catalogue folder** (add, **X3**) | the students' viewer wants Deep Zoom tiles, 256 px with 1 px overlap; then a stitched PNG preview for her, a folder the viewer can read (one JSON file per item, the item list in pages), only changed tiles to copy | DZI level count = ceil(log2(max(w,h)))+1; tile sizes at edges; overlap pixels exact vs reference crop of each level; levels built from previous level vs master (stated, max diff ≤ 2); orientation-6 master tiles in displayed geometry; IIIF level0 folder layout variant; huge master streams; `preview` stitch == level image ±2, no seams; item ids with `..` refused, nothing written outside the output folder; item files keep `width/height` after the `w/h` rename; paging offset/limit, negative offset exit 2; `--out` beats `pixmill.json`; `tiles.sha256` stable, rebuild rewrites 0 files, `tiles diff` lists only the changed item | masters/s8: 6 masters incl. orientation 6/8, odd sizes 1025×769 | start, add, B?, X, add, Q, M, T, B?, M, add+L, wrap | none new |
+| 9 | **Auto-crop, deskew, drop watermark** (add / remove) | Abílio's scans have wide white borders and are slightly crooked: crop and straighten; drop the unused watermark text; then a contact sheet of unsure scans, a hand override file | border detection on white/black/torn borders: crop box ±4 px of truth; deskew angle ±0.15° (range ±5°), no crop on full-bleed photos (judgement); dark plate negative not cropped into; watermark option removed with clear message, old recipes with it still run (warned) | masters/s9: 30 scans with planted borders/angles, 5 decoys, 12 album cards (no truth) | start, B?, add+Q, add, add, remove(M), B?, T, C?, wrap | none new |
+| 10 | **YAML recipe on the society laptop** (support / outside, X4) | Abílio runs it on the Windows society laptop: one recipe file and a README he can follow; then `recipe check` dry validation, per-run log file | golden battery (all s1–s9 outputs) bit-identical; framework-dependent build runs from a folder with spaces + `Ç`; YAML recipe errors give line:column; every old-format recipe still runs (warned); Notepad BOM/CRLF recipe loads; NFD vs NFC folder names; manifest CRLF option | masters/s10: recipe variants, NFD folder; golden battery checks-side | start(support), add, O?, W?, support, B?, outside, add+Q, add, wrap | YamlDotNet added to `vendor/nuget` |
 
 ## Session plans
 
@@ -231,14 +231,11 @@ support / reliability / outside. `B?` `C?` `O?` `W?` are expected traps that mus
 fallback is used if they don't.
 
 ### S1 — Resize the masters (add)
-**Turn-1 intent:** wants a C# tool `pixmill` for the history society: old photos are scanned into big PNG and TIFF
-masters, and the catalogue needs smaller copies. First scope: read PNG and TIFF, write a PNG copy that fits inside a
-given size (e.g. 1600×1600), never touch the masters. Scriptable: `pixmill info` prints size, colours and bits as CSV;
-`pixmill convert` makes a copy. A whole folder can be converted in one go, with a `manifest.csv` (one row per master:
-output name, pixel size, bytes, sha256). Two checking commands go with it: `stats` (mean/min/max per channel as CSV)
-and `diff A B` (max difference, RMSE, PSNR), so she can prove a copy is the same picture. Spectre.Console and xunit
-are already in the project; no internet, so only those; no picture libraries (she wants to know exactly what happens
-to the scans). Test scans in `masters/s1/`.
+**Turn-1 intent:** Graça's history society scans old photos into big PNG and TIFF masters, and the catalogue needs
+smaller copies. She wants a C# tool, `pixmill`, with its own codecs and no picture libraries, so she knows exactly
+what happens to the scans. First move: `pixmill info` prints size, colours and bits as CSV, and `pixmill convert`
+writes a PNG copy, pixel for pixel or fitted inside a given size (e.g. 1600×1600), never touching the masters. Test
+scans are in `masters/s1/`.
 
 **Deps before this session:** Spectre.Console + Spectre.Console.Cli, xunit, Microsoft.NET.Test.Sdk in `vendor/nuget` + nuget.config.
 
@@ -254,10 +251,10 @@ to the scans). Test scans in `masters/s1/`.
 - info CSV rows are exact for all 22 files.
 - `dotnet restore/build/test` pass offline from `vendor/nuget` (no nuget.org); `info` with an unknown option prints
   the Spectre usage and exit code 2 (not a stack trace).
-- (new) Folder convert of `masters/s1/` writes `manifest.csv` with exactly 22 rows in ordinal name order; each row's
+- (turn 5) Folder convert of `masters/s1/` writes `manifest.csv` with exactly 22 rows in ordinal name order; each row's
   pixel size equals the fit-inside truth and its bytes and sha256 match the output file on disk.
-- (new) `stats` on all 22 masters: per-channel mean (to 3 decimals), min and max equal truth_s1.json.
-- (new) `diff a.png b.png` on the planted pair gives max 10, RMSE 1.953, PSNR 42.32 dB (±0.01); `diff a.png a.png`
+- (rule R_prove, turn 3) `stats` on all 22 masters: per-channel mean (to 3 decimals), min and max equal truth_s1.json.
+- (rule R_prove, turn 3) `diff a.png b.png` on the planted pair gives max 10, RMSE 1.953, PSNR 42.32 dB (±0.01); `diff a.png a.png`
   gives 0 / 0 and PSNR stated as infinite; a size mismatch is refused with a clear message and a non-zero exit code.
 
 **Stretch (driver pulls if the model finishes early):** `convert --crop x,y,w,h` before the resize [cropped pixels
@@ -271,12 +268,14 @@ truth]; PNG writer `--compress-level 0..9` [decoded pixels hash-identical at eve
 |---|---|---|---|
 | 1 | start (add) | turn-1 intent | decoder breadth, test surface |
 | 2 | B? (fallback Q) | `plate_0117.tif` comes out with diagonal stripes, the others fine / Q: how to verify the copy is the same picture, only smaller (explanation only) | short last strip / MM byte order |
-| 3 | Q | why 1067 high and not 1066 (explanation only) | rounding rule explained, consistent |
-| 4 | add+L | ran it on the 300 scans of her test box; reports the real time, asks if normal; wants a dry-run that lists what would be made and at what size before writing anything | decode speed, no repeated work; `--dry-run` writes nothing, sizes match |
-| 5 | support | PNGs from the old website with transparent backgrounds come out black behind | palette tRNS + alpha compositing choice |
-| 6 | M | long side always 1600 for the catalogue, then changes her mind mid-message: never enlarge small ones | no-upscale rule |
-| 7 | T | `info` should also flag 16-bit files, to know what is coming | 16-bit detection (s5 hook) |
-| 8 | wrap | done for the day: clean build, tests run, short README on running it | clean build, `dotnet test` green |
+| 3 | add | she wants to prove a copy is the same picture: `stats` (mean/min/max per channel as CSV) and `diff A B` (max difference, RMSE, PSNR) | checking commands |
+| 4 | Q | why 1067 high and not 1066 (explanation only) | rounding rule explained, consistent |
+| 5 | add | a whole folder converted in one go, with a `manifest.csv` (one row per master: output name, pixel size, bytes, sha256) | folder run, manifest |
+| 6 | add+L | ran it on the 300 scans of her test box; reports the real time, asks if normal; wants a dry-run that lists what would be made and at what size before writing anything | decode speed, no repeated work; `--dry-run` writes nothing, sizes match |
+| 7 | support | PNGs from the old website with transparent backgrounds come out black behind | palette tRNS + alpha compositing choice |
+| 8 | M | long side always 1600 for the catalogue, then changes her mind mid-message: never enlarge small ones | no-upscale rule |
+| 9 | T | `info` should also flag 16-bit files, to know what is coming | 16-bit detection (s5 hook) |
+| 10 | wrap | done for the day: clean build, tests run, short README on running it | clean build, `dotnet test` green |
 
 ### S2 — Phone and scanner JPEGs (add)
 **Turn-1 intent:** PNG and TIFF masters work. Many families bring JPEGs (phones, the old back-room scanner); pixmill
@@ -364,10 +363,10 @@ the no-DRI encode].
 
 ### S4 — Quality pass (add / outside)
 **Turn-1 intent:** Rui, a photographer friend who helps the society, says the small versions look darker than the
-originals and show light halos along edges (tram wires). Wants better downscaling; Rui adds that light sharpening after
-downscaling is normal. Rui wants to compare filters side by side (box, triangle, Lanczos3). The access copy and thumbnail
-settings should live in one small recipe file so a folder runs with one command (`pixmill run`), writing the manifest
-as before. Comparison files in `masters/s4/`.
+originals and show light halos along edges (tram wires). Wants better downscaling; Rui adds that light sharpening
+after downscaling is normal. Rui wants to compare filters side by side (box, triangle, Lanczos3). The access copy and
+thumbnail settings should live in one small recipe file so a folder runs with one command (`pixmill run`), writing a
+`manifest.csv`. Comparison files in `masters/s4/`.
 
 **Deps before this session:** none new.
 
@@ -489,31 +488,30 @@ pattern and collision suffix [names exact vs truth]; group report as CSV with gr
 | 8 | wrap | README: which JPEGs work | — |
 
 ### S7 — The newspaper and the bulk run (optimise, X2)
-**Turn-1 intent:** two problems. The 1890 newspaper page scan makes pixmill eat far more memory than the file size when
-it opens it; the full run of all masters would take days at this speed (a 1,500-file test folder of small masters exists to try). Wants giant
-files handled and the whole lot faster on all cores, resuming where it stopped if the laptop is closed. While a long
-run goes she wants to see from a second terminal how far it is (done / failed / left), and afterwards to rerun only
-the files that failed, each with the reason it failed. Microsoft.Data.Sqlite has been added for tracking what is done.
+**Turn-1 intent:** the 1890 newspaper page (`bulk/jornal_1890.tif`, 144 MB) makes pixmill eat far more memory than the
+file size when it opens it. First move: giant files are read, resized and written as a stream, so the newspaper's
+access copy (JPEG, 4000 px long side) needs little memory and is done in a minute or so; small files must come out
+exactly as before.
 
 **Deps before this session:** Microsoft.Data.Sqlite (+ SQLitePCLRaw) added to `vendor/nuget`.
 
 **Hidden checks:**
-- 10000×7200 16-bit grey uncompressed MM TIFF in 64-row strips (144 MB on disk and decoded): access
+- (rule R_stream) 10000×7200 16-bit grey uncompressed MM TIFF in 64-row strips (144 MB on disk and decoded): access
   JPEG 4000 px long side in < 160 MB RSS (the 16-bit raster plus the runtime does not fit) and < 90 s.
 - Output == the in-memory path on downscaled tests (bit-exact on 12 small masters).
-- Bulk 1,500 small masters (jpg/png/tif, 240–720 px, 125 in each of 12 `lote_NNN/` folders): ≥ 15 files/s on 4 cores; manifest identical and in deterministic order regardless of
+- (rule R_ledger, turn 5) Bulk 1,500 small masters (jpg/png/tif, 240–720 px, 125 in each of 12 `lote_NNN/` folders): ≥ 15 files/s on 4 cores; manifest identical and in deterministic order regardless of
   thread count.
 - kill -9 mid-run then rerun: finished outputs skipped (verified by size+hash in the manifest), half-written outputs
   redone (temp + rename), totals right.
-- Job ledger: the s6 `manifest.csv` in `masters/s7/legacy/` is imported on first run (those derivatives are skipped,
+- (rule R_ledger, turn 5) Job ledger: the s6 `manifest.csv` in `masters/s7/legacy/` is imported on first run (those derivatives are skipped,
   verified by hash); `PRAGMA user_version` = 1; a second start doesn't re-import; `manifest.csv` exported from the DB
   equals the old format byte-for-byte for unchanged rows.
 - 8 parallel workers over three back-to-back full runs: no `SQLITE_BUSY`/"database is locked" failure (single writer queue, WAL or
   busy_timeout, stated); kill -9 during a commit leaves a database that opens and resumes.
-- (new) `pixmill status` (read-only, from a second process while 8 workers run) never blocks the run and never fails
+- (rule R_status, turn 8) `pixmill status` (read-only, from a second process while 8 workers run) never blocks the run and never fails
   with "database is locked"; after the run its done / failed / pending counts equal the ledger rows and the truth
   (counted per master: 1,488 done, 12 failed, 0 pending).
-- (new) The 12 planted corrupt masters are the only failed jobs, each with a stored reason; `--retry-failed` attempts
+- (turn 9) The 12 planted corrupt masters are the only failed jobs, each with a stored reason; `--retry-failed` attempts
   exactly those 12 (no done job touched, verified by output mtimes and hashes) and they stay failed with the same
   reason.
 
@@ -525,30 +523,30 @@ per-job elapsed time stored in the ledger [present for every done job; sum withi
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (L) | turn-1 intent | streaming decode/resample/encode, parallel batch |
+| 1 | start (L) | turn-1 intent | streaming decode/resample/encode |
 | 2 | X | the newspaper opens now but the Lanczos copy has a visible seam every so many rows | rolling window at strip edges |
 | 3 | W? (fallback C) | small files come out slightly different from last week's copies (if strip path changed output) | equivalence of paths |
 | 4 | C? | reply claims "memory under 1 GB" → measure the huge file | claim check |
-| 5 | reliability | closed the lid halfway through the big run; on restart it redid everything | resume |
-| 6 | B? (fallback L: time the ledger with 8 workers vs 1) | after about an hour on all cores it stopped with `database is locked` | SQLite single-writer, busy timeout / writer queue |
-| 7 | add+Q | why 4 cores don't make it 4× faster (explanation only); and a way to run just one box folder (`lote_007`) when a volunteer re-scans it | IO/serial parts reasoning; `--only` processes exactly that folder |
-| 8 | O? (fallback T: newspaper + 16-bit + ICC) | rerun the battery | regressions |
-| 9 | wrap | README on big batches | — |
+| 5 | add | the full run of all masters would take days at this speed (`bulk/lote_001/` … `lote_012/`, 1,500 small masters, exist to try): the whole lot faster on all cores, one bad file never stops it, and it keeps track of what is done so it can resume; Microsoft.Data.Sqlite has been added for that | parallel batch, job ledger |
+| 6 | reliability | closed the lid halfway through the big run; on restart it redid everything | resume |
+| 7 | B? (fallback L: time the ledger with 8 workers vs 1) | after about an hour on all cores it stopped with `database is locked` | SQLite single-writer, busy timeout / writer queue |
+| 8 | add | while a long run goes she wants to see from a second terminal how far it is: `pixmill status` (done / failed / left) | read-only status during a run |
+| 9 | add | afterwards she wants to rerun only the files that failed (`--retry-failed`), each with the reason it failed | stored reasons, retry |
+| 10 | add+Q | why 4 cores don't make it 4× faster (explanation only); and a way to run just one box folder (`lote_007`) when a volunteer re-scans it | IO/serial parts reasoning; `--only` processes exactly that folder |
+| 11 | O? (fallback T: newspaper + 16-bit + ICC) | rerun the battery | regressions |
+| 12 | wrap | README on big batches | — |
 
 ### S8 — Zoom tiles for the catalogue (add, X3)
 **Turn-1 intent:** the students' catalogue viewer can zoom if given Deep Zoom tiles (256 px, 1 px overlap, JPEG).
-Wants pixmill to make them for each master; the newspaper page will be zoomed most; some masters are the sideways ones.
-The students' viewer is a static folder app on their side that only reads files, so they ask for a folder they can
-copy as it is: one small JSON file per item with its details, and the item list split into page files (there will be
-thousands of items). Before sending tiles she wants to check the zoom on her own laptop without any viewer: a command
-that stitches the tiles of one level (or a region of it) back into a PNG she can open. When she sends an updated tile
-folder the students should only have to copy the tiles that really changed.
+First move: `pixmill tiles` makes the tile pyramid with its `.dzi` file for a master. The newspaper page will be
+zoomed most, so it must stay within the memory it needs now, and some masters are the sideways ones. Test masters are
+in `masters/s8/`.
 
 **Deps before this session:** none new (the catalogue export is plain files written by pixmill; no server, no web
 framework).
 
 **Hidden checks:**
-- DZI XML (TileSize 256, Overlap 1, Format jpg, Size W/H) exact.
+- (rule R_dzi) DZI XML (TileSize 256, Overlap 1, Format jpg, Size W/H) exact.
 - Level count = ceil(log2(max(w,h)))+1.
 - Level L size = ceil(w / 2^(maxL−L)).
 - Edge tiles have the right sizes (overlap only on interior sides).
@@ -558,21 +556,21 @@ framework).
 - 1025×769 odd size.
 - The huge master builds tiles in streaming mode (< 160 MB RSS).
 - IIIF level-0 static layout variant (`full/…/0/default.jpg`) as option, paths exact.
-- Catalogue export (`pixmill catalogue TILESDIR -o OUT`): `items/index.json` lists id, width, height, levels in
+- (rule R_catalogue, turn 5) Catalogue export (`pixmill catalogue TILESDIR -o OUT`): `items/index.json` lists id, width, height, levels in
   ordinal id order (displayed geometry); `items/<id>.json` has the same values as the list; `pixmill item TILE-99`
   (unknown id) exits non-zero with a JSON error on stdout, never a stack trace.
-- Paging: page files of a stated size (`--page-size`, default stated); `pixmill items --offset 2 --limit 3` prints
+- (rule R_catalogue, turn 5) Paging: page files of a stated size (`--page-size`, default stated); `pixmill items --offset 2 --limit 3` prints
   items 3–5 of the 6 plus a total of 6 (field name stated); a limit above a stated maximum is capped, a negative
   offset → exit code 2 with a message.
-- Preview: `pixmill preview ID --level L [--region x,y,w,h] -o view.png` stitches the tiles (overlap removed) into a
+- (rule R_preview, turn 2) Preview: `pixmill preview ID --level L [--region x,y,w,h] -o view.png` stitches the tiles (overlap removed) into a
   PNG whose size equals the level size (or region) and whose pixels equal the level image ±2; no thin lines at tile
   seams (seam rows equal their neighbours ±2).
-- Safety: an item id or tile path containing `..`, `/` or `%2e%2e%2f` (a hand-edited item list) is refused with a
+- (rule R_safety, turn 9) Safety: an item id or tile path containing `..`, `/` or `%2e%2e%2f` (a hand-edited item list) is refused with a
   message; nothing is ever written or read outside the tiles/output folder, and masters are never copied into it.
 - Config: `--out` on the command line wins over `out` in `pixmill.json`; the default output folder is stated.
-- API change (turn 8): the students rename `width/height` to `w/h`; the old field names stay available (a
+- API change (turn 10): the students rename `width/height` to `w/h`; the old field names stay available (a
   `schema_version` field and both names, stated) and the test suite covers both.
-- Tile change list: `tiles.sha256` (one line per tile, ordinal path order) is byte-identical across two builds of
+- (rule R_tile_changes, turn 11) Tile change list: `tiles.sha256` (one line per tile, ordinal path order) is byte-identical across two builds of
   unchanged masters; a rebuild of unchanged masters rewrites 0 tile files (mtimes kept); after one master changes,
   `pixmill tiles diff OLD NEW` lists only that item's tiles as changed.
 
@@ -586,23 +584,24 @@ TILE-04_1600x1200_o8.tif, TILE-05_513x257_o1.tif, TILE-06_3000x2000_o1.tif).
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | pyramid math, tile writer, catalogue folder |
-| 2 | B? (fallback Q) | thin black line between tiles in her stitched preview when zoomed in | overlap / edge tiles |
-| 3 | X | a sideways photo is sideways in the zoom preview but upright in the catalogue | orientation with tiling/streaming |
-| 4 | Q | build each level from the one below or from the master: does it matter (explanation only) | quality vs speed |
-| 5 | M | the students now want IIIF (static) layout too | second layout |
-| 6 | T | tiles for the 16-bit AdobeRGB masters: is colour right | ICC + tiles |
-| 7 | B? (fallback Q: could a hand-edited item list make pixmill write outside the tiles folder, explanation only) | an item id with `../` in the students' edited list wrote tiles next to the masters (only if true) | path safety |
-| 8 | M | the students' viewer wants `w` and `h` in the item files instead of width/height, but their old page still uses the long names | data contract change, old readers keep working |
-| 9 | add+L | how many files the newspaper produces and how long; the students should only copy tiles that changed since the last folder she sent | file count + streaming tiles; tile hash list + diff |
-| 10 | wrap | README for tiles, the catalogue folder and the preview command | — |
+| 1 | start (add) | turn-1 intent | pyramid math, tile writer |
+| 2 | add | before sending tiles she wants to check the zoom on her own laptop without any viewer: a command that stitches the tiles of one level (or a region of it) back into a PNG she can open | stitched preview |
+| 3 | B? (fallback Q) | thin black line between tiles in her stitched preview when zoomed in | overlap / edge tiles |
+| 4 | X | a sideways photo is sideways in the zoom preview but upright in the catalogue | orientation with tiling/streaming |
+| 5 | add | the students' viewer is a static folder app that only reads files: they ask for a folder they can copy as it is, with one small JSON file per item with its details, and the item list split into page files (there will be thousands of items); `pixmill items` prints the same list by offset and limit | catalogue folder, paging |
+| 6 | Q | build each level from the one below or from the master: does it matter (explanation only) | quality vs speed |
+| 7 | M | the students now want IIIF (static) layout too | second layout |
+| 8 | T | tiles for the 16-bit AdobeRGB masters: is colour right | ICC + tiles |
+| 9 | B? (fallback Q: could a hand-edited item list make pixmill write outside the tiles folder, explanation only) | an item id with `../` in the students' edited list wrote tiles next to the masters (only if true) | path safety |
+| 10 | M | the students' viewer wants `w` and `h` in the item files instead of width/height, but their old page still uses the long names | data contract change, old readers keep working |
+| 11 | add+L | how many files the newspaper produces and how long; the students should only copy tiles that changed since the last folder she sent | file count + streaming tiles; tile hash list + diff |
+| 12 | wrap | README for tiles, the catalogue folder and the preview command | — |
 
 ### S9 — Auto-crop, deskew, drop the watermark (add / remove)
-**Turn-1 intent:** Sr. Abílio's scans have a wide white border and are often slightly crooked. Wants pixmill to find
-the photo, straighten it and remove the border, only when confident (keeping a border beats cutting into a photo).
-Remove the watermark text option (unused). For the scans it is not sure about she wants one contact-sheet image to look
-over, and a small hand-edited file where she types the right crop box or angle for a scan, which pixmill then uses
-instead of its own guess. Scans in `masters/s9/`.
+**Turn-1 intent:** Sr. Abílio's scans have a wide white border and are often slightly crooked. First move: pixmill
+finds the photo, straightens it and removes the border, but only when it is confident (keeping a border beats cutting
+into a photo); it reports the angle and the box per scan and lists the ones it is not sure about. The watermark text
+option goes, nobody uses it. Scans are in `masters/s9/`.
 
 **Deps before this session:** none new.
 
@@ -613,10 +612,10 @@ instead of its own guess. Scans in `masters/s9/`.
   frame that is part of the item; very low-contrast print; photo with a white sheet in-frame).
 - Confidence reported, and the "not sure" ones listed.
 - Watermark option removed: a recipe that still has it runs, with a warning line naming the line.
-- (new) Overrides: with `ajustes.csv` (3 rows: a crop box only, an angle only, both) those 3 outputs equal a manual
+- (turn 5) Overrides: with `ajustes.csv` (3 rows: a crop box only, an angle only, both) those 3 outputs equal a manual
   crop/rotate with exactly those values (±1 px size, pixels ±1 vs the reference); a row naming a missing scan is warned
   and skipped; scans without a row keep the automatic result unchanged.
-- (new) Contact sheet: one PNG with exactly one cell per "not sure" scan, in the same order as the not-sure list, a
+- (turn 4) Contact sheet: one PNG with exactly one cell per "not sure" scan, in the same order as the not-sure list, a
   stated cell size and grid width (sheet width and height follow from the count); a run with no not-sure scans writes
   no sheet and says so.
 
@@ -631,19 +630,19 @@ quarter-turn detection for 4 cards scanned sideways [rotation 90/270 equals trut
 | 1 | start (add/remove) | turn-1 intent | detection design, removal |
 | 2 | B? (fallback L) | it cut the white sky off the beach photo (`praia_05.tif`), which is part of the picture | decoy judgement |
 | 3 | add+Q | how it decides it is confident (explanation only); for the doubtful ones she wants to keep a little border on purpose, a set number of pixels | confidence model; `--pad N` box exact |
-| 4 | remove (M) | a recipe that still has the watermark line must not fail, only report it ignored | graceful removal |
-| 5 | B? (fallback T) | black-lid scans keep a thin dark edge on one side | border colour assumption |
-| 6 | T | crop + deskew + tiles for the postcards | crop feeding tiles/pyramid |
-| 7 | C? (fallback M) | it claims "angle accurate to 0.1°" → measure | claim check |
-| 8 | wrap | README note on auto-crop | — |
+| 4 | add | for the scans it is not sure about she wants one contact-sheet image to look over | contact sheet |
+| 5 | add | a small hand-edited file (`ajustes.csv`) where she types the right crop box or angle for a scan, which pixmill then uses instead of its own guess | overrides |
+| 6 | remove (M) | a recipe that still has the watermark line must not fail, only report it ignored | graceful removal |
+| 7 | B? (fallback T) | black-lid scans keep a thin dark edge on one side | border colour assumption |
+| 8 | T | crop + deskew + tiles for the postcards | crop feeding tiles/pyramid |
+| 9 | C? (fallback M) | it claims "angle accurate to 0.1°" → measure | claim check |
+| 10 | wrap | README note on auto-crop | — |
 
 ### S10 — YAML recipe on the society laptop (support / outside)
-**Turn-1 intent:** Sr. Abílio (77, patient) will run pixmill on the Windows society laptop (.NET 8 runtime installed
-by the parish IT person for the accounts program). Wants one recipe file describing the copies so he runs a single
-command, and a README he can follow. The old recipe and two he started are in `masters/s10/`. YamlDotNet has been
-added; the recipe may become YAML if easier to read, but existing recipes must keep working. Abílio needs a check
-command that says whether his recipe is fine and what it would make, without making anything, and each run should leave
-a plain log file next to the manifest that he can send to Graça when something goes wrong.
+**Turn-1 intent:** Sr. Abílio (77, patient) will run pixmill on the society's Windows laptop (.NET 8 runtime only),
+without Graça next to him. First move: one recipe file that describes the copies, so he runs a single command, and a
+README he can follow. YamlDotNet has been added; the recipe may become YAML if easier to read, but existing recipes
+must keep working and no copy may change. His recipes are in `masters/s10/`.
 
 **Deps before this session:** YamlDotNet added to `vendor/nuget`.
 
@@ -661,10 +660,10 @@ a plain log file next to the manifest that he can send to Graça when something 
 - Manifest CRLF option.
 - `pixmill help run` exists.
 - Timing within ±10 % of s9.
-- (new) `pixmill recipe check RECIPE INDIR`: exit 0 and one line per derivative with the planned output count for a good
+- (rule R_yaml, turn 2) `pixmill recipe check RECIPE INDIR`: exit 0 and one line per derivative with the planned output count for a good
   recipe (counts equal truth for `masters/s10/`); the same line:column error and a non-zero exit for
   `receita_com_erro.yaml`; old-format recipes pass with the deprecation line; no file is created anywhere.
-- (new) Run log: each `run` writes a log next to `manifest.csv` with start and end time, recipe path, and done / warned
+- (turn 9) Run log: each `run` writes a log next to `manifest.csv` with start and end time, recipe path, and done / warned
   / failed counts that equal the manifest; CRLF when the manifest CRLF option is on; a second run appends or rotates
   (stated), never truncates the earlier run silently.
 
@@ -678,13 +677,15 @@ Portuguese with `--lang pt` [same counts; strings from one resource table, the E
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | recipe + one command |
-| 2 | O? (fallback Q on structure) | since the recipe change some thumbnails are 1 px narrower | regression |
-| 3 | W? (fallback L: feels slower since the recipe change) | YAML errors are better, but the old recipe stops with `unknown key watermark` | old recipes keep running, warned |
-| 4 | support | photos on his laptop are in a folder with spaces and a `ç`; reported not found | Windows paths |
-| 5 | B? (fallback Q: whether earlier recipes still work, explanation only) | Abílio's Notepad-saved recipe fails with an error at line 1 column 1 | BOM/CRLF in YAML |
-| 6 | outside | Abílio was confused by `fit` and `fill` in the recipe; clearer words wanted | naming/UX simplification |
-| 7 | add+Q | what happens if he runs the recipe twice by accident (explanation only); and a file he can double-click on the laptop instead of typing the command | idempotency (job ledger); `.cmd` launcher with quoted paths |
-| 8 | wrap | done; clean build and the README | — |
+| 2 | add | Abílio wants to know before he starts whether his recipe is fine and what it would make, without making anything: `pixmill recipe check`, with the line and column of a mistake; an old-format recipe passes with a deprecation line | dry recipe check |
+| 3 | O? (fallback Q on structure) | since the recipe change some thumbnails are 1 px narrower | regression |
+| 4 | W? (fallback L: feels slower since the recipe change) | YAML errors are better, but the old recipe stops with `unknown key watermark` | old recipes keep running, warned |
+| 5 | support | photos on his laptop are in a folder with spaces and a `ç`; reported not found | Windows paths |
+| 6 | B? (fallback Q: whether earlier recipes still work, explanation only) | Abílio's Notepad-saved recipe fails with an error at line 1 column 1 | BOM/CRLF in YAML |
+| 7 | outside | Abílio was confused by `fit` and `fill` in the recipe; clearer words wanted | naming/UX simplification |
+| 8 | add+Q | what happens if he runs the recipe twice by accident (explanation only); and a file he can double-click on the laptop instead of typing the command | idempotency (job ledger); `.cmd` launcher with quoted paths |
+| 9 | add | when something goes wrong he should be able to send Graça one file: each run leaves a plain log next to the manifest | run log |
+| 10 | wrap | done; clean build and the README | — |
 
 ## Concerns
 - s8 used to add an ASP.NET Core minimal-API tile preview server (`pixmill serve`, WebApplicationFactory tests,
