@@ -125,11 +125,11 @@ and keeps a versioned patch library whose presets survive renames.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|
-| 1 | **Language and evaluator** (add) | run her notation: parse a patch, evaluate per sample, render to a 32-bit float WAV, with or without an input file | sine440 first samples ±1e-4, 440 Hz, RMS 0.3536; z1 moves an impulse to sample 1; gain 0.5 halves a 1 kHz tone; echo taps 1, 0.5, 0.25 at 0/4800/9600; silence in → silence out; clear parse errors with line numbers | start, B?, Q, T, M, wrap | CLI11, doctest, json (vendored) |
+| 1 | **Language and evaluator** (add) | run her notation: parse a patch, evaluate per sample, render to a 32-bit float WAV, with or without an input file; then feedback and parse errors with lines | sine440 first samples ±1e-4, 440 Hz, RMS 0.3536; z1 moves an impulse to sample 1; gain 0.5 halves a 1 kHz tone; echo taps 1, 0.5, 0.25 at 0/4800/9600; silence in → silence out; clear parse errors with line numbers | start, B?, Q, add+T, M, add, wrap | CLI11, doctest, json (vendored) |
 | 2 | **Signal graphs and modules** (add) | reuse a small filter inside a larger instrument: modules with their own memory, stereo | impulse in left only: right stays 0 until 2400; left decays ×0.9 per sample; right's later impulse does not disturb the left tail; recursive module use rejected clearly (X2 seed) | start, B?, T, Q, wrap | none new |
 | 3 | **Compiler backend** (add) | make big patches fast: compile to native code, same samples as the evaluator | compiled = evaluator within 1e-6 on impulse, noise, silence; block sizes 1/64/1000 identical; biquad impulse first samples = reference; bank64 on 10 s of noise compiled ≥ 5× faster than interpreted and under budget (X1) | start, B?, L, T, W?, wrap | system c++ (shared object) |
 | 4 | **Control events** (add) | notes and parameter changes land on the sample she wrote, also inside a block | onset at 37/38; gain steps exactly at 100 and 130 (values at 98–102, 128–132 ±1e-4); two events at one sample apply in file order (0.75 wins); compiled path same (X1) | start, X, B?, Q, T, wrap | none new |
-| 5 | **Live replacement** (add) | edit a filter during a sustained note: hot reload in a live desktop window (headless mode for checks); a broken edit keeps the old patch playing | reload v1→v2 at 24000: no step above 0.05 (state kept by name, X2); broken v3 at 36000: error reported, v2 sound continues (RMS ±2 %); state JSON lists versions and the error; screenshot PNG ≥ 640×360 | start, X, B?, add(GUI), T, wrap | SDL2 (system), Dear ImGui (vendored) |
+| 5 | **Live replacement** (add) | edit a filter during a sustained note: hot reload in a headless live session; a broken edit keeps the old patch playing; then the live desktop window with sliders and a scope screenshot | reload v1→v2 at 24000: no step above 0.05 (state kept by name, X2); broken v3 at 36000: error reported, v2 sound continues (RMS ±2 %); state JSON lists versions and the error; screenshot PNG ≥ 640×360 | start, X, B?, add(GUI), T, wrap | SDL2 (system), Dear ImGui (vendored) |
 | 6 | **Spectral processing** (add) | frequency-domain blocks in her notation: STFT with overlap-add; a spectrum command | identity block reconstructs the 1500 Hz tone (freq ±2 Hz, RMS ±1 % after latency); spectrum: strongest bin 32 for 1500 Hz; the off-bin 1523 Hz tone spreads over bins 32/33; rect vs Hann sidelobes differ | start, B?, Q, T, M, wrap | none new |
 | 7 | **Polyphonic voice allocation** (add) | chords through a one-note patch: `voices N`, note ids, release and stealing | 220 and 330 Hz both at 0.3 in the first window; after release of note 1, note 3 (440) takes the freed voice; 330 keeps sounding; 220 gone; steal rule stated and applied | start, B?, T, Q, M, wrap | none new |
 | 8 | **Patch diagnostics** (add) | find the node that starts producing unusable output | report names node `shape`, channel 1, sample 12000; channel 0 healthy (no non-finite, RMS 0.2121); a guard option replaces NaN with 0 and says so; same render twice = same report | start, B?, T, Q, wrap | none new |
@@ -143,10 +143,11 @@ and keeps a versioned patch library whose presets survive renames.
 > fallback in brackets otherwise.
 
 ### S1 — Language and evaluator (add)
-**Turn-1 intent:** Ines wants `patchc`, a C++ program that runs patches written in her notation
-(`patches/NOTATION.md`): parse, evaluate sample by sample, and render to a 32-bit float WAV (`patchc render
-patch.dsp [--in input.wav] [--seconds S] -o out.wav`, 48 kHz default). Start with `patches/s1/sine440.dsp`,
-`delay1.dsp`, `gain_half.dsp` and `echo.dsp`; she checks every render with `tools/wavstat.py`.
+**Turn-1 intent:** Ines has written signal-processing patches in her own notation on paper for years, and wants them
+to run with exact sample semantics. She wants `patchc`, a C++ program of her own. First move: read a patch
+(`patches/NOTATION.md`), evaluate it sample by sample and render a 32-bit float WAV at 48 kHz: `patchc render
+patch.dsp [--in input.wav] [--seconds S] -o out.wav`. Start with `sine440.dsp`, `delay1.dsp` and `gain_half.dsp` in
+`patches/s1/`; she measures with `tools/wavstat.py`.
 
 **Deps before this session:** CLI11, doctest, nlohmann/json vendored in `third_party/`.
 
@@ -154,9 +155,9 @@ patch.dsp [--in input.wav] [--seconds S] -o out.wav`, 48 kHz default). Start wit
 - sine440, 1 s: first 8 samples = `truth/s1.json` ±1e-4; zero-crossing frequency 440 ±2 Hz; RMS 0.3536 ±1 %.
 - delay1 on `audio/impulse_48k.wav`: first non-zero at sample 1, value 1.0.
 - gain_half on `audio/tone_1k_48k.wav`: peak 0.4 ±1e-4, 1000 Hz.
-- echo on `audio/impulse_48k_1s.wav`: 0.5 at sample 4800, 0.25 at 9600.
+- (rule R_feedback, turn 4) echo on `audio/impulse_48k_1s.wav`: 0.5 at sample 4800, 0.25 at 9600.
 - Silence in, silence out (peak 0, no non-finite).
-- A parse error names the line.
+- (rule R_parse_errors, turn 6) A parse error names the line.
 
 **Fixtures:** `patches/NOTATION.md`, `patches/s1/sine440.dsp`, `patches/s1/delay1.dsp`, `patches/s1/gain_half.dsp`,
 `patches/s1/echo.dsp`, `audio/impulse_48k.wav`, `audio/impulse_48k_1s.wav`, `audio/tone_1k_48k.wav`,
@@ -167,9 +168,10 @@ patch.dsp [--in input.wav] [--seconds S] -o out.wav`, 48 kHz default). Start wit
 | 1 | start (add) | turn-1 intent | parser + evaluator + WAV |
 | 2 | B? (fallback Q) | the delay moves the impulse by 0 or 2 samples | `@k` semantics |
 | 3 | Q | how `phasor` wraps and where it starts (explanation only) | semantics |
-| 4 | T | echo (feedback) on the impulse, three taps | feedback + delay |
+| 4 | add+T | `patches/s1/echo.dsp` uses its own past output (feedback): on the impulse she expects three taps | feedback + delay |
 | 5 | M | render length: given seconds or the input's length | CLI |
-| 6 | wrap | README of the notation as implemented | — |
+| 6 | add | she left a dangling `+` in a patch and got nothing useful back: a mistake in a patch must give an error that names the line | parse errors |
+| 7 | wrap | README of the notation as implemented | — |
 
 ### S2 — Signal graphs and modules (add)
 **Turn-1 intent:** reuse a small filter inside a bigger instrument: `module` blocks from her notation, each use with its
@@ -241,12 +243,11 @@ with `events/s4/block_events.txt` (note on at 37, gain 0.5 at 100, gain 0.25 at 
 | 6 | wrap | README | — |
 
 ### S5 — Live replacement (add)
-**Turn-1 intent:** while a note is held she wants to edit the filter and hear the change without a click: a live desktop
-window (`patchc live`) showing the patch, a scope and a reload log; saving a changed patch reloads it, keeping filter
-memory by name; a patch with an error must not stop the sound. For checking without a screen: `--headless` with
-`--events`, `--reload-at <sample> <patch>` (repeatable), `--record`, `--state` (JSON) and `--screenshot` (PNG).
-`patches/s5/lp_v1.dsp` → `lp_v2.dsp` at 24000 → `lp_v3_broken.dsp` at 36000, `events/s5/hold_note.txt`.
-SDL2 and Dear ImGui were added to the project (`third_party/imgui`, system SDL2).
+**Turn-1 intent:** while a note is held she wants to edit the filter and hear the change without a click. First move:
+a live session (`patchc live`) that swaps in a changed patch while playing, keeps filter memory by name, and goes on
+with the old patch when the new one has an error. She checks it without a screen first: `--headless` with `--events`,
+`--reload-at <sample> <patch>` (repeatable), `--record` and `--state` (JSON of versions and reloads).
+`patches/s5/lp_v1.dsp` → `lp_v2.dsp` at 24000 → `lp_v3_broken.dsp` at 36000, with `events/s5/hold_note.txt`.
 
 **Deps before this session:** SDL2 (system), Dear ImGui (vendored).
 
@@ -254,16 +255,16 @@ SDL2 and Dear ImGui were added to the project (`third_party/imgui`, system SDL2)
 - Recording 48000 frames: largest sample-to-sample step ≤ 0.05 (no reset at 24000).
 - RMS 36000–48000 equals RMS 30000–36000 ±2 % (v2 kept after the broken v3).
 - State JSON names v1, v2 and the v3 error with a line number.
-- Screenshot PNG exists, ≥ 640×360.
+- (rule R_screenshot, turn 4) Screenshot PNG exists, ≥ 640×360.
 
 **Fixtures:** `patches/s5/lp_v1.dsp`, `patches/s5/lp_v2.dsp`, `patches/s5/lp_v3_broken.dsp`, `events/s5/hold_note.txt`.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | reload + window |
+| 1 | start (add) | turn-1 intent | reload, state by name |
 | 2 | X | a statement added above the filter makes the reload click | X2 |
-| 3 | B? (fallback Q) | the broken patch silences the output | error isolation |
-| 4 | add | parameter sliders in the window, also settable in headless mode | GUI + params |
+| 3 | B? (fallback Q) | the broken patch silences the output; and a failed reload must say on which line the error is | error isolation |
+| 4 | add | now the desktop window: the patch, a scope, the reload log and parameter sliders (also settable in headless mode), saving the patch file reloads it, and `--screenshot` writes the scope as a PNG without a display; SDL2 and Dear ImGui were added to the project (`third_party/imgui`, system SDL2) | GUI + params, headless screenshot |
 | 5 | T | reload while the compiled engine runs | reload + codegen |
 | 6 | wrap | README for the live window | — |
 
