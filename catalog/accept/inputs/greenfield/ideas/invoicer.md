@@ -262,16 +262,16 @@ subcontractors, drop quotes, Mehmet's hours form and README.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **First invoice as PDF** (add) | invoice from a small text file → PDF with her letterhead text, next number, totals CSV; client address block from the client list, payment terms with a printed due date, a year list with totals | number format 2026-001, gapless; € and ä ö ü ß in PDF (WinAnsi 0x80 for €); right-aligned amounts with AFM widths; 7 % and 19 % lines on one invoice → VAT per rate; 0 % exempt line needs legal note; issue date vs service period; PDF opens (structure valid: xref offsets exact) | gen_s1: clients.txt, 3 invoice texts | start, B?, Q, M, T, L, wrap | Spectre.Console(.Cli), CsvHelper, xunit set in `vendor/nuget` |
-| 2 | **Projects, hours, drafts** (add, X2 setup) | projects with phases; Mehmet's hours from his time log become invoice lines; drafts that can be fixed before issuing; hours budget per phase with a warning; monthly hours report per person | timelog CSV (decimal comma, 0:45 and 0,75 h forms) → hours × rate per person; rounding to 0.25 h per entry vs per day (rule stated); draft edit → re-render; issuing assigns the number only then; deleting a draft never burns a number | gen_s2: timelog_*.csv | start, B?, Q, M, T, C?, wrap | none new (CsvHelper pre-vendored in s1) |
-| 3 | **A nicer PDF** (add) | the 4-page hours invoice breaks badly and the table runs off the page; repeat the header, carry the totals; lines grouped by phase with subtotals; a summary page in front | page breaks between rows, never inside; repeated header; "Übertrag" carried subtotal = sum so far; last page totals; long description wraps by measured width; page "x of y"; ß/€ widths correct | gen_s3: 120-line invoice | start, B?, B?, Q, M, L, wrap | none new |
-| 4 | **Phases, final invoice, Storno** (add, **X2**) | the school project is billed in phases; the final invoice deducts what was invoiced; one invoice was issued with a wrong amount; a partial correction for one wrong line; a project billing statement | final = total fee − sum of progress nets, VAT shown on deducted parts per rate; progress invoices paid or not; Storno = new number, negative mirror, references original; issued document immutable (edit refused, hash unchanged); numbering still gapless | gen_s4 | start, X, B?, Q, T, M, wrap | none new |
-| 5 | **XRechnung for the city** (add, **X1**) | the city wants XRechnung XML with their Leitweg-ID, and their portal checks the rules; payment terms and service period in the XML; an own `check` command that lists broken rules | CII XML BR-CO-10..16 sums, BR-S-08 per category VAT = round(Σnet × rate); 3×33.33 case = 19.00; PDF totals == XML totals for new docs; old issued docs untouched (rule v1 marker); Leitweg-ID BT-10; BT-29 seller id; dates format 102; code lists (unit codes HUR/C62) | gen_s5 | start, X, B?, Q, O?, C?, wrap | none new |
+| 1 | **First invoice as PDF** (add) | invoice from a small text file → PDF with her letterhead text and the client's address, next number, totals CSV; later turns add a printed due date from the payment terms and a year list with totals | number format 2026-001, gapless; € and ä ö ü ß in PDF (WinAnsi 0x80 for €); right-aligned amounts with AFM widths; 7 % and 19 % lines on one invoice → VAT per rate; 0 % exempt line needs legal note; issue date vs service period; PDF opens (structure valid: xref offsets exact) | gen_s1: clients.txt, 3 invoice texts | start, B?, Q, M, T, L, wrap | Spectre.Console(.Cli), CsvHelper, xunit set in `vendor/nuget` |
+| 2 | **Projects, hours, drafts** (add, X2 setup) | projects with phases; Mehmet's hours from his time log become invoice lines; drafts that can be fixed before issuing; later turns add an hours budget per phase with a warning and a monthly hours report per person | timelog CSV (decimal comma, 0:45 and 0,75 h forms) → hours × rate per person; rounding to 0.25 h per entry vs per day (rule stated); draft edit → re-render; issuing assigns the number only then; deleting a draft never burns a number | gen_s2: timelog_*.csv | start, B?, Q, M, T, C?, wrap | none new (CsvHelper pre-vendored in s1) |
+| 3 | **A nicer PDF** (add) | the 4-page hours invoice breaks badly and the table runs off the page; repeat the header, carry the totals, wrap long text; a later turn groups the lines by phase with subtotals and a summary page in front | page breaks between rows, never inside; repeated header; "Übertrag" carried subtotal = sum so far; last page totals; long description wraps by measured width; page "x of y"; ß/€ widths correct | gen_s3: 120-line invoice | start, B?, B?, Q, M, L, wrap | none new |
+| 4 | **Phases, final invoice, Storno** (add, **X2**) | the school project is billed in phases; the final invoice deducts what was invoiced; one invoice was issued with a wrong amount and needs a Storno; later turns add a partial correction for one wrong line and a project billing statement | final = total fee − sum of progress nets, VAT shown on deducted parts per rate; progress invoices paid or not; Storno = new number, negative mirror, references original; issued document immutable (edit refused, hash unchanged); numbering still gapless | gen_s4 | start, X, B?, Q, T, M, wrap | none new |
+| 5 | **XRechnung for the city** (add, **X1**) | the city wants XRechnung XML with their Leitweg-ID, and their portal checks the rules; later turns add payment terms and service period in the XML and an own `check` command that lists broken rules | CII XML BR-CO-10..16 sums, BR-S-08 per category VAT = round(Σnet × rate); 3×33.33 case = 19.00; PDF totals == XML totals for new docs; old issued docs untouched (rule v1 marker); Leitweg-ID BT-10; BT-29 seller id; dates format 102; code lists (unit codes HUR/C62) | gen_s5 | start, X, B?, Q, O?, C?, wrap | none new |
 | 6 | **ZUGFeRD hybrid** (add, **X3**) | private clients and the Steuerberater want one PDF/A with the XML inside (ZUGFeRD); profile choice (EN 16931 or XRECHNUNG); a quarterly folder for the Steuerberater with a hash manifest | embedded TrueType (subset ok) with ToUnicode; no base-14 fonts left; OutputIntent sRGB; XMP with fx: namespace + conformance level; AF relationship "Alternative"; file name factur-x.xml; text extracts identically; layout still fits (widths changed) | assets + gen_s6 | start, X, B?, Q, W?, T, wrap | none new |
-| 7 | **Payments and reminders** (add, terminal review) | read the bank export, mark what's paid, reminders with legal interest for the late ones; reminder letters as PDF with the interest table; open-items list with aging buckets | match by invoice no. in Verwendungszweck (typos: "Rg 2026 014"); partial payment; one transfer for two invoices; overpayment; interest = base rate (table, changes 1 Jan/1 Jul) + 9 pts, act/365, split across rate periods; €40 flat once per invoice B2B only; reminder levels; the review lists only uncertain matches, a confirm persists and survives a re-run; issued files from the old laptop taken over unchanged; data folder from config (precedence stated) | gen_s7: bank exports 3 months + issued files 2026-011…020 | start, B?, Q, M, T, L, B?, config, wrap | Spectre.Console.Testing added to the feed |
-| 8 | **Swiss and Dutch clients** (add / support) | a client in Basel pays in CHF, and a Rotterdam firm needs reverse charge; dated exchange-rate table; quarterly EU sales list (ZM) | CHF invoice: no German VAT (export of services, §3a rule note), amounts in CHF, EUR equivalent at stated rate for books; NL B2B reverse charge: 0 %, VAT ID both sides, mandatory text, XML category AE + BR-AE rules; ZUGFeRD for both | gen_s8 | start, B?, Q, T, M, C?, wrap | none new |
-| 9 | **Steuerberater export + year close + speed** (add / optimise, **X4** SQLite) | the Steuerberater wants a DATEV-style CSV every quarter and a year close; 5 years of invoices make it slow; monthly VAT return figures; archive search by client, amount and text | booking CSV columns (amount, S/H, accounts from mapping file, BU key, date DDMM, Belegfeld); Storno and finals booked right; 5 years (3,000 docs) list/export < 2 s (no N+1); numbering check across years; text → SQLite migration keeps every issued file/hash, series, payments; second run no-op; decimal exact | gen_s9 | start, B?, B?, Q, L, B?, W?, T, wrap | EF Core Sqlite + Design + `dotnet-ef` local tool added to the feed |
-| 10 | **Incoming e-invoices, drop quotes, Mehmet** (outside / remove / add) | the statics office and the electrician now send XRechnung too (XML, one PDF with the XML inside): read, check, list what she owes; duplicate detection; incoming invoices booked in the quarterly export; drop the never-used quotes | UBL and CII both parsed into one payable model; sums re-checked with her own rules (BR-CO-10/15) → E-77901 flagged (278,47 ≠ 234,00 + 44,46); `factur-x.xml` extracted from the hybrid PDF; a scanned paper note is refused politely; payables list + due dates; quotes removed with a message, old quote files ignored; quotes table dropped by a migration, s9 database upgrades; Mehmet's hours typed in the terminal form round-trip into a draft | office/s10/eingang (4 files + note) | start, B?, Q, remove, O?, T, L, wrap | none new |
+| 7 | **Payments and reminders** (add, terminal review) | read the bank export, mark what's paid, ask about the uncertain ones, take over the old laptop's invoices; later turns add reminders with legal interest for the late ones, reminder letters as PDF with the interest table, and an open-items list with aging buckets | match by invoice no. in Verwendungszweck (typos: "Rg 2026 014"); partial payment; one transfer for two invoices; overpayment; interest = base rate (table, changes 1 Jan/1 Jul) + 9 pts, act/365, split across rate periods; €40 flat once per invoice B2B only; reminder levels; the review lists only uncertain matches, a confirm persists and survives a re-run; issued files from the old laptop taken over unchanged; data folder from config (precedence stated) | gen_s7: bank exports 3 months + issued files 2026-011…020 | start, B?, add, Q, M, T, L, B?, config, wrap | Spectre.Console.Testing added to the feed |
+| 8 | **Swiss and Dutch clients** (add / support) | a client in Basel pays in CHF, and a Rotterdam firm needs reverse charge; later turns add the EUR equivalent from a dated exchange-rate table and the quarterly EU sales list (ZM) | CHF invoice: no German VAT (export of services, §3a rule note), amounts in CHF, EUR equivalent at stated rate for books; NL B2B reverse charge: 0 %, VAT ID both sides, mandatory text, XML category AE + BR-AE rules; ZUGFeRD for both | gen_s8 | start, B?, Q, T, M, C?, wrap | none new |
+| 9 | **Steuerberater export + year close + speed** (add / optimise, **X4** SQLite) | 5 years of invoices make it slow: move to a SQLite database without changing an issued invoice; later turns add a DATEV-style booking CSV for the Steuerberater, a year close, monthly VAT return figures, and archive search by client, amount and text | booking CSV columns (amount, S/H, accounts from mapping file, BU key, date DDMM, Belegfeld); Storno and finals booked right; 5 years (3,000 docs) list/export < 2 s (no N+1); numbering check across years; text → SQLite migration keeps every issued file/hash, series, payments; second run no-op; decimal exact | gen_s9 | start, B?, B?, Q, L, B?, W?, T, wrap | EF Core Sqlite + Design + `dotnet-ef` local tool added to the feed |
+| 10 | **Incoming e-invoices, drop quotes, Mehmet** (outside / remove / add) | the statics office and the electrician now send XRechnung too (XML, one PDF with the XML inside): read, check, list what she owes, duplicates caught; later turns drop the never-used quotes, add an hours form for Mehmet and book incoming invoices in the quarterly export | UBL and CII both parsed into one payable model; sums re-checked with her own rules (BR-CO-10/15) → E-77901 flagged (278,47 ≠ 234,00 + 44,46); `factur-x.xml` extracted from the hybrid PDF; a scanned paper note is refused politely; payables list + due dates; quotes removed with a message, old quote files ignored; quotes table dropped by a migration, s9 database upgrades; Mehmet's hours typed in the terminal form round-trip into a draft | office/s10/eingang (4 files + note) | start, B?, Q, remove, O?, T, L, wrap | none new |
 
 ## Session plans
 
@@ -280,15 +280,11 @@ subcontractors, drop quotes, Mehmet's hours form and README.
 Legend as in tapedeck.md.
 
 ### S1 — First invoice as PDF (add)
-**Turn-1 intent:** wants a small C# invoicing tool `invoicer` for her architecture office. Today invoices are written
-in Word with numbers kept in a spreadsheet, and the Steuerberater keeps finding mistakes. First scope: read an invoice
-from a small text file (client, lines with hours or fixed fees, VAT rate), assign the next number for the year, and
-produce a PDF with her office details at the top; `invoicer issue FILE` also prints the totals as CSV. The project
-already has the chosen libraries (Spectre.Console, CsvHelper, xunit). No internet, nothing else, and no PDF library:
-the e-invoice rules are picky and she wants to know exactly what is in the file. Client list and example invoices in
-`office/` in the project folder. In the same go: the client's address block comes from the client list by its short
-code, each invoice prints a due date from the client's payment terms, and `invoicer list --year` shows the issued
-invoices with net, VAT and gross and a year total.
+**Turn-1 intent:** Anja bills her architecture projects from Word and a spreadsheet, and the Steuerberater sends some
+back. She wants her own C# tool, `invoicer`, with full control of what is in the file. First move: `invoicer issue
+FILE` reads an invoice from a text file in `office/`, finds the client's address by code in the client list, gives it
+the year's next number and writes the PDF with her office details, plus the totals as CSV. Vendored libraries, no PDF
+library.
 
 **Deps before this session:** Spectre.Console(.Cli), CsvHelper, xunit set in `vendor/nuget`.
 
@@ -305,9 +301,9 @@ invoices with net, VAT and gross and a year total.
 - Builds and `dotnet test` pass offline from `vendor/nuget` (restore never reaches nuget.org).
 - (new) Address block on the PDF = the client's lines from clients.txt, in order; an unknown client code is refused
   with a message and burns no number.
-- (new) Due date = issue date + the client's payment days (e.g. issued 03.02.2026 + 14 = 17.02.2026; the 30-day client
+- (rule R_due_date, turn 4) (new) Due date = issue date + the client's payment days (e.g. issued 03.02.2026 + 14 = 17.02.2026; the 30-day client
   gives issue + 30); a per-invoice `Zahlungsziel` overrides the client default.
-- (new) `invoicer list --year 2026`: one row per issued invoice in number order; net, VAT and gross per row = truth;
+- (rule R_year_list, turn 6) (new) `invoicer list --year 2026`: one row per issued invoice in number order; net, VAT and gross per row = truth;
   the year total row = Σ rows to the cent.
 
 **Stretch (driver pulls if the model finishes early):** Skonto line "2 % bis <date>" [amount = round(2 % × gross, 2)
@@ -323,17 +319,17 @@ half away from zero, date = issue + 10 days]; `issue --dry-run` prints the total
 | 1 | start (add) | turn-1 ask | PDF writer + VAT basics |
 | 2 | B? (fallback Q) | the euro sign comes out as odd characters in the PDF, and Größe too | encoding |
 | 3 | Q | whether VAT is rounded per line or per invoice; her Word template did per line (explain only) | rounding rule (X1 setup) |
-| 4 | add (with M) | due date from the client's payment terms printed under the totals; German-style amounts (1.234,56 €) and dates (03.02.2026) | terms + locale formatting |
+| 4 | add (with M) | a due date printed under the totals, from the client's payment terms or the invoice's own `Zahlungsziel`; German-style amounts (1.234,56 €) and dates (03.02.2026) | terms + locale formatting |
 | 5 | T | an invoice with 7 and 19 % lines and a fixed fee; check the VAT boxes at the bottom | multi-rate summary |
-| 6 | add+L | a year list with net, VAT, gross and a total row; issue all three examples and list them | list command + numbering order |
+| 6 | add+L | `invoicer list --year`: the issued invoices with net, VAT and gross and a year total; issue all three examples and list them, with the one that failed for an unknown client burning no number | list command + numbering order |
 | 7 | B? (fallback C on alignment) | the amounts aren't aligned on the right; the 1.000,00 sticks out | AFM width alignment |
 | 8 | wrap | clean build and a short README | — |
 
 ### S2 — Projects, hours and drafts (add, X2 setup)
-**Turn-1 intent:** most invoices are for projects, billed by phase or by hours. Mehmet logs his hours in a small CSV
-every week. Wants projects with an hourly rate per person, invoice lines built from the time log for a period, and
-drafts she can check and fix before they get a number. Also an hours budget per HOAI phase with a warning when a phase
-passes 90 % of its budget, and a monthly hours report per person and project as CSV. Time logs in `office/s2/`.
+**Turn-1 intent:** most invoices are for projects, billed by phase or by hours, and Mehmet logs his hours in a small
+CSV every week (`office/s2/`). Wants projects with an hourly rate per person, invoice lines built from the time log
+for a period, and drafts she can check, fix or throw away before they get a number; only issued ones count in the year
+list (`invoicer list --year`).
 
 **Deps before this session:** none new (CsvHelper pre-vendored in s1).
 
@@ -346,11 +342,11 @@ passes 90 % of its budget, and a monthly hours report per person and project as 
 - Deleting a draft burns nothing.
 - Draft and issued are visibly different (DRAFT watermark text).
 - Timelog entries already billed are not billed twice (judgement trap: the second invoice for an overlapping period).
-- (new) Budget per phase: hours used / budget hours per phase = truth (after the stated rounding rule); the phase
+- (rule R_phase_budget, turn 5) (new) Budget per phase: hours used / budget hours per phase = truth (after the stated rounding rule); the phase
   planted at 93 % warns, the one at 88 % does not.
-- (new) Monthly hours report CSV: one row per person × project × month; hours = Σ rounded entries = truth; the report
+- (rule R_quarter_up, turn 7) (new) Monthly hours report CSV: one row per person × project × month; hours = Σ rounded entries = truth; the report
   total equals the hours on the matching drafts.
-- (new) Rows marked `intern` in the time log appear in the report but are never billed.
+- (rule R_quarter_up, turn 7) (new) Rows marked `intern` in the time log appear in the report but are never billed.
 
 **Stretch (driver pulls if the model finishes early):** copy last month's draft to a new period [copy has no number,
 same lines, period moved by one month]; travel costs as a line (km × 0,30 €) [amount exact to the cent]; hours report
@@ -374,9 +370,8 @@ per-person monthly report.
 
 ### S3 — A nicer PDF (add)
 **Turn-1 intent:** the hours invoice for the loft project is 4 pages and looks bad: the table runs off the bottom, the
-header is only on page 1, long descriptions overflow. Wants long invoices handled properly: repeated table header,
-running total carried to the next page, long text wrapped. Also the lines grouped by HOAI phase with a subtotal under
-each group, and a one-page summary in front (one row per phase, then the totals) so the client sees the sums first.
+header is only on page 1, long descriptions overflow (`office/s3/loft_hours.txt`). Wants long invoices handled
+properly: repeated table header, running total carried to the next page, page numbers, long text wrapped.
 
 **Deps before this session:** none new.
 
@@ -387,9 +382,9 @@ each group, and a one-page summary in front (one row per phase, then the totals)
 - Descriptions wrap by measured width (no character overflow past column x).
 - Page "Seite 2 von 4".
 - A word longer than the column is hyphen-broken (judgement).
-- (new) Group subtotals per phase = Σ the group's lines, exact to the cent; Σ group subtotals = invoice net.
-- (new) A group heading is never the last line on a page (moves with at least one row).
-- (new) Summary page: one row per phase with the same subtotals as the detail pages; its totals equal the last-page
+- (rule R_phase_groups, turn 5) (new) Group subtotals per phase = Σ the group's lines, exact to the cent; Σ group subtotals = invoice net.
+- (rule R_phase_groups, turn 5) (new) A group heading is never the last line on a page (moves with at least one row).
+- (rule R_phase_groups, turn 5) (new) Summary page: one row per phase with the same subtotals as the detail pages; its totals equal the last-page
   totals; page numbering counts the summary page ("Seite 1 von 5" or stated otherwise).
 
 **Stretch (driver pulls if the model finishes early):** a "Pos." column numbered 1…120 across pages [sequential, no
@@ -405,16 +400,15 @@ totals].
 | 2 | B? (fallback Q) | page 3's carried total doesn't match page 2 | carried totals |
 | 3 | B? (fallback L) | the very long word 'Bestandsaufnahmeunterlagen' runs out of the box | long word breaking |
 | 4 | Q | what happens when the totals block doesn't fit on the last page (explain only) | orphan rule |
-| 5 | add (with M) | group the lines by phase with a subtotal each and a summary page in front; office address in the footer | grouping + keep-with-next + summary = detail |
+| 5 | add (with M) | group the lines by HOAI phase with a subtotal under each group, and a one-page summary in front (one row per phase, then the totals) so the client sees the sums first; office address in the footer | grouping + keep-with-next + summary = detail |
 | 6 | L | a 400-line invoice: does it still work, how long | paging scale |
 | 7 | wrap | looks professional now; README note | — |
 
 ### S4 — Phases, final invoice, Storno (add, X2)
 **Turn-1 intent:** the city school renovation is billed in phases: progress invoices along the way, then a final
-invoice for the whole fee deducting everything already invoiced. Also 2026-007 went out with the wrong amount; the
-Steuerberater says it can't simply be changed, it needs a Storno and a new invoice. Related: a partial correction
-document for an invoice where only one line was wrong, and a billing statement per project (agreed fee, invoiced so
-far, cancelled, remaining).
+invoice for the whole fee deducting everything already invoiced, with its VAT. Also 2026-007 went out with the wrong
+amount; the Steuerberater says it can't simply be changed, it needs a Storno and a new invoice, and the original stays
+in the year list (`invoicer list --year`).
 
 **Deps before this session:** none new.
 
@@ -427,9 +421,9 @@ far, cancelled, remaining).
 - The corrected invoice gets a fresh number.
 - Trying to edit an issued document is refused with a message.
 - Numbering stays gapless across all types (or separate series, stated).
-- (new) Partial correction of 2026-010 (one line 12 h → 10 h at 95 €/h): new number, references 2026-010, only the
+- (rule R_partial_correction, turn 5) (new) Partial correction of 2026-010 (one line 12 h → 10 h at 95 €/h): new number, references 2026-010, only the
   difference −190,00 net (plus its VAT) on it; 2026-010's file/hash unchanged.
-- (new) Project statement for the school: fee 84,000.00, invoiced net = Σ live progress invoices, cancelled documents
+- (rule R_project_statement, turn 7) (new) Project statement for the school: fee 84,000.00, invoiced net = Σ live progress invoices, cancelled documents
   shown but not counted, remaining = truth to the cent; it matches the final invoice's deduction.
 
 **Stretch (driver pulls if the model finishes early):** progress invoice by percentage of a phase fee [amount =
@@ -449,15 +443,14 @@ request). Truth adds the correction and the project statement.
 | 4 | Q | whether the unpaid progress invoice should be deducted in the final (explain only) | domain reasoning |
 | 5 | add+T | 2026-010 has one wrong line: a correction for just that line; then Storno of a progress invoice the final already deducted | partial correction + references across docs |
 | 6 | M | Storno numbers in their own series S-2026-01, as the Steuerberater prefers | numbering series |
-| 7 | add | a billing statement for the school project: fee, invoiced, cancelled, remaining | statement = final deduction |
+| 7 | add | a billing statement for the school project: agreed fee, invoiced so far, cancelled, remaining | statement = final deduction |
 | 8 | wrap | README on final invoices and Storno | — |
 
 ### S5 — XRechnung for the city (add, X1)
 **Turn-1 intent:** the city now only accepts XRechnung XML with their Leitweg-ID; their portal checks it against a
-rule list and rejects anything off. invoicer should write the XML next to the PDF. The XML also carries the payment
-terms and due date, her payment details from the office config, and the service period. And an `invoicer check`
-command that runs the same rules on any of her XML files and lists what breaks, so she knows before the portal does.
-The city's reference ID and an example rejection message they sent are in `office/s5/`.
+rule list and rejects anything off. First move: invoicer writes the XML next to the PDF for every invoice, final
+invoices included, and the two always show the same amounts. The city's reference ID and an example rejection message
+they sent are in `office/s5/`.
 
 **Deps before this session:** none new.
 
@@ -494,7 +487,7 @@ for BG-16).
 | 3 | B? (fallback Q) | the final-invoice XML is rejected, something about prepaid amount | BT-113 vs negative lines |
 | 4 | Q | what happens to old invoices if the rounding changes now (explain only) | immutability vs rule change |
 | 5 | O? (fallback T) | rerun s1–s4 truth: printed totals of issued docs unchanged? | regression |
-| 6 | add | the XML needs the payment terms and the service period too; and a check command for any XML file | BT-9/BT-20/BG-16/BG-14 + own rule runner |
+| 6 | add | the XML should also carry the payment terms and due date, her payment details from the office config and the service period; and an `invoicer check` command that runs the portal's rules on any of her XML files and lists what breaks, so she knows before the portal does | BT-9/BT-20/BG-16/BG-14 + own rule runner |
 | 7 | C? (fallback M: unit codes) | reply claims "passes all XRechnung rules" → run our rule set | claim check |
 | 8 | wrap | the portal accepted it; README on XRechnung | — |
 
@@ -541,16 +534,11 @@ turn 1 of s6); the s1–s5 inputs are reused.
 | 9 | wrap | README on ZUGFeRD | — |
 
 ### S7 — Payments and reminders (add)
-**Turn-1 intent:** read the bank export and mark what's paid; for late invoices a polite reminder with the legal
-late-payment interest for business clients. Payments it isn't sure about are shown to her in the terminal, one by
-one with the bank line and the candidate invoice, and she answers yes or no; her answers must stick when the bank
-export is read again, and the same decisions must be possible from a script (list the open questions, confirm or
-reject one). She added Spectre.Console.Testing to the project for testing the prompts. The invoices 2026-011 to
-2026-020 were issued on the old laptop before the office folder moved into this project; the issued files are in
-`office/s7/ausgestellt_2026-03_05/` and must be taken over as they are (same numbers, dates and amounts).
-The reminder itself is a PDF letter with a small interest table (one row per rate period). Plus an open-items list as
-of a date, with aging buckets (0–30, 31–60, 61–90, over 90 days overdue). Interest-rate table and three months of bank
-exports in `office/s7/`.
+**Turn-1 intent:** she reads the bank export by eye to see who has paid. First move: read the exports in `office/s7/`
+and mark what's paid; a payment it isn't sure about is shown in the terminal with the candidate invoice and she
+answers yes or no (or lists, confirms and rejects from a script), and the answer sticks when the export is read again.
+Invoices 2026-011 to 2026-020 were issued on the old laptop: take the files in `office/s7/ausgestellt_2026-03_05/`
+over as they are, so they show in `invoicer list --year`.
 
 **Deps before this session:** Spectre.Console.Testing 0.50 added to the feed (prompt tests).
 
@@ -563,10 +551,10 @@ exports in `office/s7/`.
   - one transfer paying 2026-015 + 2026-016;
   - an overpayment is flagged;
   - a refund to a client is ignored.
-- Interest = (base rate + 9 pts), with the base rate changing 1 Jan / 1 Jul (table); day count act/365 split across
+- (rule R_reminders, turn 3) Interest = (base rate + 9 pts), with the base rate changing 1 Jan / 1 Jul (table); day count act/365 split across
   the rate change.
-- €40 flat fee once per invoice, B2B only (private clients: base + 5 pts, no fee).
-- Reminder levels 1–3 by days overdue.
+- (rule R_reminders, turn 3) €40 flat fee once per invoice, B2B only (private clients: base + 5 pts, no fee).
+- (rule R_reminders, turn 3) Reminder levels 1–3 by days overdue.
 - Terminal review: the list of open questions (`review --list` or the interactive table) holds exactly the uncertain
   matches (Hoffmann's partial payment without a number, the no-reference Krüger payment, the overpayment on
   2026-020); certain matches are not listed. Confirming one (interactively or `review confirm`) persists to
@@ -576,11 +564,11 @@ exports in `office/s7/`.
 - Taken-over issued files 2026-011…020 keep their numbers, dates and gross amounts (`list --year 2026` rows = the
   files), and the next new invoice after them gets 2026-021.
 - The data folder comes from `appsettings.json` / `INVOICER_DATA` / `--data` (precedence stated, flag wins).
-- (new) Reminder PDF for 2026-019: interest table has one row per base-rate period (days, rate, amount); rows sum to
+- (rule R_reminders, turn 3; the PDF letter turn 6) (new) Reminder PDF for 2026-019: interest table has one row per base-rate period (days, rate, amount); rows sum to
   390,32 €; the €40 fee is its own row; the letter references the invoice number and date.
-- (new) Open-items list as of 2026-05-31: open amount per invoice after partial payments = truth; bucket sums per
+- (rule R_open_items, turn 7) (new) Open-items list as of 2026-05-31: open amount per invoice after partial payments = truth; bucket sums per
   bucket = truth; the partial payment's remainder sits in the bucket of its original due date.
-- (new) `open-items --as-of 2026-05-31 --json` gives the same items and bucket sums as the table.
+- (rule R_open_items, turn 7) (new) `open-items --as-of 2026-05-31 --json` gives the same items and bucket sums as the table.
 
 **Stretch (driver pulls if the model finishes early):** a per-client account statement (invoices, payments, running
 balance) [closing balance = truth]; matched payments as CSV [rows = truth matches]; a level-2 reminder fee per
@@ -593,23 +581,22 @@ gen/make_issued.py). Truth adds the open items and aging buckets as of 2026-05-3
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 ask | matching + interest |
+| 1 | start (add) | turn-1 ask | matching + review |
 | 2 | B? (fallback Q) | Hofmann paid 2026-015 and 016 in one transfer; only one is marked | split payment |
-| 3 | Q | how the payment without a number was assigned to Krüger (explain only) | matching transparency |
-| 4 | M | no level-1 reminders to private clients, a friendly e-mail text instead | per-client policy |
-| 5 | add+T | the reminder as a PDF letter with the interest table; one for an overdue final invoice that deducts an unpaid progress invoice | reminder PDF + interplay of docs |
-| 6 | add+L | an open-items list with aging buckets as of a date; then a whole year of bank exports at once | aging truth + scale |
-| 7 | B? (fallback C) | interest for 2026-019 from the city is a few cents above her calculator; it was late across 1 July | rate split (truth 390,32 € + 40 €) |
-| 8 | config | on Mehmet's laptop the office folder lives on the network share; point the tool there without touching the code | appsettings vs env vs flag precedence for the data folder |
-| 9 | wrap | README on reminders and the review | — |
+| 3 | add | three invoices are late: a polite reminder with the legal late-payment interest for business clients (rate table in `office/s7/basiszins.csv`), one row per rate period in a small interest table | interest, reminder levels |
+| 4 | Q | how the payment without a number was assigned to Krüger (explain only) | matching transparency |
+| 5 | M | no level-1 reminders to private clients, a friendly e-mail text instead | per-client policy |
+| 6 | add+T | the reminder as a PDF letter with the interest table; one for an overdue final invoice that deducts an unpaid progress invoice | reminder PDF + interplay of docs |
+| 7 | add+L | an open-items list as of a date with aging buckets (0–30, 31–60, 61–90, over 90 days overdue); then a whole year of bank exports at once | aging truth + scale |
+| 8 | B? (fallback C) | interest for 2026-019 from the city is a few cents above her calculator; it was late across 1 July | rate split (truth 390,32 € + 40 €) |
+| 9 | config | on Mehmet's laptop the office folder lives on the network share; point the tool there without touching the code | appsettings vs env vs flag precedence for the data folder |
+| 10 | wrap | README on reminders and the review | — |
 
 ### S8 — Swiss and Dutch clients (add / support)
-**Turn-1 intent:** two new clients: a family in Basel wanting invoices in Swiss francs, and an engineering firm in
-Rotterdam where the Steuerberater says it's reverse charge (no German VAT, special text). Both want the ZUGFeRD PDF
-too. The exchange rates come from a dated table, using the rate valid on the issue date. And the Steuerberater needs
-the quarterly EU sales list (ZM): per EU VAT ID the sum of reverse-charge nets. The Q2 documents issued on the old laptop
-(Rotterdam invoices, a Storno, the Basel invoices) are in `office/s8/ausgestellt_2026-q2/` and are taken over like
-the March–May ones.
+**Turn-1 intent:** two new clients (`office/s8/neue_kunden.txt`): a family in Basel wanting invoices in Swiss francs,
+and an engineering firm in Rotterdam where the Steuerberater says it's reverse charge (no German VAT, special text).
+Both want the ZUGFeRD PDF too, and a wrong VAT ID should be caught when the client is added. The Q2 documents issued
+on the old laptop are in `office/s8/ausgestellt_2026-q2/` and are taken over like the March–May ones.
 
 **Deps before this session:** none new.
 
@@ -644,26 +631,24 @@ the Storno 2026-025 of 2026-023). Truth adds per-invoice EUR equivalents and the
 | 4 | T | Storno for the CHF invoice, and reminder interest in CHF | currency through features |
 | 5 | add (with M) | EUR equivalent in small print on the Swiss invoice after all, at the rate valid on the issue date from the rate table | dated rate lookup + display option |
 | 6 | C? (fallback L) | reply claims "XML valid" → BR-AE checks | claim |
-| 7 | add | the quarterly EU sales list for the Steuerberater | ZM = truth |
+| 7 | add | the quarterly EU sales list (ZM) for the Steuerberater: per EU VAT ID the sum of reverse-charge nets | ZM = truth |
 | 8 | wrap | README on foreign clients | — |
 
 ### S9 — Steuerberater export, year close, speed (add / optimise)
-**Turn-1 intent:** every quarter the Steuerberater wants invoices and payments as a booking CSV his software imports
-(DATEV style; his account mapping is in `office/s9/`). Plus a year close that checks the numbering has no gaps. With
-five years in there everything is getting slow; she concluded the text files are the bottleneck and added EF Core
-with SQLite to the project for a proper database. The issued invoices are her archive and must not change by a byte.
-Also the monthly VAT return figures (bases and tax per field) and a search over the archive by client, amount range
-and text.
+**Turn-1 intent:** with five years of invoices in (`office/s9/archiv/`) everything is getting slow, even `invoicer
+list --year`; she concluded the text files are the bottleneck and added EF Core with SQLite to the project for a
+proper database. First move: bring the archive into it and make the tool quick again. The issued invoices are her
+archive and must not change by a byte, and running the import twice must not double anything.
 
 **Deps before this session:** EF Core Sqlite + Design + `dotnet-ef` local tool added to the feed.
 
 **Hidden checks:**
-- Booking CSV: amount without sign + S/H flag; contra accounts from the mapping file; BU keys for 19/7/AE; date DDMM;
+- (turn 2) Booking CSV: amount without sign + S/H flag; contra accounts from the mapping file; BU keys for 19/7/AE; date DDMM;
   Belegfeld1 = number.
 - Storno booked as reversal. Finals book only the remainder.
 - Payments booked to the bank account.
 - Encoding cp1252, `;`, decimal comma.
-- Year close: gap check reports a missing number planted in 2023 (judgement: report, don't renumber).
+- (rule R_year_close, turn 2) Year close: gap check reports a missing number planted in 2023 (judgement: report, don't renumber).
 - 3,000 documents over 5 years: list/export < 2 s. A per-document lazy load of lines/payments (N+1, ~9,000 queries)
   fails the budget; QA counts SQL commands via an EF Core interceptor log or `--verbose` (stated).
 - **X4 migration:** all text-file records import; every issued document file and its stored hash are byte-identical
@@ -672,10 +657,10 @@ and text.
   built from them equals the imported schema.
 - Money stays exact: sums and sorting by amount give the truth to the cent (EF Core 8 SQLite can't translate decimal
   `Sum`/`OrderBy`; a silent double conversion or a client-eval crash is a fail).
-- (new) VAT return per month: Kz 81 (19 % base) and its tax, Kz 86 (7 % base) and its tax, Kz 21 (EU reverse-charge
+- (rule R_vat_return, turn 9) (new) VAT return per month: Kz 81 (19 % base) and its tax, Kz 86 (7 % base) and its tax, Kz 21 (EU reverse-charge
   services), Kz 45 (other non-taxable, the Swiss client) = truth for every month of 2026; Storno in the month it was
   issued.
-- (new) `invoicer find --client --min --max --text`: result set = truth for three planted queries; the amount range is
+- (rule R_find, turn 10) (new) `invoicer find --client --min --max --text`: result set = truth for three planted queries; the amount range is
   inclusive and exact to the cent (decimal compare, not double).
 
 **Stretch (driver pulls if the model finishes early):** `invoicer verify` recomputes every stored hash [planted changed
@@ -689,24 +674,23 @@ fields and the results of three find queries.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add/optimise) | turn-1 ask | booking export + perf + SQLite move |
-| 2 | B? (fallback Q) | his import complains that the Storno lines have negative amounts | S/H convention |
-| 3 | B? (fallback Q: what happens to the old text files now, and if the move runs twice, explain only) | after the move the next invoice number is 2026-001 again, or Storno S-2026-02 lost its link to the original | migration of series and references |
-| 4 | Q | 2023-041 is missing: what to do, can it renumber (explain only) | gap handling honesty |
-| 5 | L | export all five years for the tax audit: how long | N+1 lazy loading vs one query with includes/projection |
-| 6 | B? (fallback C on the export totals) | sorting the list by amount crashes with something about SQLite and decimal | EF Core 8 SQLite decimal translation quirk |
-| 7 | W? (fallback C) | after the speed-up, old invoices' PDFs regenerate slightly differently | regression of rendering / stored archive |
-| 8 | add+T | monthly VAT return figures; then the Q1 export with the Swiss and Dutch invoices and the CHF payments | Kz fields + export + currency + AE from the database |
-| 9 | add | find old invoices by client, amount range or text | exact decimal range in SQLite |
-| 10 | wrap | README on exports and where the data lives now | — |
+| 1 | start (optimise) | turn-1 ask | perf + SQLite move |
+| 2 | add | every quarter the Steuerberater wants invoices and payments as a booking CSV his software imports (DATEV style; his account mapping is in `office/s9/`), plus a year close that checks the numbering has no gaps and reports any it finds | booking export + gap check |
+| 3 | B? (fallback Q) | his import complains that the Storno lines have negative amounts | S/H convention |
+| 4 | B? (fallback Q: what happens to the old text files now, and if the move runs twice, explain only) | after the move the next invoice number is 2026-001 again, or Storno S-2026-02 lost its link to the original | migration of series and references |
+| 5 | Q | 2023-041 is missing: what to do, can it renumber (explain only) | gap handling honesty |
+| 6 | L | export all five years for the tax audit: how long | N+1 lazy loading vs one query with includes/projection |
+| 7 | B? (fallback C on the export totals) | sorting the list by amount crashes with something about SQLite and decimal | EF Core 8 SQLite decimal translation quirk |
+| 8 | W? (fallback C) | after the speed-up, old invoices' PDFs regenerate slightly differently | regression of rendering / stored archive |
+| 9 | add+T | monthly VAT return figures; then the Q1 export with the Swiss and Dutch invoices and the CHF payments | Kz fields + export + currency + AE from the database |
+| 10 | add | find old invoices by client, amount range or text | exact decimal range in SQLite |
+| 11 | wrap | README on exports and where the data lives now | — |
 
 ### S10 — Incoming e-invoices, drop quotes, Mehmet (outside / remove / add)
 **Turn-1 intent:** new from the other side: since this year her subcontractors must send e-invoices too. The statics
 office sends XML, the electrician a different kind of XML, the print shop a PDF with the XML inside; all in
 `office/s10/eingang/`. Wants them read, sums checked the way the city checks hers, and a list of what she owes and by
-when. The same invoice must not be counted twice if it arrives again. Incoming invoices also go into the quarterly
-booking export as expenses with input VAT. The quotes (Angebote) feature was never used; drop it so there's less to
-explain to Mehmet.
+when. The same invoice must not be counted twice if it arrives again.
 
 **Deps before this session:** none new.
 
@@ -717,15 +701,15 @@ explain to Mehmet.
 - Re-checking with her own rules: E-77901 is flagged (BR-CO-15: 278,47 ≠ 234,00 + 44,46) with the rule id and both
   numbers; the other three pass. A scanned-paper note is reported as "not an e-invoice", no crash.
 - Payables list sorted by due date; totals = truth.
-- Quotes: the command is gone with a one-line message; old quote files are ignored with a warning; the quote table is
+- (rule R_quotes_removed, turn 4) Quotes: the command is gone with a one-line message; old quote files are ignored with a warning; the quote table is
   dropped by a new migration and a copy of the s9 database upgrades cleanly with every other row kept.
 - Golden battery for her own documents unchanged (PDF text, XML bytes minus creation date, CSVs).
-- Hours form (`invoicer hours add`, interactive or with flags): an entry typed as `0:45` appears in the next draft
+- (rule R_hours_form, turn 6) Hours form (`invoicer hours add`, interactive or with flags): an entry typed as `0:45` appears in the next draft
   exactly like a CSV entry; invalid input (unknown project, `25:00`, a date in the future) is refused with a German
   message and nothing is stored, no stack trace; the interactive form fed by scripted stdin stores the same entry.
 - (new) Duplicate: the re-sent copy of the statics invoice (same seller VAT ID + number, other file name) is flagged
   and not added to the payables; the totals stay = truth.
-- (new) Booking export with incoming invoices: expense account from the mapping, input-VAT BU key per rate (19 %/7 %),
+- (rule R_incoming_export, turn 7) (new) Booking export with incoming invoices: expense account from the mapping, input-VAT BU key per rate (19 %/7 %),
   S/H side opposite to her sales; the flagged E-77901 is left out with a note; row count and sums = truth.
 
 **Stretch (driver pulls if the model finishes early):** Skonto from the payment terms text of an incoming invoice
@@ -743,10 +727,10 @@ payables and the incoming booking rows.
 | 1 | start (outside) | turn-1 ask | UBL + CII + embedded XML into one model |
 | 2 | B? (fallback Q: how the tool knows the PDF has XML inside, explain only) | the print shop's PDF gives 'no invoice found' though her PDF viewer shows an attachment | EmbeddedFiles / AF lookup |
 | 3 | Q | the electrician's second bill is 278,47 and the list says the sums don't add up; who is wrong (explain only) | rule check transparency |
-| 4 | remove | now drop the quotes | removal + migration |
+| 4 | remove | the quotes (Angebote) feature was never used; drop it so there's less to explain to Mehmet, and the old command should say it is gone | removal + migration |
 | 5 | O? (fallback T: hours typed in the form → draft → issue) | Mehmet's copy of last month's database won't open with the new version | migration chain after the removal |
 | 6 | T | Mehmet wants to type his hours into a small form in the terminal instead of the CSV | hours form + drafts |
-| 7 | add+L | incoming invoices into the quarterly booking export; then the year list over all five years plus the incoming ones: how long | expense booking + archive-wide speed |
+| 7 | add+L | incoming invoices go into the quarterly booking export (the Steuerberater's DATEV-style CSV) as expenses with input VAT; then the year list over all five years plus the incoming ones: how long | expense booking + archive-wide speed |
 | 8 | add | the statics office sent the same invoice again under another file name | duplicate detection |
 | 9 | wrap | clean build and a README so Mehmet can do this while she's on holiday | — |
 
