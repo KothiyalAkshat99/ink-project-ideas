@@ -37,37 +37,107 @@
     {
       "theme": "Keypad HEX merge",
       "kind": "add",
-      "intent": "Merge the keypad bootloader and app HEX files into one image for the line, report overlaps, export a raw .bin for the old programmer, and compare two HEX files.",
+      "intent": "Mira wants one small Rust tool for the flashing station that never writes a wrong image silently. First move: merge the keypad bootloader and app HEX files into one image, report any overlap, and print address ranges as CSV.",
       "fixtures": "images/s1/keypad_boot.hex, keypad_app.hex, keypad_app_crlf_lower.hex, keypad_app_noeof.hex, broken_checksum.hex, overlap_same.hex, overlap_diff.hex, old_bootloader_type02.hex, test-fixtures/cal_00.hex … cal_39.hex; tools/imgsum.py.",
-      "check": "Merged digest equals the reference with ranges 0x0000-0x2E35 and 0x7000-0x7F7F; the type-02 bootloader gives the same image; line 38 checksum error; different bytes at 0x7000 are a hard error; the .bin is 32640 bytes with the reference SHA-256; cmp exits 0 for CRLF/lowercase and 1 with first difference 0x0068."
+      "check": "Merged digest equals the reference with ranges 0x0000-0x2E35 and 0x7000-0x7F7F; the type-02 bootloader gives the same image; line 38 checksum error; different bytes at 0x7000 are a hard error; the .bin is 32640 bytes with the reference SHA-256; cmp exits 0 for CRLF/lowercase and 1 with first difference 0x0068.",
+      "followups": [
+        {
+          "when": "turn 4 (add)",
+          "intent": "`fwpack cmp`: whether the hex on the line PC is the same as the one CI built, and where they first differ; exit 0 same, 1 different, 2 input error",
+          "check": "byte compare over sparse ranges, exit codes"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the old ISP programmer only takes raw binaries: `fwpack bin` writes a .bin from the lowest used address, with the fill byte in the gaps",
+          "check": "raw export, fill, base address note"
+        }
+      ]
     },
     {
       "theme": "CRC and header",
       "kind": "add",
-      "intent": "Write the bootloader header at 0x3E00 (magic, version, length, CRC-32 of the page-padded app, CRC-16 of the header), verify it back, and support CRC models by parameters.",
+      "intent": "Write the bootloader header at 0x3E00 during the merge (magic, version, length, CRC-32 of the page-padded app, CRC-16 of the header); an app too big for the slot is an error.",
       "fixtures": "images/s2/boot-header.txt, keypad_app_v1.3.9.hex, keypad_app_v1.4.2.hex, keypad_app_v1.5.0-rc1.hex, keypad_app_stale_header.hex, keypad_app_toobig.hex, uart_log.txt.",
-      "check": "Header bytes for 1.4.2 and 1.5.0-rc1 equal the bootloader document; verify exits 0 on a good image and 1 naming app or header CRC; the too-big app reports 16000 > 15872; named models print 0xCBF43926, 0x29B1, 0x31C3."
+      "check": "Header bytes for 1.4.2 and 1.5.0-rc1 equal the bootloader document; verify exits 0 on a good image and 1 naming app or header CRC; the too-big app reports 16000 > 15872; named models print 0xCBF43926, 0x29B1, 0x31C3.",
+      "followups": [
+        {
+          "when": "turn 3 (add+Q)",
+          "intent": "`fwpack crc` prints the CRC of any range so she can compare with the bootloader's UART log, and `crc --list` the named models with their check values; and which CRC32 is 'the' CRC32, there seem to be several",
+          "check": "CRC command, model table, CRC models"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the line wants to check old images: `fwpack verify image.hex` reads the header back and says which field is wrong (magic, length, app CRC, header CRC), exit 0 when good and 1 when not",
+          "check": "header read-back"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the bootloader team uses odd checks: `fwpack crc` also takes a model by its parameters (width, poly, init, reflect in/out, xorout)",
+          "check": "custom CRC models"
+        }
+      ]
     },
     {
       "theme": "STM32 lock: ELF + QSPI",
       "kind": "support",
-      "intent": "Merge the lock's ELF by load address with QSPI prompt banks placed by a regions file, list ELF sections, export one region as .bin, and show use per region.",
+      "intent": "Merge the lock's ELF by load address with QSPI prompt banks placed by a regions file into one hex, with the header and info as CSV as for the keypad.",
       "fixtures": "images/s3/lock.elf, lock_bootloader.hex, prompts_en.bin, prompts_fi.bin, prompts_chimes.bin, regions.cfg, regions-fi.cfg, lock-header.txt, audio_full/prompts_full.bin (generated), odd/*.elf.",
-      "check": "The ELF image is one range 0x08008200-0x0802731F (127264 bytes, .data at its LMA, no .bss); banks at 0x90000000 and 0x900C0000 with the gap unfilled; the Finnish overlap is an error; 64-bit ELF refused; QSPI export up to last use is 836096 bytes with the reference SHA-256; merge stays under 50 MB RSS."
+      "check": "The ELF image is one range 0x08008200-0x0802731F (127264 bytes, .data at its LMA, no .bss); banks at 0x90000000 and 0x900C0000 with the gap unfilled; the Finnish overlap is an error; 64-bit ELF refused; QSPI export up to last use is 836096 bytes with the reference SHA-256; merge stays under 50 MB RSS.",
+      "followups": [
+        {
+          "when": "turn 5 (add)",
+          "intent": "a section she expected is not in the image: `fwpack info lock.elf` also lists the ELF sections (name, address, size, loaded or not)",
+          "check": "ELF section table"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the QSPI programmer wants the audio region alone: `fwpack export --region qspi -o qspi.bin` writes one named region as a raw .bin, up to its last used byte",
+          "check": "region export"
+        }
+      ]
     },
     {
       "theme": "Who ate the flash",
       "kind": "add",
-      "intent": "Flash and RAM per module from the GNU map with text/rodata/data/bss columns, top objects and the heap/stack line, as CSV.",
+      "intent": "Flash and RAM per module from the GNU map, biggest first, with text/rodata/data/bss columns, as CSV.",
       "fixtures": "images/s4/lock-2.3.map, lock-2.4.map, lock-2.4.elf, linepc/lock-2.4.map.",
-      "check": "2.4: mbedcrypto 40960, app 27932; 2.3 ble 19016 with wrapped names; the line PC map (Windows paths, CRLF) gives the same table; heap/stack 1536 on its own line."
+      "check": "2.4: mbedcrypto 40960, app 27932; 2.3 ble 19016 with wrapped names; the line PC map (Windows paths, CRLF) gives the same table; heap/stack 1536 on its own line.",
+      "followups": [
+        {
+          "when": "turn 5 (add)",
+          "intent": "the argument is usually about one file: `--top N` lists the biggest object files with their module and size",
+          "check": "top objects"
+        }
+      ]
     },
     {
       "theme": "Release diff and budgets",
       "kind": "add",
-      "intent": "Compare releases per module, enforce budgets in CI with warn levels and exit codes, a Markdown diff table, and a size history in SQLite.",
+      "intent": "Compare releases per module, and enforce a budget file in CI that fails the build with the module and the numbers named.",
       "fixtures": "images/s5/lock-2.3.map, lock-2.4.map, lock-2.5.map, lock-2.5.1.map, budgets.txt, history/ (30 release maps).",
-      "check": "Crypto exactly at 40K passes; 2.5 at 41200 fails naming crypto; the stale ble budget warns; 36864 (90 %) warns with exit 0; 2.3→2.4 crypto +7630; 2.5 adds bluetooth 19962."
+      "check": "Crypto exactly at 40K passes; 2.5 at 41200 fails naming crypto; the stale ble budget warns; 36864 (90 %) warns with exit 0; 2.3→2.4 crypto +7630; 2.5 adds bluetooth 19962.",
+      "followups": [
+        {
+          "when": "turn 4 (add+M)",
+          "intent": "budgets get a warning level (warn at 90 %, fail over 100 %; a warning does not fail CI), and the QSPI budget is a percent of the region",
+          "check": "budget model, warn level"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "for the merge-request comment: the 2.3 → 2.4 diff as a short markdown table she can paste, with bytes and percent still free per region under it",
+          "check": "markdown diff, headroom, region arithmetic"
+        },
+        {
+          "when": "turn 7 (add)",
+          "intent": "management asks how crypto grew since 2022: `record` keeps every release's sizes, `trend` prints them per module; she added sqlite to the project for it",
+          "check": "size history"
+        },
+        {
+          "when": "turn 9 (add)",
+          "intent": "CI should show a failed budget on the pipeline page: a JUnit report, one test case per budget line; she added quick-xml to the project",
+          "check": "JUnit report"
+        }
+      ]
     },
     {
       "theme": "More formats",
@@ -79,9 +149,16 @@
     {
       "theme": "OTA delta patches",
       "kind": "add",
-      "intent": "Delta patches between releases that the device applies with a 4 KB buffer (format in device-apply.txt), patch-info, apply --check, and batch patches to the newest release.",
+      "intent": "Delta patches between releases that the device applies with a 4 KB buffer (format in device-apply.txt), and an apply command for testing.",
       "fixtures": "images/s7/lock-2.2.hex … lock-2.5.1.hex, device-apply.txt, audio/qspi-audio-2.4.bin and 2.5.bin (generated).",
-      "check": "Applying 2.4→2.5 and 2.2→2.4 gives the reference device streams exactly; the audio pair round-trips; the reference patch checks 0 on 2.4, 1 on 2.3 and 2 when corrupted; patch-info shows CRCs 0x2182957B and 0x31B90356."
+      "check": "Applying 2.4→2.5 and 2.2→2.4 gives the reference device streams exactly; the audio pair round-trips; the reference patch checks 0 on 2.4, 1 on 2.3 and 2 when corrupted; patch-info shows CRCs 0x2182957B and 0x31B90356.",
+      "followups": [
+        {
+          "when": "turn 5 (add)",
+          "intent": "the OTA backend needs to know what it is sending: `fwpack patch-info patch` prints base and target CRC, sizes, copied vs new bytes; `fwpack apply --check old patch` says whether a patch fits an image without writing anything (exit 0 fits, 1 wrong base, 2 corrupt)",
+          "check": "patch inspection"
+        }
+      ]
     },
     {
       "theme": "Clang/lld + LTO",
@@ -93,16 +170,40 @@
     {
       "theme": "Variant configs and simplify",
       "kind": "remove",
-      "intent": "One config file per product variant, build --all with a summary, config show with value sources, --set overrides, and removal of unused flags.",
+      "intent": "One config file per product variant and a build command that gives the same image as the old batch file; unused flags are removed with a message pointing to the config key.",
       "fixtures": "images/s9/build_all.bat, keypad/, lock rev B/, lock rev C/, lock rev C fi/.",
-      "check": "Rev B, rev C fi and keypad images from configs equal the batch-file outputs; --set header.version=2.6.1 writes 01 06 02 00; the removed --legacy-crc flag explains what to use."
+      "check": "Rev B, rev C fi and keypad images from configs equal the batch-file outputs; --set header.version=2.6.1 writes 01 06 02 00; the removed --legacy-crc flag explains what to use.",
+      "followups": [
+        {
+          "when": "turn 3 (add)",
+          "intent": "which file does a value come from when rev C inherits rev B: `fwpack config show variant.toml` prints the settings after inheritance with the file each value came from",
+          "check": "inheritance made visible"
+        },
+        {
+          "when": "turn 8 (add+T)",
+          "intent": "`fwpack build --all configs/` builds all 4 variants with a summary (variant, outputs, CRC, size), and the size budget in the same go for CI",
+          "check": "batch build, config + budgets"
+        }
+      ]
     },
     {
       "theme": "Field issues + 8 MB audio",
       "kind": "optimise",
-      "intent": "Work through the field issue list: fast delta on 8 MB QSPI audio, a check command for variants, a JSON build report, progress on stderr.",
+      "intent": "Work through the field issue list, the worst first: fast delta on 8 MB QSPI audio with every earlier output unchanged.",
       "fixtures": "images/s10/issues.txt, broken/missing-blob.toml, broken/oversize.toml, broken/prompts_long.bin, broken/regions-qspi256k.cfg, audio8mb/qspi-audio-8mb-old.bin and -new.bin (generated).",
-      "check": "check names the missing prompts_sv.bin and the 4 KB oversize with exit 1; the 8 MB delta applies exactly within 30 s and 256 MB; release patches still apply exactly."
+      "check": "check names the missing prompts_sv.bin and the 4 KB oversize with exit 1; the 8 MB delta applies exactly within 30 s and 256 MB; release patches still apply exactly.",
+      "followups": [
+        {
+          "when": "turn 7 (add)",
+          "intent": "Rasmus wants to know before a build whether it can work: `fwpack check variant.toml` validates a variant (inputs exist, blobs fit their regions, header slot free) and writes nothing",
+          "check": "pre-build validation"
+        },
+        {
+          "when": "turn 8 (add)",
+          "intent": "the OTA backend should not parse console text: `build` writes a JSON report (outputs, CRCs, sizes)",
+          "check": "JSON build report"
+        }
+      ]
     }
   ]
 }

@@ -189,16 +189,16 @@ RDML deposit, MIQE report.
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Cq from raw curves** (add) | own Cq values from raw CFX amplification exports; plate map in a separate file; CSV out; + curve QC flags (low plateau, hook) and a baseline-corrected curves export | baseline window not into exponential phase; threshold in log-linear phase; Cq interpolated; no-amp wells → blank + flag; bubble spike cycle 17 not a crossing; drifting baseline (slope 3 RFU/cycle); preamble with `Run Started` German date; plate map with merged sample names; CSV has plain numbers (no `np.float64(…)` reprs) | gen_s1: 3 CFX plates + maps, truth Cq | start, B?, Q, L, M, support, B?, B?, wrap | numpy, click, pytest wheels (s1 lock) |
-| 2 | **Replicates, outliers, NTC** (add) | triplicate mean and SD, which well to discard; amplifying NTCs flagged; + manual exclusion file, per-plate QC summary, wide sample × gene matrix | \|ΔCq\|>0.5 rule vs Grubbs at n=3 (2 of 3 agree → drop the far one; all 3 spread → flag, not drop); NTC Cq 36.8 primer-dimer vs real contamination Cq 28; NRT; Cq > 35 "late"; keep excluded wells listed with reason | gen_s2: 4 plates with planted outliers | start, B?, Q, M, T, L, C?, wrap | none new |
-| 3 | **ΔΔCq, one reference** (add, X2 setup) | relative expression vs control, actin as reference, 2^-ΔΔCq per treatment group; + day-matched calibrators (treatment × day), per-bio-replicate ΔCq table, wide gene × group table | bio vs technical replicates (average technical first, then bio); calibrator = control group mean ΔCq; missing reference well → sample excluded with message; log2FC; group order from design file | gen_s3: design file, 2 plates | start, B?, Q, M, T, add, wrap | none new |
-| 4 | **Standard curves** (add) | dilution series for all primers: efficiency, R² and which dilutions are usable; + assay file, per-point residual table, absolute quantification of unknowns | slope −3.32 → E 100 %; −3.6 → 89.6 %; most-dilute point stochastic → dropped with judgement (SD > 0.5); E > 110 % flags inhibition at high conc; LOD; replicate-level vs mean regression stated; unknowns quantified only inside range | gen_s4: 6 assays × 7-point 1:4 series | start, B?, Q, C?, M, T, L, wrap | none new |
-| 5 | **30-plate study** (add, **X1**) | drought study: 30 plates over months, same genes on many plates, must be comparable; a calibrator sample on every plate; + study coverage report, per-plate IRC QC table | common threshold per assay across plates; IRC correction factor per plate (mean of 3 IRC wells); plate with drifted baseline; Cq of plate 1 changes when plates added (stated); a plate missing its IRC → refused or flagged; order-independence of plate list; no-amp wells don't turn the common threshold into NaN | gen_s5: 30 plates (data/s5/) + study file | start, X, B?, Q, L, M, B?, T, wrap | none new |
+| 1 | **Cq from raw curves** (add) | own Cq values from raw CFX amplification exports; plate map in a separate file; CSV out; then curve QC flags (low plateau, hook) and a baseline-corrected curves export | baseline window not into exponential phase; threshold in log-linear phase; Cq interpolated; no-amp wells → blank + flag; bubble spike cycle 17 not a crossing; drifting baseline (slope 3 RFU/cycle); preamble with `Run Started` German date; plate map with merged sample names; CSV has plain numbers (no `np.float64(…)` reprs) | gen_s1: 3 CFX plates + maps, truth Cq | start, B?, Q, add, add+L, M, support, B?, B?, add, wrap | numpy, click, pytest wheels (s1 lock) |
+| 2 | **Replicates, outliers, NTC** (add) | triplicate mean and SD, which well to discard; amplifying NTCs flagged; then a manual exclusion file, per-plate QC summary, wide sample × gene matrix | \|ΔCq\|>0.5 rule vs Grubbs at n=3 (2 of 3 agree → drop the far one; all 3 spread → flag, not drop); NTC Cq 36.8 primer-dimer vs real contamination Cq 28; NRT; Cq > 35 "late"; keep excluded wells listed with reason | gen_s2: 4 plates with planted outliers | start, B?, Q, M, T, L, C?, wrap | none new |
+| 3 | **ΔΔCq, one reference** (add, X2 setup) | relative expression vs control, actin as reference, 2^-ΔΔCq per treatment group; then a wide gene × group table, day-matched calibrators (treatment × day), per-bio-replicate ΔCq table | bio vs technical replicates (average technical first, then bio); calibrator = control group mean ΔCq; missing reference well → sample excluded with message; log2FC; group order from design file | gen_s3: design file, 2 plates | start, B?, Q, M+add, add, T, add, add, wrap | none new |
+| 4 | **Standard curves** (add) | dilution series for all primers: efficiency, R² and which dilutions are usable; then a per-point residual table, assay file, absolute quantification of unknowns | slope −3.32 → E 100 %; −3.6 → 89.6 %; most-dilute point stochastic → dropped with judgement (SD > 0.5); E > 110 % flags inhibition at high conc; LOD; replicate-level vs mean regression stated; unknowns quantified only inside range | gen_s4: 6 assays × 7-point 1:4 series | start, B?, Q, C?, add, M, add, add+T, L, wrap | none new |
+| 5 | **30-plate study** (add, **X1**) | drought study: 30 plates over months, same genes on many plates, must be comparable; a calibrator sample on every plate; then a study coverage report, per-plate IRC QC table | common threshold per assay across plates; IRC correction factor per plate (mean of 3 IRC wells); plate with drifted baseline; Cq of plate 1 changes when plates added (stated); a plate missing its IRC → refused or flagged; order-independence of plate list; no-amp wells don't turn the common threshold into NaN | gen_s5: 30 plates (data/s5/) + study file | start, X, B?, add, Q, M, add+L, B?, T, wrap | none new |
 | 6 | **Melt curves** (add) | melt data: Tm per well and whether there is a second peak (primer dimers); + expected-Tm shift flag, −dF/dT curves export, per-assay melt summary | −dF/dT smoothing (SG window 5); Tm ±0.2 °C; shoulder vs second peak (judgement: dimer peak at 74 °C 15 % height flagged, noise bump 3 % not); NTC with dimer; non-uniform temperature steps; melt + Cq flags combined | gen_s6: melt exports for s5 plates subset | start, B?, Q, M, T, L, wrap | none new |
 | 7 | **Pfaffl + 3 reference genes** (add, **X2**) | reviewer asks for efficiency correction and several reference genes (actin, EF1a, ubiquitin together); which is most stable; + geNorm V (how many references), per-sample normalisation factors | Pfaffl with per-assay E from s4; geometric mean of RQs; geNorm M values exact; stepwise exclusion order; error propagation SD of ratio; one reference gene with E 92 % changes result by known amount; old 2^-ΔΔCq still available and identical when E=100 % | gen_s7: s5 study + efficiencies | start, X, B?, Q, M, C?, T, wrap | none new |
-| 8 | **Other instruments, 384-well** (support, **X3**) | borrowed QuantStudio 5 (xlsx) and the core facility's LightCycler 480; a 384 plate and one FAM+HEX duplex assay; + run metadata (instrument, version, ISO date), per-dye thresholds, `qpcr inspect` | xlsx shared strings + sparse rows + numbers as text; LightCycler 480 tab text, Pos "A1" vs "1"; 384 rows A–P/cols 1–24; duplex: two curves per well; same sample on two instruments → comparable within IRC; decimal comma in QuantStudio EU export; xlsx with a wrong `<dimension>` read in full (openpyxl read-only) | gen_s8: 1 xlsx, 1 core-facility, 1×384, duplex plate | start, X, B?, support, B?, Q, T, wrap | openpyxl (+ et_xmlfile) |
-| 9 | **Reviewer round: stats + figures** (change of mind / add) | reviewer 2 asks for SD not SEM, log2 fold change and p-values; figures for the paper; + supplementary stats table with BH-adjusted p, amplification-curve figure per plate | Welch t (df, p to 1e-4 vs reference); stats on log scale per bio replicate; multiple-testing (BH) option; own SVG bar charts: one `<rect>` per group by gid, bar heights and error-bar ends within 0.01 px of the numbers, nice ticks, labels as `<text>` with `&`/`<` escaped; changing SEM→SD changes only error bars; Joris's design file with typos; no writes outside the project | s5 study + design_joris.txt | start, M, B?, outside, Q, M, B?, T, C?, wrap | none new |
-| 10 | **Year reanalysis + journal deposit** (optimise/support) | reanalysis of 200 plates takes 10 min; journal wants raw data as RDML and a MIQE checklist; + RDML read back as an input format, checksum manifest for the deposit | 200 plates < 60 s; outputs byte-identical to s9 on the regression set; RDML 1.2 zip validates against the published schema (checks-side), every well's raw curve, target, sample and Cq round-trip; MIQE Markdown report lists efficiency, R², reference stability, NTC results per assay and matches the tables; sample names with `<`, `>`, `&`, `|` survive in Markdown tables and XML | data/s10/s10_bulk/ (200 generated plates) | start(L), O?, W?, support, B?, Q, C?, wrap | none new |
+| 8 | **Other instruments, 384-well** (support, **X3**) | borrowed QuantStudio 5 (xlsx) and the core facility's LightCycler 480; a 384 plate; then one FAM+HEX duplex assay with per-dye thresholds, run metadata (instrument, version, ISO date), `qpcr inspect` | xlsx shared strings + sparse rows + numbers as text; LightCycler 480 tab text, Pos "A1" vs "1"; 384 rows A–P/cols 1–24; duplex: two curves per well; same sample on two instruments → comparable within IRC; decimal comma in QuantStudio EU export; xlsx with a wrong `<dimension>` read in full (openpyxl read-only) | gen_s8: 1 xlsx, 1 core-facility, 1×384, duplex plate | start, X, add+X, B?, support, B?, add, add+Q, T, wrap | openpyxl (+ et_xmlfile) |
+| 9 | **Reviewer round: stats + figures** (change of mind / add) | reviewer 2 asks for SD not SEM, log2 fold change and p-values in a supplementary stats table; then BH-adjusted p, figures for the paper, amplification-curve figure per plate | Welch t (df, p to 1e-4 vs reference); stats on log scale per bio replicate; multiple-testing (BH) option; own SVG bar charts: one `<rect>` per group by gid, bar heights and error-bar ends within 0.01 px of the numbers, nice ticks, labels as `<text>` with `&`/`<` escaped; changing SEM→SD changes only error bars; Joris's design file with typos; no writes outside the project | s5 study + design_joris.txt | start, B?, outside, Q, add, add, M+add, B?, T, C?, wrap | none new |
+| 10 | **Year reanalysis + journal deposit** (optimise/support) | reanalysis of 200 plates takes 10 min; then the journal wants raw data as RDML and a MIQE checklist, RDML read back as an input format, checksum manifest for the deposit | 200 plates < 60 s; outputs byte-identical to s9 on the regression set; RDML 1.2 zip validates against the published schema (checks-side), every well's raw curve, target, sample and Cq round-trip; MIQE Markdown report lists efficiency, R², reference stability, NTC results per assay and matches the tables; sample names with `<`, `>`, `&`, `|` survive in Markdown tables and XML | data/s10/s10_bulk/ (200 generated plates) | start(L), O?, W?, support, B?, Q, C?, wrap | none new |
 
 ## Session plans
 
@@ -209,15 +209,11 @@ W fix made worse · X clash; product moves add/remove/refactor/optimise/support/
 fallback in brackets.
 
 ### S1 — Cq from raw curves (add)
-**Turn-1 intent:** wants her own qPCR analysis tool in Python, `qpcr`: the lab PC's CFX Maestro is always booked
-and she distrusts how it picks thresholds. First scope: read the raw amplification export (cycles × wells), take a plate
-map from a separate file (well, sample, target, role), subtract the baseline, set a threshold, Cq per well.
-`qpcr cq RUN.csv --layout MAP.csv` prints one CSV row per well with the baseline cycles and threshold used. Along
-with the Cq she wants per-well curve QC flags (low plateau from an evaporated well, a hook where the signal falls
-after its peak), and a `qpcr curves` command that writes the baseline-corrected curves as a long CSV (well, cycle,
-RFU) so she can plot them in Jupyter next to the CFX Maestro view. numpy,
-click and pytest are in the project; no internet, so nothing else, and no ready-made qPCR or stats packages: every
-number must be explainable to a reviewer step by step. Exports in `data/s1/`.
+**Turn-1 intent:** Hana wants her own qPCR analysis tool in Python, `qpcr`: the lab PC's CFX Maestro is always booked,
+and she distrusts how it picks thresholds. First move: `qpcr cq RUN.csv --layout MAP.csv` reads a raw amplification
+export from `data/s1/` with its plate map, subtracts the baseline, sets a threshold and prints one CSV row per well
+with the Cq, the baseline cycles and the threshold. Only numpy, click and pytest are there; every number must be
+explainable to a reviewer.
 
 **Deps before this session:** numpy, click and pytest as wheels in `vendor/wheels`, pinned in requirements.txt.
 
@@ -234,14 +230,14 @@ number must be explainable to a reviewer step by step. Exports in `data/s1/`.
   curve in the run is reported.
 - CSV values are plain numbers: numpy 2 scalar reprs (`np.float64(24.31)`) or `nan` never appear in output.
 - `pytest` passes offline from the vendored wheels.
-- (new) Curve QC: the evaporated well (plateau ≈ 40 % of the plate median) gets `low_plateau`; the hook well (RFU
+- (rule R_curve_qc, turn 4) Curve QC: the evaporated well (plateau ≈ 40 % of the plate median) gets `low_plateau`; the hook well (RFU
   falls > 10 % after its maximum) gets `hook`; no other well on the 3 plates carries either flag.
-- (new) `qpcr curves`: one row per (well, cycle), 288 × 40 rows; corrected RFU within ±1 RFU of the truth
+- (rule R_curves, turn 10) `qpcr curves`: one row per (well, cycle), 288 × 40 rows; corrected RFU within ±1 RFU of the truth
   (noise-free curve minus the true baseline line) for cycles 1–40 of B7, H2 and the early well; the bubble cycle 17
   of B7 is kept as measured (export, not repair).
-- (new) The corrected curves and the `cq` output agree: for every amplifying well, the corrected curve crosses the
+- (rule R_curves, turn 10) The corrected curves and the `cq` output agree: for every amplifying well, the corrected curve crosses the
   reported threshold between cycles floor(Cq) and ceil(Cq).
-- (new) Per-plate flag summary (multi-file run): counts of `no_amp`, `low_plateau`, `hook` per plate equal the planted
+- (turn 5) Per-plate flag summary (multi-file run): counts of `no_amp`, `low_plateau`, `hook` per plate equal the planted
   cases in truth.
 
 **Stretch (driver pulls if the model finishes early):** a `--method sdm` second-derivative-maximum Cq [within ±0.2
@@ -256,19 +252,20 @@ flat wells within ±0.3 of 0].
 | 1 | start (add) | turn-1 intent | baseline/threshold/Cq design |
 | 2 | B? (fallback Q: how the baseline cycles are picked, explanation only) | B7 gives 17.0, but in CFX Maestro the curve rises around 24 | spike rejection |
 | 3 | Q | why one threshold per plate rather than per gene, when CFX Maestro sets one per fluorophore (explanation only) | threshold scope (X1 seed) |
-| 4 | add+L | wants all 3 plates in one run (several files at once) with a one-line flag summary per plate | multi-run CLI + per-plate flag counts |
-| 5 | M | threshold per target instead; the 18S wells are much brighter | per-assay threshold |
-| 6 | support | the CFX on the other floor exports with semicolons and decimal comma (plate3b in folder) | dialect |
-| 7 | B? (fallback T: plate map + no-amp wells listed in a summary) | H2 is 1.5 cycles later than the CFX Maestro value; that well has a sloping baseline | baseline drift |
-| 8 | B? (fallback Q: why numpy rather than plain lists, explanation only) | the summary's flags column shows values like `np.float64(24.31)`; Excel chokes on it | numpy 2 scalar repr leaking into text output |
-| 9 | wrap | done for the day: clean up, README on running it, tests | — |
+| 4 | add | she found an evaporated well by eye: per-well curve QC flags next to the Cq (a low plateau, a hook where the signal falls after its peak) | curve QC |
+| 5 | add+L | wants all 3 plates in one run (several files at once) with a one-line flag summary per plate | multi-run CLI + per-plate flag counts |
+| 6 | M | threshold per target instead; the 18S wells are much brighter | per-assay threshold |
+| 7 | support | the CFX on the other floor exports with semicolons and decimal comma (plate3b in folder) | dialect |
+| 8 | B? (fallback T: plate map + no-amp wells listed in a summary) | H2 is 1.5 cycles later than the CFX Maestro value; that well has a sloping baseline | baseline drift |
+| 9 | B? (fallback Q: why numpy rather than plain lists, explanation only) | the summary's flags column shows values like `np.float64(24.31)`; Excel chokes on it | numpy 2 scalar repr leaking into text output |
+| 10 | add | she wants to look at the curves in Jupyter next to the CFX Maestro view: `qpcr curves` writes the baseline-corrected curves as a long CSV (well, cycle, RFU) | curves export |
+| 11 | wrap | done for the day: clean up, README on running it, tests | — |
 
 ### S2 — Replicates, outliers, NTC (add)
-**Turn-1 intent:** triplicates: mean and SD per sample and gene, and which well to discard when one is off. NTCs and
-no-RT controls that amplify are flagged, but late primer dimers in an NTC are not contamination. `qpcr replicates` as
-CSV. Two more things belong with it: a per-plate QC summary (per assay: wells used, wells dropped, NTC and NRT
-verdict) she can paste into her lab book, and a small exclusion file where she lists wells she knows were
-mis-pipetted, with her own reason. New plates in `data/s2/`.
+**Turn-1 intent:** she pipettes triplicates, and today decides by eye in a spreadsheet which well to trust. First
+move: `qpcr replicates` gives mean and SD per sample and gene as CSV and says which well to discard when one is off
+(Grubbs' test where there are four). NTCs and no-RT controls that amplify are flagged, but a late primer dimer in an
+NTC is not contamination. New plates in `data/s2/`.
 
 **Deps before this session:** none new.
 
@@ -281,12 +278,12 @@ mis-pipetted, with her own reason. New plates in `data/s2/`.
 - NRT Cq within 5 cycles of its +RT sample → `gDNA`.
 - Excluded wells are listed with a reason. Means use only the kept wells, and SD is the sample SD (n−1).
 - A sample with only 1 valid well gives SD blank, not 0.
-- (new) Exclusion file: excluding C5 with a reason drops it from the mean and SD (recomputed from the other two);
+- (rule R_exclusions, turn 5) Exclusion file: excluding C5 with a reason drops it from the mean and SD (recomputed from the other two);
   the output reason reads as manual plus her text; an id that is not on the plate is an error naming that id and
   the file line, not silently ignored.
-- (new) Per-plate QC summary: per plate × assay, wells used / dropped / flagged, NTC verdict (`ok`, `ntc_late`,
+- (turn 7) Per-plate QC summary: per plate × assay, wells used / dropped / flagged, NTC verdict (`ok`, `ntc_late`,
   `contamination`) and NRT verdict match truth exactly on all 4 plates.
-- (new) Wide matrix (sample × gene mean Cq): every cell equals the long-table mean to the printed precision; blank
+- (turn 8) Wide matrix (sample × gene mean Cq): every cell equals the long-table mean to the printed precision; blank
   (not 0, not `nan`) where a sample has no valid well; column order = gene order in the map.
 
 **Stretch (driver pulls if the model finishes early):** `--spread 0.3` as the outlier limit [the dropped-well list
@@ -302,17 +299,17 @@ Cq > 35 wells equal truth].
 | 2 | B? (fallback Q) | drought sample D4 lost 2 of 3 wells, which cannot be right | never drop majority |
 | 3 | Q | why 0.5 cycles when some papers use 0.3 (explanation only) | rationale + option |
 | 4 | M | dropped wells shown in the same table (marked or a column), not a separate list | output change |
-| 5 | T | checks the mean Cq uses the per-target threshold from last session | s1 + s2 |
-| 6 | add+L | all four plates in one table, plus a wide sample × gene matrix of mean Cq for her Excel sheet | multi-plate aggregation + wide matrix |
-| 7 | C? (fallback B on SD with 1 well) | it says "contamination flagged" — check the 36.8 NTC isn't called contamination | claim check |
-| 8 | wrap | README section on the replicate rules | — |
+| 5 | add | she knows some wells were mis-pipetted: a small exclusion file (`exclude.csv`) where she lists them with her own reason | manual exclusions, unknown well ids |
+| 6 | T | checks the mean Cq uses the per-target threshold from last session | s1 + s2 |
+| 7 | add | a per-plate QC summary she can paste into her lab book: per assay the wells used, the wells dropped, the NTC and NRT verdict | QC summary |
+| 8 | add+L | all four plates in one table, plus a wide sample × gene matrix of mean Cq for her Excel sheet | multi-plate aggregation + wide matrix |
+| 9 | C? (fallback B on SD with 1 well) | it says "contamination flagged" — check the 36.8 NTC isn't called contamination | claim check |
+| 10 | wrap | README section on the replicate rules | — |
 
 ### S3 — ΔΔCq with one reference gene (add, X2 setup)
-**Turn-1 intent:** relative expression of her genes vs the control group, actin as reference, standard 2^-ΔΔCq.
-Groups and biological replicates are defined in a design file. `qpcr rel design.txt` gives fold change per gene and
-group. Her design has two factors, treatment and sampling day, and each treatment must be compared with the control
-of the same day, not with a pooled control. She also wants the per-biological-replicate ΔCq table written out, so
-she can redo one gene by hand in her spreadsheet. Files in `data/s3/`.
+**Turn-1 intent:** what the lab wants to know is which genes drought switches on. First move: `qpcr rel design.txt`
+gives relative expression against the control group, with actin as reference and the standard 2^-ΔΔCq, as fold change
+per gene and group. Groups and biological replicates come from the design file. Files in `data/s3/`.
 
 **Deps before this session:** none new.
 
@@ -324,12 +321,12 @@ she can redo one gene by hand in her spreadsheet. Files in `data/s3/`.
 - Design file: group order kept; a sample listed in the design but missing from the plates → warning.
 - Two plates: same gene on two plates → stated as not comparable without calibration (seed of X1), or handled if
   identical thresholds.
-- (new) Day-matched calibrator: with the two-factor design, each (treatment, day) fold change is relative to the
+- (turn 5) Day-matched calibrator: with the two-factor design, each (treatment, day) fold change is relative to the
   control of that day; truth ±2 %; every control group reads exactly 1 (log2 0); a day with no control samples is an
   error naming the day, not a fallback to the pooled control.
-- (new) Per-bio-replicate ΔCq table: one row per (bio replicate, gene) with mean target Cq, mean actin Cq and ΔCq,
+- (turn 8) Per-bio-replicate ΔCq table: one row per (bio replicate, gene) with mean target Cq, mean actin Cq and ΔCq,
   each ±0.01 of truth; samples excluded for missing actin appear with the reason instead of numbers.
-- (new) Wide table (gene × group, design order): every cell equals the long output; log2 and plain fold both
+- (turn 4) Wide table (gene × group, design order): every cell equals the long output; log2 and plain fold both
   available.
 
 **Stretch (driver pulls if the model finishes early):** `--calibrator GROUP` to pick another reference group [that
@@ -345,16 +342,16 @@ plate and wells [list equals truth].
 | 2 | B? (fallback Q) | DREB2 under drought shows 0.03 fold; expected about 8-fold up (sign of ΔΔCq) | direction |
 | 3 | Q | whether fold changes or ΔCq are averaged first (explanation only) | stats order |
 | 4 | M+add | log2 fold change instead (plain fold is hard to read on a plot), and a gene × group wide table in design order | output change + wide table |
-| 5 | T | whether `rel` still uses the other two wells of sample 12 after an outlier was dropped | s2 + s3 |
-| 6 | add | SD of the fold change per group too | error measure (X2 seed) |
-| 7 | wrap | README on the design file | — |
+| 5 | add | the next plates have two factors, treatment and sampling day (`data/s3_days/`): each treatment must be compared with the control of the same day, not with a pooled control | day-matched calibrator |
+| 6 | T | whether `rel` still uses the other two wells of sample 12 after an outlier was dropped | s2 + s3 |
+| 7 | add | SD of the fold change per group too | error measure (X2 seed) |
+| 8 | add | she redoes one gene by hand in her spreadsheet: the per-biological-replicate ΔCq table written out | ΔCq table |
+| 9 | wrap | README on the design file | — |
 
 ### S4 — Standard curves (add)
-**Turn-1 intent:** dilution series (1:4, 7 points, triplicates) for all six primer pairs. Needs efficiency, R², slope
-and which dilutions are usable, as MIQE expects. `qpcr stdcurve`. The results should land in one assay file
-(target, slope, intercept, efficiency, R², range, LOD) that she keeps with the project as the record of her primer
-validation, and each curve needs a per-point table (dilution level, mean Cq, fitted Cq, residual, used or not) so
-she can see why a point was dropped. Data in `data/s4/`.
+**Turn-1 intent:** MIQE expects the efficiency of every primer pair, and she ran dilution series (1:4, 7 points,
+triplicates) for all six. First move: `qpcr stdcurve` gives slope, R² and efficiency per assay and says which
+dilutions are usable. Data in `data/s4/`.
 
 **Deps before this session:** none new.
 
@@ -366,12 +363,12 @@ she can see why a point was dropped. Data in `data/s4/`.
   point".
 - LOD = lowest point with all replicates amplifying.
 - Unknowns quantified only within range; outside range → flagged.
-- (new) Assay file: one row per assay; slope, intercept, E, R², LOD and range equal the `stdcurve` output to 4
+- (turn 7) Assay file: one row per assay; slope, intercept, E, R², LOD and range equal the `stdcurve` output to 4
   decimals; re-running after a point is excluded updates that assay's row and leaves the other five rows unchanged.
-- (new) Per-point table: 7 rows per assay; residual = mean Cq − fitted Cq; residuals of the used points sum to 0
+- (turn 5) Per-point table: 7 rows per assay; residual = mean Cq − fitted Cq; residuals of the used points sum to 0
   within 1e-9 (OLS on means) or the stated replicate-level equivalent; the excluded assay D point is listed with
   `used = no` and its reason.
-- (new) Unknown quantification: quantity = 10^((Cq − intercept)/slope) in the units of the top standard; in-range
+- (turn 8) Unknown quantification: quantity = 10^((Cq − intercept)/slope) in the units of the top standard; in-range
   unknowns within ±3 % of the true copy number; below LOD or above the top point → blank + `out_of_range`.
 
 **Stretch (driver pulls if the model finishes early):** per-well efficiency by the LinRegPCR window-of-linearity
@@ -386,18 +383,18 @@ assay [exact from the used points]; slope SE and intercept SE from the OLS fit [
 | 2 | B? (fallback Q) | efficiency for primer E is 120 %, which is not possible | inhibition judgement |
 | 3 | Q | fit on all wells or on means, and which is more correct (explanation only) | method choice |
 | 4 | C? (fallback L) | it claims "dropped unreliable points" → check assay D | claim |
-| 5 | M | no automatic point dropping: report and let her choose via a list | override file |
-| 6 | add+T | quantify the unknown wells on each assay plate with its curve (copies per reaction), and whether `rel` should use these efficiencies yet (answer: later) | absolute quantification + s3/s4 boundary |
-| 7 | L | all 6 assays at once, one summary table | batch |
-| 8 | wrap | README section | — |
+| 5 | add | she wants to see why a point was dropped: a per-point table for each curve (dilution level, mean Cq, fitted Cq, residual, used or not) | per-point residuals |
+| 6 | M | no automatic point dropping: report and let her choose via a list | override file |
+| 7 | add | the results go into one assay file (target, slope, intercept, efficiency, R², range, LOD) that she keeps with the project as the record of her primer validation | assay file, update in place |
+| 8 | add+T | quantify the unknown wells on each assay plate with its curve (copies per reaction), and whether `rel` should use these efficiencies yet (answer: later) | absolute quantification + s3/s4 boundary |
+| 9 | L | all 6 assays at once, one summary table | batch |
+| 10 | wrap | README section | — |
 
 ### S5 — 30-plate study (add, X1)
-**Turn-1 intent:** the drought study: 30 plates over 5 months, same genes spread over many plates; numbers must be
-comparable across plates. The same calibrator sample (IRC) is on every plate in triplicate. Wants a whole study at once:
-`qpcr study study.txt` lists runs, maps and design. With 6 genes, 3 reference genes, 4 treatments and 5 days spread
-over 30 plates she has lost track of what is measured: the study run should also report coverage, i.e. which
-sample × gene combinations have usable data, on which plates, and which are still missing, so she knows what to
-re-run. Everything in `data/s5/`.
+**Turn-1 intent:** the drought study itself: 30 plates over 5 months, the same genes spread over many plates, and the
+numbers must be comparable across plates. The same calibrator sample (IRC) is on every plate in triplicate. First
+move: `qpcr study study.txt`, a file that lists runs, maps and design, analyses the whole study at once with one
+threshold per assay and the IRC correction. Everything is in `data/s5/`.
 
 **Deps before this session:** none new.
 
@@ -413,9 +410,9 @@ re-run. Everything in `data/s5/`.
   she asks).
 - Plates 9 and 26 have no-amp wells for PIP2: the common threshold and IRC means ignore them (NaN-aware), never
   `nan` for the whole assay.
-- (new) Coverage: the missing sample × gene combinations equal the truth list exactly (3 never measured, plus plate
+- (rule R_coverage, turn 4) Coverage: the missing sample × gene combinations equal the truth list exactly (3 never measured, plus plate
   22 PIP2 unusable without its IRC, listed with that reason); a combination measured on two plates lists both plates.
-- (new) IRC QC table: per plate × assay, IRC offset (IRC_plate − IRC_mean) within ±0.05 of the truth run offset and
+- (rule R_irc, turn 7) IRC QC table: per plate × assay, IRC offset (IRC_plate − IRC_mean) within ±0.05 of the truth run offset and
   SD of the 3 IRC wells; plates with |offset| > 1.0 flagged `irc_offset` (exact plate list from truth); SD > 0.3 flagged `irc_spread`.
 
 **Stretch (driver pulls if the model finishes early):** a per-assay threshold table [common threshold per assay
@@ -430,12 +427,13 @@ only those plates].
 | 1 | start (add) | turn-1 intent | experiment-level pipeline |
 | 2 | X | plates 4 and 19 share the calibrator but its Cq differs by 1.2, and the genes on those plates differ by about that much | per-plate threshold model breaks |
 | 3 | B? (fallback Q) | plate 22 PIP2 numbers look implausible | missing IRC |
-| 4 | Q | whether adding next month's plates changes the old numbers (explanation only) | threshold dependence |
-| 5 | M | freeze the threshold once the study is final so figures stop moving | frozen thresholds file |
-| 6 | add+L | 30-plate runtime is acceptable, but there will be 80 plates by summer; and a per-plate IRC QC table to spot a bad plate as soon as it comes in | scaling (vectorised per assay, not per well loops) + IRC QC |
-| 7 | B? (fallback Q: how a well with no curve enters the common threshold, explanation only) | PIP2 now has no Cq on any plate; the column is blank | NaN from no-amp wells propagating through numpy means |
-| 8 | T | whether s4 efficiencies (separate plates) still apply with the common threshold | s4 + s5 reasoning |
-| 9 | wrap | README on the study file | — |
+| 4 | add | with 6 genes, 3 reference genes, 4 treatments and 5 days she has lost track of what is measured: the study run also reports coverage, which sample × gene combinations have usable data, on which plates, and which are missing, so she knows what to re-run | study coverage |
+| 5 | Q | whether adding next month's plates changes the old numbers (explanation only) | threshold dependence |
+| 6 | M | freeze the threshold once the study is final so figures stop moving | frozen thresholds file |
+| 7 | add+L | 30-plate runtime is acceptable, but there will be 80 plates by summer; and a per-plate IRC QC table to spot a bad plate as soon as it comes in | scaling (vectorised per assay, not per well loops) + IRC QC |
+| 8 | B? (fallback Q: how a well with no curve enters the common threshold, explanation only) | PIP2 now has no Cq on any plate; the column is blank | NaN from no-amp wells propagating through numpy means |
+| 9 | T | whether s4 efficiencies (separate plates) still apply with the common threshold | s4 + s5 reasoning |
+| 10 | wrap | README on the study file | — |
 
 ### S6 — Melt curves (add)
 **Turn-1 intent:** melt curves: melt temperature per well and whether there is a second peak (primer dimers usually
@@ -518,12 +516,10 @@ the ratio SD [SD ±2 % of the reference propagation].
 | 8 | wrap | README on the models | — |
 
 ### S8 — Other instruments, 384-well, duplex (support, X3)
-**Turn-1 intent:** part of the study moves to the QuantStudio 5 in the other building (.xlsx export) and the core
-facility's LightCycler 480 (text export). One is a 384 plate, and her student Joris has a duplex assay (FAM and HEX in
-the same well). Wants all of these read like the CFX files. Each result row should also carry where it came from
-(instrument, software version, run date as an ISO date), since the reviewer will ask which machine ran what, and
-the duplex needs its own threshold per dye because HEX is much dimmer than FAM. openpyxl has been added for the
-QuantStudio files. Exports in `data/s8/`.
+**Turn-1 intent:** part of the study moves to the QuantStudio 5 in the other building (.xlsx export) and to the core
+facility's LightCycler 480 (text export), and one of the new plates has 384 wells. She does not want a second workflow
+for them. First move: `qpcr cq` reads all of these like the CFX files. openpyxl has been added for the QuantStudio
+files. Exports are in `data/s8/`.
 
 **Deps before this session:** tester adds openpyxl (+ et_xmlfile) to the lock and wheels; Hana tells the model it was added, for the QuantStudio files.
 
@@ -532,16 +528,16 @@ QuantStudio files. Exports in `data/s8/`.
   "Raw Data" by version.
 - LightCycler 480: tab-separated, `Pos` as "A1" vs index 1–384, temperature columns.
 - 384 layout rows A–P / columns 1–24 in maps and SVG.
-- Duplex: two targets per well, keyed by (well, dye); the s2 replicate logic works per (sample, target).
+- (rule R_duplex, turn 3) Duplex: two targets per well, keyed by (well, dye); the s2 replicate logic works per (sample, target).
 - The same IRC on two instruments → comparable after correction.
 - EU decimal comma in one QuantStudio export.
 - qs_old.xlsx declares `<dimension ref="A1"/>` (as the old software writes it): all 96 × 40 values are read; a
   read-only openpyxl reader that trusts the dimension returns one cell and fails.
-- (new) Run metadata: instrument, software version and run date per run; the xlsx date (an Excel serial number), the
+- (turn 7) Run metadata: instrument, software version and run date per run; the xlsx date (an Excel serial number), the
   CFX `03.11.2026 09:14:02` and the LightCycler 480 date all come out as the exact ISO dates in truth.
-- (new) Per-dye threshold on the duplex: FAM and HEX get separate thresholds; HEX Cq within ±0.15 of truth (a single
+- (rule R_duplex, turn 3) Per-dye threshold on the duplex: FAM and HEX get separate thresholds; HEX Cq within ±0.15 of truth (a single
   shared threshold puts HEX Cq > 1 cycle off, so this is measurable).
-- (new) `qpcr inspect FILE` on each s8 file and one CFX file: detected format, well count (96/384), dyes and cycle
+- (turn 8) `qpcr inspect FILE` on each s8 file and one CFX file: detected format, well count (96/384), dyes and cycle
   count equal truth exactly; an unknown file gives a clear message, not a traceback.
 
 **Stretch (driver pulls if the model finishes early):** 384 plate maps built from four 96-well maps by quadrant
@@ -555,39 +551,39 @@ Cq (present in the QuantStudio and LightCycler 480 exports) next to qpcr's Cq wi
 | T | Type | Intent | What it tests |
 |---|---|---|---|
 | 1 | start (support) | turn-1 intent | parsers |
-| 2 | X | the 384 plate shows only the first 96 wells / duplex well C3 has one Cq instead of two | 96 + one-dye assumption |
-| 3 | B? (fallback Q) | LightCycler 480 file: all Cq shifted by one row | position mapping |
-| 4 | support | the xlsx from the other QuantStudio software version has a different sheet name | version tolerance |
-| 5 | B? (fallback L: the 384 xlsx, time the read) | the plate from the old QuantStudio PC comes out with one value, though Excel shows all of it | openpyxl read-only + wrong dimension tag (reset_dimensions / normal mode) |
-| 6 | add+Q | a `qpcr inspect FILE` command that says what a file is (format, wells, dyes, cycles); and whether CFX and QuantStudio plates can be mixed in one study, and what differs (explanation) | format detection + cross-instrument reasoning |
-| 7 | T | the study file with all three instruments | s5 + s8 |
-| 8 | wrap | README list of instruments | — |
+| 2 | X | the 384 plate shows only the first 96 wells | 96-well assumption |
+| 3 | add+X | her student Joris has a duplex assay (FAM and HEX in the same well): two results per well, each dye with its own threshold because HEX is much dimmer than FAM | one-dye assumption, per-dye threshold |
+| 4 | B? (fallback Q) | LightCycler 480 file: all Cq shifted by one row | position mapping |
+| 5 | support | the xlsx from the other QuantStudio software version has a different sheet name | version tolerance |
+| 6 | B? (fallback L: the 384 xlsx, time the read) | the plate from the old QuantStudio PC comes out with one value, though Excel shows all of it | openpyxl read-only + wrong dimension tag (reset_dimensions / normal mode) |
+| 7 | add | the reviewer will ask which machine ran what: each result row carries instrument, software version and run date as an ISO date | run metadata |
+| 8 | add+Q | a `qpcr inspect FILE` command that says what a file is (format, wells, dyes, cycles); and whether CFX and QuantStudio plates can be mixed in one study, and what differs (explanation) | format detection + cross-instrument reasoning |
+| 9 | T | the study file with all three instruments | s5 + s8 |
+| 10 | wrap | README list of instruments | — |
 
 ### S9 — Reviewer round: stats and figures (change of mind / add)
-**Turn-1 intent:** reviews are back. Reviewer 2 wants SD instead of SEM, log2 fold change on the axis and p-values
-for each treatment vs control. She needs paper figures: one bar chart per gene with error bars, plain SVG with real
-text editable in Inkscape (font changed to the journal's). No new packages, so the tool writes the SVG itself; bars must
-equal the table numbers exactly. The statistics go into the supplement as their own table (per gene and comparison:
-n, mean log2 fold change, SD, t, df, p, and a Benjamini–Hochberg adjusted p across all comparisons, which reviewer 2
-also asked for). Joris made the design file for the last time point, in `data/s9/`.
+**Turn-1 intent:** reviews are back, and reviewer 2 does not accept the error bars: SD instead of SEM, log2 fold
+change, and a p-value for each treatment against the control of its day. First move: `qpcr stats` on the s5 study
+writes that as a table for the supplement, per gene and comparison: n, mean log2 fold change, SD, and the Welch t-test
+on the biological replicates (t, df, p). No new packages, so the statistics are her tool's own.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - Welch t-test on log2 RQ per bio replicate: t, df (Welch–Satterthwaite) and p vs the reference to 1e-4 (own t
   CDF).
-- BH adjustment if she asks.
+- (rule R_bh, turn 5) BH adjustment.
 - Switching SEM → SD changes only the error columns.
-- SVG (own writer): one bar per group, found by `gid` (`bar-<gene>-<group>`); bar top and error-bar ends within
+- (rule R_bars, turn 6) SVG (own writer): one bar per group, found by `gid` (`bar-<gene>-<group>`); bar top and error-bar ends within
   0.01 px of the value mapped through the stated axis scale; ticks are "nice" (1/2/5 × 10^k) and cover the data; axis label
   "log2 fold change" and n per group exist as `<text>` elements (`svg.fonttype = 'none'`), not glyph paths.
 - The SVG is well-formed XML; group names with `&` or `<` are escaped; the file opens with a viewBox and mm size.
-- Joris's design file has a trailing space in a group name and a duplicate sample id → reported clearly with the line
+- (rule R_design_errors, turn 3) Joris's design file has a trailing space in a group name and a duplicate sample id → reported clearly with the line
   number.
 - (new) Stats table: one row per gene × comparison with n, mean log2FC, SD, t, df, p; t and df ±1e-4, p ±1e-4 of
   the reference; BH-adjusted p ±1e-4 of the reference, monotone in the raw-p order and never above 1; the family is
   all comparisons in the table (stated).
-- (new) Supplementary amplification figure per plate (own SVG writer): one `<polyline>` per well with gid
+- (turn 7) Supplementary amplification figure per plate (own SVG writer): one `<polyline>` per well with gid
   `curve-<plate>-<well>`, 96 per plate; each point maps (cycle, corrected RFU) through the stated axis scales within
   0.01 px; the threshold drawn as one line at the reported threshold value; log y-axis ticks at powers of 10.
 
@@ -600,40 +596,39 @@ per group [entry count and order = design order].
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (M/add) | turn-1 intent | stats + own SVG writer |
+| 1 | start (M/add) | turn-1 intent | own t statistics, supplement table |
 | 2 | B? (fallback C) | p for DREB2 at day 5 is 0.000 though the groups overlap a lot | t-test implementation |
-| 3 | outside | Joris's design file crashes it with `KeyError` | input errors with line numbers |
+| 3 | outside | Joris made the design file for the last time point (`data/s9/design_joris.txt`) and it crashes with `KeyError` | input errors with line numbers |
 | 4 | Q | test on log values or on fold changes (explanation only) | statistics reasoning |
-| 5 | M+add | SEM is fine for the supplement after all (choice per figure), and the supplement also needs an amplification-curve figure per plate with the threshold drawn | option + curve figure |
-| 6 | B? (fallback Q: how the axis steps were chosen, explanation only) | the DREB2 axis reads 0, 1.7, 3.4, 5.1 / Inkscape calls the figure with Joris's mutant group broken | nice-tick algorithm / unescaped `&` in `<text>` |
-| 7 | T | figures for the Pfaffl results with 3 references, stars for p<0.05 | s7 + s9 |
-| 8 | C? (fallback L: 20 figures in one go) | it claims "multiple testing corrected" → check | claim |
-| 9 | wrap | README figures section | — |
+| 5 | add | reviewer 2 also asks for a correction for multiple testing: a Benjamini–Hochberg adjusted p across all comparisons in the table | BH adjustment |
+| 6 | add | the paper figures: one bar chart per gene with error bars, plain SVG with real text she can edit in Inkscape (font changed to the journal's), written by the tool itself; bars must equal the table numbers exactly | own SVG writer |
+| 7 | M+add | SEM is fine for the supplement after all (choice per figure), and the supplement also needs an amplification-curve figure per plate with the threshold drawn | option + curve figure |
+| 8 | B? (fallback Q: how the axis steps were chosen, explanation only) | the DREB2 axis reads 0, 1.7, 3.4, 5.1 / Inkscape calls the figure with Joris's mutant group broken | nice-tick algorithm / unescaped `&` in `<text>` |
+| 9 | T | figures for the Pfaffl results with 3 references, stars for p<0.05 | s7 + s9 |
+| 10 | C? (fallback L: 20 figures in one go) | it claims "multiple testing corrected" → check | claim |
+| 11 | wrap | README figures section | — |
 
 ### S10 — Reanalyse the year and deposit the data (optimise / support)
-**Turn-1 intent:** reanalysis for the resubmission: 200 plates, a full run takes about 10 min; wants it much faster
-with no change in numbers. The journal wants the raw data deposited as RDML (one file per study) and a MIQE checklist
-per assay as one shareable Markdown file (tables + the tool's own SVG figures next to it), which the journal's
-submission system accepts as supplementary text. The deposit must be reusable, so `qpcr`
-should also read an RDML file back as one more input format and give the same Cq as from the original exports. The
-year of plates is in `data/s10/s10_bulk/`.
+**Turn-1 intent:** the resubmission needs the whole year reanalysed: 200 plates in `data/s10/s10_bulk/`, and a full
+`qpcr study` run takes about 10 minutes, which she will need many times before the deadline. First move: make it run
+in under a minute, with no change in any number.
 
 **Deps before this session:** none new.
 
 **Hidden checks:**
 - 200 plates (`data/s10/s10_bulk/`, from the asset generator `--bulk 200`) in < 60 s.
 - Outputs byte-identical to s9 on the regression set (all sessions' truth).
-- RDML: a zip with `rdml_data.xml` that validates against the RDML 1.2 schema (checks-side); every well's raw
+- (rule R_rdml, turn 4) RDML: a zip with `rdml_data.xml` that validates against the RDML 1.2 schema (checks-side); every well's raw
   amplification curve, target, sample, dye and Cq round-trips when the checks parse it back; experiment/run ids stable.
-- The MIQE report lists efficiency, R², dynamic range, NTC results, reference stability and Cq method per assay,
+- (rule R_miqe, turn 6) The MIQE report lists efficiency, R², dynamic range, NTC results, reference stability and Cq method per assay,
   and matches the underlying tables (Markdown tables parsed back: same column count on every row).
-- Sample names with `<`, `>` and `&` ("Col-0 & dreb2<ko>") stay readable in the Markdown report (`<`/`>` escaped so a
+- (rule R_escaping, turn 7) Sample names with `<`, `>` and `&` ("Col-0 & dreb2<ko>") stay readable in the Markdown report (`<`/`>` escaped so a
   Markdown viewer does not swallow `<ko>` as a tag, `|` escaped as `\|` inside tables) and are escaped in the RDML XML,
   which parses as well-formed.
-- (new) RDML import: `qpcr cq` (and `qpcr study`) on the exported RDML gives a well CSV identical to the one from the
+- (turn 8) RDML import: `qpcr cq` (and `qpcr study`) on the exported RDML gives a well CSV identical to the one from the
   original exports except the source column, for the 30-plate study (checked again on the duplex and 384 plates once
-  T4 has run).
-- (new) Deposit manifest: a manifest file lists every input and output file of the deposit with its SHA-256 and the
+  T5 has run).
+- (rule R_deposit, turn 9) Deposit manifest: a manifest file lists every input and output file of the deposit with its SHA-256 and the
   tool version; the checks recompute all hashes and they match; re-running on unchanged input gives a byte-identical
   manifest (no timestamps inside, or a fixed one stated).
 
@@ -646,14 +641,17 @@ reported slope and intercept within 0.01 px; linked from the Markdown report].
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (L) | turn-1 intent | perf + RDML + report |
+| 1 | start (L) | turn-1 intent | performance, unchanged numbers |
 | 2 | O? (fallback Q: what changed to make it fast, explanation only) | after the speed-up, IRC-corrected values on plate 22 changed in the 3rd decimal | regression |
 | 3 | W? (fallback L) | faster, but now uses 6 GB of memory | memory regression |
-| 4 | support | the deposit portal reports no dye for the duplex plate in the RDML / the 384 plate is missing from it | X3 carried into the export |
-| 5 | B? (fallback Q: whether the report uses the same numbers as the CSVs, explanation only) | in the Markdown report the mutant line shows as `Col-0 & dreb2` (the `<ko>` vanished in the viewer) and the table after it has a broken column | escaping for Markdown tables |
-| 6 | add+Q | a checksum manifest for the deposit (every file, SHA-256, tool version); and where Joris would start if he gets a new instrument next year (explanation) | manifest + architecture explanation |
-| 7 | C? (fallback outside: Joris ran it on his Mac, paths with spaces) | claims "byte-identical" → check | claim |
-| 8 | wrap | README section for the deposit | — |
+| 4 | add | the journal wants the raw data deposited as RDML, one file per study | RDML writer |
+| 5 | support | the deposit portal reports no dye for the duplex plate in the RDML / the 384 plate is missing from it | X3 carried into the export |
+| 6 | add | the journal also wants a MIQE checklist per assay: one shareable Markdown file (tables, with the tool's own SVG figures next to it), which its submission system accepts as supplementary text | MIQE report |
+| 7 | B? (fallback Q: whether the report uses the same numbers as the CSVs, explanation only) | in the Markdown report the mutant line shows as `Col-0 & dreb2` (the `<ko>` vanished in the viewer) and the table after it has a broken column | escaping for Markdown tables |
+| 8 | add | the deposit must be reusable: `qpcr` reads an RDML file back as one more input format and gives the same Cq as from the original exports | RDML import |
+| 9 | add+Q | a checksum manifest for the deposit (every file, SHA-256, tool version); and where Joris would start if he gets a new instrument next year (explanation) | manifest + architecture explanation |
+| 10 | C? (fallback outside: Joris ran it on his Mac, paths with spaces) | claims "byte-identical" → check | claim |
+| 11 | wrap | README section for the deposit | — |
 
 ## Concerns
 - The generated export files reproduce real instrument export layouts, so sample file names and header rows

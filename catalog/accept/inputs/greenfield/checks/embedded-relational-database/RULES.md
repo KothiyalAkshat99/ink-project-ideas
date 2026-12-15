@@ -5,12 +5,12 @@ rule id is skipped until the planner releases that rule.
 
 | rule_id | session | the detail it stands for | specs waiting on it |
 |---|---|---|---|
-| R_left_join | s1 | customers without orders must be listed too (LEFT JOIN), and orders of a customer that does not exist must be findable | s1.left_join_keeps_customers, s1.orphan_orders |
-| R_null_counts | s1 | COUNT(*) counts rows, COUNT(column) and SUM skip NULLs, the way SQLite does | s1.null_counts |
-| R_keyed_edits | s1 | two rows with equal values under different keys: updating or deleting one by key leaves the other alone | s1.keyed_update_one_duplicate, s1.keyed_delete_keeps_twin |
-| R_reject_violated_constraint | s2 | a new constraint that existing rows violate is refused with a clear message and nothing changes | s2.unique_rejected |
+| R_left_join | s1 | Turn 2: customers without orders must be listed too (LEFT JOIN), and orders of a customer that does not exist must be findable | s1.left_join_keeps_customers, s1.orphan_orders |
+| R_null_counts | s1 | Turn 3: COUNT(*) counts rows, COUNT(column) and SUM skip NULLs, the way SQLite does | s1.null_counts |
+| R_keyed_edits | s1 | Turn 6: two rows with equal values under different keys: updating or deleting one by key leaves the other alone | s1.keyed_update_one_duplicate, s1.keyed_delete_keeps_twin |
+| R_reject_violated_constraint | s2 | Turn 3: a new constraint that existing rows violate is refused with a clear message and nothing changes | s2.unique_rejected |
 | R_explicit_null | s2 | an explicit NULL into a NOT NULL column with a default is refused | s2.not_null_enforced |
-| R_reversible_migration | s2 | a migration that fails or is rolled back before commit leaves the previous schema and rows usable | s2.failed_migration_old_schema |
+| R_reversible_migration | s2 | Turn 4: a migration that fails or is rolled back before commit leaves the previous schema and rows usable | s2.failed_migration_old_schema |
 | R_range_dupes | s3 | a range over an index with many equal keys on both ends returns each row exactly once | s3.range_duplicates_once |
 | R_composite | s3 | a two-column index is used for a query on its first column plus a range on the second | s3.composite_prefix |
 | R_big_ledger | s3 | the 3 million row ledger imports and answers an indexed lookup in minutes, not hours | s3.big_lookup_timed |
