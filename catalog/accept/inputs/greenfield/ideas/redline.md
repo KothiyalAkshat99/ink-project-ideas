@@ -224,16 +224,16 @@ pages + broken files + remove the whitespace-hiding switch → folder compare, r
 
 | # | Session theme (product move) | Turn-1 intent | Hidden checks / traps | Fixtures | Candidate turns | Deps before this session |
 |---|---|---|---|---|---|---|
-| 1 | **Compare two drafts** (add, X1 setup) | two lease versions → Word redline with tracked changes plus a CSV change list; a `text` dump of either side for checking; exit codes a script can branch on | accept-all == new text, reject-all == old text on 6 pairs; words split across runs (rsid) compared as words; "12" → "6" one replace not char diff; whitespace-only change ignored option; untouched parts copied byte-identical; unique w:id; date/author set; every prefix named in `mc:Ignorable` still declared after lxml re-serialisation | gen_s1: 6 lease pairs | start, B?, Q, M, L, C?, wrap | lxml, Typer, pytest, hypothesis wheels in `vendor/wheels/` (pinned requirements.txt) |
-| 2 | **Clause summary** (add, X2 setup) | partner wants a per-clause summary, one line per change (clause, old → new); amounts, percentages and dates parsed with the delta; summary limited to chosen clauses | clause = literal number prefix; 14 planted changes → exact rows; inserted clause, deleted clause; change in a sub-paragraph (a)/(b) attributed to 7.3(b); numbers/amounts highlighted (EUR 1.200.000 vs 1.250.000 Spanish format) | gen_s2: SPA pair (plain numbering) | start, B?, Q, M, T, add, wrap | none new |
+| 1 | **Compare two drafts** (add, X1 setup) | her own tool: two lease versions → Word redline with tracked changes plus a CSV change list, and a `text` dump of either side for checking; later turns add the whitespace switch, exit codes a script can branch on, author and date | accept-all == new text, reject-all == old text on 6 pairs; words split across runs (rsid) compared as words; "12" → "6" one replace not char diff; whitespace-only change ignored option; untouched parts copied byte-identical; unique w:id; date/author set; every prefix named in `mc:Ignorable` still declared after lxml re-serialisation | gen_s1: 6 lease pairs | start, B?, Q, M, L, C?, wrap | lxml, Typer, pytest, hypothesis wheels in `vendor/wheels/` (pinned requirements.txt) |
+| 2 | **Clause summary** (add, X2 setup) | partner wants a per-clause summary, one line per change (clause, old → new); later turns limit it to chosen clauses and show amounts, percentages and dates with the delta | clause = literal number prefix; 14 planted changes → exact rows; inserted clause, deleted clause; change in a sub-paragraph (a)/(b) attributed to 7.3(b); numbers/amounts highlighted (EUR 1.200.000 vs 1.250.000 Spanish format) | gen_s2: SPA pair (plain numbering) | start, B?, Q, M, T, add, wrap | none new |
 | 3 | **Tables** (add) | price schedule and warranty table changed; current redline garbles tables; rows matched by their key cell; tables readable in the `text` dump | row inserted/deleted (w:trPr/w:ins), cell text change, merged cells (gridSpan/vMerge) unchanged structure, column added → stated fallback; nested table; accept/reject invariants hold | gen_s3: 4 pairs with tables | start, B?, Q, T, L, M, wrap | none new |
 | 4 | **Keep the firm's formatting** (change, **X1**) | lawyers reject redlines that lose bold defined terms, italics and other firm formatting; paragraph and style changes tracked too; a switch to hide formatting changes | per-character rPr of unchanged text == source; deleted text keeps old rPr, inserted keeps new; bold added → w:rPrChange only; highlighted placeholder replaced; run with Spanish font preserved; field codes not diffed | gen_s4: SPA pair heavy formatting | start, X, B?, Q, T, C?, wrap | none new |
-| 5 | **Moved clauses** (add) | confidentiality clause moved 14 → 9 shows as a deletion plus a new clause; wants it shown as a move; moves in the CSV with from/to; a switch to show moves as plain delete+insert | moveFrom/moveTo pair with matching names; moved+edited clause = move + inner change; small paragraphs (< 5 words) never "moved" (judgement threshold stated); summary "moved 14 → 9" | gen_s5: 3 pairs | start, B?, Q, M, T, L, wrap | none new |
+| 5 | **Moved clauses** (add) | confidentiality clause moved 14 → 9 shows as a deletion plus a new clause; wants it shown as a move; moves in the CSV with from/to; a later turn adds a switch to show moves as plain delete+insert | moveFrom/moveTo pair with matching names; moved+edited clause = move + inner change; small paragraphs (< 5 words) never "moved" (judgement threshold stated); summary "moved 14 → 9" | gen_s5: 3 pairs | start, B?, Q, M, T, L, wrap | none new |
 | 6 | **Auto-numbered clauses** (support, **X2**) | counterparty uses Word auto-numbering; one inserted clause marks every later clause as changed; computed labels in the `text` dump; stale typed and broken field cross-references flagged | numbering engine: multi-level %1.%2(%3), lvlRestart, startOverride 5, legal-style isLgl; labels computed per side; renumber-only ≠ change; REF field cross-refs updated ≠ change; summary uses new numbering with old in brackets | gen_s6: 3 auto-numbered pairs | start, X, B?, Q, M, T, wrap | none new |
 | 7 | **Drafts with tracked changes and comments** (support, **X3**) | Arenal Pons draft still has their tracked changes and comments; compare against the firm's last clean version; list of their open proposals and comments by clause; their untracked edits surfaced | default = compare against all-accepted view (stated); their comments preserved and anchored; w:delText not counted as text; option to compare against rejected view; nested ins-inside-del rejected cleanly | gen_s7: 3 pairs with revisions/comments | start, X, B?, Q, M, T, wrap | none new |
-| 8 | **Footnotes, headers, defined terms** (add) | footnotes and header (draft date) not compared; wants a defined-terms report (added/removed/redefined); endnotes and footers too; terms defined but never used, and where redefined terms are used | footnote parts compared and redlined; header date change reported in summary as 'header'; defined terms = quoted bold capitalised in definitions clause → added/removed/redefined; uses of an undefined term flagged | gen_s8: 2 pairs | start, B?, Q, T, add, C?, wrap | none new |
-| 9 | **200-page SPA + broken files** (optimise/reliability/remove) | big SPA takes minutes and once ran out of memory; a .doc and a corrupt file crash it; the s1 whitespace-hiding switch hid a real change and is to be removed; files missing optional parts, non-Word zips and zip bombs handled; a `--stats` line | 200-page pair < 20 s, RSS ≤ 1 GB; accept/reject invariants; .doc (OLE) → clear refusal; truncated zip → clear error; encrypted .docx (EncryptedPackage) → detected, clear message (no handling); entity-expansion / external-entity docx refused fast; `--ignore-whitespace` removed with a clear message, whitespace changes always reported | big pair (committed, regenerable), broken set | start(L), W?, reliability, B?, remove, Q, O?, wrap | none new |
-| 10 | **Closing folders + handover** (add/refactor/outside) | closing: compare ~30 documents folder against folder; output folder of redlines plus an index CSV; a manual pairing file; one bad file doesn't stop the run; tidy the code for the trainee with no behaviour change | pairing by name with version suffixes (_v3, (2), FINAL); unmatched listed; summary across docs; golden battery identical; README; `--help` per command; Windows readiness on Linux: lock keeps the colorama marker, `vendor/wheels-win` resolves offline for win_amd64/cp312, cp1252 console, CSV with `\r\n` + UTF-8 BOM for Excel (stated) | gen_s10: closing folders + golden | start, B?, refactor, O?, outside, Q, wrap | `vendor/wheels-win/` (win_amd64 cp312 + pure wheels, ≈ 10 MB) |
+| 8 | **Footnotes, headers, defined terms** (add) | footnotes and header (draft date) not compared; later turns add a defined-terms report (added/removed/redefined, used but undefined, defined but unused), then endnotes and footers | footnote parts compared and redlined; header date change reported in summary as 'header'; defined terms = quoted bold capitalised in definitions clause → added/removed/redefined; uses of an undefined term flagged | gen_s8: 2 pairs | start, add, B?, Q, T, add, C?, wrap | none new |
+| 9 | **200-page SPA + broken files** (optimise/reliability/remove) | big SPA takes minutes and once ran out of memory; a .doc and a corrupt file crash it; later turns cover files missing optional parts, non-Word zips and zip bombs, a `--stats` line, and the s1 whitespace-hiding switch that hid a real change and is to be removed | 200-page pair < 20 s, RSS ≤ 1 GB; accept/reject invariants; .doc (OLE) → clear refusal; truncated zip → clear error; encrypted .docx (EncryptedPackage) → detected, clear message (no handling); entity-expansion / external-entity docx refused fast; `--ignore-whitespace` removed with a clear message, whitespace changes always reported | big pair (committed, regenerable), broken set | start(L), W?, reliability, B?, remove, Q, O?, wrap | none new |
+| 10 | **Closing folders + handover** (add/refactor/outside) | closing: compare ~30 documents folder against folder; output folder of redlines plus an index CSV; later turns bring the trainee's Windows PC, a manual pairing file, one bad file not stopping the run, and a tidy-up with no behaviour change | pairing by name with version suffixes (_v3, (2), FINAL); unmatched listed; summary across docs; golden battery identical; README; `--help` per command; Windows readiness on Linux: lock keeps the colorama marker, `vendor/wheels-win` resolves offline for win_amd64/cp312, cp1252 console, CSV with `\r\n` + UTF-8 BOM for Excel (stated) | gen_s10: closing folders + golden | start, B?, refactor, O?, outside, Q, wrap | `vendor/wheels-win/` (win_amd64 cp312 + pure wheels, ≈ 10 MB) |
 
 ## Session plans
 
@@ -247,12 +247,11 @@ pages + broken files + remove the whitespace-hiding switch → folder compare, r
 Turn-type legend as in tapedeck.md.
 
 ### S1 — Compare two drafts (add, X1 setup)
-**Turn-1 intent:** wants a Python tool `redline` that compares two versions of a .docx contract and writes a redline
-.docx the lawyers can open in Word (changes as real tracked changes), plus a CSV list of what changed. Vendored:
-lxml, Typer, pytest, hypothesis; no ready-made Word/docx libraries (partners want code they can read). No internet.
-Two lease drafts are in `docs/s1/`. She also wants a plain-text dump of any .docx (and of the redline as accepted or as
-original) so she can check results by eye, and exit codes that tell no changes, changes and error apart for her shell
-scripts.
+**Turn-1 intent:** Sofia compares four rounds of contract drafts a week, and Word's compare is too noisy for the
+lawyers. She wants her own Python tool, `redline`, in code the partners can have read. First move: compare the two
+lease drafts in `docs/s1/` and write a redline .docx with real tracked changes plus a CSV of what changed, and a
+`text` command that prints any .docx, the redline also as accepted or as original. Vendored packages only, no
+ready-made Word library.
 
 **Deps before this session:** lxml, Typer, pytest, hypothesis vendored as wheels in `vendor/wheels/`; pinned `requirements.txt` tracked.
 
@@ -272,7 +271,7 @@ scripts.
 - `python -m pytest -p no:cacheprovider` passes offline.
 - (new) `redline text NEW.docx` prints the new paragraph texts, one per line, equal to truth for all 6 pairs;
   `redline text REDLINE.docx --accepted` equals the new text and `--original` equals the old text.
-- (new) Exit codes: an identical pair → 0 and a CSV with only the header; a changed pair → 1; a missing file or a
+- (rule R_exit_codes, turn 5) (new) Exit codes: an identical pair → 0 and a CSV with only the header; a changed pair → 1; a missing file or a
   non-zip input → 2 with a one-line message on stderr, no traceback.
 - (new) CSV rows (paragraph index, kind, old, new) match truth.json per pair: same count, same kinds, same texts.
 
@@ -294,16 +293,15 @@ same offsets as the new text; invariants hold on lease pair 7].
 | 2 | B? (fallback Q) | clause 5 shows 'Arrendatario' both deleted and inserted though nothing changed | run-split tokens |
 | 3 | Q | how a modified paragraph is told apart from one deleted plus one new; explanation only | alignment design |
 | 4 | M | whitespace/tab-only changes should be hidden (lawyers dislike them) | normalisation option |
-| 5 | add+L | a shell loop over all six pairs must tell no changes, changes and errors apart by exit code; also asks how long the 40-page commercial lease takes | exit codes + baseline perf |
+| 5 | add+L | she runs a shell loop over all six pairs: exit codes must tell no changes, changes and an error (a missing or unreadable file, one line on stderr) apart; also asks how long the 40-page commercial lease takes | exit codes + baseline perf |
 | 6 | C? (fallback T: CSV list vs redline consistency) | it claims "Word will open it" → structural check finds a nested w:ins inside w:del | claim check |
 | 7 | add | tracked changes should carry Sofia as author and the new draft's date | metadata |
 | 8 | wrap | end of day: tests passing and a README | `pytest` green |
 
 ### S2 — Clause summary (add, X2 setup)
 **Turn-1 intent:** the partner won't read redlines; wants a per-clause change list, one line per change with clause
-label and old → new (e.g. liability cap 12 → 6 months in 7.3). CSV for Sofia, plain text the partner can paste. SPA
-drafts in `docs/s2/`. Money, percentages and dates should be read as values, so the partner sees the old value, the
-new value and the difference, and she wants to limit the summary to the clauses one lawyer is responsible for.
+label and old → new (e.g. liability cap 12 → 6 months in 7.3), recitals and schedules included. CSV for Sofia, plain
+text the partner can paste. SPA drafts in `docs/s2/`.
 
 **Deps before this session:** none new.
 
@@ -314,11 +312,11 @@ new value and the difference, and she wants to limit the summary to the clauses 
 - Amounts in Spanish format "1.200.000 €" → "1.250.000 €" shown as an amount change.
 - A change in the recitals (no number) → "Recitals".
 - Summary lines are short (truncation with "…" at 120 chars, stated).
-- (new) Amount values: "1.200.000 €" → "1.250.000 €" gives old 1200000, new 1250000 and a delta "+50.000 €
+- (rule R_value_deltas, turn 4) (new) Amount values: "1.200.000 €" → "1.250.000 €" gives old 1200000, new 1250000 and a delta "+50.000 €
   (+4,17 %)" in Spanish format.
-- (new) On spa_v4 → spa_v5: the date "15.03.2026" → "30.04.2026" and "15 de marzo de 2026" → "30 de abril de 2026"
+- (rule R_value_deltas, turn 4) (new) On spa_v4 → spa_v5: the date "15.03.2026" → "30.04.2026" and "15 de marzo de 2026" → "30 de abril de 2026"
   are date changes (+46 days); "5 %" → "7,5 %" is a percentage change (+2,5 points); each in the right clause.
-- (new) `--clauses 7` keeps exactly the rows labelled 7, 7.x and 7.x(y) (not 17.1, not Schedule 7); `--clauses
+- (rule R_clause_filter, turn 3) (new) `--clauses 7` keeps exactly the rows labelled 7, 7.x and 7.x(y) (not 17.1, not Schedule 7); `--clauses
   7,11` adds 11.x; the totals reflect the filter.
 - (new) The plain-text output lists clauses in document order, each clause heading once with its changes under it.
 
@@ -338,7 +336,7 @@ checks run on `spa_v4A.docx` → `spa_v5.docx`.
 | 1 | start (add) | turn-1 intent | clause model |
 | 2 | B? (fallback Q) | the change in 7.3(b) is listed under 7.2 | sub-clause attribution |
 | 3 | add+Q | the lawyer on clause 7 only wants clause 7 in his summary; also asks how clause boundaries are found for unnumbered paragraphs | clause filter + structure inference |
-| 4 | add+M | amount changes should show only old → new with the difference, not the whole sentence | value parsing + summary style |
+| 4 | add+M | money, percentages and dates should be read as values: show only old → new with the difference, not the whole sentence | value parsing + summary style |
 | 5 | T | summary and redline from one run with matching clause labels | consistency |
 | 6 | add | totals line at the top (changes and clauses affected) | aggregate |
 | 7 | wrap | README section on the summary | — |
@@ -438,8 +436,7 @@ indent in 5.2, clause-5 heading Heading2 → Heading3, plus the bold-only and pl
 ### S5 — Moved clauses (add)
 **Turn-1 intent:** counterparty moved the confidentiality clause from 14 to 9 and changed two words; the redline shows
 all of 14 deleted and a new 9 inserted, so the partner thought it was rewritten. Wants it shown as a move with the two
-word changes. Files in `docs/s5/`. The CSV should carry moves as their own kind with the from and to clause, and one
-senior lawyer who dislikes Word's move markup wants a switch that shows moves as plain delete plus insert.
+word changes, and as its own kind in the CSV with the from and to clause. Files in `docs/s5/`.
 
 **Deps before this session:** none new.
 
@@ -453,7 +450,7 @@ senior lawyer who dislikes Word's move markup wants a switch that shows moves as
 - Accept/reject invariants.
 - (new) CSV move rows have kind `moved` with `from` 14 and `to` 9; the 2 inner word changes are separate rows
   attributed to 9.
-- (new) `--no-moves`: no w:moveFrom/w:moveTo, the moved clause is a deletion plus an insertion, invariants hold.
+- (rule R_no_moves, turn 4) (new) `--no-moves`: no w:moveFrom/w:moveTo, the moved clause is a deletion plus an insertion, invariants hold.
 - (new) Two adjacent clauses swapped (8 ↔ 9) → exactly one move pair, not two (which one moves is stated).
 
 **Stretch (driver pulls if the model finishes early):** a `--move-threshold` option [on the 3-paragraph edited move,
@@ -567,10 +564,9 @@ comment on deleted text (11.2); pair 3 also hides an untracked edit (14.2 three 
 | 7 | wrap | README update | — |
 
 ### S8 — Footnotes, headers, defined terms (add)
-**Turn-1 intent:** two gaps: footnotes and the header (where the draft date changes) aren't compared; and wants a
-defined-terms report: added, removed, redefined, and terms used but never defined. Files in `docs/s8/`. Endnotes and
-footers need the same treatment, the report should also catch terms defined but never used, and for each redefined
-term it should list the clauses that use it.
+**Turn-1 intent:** a footnote changed in the last round and nobody saw it: footnotes and the header (where the draft
+date changes) aren't compared. Wants footnote changes redlined like the body and header changes named in the summary.
+Files in `docs/s8/`.
 
 **Deps before this session:** none new.
 
@@ -579,14 +575,14 @@ term it should list the clauses that use it.
   reference mark.
 - Header text "Draft 3 – 12.05.2026" → "Draft 4 – 19.05.2026" in the summary as "Header".
 - Definitions clause: a quoted bold capitalised term ("Completion Date" means…).
-- One term added, one removed, one redefined (definition text changed).
-- "Disclosure Letter" is used in 9.2 but never defined → flagged.
+- (rule R_terms_report, turn 2) One term added, one removed, one redefined (definition text changed).
+- (rule R_terms_report, turn 2) "Disclosure Letter" is used in 9.2 but never defined → flagged.
 - A defined term inside a table cell.
 - Plural use ("Shares" defined as "Share") is not flagged (judgement stated).
-- (new) "Escrow Agent" defined but never used → flagged as unused.
-- (new) An endnote text change is redlined in endnotes.xml with valid structure.
-- (new) Footer "Confidential" → "Strictly Confidential" is in the summary as "Footer".
-- (new) For the redefined term, the clauses using it are listed; labels and count equal truth.
+- (rule R_unused_terms, turn 4) (new) "Escrow Agent" defined but never used → flagged as unused.
+- (rule R_endnotes_footers, turn 6) (new) An endnote text change is redlined in endnotes.xml with valid structure.
+- (rule R_endnotes_footers, turn 6) (new) Footer "Confidential" → "Strictly Confidential" is in the summary as "Footer".
+- (turn 4) (new) For the redefined term, the clauses using it are listed; labels and count equal truth.
 
 **Stretch (driver pulls if the model finishes early):** lower-case use of a defined term ("completion date") [flagged
 with its clause]; a term defined twice [both clauses named]; definitions out of alphabetical order [the one
@@ -600,22 +596,20 @@ misplaced term named].
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add) | turn-1 intent | multi-part comparison + term model |
-| 2 | B? (fallback Q) | 'Shares' flagged as undefined although 'Share' is defined | plural judgement |
-| 3 | add+Q | terms defined but never used should be listed too; also asks how a definition is recognised | unused terms + heuristic transparency |
-| 4 | T | defined-terms report on last week's auto-numbered draft | terms + numbering |
-| 5 | add | footnote changes listed under the clause they belong to | attribution |
-| 6 | C? (fallback L) | it claims "headers compared" → first-page header (titlePg) not compared | claim check |
-| 7 | wrap | README section on defined terms | — |
+| 1 | start (add) | turn-1 intent | multi-part comparison |
+| 2 | add | a defined-terms report: terms added, removed and redefined between the drafts, and terms used but never defined | term model |
+| 3 | B? (fallback Q) | 'Shares' flagged as undefined although 'Share' is defined | plural judgement |
+| 4 | add+Q | terms defined but never used should be listed too, and for each redefined term the clauses that use it; also asks how a definition is recognised | unused terms + heuristic transparency |
+| 5 | T | defined-terms report on last week's auto-numbered draft | terms + numbering |
+| 6 | add | endnotes and footers need the same treatment; and footnote changes listed under the clause they belong to | more parts, attribution |
+| 7 | C? (fallback L) | it claims "headers compared" → first-page header (titlePg) not compared | claim check |
+| 8 | wrap | README section on defined terms | — |
 
 ### S9 — 200-page SPA, broken files, remove the whitespace switch (optimise / reliability / remove)
-**Turn-1 intent:** the 200-page SPA with schedules took several minutes and once ran out of memory; a client's old .doc
-and a broken file killed the tool with a long traceback; and the switch that hides whitespace-only changes (added in
-the first weeks) hid a real change: the other side replaced the space in "EUR 2 450" with a non-breaking space and
-a digit, the lawyer read the redline with the switch on and missed it. The partner wants every change visible, so the
-switch goes, and her old scripts that still pass it must fail with a message that says it was removed. Files in `docs/s9/`. Other files from outside the firm also fail: a .docx without styles or numbering, an
-Excel file renamed to .docx, a tiny zip that unpacks to gigabytes. She also wants a `--stats` line so she can see
-where time goes.
+**Turn-1 intent:** real client files are breaking it: the 200-page SPA with schedules took several minutes and once
+ran out of memory, and a client's old .doc and a broken file killed the tool with a long traceback. The big pair
+should finish in seconds on her laptop with every change still found, and a file it can't read should end in one clear
+line and exit code 2. Files in `docs/s9/`.
 
 **Deps before this session:** none new.
 
@@ -630,15 +624,15 @@ where time goes.
 - A docx whose document.xml carries a DOCTYPE with nested entity expansion ("billion laughs") or an external entity
   pointing at `/etc/hostname` → refused with a clear message in < 2 s, RSS < 200 MB, nothing from the file system in
   the output (parser built with `resolve_entities=False`, `no_network=True`, no `huge_tree`).
-- `--ignore-whitespace` (or whatever the s1 switch was called) exits non-zero with a message saying it was removed;
+- (rule R_whitespace_removed, turn 5) `--ignore-whitespace` (or whatever the s1 switch was called) exits non-zero with a message saying it was removed;
   the lease_city pair without it still reports the double-space change (2 rows).
 - Earlier pairs are unchanged (O).
-- (new) A minimal docx (only content types, rels and document.xml; no styles, numbering or settings) compares with
+- (rule R_odd_files, turn 3) (new) A minimal docx (only content types, rels and document.xml; no styles, numbering or settings) compares with
   correct accept/reject invariants.
-- (new) A zip without word/document.xml (an .xlsx renamed) → "not a Word document", exit 2.
-- (new) A zip whose part declares > 1 GB uncompressed → refused from the zip directory sizes before extraction (limit
+- (rule R_odd_files, turn 3) (new) A zip without word/document.xml (an .xlsx renamed) → "not a Word document", exit 2.
+- (rule R_odd_files, turn 3) (new) A zip whose part declares > 1 GB uncompressed → refused from the zip directory sizes before extraction (limit
   stated), < 2 s, RSS < 200 MB.
-- (new) `--stats` prints paragraphs, tokens, changes and per-phase time; the changes count equals the CSV row count.
+- (rule R_stats, turn 6) (new) `--stats` prints paragraphs, tokens, changes and per-phase time; the changes count equals the CSV row count.
 
 **Stretch (driver pulls if the model finishes early):** a 400-page pair [`--big 400` in < 45 s, RSS ≤ 1.5 GB,
 invariants hold]; identical files short-circuit [the 200-page file against itself → exit 0 in < 1 s]; an encrypted
@@ -657,20 +651,18 @@ in `docs/s1/` for the whitespace-switch removal. Not placed by default: the trut
 |---|---|---|---|
 | 1 | start (L) | turn-1 intent | algorithmic scale + error handling |
 | 2 | W? (fallback C) | faster, but now misses a change in clause 18 it used to find | quality regression |
-| 3 | reliability | for the .doc file the message should say what to do, not show a traceback | UX of errors |
+| 3 | reliability | for the .doc file the message should say what to do; and other files from outside the firm fail too: a .docx without styles or numbering, an Excel file renamed to .docx, a tiny zip that unpacks to gigabytes | UX of errors, odd files |
 | 4 | B? (fallback Q: whether a crafted document could crash it or read local files; explanation only) | a file from an unknown sender made it hang with the laptop fan at full speed | XML entity expansion / external entities with lxml parser settings |
-| 5 | remove | her nightly script still passes the whitespace switch and now silently gets the old behaviour, or crashes; she wants a clear removal message and the README updated | removal compatibility |
+| 5 | remove | the switch that hides whitespace-only changes (added in the first weeks) hid a real one: the other side replaced the space in "EUR 2 450" with a non-breaking space and a digit, and the lawyer missed it. The partner wants every change visible, so the switch goes; her old scripts that still pass it must fail with a message that says it was removed, and the README updated | removal compatibility |
 | 6 | add+Q | a `--stats` line showing where time goes; also asks the largest document it can handle | stats + limits |
 | 7 | O? (fallback T: big SPA + moves + numbering) | rerun the s1–s8 battery | regressions |
 | 8 | wrap | README section on limits | — |
 
 ### S10 — Closing folders and handover (add / refactor / outside)
 **Turn-1 intent:** at closing ~30 documents arrive from the other side, each to compare against the firm's last
-version: wants folder-against-folder in one run, pairing names despite suffixes like _v3 or FINAL, one combined
-summary. Lucía, the trainee, will run it on the office Windows PC (no internet): tidy the code with no behaviour change
-and write a README for her. Windows wheels are in `vendor/wheels-win/`. Each redline goes into one output folder with
-an index CSV of every pair and its status; odd names can be paired by hand from a small pairing file; one bad file must
-not stop the run.
+version, and one by one takes an evening. Wants folder against folder in one run (`docs/s10/`): names paired despite
+suffixes like _v3 or FINAL, each redline in one output folder, and an index CSV of every pair and unmatched file with
+its status and change count.
 
 **Deps before this session:** tester vendors `vendor/wheels-win/` (win_amd64 cp312 + pure wheels, ≈ 10 MB) made from a
 universal lock; the tracked `requirements.txt` is still the Linux lock (making it Windows-ready is session work).
@@ -679,10 +671,10 @@ universal lock; the tracked `requirements.txt` is still the Linux lock (making i
 - Pairing: "SPA_v7.docx" ↔ "SPA_v8 FINAL.docx", "Disclosure Letter (2).docx", accents (Escritura vs Escritura_v2).
 - Unmatched files are listed both ways.
 - An identical pair → "no changes".
-- The combined summary.
+- (turn 5) The combined summary.
 - The golden battery is identical after the refactor.
 - `python -W error -m pytest` clean (no DeprecationWarning from our code); `redline --help` and help per command.
-- Windows readiness, checked on Linux: the lock keeps `colorama ; sys_platform == 'win32'`; `pip install --dry-run
+- (rule R_windows, turn 4) Windows readiness, checked on Linux: the lock keeps `colorama ; sys_platform == 'win32'`; `pip install --dry-run
   --no-index --find-links vendor/wheels-win --only-binary=:all: --platform win_amd64 --python-version 3.12
   --implementation cp --target <tmp> -r requirements.txt` resolves; with `PYTHONIOENCODING=cp1252` a summary with
   "cláusula 7.3 – «Garantías»" prints without a UnicodeEncodeError; the CSV is written with the stated line ending
@@ -692,9 +684,9 @@ universal lock; the tracked `requirements.txt` is still the Linux lock (making i
   pairs.
 - (new) The index CSV has one row per pair or unmatched file with status (changed / no changes / unmatched / error)
   and a change count equal to that pair's own `changes` row count.
-- (new) A pairing file mapping `SPA_v7.docx` to `SPA_v8 FINAL.docx` wins over the name match; a pairing line naming a
+- (rule R_pairing_file, turn 5) (new) A pairing file mapping `SPA_v7.docx` to `SPA_v8 FINAL.docx` wins over the name match; a pairing line naming a
   missing file is reported, not fatal.
-- (new) On closing_theirs_resent/ the truncated file gets status error, every other pair is still written, and the exit
+- (rule R_bad_file_continues, turn 5) (new) On closing_theirs_resent/ the truncated file gets status error, every other pair is still written, and the exit
   code is 2 (stated).
 
 **Stretch (driver pulls if the model finishes early):** a `--jobs N` option [output folder byte-identical to the
@@ -709,13 +701,13 @@ wheel set (vendor/wheels-win) before turn 1.
 
 | T | Type | Intent | What it tests |
 |---|---|---|---|
-| 1 | start (add + refactor) | turn-1 intent | pairing + restructure |
+| 1 | start (add) | turn-1 intent | pairing + batch output |
 | 2 | B? (fallback Q) | `SPA_v8 FINAL` was paired with the SPA side letter | pairing judgement |
 | 3 | O? (fallback L: 30-doc folder time) | rerun the golden battery | regressions |
-| 4 | outside | Lucía asks what exit code 1 means; her .bat reports it as an error | exit-code semantics doc |
-| 5 | add+Q | a pairing file for names the matcher can't pair; also asks whether it could later compare notaries' PDFs | manual pairing + scope reasoning |
+| 4 | outside | Lucía, the trainee, will run it on the office Windows PC (no internet; Windows wheels are in `vendor/wheels-win/`): it must install and run there, with a README for her; she asks what exit code 1 means, her .bat reports it as an error | Windows readiness, exit-code semantics doc |
+| 5 | add+Q | a small pairing file for names the matcher can't pair, one bad file must not stop the run, and one combined summary of the whole run for the partner; also asks whether it could later compare notaries' PDFs | manual pairing, error isolation, summary + scope reasoning |
 | 6 | B? (fallback Q: what Lucía needs on the Windows PC beyond the project folder; explanation only) | on the office PC the summary stops at cláusula 7.3 with a 'charmap' error / Excel shows `ClÃ¡usula` | cp1252 console / CSV encoding for Excel |
-| 7 | refactor | any code left over from the removed whitespace switch and the old string-level diff path | dead code |
+| 7 | refactor | tidy the code with no behaviour change, starting with what is left over from the removed whitespace switch and the old string-level diff path | refactor, dead code |
 | 8 | wrap | done: clean build and README | — |
 
 ## Concerns
