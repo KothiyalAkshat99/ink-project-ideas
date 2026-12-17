@@ -1,0 +1,81 @@
+# foleybox s6 -- two stairwells (remove)
+session: 6
+rules:
+  R_old: 'Turn 3: `foley old DIR` lists the patches that had an echo, as in docs/rooms/old.txt.'
+specs:
+- id: s6.dry
+  severity: unmissable
+  action:
+    name: no_echo
+    args:
+      patch: patch d; echo 210 45; layer; freq 300; attack 5; hold 60; release 90; gain 60
+      tool: '{in:tool}'
+  inputs: &id001
+    tool: check_inputs/tools/eartool.py
+  expected:
+  - compare: exact
+    value: ok, line 2
+  how_they_know: the stairwell still sounds like two, or the patch is no longer read
+- id: s6.dry_last
+  severity: major
+  action:
+    name: no_echo
+    args:
+      patch: patch d; layer; freq 300; attack 5; hold 60; release 90; gain 60; ; echo 90 100
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok, line 9
+  how_they_know: the file is still as long as with the echo
+- id: s6.wrong_echo
+  severity: major
+  action:
+    name: no_echo
+    args:
+      patch: patch d; layer; freq 300; attack 5; hold 60; release 90; gain 60; echo 90 many
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: 2
+  how_they_know: nonsense after echo is swallowed
+- id: s6.bank
+  severity: major
+  action:
+    name: bank
+    args:
+      names: all
+      limit: ''
+      extra: ''
+      patches: '{in:patches}'
+  inputs: &id002
+    patches: samples/patches
+  expected:
+  - compare: exact
+    truth: truth/s6/bank_all.txt
+  how_they_know: the noodle cart still may not go onto the cartridge
+- id: s6.orders
+  severity: major
+  action:
+    name: orders
+    args:
+      seed: '31'
+      patches: '{in:patches}'
+  inputs: *id002
+  expected:
+  - compare: exact
+    value: all the same
+  how_they_know: with the echo something else went
+- id: s6.old
+  rule_id: R_old
+  severity: major
+  action:
+    name: old
+    args:
+      patches: '{in:patches}'
+  inputs: *id002
+  expected:
+  - compare: exact
+    truth: truth/s6/old.txt
+  how_they_know: Khoa has to open 300 files to set up the rooms

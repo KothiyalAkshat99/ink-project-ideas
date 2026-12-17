@@ -1,0 +1,10 @@
+OPENQASM 2.0;
+include "qelib1.inc";
+qreg q[3]; creg c[2]; creg d[2];
+h q; t q; h q;
+measure q[0] -> c[0]; measure q[1] -> c[1];
+if(c==1) x q[2];
+if(c==2) u3(pi/3,0.5,0) q[2];
+measure q[2] -> d[1];
+reset q[0]; if(d==2) h q[0];
+measure q[0] -> d[0];

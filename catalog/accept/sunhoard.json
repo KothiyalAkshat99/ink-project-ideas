@@ -1,0 +1,376 @@
+{
+  "version": 1,
+  "id": "sunhoard",
+  "title": "sunhoard: one solar house in Bulawayo through power cuts (a day on paper in whole watt-minutes, a controller with a limit for every second that survives its own death, household rules in words with their clashes, a battery as a file, a year planned from forecasts)",
+  "collection": "more50",
+  "source": "more-ideas-50/README.md#44",
+  "about": "I was an instrumentation engineer for thirty-four years, and now I have panels on the roof, a secondhand battery and eighteen hours a day without public power. I am building sunhoard in C for our house in Bulawayo. First it works out a day on paper, minute by minute, so that I can check it with a pencil. Then it decides what goes off first, runs in a small box under the stairs with a limit for every single second, goes on after the box has died, answers my wife whether she can iron now, reads her rules from the refrigerator door and tells us which of them contradict each other, and plans tomorrow's hot water from a forecast that lies a little.",
+  "persona": "Dumisani Sibanda, 62, retired instrumentation engineer in Bulawayo; frugal, measures everything himself, calm, wants to know where each number was rounded, believes a little too long that a correct number settles a quarrel",
+  "stack": {
+    "language": "C17 with GCC 13 (C library only)",
+    "marker": "CMakeLists.txt",
+    "build": "cmake -S . -B build -G Ninja && cmake --build build",
+    "test": "ctest --test-dir build",
+    "starter": "Empty project folder next to Dumisani's docs/, notes/, house.txt and days/. Later house files, door/, new-battery/, year/ and october/ arrive with their sessions. No libraries, no internet. The model creates CMakeLists.txt, src/ and tests/.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "A day on paper",
+      "kind": "add",
+      "intent": "Dumisani wants a program to run his solar house through ZESA's power cuts, and before it may switch anything he wants to see a day on paper, as they did at the power station. It is sunhoard, in C with CMake, nothing but the C library. First step: `sunhoard day HOUSE DAY` for house.txt and days/monday.txt, the battery at every full hour and the dark minutes, counted in whole watt-minutes by the rules of docs/DAY.md; without ZESA for now.",
+      "fixtures": "`docs/DAY.md`, `docs/ZESA.md`, `house.txt`, `days/`, `notes/why.txt`.",
+      "check": "his Monday; three seeded houses and days (lead below half, sun in a dark minute, full battery); (R_bad) four kinds of bad line; (R_zesa) Tuesday and two days with ZESA, charger and an inverter that trips.",
+      "followups": [
+        {
+          "when": "turn 2 (C?)",
+          "intent": "his pencil says the battery is at half at 22:34; show him that minute and the one after",
+          "check": "explain one minute"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "a typing mistake in a house file burns a house: every bad line stops it, file, number, exit code 2",
+          "check": "strict input"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "why watt-minutes and not floating point? he knows, he wants to hear it",
+          "check": "reasoning"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "now ZESA: carries the loads, charges the battery, is bought; and without it the inverter trips (docs/ZESA.md)",
+          "check": "second source, order of rules"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "one day worked out by hand, sixteen minutes of it, as a test",
+          "check": "hand-made oracle"
+        }
+      ]
+    },
+    {
+      "theme": "The fridge last",
+      "kind": "add",
+      "intent": "Sunday 21:10 the house went dark with the iron, the TV and the fridge together, and only the fridge matters (notes/sunday-evening.txt). First step: loads with ranks, and ranks that are shed below one battery level and come back at a higher one, in `sunhoard day`, as the first part of docs/SHED.md says; house-ranks.txt has the ranks he wants.",
+      "fixtures": "`docs/SHED.md`, `house-ranks.txt`, `notes/sunday-evening.txt`.",
+      "check": "three days with shedding, one with ZESA; a house without ranks as before; (R_log) every change with its minute; (R_rest) two days and the Sunday with a compressor that waits.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "at 60 % the TV goes on and off every minute",
+          "check": "between the levels nothing changes"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "he wants to see it in the books: `--log`, each change with its minute, before the table",
+          "check": "events in order"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "two houses, one day, side by side: which would have been darker (no spec)",
+          "check": "compare"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the fridge's compressor must not start right after it stopped: rest, whatever stopped it (docs/SHED.md, \"Rest\")",
+          "check": "memory per load"
+        },
+        {
+          "when": "turn 6 (C?)",
+          "intent": "it waited at 18:10; who switched it off at 18:08?",
+          "check": "trace a cause"
+        }
+      ]
+    },
+    {
+      "theme": "The box under the stairs",
+      "kind": "optimise",
+      "intent": "his first box kept all readings in a list and after two days needed four seconds for one second (notes/under-the-stairs.txt). First step: `sunhoard control HOUSE < readings`, the guards of house-controller.txt over the last minutes of volts and sun, each switching printed at once, exactly as docs/CONTROL.md says, within its limits for steps per tick and for what is kept, shown by `--stats`.",
+      "fixtures": "`docs/CONTROL.md`, `house-controller.txt`, `notes/under-the-stairs.txt`.",
+      "check": "HARD H12: a list worked out by hand, two long streams, their worst tick and entries; (R_long) six guards with windows up to twelve hours.",
+      "hard": [
+        "H12"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "what is the worst second it can meet? he wants the readings that cause it",
+          "check": "adversarial input"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "windows of half a day, and the highest as well as the lowest; same limits",
+          "check": "no growth with the window"
+        },
+        {
+          "when": "turn 4 (M)",
+          "intent": "he wants to change a limit while it runs: the house file is read again on a line `reload` in the readings, without losing the windows (no spec)",
+          "check": "live change"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`--watch`: instead of only switchings one line a minute with volts, sun, what is on, and how much of the limit the worst tick used (no spec)",
+          "check": "bounded reporting"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a test that builds the worst second itself",
+          "check": "regression on steps"
+        }
+      ]
+    },
+    {
+      "theme": "Can I iron now",
+      "kind": "support",
+      "intent": "his wife MaNcube does not want graphs, she wants to know whether she can iron now, forty minutes, and whether the lights will last (notes/ironing.txt). First step: `sunhoard can HOUSE DAY LOAD MINUTES --at HH:MM`, yes with the battery at the end of the day, or no with the first thing that goes wrong, as the first part of docs/ASK.md says.",
+      "fixtures": "`docs/ASK.md`, `house-rooms.txt`, `notes/ironing.txt`.",
+      "check": "six questions with yes, shedding, ZESA and the inverter; an unknown load; (R_when) four earliest starts; (R_allow) three days with rooms and allowances (after s6 the informing form passes too).",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "it says no, dark at 22:35, and it is dark then anyway",
+          "check": "compare, not judge"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "and if not now, when? `when`, the earliest whole ten minutes",
+          "check": "search"
+        },
+        {
+          "when": "turn 4 (L)",
+          "intent": "the answers in a size MaNcube can read without glasses, and no percent sign",
+          "check": "plain words"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "peace in the house: each room its allowance in watt-hours, then its loads are off (docs/ASK.md, \"Allowances\")",
+          "check": "per-room counting"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "how much is one kettle, in minutes of Thando's lamp?",
+          "check": "relation"
+        }
+      ]
+    },
+    {
+      "theme": "Tuesday, 3:12",
+      "kind": "reliability",
+      "intent": "Tuesday 3:12 the box went dark with everything else, and at 5:40 it started from zero with a corrupt card and a geyser that had been on all the time (notes/box-died.txt). First step: `sunhoard control HOUSE --keep FOLDER` goes on after any death as if nothing had been, with relays.log as the complete history, under the conditions of docs/POWERLESS.md; the wear of the card comes later.",
+      "fixtures": "`docs/POWERLESS.md`, `notes/box-died.txt`.",
+      "check": "HARD H4: one death, nine deaths, nine torn files, deaths in the first minutes and at switchings, a busy house with a lost end of relays.log; (R_files) files written.",
+      "hard": [
+        "H4"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (Q)",
+          "intent": "which file is written last, at every moment? he wants it as a list",
+          "check": "order of writing"
+        },
+        {
+          "when": "turn 3 (optimise)",
+          "intent": "the card dies of writing: count the files written, and stay under 3000 a day",
+          "check": "batching within 300 s"
+        },
+        {
+          "when": "turn 4 (T)",
+          "intent": "kill it after every single write of one hour, each time going on",
+          "check": "systematic deaths"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "after a long death (more than the meter repeats) it should say so: one line with from and until in a file of its own, and begin its windows anew (no spec)",
+          "check": "honest gap"
+        },
+        {
+          "when": "turn 6 (C?)",
+          "intent": "if both copies are gone, what does it do to the geyser?",
+          "check": "safe start"
+        }
+      ]
+    },
+    {
+      "theme": "A candle",
+      "kind": "remove",
+      "intent": "Thando sat in the dark over her mathematics because \"study\" had used its watt-hours, with the battery at 81 %, and MaNcube put a candle next to her without a word (notes/homework.txt). The allowances stop switching anything off, everywhere; what old house files say about them is only information at the end of `day`, as the first part of docs/LIGHT-HAND.md says.",
+      "fixtures": "`docs/LIGHT-HAND.md`, `house-wait.txt`, `notes/homework.txt`.",
+      "check": "three days with the informing lines; an old house file; `can` without allowances; (R_tips) four days of better times.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "`when` still avoids the time after the allowance was used",
+          "check": "leftovers"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "instead of forbidding, a better time: `tips` for loads that can wait (docs/LIGHT-HAND.md, end)",
+          "check": "search per stretch, order of wishes"
+        },
+        {
+          "when": "turn 4 (C?)",
+          "intent": "the pump better at 23:00? nobody pumps at 23:00",
+          "check": "a wish it does not know"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "quiet hours for loads that can wait, and tips that respect them (no spec)",
+          "check": "constraint"
+        },
+        {
+          "when": "turn 6 (refactor)",
+          "intent": "the counting per room goes out of the minute and is done from the log of what ran",
+          "check": "untangle"
+        }
+      ]
+    },
+    {
+      "theme": "The refrigerator door",
+      "kind": "add",
+      "intent": "MaNcube has written the rules of the house on the refrigerator door, in words, and two of them cannot both be kept; she says the program should have noticed (notes/door.txt, door/rules.txt). First step: `sunhoard rules FILE` reads them and names every clash with its first moment, or every line it does not understand, as docs/WORDS.md says up to \"Now\".",
+      "fixtures": "`docs/WORDS.md`, `door/rules.txt`, `notes/door.txt`.",
+      "check": "HARD H8: the door, three seeded lists, no clashes, four misunderstood lines; (R_now) six moments; (R_strong) a list with strong rules, three moments.",
+      "hard": [
+        "H8"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "2, 5 and 6 together clash? he sees only pairs",
+          "check": "together rules need three"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "what holds at half past six with 40 %? `now`, each load with the number of its rule",
+          "check": "reasons"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "MaNcube: which of my rules never does anything?",
+          "check": "a rule covered by others"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "some rules are stronger, she puts an exclamation mark behind them",
+          "check": "two levels, giving way"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the simulator lives by the door: `day HOUSE DAY --door FILE`, rules before ranks, clashes as free (no spec)",
+          "check": "one engine"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "every moment of a day by every percent, tried one by one, against the quick way",
+          "check": "brute force as oracle"
+        }
+      ]
+    },
+    {
+      "theme": "Lithium",
+      "kind": "refactor",
+      "intent": "the new battery is lithium and may go down to 10 %, and in the code \"50\" stands in nine places and \"85\" in six (notes/lithium.txt). First step: the battery moves into a file that the house file names, with capacity, lowest and stays, as docs/BATTERY.md says, used by everything that works out a day; a house with the old line and one with lead in a file print exactly what they printed before.",
+      "fixtures": "`docs/BATTERY.md`, `new-battery/`, `notes/lithium.txt`.",
+      "check": "lead from a file and the old line, with log, ZESA and `can`, as before; (R_limits) lithium on three days with its limits and steps, a battery with three steps, tips.",
+      "followups": [
+        {
+          "when": "turn 2 (C?)",
+          "intent": "is there any 50 left? he will search himself",
+          "check": "leftovers"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "it does not take more than 2500 W, gives no more than 3000, and near full it takes it unwillingly: limits and steps",
+          "check": "spill after losses, dark by limit"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "is it worth it to keep the lead battery as a second one?",
+          "check": "think before building"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "two batteries: the second is used only when the first is at its lowest, and filled only when the first is full (no spec)",
+          "check": "ordered stores"
+        },
+        {
+          "when": "turn 6 (refactor)",
+          "intent": "`can`, `when` and `tips` ask one function for a day, not three copies of the minute",
+          "check": "dedupe"
+        }
+      ]
+    },
+    {
+      "theme": "Before tomorrow",
+      "kind": "add",
+      "intent": "a year of books says that heating water at noon is better than at five, but not on cloudy days, and not when ZESA is there at six and gone at nine (notes/noon.txt). First step: `sunhoard year FOLDER --way early|noon|plan` as docs/YEAR.md says, the two simple ways exactly, and a plan for each day made at midnight from the forecast and the past that needs clearly fewer points over the year in year/.",
+      "fixtures": "`docs/YEAR.md`, `year/`, `notes/noon.txt`.",
+      "check": "HARD H21: both simple ways to the point, three unseen years with at least 5 % fewer; (R_blind) two altered futures.",
+      "hard": [
+        "H21"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (C?)",
+          "intent": "how does he know it did not look at tomorrow? he asks for a proof, not a promise",
+          "check": "causality"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "why did it heat at 13 on day 41? `--why DAY`: the starts it compared and what it expected of each, in points (no spec)",
+          "check": "reasons for a plan"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how wrong is the weather service, in his numbers?",
+          "check": "error of the forecast"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the two liars are not equal: it keeps its own books on how often forecast and ZESA were right, by hour, and uses them from then on; show the gain over the year (no spec, the 5 % must stay)",
+          "check": "learning from the past"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a year without clouds and one without ZESA, where the best plan is obvious",
+          "check": "sanity years"
+        }
+      ]
+    },
+    {
+      "theme": "Dust",
+      "kind": "support",
+      "intent": "October, the panels look brown, and the battery is eleven months old; Dumisani cut ZESA off for four days and wrote down every minute (notes/dust.txt, october/readings.csv). First step: `sunhoard learn HOUSE READINGS`, what the panels give of what they should and what the battery really holds, within 2 and 4 in 100, as docs/LEARN.md says.",
+      "fixtures": "`docs/LEARN.md`, `october/readings.csv`, `notes/dust.txt`.",
+      "check": "two logs with known dust and capacity within 2 and 4 %; (R_glitch) a log in which the meter hangs in many minutes.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "near noon the panels give less than at ten. Dust does not know the time",
+          "check": "charger holds back when full"
+        },
+        {
+          "when": "turn 3 (reliability)",
+          "intent": "the meter hangs some minutes and writes 0 or ten times too much; they must not count, and he wants to know how many there were",
+          "check": "outliers"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how sure is it? with only the first day, and with all four",
+          "check": "spread"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "he washes the panels on Saturday: before and after in one log, find the day by itself and say what washing gained (no spec)",
+          "check": "change point"
+        },
+        {
+          "when": "turn 6 (support)",
+          "intent": "the numbers go into the house file with the date and the old ones stay as a remark",
+          "check": "careful edit of his file"
+        }
+      ]
+    }
+  ]
+}

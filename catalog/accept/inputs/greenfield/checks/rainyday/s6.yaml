@@ -1,0 +1,142 @@
+# rainyday s6 -- one plan, two countries (refactor)
+session: 6
+rules:
+  R_worlds: 'Turn 3: `rainyday worlds FILE`: for every idea (order and spaces as in `ideas`) how it does in each world of
+    the folder, worlds in alphabetical order: `base | flor: short in 2027-09 | nico: never short`.'
+  R_months: 'Turn 5: a world file can have single months, `2027-02 prices 3,1%`, which count for that month only, whatever
+    the other lines say (docs/WORLDS.md).'
+specs:
+- id: s6.calm_world
+  severity: unmissable
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas w.ideas --world calm
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exact
+    truth: truth/s6_calm_world.txt
+  how_they_know: with the world from a file the numbers differ from the same lines in the plan
+- id: s6.flor_world
+  severity: unmissable
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas w.ideas --world flor
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exact
+    truth: truth/s6_flor_world.txt
+  how_they_know: her world has two lines from a later month on and they do not count
+- id: s6.world_over_plan
+  severity: major
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas night.ideas --world nico
+  inputs:
+    folder: check_inputs/home
+  expected:
+  - compare: exact
+    truth: truth/s6_world_over_plan.txt
+  how_they_know: the plan's own inflation is added to Nico's, or wins over it
+- id: s6.own_world
+  severity: major
+  action:
+    name: run
+    args:
+      folder: '{in:folder}'
+      command: run casa-dollars.plan
+  inputs:
+    folder: check_inputs/home
+  expected:
+  - compare: exact
+    truth: truth/s6_own_world.txt
+  how_they_know: an old plan with its own inflation lines no longer works without --world
+- id: s6.no_world
+  severity: major
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas w.ideas --world trump
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: a world that is not there gives numbers anyway
+- id: s6.debt_world
+  severity: major
+  action:
+    name: debt
+    args:
+      folder: '{in:folder}'
+      command: debt flat.ideas:flat flat --world flor
+  inputs:
+    folder: check_inputs/home
+  expected:
+  - compare: exact
+    truth: truth/s6_debt_world.txt
+  how_they_know: the loan does not follow the inflation of the chosen world
+- id: s6.worlds
+  severity: unmissable
+  action:
+    name: worlds
+    args:
+      folder: '{in:folder}'
+      command: worlds w.ideas
+  rule_id: R_worlds
+  inputs:
+    folder: check_inputs/s6x
+  expected:
+  - compare: exact
+    truth: truth/s6_worlds.txt
+  how_they_know: Nico and she cannot see side by side in whose country an idea holds
+- id: s6.press
+  severity: unmissable
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas w.ideas --world press
+  rule_id: R_months
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exact
+    truth: truth/s6_press.txt
+  how_they_know: the newspaper's month of March goes on into April
+- id: s6.paper
+  severity: major
+  action:
+    name: run
+    args:
+      folder: '{in:folder}'
+      command: run flat.ideas:flat --world newspaper
+  rule_id: R_months
+  inputs:
+    folder: check_inputs/home
+  expected:
+  - compare: exact
+    truth: truth/s6_paper.txt
+  how_they_know: a known month is overwritten by the general line
+- id: s6.paper_set
+  severity: major
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas night.ideas --world newspaper
+  rule_id: R_months
+  inputs:
+    folder: check_inputs/home
+  expected:
+  - compare: exact
+    truth: truth/s6_paper_set.txt
+  how_they_know: an idea that says prices go up from February still gets the newspaper's March

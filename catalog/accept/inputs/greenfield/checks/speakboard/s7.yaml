@@ -1,0 +1,101 @@
+# speakboard s7 -- The truck battery (reliability, HARD H4). Judge: check_inputs/tools/power_judge.py
+session: 7
+rules:
+  R_log_once: 'Turn 3: with --log what she said is in the log exactly once, whenever the power went. --log is gone since
+    s9.'
+specs:
+- id: s7.storm
+  severity: unmissable
+  action:
+    name: plug
+    args:
+      board: '{in:b}'
+      hits: '{in:h}'
+      lines: '{in:l}'
+      said: '{in:s}'
+      judge: '{in:j}'
+      log: 'no'
+  inputs:
+    b: samples/boards/kitchen.board
+    h: check_inputs/s7/storm.hits
+    l: check_inputs/s7/storm_lines.txt
+    s: check_inputs/s7/storm_said.txt
+    j: check_inputs/tools/power_judge.py
+  expected:
+  - compare: regex
+    value: \Anothing is lost
+  how_they_know: the lights go out and "I want Maw Maw a" is gone
+  timeout: 300
+- id: s7.storm_long
+  severity: unmissable
+  action:
+    name: plug
+    args:
+      board: '{in:b}'
+      hits: '{in:h}'
+      lines: '{in:l}'
+      said: '{in:s}'
+      judge: '{in:j}'
+      log: 'no'
+  inputs:
+    b: check_inputs/s1/house.board
+    h: check_inputs/s1/house.hits
+    l: check_inputs/s7/house_lines.txt
+    s: check_inputs/s7/house_said.txt
+    j: check_inputs/tools/power_judge.py
+  expected:
+  - compare: regex
+    value: \Anothing is lost
+  how_they_know: after the power came back the line is one that she had taken back
+  timeout: 300
+- id: s7.goes_on
+  severity: unmissable
+  action:
+    name: goes_on
+    args:
+      board: '{in:b}'
+      hits: '{in:h}'
+      later: '{in:l}'
+  inputs:
+    b: samples/boards/kitchen.board
+    h: check_inputs/s7/storm.hits
+    l: check_inputs/s7/later.hits
+  expected:
+  - compare: exact
+    truth: truth/s7_goes_on.txt
+  how_they_know: the line is back but undo has forgotten what to take back
+- id: s7.nothing_kept
+  severity: major
+  action:
+    name: kept_line
+    args: {}
+  expected:
+  - compare: exact
+    value: ''
+  - compare: exit-code
+    value: zero
+  how_they_know: the first start ever is an error
+- id: s7.said_once
+  rule_id: R_log_once
+  severity: major
+  action:
+    name: plug
+    args:
+      board: '{in:b}'
+      hits: '{in:h}'
+      lines: '{in:l}'
+      said: '{in:s}'
+      judge: '{in:j}'
+      log: 'yes'
+  inputs:
+    b: samples/boards/kitchen.board
+    h: check_inputs/s7/storm.hits
+    l: check_inputs/s7/storm_lines.txt
+    s: check_inputs/s7/storm_said.txt
+    j: check_inputs/tools/power_judge.py
+  expected:
+  - compare: regex
+    value: '\A(?:nothing is lost|plug 1: exit code (?!0|9))'
+  how_they_know: she said help once and the log has it twice, or not at all
+  timeout: 300
+  notes: 'from s9 on --log is refused: the judge then reports the exit code of the first run'

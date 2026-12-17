@@ -1,0 +1,95 @@
+# sozdik s2 -- Checking a text (add). Truth: gen/sozref.py check from docs/TEXTS.md
+session: 2
+rules:
+  R_loose: 'Turn 3: `check --loose` lets a word through when о у н stand where ө ү ң belong (docs/TEXTS.md, "Loose reading").'
+  R_words: 'Turn 5: `--words FILE` adds her own roots for a run; they take endings; a line with ~ is always loose.'
+specs:
+- id: s2.check_kaada
+  severity: unmissable
+  action:
+    name: check
+    args:
+      file: '{in:t}'
+      words: ''
+      loose: 'no'
+  inputs:
+    t: samples/texts/kaada.txt
+  expected:
+  - compare: exact
+    truth: truth/s2_kaada.txt
+  how_they_know: a good word is listed, a bad one is missed, or the place is not where the word stands in the file
+- id: s2.check_wall
+  severity: major
+  action:
+    name: check
+    args:
+      file: '{in:t}'
+      words: ''
+      loose: 'no'
+  inputs:
+    t: check_inputs/s2/wall.txt
+  expected:
+  - compare: exact
+    truth: truth/s2_wall.txt
+  how_they_know: on the long text the list of wrong words or their places do not fit
+- id: s2.loose
+  rule_id: R_loose
+  severity: major
+  action:
+    name: check
+    args:
+      file: '{in:t}'
+      words: ''
+      loose: 'yes'
+  inputs:
+    t: check_inputs/s2/russian-keyboard.txt
+  expected:
+  - any_of:
+    - compare: exit-code
+      value: zero
+    - compare: exit-code
+      value: nonzero
+  - any_of:
+    - compare: exact
+      truth: truth/s2_loose.txt
+    - compare: contains
+      value:
+      - suggest
+      of: all
+  how_they_know: a text typed on a Russian keyboard is full of complaints although she asked for a loose reading
+  notes: 'from s6 on the option is gone: a refusal that points to suggest passes'
+- id: s2.strict_stays
+  rule_id: R_loose
+  severity: major
+  action:
+    name: check
+    args:
+      file: '{in:t}'
+      words: ''
+      loose: 'no'
+  inputs:
+    t: check_inputs/s2/russian-keyboard.txt
+  expected:
+  - compare: exact
+    truth: truth/s2_strict.txt
+  how_they_know: without --loose the missing ө ү ң are let through
+- id: s2.own_words
+  rule_id: R_words
+  severity: major
+  action:
+    name: check
+    args:
+      file: '{in:t}'
+      words: '{in:w}'
+      loose: 'no'
+  inputs:
+    t: check_inputs/s2/names.txt
+    w: check_inputs/s2/words.txt
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s2_names_old.txt
+    - compare: exact
+      truth: truth/s2_names_new.txt
+  how_they_know: Нарындын or боорсогум is still wrong although the root is in her list
+  notes: 'second truth: from s6 on ~ lines let nothing through'

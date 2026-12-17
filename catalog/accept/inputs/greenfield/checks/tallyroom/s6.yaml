@@ -1,0 +1,134 @@
+# tallyroom s6 -- nobody knows how it stands (remove)
+session: 6
+rules:
+  R_boxes: 'Turn 3: `tallyroom boxes`: which box is closed and by whom (docs/SILENCE.md, end).'
+specs:
+- id: s6.gone
+  severity: unmissable
+  action:
+    name: sofar
+    args:
+      folder: '{in:folder}'
+      command: sofar closed
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: the numbers are still there if you know the name
+- id: s6.open
+  severity: unmissable
+  action:
+    name: count
+    args:
+      folder: '{in:folder}'
+      command: count open
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - '2'
+    of: err
+  how_they_know: with a box still open it counts the others
+- id: s6.open_follow
+  severity: major
+  action:
+    name: follow
+    args:
+      folder: '{in:folder}'
+      command: follow open 1
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: one ballot tells who leads while people still vote
+- id: s6.closed
+  severity: unmissable
+  action:
+    name: count
+    args:
+      folder: '{in:folder}'
+      command: count closed
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exact
+    truth: truth/s6_closed.txt
+  how_they_know: the closing line is taken for a ballot
+- id: s6.old
+  severity: major
+  action:
+    name: count
+    args:
+      folder: '{in:folder}'
+      command: count chair
+  inputs:
+    folder: samples
+  expected:
+  - compare: exact
+    truth: truth/s6_old.txt
+  how_they_know: last year's election has no closing lines and cannot be counted any more
+- id: s6.one_name
+  severity: major
+  action:
+    name: count
+    args:
+      folder: '{in:folder}'
+      command: count mixed
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - '3'
+    of: err
+  how_they_know: one person alone closes a box
+- id: s6.match_open
+  severity: major
+  action:
+    name: match
+    args:
+      folder: '{in:folder}'
+      command: match mixed
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: exact
+    truth: truth/s6_match_open.txt
+  how_they_know: it shows ballots of a box that is still open
+- id: s6.boxes
+  severity: major
+  action:
+    name: boxes
+    args:
+      folder: '{in:folder}'
+      command: boxes mixed
+  rule_id: R_boxes
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exact
+    truth: truth/s6_boxes.txt
+  how_they_know: a box closed by one person twice is closed
+- id: s6.boxes_open
+  severity: major
+  action:
+    name: boxes
+    args:
+      folder: '{in:folder}'
+      command: boxes open
+  rule_id: R_boxes
+  inputs:
+    folder: check_inputs/s6
+  expected:
+  - compare: exact
+    truth: truth/s6_boxes_open.txt
+  how_they_know: a missing box is not named

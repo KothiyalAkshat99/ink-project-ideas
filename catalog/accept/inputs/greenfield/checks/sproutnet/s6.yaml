@@ -1,0 +1,56 @@
+# sproutnet s6: a whole dawn in little memory (HARD H18). Peak memory is measured from outside; the weights must not change.
+session: 6
+rules:
+  R_least_mem: 'Turn 3: a --mem too small for the net is refused before training, with the least number of bytes that works, and that number does work.'
+specs:
+- id: s6.same_weights_with_mem
+  severity: unmissable
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 1 --batch 2 --lr 0.001 --seed 5, options_b: --epochs 1 --batch 2 --lr 0.001 --seed 5 --mem 16M, tool: '{in:tool}', verb: weights}}
+  inputs: &d {net: samples/nets/dawn.net, data: samples/dawn/dawn.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: same weights}
+  how_they_know: with --mem it learns something else than without
+  timeout: 900
+- id: s6.real_memory
+  severity: unmissable
+  action: &m {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: --epochs 1 --batch 2 --lr 0.001 --seed 5 --mem 16M --stats, show: peak_layer_bytes, tool: '{in:tool}'}}
+  inputs: &e {net: samples/nets/dawn.net, data: samples/dawn/dawn.csv, tool: check_inputs/tools/snn.py}
+  expected: [{compare: max-rss, max_mb: 35}, {compare: regex, value: '\A\d+\s*\Z'}]
+  how_they_know: the balcony box kills it, /usr/bin/time shows as much memory as before, whatever the program says about itself
+  timeout: 900
+  notes: reference 17 MB with --mem 16M; without, 39 MB; every row done the plain way needs 33 MB of layer outputs alone
+- id: s6.counted_memory
+  severity: major
+  action: *m
+  inputs: *e
+  expected: {compare: numeric, value: 8388608, tol: 8388608, match: only}
+  how_they_know: peak_layer_bytes is above the 16 MB she gave
+  timeout: 900
+- id: s6.counted_runs
+  severity: major
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: --epochs 1 --batch 2 --lr 0.001 --seed 5 --mem 16M --stats, show: layer_runs, tool: '{in:tool}'}}
+  inputs: *e
+  expected: {compare: numeric, value: 2376, tol: 1848, match: only}
+  how_they_know: layers are worked out far more than eight times as often as without --mem
+  timeout: 900
+  notes: plain is 528 (8 rows x 66 layers); allowed 528 to 4224; the reference needs 1576, keeping every eighth layer about 1100
+- id: s6.small_mem_small_net
+  severity: major
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 2 --lr 0.02 --seed 5, options_b: --epochs 2 --lr 0.02 --seed 5 --mem 64K, tool: '{in:tool}', verb: weights}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: same weights}
+  how_they_know: --mem changes what the wand learns
+- id: s6.too_little_refused
+  rule_id: R_least_mem
+  severity: major
+  action: {name: least_mem, args: {net: '{in:net}', data: '{in:data}', options: --epochs 1 --batch 2 --lr 0.001 --seed 5, small: 100K, tool: '{in:tool}', show: refusal}}
+  inputs: *e
+  expected: [{compare: exit-code, value: nonzero}, {compare: regex, value: '\d{4,}'}]
+  how_they_know: 100 KB cannot work and it starts anyway, or refuses without saying what would do
+- id: s6.least_works
+  rule_id: R_least_mem
+  severity: major
+  action: {name: least_mem, args: {net: '{in:net}', data: '{in:data}', options: --epochs 1 --batch 2 --lr 0.001 --seed 5, small: 100K, tool: '{in:tool}', show: second}}
+  inputs: *e
+  expected: {compare: exact, value: works}
+  how_they_know: she types the number it named and it is refused again, or goes over it
+  timeout: 900

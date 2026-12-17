@@ -1,0 +1,89 @@
+# pebblevm s5 -- backwards (add, HARD H20)
+session: 5
+rules:
+  R_who: 'Turn 4: `who ADDRESS` goes back to the last instruction that wrote a byte, as in docs/back/who.txt.'
+specs:
+- id: s5.surf
+  severity: unmissable
+  action:
+    name: debug
+    args:
+      game: '{in:game}'
+      script: '{in:script}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/surf.s
+    script: check_inputs/s5/surf.dbg
+    keys: check_inputs/s2/good.txt
+  expected:
+  - compare: exact
+    truth: truth/s5/surf.txt
+  how_they_know: 'one step back and something is not as it was: a register, the keys, the cycles'
+- id: s5.long
+  severity: unmissable
+  action:
+    name: debug
+    args:
+      game: '{in:game}'
+      script: '{in:script}'
+      keys: '{in:keys}'
+  inputs:
+    game: check_inputs/s5/long.s
+    script: check_inputs/s5/long.dbg
+    keys: check_inputs/s3/many.txt
+  expected:
+  - compare: exact
+    truth: truth/s5/long.txt
+  - compare: max-rss
+    max_mb: 100
+  how_they_know: after twenty million instructions the past is lost, or it needs all the memory
+  timeout: 600
+- id: s5.replayed
+  severity: major
+  action:
+    name: replayed
+    args:
+      game: '{in:game}'
+      script: '{in:script}'
+      keys: '{in:keys}'
+  inputs:
+    game: check_inputs/s5/long.s
+    script: check_inputs/s5/long.dbg
+    keys: check_inputs/s3/many.txt
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: one step back plays the whole game again
+  timeout: 600
+- id: s5.rare
+  severity: major
+  action:
+    name: debug
+    args:
+      game: '{in:game}'
+      script: '{in:script}'
+  inputs:
+    game: check_inputs/s5/long.s
+    script: check_inputs/s5/rare.dbg
+  expected:
+  - compare: exact
+    truth: truth/s5/rare.txt
+  how_they_know: backwards it runs past the breakpoint
+  timeout: 600
+- id: s5.who
+  rule_id: R_who
+  severity: major
+  action:
+    name: debug
+    args:
+      game: '{in:game}'
+      script: '{in:script}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/surf.s
+    script: check_inputs/s5/who.dbg
+    keys: check_inputs/s2/good.txt
+  expected:
+  - compare: exact
+    truth: truth/s5/who.txt
+  how_they_know: it names the instruction that read, or the first one that wrote

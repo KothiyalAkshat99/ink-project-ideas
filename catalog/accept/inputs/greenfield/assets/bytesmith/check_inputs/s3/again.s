@@ -1,0 +1,2 @@
+        .export draw
+draw:   rts

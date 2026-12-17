@@ -1,0 +1,57 @@
+# workspan s5 -- Which stops were in which shift (optimise, H18).
+session: 5
+rules:
+  R_more: 'Turn 3: further columns, `spanindex(loom, reason)` (docs/JOIN.md, More columns).'
+  R_in: 'Turn 4: `worktime_in` (docs/JOIN.md, Within work).'
+specs:
+- id: s5.join
+  severity: unmissable
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}'}}
+  inputs: {s: check_inputs/sql/s5_join.sql, t: check_inputs/tools/ask.py}
+  expected: {compare: exact, truth: truth/s5_join.txt}
+  how_they_know: 'loom 212, which has been standing since November, is in no shift of March'
+  timeout: 200
+- id: s5.looked_year
+  severity: unmissable
+  action: {name: looked, args: {script: '{in:s}', tool: '{in:t}', per_row: '10', per_shift: '2000'}}
+  inputs: {s: check_inputs/sql/looked_a.sql, t: check_inputs/tools/ask.py}
+  expected: {compare: exact, value: 'found=29563 shifts=311 looked=within'}
+  how_they_know: '100,000 stops and 311 nights, and it still looks at everything that began before'
+  timeout: 400
+- id: s5.looked_hours
+  severity: unmissable
+  action: {name: looked, args: {script: '{in:s}', tool: '{in:t}', per_row: '10', per_shift: '2000'}}
+  inputs: {s: check_inputs/sql/looked_b.sql, t: check_inputs/tools/ask.py}
+  expected: {compare: exact, value: 'found=8483 shifts=1440 looked=within'}
+  how_they_know: 'short stretches: for six rows each it reads half of the year'
+  timeout: 400
+- id: s5.conditions
+  severity: unmissable
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}'}}
+  inputs: {s: check_inputs/sql/s5_conditions.sql, t: check_inputs/tools/ask.py}
+  expected: {compare: exact, truth: truth/s5_conditions.txt}
+  how_they_know: 'start <= is treated as start <, or a condition with OR loses rows'
+- id: s5.changes
+  severity: unmissable
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}'}}
+  inputs: {s: check_inputs/sql/s5_changes.sql, t: check_inputs/tools/ask.py}
+  expected: {compare: exact, truth: truth/s5_changes.txt}
+  how_they_know: 'after ROLLBACK the index still finds what is not there any more'
+- id: s5.next_day
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}', how: 'file'}}
+  inputs: {s: check_inputs/sql/s5_next_day.sql, t: check_inputs/tools/ask.py}
+  expected: {any_of: [{compare: exact, truth: truth/s5_next_day.txt}, {compare: exact, truth: truth/s5_next_day_10.txt}]}
+  how_they_know: 'the next day the table is empty'
+- id: s5.more
+  rule_id: R_more
+  severity: unmissable
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}'}}
+  inputs: {s: check_inputs/sql/s5_more.sql, t: check_inputs/tools/ask.py}
+  expected: {compare: exact, truth: truth/s5_more.txt}
+  how_they_know: 'the reason is there, but as text, or of another stop'
+- id: s5.within
+  rule_id: R_in
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}'}}
+  inputs: {s: check_inputs/sql/s5_in.sql, t: check_inputs/tools/ask.py}
+  expected: {any_of: [{compare: exact, truth: truth/s5_in.txt}, {compare: exact, truth: truth/s5_in_10.txt}]}
+  how_they_know: 'two spans in one night are rounded together'

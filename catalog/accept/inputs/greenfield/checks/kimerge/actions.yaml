@@ -1,0 +1,83 @@
+# User actions for kimerge (more50 #8). Boards and schematics are always read by check_inputs/tools/km.py (nets by name, things by
+# id, order and blanks of no meaning), never compared as text. Every merge runs in a folder of its own with base, ours, theirs.
+actions:
+  show:
+    does: '`kimerge show FILE [--nets|--map]`'
+    args: {file: absolute path, how: "'' | --nets | --map"}
+    result: stdout
+  diff:
+    does: '`kimerge diff OLD NEW`'
+    args: {old: absolute path, new: absolute path, what: "all | parts: only the lines about nets and parts"}
+    result: stdout
+  take:
+    does: '`kimerge take FROM --parts P HOW --into MINE --out FILE`, with --as twice'
+    args: {frm: absolute path, parts: "R5,J4", into: absolute path, how: "more arguments", tools: folder of the check tools}
+    result: "a refusal: `exit R file=yes|no` and stderr; without --as: are all other lines of MINE still there, and the board; with --as: each copy held against its original, new ids, the same file twice"
+  merge:
+    does: '`kimerge merge BASE OURS THEIRS board.EXT` [with this kimerge.rules in the folder]'
+    args: {folder: "folder with base, ours, theirs", ext: "kicad_pcb | kicad_sch", tools: folder, rules: "a file or ''"}
+    result: exit code, stderr, the questions (one line each), the content of OURS
+  both_ways:
+    does: 'the same merge, and once more with OURS and THEIRS exchanged'
+    args: {folder: folder, ext: extension, tools: folder}
+    result: '`exit 0 the same bytes`, or `exit 1 swapped=yes n=N`: the same questions with the sides exchanged'
+  settle:
+    does: 'merge, write the answers behind `take`, `kimerge settle`; the same the other way round with the other answers'
+    args: {folder: folder, ext: extension, takes: "o ours, t theirs, b base, one after the other and from the beginning again", tools: folder}
+    result: the content of the board, and a line if the other way round gives another one
+  settle_open:
+    does: 'settle while some are not answered (`-`)'
+    args: {folder: folder, ext: extension, takes: as above}
+    result: '`exit R as before=yes|no` and stderr'
+  git:
+    does: 'a new git repository with kimerge as merge driver, two branches, `git merge`'
+    args: {folder: folder, ext: extension, tools: folder}
+    result: clean or stopped, what git calls unmerged, the number of questions next to the file, the content of the file
+  recheck:
+    does: '`kimerge recheck BASE OURS THEIRS MERGED`'
+    args: {base: path, ours: path, theirs: path, merged: path}
+    result: exit code and what it prints
+  pending:
+    does: '`kimerge pending DIR`'
+    args: {folder: folder}
+    result: exit code and what it prints
+  back:
+    does: '`kimerge back FILE --out FILE7`'
+    args: {file: path, tools: folder}
+    result: 'the content of the new file, or `exit R file=yes|no` and stderr'
+  compared:
+    does: 'a board with N things made on the spot by check_inputs/tools/big.py, `merge --stats`'
+    args: {tools: folder, seed: number, n: number of things}
+    result: the number behind `compared=`
+  again:
+    does: 'merge and settle, then the same merge with the kimerge.settled of the first: again, the other way round, and at a later commit; FORGET: `kimerge forget ...` before'
+    args: {folder: folder, other: "folder of the later commit or ''", takes: as above, tools: folder, forget: "an id, --all or ''"}
+    result: exit codes and stderr; is it the same board
+  cat:
+    does: 'two lists of answers put together with cat, used for both merges'
+    args: {a: folder, b: folder, tools: folder}
+    result: 'for both: exit code and how many `again`'
+  broken:
+    does: 'each file of the folder as BASE, OURS and THEIRS with two good ones; also show and diff'
+    args: {folder: folder, good: folder with three good files, tools: folder}
+    result: '`all refused, nothing written`, or the first ones that were not'
+  refused:
+    does: '`kimerge COMMAND FILE`'
+    args: {command: show, file: path}
+    result: '`exit R lines=N out=yes|no` and stderr'
+  fuzz:
+    does: 'check_inputs/tools/fuzz.py: N merges with one thing changed in one of the files'
+    args: {folder: folder, tools: folder, seed: number, n: number}
+    result: '`bad=0 broken=many`, with the first three bad ones in front'
+  light:
+    does: 'check_inputs/tools/light.py: KIMERGE_LIGHT=1, 2, 3, ... until the command gets to its end; after each stop the files are looked at and the command is called again'
+    args: {what: "merge | settle", folder: folder, tools: folder}
+    result: '`stopped=often enough bad=0 end=R same`'
+  check:
+    does: '`kimerge check FILE...`'
+    args: {files: "paths, a blank between"}
+    result: exit code and stdout, the paths without folders
+  screen:
+    does: '`kimerge settle sunbox.kicad_pcb --screen --keys KEYS --dump F` in a copy of the folder'
+    args: {folder: "folder with sunbox.kicad_pcb and its .conflicts", keys: path, tools: folder, end: "true: what is in the files afterwards", small: "no: rows 18 to 22 left out"}
+    result: the screens, or the questions (`settled`) and the content of the board

@@ -1,0 +1,139 @@
+# adlamforge s9 -- broken drawings (reliability, HARD H15)
+session: 9
+rules:
+  R_check: 'Turn 3: `forge check DRAWINGS` prints the same lines on the standard output without making a font, and the count
+    at the end.'
+specs:
+- id: s9.valid
+  severity: unmissable
+  action:
+    name: font
+    args:
+      show: valid
+      opts: ''
+      drawings: '{in:drawings}'
+      tool: '{in:tool}'
+  inputs:
+    drawings: check_inputs/s9/mixed
+    tool: check_inputs/tools/fonttool.py
+  expected:
+  - compare: exact
+    value: exit 3; ok
+  how_they_know: one broken drawing stops the build, or the font that comes out is not a right one
+- id: s9.named
+  severity: unmissable
+  action:
+    name: broken
+    args:
+      drawings: '{in:drawings}'
+  inputs:
+    drawings: check_inputs/s9/mixed
+  expected:
+  - compare: exit-code
+    value: 3
+  - compare: csv-equal
+    truth: truth/s9_broken.csv
+  how_they_know: a broken drawing gets into the font without a word, or a line is named that is not the one
+- id: s9.others
+  severity: major
+  action:
+    name: font
+    args:
+      show: words:single
+      opts: ''
+      drawings: '{in:drawings}'
+      tool: '{in:tool}'
+      points: '{in:points}'
+  inputs:
+    drawings: check_inputs/s9/mixed
+    tool: check_inputs/tools/fonttool.py
+    points: check_inputs/s9/mixed-points.txt
+  expected:
+  - compare: exact
+    value: exit 3; all right
+  how_they_know: because of the broken ones good letters are missing or changed
+- id: s9.odd_valid
+  severity: unmissable
+  action:
+    name: font
+    args:
+      show: valid
+      opts: ''
+      drawings: '{in:drawings}'
+      tool: '{in:tool}'
+  inputs:
+    drawings: check_inputs/s9/odd
+    tool: check_inputs/tools/fonttool.py
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: a stroke that goes nowhere, a trembling line or a closed hole gives a font that is not right
+- id: s9.odd
+  severity: unmissable
+  action:
+    name: font
+    args:
+      show: words:single
+      opts: ''
+      drawings: '{in:drawings}'
+      tool: '{in:tool}'
+      points: '{in:points}'
+  inputs:
+    drawings: check_inputs/s9/odd
+    tool: check_inputs/tools/fonttool.py
+    points: check_inputs/s9/odd-points.txt
+  expected:
+  - compare: exact
+    value: all right
+  how_they_know: strange but honest drawings are left out or come out wrong
+- id: s9.empty
+  severity: major
+  action:
+    name: font
+    args:
+      show: valid
+      opts: ''
+      drawings: '{in:drawings}'
+      tool: '{in:tool}'
+  inputs:
+    drawings: check_inputs/s9/nothing
+    tool: check_inputs/tools/fonttool.py
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: a folder without letters gives a font no system opens
+- id: s9.check
+  rule_id: R_check
+  severity: major
+  action:
+    name: text
+    args:
+      cmd: check
+      args: '{in:d}'
+  inputs:
+    d: check_inputs/s9/mixed
+  expected:
+  - compare: exit-code
+    value: 3
+  - compare: contains
+    value:
+    - 43 drawings, 28 broken
+    - 'z-pen0.pen:3:'
+    - 'z-aside.pen:1:'
+  how_they_know: without building he is not told all that is broken
+- id: s9.check_good
+  rule_id: R_check
+  severity: major
+  action:
+    name: text
+    args:
+      cmd: check
+      args: '{in:d}'
+  inputs:
+    d: check_inputs/set
+  expected:
+  - compare: exit-code
+    value: 0
+  - compare: exact
+    value: 19 drawings, 0 broken
+  how_they_know: good drawings are called broken

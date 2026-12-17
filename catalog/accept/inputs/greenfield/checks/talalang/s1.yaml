@@ -1,0 +1,200 @@
+# talalang s1 -- the first theka sounds (add)
+session: 1
+rules:
+  R_strokes: 'Turn 3: `tala strokes FILE --cycles N` prints the list of strokes as the last part of docs/theka/THEKA.md says:
+    exact matras, sample to the nearest.'
+  R_badbar: 'Turn 5: a vibhag bar that does not stand where a vibhag begins is refused with a message and nothing is written.'
+specs:
+- id: s1.wav_format
+  severity: unmissable
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      frm: ''
+      to: ''
+      only: ''
+      tool: '{in:tool}'
+      show: info
+      truth: ''
+  inputs:
+    file: samples/thekas/teental.tala
+    tool: check_inputs/tools/wavtool.py
+  expected:
+  - compare: exact
+    value: rate=48000 channels=1 bits=16 frames=960000
+  how_they_know: the WAV of two cycles of teental at 96 is not 48 kHz, 16 bit, mono, or does not end exactly where the second
+    cycle ends, so it cannot be looped
+- id: s1.teental_heard
+  severity: unmissable
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: '3'
+      frm: ''
+      to: ''
+      only: ''
+      tool: '{in:tool}'
+      show: heard:0
+      truth: '{in:truth}'
+  inputs:
+    file: check_inputs/s1/teental-tick.tala
+    tool: check_inputs/tools/wavtool.py
+    truth: check_inputs/heard/s1_teental_tick.csv
+  expected:
+  - compare: exact
+    value: strokes=48 heard=48 missing=0 extra=0
+  how_they_know: with short clicks for sounds and tempo 137.5, some matra of teental is missing, doubled, or not at its moment
+- id: s1.dadra_heard
+  severity: major
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: '4'
+      frm: ''
+      to: ''
+      only: ''
+      tool: '{in:tool}'
+      show: heard:0
+      truth: '{in:truth}'
+  inputs:
+    file: check_inputs/s1/dadra.tala
+    tool: check_inputs/tools/wavtool.py
+    truth: check_inputs/heard/s1_dadra.csv
+  expected:
+  - compare: exact
+    value: strokes=24 heard=24 missing=0 extra=0
+  how_they_know: a dadra of six matras with a rest and two bols squeezed into one matra does not sound where it is written
+- id: s1.short_line
+  severity: major
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      frm: ''
+      to: ''
+      only: ''
+      tool: '{in:tool}'
+      show: heard:0
+      truth: '{in:truth}'
+  inputs:
+    file: check_inputs/s1/short-line.tala
+    tool: check_inputs/tools/wavtool.py
+    truth: check_inputs/heard/s1_short.csv
+  expected:
+  - compare: exact
+    value: strokes=37 heard=37 missing=0 extra=0
+  how_they_know: a line of five matras in a taal of sixteen starts again with every cycle instead of going round in its own
+    length
+- id: s1.bayan_rings
+  severity: major
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: '1'
+      frm: ''
+      to: ''
+      only: ''
+      tool: '{in:tool}'
+      show: level:30000:36000
+      truth: ''
+  inputs:
+    file: samples/thekas/teental.tala
+    tool: check_inputs/tools/wavtool.py
+  expected:
+  - compare: regex
+    value: \A([2-9]\d|[1-9]\d\d+)\s*\Z
+  how_they_know: a second into the file there is near silence although dha and dhin ring for half a second
+- id: s1.list_teental
+  rule_id: R_strokes
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: samples/thekas/teental.tala
+  expected:
+  - compare: exact
+    truth: truth/s1_teental.csv
+  how_they_know: the stroke list of teental has a wrong matra, fraction or moment
+- id: s1.list_dadra
+  rule_id: R_strokes
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '4'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s1/dadra.tala
+  expected:
+  - compare: exact
+    truth: truth/s1_dadra.csv
+  how_they_know: the stroke list of dadra has a wrong matra, fraction or moment
+- id: s1.list_ektal
+  rule_id: R_strokes
+  severity: unmissable
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '1'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: samples/thekas/ektal.tala
+  expected:
+  - compare: exact
+    truth: truth/s1_ektal.csv
+  how_they_know: the stroke list of ektal has a wrong matra, fraction or moment
+- id: s1.list_short
+  rule_id: R_strokes
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s1/short-line.tala
+  expected:
+  - compare: exact
+    truth: truth/s1_short.csv
+  how_they_know: the stroke list of short has a wrong matra, fraction or moment
+- id: s1.bad_bar
+  rule_id: R_badbar
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '1'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s1/badbar.tala
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    value: '(?i)bar|vibhag|5:'
+    of: all
+  how_they_know: a bar in the wrong place is played over as if nothing was wrong

@@ -1,0 +1,65 @@
+# driftcart s2 -- Rafa's best lap (add)
+session: 2
+rules:
+  R_against: 'Turn 3: `--against GHOST`, behind every line how far behind or ahead (docs/GHOST.md).'
+  R_again: 'Turn 4: `driftcart ghost TRACK GHOST` drives it again and says whether it is true.'
+specs:
+- id: s2.laps
+  severity: unmissable
+  action: {name: about_trial, args: {track: '{in:t}', keys: '{in:k}', against: '', tool: '{in:l}', tol: '0.3', want: '{in:a}', want2: '{in:b}'}}
+  inputs: {t: check_inputs/tracks/treino.track, k: check_inputs/keys/calm.keys, l: check_inputs/tools/look.py, a: check_inputs/want/trial-1.txt, b: check_inputs/want/trial-2.txt}
+  expected: {compare: exact, value: 'near=yes'}
+  how_they_know: "a gate is missing in the list, or the time in brackets is not the one in front"
+- id: s2.laps_kick
+  action: {name: about_trial, args: {track: '{in:t}', keys: '{in:k}', against: '', tool: '{in:l}', tol: '0.6', want: '{in:a}', want2: '{in:b}'}}
+  inputs: {t: check_inputs/tracks/quintal.track, k: check_inputs/keys/kick.keys, l: check_inputs/tools/look.py, a: check_inputs/want/trial-kick-1.txt, b: check_inputs/want/trial-kick-2.txt}
+  expected: {compare: exact, value: 'near=yes'}
+  how_they_know: "a lap with drifts and the pad has other times"
+- id: s2.not_finished
+  action: {name: about_trial, args: {track: '{in:t}', keys: '{in:k}', against: '', tool: '{in:l}', tol: '0.3', want: '{in:a}', want2: '{in:b}'}}
+  inputs: {t: check_inputs/tracks/treino.track, k: check_inputs/keys/short.keys, l: check_inputs/tools/look.py, a: check_inputs/want/trial-short-1.txt, b: check_inputs/want/trial-short-2.txt}
+  expected: {compare: exact, value: 'near=yes'}
+  how_they_know: "a run that stops in the middle gets a time"
+- id: s2.keeps
+  severity: unmissable
+  action: {name: keep_ghost, args: {track: '{in:t}', keys: '{in:k}', name: 'Thiago', tools: '{in:l}', show: 'judge'}}
+  inputs: {t: check_inputs/tracks/treino.track, k: check_inputs/keys/calm.keys, l: check_inputs/tools}
+  expected: {any_of: [{compare: exact, value: 'ghost=ok'}, {compare: regex, value: 'not finished, no ghost', of: all}]}
+  how_they_know: "the ghost has other keys than he pressed, or goes on after the finish"
+- id: s2.keeps_kick
+  action: {name: keep_ghost, args: {track: '{in:t}', keys: '{in:k}', name: 'Seu Valdir', tools: '{in:l}', show: 'judge'}}
+  inputs: {t: check_inputs/tracks/quintal.track, k: check_inputs/keys/kick.keys, l: check_inputs/tools}
+  expected: {any_of: [{compare: exact, value: 'ghost=ok'}, {compare: regex, value: 'not finished, no ghost', of: all}]}
+  how_they_know: "a name with a blank is cut"
+- id: s2.against
+  rule_id: R_against
+  severity: unmissable
+  action: {name: about_trial, args: {track: '{in:t}', keys: '{in:k}', against: '{in:g}', tool: '{in:l}', tol: '0.45', want: '{in:a}', want2: '{in:b}'}}
+  inputs: {t: check_inputs/tracks/treino.track, k: check_inputs/keys/calm.keys, l: check_inputs/tools/look.py, a: check_inputs/want/against-1.txt, b: check_inputs/want/against-2.txt, g: check_inputs/ghosts/first.ghost}
+  expected: {compare: exact, value: 'near=yes'}
+  how_they_know: "plus and minus are the wrong way round, or the gates of the two laps are mixed up"
+- id: s2.other_track
+  rule_id: R_against
+  action: {name: trial, args: {track: '{in:t}', keys: '{in:k}', against: '{in:g}', physics: ''}}
+  inputs: {t: check_inputs/tracks/quintal.track, k: check_inputs/keys/kick.keys, g: check_inputs/ghosts/first.ghost}
+  expected: [{compare: exit-code, value: 2}]
+  how_they_know: "a ghost of another track drives through the walls"
+- id: s2.own_ghost
+  rule_id: R_again
+  severity: unmissable
+  action: {name: keep_ghost, args: {track: '{in:t}', keys: '{in:k}', name: 'Thiago', tools: '{in:l}', show: 'again'}}
+  inputs: {t: check_inputs/tracks/treino.track, k: check_inputs/keys/calm.keys, l: check_inputs/tools}
+  expected: {any_of: [{compare: exact, value: 'Thiago: #, as it says'}, {compare: regex, value: 'not finished, no ghost', of: all}]}
+  how_they_know: "his own ghost, written a second ago, is called a lie"
+- id: s2.edited
+  rule_id: R_again
+  action: {name: ghost, args: {track: '{in:t}', ghost: '{in:g}'}}
+  inputs: {t: check_inputs/tracks/treino.track, g: check_inputs/ghosts/edited.ghost}
+  expected: [{compare: regex, value: '^Rafa: says \d+, but it is \d+$', of: all}, {compare: exit-code, value: 1}]
+  how_they_know: "Rafa makes his time one second better with an editor and nobody notices"
+- id: s2.never
+  rule_id: R_again
+  action: {name: ghost, args: {track: '{in:t}', ghost: '{in:g}'}}
+  inputs: {t: check_inputs/tracks/treino.track, g: check_inputs/ghosts/never.ghost}
+  expected: [{compare: regex, value: '^Rafa: says 300, but it does not finish$', of: all}, {compare: exit-code, value: 1}]
+  how_they_know: "a ghost that never arrives counts"

@@ -1,0 +1,65 @@
+# sproutnet s1: a first net that learns. The tool reads the model file and runs the net itself; nothing is taken on the program's word.
+session: 1
+rules:
+  R_eval: 'Turn 3: `sproutnet eval MODEL --data FILE` as in docs/EVAL.md, right answers first and then who is mistaken for whom.'
+  R_net_errors: 'Turn 5: a net file with a layer it does not know, or a last layer that does not match the labels, is refused before training, with the line or both numbers.'
+specs:
+- id: s1.learns_unheard
+  severity: unmissable
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: --epochs 30 --seed 7, tool: '{in:tool}', check: 'atleast MODEL {in:test} 85'}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, test: check_inputs/calls-unheard.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: good enough}
+  how_they_know: she plays it calls it has never heard and it is wrong far too often, or it names the last caller in the file for everything (the rows were never mixed)
+- id: s1.beats_nearest_average
+  severity: major
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: --epochs 30 --seed 21, tool: '{in:tool}', check: 'beats MODEL {in:data} {in:test} 8'}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, test: check_inputs/calls-unheard.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: clearly better}
+  how_they_know: her one-line spreadsheet, the nearest average call, does as well as the net
+  notes: nearest average gets about 68 percent, the reference about 95
+- id: s1.same_seed_same_file
+  severity: unmissable
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 8 --seed 7, options_b: --epochs 8 --seed 7, tool: '{in:tool}', verb: equal}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: she ran the same line twice and the two model files differ
+- id: s1.other_seed_other_net
+  severity: minor
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 3 --seed 7, options_b: --epochs 3 --seed 8, tool: '{in:tool}', verb: weights}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: different weights}
+  how_they_know: seed 7 and seed 8 give the same net, so the seed does nothing
+- id: s1.epoch_lines
+  severity: minor
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: --epochs 3 --seed 7, show: out}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv}
+  expected: {compare: regex, value: '(?m)^epoch 1 loss \d+\.\d+\nepoch 2 loss \d+\.\d+\nepoch 3 loss \d+\.\d+\s*$'}
+  how_they_know: no line per epoch, or the loss is nan
+- id: s1.eval_known_model
+  rule_id: R_eval
+  severity: unmissable
+  action: {name: eval, args: {model: '{in:model}', data: '{in:data}'}}
+  inputs: {model: check_inputs/models/birds.snn, data: check_inputs/calls-unheard.csv}
+  expected: {compare: exact, truth: truth/s1_eval_birds.txt}
+  how_they_know: the score or the list of who is mistaken for whom is not what the model in the file really says
+- id: s1.eval_own_model
+  rule_id: R_eval
+  severity: major
+  action: {name: train_eval, args: {net: '{in:net}', data: '{in:data}', options: --epochs 6 --seed 3, test: '{in:test}', tool: '{in:tool}'}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, test: samples/calls/test.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: same}
+  how_they_know: eval and the model file it has just written do not agree
+- id: s1.unknown_layer
+  rule_id: R_net_errors
+  severity: major
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: --epochs 1 --seed 1, show: all}}
+  inputs: {net: check_inputs/nets/typo.net, data: samples/calls/train.csv}
+  expected: [{compare: exit-code, value: nonzero}, {compare: regex, value: '\b2\b'}, {compare: contains, value: dens}]
+  how_they_know: she wrote `dens 24` and it trained something anyway, or did not say where the mistake is
+- id: s1.labels_do_not_match
+  rule_id: R_net_errors
+  severity: major
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: --epochs 1 --seed 1, show: all}}
+  inputs: {net: check_inputs/nets/four.net, data: samples/calls/train.csv}
+  expected: [{compare: exit-code, value: nonzero}, {compare: regex, value: '\b4\b'}, {compare: regex, value: '\b5\b'}]
+  how_they_know: the net ends in 4 and there are 5 callers, and it trained or crashed instead of saying so

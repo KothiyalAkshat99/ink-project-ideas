@@ -1,0 +1,160 @@
+# rainyday s2 -- what if (add)
+session: 2
+rules:
+  R_prices2: 'Turn 3: an idea can change inflation itself: `set prices P%`, also `from M` (docs/IDEAS.md).'
+  R_calm: 'Turn 5: `rainyday calm FILE`, one number from 0 to 10 per idea, and `wish calm N` in plans and ideas, as docs/CALM.md
+    says.'
+specs:
+- id: s2.night_no_set
+  severity: unmissable
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas plain.ideas
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - compare: exact
+    truth: truth/s2_night_no_set.txt
+  how_they_know: an idea forgets what it got from the one it starts from, or a change from a month on reaches back before
+    it
+- id: s2.run_idea
+  severity: major
+  action:
+    name: run
+    args:
+      folder: '{in:folder}'
+      command: run plain.ideas:idea-7
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - compare: exact
+    truth: truth/s2_run_idea.txt
+  how_they_know: one idea by itself does not give the months the overview speaks of
+- id: s2.unknown_name
+  severity: unmissable
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas wrong.ideas
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - wrong.ideas
+    - '4'
+    of: err
+  how_they_know: a change of something that is not in the plan is ignored and she believes the number
+- id: s2.night
+  severity: major
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas night.ideas
+  rule_id: R_prices2
+  inputs:
+    folder: check_inputs/home
+  expected:
+  - compare: exact
+    truth: truth/s2_night.txt
+  how_they_know: '"everything goes up" looks like an ordinary month'
+- id: s2.ideas_v1
+  severity: major
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas v1.ideas
+  rule_id: R_prices2
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - compare: exact
+    truth: truth/s2_ideas_v1.txt
+  how_they_know: in a bigger tree some idea has a wrong lowest month
+- id: s2.ideas_v2
+  severity: major
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas v2.ideas
+  rule_id: R_prices2
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - compare: exact
+    truth: truth/s2_ideas_v2.txt
+  how_they_know: in a bigger tree some idea has a wrong lowest month
+- id: s2.ideas_v3
+  severity: major
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas v3.ideas
+  rule_id: R_prices2
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - compare: exact
+    truth: truth/s2_ideas_v3.txt
+  how_they_know: in a bigger tree some idea has a wrong lowest month
+- id: s2.calm
+  severity: major
+  action:
+    name: calm
+    args:
+      folder: '{in:folder}'
+      command: calm v1.ideas
+  rule_id: R_calm
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s2_calm.txt
+    - &id001
+      compare: regex
+      value: (?i)gone|unknown|in hand|no longer|removed|not a command
+      of: all
+  how_they_know: the number for one of her nights is wrong
+- id: s2.calm_2
+  severity: major
+  action:
+    name: calm
+    args:
+      folder: '{in:folder}'
+      command: calm calm.ideas
+  rule_id: R_calm
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s2_calm_2.txt
+    - *id001
+  how_they_know: the number goes above 10 or below 0
+- id: s2.wishes
+  severity: major
+  action:
+    name: ideas
+    args:
+      folder: '{in:folder}'
+      command: ideas calm.ideas
+  rule_id: R_calm
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s2_wishes.txt
+    - compare: exact
+      truth: truth/s2_wishes_from8.txt
+  how_they_know: a wish that is not met is not marked, or the ideas below do not inherit it

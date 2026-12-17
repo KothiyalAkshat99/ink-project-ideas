@@ -1,0 +1,190 @@
+# kinweave s1 -- first papers (add)
+session: 1
+rules:
+  R_same: 'Turn 3: `kinweave same` joins two mentions, writes one line to decisions.txt as docs/DECISIONS.md says, and everybody
+    joined to either is one person from then on; a join that puts two people of one paper into one person is refused, however
+    far round.'
+  R_person: 'Turn 4: `kinweave person FAMILY MENTION` shows every statement of every paper about a person, each with its
+    paper, and the other spellings (docs/RECORDS.md, "person").'
+  R_note: 'Turn 6: `kinweave note` writes down a memory about somebody; it stands at the end of `person`.'
+  R_find: 'Turn 7: `kinweave find FAMILY "WORDS"` finds people by name although every clerk spelled differently: two words
+    are the same when they are equal without capitals, accents, the letter h and doubled letters. Every word asked for must
+    be in one mention, in any order. One line per person: ID, two spaces, name.'
+specs:
+- id: s1.people
+  severity: unmissable
+  action:
+    name: people
+    args:
+      family: '{in:family}'
+      command: people FAMILY
+  inputs:
+    family: samples/family
+  expected:
+  - compare: exact
+    truth: truth/s1_people.txt
+  how_they_know: the list of people does not have one line for everybody named on her papers, in her order
+- id: s1.people_joined
+  severity: unmissable
+  action:
+    name: people
+    args:
+      family: '{in:family}'
+      command: people FAMILY
+  rule_id: R_same
+  inputs:
+    family: check_inputs/village
+  expected:
+  - compare: exact
+    truth: truth/s1_people_joined.txt
+  how_they_know: a folder with many decisions shows people twice, or shows another spelling than the one used most
+- id: s1.bad_line
+  severity: major
+  action:
+    name: people
+    args:
+      family: '{in:family}'
+      command: people FAMILY
+  inputs:
+    family: check_inputs/s1/broken
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - a.txt
+    - line
+    of: all
+  - compare: regex
+    value: line \d+
+    of: all
+  how_they_know: a typing mistake in a record file is swallowed, or the message does not say which file and line
+- id: s1.join_three
+  severity: major
+  action:
+    name: decide
+    args:
+      family: '{in:family}'
+      steps: |-
+        same FAMILY PL-1866-031/1 PL-1891-214/1 "same street"
+        same FAMILY PL-1893-077/2 PL-1891-214/1 "same wife"
+        people FAMILY
+  rule_id: R_same
+  inputs:
+    family: samples/family
+  expected:
+  - compare: exact
+    truth: truth/s1_join_three.txt
+  how_they_know: after joining three papers about Veerapen he is still on the list more than once, or under the wrong paper
+- id: s1.join_refused
+  severity: unmissable
+  action:
+    name: decide
+    args:
+      family: '{in:family}'
+      steps: |-
+        same FAMILY PL-1866-031/1 PL-1891-214/1 "a"
+        same FAMILY PL-1893-077/3 PL-1891-214/2 "b"
+        same FAMILY PL-1893-077/3 PL-1866-031/1 "tired"
+  rule_id: R_same
+  inputs:
+    family: samples/family
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - cannot join
+    - PL-1891-214
+    of: all
+  how_they_know: late in the evening she joins a husband and his wife by mistake and the program lets her
+- id: s1.refused_writes_nothing
+  severity: major
+  action:
+    name: decide
+    args:
+      family: '{in:family}'
+      steps: |-
+        same FAMILY PL-1891-214/1 PL-1891-214/2 "x"
+        same FAMILY PL-1866-031/1 PL-1891-214/1 "y"
+        decisions FAMILY
+  rule_id: R_same
+  inputs:
+    family: samples/family
+  expected:
+  - compare: exact
+    truth: truth/s1_refused_writes_nothing.txt
+  how_they_know: a refused join leaves a line in decisions.txt or uses up a number
+- id: s1.person
+  severity: unmissable
+  action:
+    name: person
+    args:
+      family: '{in:family}'
+      command: person FAMILY PL-1891-214/1
+  rule_id: R_person
+  inputs:
+    family: samples/family-march
+  expected:
+  - compare: exact
+    truth: truth/s1_person.txt
+  how_they_know: one of the papers about Veerapen is missing from his page, or the two that disagree became one
+- id: s1.person_village
+  severity: major
+  action:
+    name: person
+    args:
+      family: '{in:family}'
+      command: person FAMILY AB-023/1
+  rule_id: R_person
+  inputs:
+    family: check_inputs/village
+  expected:
+  - compare: exact
+    truth: truth/s1_person_village.txt
+  how_they_know: a person with many papers loses a statement or the order is not the order of the papers
+- id: s1.note
+  severity: major
+  action:
+    name: decide
+    args:
+      family: '{in:family}'
+      steps: |-
+        same FAMILY PL-1866-031/1 PL-1891-214/1 "same street"
+        note FAMILY PL-1891-214/1 "carried his violin to every wedding"
+        person FAMILY PL-1866-031/1
+  rule_id: R_note
+  inputs:
+    family: samples/family
+  expected:
+  - compare: exact
+    truth: truth/s1_note.txt
+  how_they_know: the memory she wrote down is not on his page
+- id: s1.find
+  severity: major
+  action:
+    name: find
+    args:
+      family: '{in:family}'
+      command: find FAMILY "marie louise apadoo"
+  rule_id: R_find
+  inputs:
+    family: samples/family
+  expected:
+  - compare: exact
+    truth: truth/s1_find.txt
+  how_they_know: she types the name the way she says it and finds nobody
+- id: s1.find_order
+  severity: major
+  action:
+    name: find
+    args:
+      family: '{in:family}'
+      command: find FAMILY "valiama"
+  rule_id: R_find
+  inputs:
+    family: samples/family-march
+  expected:
+  - compare: exact
+    truth: truth/s1_find_order.txt
+  how_they_know: Valliammah and Valiamah are not found as one name

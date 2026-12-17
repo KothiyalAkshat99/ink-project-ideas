@@ -1,0 +1,57 @@
+# kolamgrid s3 -- Exactly one (add, HARD H19). Every puzzle the program makes is solved by the judge, and solved again without each clue.
+session: 3
+rules:
+  R_solve: 'Turn 3: `solve FILE`: the solution, `no solution`, or `more than one:` with two of them (docs/MAKE.md).'
+  R_list: 'Turn 4: stars and `list FILE` (docs/MAKE.md).'
+specs:
+- id: s3.one_solution
+  severity: unmissable
+  action: {name: make, args: {size: 4x5, pulli: '', level: '', seed: '1', count: '25', tool: '{in:t}/kolam.py', show: made}}
+  inputs: {t: check_inputs/tools}
+  expected: {compare: exact, value: 'puzzles=25 one_solution=25 no_clue_too_many=25 different=25 sizes=4x5'}
+  how_they_know: "Mr. Rafiq finds a second solution to sheet 9 in the staff room, in front of everybody"
+  timeout: 600
+- id: s3.small_ones
+  action: {name: make, args: {size: 3x3, pulli: '', level: '', seed: '100', count: '40', tool: '{in:t}/kolam.py', show: unique}}
+  inputs: {t: check_inputs/tools}
+  expected: {compare: regex, value: '\A1( 1){39}$'}
+  how_they_know: "a small sheet has two answers and both children are right"
+  timeout: 600
+- id: s3.six_by_six
+  severity: unmissable
+  action: {name: make, args: {size: 6x6, pulli: '', level: '', seed: '500', count: '6', tool: '{in:t}/kolam.py', show: made}}
+  inputs: {t: check_inputs/tools}
+  expected: {compare: regex, value: '\Apuzzles=6 one_solution=6 '}
+  how_they_know: "on the larger ones it stops looking too early and calls that one solution"
+  timeout: 900
+- id: s3.same_seed
+  severity: unmissable
+  action: {name: make_twice, args: {size: 5x5, seed: '12'}}
+  expected: {compare: regex, value: '\Asame=yes\n(?:.*\n)*?size: 5x5\n(?:.*\n)*?seed: 12$'}
+  how_they_know: "she makes sheet 12 once more for a child who was ill, and it is another sheet"
+  timeout: 300
+- id: s3.solve
+  rule_id: R_solve
+  severity: unmissable
+  action: {name: solve, args: {file: '{in:f}', tool: '{in:t}/kolam.py'}}
+  inputs: {f: check_inputs/s3/thirty.txt, t: check_inputs/tools}
+  expected: {compare: exact, value: 'puzzles=30 answers=30 right=30'}
+  how_they_know: "she lays its answer on her own and they differ"
+- id: s3.two_shown
+  rule_id: R_solve
+  action: {name: solve_two, args: {file: '{in:f}', tool: '{in:t}/kolam.py'}}
+  inputs: {f: check_inputs/s3/two.txt, t: check_inputs/tools}
+  expected: {compare: exact, value: 'shown=2 hold=2 different=2'}
+  how_they_know: "it says more than one and cannot show her the second"
+- id: s3.none
+  rule_id: R_solve
+  action: {name: solve_raw, args: {file: '{in:f}', show: out}}
+  inputs: {f: check_inputs/s3/none.txt}
+  expected: {compare: exact, value: 'no solution'}
+  how_they_know: "a puzzle she has copied wrongly gets an answer all the same"
+- id: s3.list
+  rule_id: R_list
+  action: {name: list, args: {file: '{in:f}'}}
+  inputs: {f: samples/books/first-test.txt}
+  expected: {any_of: [{compare: exact, truth: truth/s3_list.txt}, {compare: exact, truth: truth/s6_list.txt}]}
+  how_they_know: "the stars in the list are not those on the sheets"

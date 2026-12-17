@@ -1,0 +1,187 @@
+# talalang s2 -- several layers (add)
+session: 2
+rules:
+  R_only: 'Turn 3: `--only NAMES` and `--mute NAMES` choose layers, for render and for strokes.'
+  R_human: 'Turn 4: `human MS seed N` moves every stroke by chance by at most MS ms; the same seed gives the same file again.'
+specs:
+- id: s2.kaida
+  severity: unmissable
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: samples/pieces/kaida/delhi-kaida.tala
+  expected:
+  - compare: exact
+    truth: truth/s2_kaida.csv
+  how_they_know: the kaida, the theka and the tanpura do not stand together as written, or a level is wrong
+- id: s2.three_lengths
+  severity: unmissable
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '3'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s2/kaida-tick.tala
+  expected:
+  - compare: exact
+    truth: truth/s2_tick.csv
+  how_they_know: layers of 16, 11 and 5 matras do not each go round in their own length, or ! and ? and *2 are read wrongly
+- id: s2.layers_heard
+  severity: major
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: '3'
+      frm: ''
+      to: ''
+      only: ''
+      tool: '{in:tool}'
+      show: heard:0
+      truth: '{in:truth}'
+  inputs:
+    file: check_inputs/s2/kaida-tick.tala
+    tool: check_inputs/tools/wavtool.py
+    truth: check_inputs/heard/s2_tick.csv
+  expected:
+  - compare: exact
+    value: strokes=63 heard=63 missing=0 extra=0
+  how_they_know: a stroke that is in the list is not in the sound, or the other way round
+- id: s2.levels_heard
+  severity: major
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: '1'
+      frm: ''
+      to: ''
+      only: ''
+      tool: '{in:tool}'
+      show: level:0:4800
+      truth: ''
+  inputs:
+    file: check_inputs/s2/twice-level.tala
+    tool: check_inputs/tools/wavtool.py
+  expected:
+  - compare: regex
+    value: \A1[12]\d\s*\Z
+  how_they_know: '`level 0.5` does not make the layer half as loud'
+- id: s2.same_name_twice
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '1'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s2/twice.tala
+  expected:
+  - compare: exit-code
+    value: nonzero
+  how_they_know: two layers with one name are accepted and one of them is silently gone
+- id: s2.only
+  rule_id: R_only
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: right,five
+      mute: ''
+  inputs:
+    file: check_inputs/s2/kaida-tick.tala
+  expected:
+  - compare: exact
+    truth: truth/s2_only.csv
+  how_they_know: --only lets other layers through or drops one that was asked for
+- id: s2.mute
+  rule_id: R_only
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: ''
+      mute: right
+  inputs:
+    file: check_inputs/s2/kaida-tick.tala
+  expected:
+  - compare: exact
+    truth: truth/s2_mute.csv
+  how_they_know: --mute still plays the muted layer or mutes more
+- id: s2.human_near
+  rule_id: R_human
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s2/human.tala
+  expected:
+  - compare: csv-equal
+    truth: truth/s2_grid.csv
+    tol: 384
+    ordered: true
+    header: compare
+  how_they_know: with `human 8` a stroke is more than 8 ms from where it is written, or the written matra changed
+- id: s2.human_again
+  rule_id: R_human
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s2/human.tala
+  expected:
+  - compare: same-bytes-twice
+  how_they_know: the same seed gives another performance the second time
+- id: s2.human_moves
+  rule_id: R_human
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s2/human.tala
+  expected:
+  - any_of:
+    - compare: regex
+      value: ',(?!0$)\d*[1-9]\d{0,2}$|,\d*[1-9]\d{0,2}$'
+    - compare: regex
+      value: (?i)human
+      of: err
+  how_they_know: '`human 8` is accepted and nothing moves'
+  notes: from s7 on the note about human on the error output is the right answer

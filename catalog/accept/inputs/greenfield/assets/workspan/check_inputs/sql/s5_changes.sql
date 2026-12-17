@@ -1,0 +1,32 @@
+CREATE VIRTUAL TABLE stops USING spanindex;
+INSERT INTO stops(id, start, stop) VALUES (17, '2026-03-20T21:10', '2026-03-20 22:40:00'), (NULL, '2026-03-20', '2026-03-21');
+INSERT INTO stops(start, stop) VALUES ('2026-03-19 08:00', '2026-03-19 09:00');
+SELECT id, rowid, start, stop FROM stops ORDER BY id;
+.fails
+INSERT INTO stops(id, start, stop) VALUES (17, '2026-03-20', '2026-03-21');
+INSERT INTO stops(start, stop) VALUES ('2026-03-20', '2026-03-20');
+INSERT INTO stops(start, stop) VALUES ('monday', '2026-03-20');
+.fails
+INSERT INTO stops(start, stop) VALUES (NULL, '2026-03-20');
+UPDATE stops SET stop = '2026-03-25' WHERE id = 17;
+UPDATE stops SET id = 40 WHERE id = 18;
+DELETE FROM stops WHERE start < '2026-03-20';
+SELECT * FROM stops WHERE stop > '2026-03-20 23:00' ORDER BY id;
+BEGIN;
+DELETE FROM stops;
+INSERT INTO stops(start, stop) VALUES ('2030-01-01', '2030-01-02');
+SELECT count(*), min(start) FROM stops;
+ROLLBACK;
+SELECT count(*), min(start) FROM stops WHERE start > '2026-01-01';
+BEGIN;
+SAVEPOINT a;
+INSERT INTO stops(start, stop) VALUES ('2030-01-01', '2030-01-02');
+SELECT count(*) FROM stops WHERE start > '2029-01-01';
+ROLLBACK TO a;
+SELECT count(*) FROM stops WHERE start > '2029-01-01';
+COMMIT;
+SELECT name FROM sqlite_master WHERE name LIKE 'stops%' ORDER BY name;
+CREATE VIRTUAL TABLE "other one" USING spanindex;
+SELECT count(*) FROM "other one";
+DROP TABLE stops;
+SELECT name FROM sqlite_master WHERE name LIKE 'stops%';

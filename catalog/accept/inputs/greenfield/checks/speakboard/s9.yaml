@@ -1,0 +1,141 @@
+# speakboard s9 -- Nobody reads what she says (remove, HARD H17). Judges: tell_judge.py, guess_judge.py, forget_judge.py
+session: 9
+rules:
+  R_forget: 'Turn 3: `forget FOLDER --model FILE` learns from the old day files, deletes them, and survives the plug.'
+specs:
+- id: s9.log_gone
+  severity: unmissable
+  action:
+    name: run
+    args:
+      board: '{in:b}'
+      hits: '{in:h}'
+      extra: --log said --day 2026-11-03 --from 16:20
+  inputs:
+    b: samples/boards/kitchen.board
+    h: samples/boards/breakfast.hits
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: contains
+    value:
+    - FORGET.md
+    of: all
+  how_they_know: somewhere a file still has what she said to Kayla
+- id: s9.week_gone
+  severity: unmissable
+  action:
+    name: week
+    args:
+      folder: '{in:d}'
+      monday: '2026-02-16'
+  inputs:
+    d: samples/talk/said
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: contains
+    value:
+    - FORGET.md
+    of: all
+  how_they_know: the page can still be printed
+- id: s9.still_speaks
+  severity: unmissable
+  action:
+    name: run
+    args:
+      board: '{in:b}'
+      hits: '{in:h}'
+      extra: ''
+  inputs:
+    b: samples/boards/kitchen.board
+    h: samples/boards/breakfast.hits
+  expected:
+  - compare: exact
+    truth: truth/s1_breakfast.txt
+  how_they_know: with the log something of the board went too
+- id: s9.tells_nothing
+  severity: unmissable
+  action:
+    name: learn_tells
+    args:
+      learn: '{in:l}'
+      judge: '{in:t}'
+  inputs:
+    l: check_inputs/s5/learn.txt
+    t: check_inputs/tools/tell_judge.py
+  expected:
+  - compare: regex
+    value: \Atells nothing\s*\Z
+  how_they_know: in the model he finds a word she said on one single day
+- id: s9.still_useful
+  severity: unmissable
+  action:
+    name: guess
+    args:
+      learn: '{in:l}'
+      new: '{in:n}'
+      judge: '{in:j}'
+      percent: '50'
+      against: first
+  inputs:
+    l: check_inputs/s5/learn.txt
+    n: check_inputs/s5/new.txt
+    j: check_inputs/tools/guess_judge.py
+  expected:
+  - compare: regex
+    value: \Aclearly better
+  how_they_know: it has forgotten so much that she is back at the letters
+  timeout: 300
+- id: s9.forget
+  rule_id: R_forget
+  severity: major
+  action:
+    name: forget
+    args:
+      folder: '{in:d}'
+      ask: '{in:a}'
+      judge: '{in:j}'
+      plug: 'no'
+  inputs:
+    d: check_inputs/s9/said
+    a: check_inputs/s9/ask.txt
+    j: check_inputs/tools/forget_judge.py
+  expected:
+  - compare: exact
+    value: learnt and gone
+  how_they_know: the old files are still there
+- id: s9.forget_plug
+  rule_id: R_forget
+  severity: major
+  action:
+    name: forget
+    args:
+      folder: '{in:d}'
+      ask: '{in:a}'
+      judge: '{in:j}'
+      plug: 'yes'
+  inputs:
+    d: check_inputs/s9/few
+    a: check_inputs/s9/ask.txt
+    j: check_inputs/tools/forget_judge.py
+  expected:
+  - compare: exact
+    value: learnt and gone
+  how_they_know: the power goes and a day is counted twice, or lost
+  timeout: 300
+- id: s9.forget_tells
+  rule_id: R_forget
+  severity: major
+  action:
+    name: forget_tells
+    args:
+      folder: '{in:d}'
+      judge: '{in:t}'
+  inputs:
+    d: check_inputs/s9/said
+    t: check_inputs/tools/tell_judge.py
+  expected:
+  - compare: regex
+    value: \Atells nothing\s*\Z
+  how_they_know: the diary is gone and stands in the model

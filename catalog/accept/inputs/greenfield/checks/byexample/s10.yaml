@@ -1,0 +1,40 @@
+# byexample s10: from several columns
+session: 10
+rules:
+  R_recipe: 'Turn 3: `apply` takes several rules, and a later one can use what an earlier one has filled; a missing column is named.'
+specs:
+- id: s10.badge
+  severity: unmissable
+  action: {name: learn, args: {file: '{in:file}', want: '{in:want}', tools: '{in:tools}', says: '{in:says}', columns: first+last+unit, into: badge, options: --save yes}}
+  inputs: {file: samples/team.csv, want: check_inputs/want/team.csv, tools: check_inputs/tools, says: check_inputs/want/team.txt}
+  expected: {compare: exact, value: fine}
+  how_they_know: it only looks into the first column
+- id: s10.login
+  severity: unmissable
+  action: {name: learn, args: {file: '{in:file}', want: '{in:want}', tools: '{in:tools}', says: '{in:says}', columns: first+last+id, into: login, options: --save yes}}
+  inputs: {file: check_inputs/logins.csv, want: check_inputs/want/logins.csv, tools: check_inputs/tools, says: check_inputs/want/logins.txt}
+  expected: {compare: exact, value: fine}
+  how_they_know: it takes from the wrong column
+- id: s10.one
+  severity: major
+  action: {name: learn, args: {file: '{in:file}', want: '{in:want}', tools: '{in:tools}', says: '{in:says}', columns: raw, into: clean, options: ''}}
+  inputs: {file: samples/phones.csv, want: check_inputs/want/phones.csv, tools: check_inputs/tools, says: check_inputs/want/phones.txt}
+  expected: {compare: exact, value: fine}
+  how_they_know: with one column there is suddenly an `of`
+- id: s10.new_team
+  rule_id: R_recipe
+  severity: major
+  action: {name: apply, args: {rules: '{in:rules}', file: '{in:file}', want: '{in:want}', tools: '{in:tools}', names: badge.rule+login.rule+door.rule, says: ''}}
+  inputs: {rules: check_inputs/rules, file: check_inputs/new-team.csv, want: check_inputs/want/recipe.csv, tools: check_inputs/tools}
+  expected: {compare: exact, value: fine}
+  how_they_know: the columns stand in another order and the badges are wrong
+- id: s10.missing
+  rule_id: R_recipe
+  severity: major
+  action: {name: fails, args: {file: '{in:file}', rules: '{in:rules}', cmd: apply R/badge.rule R/login.rule R/door.rule F --out W/out.csv}}
+  inputs: {file: check_inputs/no-site.csv, rules: check_inputs/rules}
+  expected:
+  - {compare: exit-code, value: 2}
+  - {compare: contains, value: site, of: all}
+  - {compare: not-contains, value: out.csv, of: all}
+  how_they_know: a column is not there and half a file comes out

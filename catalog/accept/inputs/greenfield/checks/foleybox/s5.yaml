@@ -1,0 +1,126 @@
+# foleybox s5 -- onto the cartridge (add)
+session: 5
+rules:
+  R_list: 'Turn 3: `foley bank --list FILE.fbk`, as in docs/bank/list.txt.'
+specs:
+- id: s5.bytes
+  severity: unmissable
+  action:
+    name: bank
+    args:
+      names: all
+      limit: ''
+      extra: ''
+      patches: '{in:patches}'
+  inputs: &id001
+    patches: check_inputs/patches
+  expected:
+  - compare: exact
+    truth: truth/s5/bank.txt
+  how_they_know: the console reads another number than the patch has
+- id: s5.fits
+  severity: major
+  action:
+    name: bank
+    args:
+      names: all
+      limit: '352'
+      extra: ''
+      patches: '{in:patches}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    truth: truth/s5/bank.txt
+  how_they_know: a bank of exactly the limit is refused
+- id: s5.limit
+  severity: unmissable
+  action:
+    name: bank
+    args:
+      names: all
+      limit: '351'
+      extra: ''
+      patches: '{in:patches}'
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: exact
+    value: no file
+  how_they_know: a bank that is too large goes onto the cartridge
+- id: s5.long_name
+  severity: major
+  action:
+    name: bank
+    args:
+      names: all
+      limit: ''
+      extra: thirteenchars=layer
+      patches: '{in:patches}'
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: exact
+    value: no file
+  how_they_know: a name is cut and the game does not find it
+- id: s5.plays
+  severity: unmissable
+  action:
+    name: bank_play
+    args:
+      bank: ''
+      script: '{in:script}'
+      patches: '{in:patches}'
+  inputs:
+    script: check_inputs/s4/under64.txt
+    patches: check_inputs/patches
+  expected:
+  - compare: exact
+    value: the same
+  how_they_know: from the bank it sounds different
+- id: s5.plays_old
+  severity: major
+  action:
+    name: bank_play
+    args:
+      script: '{in:script}'
+      bank: '{in:bank}'
+      patches: '{in:patches}'
+  inputs:
+    script: check_inputs/s3/few.txt
+    bank: check_inputs/s5/old.fbk
+    patches: check_inputs/patches
+  expected:
+  - compare: exact
+    value: the same
+  how_they_know: a bank made elsewhere sounds different
+- id: s5.cut
+  severity: major
+  action:
+    name: bank_play
+    args:
+      script: '{in:script}'
+      bank: '{in:bank}'
+      patches: '{in:patches}'
+  inputs:
+    script: check_inputs/s3/few.txt
+    bank: check_inputs/s5/cut.fbk
+    patches: check_inputs/patches
+  expected:
+  - compare: exit-code
+    value: 2
+  how_they_know: half a bank is played as noise
+- id: s5.list
+  rule_id: R_list
+  severity: major
+  action:
+    name: bank_list
+    args:
+      bank: '{in:bank}'
+  inputs:
+    bank: check_inputs/s5/old.fbk
+  expected:
+  - compare: exact
+    truth: truth/s5/list.txt
+  how_they_know: she cannot see what takes the space

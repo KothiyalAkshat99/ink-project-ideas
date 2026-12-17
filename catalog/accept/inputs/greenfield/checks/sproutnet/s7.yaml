@@ -1,0 +1,56 @@
+# sproutnet s7: no more picking on the test file
+session: 7
+rules:
+  R_hold_back: 'Turn 3: `--hold-back PERCENT` puts training rows aside as docs/HOLDBACK.md says, keeps the epoch that does best on them, and writes both into the recipe.'
+specs:
+- id: s7.keep_best_refused
+  severity: unmissable
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 2 --seed 4 --watch {in:watch} --keep-best', show: all}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, watch: samples/wand/test.csv}
+  expected: [{compare: exit-code, value: nonzero}, {compare: contains, value: '--hold-back'}]
+  how_they_know: --keep-best still works, or is taken and quietly does nothing
+- id: s7.old_model_info
+  severity: major
+  action: {name: info, args: {model: '{in:model}'}}
+  inputs: {model: samples/old/wand-2026-03.snn}
+  expected: {compare: exact, truth: truth/s7_info_old.txt}
+  how_they_know: the March wand no longer says on which file its epoch was picked
+- id: s7.old_model_note
+  severity: unmissable
+  action: {name: eval, args: {model: '{in:model}', data: '{in:data}'}}
+  inputs: {model: samples/old/wand-2026-03.snn, data: check_inputs/waves-from-home.csv}
+  expected: [{compare: contains, value: right 150 of 150 (100.0%)}, {compare: regex, value: '(?m)^note: this model was picked on this file\s*\Z'}]
+  how_they_know: it shows 150 of 150 for the March wand without saying that this is the file it was picked on (the file only has another name)
+- id: s7.old_model_elsewhere
+  severity: major
+  action: {name: eval, args: {model: '{in:model}', data: '{in:data}'}}
+  inputs: {model: samples/old/wand-2026-03.snn, data: samples/wand/kandy.csv}
+  expected: {compare: exact, truth: truth/s7_eval_old_kandy.txt}
+  how_they_know: the note shows up for the Kandy waves too, or the old model cannot be read any more
+- id: s7.watch_still_there
+  severity: major
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 2 --seed 4 --watch {in:watch}', show: out}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, watch: samples/calls/test.csv}
+  expected: {compare: regex, value: '(?m)^epoch 1 loss .*\b200\b.*\nepoch 2 loss .*\b200\b'}
+  how_they_know: looking at a file after each epoch went away together with picking on it
+- id: s7.hold_back_recipe
+  rule_id: R_hold_back
+  severity: major
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: --epochs 4 --lr 0.02 --seed 4 --hold-back 15, tool: '{in:tool}', check: 'held MODEL {in:data} 15'}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: held back ok}
+  how_they_know: the recipe does not say how many rows were put aside, or it is not the same share of every letter
+- id: s7.hold_back_learns
+  rule_id: R_hold_back
+  severity: major
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: --epochs 30 --seed 4 --hold-back 20, tool: '{in:tool}', check: 'atleast MODEL {in:test} 83'}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, test: check_inputs/calls-unheard.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: good enough}
+  how_they_know: holding rows back leaves a whole caller out of the training
+- id: s7.hold_back_same_seed
+  rule_id: R_hold_back
+  severity: major
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 5 --lr 0.1 --seed 4 --hold-back 20, options_b: --epochs 5 --lr 0.1 --seed 4 --hold-back 20, tool: '{in:tool}', verb: equal}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: the rows put aside are others every time

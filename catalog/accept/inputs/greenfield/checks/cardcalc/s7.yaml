@@ -1,0 +1,131 @@
+# cardcalc s7 -- the card is pulled (reliability, HARD H4)
+session: 7
+rules:
+  R_look: 'Turn 3: `kidlat card look` shows all blocks, new, old and broken, as in docs/pulled/look.txt.'
+specs:
+- id: s7.pulls
+  severity: unmissable
+  action:
+    name: pulls
+    args:
+      show: read
+      card: '{in:card}'
+      prog: '{in:prog}'
+  inputs: &id001
+    card: check_inputs/s4/both.card
+    prog: check_inputs/s7/table.prog
+  expected:
+  - compare: exact
+    truth: truth/s7/pulls.txt
+  how_they_know: after a pulled card there are steps of the old program behind those of the new one
+  timeout: 400
+- id: s7.registers
+  severity: major
+  action:
+    name: pulled_registers
+    args:
+      card: '{in:card}'
+  inputs:
+    card: check_inputs/s4/both.card
+  expected:
+  - compare: exact
+    truth: truth/s7/registers.txt
+  how_they_know: from a pulled card registers come that nobody wrote
+- id: s7.killed
+  severity: unmissable
+  action:
+    name: killed
+    args:
+      times: 150 400 700 950 1250 1600 1900
+      card: '{in:card}'
+      prog: '{in:prog}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: the battery gives up, and the card is empty or half as long
+  timeout: 400
+- id: s7.mixed
+  severity: major
+  action:
+    name: mixed
+    args:
+      card: '{in:card}'
+      prog: '{in:prog}'
+  inputs:
+    card: check_inputs/s7/mixed.card
+    prog: samples/programs/loan.prog
+  expected:
+  - compare: exact
+    truth: truth/s7/mixed.txt
+  how_they_know: a pulled card wipes out the memory behind it
+- id: s7.between
+  severity: unmissable
+  action:
+    name: mixed
+    args:
+      card: '{in:card}'
+      prog: '{in:prog}'
+  inputs:
+    card: check_inputs/s7/between.card
+    prog: samples/programs/prime.prog
+  expected:
+  - compare: exact
+    truth: truth/s7/between.txt
+  how_they_know: the card stops between two blocks, and the old program behind is taken for the new one
+- id: s7.whole
+  severity: major
+  action:
+    name: card_write
+    args:
+      steps: 1 program loan|2 keys 3.25 CHS STO 00 PI STO 07 1 EEX 12 CHS STO 08 9.87654321 EEX 45 STO 19 1 ENTER 3 / STO
+        11
+      programs: '{in:programs}'
+  inputs:
+    programs: samples/programs
+  expected:
+  - compare: exact
+    truth: truth/s4/both.hex
+  how_they_know: whole cards are written differently now
+- id: s7.scratched_head
+  severity: major
+  action:
+    name: card_bad
+    args:
+      card: '{in:card}'
+  inputs:
+    card: check_inputs/s4/badblock.card
+  expected:
+  - compare: exit-code
+    value: 3
+  - compare: exact
+    value: ERROR 3
+  how_they_know: a scratched card counts as pulled and is half read
+- id: s7.look
+  rule_id: R_look
+  severity: major
+  action:
+    name: pulls
+    args:
+      show: look
+      card: '{in:card}'
+      prog: '{in:prog}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    truth: truth/s7/look.txt
+  how_they_know: at the repair bench one cannot see how far the card came
+  timeout: 400
+- id: s7.look_scratched
+  rule_id: R_look
+  severity: major
+  action:
+    name: look
+    args:
+      card: '{in:card}'
+  inputs:
+    card: check_inputs/s7/scratched.card
+  expected:
+  - compare: exact
+    truth: truth/s7/scratched.txt
+  how_they_know: a broken block looks like an old one

@@ -1,0 +1,116 @@
+# Abstract user actions for botleague. Each action works in a club folder of its own under the output folder: bots/ (a copy of BOTS, and of BAD if given), seasons/ and
+# cups/, because season files name their bots as ../../bots/NAME. TOOL is check_inputs/tools/referee.py, an independent referee: run it with `python3 TOOL ...` and
+# return what it prints, unchanged; the adapter never edits or composes an answer. SHOW words: results (the file results.csv of the season) | season (the file season.txt) |
+# table (what `botleague table SEASON` prints) | all (stdout and then stderr of the last command) | games, digest (`python3 TOOL games|digest SEASON`).
+actions:
+  play:
+    does: "runs `botleague play bots/FIRST bots/SECOND --seed SEED --out GAME`"
+    args:
+      bots: absolute path of the folder with all bots
+      first: folder name of the first bot
+      second: folder name of the second bot
+      seed: the seed
+      tool: absolute path of TOOL
+      show: "file (the game file) | referee (`python3 TOOL game GAME`)"
+    result: the game file, or what TOOL prints
+  play_human:
+    does: "runs `botleague play human bots/SECOND --seed SEED --out GAME` with the lines of the file LINES typed on stdin"
+    args:
+      bots: absolute path of the folder with all bots
+      second: folder name of the bot
+      seed: the seed
+      lines: absolute path of the typed lines
+    result: the game file
+  board:
+    does: "runs `botleague board GAME OPTIONS`"
+    args:
+      game: absolute path of a game file
+      options: "'' or '--at 14'"
+    result: stdout
+  season:
+    does: "copies the season folder into seasons/ and runs `botleague run SEASON OPTIONS` once"
+    args:
+      bots: absolute path of the folder with all bots
+      bad: "absolute path of a second folder with bots, or ''"
+      season: absolute path of the season folder
+      options: "'' or e.g. '--workers 8 --shuffle 3 --stats'"
+      show: a SHOW word
+      tool: absolute path of TOOL
+    result: what SHOW says; if the run fails, that run with its exit code
+  season_cut:
+    does: "runs the season once for every number k in STOPS with BOTLEAGUE_STOP_AFTER=k in the environment (each must end with exit code 75, otherwise return that run), then once without"
+    args:
+      bots: absolute path of the folder with all bots
+      season: absolute path of the season folder
+      stops: "numbers with commas, e.g. '5,1,17'"
+      options: options for every run
+      show: a SHOW word
+      tool: absolute path of TOOL
+    result: what SHOW says
+  bots_untouched:
+    does: "runs the season, then `python3 TOOL folders BOTS bots/` (the original folder against the copy the league worked with)"
+    args:
+      bots: absolute path of the folder with all bots
+      season: absolute path of the season folder
+      options: run options
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  leftovers:
+    does: "`python3 TOOL leftovers MARK botleague run SEASON`: TOOL starts the league and then looks for processes with MARK in their command line"
+    args:
+      bots: absolute path of the folder with all bots
+      bad: absolute path of the folder with the bad bots
+      season: absolute path of the season folder
+      mark: the word to look for
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  table:
+    does: "runs `botleague table SEASON` on a season that has been played"
+    args:
+      bots: absolute path of the folder with all bots
+      season: absolute path of the season folder, with results.csv
+    result: stdout
+  why:
+    does: "runs `botleague why SEASON A B`, A and B being the two words in the file PAIR"
+    args:
+      bots: absolute path of the folder with all bots
+      season: absolute path of the season folder, with results.csv
+      pair: absolute path of the file with two names
+    result: stdout
+  cup:
+    does: "copies the cup folder into cups/ and the season folder SEEDING to seasons/spring-2026 (the name in the cup file), runs `botleague cup CUP`"
+    args:
+      bots: absolute path of the folder with all bots
+      cup: absolute path of the cup folder
+      seeding: absolute path of a played season folder
+    result: stdout
+  ratings:
+    does: "runs `botleague ratings FILES`"
+    args:
+      files: absolute paths, separated by spaces
+    result: stdout; if it fails, stdout and stderr
+  replace:
+    does: "runs the season, then `botleague replace SEASON BOT ../../bots/FOLDER --from-leg LEG`, then, if THEN_RUN is yes, `botleague run SEASON` again"
+    args:
+      bots: absolute path of the folder with all bots
+      season: absolute path of the season folder
+      bot: name of the bot in the season
+      folder: folder name of the new version
+      leg: the leg
+      then_run: "yes | no"
+      show: "a SHOW word, or left: the sorted file names in the folder games"
+      tool: absolute path of TOOL
+    result: what SHOW says
+  withdraw:
+    does: "runs `botleague withdraw SEASON BOT` on a played season, then `botleague table SEASON`"
+    args:
+      bots: absolute path of the folder with all bots
+      season: absolute path of the season folder, with results.csv
+      bot: name of the bot
+    result: stdout of the table
+  stage:
+    does: "runs `botleague stage GAME --keys KEYS --dump DUMP`"
+    args:
+      game: absolute path of the game file
+      keys: absolute path of the file with key names
+    result: the dump file

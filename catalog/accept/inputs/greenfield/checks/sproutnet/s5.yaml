@@ -1,0 +1,51 @@
+# sproutnet s5: weights in one byte
+session: 5
+rules:
+  R_fits: 'Turn 3: `sproutnet fits MODEL --board FILE` says flash, ram and whether it fits, counted as docs/FITS.md says.'
+specs:
+- id: s5.small_wand
+  severity: unmissable
+  action: {name: shrink, args: {model: '{in:model}', data: '', tool: '{in:tool}', show: small}}
+  inputs: {model: check_inputs/models/wand.snn, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: every weight as written}
+  how_they_know: she checks one line by hand and a weight is one off (cut off instead of rounded, or one scale for the whole net)
+- id: s5.small_birds
+  severity: major
+  action: {name: shrink, args: {model: '{in:model}', data: '', tool: '{in:tool}', show: small}}
+  inputs: {model: check_inputs/models/birds.snn, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: every weight as written}
+  how_they_know: a weight of the small birds model is not the rounded one, or the recipe got lost on the way
+- id: s5.small_eval
+  severity: unmissable
+  action: {name: shrink, args: {model: '{in:model}', data: '{in:data}', tool: '{in:tool}', show: eval}}
+  inputs: {model: check_inputs/models/wand.snn, data: samples/wand/kandy.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: same}
+  how_they_know: eval on the small file quietly uses the old weights, or cannot read it
+- id: s5.fits_wand
+  rule_id: R_fits
+  severity: major
+  action: {name: fits, args: {model: '{in:model}', board: '{in:board}'}}
+  inputs: {model: check_inputs/models/wand.snn, board: samples/boards/kurulla.txt}
+  expected: {compare: exact, truth: truth/s5_fits_wand.txt}
+  how_they_know: the ram line is the sum of everything, or one layer only, instead of two neighbours
+- id: s5.fits_birds_keyring
+  rule_id: R_fits
+  severity: major
+  action: {name: fits, args: {model: '{in:model}', board: '{in:board}'}}
+  inputs: {model: check_inputs/models/birds.snn, board: samples/boards/kurulla-mini.txt}
+  expected: {compare: exact, truth: truth/s5_fits_birds_mini.txt}
+  how_they_know: the birds do fit on the keyring board and it says no, or the other way round
+- id: s5.fits_not_ram
+  rule_id: R_fits
+  severity: major
+  action: {name: fits, args: {model: '{in:model}', board: '{in:board}'}}
+  inputs: {model: check_inputs/models/wand.snn, board: samples/boards/kurulla-mini.txt}
+  expected: [{compare: exit-code, value: 1}, {compare: exact, truth: truth/s5_fits_wand_mini.txt}]
+  how_they_know: the flash is enough, the ram is not, and it says fits
+- id: s5.fits_not_flash
+  rule_id: R_fits
+  severity: minor
+  action: {name: fits, args: {model: '{in:model}', board: '{in:board}'}}
+  inputs: {model: check_inputs/models/wand-flat.snn, board: samples/boards/kurulla-mini.txt}
+  expected: [{compare: exit-code, value: 1}, {compare: exact, truth: truth/s5_fits_flat.txt}]
+  how_they_know: 48 bytes too many and it says fits

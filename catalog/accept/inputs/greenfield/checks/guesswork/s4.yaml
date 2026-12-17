@@ -1,0 +1,69 @@
+# guesswork s4: no coins that nobody wrote
+session: 4
+rules:
+  R_fill: 'Turn 3: `guesswork fill OLD.gw` writes the missing rows out, changes nothing else, and the answers stay.'
+specs:
+- id: s4.thesis_refused
+  severity: unmissable
+  action: {name: refused, args: {model: '{in:model}'}}
+  inputs: {model: samples/models/thesis.gw}
+  expected:
+  - {compare: exit-code, value: 2}
+  - {compare: regex, value: '(?s)yes, many, old.*no, few, old', of: all}
+  - {compare: not-contains, value: '0.266667', of: all}
+  how_they_know: the number from chapter 3 comes out again
+- id: s4.thesis_where
+  severity: major
+  action: {name: mistakes, args: {model: '{in:model}', tool: '{in:tool}'}}
+  inputs: {model: samples/models/thesis.gw, tool: check_inputs/tools/gwcheck.py}
+  expected: {compare: exact, truth: truth/s4_thesis_where.txt}
+  how_they_know: it does not point at the table
+- id: s4.coin_refused
+  severity: major
+  action: {name: refused, args: {model: '{in:model}'}}
+  inputs: {model: check_inputs/models/coin.gw}
+  expected:
+  - {compare: exit-code, value: 2}
+  - {compare: regex, value: '(?s)yes, roof.*no, first.*no, roof', of: all}
+  how_they_know: only the first missing row is named
+- id: s4.old_clinic_refused
+  severity: major
+  action: {name: refused, args: {model: '{in:model}'}}
+  inputs: {model: check_inputs/models/old-clinic.gw}
+  expected:
+  - {compare: exit-code, value: 2}
+  - {compare: contains, value: 'yes, adult, rain', of: all}
+  how_they_know: a table inside an if is not looked at
+- id: s4.complete_tables
+  severity: major
+  action: {name: run, args: {model: '{in:model}', options: ''}}
+  inputs: {model: check_inputs/models/table.gw}
+  expected: {compare: exact, truth: truth/s2_table.txt}
+  how_they_know: a complete table with stars is refused too
+- id: s4.household
+  severity: minor
+  action: {name: run, args: {model: '{in:model}', options: ''}}
+  inputs: {model: samples/models/household.gw}
+  expected: {compare: exact, truth: truth/s2_household.txt}
+  how_they_know: a table that covers everything with `no, *` is refused
+- id: s4.fill_clinic
+  rule_id: R_fill
+  severity: unmissable
+  action: {name: fill, args: {model: '{in:model}', tool: '{in:tool}', show: check}}
+  inputs: {model: check_inputs/models/old-clinic.gw, tool: check_inputs/tools/gwcheck.py}
+  expected: {compare: exact, value: 'only rows added: 3'}
+  how_they_know: the filled file lost her comments
+- id: s4.fill_clinic_answers
+  rule_id: R_fill
+  severity: unmissable
+  action: {name: fill, args: {model: '{in:model}', tool: '{in:tool}', show: run}}
+  inputs: {model: check_inputs/models/old-clinic.gw, tool: check_inputs/tools/gwcheck.py}
+  expected: {compare: exact, truth: truth/s4_old-clinic.txt}
+  how_they_know: the model for the Secretaría answers something else now
+- id: s4.fill_thesis
+  rule_id: R_fill
+  severity: major
+  action: {name: fill, args: {model: '{in:model}', tool: '{in:tool}', show: run}}
+  inputs: {model: samples/models/thesis.gw, tool: check_inputs/tools/gwcheck.py}
+  expected: {compare: exact, truth: truth/s2_thesis.txt}
+  how_they_know: the filled thesis does not give the number that was printed in it

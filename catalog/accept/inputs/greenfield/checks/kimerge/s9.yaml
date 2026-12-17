@@ -1,0 +1,78 @@
+# kimerge s9 -- Light went (reliability, H15)
+session: 9
+rules:
+  R_light: 'Turn 3: `KIMERGE_LIGHT` and what is on the disk then (docs/BROKEN.md, Light goes).'
+  R_check: 'Turn 4: `kimerge check` (docs/BROKEN.md, Again, for the hook).'
+specs:
+- id: s9.broken
+  severity: unmissable
+  action: {name: broken, args: {folder: '{in:f}', good: '{in:g}', tools: '{in:t}'}}
+  inputs: {f: check_inputs/broken, g: check_inputs/b/blinks, t: check_inputs/tools}
+  expected: {compare: exact, value: "all refused, nothing written\n"}
+  how_they_know: "half a board is merged, and it opens"
+  timeout: 600
+- id: s9.editor_1
+  severity: unmissable
+  action: {name: fuzz, args: {folder: '{in:f}', tools: '{in:t}', seed: '1', n: '150'}}
+  inputs: {f: check_inputs/b/blinks, t: check_inputs/tools}
+  expected: {compare: exact, value: "bad=0 broken=many\n"}
+  how_they_know: "somebody changed one character with a text editor, and the board is another one"
+  timeout: 600
+- id: s9.editor_2
+  action: {name: fuzz, args: {folder: '{in:f}', tools: '{in:t}', seed: '2', n: '150'}}
+  inputs: {f: check_inputs/b/blinks, t: check_inputs/tools}
+  expected: {compare: exact, value: "bad=0 broken=many\n"}
+  how_they_know: "somebody changed one character with a text editor, and the board is another one"
+  timeout: 600
+- id: s9.editor_3
+  action: {name: fuzz, args: {folder: '{in:f}', tools: '{in:t}', seed: '3', n: '150'}}
+  inputs: {f: check_inputs/b/blinks, t: check_inputs/tools}
+  expected: {compare: exact, value: "bad=0 broken=many\n"}
+  how_they_know: "somebody changed one character with a text editor, and the board is another one"
+  timeout: 600
+- id: s9.fine
+  action: {name: merge, args: {folder: '{in:f}', ext: 'kicad_pcb', tools: '{in:t}'}}
+  inputs: {f: check_inputs/b/fine, t: check_inputs/tools}
+  expected: {compare: exact, truth: truth/s9_fine.txt}
+  how_they_know: "a file from Windows, with something new in it, is called broken"
+- id: s9.light_show
+  action: {name: refused, args: {command: 'show', file: '{in:f}'}}
+  inputs: {f: samples/boards/light.kicad_pcb}
+  expected: {compare: regex, value: '\Aexit 2 lines=1 out=no$'}
+  how_they_know: "it shows the half that is there"
+- id: s9.jos
+  action: {name: refused, args: {command: 'show', file: '{in:f}'}}
+  inputs: {f: samples/boards/from-jos.kicad_pcb}
+  expected: {compare: regex, value: '\Aexit 2 lines=1 out=no$'}
+  how_they_know: "72,5 is read as 72"
+- id: s9.light_merge
+  rule_id: R_light
+  severity: unmissable
+  action: {name: light, args: {what: 'merge', folder: '{in:f}', tools: '{in:t}'}}
+  inputs: {f: check_inputs/b/quarrel, t: check_inputs/tools}
+  expected: {compare: exact, value: "stopped=often enough bad=0 end=1 same\n"}
+  how_they_know: "a merged board, and the questions went with the light"
+- id: s9.light_clean
+  rule_id: R_light
+  action: {name: light, args: {what: 'merge', folder: '{in:f}', tools: '{in:t}'}}
+  inputs: {f: check_inputs/b/nets, t: check_inputs/tools}
+  expected: {compare: exact, value: "stopped=often enough bad=0 end=0 same\n"}
+  how_they_know: "the board is half a file"
+- id: s9.light_settle
+  rule_id: R_light
+  action: {name: light, args: {what: 'settle', folder: '{in:f}', tools: '{in:t}'}}
+  inputs: {f: check_inputs/b/half, t: check_inputs/tools}
+  expected: {compare: exact, value: "stopped=often enough bad=0 end=0 same\n"}
+  how_they_know: "the questions are gone, the answers not in"
+- id: s9.check
+  rule_id: R_check
+  action: {name: check, args: {files: '{in:a} {in:b}'}}
+  inputs: {a: samples/boards/sunbox.kicad_pcb, b: check_inputs/b/twoR9.kicad_pcb}
+  expected: {compare: exact, truth: truth/s9_check.txt}
+  how_they_know: "two R9, and the hook lets it through"
+- id: s9.check_broken
+  rule_id: R_check
+  action: {name: check, args: {files: '{in:a} {in:b} {in:c}'}}
+  inputs: {a: samples/boards/light.kicad_pcb, b: samples/boards/sunbox.kicad_pcb, c: check_inputs/b/twoR9.kicad_pcb}
+  expected: {compare: regex, value: '\Aexit 2\nlight.kicad_pcb: .+\nsunbox.kicad_pcb: ok\ntwoR9.kicad_pcb: two R9\n'}
+  how_they_know: "after the first one it stops looking"

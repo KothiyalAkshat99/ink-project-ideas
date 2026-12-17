@@ -1,0 +1,72 @@
+# sproutnet s9: on the chip, whole numbers only (HARD H12). The check compiles the C with a board file of its own that counts every multiplication and guards the memory.
+session: 9
+rules:
+  R_host_core: 'Turn 3: `sproutnet eval MODEL --core chip --calib FILE --data FILE` judges with the same whole numbers as the chip.'
+specs:
+- id: s9.wand_same
+  severity: unmissable
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: same}}
+  inputs: {model: check_inputs/models/wand.snn, calib: samples/wand/train.csv, data: samples/wand/kandy.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Asame on 120 rows\s*\Z'}
+  how_they_know: 'the scores that come off the board are not the ones worked out by hand from sprout_net.txt, so host and chip would disagree about a wave'
+- id: s9.birds_same
+  severity: unmissable
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: same}}
+  inputs: {model: check_inputs/models/birds.snn, calib: samples/calls/train.csv, data: check_inputs/calls-unheard.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Asame on 250 rows\s*\Z'}
+  how_they_know: 'the balcony model gives other scores on the chip than its own list of numbers says'
+- id: s9.home_same
+  severity: major
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: same}}
+  inputs: {model: samples/old/wand-home.snn, calib: samples/wand/train.csv, data: check_inputs/wand-unseen.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Asame on 180 rows\s*\Z'}
+  how_they_know: 'the home wand gives other scores on the chip than its own list of numbers says'
+- id: s9.wand_work
+  severity: unmissable
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: work}}
+  inputs: {model: check_inputs/models/wand.snn, calib: samples/wand/train.csv, data: samples/wand/kandy.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Awork ok\s*\Z'}
+  how_they_know: 'a guess takes longer than it must: it multiplies by zero bytes, or works a step out twice'
+- id: s9.birds_work
+  severity: major
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: work}}
+  inputs: {model: check_inputs/models/birds.snn, calib: samples/calls/train.csv, data: check_inputs/calls-unheard.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Awork ok\s*\Z'}
+  how_they_know: 'a guess for the balcony box multiplies more than it must'
+- id: s9.wand_memory
+  severity: unmissable
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: memory}}
+  inputs: {model: check_inputs/models/wand.snn, calib: samples/wand/train.csv, data: samples/wand/kandy.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Amemory ok\s*\Z'}
+  how_they_know: 'it asks for more than the ram line of fits, or writes past what it asked for and the board hangs'
+- id: s9.birds_memory
+  severity: major
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: memory}}
+  inputs: {model: check_inputs/models/birds.snn, calib: samples/calls/train.csv, data: check_inputs/calls-unheard.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Amemory ok\s*\Z'}
+  how_they_know: 'it asks for more ram than two neighbouring layers need, or writes past it'
+- id: s9.wand_plain
+  severity: major
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: plain}}
+  inputs: {model: check_inputs/models/wand.snn, calib: samples/wand/train.csv, data: samples/wand/kandy.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Aplain integers\s*\Z'}
+  how_they_know: 'the chip has no floats, no 64-bit numbers and no malloc, and the code uses one'
+- id: s9.home_accuracy
+  severity: major
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: accuracy}}
+  inputs: {model: samples/old/wand-home.snn, calib: samples/wand/train.csv, data: check_inputs/wand-unseen.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Aas good\s*\Z'}
+  how_they_know: 'the wand was right on the laptop and is wrong on the board'
+- id: s9.birds_accuracy
+  severity: major
+  action: {name: chip, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}', show: accuracy}}
+  inputs: {model: check_inputs/models/birds.snn, calib: samples/calls/train.csv, data: check_inputs/calls-unheard.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\Aas good\s*\Z'}
+  how_they_know: 'the callers are told apart on the laptop and not on the board'
+- id: s9.host_core_agrees
+  rule_id: R_host_core
+  severity: major
+  action: {name: core_rows, args: {model: '{in:model}', calib: '{in:calib}', data: '{in:data}', tool: '{in:tool}'}}
+  inputs: {model: check_inputs/models/wand.snn, calib: samples/wand/train.csv, data: samples/wand/kandy.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: eval and chip agree}
+  how_they_know: eval with the chip core gives another score than the board

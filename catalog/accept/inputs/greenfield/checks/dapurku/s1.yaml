@@ -1,0 +1,218 @@
+# dapurku s1 -- what is in the fridge (add)
+session: 1
+rules:
+  R_write: 'Turn 3: `beli`, `pakai`, `buang` write a line into the log, and refuse to use or throw more than there is, as
+    docs/STOCK.md ("Writing from the phone") says.'
+  R_waste: 'Turn 5: `dapurku terbuang rumah YYYY-MM` adds up what was thrown away (docs/STOCK.md, last part).'
+specs:
+- id: s1.isi_rumah
+  severity: unmissable
+  action:
+    name: isi
+    args:
+      folder: '{in:folder}'
+      command: isi rumah --hari 2026-12-16
+  inputs:
+    folder: samples
+  expected:
+  - compare: exact
+    truth: truth/s1_isi_rumah.txt
+  how_they_know: the kangkung from Sunday is not shown as past its day, or the wrong bunch was used first
+- id: s1.isi_early
+  severity: major
+  action:
+    name: isi
+    args:
+      folder: '{in:folder}'
+      command: isi rumah --hari 2026-12-14
+  inputs:
+    folder: samples
+  expected:
+  - compare: exact
+    truth: truth/s1_isi_early.txt
+  how_they_know: lines from tomorrow already count today
+- id: s1.isi_k1
+  severity: unmissable
+  action:
+    name: isi
+    args:
+      folder: '{in:folder}'
+      command: isi k1 --hari 2026-12-28
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s1_isi_k1.txt
+    - compare: exact
+      truth: truth/s1_isi_k1_from3.txt
+  how_they_know: over two weeks the batches are used in the wrong order, or something is below zero
+- id: s1.isi_k2
+  severity: major
+  action:
+    name: isi
+    args:
+      folder: '{in:folder}'
+      command: isi k2 --hari 2026-12-28
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s1_isi_k2.txt
+    - compare: exact
+      truth: truth/s1_isi_k2_from3.txt
+  how_they_know: over two weeks the batches are used in the wrong order, or something is below zero
+- id: s1.isi_small
+  severity: major
+  action:
+    name: isi
+    args:
+      folder: '{in:folder}'
+      command: isi small --hari 2027-01-03
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_isi_small.txt
+  how_they_know: throwing away takes the fresh bunch and leaves the bad one
+- id: s1.bad_unit
+  severity: major
+  action:
+    name: isi
+    args:
+      folder: '{in:folder}'
+      command: isi unit --hari 2026-12-16
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - any_of:
+    - compare: contains
+      value:
+      - catatan.txt
+      - '4'
+      of: err
+    - compare: regex
+      value: (?m)^1 baris rusak
+      of: err
+  how_they_know: 200 g of kangkung is taken as 200 bunches
+- id: s1.bad_unknown
+  severity: major
+  action:
+    name: isi
+    args:
+      folder: '{in:folder}'
+      command: isi unknown --hari 2026-12-16
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - any_of:
+    - compare: contains
+      value:
+      - catatan.txt
+      - '4'
+      of: err
+    - compare: regex
+      value: (?m)^1 baris rusak
+      of: err
+  how_they_know: a typing mistake becomes a new vegetable
+- id: s1.bad_point
+  severity: major
+  action:
+    name: isi
+    args:
+      folder: '{in:folder}'
+      command: isi point --hari 2026-12-16
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - any_of:
+    - compare: contains
+      value:
+      - catatan.txt
+      - '4'
+      of: err
+    - compare: regex
+      value: (?m)^1 baris rusak
+      of: err
+  how_they_know: 2.5 is read as something and not refused
+- id: s1.write_log
+  severity: major
+  action:
+    name: log_after
+    args:
+      folder: '{in:folder}'
+      command: pakai small kangkung 1 1/2 ikat --hari 2026-12-16;beli small telur 10 butir --hari 2026-12-17
+      file: small/catatan.txt
+  rule_id: R_write
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_write_log.txt
+  how_they_know: the line in the log is not the one she would have written
+- id: s1.too_much
+  severity: major
+  action:
+    name: write
+    args:
+      folder: '{in:folder}'
+      command: pakai small kangkung 3 1/2 ikat --hari 2026-12-16
+  rule_id: R_write
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - ada 3 ikat
+    - kurang 1/2 ikat
+    of: err
+  how_they_know: it lets her use four bunches of three
+- id: s1.too_late
+  severity: major
+  action:
+    name: write
+    args:
+      folder: '{in:folder}'
+      command: pakai small tomat 1 buah --hari 2026-12-25
+  rule_id: R_write
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - tomat
+    of: err
+  how_they_know: it lets her cook with tomatoes that are past their day
+- id: s1.wasted
+  severity: major
+  action:
+    name: terbuang
+    args:
+      folder: '{in:folder}'
+      command: terbuang small 2026-12
+  rule_id: R_waste
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_wasted.txt
+  how_they_know: things she never had are counted as thrown away
+- id: s1.wasted_k2
+  severity: major
+  action:
+    name: terbuang
+    args:
+      folder: '{in:folder}'
+      command: terbuang k2 2026-12
+  rule_id: R_waste
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_wasted_k2.txt
+  how_they_know: the sum of the month is wrong

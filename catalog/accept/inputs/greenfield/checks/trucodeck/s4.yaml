@@ -1,0 +1,63 @@
+# trucodeck s4 -- Two rivals with character (add). Truth: the bots of docs/RIVALES.md in check_inputs/tools/truco.py.
+session: 4
+rules:
+  R_same_match: 'Turn 2: a match against a rival that was stopped and taken up again is the same match, die included.'
+  R_dichos: 'Turn 3: what the rivals say, in turn from dichos/ (docs/DICHOS.md).'
+  R_pista: 'Turn 5: `pista`, the coach of docs/PISTA.md, and its line in the match file.'
+  R_arena: 'Turn 6: `trucodeck arena A B` (docs/ARENA.md).'
+specs:
+- id: s4.manso
+  severity: unmissable
+  action: {name: match, args: {seed: '210', to: '15', opts: '', rival: manso, script: '{in:s}', script2: '', dichos: '', show: replay}}
+  inputs: {s: check_inputs/s4/manso-15.txt}
+  expected: {compare: exact, truth: truth/s4_manso-15.txt}
+  how_they_know: "el Manso wants a truco without a 3, or keeps quiet with 30 of envido: that is not my uncle"
+- id: s4.manso_flor_30
+  action: {name: match, args: {seed: '211', to: '30', opts: '--flor', rival: manso, script: '{in:s}', script2: '', dichos: '', show: replay}}
+  inputs: {s: check_inputs/s4/manso-flor.txt}
+  expected: {compare: exact, truth: truth/s4_manso-flor.txt}
+  how_they_know: "with flor el Manso does not sing his or plays another card than the paper says"
+- id: s4.timbero
+  severity: unmissable
+  action: {name: match, args: {seed: '220', to: '15', opts: '', rival: timbero, script: '{in:s}', script2: '', dichos: '', show: replay}}
+  inputs: {s: check_inputs/s4/timbero-15.txt}
+  expected: {compare: exact, truth: truth/s4_timbero-15.txt}
+  how_they_know: "the same seed against the Timbero is another match on another computer"
+- id: s4.timbero_flor_30
+  action: {name: match, args: {seed: '221', to: '30', opts: '--flor', rival: timbero, script: '{in:s}', script2: '', dichos: '', show: replay}}
+  inputs: {s: check_inputs/s4/timbero-flor.txt}
+  expected: {compare: exact, truth: truth/s4_timbero-flor.txt}
+  how_they_know: "the Timbero throws his die for things the paper does not leave to the die"
+- id: s4.timbero_resumed
+  rule_id: R_same_match
+  severity: unmissable
+  action: {name: match, args: {seed: '220', to: '15', opts: '', rival: timbero, script: '{in:a}', script2: '{in:b}', dichos: '', show: replay}}
+  inputs: {a: check_inputs/s4/timbero-15-a.txt, b: check_inputs/s4/timbero-15-b.txt}
+  expected: {compare: exact, truth: truth/s4_timbero-15.txt}
+  how_they_know: "closing and opening again in the middle of a hand changes what the Timbero answers: you can reload until he folds"
+- id: s4.dichos
+  rule_id: R_dichos
+  action: {name: match, args: {seed: '220', to: '15', opts: '', rival: timbero, script: '{in:s}', script2: '', dichos: '{in:d}', show: dichos}}
+  inputs: {s: check_inputs/s4/timbero-15.txt, d: samples/dichos}
+  expected: {compare: exact, truth: truth/s4_dichos.txt}
+  how_they_know: "the rival repeats himself, or says things out of turn"
+- id: s4.pista
+  rule_id: R_pista
+  action: {name: hand, args: {deals: '{in:d}', n: '3', script: '{in:s}', rival: '', show: all}}
+  inputs: {d: samples/deals/jueves.txt, s: check_inputs/s4/pista.txt}
+  expected:
+    any_of:
+    - {compare: contains, value: ["pista 2o: gana 28, empata 3, pierde 6", "pista 7o: gana 34, empata 0, pierde 3", "pista 3b: gana 31, empata 3, pierde 3", "pista 2o: gana 27, empata 3, pierde 6", "pista 3b: gana 30, empata 3, pierde 3"], of: all}
+    - {compare: regex, value: '(?i)ya no hay|no hay (mas|más)|no more|removed|repaso', of: all}
+  how_they_know: "the coach counts cards he has already seen, or the cards of the other one"
+- id: s4.replay_with_hints
+  rule_id: R_pista
+  action: {name: replay, args: {file: '{in:f}'}}
+  inputs: {f: samples/partidas/manso-con-pista.truco}
+  expected: {compare: exact, truth: truth/s4_con_pista.txt}
+  how_they_know: "a match where he asked the coach cannot be read again, or a hint counts as a play"
+- id: s4.arena_line
+  rule_id: R_arena
+  action: {name: arena, args: {a: manso, b: timbero, n: '60', seed: '300'}}
+  expected: {compare: contains, truth: truth/s4_arena.txt}
+  how_they_know: "sixty matches between the two give another count than the paper rules do"

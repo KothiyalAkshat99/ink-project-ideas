@@ -1,0 +1,75 @@
+# Abstract user actions for foleybox (command `foley`). How a sound is made is free: no check compares samples with the reference. `tool` is the absolute path of
+# check_inputs/tools/eartool.py, which measures WAV files and answers `ok` or what is wrong. Patches are written inline, `;` between the lines.
+actions:
+  sound:
+    does: writes a patch, runs `foley render a.foley --out a.wav --seed 0` and asks the tool
+    args: {patch: text, tool: path, ask: "question for the tool, @ is the WAV: tone WAVE HZ PEAK START ATTACK HOLD RELEASE @ | length MS @ | noise @ | rough N @ | glide HZ HZ MS @ | strikes N EVERY START LENGTH @ | ownstrikes MS @"}
+    result: the tool's answer
+  pair:
+    does: renders two patches, each with its own seed, and asks the tool about both
+    args: {first: text, second: text, seeds: "A B", tool: path, ask: "@1 and @2 are the WAVs: same | different | above HZ DB @1 @2 (so much softer there; a negative DB: equal within it) | below | own | echo MS PERCENT"}
+    result: the tool's answer
+  three:
+    does: renders three patches that differ in `curve` and compares how fast they fall
+    args: {one: text, two: text, three: text, tool: path}
+    result: the tool's answer
+  mistakes:
+    does: renders one wrong patch for each line of the file
+    args: {file: path}
+    result: for each the line number in `FILE:LINE:` on stderr if the exit code is 2, else the exit code; `+file` if a WAV was left
+  spread:
+    does: renders a patch without `vary`, then one with it for the seeds 1 to 40, and measures pitch, level, length or start
+    args: {plain: text, varied: text, what: freq | gain | release | start, percent: N, tool: path}
+    result: the tool's answer
+  orders:
+    does: renders all patches of a folder one by one, then in one command, backwards, and some of them, with one seed
+    args: {patches: folder, seed: number}
+    result: "`all the same`, or which are not"
+  play:
+    does: renders every sound of a script alone, plays the script, and lets the tool add up the single sounds by the rules for 64 voices
+    args: {script: path, patches: folder, tool: path, stats: "yes (read from `--stats`) | no"}
+    result: the tool's answer
+  long_play:
+    does: plays a script of ten minutes
+    args: {script: path, patches: folder}
+    result: exit code and memory
+  allocations:
+    does: plays a short and a long script with a counting malloc preloaded (compiled with gcc by the tool)
+    args: {short: path, long: path, patches: folder, tool: path}
+    result: the tool's answer
+  bank:
+    does: copies patches into a folder, perhaps one more, and runs `foley bank`
+    args: {patches: folder, names: "names or all", limit: "bytes or ''", extra: "name=patch or ''"}
+    result: what it printed and the file in hex, or `no file`
+  bank_list: {does: "runs `foley bank --list FILE`", args: {bank: path}, result: stdout}
+  bank_play:
+    does: plays a script from a bank and from the patches
+    args: {script: path, bank: "path, or '' to make one", patches: folder}
+    result: "`the same` or `other samples`"
+  no_echo:
+    does: renders a patch with and without its echo line
+    args: {patch: text, tool: path}
+    result: the tool's answer to `same`, and the line named in the note on stderr
+  old: {does: "runs `foley old DIR`", args: {patches: folder}, result: stdout}
+  match:
+    does: runs `foley match` once for each seed, renders the patch it wrote, and measures its distance; with a library also that of each patch in it
+    args: {target: path, evals: N, limit: "largest distance allowed", library: "folder or ''", seeds: "one or more, 0 if left out", tool: path}
+    result: "`ok` if every run keeps the budget and four layers, and the middle distance is within the limit and under 0.8 of the nearest library patch"
+  match_again: {does: "runs `foley match` twice with 200 evals and seed 5", args: {target: path}, result: "`the same` or `another patch`"}
+  distance: {does: "runs `foley distance` on a rendered patch and a recording", args: {patch: text, target: path, tool: path}, result: ok if it is the number of the tool (0.011 allowed)}
+  levels:
+    does: runs `foley levels` and measures all sounds of the folder again
+    args: {patches: folder, seed: number, over: "peak or ''", tool: path}
+    result: the tool's answer; the exit code is kept
+  upgrade:
+    does: upgrades every patch of a folder and some extra ones, then renders old and new with each seed
+    args: {patches: folder, extra: "name=patch|name=patch", seeds: numbers}
+    result: "`N patches, all the same`, or which are not"
+  mixed_bank:
+    does: adds one patch of format 2 to old ones, makes a bank and plays a script with all of them from bank and folder
+    args: {patches: folder, new: "name=patch", script: path}
+    result: "`the same, FBK2`"
+  scene:
+    does: runs `foley scene`
+    args: {scene: path, seed: number, tool: path, show: "script (starts follow the scene) | seeds | plays (the WAV is that of `play` with the script) | loop", patches: folder}
+    result: the tool's answer; for a wrong scene `line N`, the exit code is kept

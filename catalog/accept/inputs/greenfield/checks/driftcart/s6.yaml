@@ -1,0 +1,58 @@
+# driftcart s6 -- Bia waited behind him (remove)
+session: 6
+rules:
+  R_best: 'Turn 3: `cup --best 3` (docs/SEASON.md, the best three).'
+  R_wait: 'Turn 4: `race --wait 0,90,45`, a head start that is said before (docs/SEASON.md, a head start).'
+specs:
+- id: s6.no_catchup
+  severity: unmissable
+  action: {name: race, args: {track: '{in:t}', keys: '{in:k1},{in:k2},{in:k3}', seed: '31', more: '--catchup'}}
+  inputs: {t: check_inputs/tracks/vale.track, k1: check_inputs/keys/catch-1.keys, k2: check_inputs/keys/catch-2.keys, k3: check_inputs/keys/catch-3.keys}
+  expected: [{compare: regex, value: '^there is no catch-up any more$', of: err}, {compare: exit-code, value: 2}]
+  how_they_know: "`--catchup` is quietly ignored, or still makes the last one faster"
+- id: s6.old_night
+  severity: unmissable
+  action: {name: replay, args: {track: '{in:t}', log: '{in:n}'}}
+  inputs: {t: check_inputs/tracks/vale.track, n: check_inputs/logs/night-1.log}
+  expected: {compare: exact, truth: truth/s4_replay_catchup_off.txt, of: all}
+  how_they_know: "an old night is called a lie because it was driven with other rules"
+- id: s6.other_night
+  action: {name: replay, args: {track: '{in:t}', log: '{in:n}'}}
+  inputs: {t: check_inputs/tracks/feitoria.track, n: check_inputs/logs/night-4.log}
+  expected: {compare: exact, truth: truth/s4_replay_plain.txt}
+  how_they_know: "the one night without catch-up can not be driven again any more"
+- id: s6.points_stay
+  severity: unmissable
+  action: {name: cup, args: {logs: '{in:n1},{in:n2},{in:n3},{in:n4},{in:n5}', best: ''}}
+  inputs: {n1: check_inputs/logs/night-1.log, n2: check_inputs/logs/night-2.log, n3: check_inputs/logs/night-3.log, n4: check_inputs/logs/night-4.log, n5: check_inputs/logs/night-5.log}
+  expected: {compare: exact, truth: truth/s4_cup.txt}
+  how_they_know: "Rafa loses his points from the old races"
+- id: s6.still_the_race
+  action: {name: race, args: {track: '{in:t}', keys: '{in:k1},{in:k2},{in:k3},{in:k4}', seed: '99', more: '--trace 100'}}
+  inputs: {t: check_inputs/tracks/morro.track, k1: check_inputs/keys/morro4-1.keys, k2: check_inputs/keys/morro4-2.keys, k3: check_inputs/keys/morro4-3.keys, k4: check_inputs/keys/morro4-4.keys}
+  expected: {any_of: [{compare: exact, truth: truth/s4_morro4.txt}, {compare: exact, truth: truth/s4_morro4_v2.txt}]}
+  how_they_know: "with the catch-up something else went out of the race"
+- id: s6.best_three
+  rule_id: R_best
+  action: {name: cup, args: {logs: '{in:n1},{in:n2},{in:n3},{in:n4},{in:n5}', best: '3'}}
+  inputs: {n1: check_inputs/logs/night-1.log, n2: check_inputs/logs/night-2.log, n3: check_inputs/logs/night-3.log, n4: check_inputs/logs/night-4.log, n5: check_inputs/logs/night-5.log}
+  expected: {compare: exact, truth: truth/s6_best3.txt}
+  how_they_know: "it takes the last three instead of the best three"
+- id: s6.best_two
+  rule_id: R_best
+  action: {name: cup, args: {logs: '{in:n4},{in:n2},{in:n5},{in:n1},{in:n3}', best: '2'}}
+  inputs: {n1: check_inputs/logs/night-1.log, n2: check_inputs/logs/night-2.log, n3: check_inputs/logs/night-3.log, n4: check_inputs/logs/night-4.log, n5: check_inputs/logs/night-5.log}
+  expected: {compare: exact, truth: truth/s6_best2.txt}
+  how_they_know: "won only counts the races that count for the points"
+- id: s6.wait
+  rule_id: R_wait
+  action: {name: race, args: {track: '{in:t}', keys: '{in:k1},{in:k2},{in:k3}', seed: '21', more: '--wait 0,90,45 --trace 200'}}
+  inputs: {t: check_inputs/tracks/feitoria.track, k1: check_inputs/keys/feitoria3-1.keys, k2: check_inputs/keys/feitoria3-2.keys, k3: check_inputs/keys/feitoria3-3.keys}
+  expected: {any_of: [{compare: exact, truth: truth/s6_wait.txt}, {compare: exact, truth: truth/s6_wait_v2.txt}]}
+  how_they_know: "the keys come 90 ticks later instead of being gone"
+- id: s6.wait_log
+  rule_id: R_wait
+  action: {name: log_again, args: {track: '{in:t}', keys: '{in:k1},{in:k2},{in:k3}', seed: '21', names: 'Thiago,Rafa,Bia', wait: '0,90,45'}}
+  inputs: {t: check_inputs/tracks/feitoria.track, k1: check_inputs/keys/feitoria3-1.keys, k2: check_inputs/keys/feitoria3-2.keys, k3: check_inputs/keys/feitoria3-3.keys}
+  expected: {compare: exact, value: "same=yes\nas it was written down"}
+  how_they_know: "a race with a head start can not be driven again"

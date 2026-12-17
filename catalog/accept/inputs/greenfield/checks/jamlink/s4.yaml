@@ -1,0 +1,163 @@
+# jamlink s4 -- all three, and a gate (add)
+session: 4
+rules:
+  R_gate: 'Turn 3: `send --gate` and kind 2 (docs/EVENING.md, 4.2).'
+  R_level: 'Turn 4: levels in evening.txt and their limits (docs/EVENING.md).'
+specs:
+- id: s4.samedi
+  severity: unmissable
+  action:
+    name: mix
+    args:
+      folder: '{in:folder}'
+      command: mix samedi o.wav
+      out: o.wav
+  inputs:
+    folder: samples
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s4_samedi.txt
+    - compare: exact
+      truth: truth/s4_samedi_from7.txt
+  how_they_know: the three are not where they were to each other
+  timeout: 600
+- id: s4.short
+  severity: unmissable
+  action:
+    name: mix
+    args:
+      folder: '{in:folder}'
+      command: mix samedi o.wav --delay 5
+      out: o.wav
+  inputs:
+    folder: samples
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s4_short.txt
+    - compare: exact
+      truth: truth/s4_short_from7.txt
+  how_they_know: what came too late is played all the same
+  timeout: 600
+- id: s4.bad1
+  severity: major
+  action:
+    name: refuse
+    args:
+      folder: '{in:folder}'
+      command: mix bad1 o.wav
+  inputs:
+    folder: check_inputs/s4
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - evening.txt:3
+    of: err
+  how_they_know: a file that is not there, and it mixes the others
+- id: s4.bad2
+  severity: major
+  action:
+    name: refuse
+    args:
+      folder: '{in:folder}'
+      command: mix bad2 o.wav
+  inputs:
+    folder: check_inputs/s4
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - evening.txt:3
+    of: err
+  how_they_know: half a line is guessed
+- id: s4.bad3
+  severity: major
+  action:
+    name: refuse
+    args:
+      folder: '{in:folder}'
+      command: mix bad3 o.wav
+  inputs:
+    folder: check_inputs/s4
+  expected:
+  - compare: exit-code
+    value: 1
+  - compare: contains
+    value:
+    - evening.txt:1
+    of: err
+  how_they_know: the evening has no name and nobody is told
+- id: s4.two
+  severity: major
+  action:
+    name: mix
+    args:
+      folder: '{in:folder}'
+      command: mix two o.wav --delay 60
+      out: o.wav
+  rule_id: R_level
+  inputs:
+    folder: check_inputs/s4
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s4_two.txt
+    - compare: exact
+      truth: truth/s4_two_from7.txt
+  how_they_know: his feet at 250 percent turn over instead of stopping at the limit
+  timeout: 600
+- id: s4.gate
+  severity: unmissable
+  action:
+    name: send
+    args:
+      folder: '{in:folder}'
+      command: send breath.wav o.rec --who 3 --gate 200
+      out: o.rec
+  rule_id: R_gate
+  inputs:
+    folder: check_inputs/s4
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s4_gate.txt
+    - compare: exit-code
+      value: 1
+  how_they_know: loud blocks are cut too, or the quiet ones are sent all the same
+- id: s4.quiet
+  severity: major
+  action:
+    name: play
+    args:
+      folder: '{in:folder}'
+      command: play quiet.rec o.wav
+      out: o.wav
+  rule_id: R_gate
+  inputs:
+    folder: check_inputs/s4
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s4_quiet.txt
+    - compare: exact
+      truth: truth/s4_quiet_from7.txt
+  how_they_know: a quiet packet counts as missing
+  timeout: 600
+- id: s4.quiet_graph
+  severity: major
+  action:
+    name: graph
+    args:
+      folder: '{in:folder}'
+      command: graph quiet.rec
+  rule_id: R_gate
+  inputs:
+    folder: check_inputs/s4
+  expected:
+  - compare: exact
+    truth: truth/s4_quiet_graph.txt
+  how_they_know: quiet packets are not in the curve

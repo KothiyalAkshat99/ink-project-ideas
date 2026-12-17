@@ -1,0 +1,117 @@
+# cardcalc s6 -- only what is on the keys (remove)
+session: 6
+rules:
+  R_convert: 'Turn 3: `kidlat convert OLD --out NEW` for his old files, as in docs/legends/convert.txt.'
+specs:
+- id: s6.file
+  severity: unmissable
+  action:
+    name: refuse
+    args:
+      prog: 'no'
+      file: '{in:file}'
+  inputs:
+    file: check_inputs/s6/old.key
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: exact
+    truth: truth/s6/lines.txt
+  how_they_know: a file in his own words is still calculated, with one of the two meanings
+- id: s6.program
+  severity: major
+  action:
+    name: refuse
+    args:
+      prog: 'yes'
+      file: '{in:file}'
+  inputs:
+    file: check_inputs/s6/old.prog
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: exact
+    truth: truth/s6/prog_lines.txt
+  how_they_know: a program with his words still runs
+- id: s6.clear
+  severity: major
+  action:
+    name: refuse_key
+    args:
+      keys: 5 clear
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: contains
+    value:
+    - CLX
+    - CLR
+  how_they_know: he does not find out which of the two keys it was
+- id: s6.swap
+  severity: major
+  action:
+    name: refuse_key
+    args:
+      keys: 1 ENTER 2 swap
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: regex
+    value: swap\b[^\n]*\bXY\b
+  how_they_know: it says no, and not what is on the key
+- id: s6.keys
+  severity: major
+  action:
+    name: each
+    args:
+      cmd: keys
+      rows: '{in:rows}'
+  inputs:
+    rows: check_inputs/s1/keys.txt
+  expected:
+  - compare: exact
+    truth: truth/s1/keys.txt
+  how_they_know: a real key went with the words
+- id: s6.convert
+  rule_id: R_convert
+  severity: major
+  action:
+    name: convert
+    args:
+      name: new.key
+      file: '{in:file}'
+  inputs:
+    file: check_inputs/s6/old.key
+  expected:
+  - compare: exact
+    truth: truth/s6/new.key
+  how_they_know: his files come out with other blanks, or a remark was translated
+- id: s6.convert_program
+  rule_id: R_convert
+  severity: major
+  action:
+    name: convert
+    args:
+      name: new.prog
+      file: '{in:file}'
+  inputs:
+    file: check_inputs/s6/old.prog
+  expected:
+  - compare: exact
+    truth: truth/s6/new.prog
+  how_they_know: his old programs are lost
+- id: s6.convert_there
+  rule_id: R_convert
+  severity: major
+  action:
+    name: convert_again
+    args:
+      file: '{in:file}'
+  inputs:
+    file: check_inputs/s6/old.key
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: exact
+    value: mine
+  how_they_know: it writes over a file he has already corrected

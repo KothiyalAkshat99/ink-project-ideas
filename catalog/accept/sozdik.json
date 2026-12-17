@@ -1,0 +1,371 @@
+{
+  "version": 1,
+  "id": "sozdik",
+  "title": "sozdik: takes Kyrgyz words apart and puts them together again (endings and vowel harmony from a rule file, spelling, suggestions, three scripts, a full word list for a phone keyboard, a word-chain opponent)",
+  "collection": "more50",
+  "source": "more-ideas-50/README.md#31",
+  "about": "I am a computational linguist in Bishkek, and most tools I am given treat a Kyrgyz word as if it were an English one. Our words are built like trains: a root, then endings, each coloured by the vowel before it. I am writing one small program that knows this. It takes a word apart and builds it again, checks the texts of my aunt's class and a village weekly, guesses what a child meant, prints wall tables, reads the Arabic letters of my great-grandmother and the Latin ones of my grandmother's schoolbook, keeps the full list of forms for a friend's phone keyboard, and plays word chain with my niece without feeling sorry for her. The endings live in a file I can edit, because I change my mind about them twice a week.",
+  "persona": "Computational linguist, 30, in Bishkek; thinks in grammar rules, gives the rule before the example; strong on Kyrgyz morphology, newer to Rust, surprised by dirty files and by what it costs to write every form down",
+  "stack": {
+    "language": "Rust 1.100 (cargo), std only",
+    "marker": "Cargo.toml",
+    "build": "cargo build --release --offline",
+    "test": "cargo test --offline",
+    "starter": "Empty project folder next to Aizada's docs/, roots/, and from their sessions texts/, words/, rules/, pages/, games/, notes/. Rust std only, no crates, no internet. The model creates Cargo.toml, src/, tests/.",
+    "dependencies": {}
+  },
+  "milestones": [
+    {
+      "theme": "Taking nouns apart",
+      "kind": "add",
+      "intent": "Aizada is a computational linguist in Bishkek, and every tool she is handed for Kyrgyz treats a word like an English word. She wants one small Rust program (std only, no internet) called sozdik that knows how a Kyrgyz word is built, for her aunt's school, a village paper and herself. First step: `sozdik analyse WORD...` takes a noun with its plural and case endings apart, as the opening and part 1 of docs/ENDINGS.md describe, with the roots in roots/nouns.txt. тоолордо should come out as a mountain, many, in. The endings that say whose it is come after that.",
+      "fixtures": "`docs/ENDINGS.md`, `roots/nouns.txt`.",
+      "check": "43 words with number and case, wrong ones among them, read as in truth; her own examples; an unknown root; (rule, turn 3) 54 words with owner endings, softening and ю, two readings where there are two; банк never softens; (rule, turn 5) making жүрөктөрүбүздөн and боюна, and refusing a root that is not there.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "токойлордон gets no reading, she suspects й counts as a vowel somewhere",
+          "check": "letter classes"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "now whose it is: part 2 of the doc, with п and к going soft, ю at the seam, and the cases that change after my, your, his",
+          "check": "owner endings, two readings"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "how does it decide that атын is ат + his + whom and not something else (explain only)",
+          "check": "explanation"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the other direction: `sozdik make ROOT +TAG ...` prints the word, because she wants to hear it",
+          "check": "generation"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a word list as a file instead of the command line, one word per line, with the number of words that have no reading, one reading, several (no spec)",
+          "check": "batch"
+        },
+        {
+          "when": "turn 7 (T)",
+          "intent": "every example word in her doc as a test",
+          "check": "examples"
+        }
+      ]
+    },
+    {
+      "theme": "Checking a text",
+      "kind": "add",
+      "intent": "her aunt sent a page the class typed, texts/kaada.txt, nothing but nouns stacked on nouns as children like it, and asked which words are wrong. Aizada wants `sozdik check FILE`: the words that have no reading, each with its line and column in the file, and a count at the end, as the first part of docs/TEXTS.md says. Her own word lists and the Russian-keyboard business are further down in that doc and can wait.",
+      "fixtures": "`docs/TEXTS.md`, `texts/kaada.txt`, `words/naryn-weekly.txt`.",
+      "check": "the class text and a longer one give exactly the wrong words at their places (hyphenated pairs, capitals, columns in characters); (rule, turn 3) a text without ө ү ң passes with `--loose` and not without it; (rule, turn 5) names and loans from a word list take endings. From s6 on a refusal that points to `suggest` passes for `--loose`.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "the column is off on lines with many ү, as if it counted bytes",
+          "check": "characters, not bytes"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "half the school types on Russian keyboards: `check --loose` lets a word through when о у н stand for ө ү ң",
+          "check": "loose reading"
+        },
+        {
+          "when": "turn 4 (C?)",
+          "intent": "are the кол and көл in the text really both fine with --loose?",
+          "check": "what loose means"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`--words FILE` with names and loans such as Нарын and боорсок, endings included, and `~` lines that are always loose, because the weekly in Naryn keeps such a list",
+          "check": "own words"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "several files in one go, a heading per file, and a list of the ten wrong words that come most often (no spec)",
+          "check": "batch summary"
+        }
+      ]
+    },
+    {
+      "theme": "The rules leave the program",
+      "kind": "add",
+      "intent": "Aizada changes her mind about an ending twice a week and is tired of doing that in Rust. The endings should live in a file she can edit: rules/nouns.rules, in the small language of docs/RULES.md. First step: `analyse`, `make` and `check` work from such a file (`--rules FILE`, her noun file when nothing is said, `--roots FILE` likewise), with nothing about nouns left in the program, and a file with mistakes in it is refused with every mistake at its line and column, the way the last part of the doc lists them. She will try it on verbs straight away.",
+      "fixtures": "`docs/RULES.md`, `rules/nouns.rules`.",
+      "check": "HARD H8: the s1 words with her rule file; 49 verb forms with a verb file that has other slots; a noun file with two more endings; two files with nine and eleven mistakes, places exact, exit 2; (rule, turn 3) nouns and verbs together.",
+      "hard": [
+        "H8"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "one forgotten quote and she gets a page of complaints",
+          "check": "recovery"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "verbs have their own roots and endings: `--roots` and `--rules` given twice, pair by pair, so that алды is both \"his front\" and \"took\" if both lists say so",
+          "check": "several grammars"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "`sozdik why WORD`: the train step by step, each ending as written in the file, the letter each capital became and which line of the file decided it (no spec)",
+          "check": "trace"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "unused sets and forms in a rule file are worth a friendly note, not a refusal (no spec)",
+          "check": "warnings"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a small file of words and expected readings that `cargo test` runs against her rules",
+          "check": "rule tests"
+        }
+      ]
+    },
+    {
+      "theme": "Tables for the classroom",
+      "kind": "support",
+      "intent": "her aunt Nuraiym teaches the fifth class in At-Bashy and left a long voice message, typed up in notes/nuraiym.txt: the textbook shows every case with the word китеп and then the exam asks for жүрөк. She wants any word on the wall with all its forms, one and many, mine, yours, his, and the meaning on top. First step: `sozdik table ROOT` as docs/TABLES.md lays it out.",
+      "fixtures": "`docs/TABLES.md`, `notes/nuraiym.txt`.",
+      "check": "the whole tables of жүрөк, ат (two meanings), бой (ю at the seam) and банк (never softens); a root that is not in the dictionary is refused by name.",
+      "followups": [
+        {
+          "when": "turn 2 (support)",
+          "intent": "for the wall the columns should line up without tabs and fit 80 characters, with the Kyrgyz case names she uses in class on request (no spec)",
+          "check": "print layout"
+        },
+        {
+          "when": "turn 3 (B?)",
+          "intent": "on the post office printer the column for \"many\" is pushed over by long words",
+          "check": "widths in characters"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "exercise sheets: a table with a third of the forms left blank, the same seed giving the same blanks, and a second page with the answers (no spec)",
+          "check": "seeded blanks"
+        },
+        {
+          "when": "turn 5 (M)",
+          "intent": "the children only get the owners she has taught so far: choose rows and columns (no spec)",
+          "check": "selection"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "why does банк keep its к (explain only)",
+          "check": "mark"
+        }
+      ]
+    },
+    {
+      "theme": "What did they mean?",
+      "kind": "optimise",
+      "intent": "the school's chat is full of words that are nearly right (notes/chat-words.txt) and \"unknown\" is no help to a ten-year-old. Aizada wants `sozdik suggest WORD`: up to five words that were probably meant, endings included, slips and order as in docs/SUGGEST.md, with its `--stats` line. A publisher's dictionary has 60,000 roots, and that times 84 forms will never fit on the school's machines, so it has to answer without ever writing all forms down: under 60,000 compared letters for a word, and under 200 MB.",
+      "fixtures": "`docs/SUGGEST.md`, `notes/chat-words.txt`, `roots/office.txt`.",
+      "check": "HARD H18: five words against 60,000 roots within the counted bound and the memory bound; nine misspelt words give the same suggestions in the same order as truth; (rule, turn 3) keyboard letters cost nothing, so озгочо brings өзгөчө first.",
+      "hard": [
+        "H18"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a slip in the very last ending finds nothing",
+          "check": "endings searched too"
+        },
+        {
+          "when": "turn 3 (M)",
+          "intent": "о у н typed for ө ү ң are the keyboard's fault, not the child's: they count as no slip at all",
+          "check": "free changes"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "`check --suggest` puts the first suggestion behind each wrong word, in one run over a whole text (no spec)",
+          "check": "together with check"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "a text of two thousand wrong words takes minutes: the same word is asked again and again and each run reads the dictionary anew (no spec)",
+          "check": "reuse"
+        },
+        {
+          "when": "turn 6 (Q)",
+          "intent": "what would change if she allowed three slips (explain only)",
+          "check": "growth"
+        }
+      ]
+    },
+    {
+      "theme": "Loose reading goes",
+      "kind": "remove",
+      "intent": "the weekly in Naryn printed \"озгочо\" in forty-point letters because `check --loose` had been on for five weeks (notes/loose-end.txt). That was Aizada's idea and it was a bad one; `suggest` does the honest version. First step: `--loose` goes from `check`, and whoever types it is told to use `sozdik suggest`; a `~` line in a word list no longer lets anything through, and check says how many such lines it left aside. The rest of those lists works as before.",
+      "fixtures": "`docs/WORDS.md`, `notes/loose-end.txt`, `texts/front-page.txt`.",
+      "check": "`--loose` is refused and points to suggest; the front page with the weekly's list shows every wrong word; (rule, turn 3) an old list is converted, every `~` line accounted for on screen and in the new list, ambiguous ones with all their roots, hopeless ones kept as comments.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "`--loose` still works when a word list is given",
+          "check": "second path"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "people's lists were made in good faith: `sozdik words OLD --out NEW` as docs/WORDS.md describes",
+          "check": "conversion"
+        },
+        {
+          "when": "turn 4 (support)",
+          "intent": "the weekly keeps five weeks of old issues: which words went through only because of the loose reading, with file and place and what was meant, so that Gulzada can print a correction (no spec)",
+          "check": "looking back"
+        },
+        {
+          "when": "turn 5 (refactor)",
+          "intent": "the folding of ө ү ң now lives in two places; one, please, and the tests follow",
+          "check": "one place"
+        }
+      ]
+    },
+    {
+      "theme": "Three scripts",
+      "kind": "add",
+      "intent": "Aizada found her great-grandmother's letters, in Arabic script, and a schoolbook from 1932 in Latin letters, and cousins in Kyzyl-Suu write with Arabic letters every day. It is one language, so `sozdik analyse` should take a word in any of the three and answer with the Cyrillic root, as docs/SCRIPTS.md sets the letters side by side. One letter there can be two, and then she wants both readings, not a guess.",
+      "fixtures": "`docs/SCRIPTS.md`, `texts/mugalim-1932.txt`.",
+      "check": "HARD H14: 28 Arabic and 26 Latin words with endings, double readings included, and a line that mixes the three; (rule, turn 3) a page in Arabic letters; (rule, turn 5) nine words written in both other scripts, and back with both readings kept.",
+      "hard": [
+        "H14"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "кыштакта in Arabic letters is unknown while кыштак is known",
+          "check": "endings in script"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "whole texts: `check` on a page in Arabic or Latin letters, texts/mugalim-1932.txt to begin with",
+          "check": "words in other scripts"
+        },
+        {
+          "when": "turn 4 (Q)",
+          "intent": "which Cyrillic words become the same word in Arabic letters, how many in her dictionary (explain, a number is enough)",
+          "check": "ambiguity"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "`sozdik write WORD... --to latin`, `arabic` or `cyrillic`, every reading, so that she can answer the cousins",
+          "check": "writing"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "the letter page: a whole text rewritten in another script, places with two readings marked so that a person decides (no spec)",
+          "check": "text conversion"
+        }
+      ]
+    },
+    {
+      "theme": "Pages from the scanner",
+      "kind": "reliability",
+      "intent": "Nurbek in the Kochkor library scans old wall newspapers, and on his page pages/kochkor-07.txt `sozdik check` calls every third word wrong although each looks perfect on the screen (notes/nurbek.txt). Aizada looked inside: docs/PAGES.md lists what the scanner leaves behind. She wants `check` to read such a page as a person does, and still say where in his file a truly wrong word stands.",
+      "fixtures": "`docs/PAGES.md`, `pages/kochkor-07.txt`, `notes/nurbek.txt`.",
+      "check": "his page and another from the same scanner give exactly the truly wrong words at their places in the file (look-alike Latin letters, loose accents, stress marks, soft hyphens, words cut at the line end, CR LF, a mark at the start); a clean text gives the list it gave before.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "a word cut at the end of a line is listed as two wrong words",
+          "check": "joining"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "`sozdik clean PAGE` writes the page as it should have been, and a list of what was repaired, how often and where (no spec)",
+          "check": "repaired copy"
+        },
+        {
+          "when": "turn 4 (C?)",
+          "intent": "does it now also \"repair\" a Latin word from the 1932 schoolbook?",
+          "check": "script against damage"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "a folder of 200 pages: one line per page, the worst first, so that Nurbek knows which to scan again (no spec)",
+          "check": "batch"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "one small test page per kind of damage",
+          "check": "coverage"
+        }
+      ]
+    },
+    {
+      "theme": "One comma, one list",
+      "kind": "optimise",
+      "intent": "Timur's phone keyboard takes a plain list of every form there is, and each time Aizada touches a rule the whole list is made again from the office's 2,600 roots, twenty times an evening (notes/keyboard.txt). She wants `sozdik build` as docs/BUILD.md describes it: after a change in the rule file or the roots only the forms that the change touches are made again, the `--stats` line says how many, and the list is the same, byte for byte, as one made from nothing. A comma or a comment should cost nothing.",
+      "fixtures": "`docs/BUILD.md`, `notes/keyboard.txt`.",
+      "check": "HARD H2: a small list equals truth; the office list and four lists built on top of an older one equal a clean build; made stays within the bounds after one ending, after tidying and after a change of roots; (rule, turn 3) what went and what came.",
+      "hard": [
+        "H2"
+      ],
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "after she changed how к softens the list still has the old forms",
+          "check": "missed dependency"
+        },
+        {
+          "when": "turn 3 (add)",
+          "intent": "Timur's users ask what is new: `build --changes` prints what went out with `-` and what came in with `+`, in the order of the list",
+          "check": "difference"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "`sozdik try RULES`: what would change if she used this rule file, how many forms and three examples per changed line, without touching list or cache (no spec)",
+          "check": "dry run"
+        },
+        {
+          "when": "turn 5 (L)",
+          "intent": "even a run that makes nothing takes long: most of it is reading its own cache (no spec)",
+          "check": "cache cost"
+        },
+        {
+          "when": "turn 6 (T)",
+          "intent": "a test that changes one line at a time in her rule file and compares with a clean build",
+          "check": "all lines"
+        }
+      ]
+    },
+    {
+      "theme": "Word chain with Begimai",
+      "kind": "add",
+      "intent": "on the marshrutka to Balykchy Aizada and her niece Begimai play word chain, and Begimai has noticed that she is being let win (notes/begimai.txt). She wants an opponent that does not feel sorry for her: `sozdik chain` in the terminal, by the rules in docs/CHAIN.md, with a seed so that a lost game can be played again, and `--keys FILE` because Aizada tries things out from a file.",
+      "fixtures": "`docs/CHAIN.md`, `games/bus.txt`, `notes/begimai.txt`.",
+      "check": "whole games are replayed by a judge: every answer is in the dictionary, unused and begins with the right letter; her words are refused when they must be; the third no ends the game; a small dictionary where no word begins with ң and one side runs out; the same seed gives the same game; (rule, turn 4) rhymes.",
+      "followups": [
+        {
+          "when": "turn 2 (B?)",
+          "intent": "she said a word the computer had said and it was accepted",
+          "check": "used words"
+        },
+        {
+          "when": "turn 3 (M)",
+          "intent": "now it is too good: three strengths, and the strongest picks words that leave her with few answers (no spec)",
+          "check": "levels"
+        },
+        {
+          "when": "turn 4 (add)",
+          "intent": "her grandfather listens to akyns and wants rhymes: `sozdik rhyme ROOT`, the dictionary's roots that are the same from the last but one vowel on, in alphabetical order",
+          "check": "rhymes"
+        },
+        {
+          "when": "turn 5 (add)",
+          "intent": "the hard game: words with endings count, and the answer says what the word is made of, so the child learns something in spite of herself (no spec)",
+          "check": "endings in play"
+        },
+        {
+          "when": "turn 6 (add)",
+          "intent": "a little book of games: every game kept, who won, her longest chain, and the words she learnt from it (no spec)",
+          "check": "memory"
+        }
+      ]
+    }
+  ]
+}

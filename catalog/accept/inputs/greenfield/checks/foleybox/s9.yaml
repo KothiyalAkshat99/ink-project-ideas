@@ -1,0 +1,185 @@
+# foleybox s9 -- format 2 (refactor, HARD H3)
+session: 9
+rules:
+  R_pulse: 'Turn 3: `wave pulse N` in format 2, as in docs/format2/pulse.txt.'
+specs:
+- id: s9.upgrade
+  severity: unmissable
+  action:
+    name: upgrade
+    args:
+      extra: ''
+      seeds: 0 7 4294967295
+      patches: '{in:patches}'
+  inputs:
+    patches: samples/patches
+  expected:
+  - compare: exact
+    value: 18 patches, all the same
+  how_they_know: after the upgrade a sound of the shipped game is softer, steeper or shorter
+- id: s9.upgrade_corners
+  severity: unmissable
+  action:
+    name: upgrade
+    args:
+      extra: bare=layer|early=patch e; layer; repeat 3 200; wave noise; release 180; low 900; high 90; layer; wave saw; freq
+        99; glide 60 70; gain 0|mid=format 1; patch m; echo 20 20; layer; gain 37; vary gain 50; vary freq 50; attack 0|loud=layer;
+        gain 100; vary gain 50; vary release 50; vary start 300; layer; wave square; gain 1; release 900|dull=layer; wave
+        noise; grain 64; low 20; hold 100; layer; wave triangle; high 15000; gain 99
+      seeds: 1 2 3 4 5 6
+      patches: '{in:patches}'
+  inputs: &id002
+    patches: check_inputs/patches
+  expected:
+  - compare: exact
+    value: 9 patches, all the same
+  how_they_know: what the old patch leaves out becomes a value of the new format
+- id: s9.format1
+  severity: major
+  action:
+    name: pair
+    args:
+      first: format 1; patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60
+      second: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60
+      seeds: 0 0
+      ask: same @1 @2
+      tool: '{in:tool}'
+  inputs: &id001
+    tool: check_inputs/tools/eartool.py
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: format 1 said aloud is another format
+- id: s9.gain_db
+  severity: major
+  action:
+    name: sound
+    args:
+      patch: format 2; patch a; layer; wave sine; freq 440; attack 50; hold 200; release 300; gain -6; curve 1
+      ask: tone sine 440 50.1 0 50 200 300 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: minus six is not half
+- id: s9.curves
+  severity: major
+  action:
+    name: three
+    args:
+      one: format 2; patch a; layer; freq 300; attack 2; hold 10; release 400; gain 80%; curve 1
+      two: format 2; patch a; layer; freq 300; attack 2; hold 10; release 400; gain 80%; curve 2
+      three: format 2; patch a; layer; freq 300; attack 2; hold 10; release 400; gain 80%; curve 3
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: the curves all fall alike
+- id: s9.slope
+  severity: major
+  action:
+    name: pair
+    args:
+      first: format 2; patch a; layer; wave noise; attack 5; hold 800; release 100; low 900; slope 2
+      second: format 2; patch a; layer; wave noise; attack 5; hold 800; release 100; low 900; slope 1
+      seeds: 0 0
+      ask: above 4000 6 @1 @2
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: slope 2 is no steeper
+- id: s9.defaults
+  severity: major
+  action:
+    name: pair
+    args:
+      first: format 2; patch a; layer; wave noise; attack 5; hold 800; release 100; low 900
+      second: format 2; patch a; layer; wave noise; attack 5; hold 800; release 100; low 900; slope 2; curve 3; gain 0
+      seeds: 3 3
+      ask: same @1 @2
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: what is left out in format 2 is not what her page says
+- id: s9.old_bank
+  severity: unmissable
+  action:
+    name: bank_play
+    args:
+      script: '{in:script}'
+      bank: '{in:bank}'
+      patches: '{in:patches}'
+  inputs:
+    script: check_inputs/s4/under64.txt
+    bank: check_inputs/s5/old.fbk
+    patches: check_inputs/patches
+  expected:
+  - compare: exact
+    value: the same
+  how_they_know: the bank of the shipped game sounds different or is refused
+- id: s9.old_bytes
+  severity: major
+  action:
+    name: bank
+    args:
+      names: all
+      limit: ''
+      extra: ''
+      patches: '{in:patches}'
+  inputs: *id002
+  expected:
+  - compare: exact
+    truth: truth/s5/bank.txt
+  how_they_know: old patches make another bank than before
+- id: s9.mixed
+  severity: major
+  action:
+    name: mixed_bank
+    args:
+      new: bell=format 2; patch bell; layer; freq 1200; release 600; gain -9; vary gain 4; layer; wave noise; low 3000; curve
+        1; gain 12%; vary gain 30; vary start 8
+      patches: '{in:patches}'
+      script: '{in:script}'
+  inputs:
+    patches: check_inputs/patches
+    script: check_inputs/s3/few.txt
+  expected:
+  - compare: exact
+    value: the same, FBK2
+  how_they_know: old and new patches cannot stand in one bank
+- id: s9.pulse
+  rule_id: R_pulse
+  severity: major
+  action:
+    name: pair
+    args:
+      first: format 2; patch a; layer; wave pulse 50; curve 1
+      second: format 2; patch a; layer; wave square; curve 1
+      seeds: 0 0
+      ask: same @1 @2
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: pulse 50 is no square
+- id: s9.pulse_old
+  rule_id: R_pulse
+  severity: major
+  action:
+    name: sound
+    args:
+      patch: patch a; layer; wave pulse 20
+      ask: length 102 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exit-code
+    value: 2
+  how_they_know: format 1 knows words it never knew

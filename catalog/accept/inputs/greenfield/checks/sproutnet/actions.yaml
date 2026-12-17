@@ -1,0 +1,147 @@
+# Abstract user actions for sproutnet. The project folder holds docs/, nets/, calls/, wand/ and, from their sessions, notes/, boards/, dawn/, old/,
+# galle/, sweeps/. TOOL is check_inputs/tools/snn.py, an independent reader of the model files: run it with `python3 TOOL <check...>` and return what it
+# prints, unchanged: TOOL does all counting and picking, the adapter never edits or composes an answer. Every file an action makes goes into its own output folder. OPTIONS is a string of train options, split at spaces.
+actions:
+  train_check:
+    does: "runs `sproutnet train NET --data DATA OPTIONS --out OUTDIR/model.snn`, then `python3 TOOL CHECK` where the word MODEL in CHECK stands for that model file"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string, may hold absolute paths
+      tool: absolute path of TOOL
+      check: "words for TOOL, split at spaces, e.g. 'atleast MODEL /x/test.csv 85'"
+    result: what TOOL prints; if train fails, the train run itself with its exit code
+  train_twice:
+    does: "two runs of `sproutnet train NET --data DATA ... --out`, the first with OPTIONS_A, the second with OPTIONS_B, into two different files with the same file name in two folders, then `python3 TOOL VERB FIRST SECOND`"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options_a: train options as one string
+      options_b: train options as one string
+      tool: absolute path of TOOL
+      verb: equal | weights
+    result: what TOOL prints; if a train fails, that run with its exit code
+  train_says:
+    does: "runs `sproutnet train NET --data DATA OPTIONS --out OUTDIR/model.snn` once"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string
+      show: "all (stdout, then stderr) | out (stdout) | one of the names peak_layer_bytes, layer_runs, thread_rows: give stdout+stderr on stdin to `python3 TOOL pick NAME`"
+      tool: absolute path of TOOL, or '' when show is all or out
+    result: "all and out: the train's own output. A name: what TOOL prints, but returned in the dict of the train run, so that exit code and peak memory are the train's"
+  train_eval:
+    does: "trains like train_check, runs `sproutnet eval MODEL --data TEST` and gives its stdout on stdin to `python3 TOOL same-eval MODEL TEST`"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string
+      test: absolute path of the CSV to judge on
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  eval:
+    does: runs `sproutnet eval MODEL --data DATA` on a model file that exists
+    args:
+      model: absolute path of the model file
+      data: absolute path of the CSV
+    result: stdout
+  info:
+    does: runs `sproutnet info MODEL` on a model file that exists
+    args:
+      model: absolute path of the model file
+    result: stdout
+  seed_found:
+    does: "trains once WITHOUT a seed into one folder, runs `sproutnet info` on that model, takes the number of its `seed:` line, trains again with `--seed THAT` into another folder (same file name), then `python3 TOOL equal FIRST SECOND`"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string, without a seed
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  again:
+    does: trains a model, then runs `sproutnet again MODEL`, which makes it a second time from its recipe and says whether the two are the same
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string
+    result: stdout and stderr of `again`
+  best_kept:
+    does: "trains like train_check and gives the train's stdout on stdin to `python3 TOOL best-kept MODEL WATCH`"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string
+      watch: absolute path of the watched CSV
+      tool: absolute path of TOOL
+    result: what TOOL prints; if train fails, the train run itself with its exit code
+  cut_sweep:
+    does: "power cuts. Trains once without any cut into OUTDIR/whole/model.snn (OPTIONS plus `--save-every EVERY`). Then for every number k in CUTS, in a fresh folder OUTDIR/k/: the same train command with the environment variable VAR=k (the program is expected to die with exit code 75), then the same command with `--resume` added and without the variable. At the end `python3 TOOL equal` on the whole model and all the resumed ones"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string
+      every: steps between saves
+      var: SPROUT_CUT_AT or SPROUT_CUT_SAVE
+      cuts: comma-separated numbers
+      resume_extra: more options for the resumed run only, or ''
+      tool: absolute path of TOOL
+      show: "same (the `equal` above) | cuts (instead of it `python3 TOOL died 75 RC RC ...` with the exit codes of the cut runs)"
+    result: what TOOL prints
+  go_on:
+    does: "trains with `OPTIONS --epochs SHORT --save-every 10`, then runs the same command with `--epochs LONG --resume` into the same model file; trains with `OPTIONS --epochs LONG` in another folder; then `python3 TOOL equal` on the two"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string, without epochs
+      short: epochs of the first run
+      long: epochs of the second run
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  shrink:
+    does: "runs `sproutnet shrink MODEL --out OUTDIR/small.snn`, then either `python3 TOOL small MODEL small.snn`, or `sproutnet eval small.snn --data DATA` whose stdout goes on stdin to `python3 TOOL same-eval small.snn DATA`"
+    args:
+      model: absolute path of the model file
+      data: absolute path of a CSV, or ''
+      tool: absolute path of TOOL
+      show: small | eval
+    result: what TOOL prints
+  fits:
+    does: runs `sproutnet fits MODEL --board BOARD`
+    args:
+      model: absolute path of the model file
+      board: absolute path of the board file
+    result: stdout (the exit code is kept)
+  least_mem:
+    does: "runs a train with a `--mem` that is far too small, takes the number of bytes it names as the least that works (the last whole number of 4 digits or more on stderr), and trains again with `--mem THAT --stats`; that run's stdout+stderr go on stdin to `python3 TOOL under THAT RC`, RC being its exit code"
+    args:
+      net: absolute path of the net file
+      data: absolute path of the training CSV
+      options: train options as one string, without --mem
+      small: the --mem that is too small
+      tool: absolute path of TOOL
+      show: "refusal (stdout and stderr of the first run, its exit code kept) | second (what TOOL prints about the second run)"
+    result: as described under show
+  chip:
+    does: "trains a model, or takes MODEL if given, runs `sproutnet chip MODEL --calib CALIB --out OUTDIR/chip`, then `python3 TOOL chip OUTDIR/chip MODEL DATA SHOW`"
+    args:
+      model: absolute path of a model file
+      calib: absolute path of the CSV for --calib
+      data: absolute path of the CSV to run
+      tool: absolute path of TOOL
+      show: same | accuracy | work | memory | plain
+    result: what TOOL prints
+  core_rows:
+    does: "runs `sproutnet eval MODEL --core chip --calib CALIB --data DATA` and, for comparison, makes the chip files as in `chip` and runs `python3 TOOL chip OUTDIR/chip MODEL DATA eval` with eval's stdout on stdin"
+    args:
+      model: absolute path of a model file
+      calib: absolute path of the CSV for --calib
+      data: absolute path of the CSV to run
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  differ:
+    does: runs `sproutnet differ MODEL_A MODEL_B --data DATA`
+    args:
+      a: absolute path of the first model
+      b: absolute path of the second model
+      data: absolute path of the CSV
+    result: stdout

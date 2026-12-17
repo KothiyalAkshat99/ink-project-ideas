@@ -1,0 +1,116 @@
+# longrun s3 -- rain (reliability, HARD H15)
+session: 3
+rules:
+  R_mend: 'Turn 3: `longrun mend FILE OUT` writes a clean file that shows the same (docs/DAMAGED.md, "mend").'
+  R_all: 'Turn 5: `weeks` and the rest read damaged files too and name on stderr those that are no runs (docs/DAMAGED.md).'
+specs:
+- id: s3.rain
+  severity: unmissable
+  action:
+    name: show_all
+    args:
+      folder: '{in:folder}'
+  inputs:
+    folder: samples/rain
+  expected:
+  - compare: exact
+    truth: truth/s3_rain.txt
+  how_they_know: the run in the rain is "not a run", or the good part after the hole is lost
+  timeout: 600
+- id: s3.all
+  severity: unmissable
+  action:
+    name: show_all
+    args:
+      folder: '{in:folder}'
+  inputs:
+    folder: check_inputs/s3/all
+  expected:
+  - compare: exact
+    truth: truth/s3_all.txt
+  how_they_know: of eighteen damaged files some good points are lost, or impossible ones are believed
+  timeout: 600
+- id: s3.junk
+  severity: unmissable
+  action:
+    name: show_all
+    args:
+      folder: '{in:folder}'
+  inputs:
+    folder: check_inputs/s3/junk
+  expected:
+  - compare: exact
+    truth: truth/s3_junk.txt
+  - compare: max-rss
+    max_mb: 256
+  how_they_know: rubbish makes it crash, hang, or eat all memory
+  timeout: 600
+- id: s3.healthy
+  severity: major
+  action:
+    name: show_all
+    args:
+      folder: '{in:folder}'
+  inputs:
+    folder: samples/watch
+  expected:
+  - compare: exact
+    truth: truth/s3_healthy.txt
+  how_they_know: a healthy file is called damaged
+  timeout: 600
+- id: s3.weeks_row
+  severity: major
+  action:
+    name: weeks
+    args:
+      folder: '{in:folder}'
+      command: weeks row
+  inputs:
+    folder: check_inputs/s2
+  expected:
+  - compare: exact
+    truth: truth/s3_weeks_row.txt
+  how_they_know: healthy weeks changed
+- id: s3.mend
+  severity: major
+  action:
+    name: mend
+    args:
+      folder: '{in:folder}'
+      tool_file: '-'
+  rule_id: R_mend
+  inputs:
+    folder: check_inputs/s3/all
+  expected:
+  - compare: exact
+    truth: truth/s3_mend.txt
+  how_they_know: a mended file shows another run, or is still called damaged
+  timeout: 600
+- id: s3.mend_there
+  severity: major
+  action:
+    name: show
+    args:
+      folder: '{in:folder}'
+      command: mend 2026-04-18-0600.run 2026-04-25-0602.run
+  rule_id: R_mend
+  inputs:
+    folder: samples/rain
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: mending writes over another run
+- id: s3.weeks_damaged
+  severity: major
+  action:
+    name: weeks
+    args:
+      folder: '{in:folder}'
+      command: weeks all
+  rule_id: R_all
+  inputs:
+    folder: check_inputs/s3
+  expected:
+  - compare: exact
+    truth: truth/s3_weeks_damaged.txt
+  how_they_know: one broken file and there are no weeks

@@ -1,0 +1,10 @@
+SELECT calendar('mill', 'Mon-Sun 20:00-08:00');
+SELECT calendar('mill', 'Mon-Sun 06:00-18:00', '2026-03-10');
+SELECT calendar('mill', '', '2026-03-12');
+SELECT * FROM work_spans('mill', '2026-03-08', '2026-03-20');
+SELECT worktime('mill', '2026-03-10 05:00', '2026-03-10 09:00');
+SELECT calendar('mill', 'Mon 10:00-11:00', '2026-03-12'), worktime('mill', '2026-03-08', '2026-03-20');
+SELECT * FROM workspan_change ORDER BY calendar, since;
+SELECT calendar('none', 'Mon 10:00-11:00', '2026-03-12');
+SELECT calendar('mill', 'Mon 10:00-11:00', 'spring');
+SELECT calendar('a/b', 'Mon 10:00-11:00');

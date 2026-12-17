@@ -1,0 +1,83 @@
+# pebblevm s6 -- one past (remove)
+session: 6
+rules:
+  R_poke: 'Turn 3: `120 poke 0x0200 3` on the tape, as in docs/recorded/poke.txt.'
+specs:
+- id: s6.set
+  severity: unmissable
+  action:
+    name: debug
+    args:
+      game: '{in:game}'
+      script: '{in:script}'
+  inputs:
+    game: samples/games/surf.s
+    script: check_inputs/s4/set.dbg
+  expected:
+  - compare: exact
+    truth: truth/s6/set.txt
+  how_they_know: a change from outside makes a past that never was, or an old script stops in the middle
+- id: s6.back
+  severity: major
+  action:
+    name: debug
+    args:
+      game: '{in:game}'
+      script: '{in:script}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/surf.s
+    script: check_inputs/s5/surf.dbg
+    keys: check_inputs/s2/good.txt
+  expected:
+  - compare: exact
+    truth: truth/s5/surf.txt
+  how_they_know: with `set` something else went
+- id: s6.help
+  severity: major
+  action:
+    name: help
+    args:
+      script: '{in:script}'
+      game: '{in:game}'
+  inputs:
+    script: check_inputs/s6/help.dbg
+    game: samples/games/surf.s
+  expected:
+  - compare: exact
+    value: back goto mem regs run step
+  how_they_know: help still offers what is gone
+- id: s6.poked
+  rule_id: R_poke
+  severity: major
+  action:
+    name: run
+    args:
+      frames: '100'
+      show: state screen
+      game: '{in:game}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/surf.s
+    keys: check_inputs/s6/poked.txt
+  expected:
+  - compare: exact
+    truth: truth/s6/poked.txt
+  how_they_know: the change comes at another time, or before the keys
+- id: s6.poked_back
+  rule_id: R_poke
+  severity: major
+  action:
+    name: debug
+    args:
+      game: '{in:game}'
+      script: '{in:script}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/surf.s
+    script: check_inputs/s6/poked.dbg
+    keys: check_inputs/s6/poked.txt
+  expected:
+  - compare: exact
+    truth: truth/s6/poked_dbg.txt
+  how_they_know: backwards over a poke the byte stays changed

@@ -1,0 +1,24 @@
+go 4 3
+put picker right
+go 5 3
+put belt right
+go 6 3
+put belt right
+go 7 3
+put mill up
+go 7 2
+put belt up
+go 7 1
+put belt right
+go 8 1
+put house up
+go 9 4
+put belt up
+go 20 4
+go 3 3
+put picker left
+go 2 8
+put picker up
+go 7 3
+put belt up
+wait 130

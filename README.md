@@ -1,6 +1,6 @@
 # Ready cards
 
-181 finished ideas from `cards/all`. 18 can run now; the rest need packages added first. Every card here opens with one step instead of the whole product, has valid check specs, and imports into the live pipeline (with one flag for the 14 cards named below). These are static checks: no end-to-end run is recorded for these cards yet, so try a few before starting many.
+231 finished ideas: the 181 of `cards/ready`, and 50 new ones that need no packages ([list](#new-50-more-ideas)). Of the 181, 18 can run now; the rest need packages added first. Every card here opens with one step instead of the whole product, has valid check specs, and imports into the live pipeline (with one flag for the 14 cards named below). These are static checks: no end-to-end run is recorded for these cards yet, so try a few before starting many.
 
 Import one, from the pipeline folder:
 
@@ -10,9 +10,71 @@ python3 tools/import_card.py path/to/this/checkout <id>
 
 - Work from one fixed commit of this branch, and do not re-import a card in the middle of its run.
 - If the importer says the destination exists and differs, the pipeline holds an older version of the card (`labelforge` and `stackr` for sure). Add `--force`, unless that card is running.
-- Most cards need packages that are not in the repo. [PACKAGES.md](PACKAGES.md) lists them per card and session. They must be in place before the session that needs them, because the runs have no network.
+- Most of the 181 older cards need packages that are not in the repo. [PACKAGES.md](PACKAGES.md) lists them per card and session. They must be in place before the session that needs them, because the runs have no network.
 
-## Can run now (18)
+## New: 50 more ideas
+
+A batch of different products for different people: games, creative tools, old machines, AI, search, maths and science, language, accessibility, teaching, home life. The list with personas and hard parts is in [more-ideas-50/README.md](more-ideas-50/README.md).
+
+- None of them needs extra packages. They need only a compiler or runtime: Go, Rust, C++ with CMake, C, TypeScript on Node 24, Python 3, or .NET 8 (C# and F#).
+- Their data is in the repo, and they import without flags.
+- They have not been built or run end to end yet. Try two or three first.
+- For 9 of them, some checks get an incomplete folder until the pipeline copies whole folders for checks, and a good product can then fail: `bytesmith`, `cardcalc`, `driftcart`, `fablelock`, `fairshare`, `longrun`, `qubitbench`, `saltmarsh`, `workspan`. Start with the others until that fix is in the pipeline.
+
+| # | Idea | Language | Product |
+| --- | --- | --- | --- |
+| 1 | `trucodeck` | Rust | Truco for the terminal with opponents that bluff: envido, truco, retruco, flor; matches, replays, house rules |
+| 2 | `saltmarsh` | C++ | A roguelike on a tidal marsh whose world remembers: animals, plants and tides live on without you |
+| 3 | `fablelock` | TypeScript | A language and player for text adventures that proves a story can always be finished |
+| 4 | `kolamgrid` | Python | Makes kolam loop puzzles with exactly one solution, graded by difficulty, printed as SVG/PDF sheets |
+| 5 | `bao` | Go | A lab for mancala games: describe a family's rules, play them, solve endings, meet a good opponent |
+| 6 | `driftcart` | C++ | A kart racing core with rollback netcode, ghosts and a text track format, watched in the terminal |
+| 7 | `beltworks` | C# | A terminal factory game for his daughter: belts, machines, blueprints, and a world that runs while you sleep |
+| 8 | `kimerge` | Rust | A git merge and diff driver for KiCad schematics and boards |
+| 9 | `workspan` | C | An SQLite extension for working calendars and time spans: shifts, holidays, overlaps, gaps |
+| 10 | `gitcourier` | Go | A git remote that travels on USB sticks between island schools |
+| 11 | `talalang` | Rust | A live pattern language for rhythm cycles that renders to audio |
+| 12 | `plotfern` | TypeScript | A small language for pen-plotter art that plans its own strokes; SVG and plotter files out |
+| 13 | `stitchwise` | F# | A knitting pattern compiler: charts, written rows and every size from one source, checked stitch by stitch |
+| 14 | `adlamforge` | C++ | Turns pen strokes into a working font for a joined script |
+| 15 | `atollgen` | Go | Worlds for tabletop role-playing: terrain, rivers, peoples and centuries of history, any corner on demand |
+| 16 | `foleybox` | C | Sound effects made by rule, not recorded: patches, variations, budgets for small game consoles |
+| 17 | `pebblevm` | Rust | A tiny made-up game console: its language, its cartridges and a debugger that runs backwards |
+| 18 | `cardcalc` | C | Brings a 1970s programmable calculator back from its manual, quirks and magnetic cards included (the machine is invented) |
+| 19 | `bytesmith` | C++ | An assembler and linker that squeezes programs into an old 8-bit home computer |
+| 20 | `chiproll` | Python | A tracker for three-voice chip music that writes register logs and audio |
+| 21 | `sproutnet` | C++ | A small neural-network trainer whose models run on an 8-bit chip |
+| 22 | `botleague` | Go | A league for homemade game bots: matches, ratings, replays, seasons |
+| 23 | `guesswork` | Rust | A small language for reasoning under uncertainty, exact where it can be |
+| 24 | `magpie` | Go | Finds anything in twenty years of her own notes, in three languages and two scripts |
+| 25 | `swarmgrid` | C# | Plans paths for many warehouse robots and repairs the plan when one breaks down |
+| 26 | `byexample` | TypeScript | Learns a text clean-up rule from two or three examples and shows it as readable steps |
+| 27 | `rulerproof` | Python | Ruler-and-compass constructions that are checked exactly, not by eye |
+| 28 | `qubitbench` | C++ | Simulates and simplifies quantum circuits, and proves the simpler one is the same |
+| 29 | `brewkin` | Rust | Simulates chemical reaction networks from a few written lines |
+| 30 | `tilewright` | C | Decides whether a set of tiles can cover a shape, and hands over a proof either way |
+| 31 | `sozdik` | Rust | Takes Kyrgyz words apart, checks spelling and suggests what was meant |
+| 32 | `dotwise` | Python | Braille with maths, both ways, laid out for an embosser |
+| 33 | `glossline` | TypeScript | A field linguist's notebook: recordings, glossed sentences and a dictionary that stay in step |
+| 34 | `signscore` | C++ | Writes sign language down, finds signs by shape and plays them as stick figures in image files |
+| 35 | `speakboard` | Go | A talking board driven by one switch, for his daughter: scanning, prediction, phrases |
+| 36 | `stepwise` | TypeScript | A beginner's language that shows what the program is doing and can walk backwards |
+| 37 | `marblebox` | F# | Writes physics problems in Somali and English with one right answer and the wrong answers pupils really give |
+| 38 | `recallrun` | Go | Spaced repetition that knows what builds on what, across a phone and a laptop that rarely meet |
+| 39 | `chordcoach` | C++ | Writes singing and listening exercises in his choir's number notation, plays them and marks answers |
+| 40 | `punchroom` | Python | A working punched-card office: decks, sorters and plugboard-wired tabulators |
+| 41 | `kinweave` | Rust | A family history that keeps every conflicting record and says what it believes and why |
+| 42 | `rainyday` | Python | "What if" for household money when prices and the currency will not sit still |
+| 43 | `dapurku` | TypeScript | Plans a family's meals from what is in the kitchen before it spoils |
+| 44 | `sunhoard` | C | Runs an off-grid solar house through power cuts, and a simulator to prove it first |
+| 45 | `longrun` | Go | A running coach that reads watch files and adapts when life gets in the way |
+| 46 | `hushmesh` | Go | Group chat for mountain volunteers with no server and often no signal |
+| 47 | `tallyroom` | C# | Counts elections under several voting systems and lets anyone check the count |
+| 48 | `fairshare` | Python | Helps heirs and housemates split things nobody can cut in half |
+| 49 | `cowright` | TypeScript | Two or more people write a play together, offline, with suggestions and parts |
+| 50 | `jamlink` | C | Keeps far-apart musicians in time over bad connections |
+
+## Can run now (18 of the older cards)
 
 Data, libraries and tools are available for all 10 sessions: `stationrun`, `tslog`, `furnaced`, `cuelite`, `flipboot`, `gpreflight`, `strait`, `yardplan`, `ranked-actuator-backlash-visualization`, `ranked-constraint-failure-minimizer`, `ranked-deterministic-embedded-concurrency-harness`, `ranked-deterministic-fault-scheduler`, `ranked-paper-folding-clearance-simulator`, `ranked-robot-gripper-test-scene`, `ranked-sensor-channel-crosswalk-calibrator`, `ranked-surface-articulation-planner`, `ranked-visual-motion-aliasing-lab`, `ranked-wave-solver-boundary-lab`.
 
@@ -64,7 +126,7 @@ The pipeline drops session data beyond its limit, together with the checks that 
 | `voicebank` | 350 |
 | `wafersort` | 350 |
 
-## All cards (181)
+## The 181 older cards
 
 Session 1 and the later sessions have been reworked.
 

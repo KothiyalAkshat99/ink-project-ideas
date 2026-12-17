@@ -1,0 +1,81 @@
+# beltworks s7 -- Eleven recipes (refactor)
+session: 7
+rules:
+  R_good: 'Turn 3: `beltworks book FILE`, and bad books are refused (docs/BOOK.md, Is it a good book).'
+  R_needs: 'Turn 4: `beltworks needs ITEM` (docs/BOOK.md, What do I need).'
+specs:
+- id: s7.first_book
+  severity: unmissable
+  action: {name: play, args: {garden: '{in:g}', do: '{in:d}', show: 'save', book: '{in:b}'}}
+  inputs: {g: check_inputs/gardens/party.garden, d: check_inputs/do/wait1500.do, b: check_inputs/gardens/first.book}
+  expected: {compare: exact, truth: truth/s7_first.txt}
+  how_they_know: "with the first book something is otherwise than without"
+- id: s7.bakery
+  severity: unmissable
+  action: {name: play, args: {garden: '{in:g}', do: '{in:d}', show: 'save', book: '{in:b}'}}
+  inputs: {g: check_inputs/gardens/bakery.garden, d: check_inputs/do/wait1777.do, b: check_inputs/hand/bakery.book}
+  expected: {compare: exact, truth: truth/s7_bakery_save.txt}
+  how_they_know: "a recipe with three kinds and two of one, and the bowl takes only one egg"
+- id: s7.bakery_screen
+  action: {name: play, args: {garden: '{in:g}', do: '{in:d}', show: 'screen', book: '{in:b}'}}
+  inputs: {g: check_inputs/gardens/bakery.garden, d: check_inputs/do/wait1777.do, b: check_inputs/hand/bakery.book}
+  expected: {compare: exact, truth: truth/s7_bakery_screen.txt}
+  how_they_know: "the new machines have no letter on the screen"
+- id: s7.bakery_count
+  action: {name: count, args: {garden: '{in:g}', do: '{in:d}', book: '{in:b}'}}
+  inputs: {g: check_inputs/gardens/bakery.garden, d: check_inputs/do/wait1777.do, b: check_inputs/hand/bakery.book}
+  expected: {compare: exact, truth: truth/s7_bakery_count.txt}
+  how_they_know: "milk and butter are lost because count knows only the old names"
+- id: s7.bakery_away
+  action: {name: away, args: {garden: '{in:g}', ticks: '1036800', book: '{in:b}'}}
+  inputs: {g: check_inputs/gardens/bakery.garden, b: check_inputs/hand/bakery.book}
+  expected: {compare: exact, truth: truth/s7_bakery_away.txt}
+  how_they_know: "at night the bakery bakes rice cakes"
+  timeout: 600
+- id: s7.still_kitchen
+  action: {name: away, args: {garden: '{in:g}', ticks: '1036800', times: '1'}}
+  inputs: {g: check_inputs/gardens/kitchen.garden}
+  expected: {compare: exact, truth: truth/s4_kitchen.txt}
+  how_they_know: "the old garden, without a book, runs otherwise"
+  timeout: 600
+- id: s7.good
+  rule_id: R_good
+  action: {name: check_book, args: {book: '{in:b}'}}
+  inputs: {b: check_inputs/hand/bakery.book}
+  expected: {compare: exact, truth: truth/s7_good.txt}
+  how_they_know: "a good book has mistakes"
+- id: s7.bad
+  rule_id: R_good
+  severity: unmissable
+  action: {name: check_book, args: {book: '{in:b}'}}
+  inputs: {b: check_inputs/hand/bad.book}
+  expected: [{compare: exact, truth: truth/s7_bad.txt, of: out}, {compare: exit-code, value: 1}]
+  how_they_know: "she gets one mistake, corrects it, gets the next one"
+- id: s7.bad_refused
+  rule_id: R_good
+  action: {name: refused, args: {garden: '{in:g}', command: 'count', book: '{in:b}'}}
+  inputs: {g: check_inputs/gardens/seoah.garden, b: check_inputs/hand/bad.book}
+  expected: {compare: regex, value: '\Arc=2 lines=1\n.*line 2: unknown word itme$'}
+  how_they_know: "it plays with half of the recipes"
+- id: s7.needs_cake
+  rule_id: R_needs
+  action: {name: needs, args: {item: 'strawberry-tteok'}}
+  expected: [{compare: exact, truth: truth/s7_needs_cake.txt, of: out}, {compare: exit-code, value: 0}]
+  how_they_know: "one steamer needs two flour, and it counts one mill"
+- id: s7.needs_rice
+  rule_id: R_needs
+  action: {name: needs, args: {item: 'rice'}}
+  expected: [{compare: exact, truth: truth/s7_needs_rice.txt, of: out}, {compare: exit-code, value: 0}]
+  how_they_know: "a fruit needs nothing"
+- id: s7.needs_birthday
+  rule_id: R_needs
+  action: {name: needs, args: {item: 'birthday-cake', book: '{in:b}'}}
+  inputs: {b: check_inputs/hand/bakery.book}
+  expected: [{compare: exact, truth: truth/s7_needs_bakery.txt, of: out}, {compare: exit-code, value: 0}]
+  how_they_know: "what is needed in two places is counted once"
+- id: s7.needs_hen
+  rule_id: R_needs
+  action: {name: needs, args: {item: 'cake', book: '{in:b}'}}
+  inputs: {b: check_inputs/hand/hen.book}
+  expected: [{compare: exact, truth: truth/s7_needs_circle.txt, of: out}, {compare: exit-code, value: 1}]
+  how_they_know: "the egg needs the hen needs the egg, until it crashes"

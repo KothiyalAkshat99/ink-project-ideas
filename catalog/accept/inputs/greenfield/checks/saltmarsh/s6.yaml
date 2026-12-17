@@ -1,0 +1,44 @@
+# saltmarsh s6 -- When the laptop dies (reliability, HARD H4). The battery is pulled before every file operation (docs/POWER.md).
+session: 6
+rules:
+  R_broken: 'Turn 3: a save that is none is refused and left alone (docs/POWER.md).'
+  R_folder: 'Turn 4: `saltmarsh saves DIR` (docs/POWER.md).'
+specs:
+- id: s6.every_step
+  severity: unmissable
+  action: {name: kill_everywhere, args: {map: papanui, maps: '{in:m}', seed: '61', keys: '{in:k}', autosave: '10'}}
+  inputs: {m: check_inputs/maps, k: check_inputs/s6/ferry.txt}
+  expected: {compare: exact, value: 'steps=ok died=ok lost=0 broken=0 different=0'}
+  how_they_know: "it said `saved turn 40`, the battery went, and there is half a file, nothing, or turn 30"
+  timeout: 600
+- id: s6.every_turn
+  severity: unmissable
+  action: {name: kill_everywhere, args: {map: karitane, maps: '{in:m}', seed: '62', keys: '{in:k}', autosave: '3'}}
+  inputs: {m: check_inputs/maps, k: check_inputs/s6/short.txt}
+  expected: {compare: exact, value: 'steps=ok died=ok lost=0 broken=0 different=0'}
+  how_they_know: "saving more often makes it worse: some moment between two saves has no save at all"
+  timeout: 600
+- id: s6.autosave_is_the_same_run
+  action: {name: cut, args: {map: papanui, maps: '{in:m}', seed: '33', a: '{in:a}', b: '{in:b}'}}
+  inputs: {m: check_inputs/maps, a: check_inputs/s3/cut-a.txt, b: check_inputs/s3/cut-b.txt}
+  expected: {any_of: [{compare: exact, truth: truth/s3_cut.txt}, {compare: exact, truth: truth/s3_cut_v2.txt}]}
+  how_they_know: "since the new way of saving, stopping and going on changes the marsh"
+- id: s6.zero_bytes
+  rule_id: R_broken
+  severity: unmissable
+  action: {name: broken_kept, args: {save: '{in:s}', maps: '{in:m}', keys: '{in:k}'}}
+  inputs: {m: check_inputs/maps, s: check_inputs/s6/folder/ferry.save, k: check_inputs/s6/ferry.txt}
+  expected: {compare: exact, value: 'rc=2 kept=yes'}
+  how_they_know: "the empty file from the ferry opens as a new marsh, as if 2900 turns had never been"
+- id: s6.half_a_save
+  rule_id: R_broken
+  action: {name: broken_kept, args: {save: '{in:s}', maps: '{in:m}', keys: '{in:k}'}}
+  inputs: {m: check_inputs/maps, s: check_inputs/s6/folder/half.save, k: check_inputs/s6/ferry.txt}
+  expected: {compare: exact, value: 'rc=2 kept=yes'}
+  how_they_know: "half a save loads with half of the animals, or is written over before he could look into it"
+- id: s6.folder
+  rule_id: R_folder
+  action: {name: saves, args: {dir: '{in:d}', maps: '{in:m}'}}
+  inputs: {m: check_inputs/maps, d: check_inputs/s6/folder}
+  expected: {compare: exact, truth: truth/s6_folder.txt}
+  how_they_know: "the list stops at the first broken file, or calls it fine"

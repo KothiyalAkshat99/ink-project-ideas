@@ -1,0 +1,36 @@
+# sproutnet s10: one letter more for Galle
+session: 10
+rules:
+  R_differ: 'Turn 4: `sproutnet differ MODEL-A MODEL-B --data FILE` lists the rows on which two models disagree, as docs/START.md says.'
+specs:
+- id: s10.frozen_untouched
+  severity: unmissable
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 20 --lr 0.01 --seed 2 --start-from {in:start} --freeze 2', tool: '{in:tool}', check: 'layers MODEL {in:start} 2'}}
+  inputs: &g {net: samples/nets/galle.net, data: samples/galle/train.csv, start: samples/old/wand-home.snn, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: 'frozen layers untouched, the rest learned'}
+  how_they_know: the tables already flashed for Galle no longer match the first layer of the new model
+- id: s10.seven_letters
+  severity: unmissable
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 60 --lr 0.01 --seed 2 --start-from {in:start} --freeze 2', tool: '{in:tool}', check: 'atleast MODEL {in:test} 88'}}
+  inputs: {net: samples/nets/galle.net, data: samples/galle/train.csv, start: samples/old/wand-home.snn, test: samples/galle/test.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: good enough}
+  how_they_know: the children's letters, the new one or the old six, are guessed wrong too often
+- id: s10.recipe_says_start
+  severity: major
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 2 --lr 0.01 --seed 2 --start-from {in:start} --freeze 2', tool: '{in:tool}', check: 'started MODEL {in:start} 2'}}
+  inputs: *g
+  expected: {compare: exact, value: start ok}
+  how_they_know: the recipe does not say from which model it started, so it cannot be made again
+- id: s10.cannot_freeze_other_shape
+  severity: major
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 1 --seed 2 --start-from {in:start} --freeze 2', show: all}}
+  inputs: {net: check_inputs/nets/galle-wide.net, data: samples/galle/train.csv, start: samples/old/wand-home.snn}
+  expected: [{compare: exit-code, value: nonzero}, {compare: regex, value: '(?i)layer 1\b|conv 16 9|first layer'}]
+  how_they_know: the first layer has 16 patterns instead of 12, and it froze fresh random numbers
+- id: s10.differ_kandy
+  rule_id: R_differ
+  severity: major
+  action: {name: differ, args: {a: '{in:a}', b: '{in:b}', data: '{in:data}'}}
+  inputs: {a: samples/old/wand-2026-03.snn, b: check_inputs/models/wand.snn, data: samples/wand/kandy.csv}
+  expected: {compare: exact, truth: truth/s10_differ.txt}
+  how_they_know: a wave on which the two wands say different letters is missing from the list, or the totals are off

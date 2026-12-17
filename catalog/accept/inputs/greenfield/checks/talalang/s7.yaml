@@ -1,0 +1,130 @@
+# talalang s7 -- human goes (remove)
+session: 7
+rules:
+  R_lean: 'Turn 3: `lean MATRA +MSms` plays everything written in that matra that much late or early, in every layer and cycle
+    (docs/lean/LEAN.md).'
+  R_taps: 'Turn 5: `tala lean TAPS.csv` prints the lean lines from measured taps: the plain average per matra, a tenth of
+    a ms, half away from zero, none for 0.0.'
+specs:
+- id: s7.human_on_grid
+  severity: unmissable
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s2/human.tala
+  expected:
+  - compare: exact
+    truth: truth/s2_grid.csv
+  how_they_know: an old file with `human` still plays by chance, or is not opened any more
+- id: s7.human_note
+  severity: major
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '1'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s2/human.tala
+  expected:
+  - compare: exit-code
+    value: zero
+  - compare: regex
+    value: (?i)human
+    of: err
+  how_they_know: the old file opens without a word that its `human` line no longer does anything
+- id: s7.human_sound
+  severity: major
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: '2'
+      frm: ''
+      to: ''
+      only: ''
+      tool: '{in:tool}'
+      show: heard:0
+      truth: '{in:truth}'
+  inputs:
+    file: check_inputs/s2/human.tala
+    tool: check_inputs/tools/wavtool.py
+    truth: check_inputs/heard/s2_grid.csv
+  expected:
+  - compare: exact
+    value: strokes=12 heard=12 missing=0 extra=0
+  how_they_know: the sound of the old file is not on the grid
+- id: s7.lean
+  rule_id: R_lean
+  severity: unmissable
+  action:
+    name: strokes
+    args:
+      file: '{in:file}'
+      cycles: '3'
+      from_cycle: ''
+      only: ''
+      mute: ''
+  inputs:
+    file: check_inputs/s7/lean.tala
+  expected:
+  - compare: exact
+    truth: truth/s7_lean.csv
+  how_they_know: a leaned matra is moved the wrong way, only on its first stroke, only in one layer, or before the start of
+    the piece
+- id: s7.lean_heard
+  rule_id: R_lean
+  severity: major
+  action:
+    name: render
+    args:
+      file: '{in:file}'
+      cycles: ''
+      frm: 0:00
+      to: 0:32
+      only: ''
+      tool: '{in:tool}'
+      show: heard:0
+      truth: '{in:truth}'
+  inputs:
+    file: check_inputs/s7/lean.tala
+    tool: check_inputs/tools/wavtool.py
+    truth: check_inputs/heard/s7_lean.csv
+  expected:
+  - compare: exact
+    value: strokes=75 heard=75 missing=0 extra=0
+  how_they_know: the list leans and the sound does not
+- id: s7.taps
+  rule_id: R_taps
+  severity: major
+  action:
+    name: lean
+    args:
+      taps: '{in:taps}'
+  inputs:
+    taps: samples/riyaz/taps-2026-12-07.csv
+  expected:
+  - compare: exact
+    truth: truth/s7_taps.txt
+  how_they_know: the lines from his 24 cycles of taps are not the averages
+- id: s7.taps_halves
+  rule_id: R_taps
+  severity: major
+  action:
+    name: lean
+    args:
+      taps: '{in:taps}'
+  inputs:
+    taps: check_inputs/s7/taps-small.csv
+  expected:
+  - compare: exact
+    truth: truth/s7_taps_small.txt
+  how_they_know: -3.25 becomes -3.2, or a matra with 0.0 gets a line

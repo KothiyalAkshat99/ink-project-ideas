@@ -1,0 +1,37 @@
+# kolamgrid s4 -- Mr. Pandian's printer (add). The PDF is read by check_inputs/tools/sheetcheck.py.
+session: 4
+rules:
+  R_answers: 'Turn 3: `--answers`, the solutions behind the puzzles (docs/DRAW.md).'
+  R_per: 'Turn 4: `--per-page` 1, 4 or 6.'
+specs:
+- id: s4.sheet
+  severity: unmissable
+  action: {name: sheet, args: {file: '{in:f}', per: '2', answers: 'no', tool: '{in:t}/sheetcheck.py'}}
+  inputs: {f: samples/books/first-test.txt, t: check_inputs/tools}
+  expected: {compare: exact, truth: truth/s4_first-test.txt}
+  how_they_know: "the machine cuts off the last row of dots, or Mr. Pandian's program says the file is damaged"
+- id: s4.titles
+  action: {name: sheet, args: {file: '{in:f}', per: '2', answers: 'no', tool: '{in:t}/sheetcheck.py'}}
+  inputs: {f: check_inputs/s4/titles.txt, t: check_inputs/tools}
+  expected: [{compare: regex, value: '\Aform=ok pages=3 a4=yes plain=yes margin=ok footers=ok$'}, {compare: regex, value: '^No\. 1.*Arjun \(8\), again'}, {compare: regex, value: '^No\. 5'}]
+  how_they_know: "a title with a bracket in it breaks the page, or a large puzzle runs over the edge"
+- id: s4.answers
+  rule_id: R_answers
+  severity: unmissable
+  action: {name: sheet, args: {file: '{in:f}', per: '2', answers: 'yes', tool: '{in:t}/sheetcheck.py'}}
+  inputs: {f: samples/books/first-test.txt, t: check_inputs/tools}
+  expected: {compare: exact, truth: truth/s4_answers.txt}
+  how_they_know: "the answers are on the same page as the puzzles, or the page numbers begin again"
+  timeout: 300
+- id: s4.six_on_a_page
+  rule_id: R_per
+  action: {name: sheet, args: {file: '{in:f}', per: '6', answers: 'no', tool: '{in:t}/sheetcheck.py'}}
+  inputs: {f: samples/books/first-test.txt, t: check_inputs/tools}
+  expected: {compare: exact, truth: truth/s4_six.txt}
+  how_they_know: "six on a page lie on top of each other or stick out"
+- id: s4.one_big
+  rule_id: R_per
+  action: {name: sheet, args: {file: '{in:f}', per: '1', answers: 'no', tool: '{in:t}/sheetcheck.py'}}
+  inputs: {f: samples/puzzles/street-20.txt, t: check_inputs/tools}
+  expected: {compare: regex, value: '\Aform=ok pages=1 a4=yes plain=yes margin=ok footers=ok\nNo\. 1'}
+  how_they_know: "a puzzle for the wall does not fit on its page"

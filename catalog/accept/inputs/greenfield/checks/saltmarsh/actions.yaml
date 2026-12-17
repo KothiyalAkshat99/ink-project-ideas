@@ -1,0 +1,63 @@
+# User actions for saltmarsh (more50 #2). The folder of the project holds docs/, maps/, notes/ and from their sessions nanny/,
+# saves/, logs/. Every run gets its keys from a file and its maps from a folder; what it writes goes to its own output folder.
+actions:
+  play:
+    does: '`saltmarsh play MAP --maps DIR --seed S --keys FILE --screen OUT [--tasks F] [--rahui F] [--save F]`'
+    args: {map: "name of a map in the folder", maps: absolute path of the folder with maps, seed: seed, keys: absolute path, tasks: "absolute path or ''", rahui: "absolute path or ''", show: "screen (the first 21 lines of OUT) | water (the 20 lines of marsh and the first three fields of line 21) | numbers (lines 21 and 22) | events (only the printed lines that start with `task `) | fish (the `pātiki-caught` line of the save)"}
+    result: as described under show
+  cut:
+    does: 'a run in two halves: play MAP with keys A and --save S, then `saltmarsh play --load S --keys B --save S2`, then `saltmarsh census S2`'
+    args: {map: name of a map, maps: absolute path, seed: seed, a: absolute path, b: absolute path}
+    result: the census
+  go_on:
+    does: '`saltmarsh play --load SAVE --maps DIR --keys K --save S2`, then `saltmarsh census S2`'
+    args: {save: absolute path, maps: absolute path, keys: absolute path}
+    result: the census
+  census:
+    does: '`saltmarsh census SAVE --maps DIR`; a refusal is returned as stdout+stderr with its exit code'
+    args: {save: absolute path, maps: absolute path}
+    result: everything printed
+  away:
+    does: '`saltmarsh away SAVE --maps DIR --days N --out S2`, then `saltmarsh census S2`'
+    args: {save: absolute path, maps: absolute path, days: N}
+    result: 'what away printed, then the census'
+  diary:
+    does: '`saltmarsh away SAVE --maps DIR --days N --diary --out S2`'
+    args: {save: absolute path, maps: absolute path, days: N}
+    result: 'the printed lines that start with `day `'
+  away_turns:
+    does: '`saltmarsh away SAVE --maps DIR --turns N --out S2 --stats`, then `saltmarsh census S2`'
+    args: {save: absolute path, maps: absolute path, turns: N, show: "census | stats (the `stats:` line of away)"}
+    result: as described under show
+  broken_kept:
+    does: 'a copy X of a broken save: `saltmarsh play --load X --keys K --save X`'
+    args: {save: absolute path, maps: absolute path, keys: absolute path}
+    result: '`rc=R kept=yes|no`, kept is whether X still has the same bytes'
+  kill_everywhere:
+    does: 'the battery: one run `play MAP --autosave N --save S --stats` without trouble tells file_ops=K and gives the census of the end; then for every k from 1 to K the same run with SALTMARSH_KILL_AT=k in an empty folder, then --load of what is there, the keys that are left, and the census'
+    args: {map: name of a map, maps: absolute path, seed: seed, keys: absolute path (every key is a turn), autosave: N}
+    result: '`steps=ok|too few died=ok|D of K lost=L broken=B different=D`: lost, runs that had said `saved turn T` and come back to an earlier turn or to nothing; broken, saves that do not load; different, runs that do not end like the one without trouble'
+  saves:
+    does: '`saltmarsh saves DIR --maps DIR`'
+    args: {dir: absolute path, maps: absolute path}
+    result: stdout
+  replay:
+    does: '`saltmarsh replay LOG --maps DIR --trace N`'
+    args: {log: absolute path, maps: absolute path, trace: N}
+    result: everything printed, exit code kept
+  builds:
+    does: 'three more builds of the same source with CMake, with CMAKE_CXX_FLAGS `-O0 -funsigned-char`, `-O3 -ffast-math -march=native`, `-O2 -fsanitize=address,undefined`; then `saltmarsh replay LOG --trace N` with each'
+    args: {log: absolute path, maps: absolute path, trace: N}
+    result: '`builds=3 different=D` (D is 0 when all three print the same), then what the first printed'
+  record:
+    does: '`saltmarsh play MAP --seed S --keys K --record OUT`'
+    args: {map: name of a map, maps: absolute path, seed: seed, keys: absolute path}
+    result: the log written
+  new_marshes:
+    does: '`saltmarsh new --seed S --size WxH --out F` for N seeds from FROM, then the judge check_inputs/tools/marshcheck.py'
+    args: {from: first seed, n: how many, size: WxH, tool: absolute path of marshcheck.py}
+    result: "the judge's lines"
+  new_twice:
+    does: '`saltmarsh new` twice with the same seed, then `saltmarsh play` on the new map with a few keys'
+    args: {seed: seed, size: WxH}
+    result: '`same=yes|no animals=yes|no` and the numbers line of the screen after the keys `...`'

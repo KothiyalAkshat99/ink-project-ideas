@@ -1,0 +1,223 @@
+# jamlink s1 -- what arrived (add)
+session: 1
+rules:
+  R_send: 'Turn 3: `send`: from a wav to packets (docs/PACKETS.md, 1.4).'
+  R_who: 'Turn 4: several musicians in one recording: `who` and `--who` (docs/PACKETS.md, 1.5).'
+specs:
+- id: s1.samedi
+  severity: unmissable
+  action:
+    name: play
+    args:
+      folder: '{in:folder}'
+      command: play samedi.rec o.wav
+      out: o.wav
+  inputs:
+    folder: samples
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s1_samedi.txt
+    - compare: exact
+      truth: truth/s1_samedi_from7.txt
+  how_they_know: 'Odile sounds as if she played under water: the mu-law table is wrong'
+  timeout: 600
+- id: s1.wrap
+  severity: unmissable
+  action:
+    name: play
+    args:
+      folder: '{in:folder}'
+      command: play wrap.rec o.wav
+      out: o.wav
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s1_wrap.txt
+    - compare: exact
+      truth: truth/s1_wrap_from7.txt
+  how_they_know: after number 65535 the music begins again at the front
+  timeout: 600
+- id: s1.late
+  severity: major
+  action:
+    name: play
+    args:
+      folder: '{in:folder}'
+      command: play late.rec o.wav
+      out: o.wav
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - any_of:
+    - compare: exact
+      truth: truth/s1_late.txt
+    - compare: exact
+      truth: truth/s1_late_from7.txt
+  how_they_know: the packet that arrived first is not the first one, and the beginning is lost
+  timeout: 600
+- id: s1.one
+  severity: major
+  action:
+    name: play
+    args:
+      folder: '{in:folder}'
+      command: play one.rec o.wav
+      out: o.wav
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_one.txt
+  how_they_know: one packet is not a recording
+  timeout: 600
+- id: s1.none
+  severity: major
+  action:
+    name: play
+    args:
+      folder: '{in:folder}'
+      command: play none.rec o.wav
+      out: o.wav
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_none.txt
+  how_they_know: an empty evening makes it fall over
+  timeout: 600
+- id: s1.not
+  severity: major
+  action:
+    name: refuse
+    args:
+      folder: '{in:folder}'
+      command: play not.rec o.wav
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: anything at all is taken for a recording
+- id: s1.loud
+  severity: unmissable
+  action:
+    name: send
+    args:
+      folder: '{in:folder}'
+      command: send loud.wav o.rec --who 3 --number 65500
+      out: o.rec
+  rule_id: R_send
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_loud.txt
+  how_they_know: the loudest sample turns over and clicks
+  timeout: 600
+- id: s1.short
+  severity: major
+  action:
+    name: send
+    args:
+      folder: '{in:folder}'
+      command: send short.wav o.rec
+      out: o.rec
+  rule_id: R_send
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_short.txt
+  how_they_know: the last notes are cut off
+  timeout: 600
+- id: s1.chunk
+  severity: major
+  action:
+    name: send
+    args:
+      folder: '{in:folder}'
+      command: send chunk.wav o.rec
+      out: o.rec
+  rule_id: R_send
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_chunk.txt
+  how_they_know: a wav from another program has one more chunk, and that is played as noise
+  timeout: 600
+- id: s1.stereo
+  severity: major
+  action:
+    name: refuse
+    args:
+      folder: '{in:folder}'
+      command: send stereo.wav o.rec
+  rule_id: R_send
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: a stereo file comes out at half speed
+- id: s1.rate
+  severity: major
+  action:
+    name: refuse
+    args:
+      folder: '{in:folder}'
+      command: send 48000.wav o.rec
+  rule_id: R_send
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: a file with 48000 is an octave too low
+- id: s1.who
+  severity: major
+  action:
+    name: who
+    args:
+      folder: '{in:folder}'
+      command: who two.rec
+  rule_id: R_who
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_who.txt
+  how_they_know: two people in one recording are one
+- id: s1.of
+  severity: major
+  action:
+    name: play
+    args:
+      folder: '{in:folder}'
+      command: play two.rec o.wav --who 200
+      out: o.wav
+  rule_id: R_who
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exact
+    truth: truth/s1_of.txt
+  how_they_know: the violin has pieces of the accordion in it
+  timeout: 600
+- id: s1.two
+  severity: major
+  action:
+    name: refuse
+    args:
+      folder: '{in:folder}'
+      command: play two.rec o.wav
+  rule_id: R_who
+  inputs:
+    folder: check_inputs/s1
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: it picks one of the two and says nothing

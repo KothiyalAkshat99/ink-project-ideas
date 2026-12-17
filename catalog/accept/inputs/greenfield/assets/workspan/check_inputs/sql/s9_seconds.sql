@@ -1,0 +1,11 @@
+SELECT span('2026-03-20 22:00:17', '2026-03-21 06:00:00'), span_minutes('2026-03-20 22:00:17/2026-03-20 22:01:47'), span_minutes('2026-03-20 22:00:17/2026-03-20 22:02:17'), typeof(span_minutes('2026-03-20 22:00:17/2026-03-20 22:02:17'));
+SELECT span('2026-03-20 22:00:60', '2026-03-21');
+SELECT span_union(v) FROM (SELECT '2026-03-20 22:00:17/2026-03-20 22:00:20' AS v UNION ALL SELECT '2026-03-20 22:00:20/2026-03-20 22:00:30');
+SELECT calendar('o', 'Mon-Fri 08:00-12:00 13:00-17:00'), worktime('o', '2026-03-04 08:00:30', '2026-03-04 09:00'), worktime('o', '2026-03-04 08:00:30', '2026-03-05 08:00:30'), is_work('o', '2026-03-04 11:59:59'), is_work('o', '2026-03-04 12:00:00');
+SELECT work_after('o', '2026-03-04 08:00:30', 1.5), work_after('o', '2026-03-04 11:59:45', 1), work_after('o', '2026-03-04 08:00', 0.01), work_after('o', '2026-03-04 08:00', 90.5);
+SELECT minutes FROM work_spans('o', '2026-03-04 11:59:45', '2026-03-04 13:00:15');
+CREATE VIRTUAL TABLE stops USING spanindex;
+INSERT INTO stops(id, start, stop) VALUES (1, '2026-03-04 11:59:45', '2026-03-04 13:00:15'), (2, '2026-03-04 11:59:46', '2026-03-04 12:00');
+SELECT * FROM stops WHERE start <= '2026-03-04 11:59:45' AND stop > '2026-03-04 13:00';
+SELECT * FROM stops WHERE start > '2026-03-04 11:59:45';
+SELECT start, stop FROM stops_data ORDER BY id;

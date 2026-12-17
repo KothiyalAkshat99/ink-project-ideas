@@ -1,0 +1,49 @@
+# sproutnet s4: power cuts (HARD H10). Judged on the bytes of the finished model after a cut at many steps.
+session: 4
+rules:
+  R_cut_save: 'Turn 3: with `SPROUT_CUT_SAVE=k` the program dies halfway through writing the k-th save (exit code 75); --resume then uses the save before it.'
+  R_cut_best: 'Turn 4: a night with --watch and --keep-best that was cut keeps the epoch it would have kept.'
+  R_go_on: 'Turn 5: a finished training goes on with --resume and a larger --epochs, and ends as if it had been that long from the start.'
+specs:
+- id: s4.cut_anywhere
+  severity: unmissable
+  action: &sweep {name: cut_sweep, args: {net: '{in:net}', data: '{in:data}', options: --epochs 5 --lr 0.02 --decay 0.8 --seed 19, every: '7', var: SPROUT_CUT_AT, cuts: '1,6,8,15,17,18,19,35,36,50,52,69,85', resume_extra: '', tool: '{in:tool}', show: same}}
+  inputs: &w {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: after a power cut and --resume the model is not, byte for byte, the one she gets without a cut (the push from earlier steps, the order of the rows or the lowered lr were lost)
+- id: s4.cuts_really_cut
+  severity: major
+  action: {name: cut_sweep, args: {net: '{in:net}', data: '{in:data}', options: --epochs 5 --lr 0.02 --decay 0.8 --seed 19, every: '7', var: SPROUT_CUT_AT, cuts: '1,6,8,15,17,18,19,35,36,50,52,69,85', resume_extra: '', tool: '{in:tool}', show: cuts}}
+  inputs: *w
+  expected: {compare: exact, value: 13 of 13 ended with 75}
+  how_they_know: SPROUT_CUT_AT=k does not stop the training at step k with exit code 75
+- id: s4.cut_at_epoch_ends
+  severity: major
+  action: {name: cut_sweep, args: {net: '{in:net}', data: '{in:data}', options: --epochs 3 --batch 50 --lr 0.1 --decay 0.5 --seed 2, every: '11', var: SPROUT_CUT_AT, cuts: '11,12,13,22,23,24,33', resume_extra: '', tool: '{in:tool}', show: same}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: a save that falls exactly on the end of an epoch makes --resume repeat or skip an epoch
+- id: s4.cut_while_saving
+  rule_id: R_cut_save
+  severity: unmissable
+  action: {name: cut_sweep, args: {net: '{in:net}', data: '{in:data}', options: --epochs 4 --lr 0.02 --decay 0.8 --seed 19, every: '9', var: SPROUT_CUT_SAVE, cuts: '1,2,3,5,7', resume_extra: '', tool: '{in:tool}', show: same}}
+  inputs: *w
+  expected: {compare: exact, value: all the same}
+  how_they_know: the cut came while it was writing MODEL.part and the whole night is gone, or it goes on from a half-written file
+- id: s4.cut_with_keep_best
+  rule_id: R_cut_best
+  severity: major
+  action: {name: cut_sweep, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 8 --lr 0.2 --seed 1 --watch {in:watch} --keep-best', every: '10', var: SPROUT_CUT_AT, cuts: '60,120,172,225,262,278', resume_extra: '', tool: '{in:tool}', show: same}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, watch: samples/calls/test.csv, tool: check_inputs/tools/snn.py}
+  expected:
+  - any_of:
+    - {compare: exact, value: all the same}
+    - {compare: contains, value: hold-back, of: all}
+  how_they_know: the best epoch was before the cut and the resumed run has forgotten it
+- id: s4.go_on_longer
+  rule_id: R_go_on
+  severity: major
+  action: {name: go_on, args: {net: '{in:net}', data: '{in:data}', options: --lr 0.02 --decay 0.9 --seed 3, short: '3', long: '7', tool: '{in:tool}'}}
+  inputs: *w
+  expected: {compare: exact, value: all the same}
+  how_they_know: three epochs and then four more are not the same as seven

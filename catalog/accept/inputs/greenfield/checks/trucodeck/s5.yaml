@@ -1,0 +1,52 @@
+# trucodeck s5 -- El Zorro (add, HARD H21). Judged by check_inputs/tools/juez.py from the saved matches, never by the product's own count.
+session: 5
+rules:
+  R_lies: 'Turn 3: he lies now and then: some of his trucos are said with nothing, and not most of them.'
+  R_play_zorro: 'Turn 4: `match --rival zorro`, with flor too.'
+specs:
+- id: s5.beats_manso
+  severity: unmissable
+  action: {name: arena_judged, args: {a: zorro, b: manso, n: '300', seed: '7000', meta: '70', tool: '{in:t}/juez.py'}}
+  inputs: {t: check_inputs/tools}
+  expected: {compare: regex, value: 'meta 70%: si'}
+  how_they_know: "after 300 matches the Zorro has not won 70 of every 100 against the Manso"
+  timeout: 900
+- id: s5.matches_are_truco
+  severity: unmissable
+  action: {name: arena_judged, args: {a: zorro, b: manso, n: '300', seed: '7000', meta: '70', tool: '{in:t}/juez.py'}}
+  inputs: {t: check_inputs/tools}
+  expected: {compare: regex, value: 'partidas=300/300 legales=300 repartos=300 rivales=300'}
+  how_they_know: "some of the arena's matches are not truco: a play against the rules, cards that do not come from the seed, or a Manso who does not play like the Manso"
+  timeout: 900
+- id: s5.beats_timbero
+  severity: unmissable
+  action: {name: arena_judged, args: {a: zorro, b: timbero, n: '300', seed: '8000', meta: '75', tool: '{in:t}/juez.py'}}
+  inputs: {t: check_inputs/tools}
+  expected: [{compare: regex, value: 'meta 75%: si'}, {compare: regex, value: 'partidas=300/300 legales=300 repartos=300 rivales=300'}]
+  how_they_know: "against somebody who throws a die the Zorro should win three of every four, and he does not"
+  timeout: 900
+- id: s5.budget
+  action: {name: arena_judged, args: {a: zorro, b: manso, n: '300', seed: '7000', meta: '70', tool: '{in:t}/juez.py'}}
+  inputs: {t: check_inputs/tools}
+  expected: {compare: regex, value: 'nodes_max=(?:[1-9]\d{0,3}|1\d{4}|20000)\b'}
+  how_they_know: "one decision of the Zorro goes through more than 20000 cards: on the bar's notebook you go for a beer meanwhile"
+  timeout: 900
+- id: s5.does_not_look
+  severity: unmissable
+  action: {name: machine_twins, args: {deals: '{in:d}', pairs: '20', script: '{in:s}', rival: zorro}}
+  inputs: {d: check_inputs/s3/mellizas.txt, s: check_inputs/s3/mellizas-script.txt}
+  expected: {compare: exact, value: 'pares=20 entradas=20 jugadas=20 vacias=0'}
+  how_they_know: "the Zorro answers one thing when Joaco holds rubbish and another when he holds the anchos, before seeing a card"
+- id: s5.lies
+  rule_id: R_lies
+  action: {name: arena_judged, args: {a: zorro, b: manso, n: '300', seed: '7000', meta: '70', tool: '{in:t}/juez.py'}}
+  inputs: {t: check_inputs/tools}
+  expected: {compare: regex, value: 'mentiras entre 8 y 40 de 100: si'}
+  how_they_know: "every time the Zorro says truco he has it, or he never has it: either way you know what to do"
+  timeout: 900
+- id: s5.zorro_same_seed
+  rule_id: R_play_zorro
+  action: {name: match, args: {seed: '930', to: '30', opts: '--flor', rival: zorro, script: '{in:s}', script2: '', dichos: '', show: replay}}
+  inputs: {s: check_inputs/s5/primera.txt}
+  expected: [{compare: regex, value: '\Apartida Joaco / Zorro a 30\nmano 1 \(J1\)\nJ1 '}, {compare: same-bytes-twice}]
+  how_they_know: "the same seed and the same entries give two different Zorros"

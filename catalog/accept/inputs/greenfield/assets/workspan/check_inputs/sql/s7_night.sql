@@ -1,0 +1,18 @@
+SELECT span_minutes(17);
+SELECT span_minutes(x'6c6f6f6d'), 1;
+SELECT span('7.30', '2026-03-20');
+SELECT span(20260320, '2026-03-21');
+SELECT span_minutes('Bugun soat yettidan boshlab loom ikki yuz o''n ikki to''xtab turibdi, sababini hech kim bilmaydi');
+SELECT span('ЎзбекистонЎзбекистонЎзбекистонЎзбекистонЎзбекистон', '2026-03-20');
+SELECT span_minutes('a' || 'ЎзбекистонЎзбекистонЎзбекистонЎзбекистонЎзбекистон');
+WITH RECURSIVE r(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM r WHERE i < 99999) SELECT length(span_union(strftime('%Y-%m-%d %H:%M', '2026-01-01', '+' || (2 * i) || ' minutes') || '/' || strftime('%Y-%m-%d %H:%M', '2026-01-01', '+' || (2 * i + 1) || ' minutes'))) FROM r;
+SELECT calendar('long', 'Mon 08:00-09:00' || replace(hex(zeroblob(60000)), '0', ' ;Mon 10:00-11:00')), worktime('long', '2026-03-02', '2026-03-09');
+SELECT calendar('hall', 'Mon-Sat 06:00-14:00'), calendar('fine', 'Mon 06:00-07:00');
+UPDATE workspan_calendar SET rule = 'Mno 06:00-14:00' WHERE name = 'hall';
+SELECT worktime('hall', '2026-03-01', '2026-03-09');
+SELECT * FROM work_spans('hall', '2026-03-01', '2026-03-09');
+SELECT calendar_text('hall');
+SELECT worktime('fine', '2026-03-01', '2026-03-09');
+SELECT calendar('hall', 'Mon 06:00-14:00'), worktime('hall', '2026-03-01', '2026-03-09'), holiday('hall', '2026-03-05', 'x');
+UPDATE workspan_holiday SET day = 'Navruz';
+SELECT is_work('hall', '2026-03-02 10:00');

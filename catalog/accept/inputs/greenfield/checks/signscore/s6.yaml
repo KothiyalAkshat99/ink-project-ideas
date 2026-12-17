@@ -1,0 +1,91 @@
+# signscore s6 -- Nobody gets stars (remove). Truth: gen/signref.py from docs/NO-STARS.md
+session: 6
+rules:
+  R_clean: 'Turn 3: `clean FILE --out NEW` copies a file without its star lines.'
+specs:
+- id: s6.level_gone
+  severity: unmissable
+  action:
+    name: level
+    args:
+      file: '{in:f}'
+  inputs:
+    f: samples/signs/class.sig
+  expected:
+  - compare: exit-code
+    value: nonzero
+  how_they_know: somebody in the class still gets a sheet with stars
+- id: s6.old_files
+  severity: unmissable
+  action:
+    name: read
+    args:
+      file: '{in:f}'
+      name: ''
+      zurda: 'no'
+  inputs:
+    f: samples/signs/with-stars.sig
+  expected:
+  - compare: exact
+    truth: truth/s6_read.txt
+  how_they_know: the files with stars, all of last year, cannot be read any more
+- id: s6.star_elsewhere
+  severity: major
+  action:
+    name: mistakes
+    args:
+      file: '{in:f}'
+  inputs:
+    f: check_inputs/s6/bad-star.sig
+  expected:
+  - compare: exit-code
+    value: nonzero
+  - compare: regex
+    value: \A(?:(?!\S*\.sig:\d+:\d+:).*\n)*\S*\.sig:3:3:.*\n(?:(?!\S*\.sig:\d+:\d+:).*\n)*\S*\.sig:6:3:.*\n(?:(?!\S*\.sig:\d+:\d+:).*\n)*(?!\S*\.sig:\d+:\d+:).*\Z
+    of: all
+  how_they_know: a line that begins with a star is swallowed wherever it stands
+- id: s6.clean_class
+  rule_id: R_clean
+  severity: major
+  action:
+    name: rewrite
+    args:
+      command: clean
+      file: '{in:f}'
+      show: file
+  inputs:
+    f: samples/signs/with-stars.sig
+  expected:
+  - compare: exact
+    truth: truth/s6_class_clean.txt
+  how_they_know: cleaning changes more than the stars
+- id: s6.clean_odd
+  rule_id: R_clean
+  severity: major
+  action:
+    name: rewrite
+    args:
+      command: clean
+      file: '{in:f}'
+      show: file
+  inputs:
+    f: check_inputs/s6/stars.sig
+  expected:
+  - compare: exact
+    truth: truth/s6_clean.txt
+  how_they_know: a comment with a star is cleaned away too
+- id: s6.clean_said
+  rule_id: R_clean
+  severity: major
+  action:
+    name: rewrite
+    args:
+      command: clean
+      file: '{in:f}'
+      show: said
+  inputs:
+    f: check_inputs/s6/stars.sig
+  expected:
+  - compare: exact
+    value: 'stars gone: 2'
+  how_they_know: she does not know how many there were

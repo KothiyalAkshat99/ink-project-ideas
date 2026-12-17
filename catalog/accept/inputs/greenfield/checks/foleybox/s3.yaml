@@ -1,0 +1,187 @@
+# foleybox s3 -- never twice the same step (reliability, HARD H10)
+session: 3
+rules:
+  R_play: 'Turn 4: `foley play SCRIPT --patches DIR --out FILE.wav` mixes a little script, as in docs/variation/play.txt.'
+specs:
+- id: s3.orders
+  severity: unmissable
+  action:
+    name: orders
+    args:
+      seed: '4294967295'
+      patches: '{in:patches}'
+  inputs:
+    patches: samples/patches
+  expected:
+  - compare: exact
+    value: all the same
+  how_they_know: in another order or with others the step sounds different, and the tester cannot play back what she heard
+- id: s3.vary_freq
+  severity: unmissable
+  action:
+    name: spread
+    args:
+      plain: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60
+      varied: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60; vary freq 12
+      what: freq
+      percent: '12'
+      tool: '{in:tool}'
+  inputs: &id001
+    tool: check_inputs/tools/eartool.py
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: freq leaves its range, or hardly moves, or goes up with the seed
+- id: s3.vary_gain
+  severity: major
+  action:
+    name: spread
+    args:
+      plain: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60
+      varied: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60; vary gain 30
+      what: gain
+      percent: '30'
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: gain leaves its range, or hardly moves, or goes up with the seed
+- id: s3.vary_release
+  severity: major
+  action:
+    name: spread
+    args:
+      plain: patch a; layer; freq 500; attack 0; release 400; gain 60
+      varied: patch a; layer; freq 500; attack 0; release 400; gain 60; vary release 40
+      what: release
+      percent: '40'
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: release leaves its range, or hardly moves, or goes up with the seed
+- id: s3.vary_start
+  severity: major
+  action:
+    name: spread
+    args:
+      plain: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60
+      varied: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60; vary start 80
+      what: start
+      percent: '80'
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: start leaves its range, or hardly moves, or goes up with the seed
+- id: s3.plain
+  severity: major
+  action:
+    name: pair
+    args:
+      first: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60
+      second: patch a; layer; freq 500; attack 5; hold 300; release 60; gain 60
+      seeds: 1 77
+      ask: same @1 @2
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: without vary the seed changes a sound
+- id: s3.noise_seed
+  severity: major
+  action:
+    name: pair
+    args:
+      first: patch a; layer; wave noise; attack 5; hold 800; release 100
+      second: patch a; layer; wave noise; attack 5; hold 800; release 100
+      seeds: 1 2
+      ask: different @1 @2
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: the same hiss with every seed
+- id: s3.same_noise
+  severity: unmissable
+  action:
+    name: pair
+    args:
+      first: patch a; layer; wave noise; attack 5; hold 800; release 100; vary gain 20
+      second: patch a; layer; wave noise; attack 5; hold 800; release 100; vary gain 20
+      seeds: 4000000000 4000000000
+      ask: same @1 @2
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: the same seed, another sound
+- id: s3.own_layers
+  severity: major
+  action:
+    name: pair
+    args:
+      first: patch a; layer; gain 45; wave noise; attack 5; hold 800; release 100; layer; gain 45; wave noise; attack 5; hold
+        800; release 100
+      second: patch a; layer; gain 90; wave noise; attack 5; hold 800; release 100
+      seeds: 0 0
+      ask: own @1 @2
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: two layers of noise are one louder layer
+- id: s3.own_strikes
+  severity: major
+  action:
+    name: sound
+    args:
+      patch: patch a; layer; wave noise; attack 0; hold 90; release 10; repeat 2 100
+      ask: ownstrikes 100 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: 'both strikes are the same one: a machine gun'
+- id: s3.more_layers
+  severity: major
+  action:
+    name: pair
+    args:
+      first: patch a; layer; wave noise; attack 5; hold 800; release 100; vary gain 40; vary start 30
+      second: patch a; layer; wave noise; attack 5; hold 800; release 100; vary gain 40; vary start 30; layer; gain 0; vary
+        freq 20; release 5
+      seeds: 9 9
+      ask: same @1 @2
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: she adds a layer, and the others change
+- id: s3.play
+  rule_id: R_play
+  severity: major
+  action:
+    name: play
+    args:
+      stats: 'no'
+      script: '{in:script}'
+      patches: '{in:patches}'
+      tool: '{in:tool}'
+  inputs:
+    script: check_inputs/s3/few.txt
+    patches: check_inputs/patches
+    tool: check_inputs/tools/eartool.py
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: in the script a sound begins late or is another one than alone

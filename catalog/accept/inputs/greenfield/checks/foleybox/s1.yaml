@@ -1,0 +1,110 @@
+# foleybox s1 -- a beep without a click (add)
+session: 1
+rules:
+  R_errors: 'Turn 3: a wrong patch: exit 2, no WAV, and FILE:LINE: on stderr, as in docs/patch/errors.txt.'
+specs:
+- id: s1.sine
+  severity: unmissable
+  action:
+    name: sound
+    args:
+      patch: patch a; layer; wave sine; freq 440; attack 50; hold 200; release 300; gain 100
+      ask: tone sine 440 100 0 50 200 300 @
+      tool: '{in:tool}'
+  inputs: &id001
+    tool: check_inputs/tools/eartool.py
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: a beep of another pitch or length, or with a click
+- id: s1.triangle
+  severity: major
+  action:
+    name: sound
+    args:
+      patch: patch a; layer; wave triangle; freq 196; attack 80; hold 300; release 250; gain 50
+      ask: tone triangle 196 50 0 80 300 250 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: half the gain is not half as loud, or the triangle is a sine
+- id: s1.saw
+  severity: major
+  action:
+    name: sound
+    args:
+      patch: patch a; layer; wave saw; freq 110; attack 40; hold 400; release 200; gain 80
+      ask: tone saw 110 80 0 40 400 200 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: the saw is missing half its harmonics
+- id: s1.square_late
+  severity: major
+  action:
+    name: sound
+    args:
+      patch: patch a; layer; start 120; wave square; freq 150; attack 40; hold 400; release 160; gain 70
+      ask: tone square 150 70 120 40 400 160 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: there is sound before the start, or a square of another shape
+- id: s1.defaults
+  severity: major
+  action:
+    name: sound
+    args:
+      patch: patch a; layer
+      ask: length 102 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: what is left out is something else than on her page
+- id: s1.short
+  severity: unmissable
+  action:
+    name: sound
+    args:
+      patch: patch a; layer; freq 900; attack 3; hold 20; release 12; gain 90
+      ask: tone sine 900 90 0 3 20 12 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: short sounds end in a click
+- id: s1.longest
+  severity: major
+  action:
+    name: sound
+    args:
+      patch: patch a; layer; release 30; layer; start 400; hold 7; attack 0; release 55
+      ask: length 462 @
+      tool: '{in:tool}'
+  inputs: *id001
+  expected:
+  - compare: exact
+    value: ok
+  how_they_know: the file ends with the first layer
+- id: s1.mistakes
+  rule_id: R_errors
+  severity: major
+  action:
+    name: mistakes
+    args:
+      file: '{in:file}'
+  inputs:
+    file: check_inputs/s1/broken.txt
+  expected:
+  - compare: exact
+    truth: truth/s1/lines.txt
+  how_they_know: she looks for a typing error for an hour

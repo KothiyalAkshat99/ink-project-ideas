@@ -1,0 +1,8 @@
+; numbers that are not in the table
+        set r0, 5
+        .byte 0x0F, 0x01, 7, 7
+        .byte 0x61, 0x10, 0xFF, 0xFF
+        .byte 0x45, 0x01, 0x00, 0x00
+        .byte 0xFF, 0, 0, 0
+        addi r0, 1
+        .byte 4, 0x33, 1, 2

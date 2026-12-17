@@ -1,0 +1,12 @@
+SELECT worktime('ofice', '2026-03-04', '2026-03-05');
+SELECT calendar('office', 'Mon-Fri 08:00-17:00');
+SELECT calendar('office', 'Mon-Fri 08:00-12:00;Stu 08:00-13:00');
+SELECT calendar('office', '8-12');
+SELECT calendar('office', 'Mon 8-12');
+SELECT calendar('office', 'Mon 08:00-08:60');
+SELECT calendar('office', 'Mon-Fry 08:00-09:00');
+SELECT worktime('office', '2026-03-02', '2026-03-03');
+SELECT worktime('office', '2026-03-05', '2026-03-04');
+SELECT worktime('ofice', '2026-03-04', '2026-03-05');
+SELECT work_after('office', '2026-03-04', -5);
+SELECT is_work('office', 'noon');

@@ -1,0 +1,157 @@
+# pebblevm s2 -- what did he press (support)
+session: 2
+rules:
+  R_cart: 'Turn 3: `pebble pack` makes a cartridge, and a cartridge runs like its source, as in docs/tapes/cart.txt.'
+specs:
+- id: s2.surf
+  severity: unmissable
+  action:
+    name: run
+    args:
+      frames: '1500'
+      show: state screen
+      game: '{in:game}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/surf.s
+    keys: check_inputs/s2/good.txt
+  expected:
+  - compare: exact
+    truth: truth/s2/surf.txt
+  how_they_know: with the same keys it is another game
+- id: s2.dot
+  severity: unmissable
+  action:
+    name: run
+    args:
+      frames: '120'
+      show: state screen
+      game: '{in:game}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/dot.s
+    keys: check_inputs/s2/walk.txt
+  expected:
+  - compare: exact
+    truth: truth/s2/dot.txt
+  how_they_know: two keys at once, or one that is let go, are lost
+- id: s2.when
+  severity: major
+  action:
+    name: run
+    args:
+      frames: '100'
+      show: state screen
+      game: '{in:game}'
+      keys: '{in:keys}'
+  inputs:
+    game: check_inputs/s2/keys.s
+    keys: check_inputs/s2/walk.txt
+  expected:
+  - compare: exact
+    truth: truth/s2/keys.txt
+  how_they_know: the keys come one frame late, or cannot be overwritten
+- id: s2.wrong_key
+  severity: major
+  action:
+    name: refuse
+    args:
+      game: '{in:game}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/surf.s
+    keys: check_inputs/s2/wrong.txt
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: exact
+    value: '3'
+  how_they_know: a key that does not exist is ignored
+- id: s2.backwards
+  severity: major
+  action:
+    name: refuse
+    args:
+      game: '{in:game}'
+      keys: '{in:keys}'
+  inputs:
+    game: samples/games/surf.s
+    keys: check_inputs/s2/back.txt
+  expected:
+  - compare: exit-code
+    value: 2
+  - compare: exact
+    value: '4'
+  how_they_know: a tape that goes back in time is played
+- id: s2.pack_surf
+  rule_id: R_cart
+  severity: major
+  action:
+    name: pack
+    args:
+      title: SURF (Durban)
+      game: '{in:game}'
+  inputs:
+    game: samples/games/surf.s
+  expected:
+  - compare: exact
+    truth: truth/s2/surf.hex
+  how_they_know: the cartridge is not the one the others can read
+- id: s2.pack_letters
+  rule_id: R_cart
+  severity: major
+  action:
+    name: pack
+    args:
+      title: Ünï
+      game: '{in:game}'
+  inputs:
+    game: check_inputs/s1/letters.s
+  expected:
+  - compare: exact
+    truth: truth/s2/letters.hex
+  how_they_know: the cartridge is not the one the others can read
+- id: s2.pack_title
+  rule_id: R_cart
+  severity: major
+  action:
+    name: pack
+    args:
+      title: a title that is far too long
+      game: '{in:game}'
+  inputs:
+    game: samples/games/surf.s
+  expected:
+  - compare: exit-code
+    value: 2
+  how_they_know: the title is cut
+- id: s2.cart
+  rule_id: R_cart
+  severity: major
+  action:
+    name: run
+    args:
+      frames: '1500'
+      show: state screen
+      game: '{in:game}'
+      keys: '{in:keys}'
+  inputs:
+    game: check_inputs/s2/surf.cart
+    keys: check_inputs/s2/good.txt
+  expected:
+  - compare: exact
+    truth: truth/s2/surf.txt
+  how_they_know: from the cartridge it plays differently
+- id: s2.bent
+  rule_id: R_cart
+  severity: major
+  action:
+    name: refuse
+    args:
+      game: '{in:game}'
+  inputs:
+    game: check_inputs/s2/bent.cart
+  expected:
+  - compare: exit-code
+    value: 2
+  how_they_know: a damaged cartridge runs

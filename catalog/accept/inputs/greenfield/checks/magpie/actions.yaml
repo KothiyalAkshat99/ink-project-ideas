@@ -1,0 +1,102 @@
+# Abstract user actions for magpie. Every action makes its own stores in a folder `a` under the output folder; the notes are never changed. TOOL is check_inputs/tools/magcheck.py, run with
+# `python3 TOOL ...`; return what it prints, unchanged. MAKER is check_inputs/tools/make_archive.py. A QUERY is one single argument, with its quotes and spaces.
+actions:
+  find:
+    does: "`magpie index NOTES --store STORE`, then `magpie find --store STORE QUERY OPTIONS`"
+    args:
+      notes: absolute path of the notes folder
+      query: the question, one argument
+      options: "'' or '--limit 40'"
+    result: stdout of find
+  index_says:
+    does: "`magpie index NOTES --store STORE`, and if THEN is given `magpie index THEN` into the same store"
+    args:
+      notes: absolute path of the notes folder
+      then: "absolute path of the later state of that folder, or ''"
+    result: stderr of the last index
+  find_after:
+    does: "indexes NOTES, then THEN into the same store, then find"
+    args:
+      notes: absolute path of the notes folder
+      then: absolute path of its later state
+      query: the question, one argument
+      options: find options
+    result: stdout of find
+  recent:
+    does: "indexes NOTES, runs `magpie find` for every question of QUERIES (separated by ' | '), then `magpie recent --store STORE`"
+    args:
+      notes: absolute path of the notes folder
+      queries: questions separated by ' | '
+    result: stdout of recent; if it fails, stdout and stderr with its exit code
+  stopped:
+    does: "`python3 TOOL sweep PROGRAM NOTES THEN WORKFOLDER`"
+    args:
+      notes: absolute path of the notes folder
+      then: absolute path of its later state
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  not_bigger:
+    does: "indexes NOTES, then THEN into the same store, then `python3 TOOL fresh PROGRAM THEN STORE ANOTHERSTORE`"
+    args:
+      notes: absolute path of the notes folder
+      then: absolute path of its later state
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  browse:
+    does: "indexes NOTES, then `magpie browse --store STORE --keys KEYS --dump DUMP`"
+    args:
+      notes: absolute path of the notes folder
+      keys: absolute path of the file with keys
+    result: the dump file
+  forget:
+    does: "indexes NOTES, asks QUERY once, `magpie forget --store STORE --source SOURCE`, then the steps in THEN one after the other (index: index NOTES again into the same store; remember: `magpie remember --store STORE --source SOURCE`)"
+    args:
+      notes: absolute path of the notes folder
+      source: the source, one argument
+      then: "'' or 'index' or 'remember index'"
+      show: "says (stdout of forget) | traces (`python3 TOOL traces STORE NOTES SOURCE`) | find (`magpie find --store STORE QUERY --limit 100`)"
+      query: the question, one argument
+      tool: absolute path of TOOL
+    result: what SHOW says
+  forget_stopped:
+    does: "`python3 TOOL forget-sweep PROGRAM NOTES SOURCE WORKFOLDER`"
+    args:
+      notes: absolute path of the notes folder
+      source: the source, one argument
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  like:
+    does: "indexes NOTES, then `magpie like --store STORE NOTE OPTIONS`"
+    args:
+      notes: absolute path of the notes folder
+      note: path of a note inside the notes folder
+      options: "'' or '--limit 8'"
+    result: stdout
+  archive_find:
+    does: "`python3 MAKER PIECES COUNT SEED`, indexes the folder PIECES into a store, then find"
+    args:
+      maker: absolute path of MAKER
+      count: how many pieces
+      seed: the seed
+      query: the question, one argument
+    result: stdout of find
+  archive_reads:
+    does: "the same store, then `python3 TOOL reads PROGRAM STORE QUERY MOST`"
+    args:
+      maker: absolute path of MAKER
+      count: how many pieces
+      seed: the seed
+      query: the question, one argument
+      most: the most bytes allowed
+      tool: absolute path of TOOL
+    result: what TOOL prints
+  several:
+    does: "indexes NOTES_A into the store with the first name in NAMES and NOTES_B, if given, into the one with the second; with FORGET, forgets that source in the first; then `magpie find --store FIRST --store SECOND QUERY OPTIONS`, the stores side by side in one folder. Without NOTES_B the second store does not exist"
+    args:
+      notes_a: absolute path of a notes folder
+      notes_b: "absolute path of another, or ''"
+      names: two store names separated by a space
+      query: the question, one argument
+      options: find options
+      forget: "a source, or ''"
+    result: stdout of find, with its exit code

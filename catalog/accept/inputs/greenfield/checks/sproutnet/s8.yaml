@@ -1,0 +1,50 @@
+# sproutnet s8: all cores, the same bytes (HARD H5)
+session: 8
+rules:
+  R_threads_resume: 'Turn 3: a night started with one number of threads can go on with another after a cut, and ends with the same file.'
+specs:
+- id: s8.wand_1_and_8
+  severity: unmissable
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 6 --lr 0.02 --seed 9, options_b: --epochs 6 --lr 0.02 --seed 9 --threads 8, tool: '{in:tool}', verb: equal}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: with eight threads the wand file is not the one she gets with one
+- id: s8.wand_8_and_3
+  severity: major
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 6 --lr 0.02 --seed 9 --threads 8, options_b: --epochs 6 --lr 0.02 --seed 9 --threads 3, tool: '{in:tool}', verb: equal}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: three threads and eight threads give two models
+- id: s8.birds_odd_batch
+  severity: major
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 5 --batch 37 --decay 0.9 --seed 12 --threads 1, options_b: --epochs 5 --batch 37 --decay 0.9 --seed 12 --threads 5, tool: '{in:tool}', verb: equal}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: a batch of 37 over five threads adds up in another order
+- id: s8.more_threads_than_rows
+  severity: major
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 2 --batch 3 --seed 12, options_b: --epochs 2 --batch 3 --seed 12 --threads 8, tool: '{in:tool}', verb: equal}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: three rows a step and eight threads, and the file differs or it hangs
+- id: s8.threads_do_work
+  severity: major
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: --epochs 1 --batch 8 --lr 0.001 --seed 5 --threads 4 --stats, show: thread_rows, tool: '{in:tool}'}}
+  inputs: {net: samples/nets/dawn.net, data: samples/dawn/dawn.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: regex, value: '\A[1-5],[1-5],[1-5],[1-5]\s*\Z'}
+  how_they_know: she gives it four threads and one does all the rows
+  timeout: 900
+- id: s8.dawn_threads_and_mem
+  severity: major
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 1 --batch 4 --lr 0.001 --seed 5, options_b: --epochs 1 --batch 4 --lr 0.001 --seed 5 --threads 2 --mem 48M, tool: '{in:tool}', verb: equal}}
+  inputs: {net: samples/nets/dawn.net, data: samples/dawn/dawn.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: threads together with --mem give another model
+  timeout: 900
+- id: s8.resume_with_other_threads
+  rule_id: R_threads_resume
+  severity: major
+  action: {name: cut_sweep, args: {net: '{in:net}', data: '{in:data}', options: --epochs 5 --lr 0.02 --decay 0.8 --seed 19, every: '7', var: SPROUT_CUT_AT, cuts: '16,40,77', resume_extra: --threads 4, tool: '{in:tool}', show: same}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: started on one core, finished on four after the cut, and the file is another one

@@ -1,0 +1,42 @@
+# sproutnet s2: the wand needs layers that slide
+session: 2
+rules:
+  R_wide_conv: 'Turn 6: a conv or pool wider than what comes into it is refused with the line of the net file, before training.'
+specs:
+- id: s2.wand_learns
+  severity: unmissable
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: --epochs 30 --lr 0.02 --seed 7, tool: '{in:tool}', check: 'atleast MODEL {in:test} 92'}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, test: check_inputs/wand-unseen.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: good enough}
+  how_they_know: letters that start a little later than usual are still guessed wrong, as with the flat net
+- id: s2.wand_learns_other_seed
+  severity: major
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: --epochs 30 --lr 0.02 --seed 1234, tool: '{in:tool}', check: 'atleast MODEL {in:test} 92'}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, test: check_inputs/wand-unseen.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: good enough}
+  how_they_know: it only works with her lucky seed
+- id: s2.eval_known_wand
+  severity: unmissable
+  action: {name: eval, args: {model: '{in:model}', data: '{in:data}'}}
+  inputs: {model: check_inputs/models/wand.snn, data: samples/wand/kandy.csv}
+  expected: {compare: exact, truth: truth/s2_eval_wand.txt}
+  how_they_know: eval on a wand model in the form of docs/WAND.md gives another score than working it out from the file (patterns laid the wrong way round, steps padded, leftover steps counted)
+- id: s2.eval_own_wand
+  severity: major
+  action: {name: train_eval, args: {net: '{in:net}', data: '{in:data}', options: --epochs 4 --lr 0.02 --seed 5, test: '{in:test}', tool: '{in:tool}'}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, test: samples/wand/test.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: same}
+  how_they_know: eval and the written file disagree about the sliding layers
+- id: s2.wand_same_seed
+  severity: major
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 3 --seed 7, options_b: --epochs 3 --seed 7, tool: '{in:tool}', verb: equal}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: the same line gives two different wands
+- id: s2.conv_too_wide
+  rule_id: R_wide_conv
+  severity: major
+  action: {name: train_says, args: {net: '{in:net}', data: '{in:data}', options: --epochs 1 --seed 1, show: all}}
+  inputs: {net: check_inputs/nets/wide.net, data: samples/wand/train.csv}
+  expected: [{compare: exit-code, value: nonzero}, {compare: regex, value: '\b4\b'}]
+  how_they_know: a pattern of 9 steps over 8 steps is taken without a word, or it crashes

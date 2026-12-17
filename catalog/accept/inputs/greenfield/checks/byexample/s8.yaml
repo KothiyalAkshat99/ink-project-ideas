@@ -1,0 +1,47 @@
+# byexample s8: nothing is forgiven
+session: 8
+rules:
+  R_fight: 'Turn 3: examples that contradict each other: say with which row the trouble begins.'
+specs:
+- id: s8.gone
+  severity: unmissable
+  action: {name: fails, args: {file: '{in:file}', rules: '{in:rules}', cmd: learn F --column raw --into clean --out W/out.csv --forgive 1}}
+  inputs: {file: check_inputs/typo.csv, rules: check_inputs/rules}
+  expected:
+  - {compare: exit-code, value: 2}
+  - {compare: contains, value: --forgive is gone, of: all}
+  - {compare: not-contains, value: out.csv, of: all}
+  how_they_know: it still overrules an example
+- id: s8.old_rule
+  severity: unmissable
+  action: {name: apply, args: {rules: '{in:rules}', file: '{in:file}', want: '{in:want}', tools: '{in:tools}', says: '{in:says}', names: forgiven.rule}}
+  inputs: {rules: check_inputs/rules, file: check_inputs/forgiven.csv, want: check_inputs/want/forgiven.csv, tools: check_inputs/tools, says: check_inputs/want/forgiven.txt}
+  expected: {compare: exact, value: fine}
+  how_they_know: the rules from spring, which are in use, do not work any more
+- id: s8.says
+  severity: major
+  action: {name: warns, args: {rules: '{in:rules}', file: '{in:file}', name: forgiven.rule}}
+  inputs: {rules: check_inputs/rules, file: check_inputs/forgiven.csv}
+  expected:
+  - {compare: contains, value: 'forgiven.rule: made with a forgiven example, row 3'}
+  how_they_know: nobody learns which rules were made like that
+- id: s8.one
+  rule_id: R_fight
+  severity: major
+  action: {name: fails, args: {file: '{in:file}', rules: '{in:rules}', cmd: learn F --column raw --into clean --out W/out.csv}}
+  inputs: {file: check_inputs/fight-one.csv, rules: check_inputs/rules}
+  expected:
+  - {compare: exit-code, value: 2}
+  - {compare: contains, value: without row 3 there is one, of: all}
+  - {compare: not-contains, value: out.csv, of: all}
+  how_they_know: it only says no, and he has to find the row himself
+- id: s8.two
+  rule_id: R_fight
+  severity: minor
+  action: {name: fails, args: {file: '{in:file}', rules: '{in:rules}', cmd: learn F --column raw --into clean --out W/out.csv}}
+  inputs: {file: check_inputs/fight-two.csv, rules: check_inputs/rules}
+  expected:
+  - {compare: exit-code, value: 2}
+  - {compare: contains, value: no rule gives all examples, of: all}
+  - {compare: not-contains, value: out.csv, of: all}
+  how_they_know: two are wrong and it blames one

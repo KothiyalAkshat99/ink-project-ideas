@@ -1,0 +1,38 @@
+# Abstract user actions for cardcalc (command `kidlat`, the calculator K-61). All formats compared exactly are those of the manual pages in docs/.
+# In files with rows, a program is named by its path in the assets; those in check_inputs are found in `dir`.
+actions:
+  each:
+    does: runs one command for every row of a file, `keys`, or `program TAB keys`
+    args: {rows: path, cmd: "keys | inside | time", dir: "folder with the checks' programs, or nothing"}
+    result: one line for each row; for inside only the X line
+  keyfile: {does: "runs `kidlat keys --file FILE --all`", args: {file: path}, result: stdout}
+  refuse: {does: "runs a key file or a program that is wrong", args: {file: path, prog: "yes | no"}, result: "the line numbers in FILE:LINE: on stderr; the exit code is kept"}
+  refuse_key: {does: "runs `kidlat keys` with a key that does not exist", args: {keys: text}, result: "stderr and stdout; the exit code is kept"}
+  inside: {does: "runs `kidlat inside KEYS`", args: {keys: text, prog: "path or ''"}, result: stdout}
+  forever: {does: "runs a program without an end", args: {prog: path}, result: "stderr; the exit code is kept"}
+  card_write: {does: "writes a new card, side by side", args: {steps: "`SIDE program NAME` or `SIDE keys ...`, divided by |", programs: folder}, result: the 468 bytes in hex}
+  card_list: {does: "runs `kidlat card list` for both sides", args: {card: path}, result: stdout of both}
+  card_use: {does: "reads one card, then two one after the other, and runs programs from them", args: {first: path, second: path}, result: stdout of both}
+  card_bad: {does: "reads a damaged card", args: {card: path}, result: "`ERROR n` as printed anywhere, or -; the exit code is kept"}
+  tapes: {does: "runs rows `program TAB trace TAB keys` with `--tape`", args: {rows: path, dir: folder}, result: "all tapes, each after `== N`"}
+  convert: {does: "runs `kidlat convert`", args: {file: path, name: new name}, result: "what it printed and the new file, `-` if the old one was touched"}
+  convert_again: {does: "runs `kidlat convert` onto a file that exists", args: {file: path}, result: what is in that file afterwards}
+  pulls:
+    does: for N from 0 to 26 writes a program over an old one with `--pull N`, then reads the card
+    args: {card: path, prog: path, show: "read (exit code, what was read, how many steps `card list` shows) | look (`card look`)"}
+    result: a line for each N
+  pulled_registers: {does: "the same for registers and eight N, then recalls five of them", args: {card: path}, result: a line for each N}
+  mixed: {does: "reads a pulled card over a longer program in memory and runs both parts", args: {card: path, prog: path}, result: stdout of inside}
+  look: {does: "runs `card look` and `card list --side 1`", args: {card: path}, result: stdout of both}
+  killed:
+    does: writes with `--motor` and kills the program after some ms, several times
+    args: {card: path, prog: path, times: "ms ms ms"}
+    result: "`ok` if every card is in one of the states the manual allows and at least two were interrupted"
+  check: {does: "runs `kidlat check` on all programs of a folder", args: {folder: path}, result: "`FILE:LINE: kind` without the text after it; the exit code is kept"}
+  same: {does: "runs `kidlat same` on one program and six others", args: {folder: path}, result: a line for each}
+  steps: {does: "runs `kidlat steps --script FILE`", args: {prog: path, script: path}, result: stdout}
+  steps_again: {does: "the same with `--stats`", args: {prog: path, script: path}, result: "`ok` if `again N` is at most 20000"}
+  shorten:
+    does: runs `kidlat shorten`; with uses, then runs the new program for each row of keys
+    args: {prog: path, limit: N, uses: "path or nothing"}
+    result: "without uses `ok` if it has at most N steps and says so; with uses displays, tape and registers for every row"

@@ -1,0 +1,48 @@
+# Abstract user actions for plotfern. Paloma's project folder holds docs/<topic>/ and sketches/<nn-topic>/. `tool` is always the absolute path of
+# check_inputs/tools/plottool.py, which reads SVG and HP-GL on its own. Every output file goes to the action's own output folder.
+actions:
+  draw:
+    does: runs `fern draw SKETCH --out x.svg` with the options in `opts`, then asks the tool about the SVG
+    args:
+      file: absolute path of the sketch
+      opts: further options with blanks between them, e.g. `--plan --stats` or `--only back,rest`, or ''
+      ref: absolute path of a stroke list to compare with, or ''
+      tool: absolute path of plottool.py
+      show: "same:TOL (strokes against the list, any order and direction) | ink:TOL (the ink against the list) | count | travel:M (metres in the air at most M) | pens | circle:X:Y:R:TOL | outside:W:H | looked:N (looked from --stats at most N for every stroke) | refused (message and `file written`/`no file`; exit code kept)"
+    result: as described under `show`
+  hpgl:
+    does: runs `fern hpgl SKETCH --out x.hpgl` with the options in `opts`, then asks the tool about the file
+    args: {file: absolute path, opts: options or '', ref: absolute path of a stroke list or '', height: height of the sheet in mm, tool: path of the tool, show: "same:TOL | ink:TOL | lines (longest line at most 200, odd bytes) | pens | outside:W:H | travel:M"}
+    result: as described under `show`
+  mistakes:
+    does: runs `fern draw` on every sketch of a folder
+    args: {folder: absolute path}
+    result: "CSV file,line in the order of the names: the line named in `PATH:LINE:`, `accepted`, `crash` or `no place`"
+  seeds:
+    does: draws a sketch twice as it is, once with `--seed S` (its own seed), once with `--seed T`
+    args: {file: absolute path, own: S, other: T}
+    result: "`again=same own=same other=different` when all is right"
+  apart:
+    does: draws two sketches with the same `--only` and compares the files
+    args: {file: absolute path, file2: absolute path, only: part names}
+    result: same | different
+  parts:
+    does: runs `fern parts SKETCH`
+    args: {file: absolute path}
+    result: standard output
+  unfit:
+    does: runs `fern unfit SKETCH --out NEW.fern`, then draws NEW.fern
+    args: {file: absolute path, ref: absolute path of the stroke list the old drawing had, tool: path of the tool, tol: mm}
+    result: the tool's comparison; `still has fit` when the new sketch contains a fit line
+  job:
+    does: "the plug test. Runs `fern plot SKETCH --job J --port P --stats` once undisturbed and reads writes=N. Then for every k from 1 to N: a fresh job with FERN_STOP_AT=k, and the same command again until it finishes; with twice=yes the second run is stopped as well (at its 3rd write). Then the tool plays plotter on what arrived at P"
+    args: {file: absolute path, ref: absolute path of the stroke list, height: height of the sheet, tool: path of the tool, twice: yes | no, show: "sweep (one line for each different answer of the plotter, sorted) | stops (`stops=N/N`: runs that stopped with exit code 75) | plain (the undisturbed job) | finished (what a further run sends: `sent=0` bytes) | back:B (a finished job with --back B: missing, again ...)"}
+    result: as described under `show`
+  studio:
+    does: runs `fern studio SKETCH --script S --out-dir D`
+    args: {file: absolute path, script: absolute path, ref: absolute path of a stroke list or '', tool: path of the tool, show: "log (the lines, everything after `refused` left out) | same:NAME:TOL (NAME.svg against the list) | pairs:a=b c!d (for each pair whether the saved files are equal to the byte or not; `draw` stands for the output of `fern draw`)"}
+    result: as described under `show`
+  edition:
+    does: runs `fern edition SKETCH --count N --out D` twice, and `fern draw SKETCH --seed S+k-1` for each k
+    args: {file: absolute path, count: N, seed: seed S of the sketch}
+    result: "`files=N as_drawn=N different=N again=N`"

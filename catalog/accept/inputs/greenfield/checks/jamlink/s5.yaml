@@ -1,0 +1,167 @@
+# jamlink s5 -- two clocks (reliability, HARD H10)
+session: 5
+rules:
+  R_bend: 'Turn 3: `bend` (docs/CLOCKS.md, 5.1).'
+specs:
+- id: s5.three
+  severity: unmissable
+  action:
+    name: clock
+    args:
+      seed: '1'
+      millionths: '125'
+      wander: '0'
+      seconds: '10800'
+      tool: '{in:tool}'
+  inputs:
+    tool: check_inputs/tools/clockcheck.py
+  expected:
+  - compare: exact
+    truth: truth/s5_three.txt
+  how_they_know: after three hours Rémi is a second behind
+  timeout: 900
+- id: s5.warm
+  severity: unmissable
+  action:
+    name: clock
+    args:
+      seed: '2'
+      millionths: '-60'
+      wander: '4'
+      seconds: '10800'
+      tool: '{in:tool}'
+  inputs:
+    tool: check_inputs/tools/clockcheck.py
+  expected:
+  - compare: exact
+    truth: truth/s5_warm.txt
+  how_they_know: the card gets warm, and the rate of the first minutes is no longer right
+  timeout: 900
+- id: s5.equal
+  severity: major
+  action:
+    name: clock
+    args:
+      seed: '3'
+      millionths: '0.2'
+      wander: '0'
+      seconds: '10800'
+      tool: '{in:tool}'
+  inputs:
+    tool: check_inputs/tools/clockcheck.py
+  expected:
+  - compare: exact
+    truth: truth/s5_equal.txt
+  how_they_know: two cards that are nearly the same, and it corrects the wandering of the packets
+  timeout: 900
+- id: s5.hot
+  severity: major
+  action:
+    name: clock
+    args:
+      seed: '4'
+      millionths: '-310'
+      wander: '8'
+      seconds: '10800'
+      tool: '{in:tool}'
+  inputs:
+    tool: check_inputs/tools/clockcheck.py
+  expected:
+  - compare: exact
+    truth: truth/s5_hot.txt
+  how_they_know: 'a bad card: it runs away before the rate has caught it'
+  timeout: 900
+- id: s5.short
+  severity: major
+  action:
+    name: clock
+    args:
+      seed: '5'
+      millionths: '80'
+      wander: '0'
+      seconds: '900'
+      tool: '{in:tool}'
+  inputs:
+    tool: check_inputs/tools/clockcheck.py
+  expected:
+  - compare: exact
+    truth: truth/s5_short.txt
+  how_they_know: after a quarter of an hour it is not there yet
+  timeout: 900
+- id: s5.prophet
+  severity: unmissable
+  action:
+    name: no_prophet
+    args:
+      folder: '{in:folder}'
+      one: a.times
+      other: b.times
+      seconds: '299'
+  inputs:
+    folder: check_inputs/s5
+  expected:
+  - compare: exact
+    truth: truth/s5_prophet.txt
+  how_they_know: it has read the whole file before the first second
+- id: s5.bend
+  severity: major
+  action:
+    name: bend
+    args:
+      seconds: '90'
+      rate: '+83.412'
+      tool: '{in:tool}'
+  rule_id: R_bend
+  inputs:
+    tool: check_inputs/tools/bendcheck.py
+  expected:
+  - compare: exact
+    truth: truth/s5_bend.txt
+  how_they_know: the steps are added up, and at the end it is some samples off
+  timeout: 900
+- id: s5.slow
+  severity: major
+  action:
+    name: bend
+    args:
+      seconds: '30'
+      rate: '-499.999'
+      tool: '{in:tool}'
+  rule_id: R_bend
+  inputs:
+    tool: check_inputs/tools/bendcheck.py
+  expected:
+  - compare: exact
+    truth: truth/s5_slow.txt
+  how_they_know: slower does not work, or the last sample is missing
+  timeout: 900
+- id: s5.zero
+  severity: major
+  action:
+    name: bend
+    args:
+      seconds: '2'
+      rate: '0'
+      tool: '{in:tool}'
+  rule_id: R_bend
+  inputs:
+    tool: check_inputs/tools/bendcheck.py
+  expected:
+  - compare: exact
+    truth: truth/s5_zero.txt
+  how_they_know: with 0 the file is not the same
+  timeout: 900
+- id: s5.steep
+  severity: major
+  action:
+    name: refuse
+    args:
+      folder: '{in:folder}'
+      command: bend small.wav o.wav 501
+  rule_id: R_bend
+  inputs:
+    folder: check_inputs/s5
+  expected:
+  - compare: exit-code
+    value: 1
+  how_they_know: a rate that everybody would hear is taken

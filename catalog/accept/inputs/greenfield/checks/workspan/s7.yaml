@@ -1,0 +1,52 @@
+# workspan s7 -- Two in the morning (reliability, H15). An allocator that fails at every single call, one after the other.
+session: 7
+rules:
+  R_night: 'Turn 3: long texts, BLOBs, nonsense in her own tables (docs/MEMORY.md, What else comes in at night).'
+  R_read: 'Turn 4: read-only databases (docs/MEMORY.md, Nobody may write).'
+specs:
+- id: s7.spans
+  severity: unmissable
+  action: {name: oom, args: {script: '{in:s}', tool: '{in:t}', headers: '{in:h}'}}
+  inputs: {s: check_inputs/oom/spans.sql, t: check_inputs/tools/oom.c, h: samples/sqlite}
+  expected: {compare: exact, value: 'statements=all nomem=many loads=many other=0 wrong=0 close=0 left=nothing'}
+  how_they_know: 'a union in the middle of the report takes all 14 connections down'
+  timeout: 400
+- id: s7.calendars
+  severity: unmissable
+  action: {name: oom, args: {script: '{in:s}', tool: '{in:t}', headers: '{in:h}'}}
+  inputs: {s: check_inputs/oom/calendars.sql, t: check_inputs/tools/oom.c, h: samples/sqlite}
+  expected: {compare: exact, value: 'statements=all nomem=many loads=many other=0 wrong=0 close=0 left=nothing'}
+  how_they_know: 'no memory for the holidays, so there are none, and the report has a wrong number'
+  timeout: 400
+- id: s7.index
+  severity: unmissable
+  action: {name: oom, args: {script: '{in:s}', tool: '{in:t}', headers: '{in:h}'}}
+  inputs: {s: check_inputs/oom/index.sql, t: check_inputs/tools/oom.c, h: samples/sqlite}
+  expected: {compare: exact, value: 'statements=all nomem=many loads=many other=0 wrong=0 close=0 left=nothing'}
+  how_they_know: 'an INSERT into the index fails half way, and the next SELECT reads what was given back'
+  timeout: 400
+- id: s7.imports
+  action: {name: symbols, args: {file: 'workspan.so', names: 'malloc calloc realloc reallocarray strdup strndup asprintf vasprintf getline open_memstream posix_memalign aligned_alloc __strdup __strndup __asprintf_chk __vasprintf_chk'}}
+  expected: {compare: exact, value: 'none'}
+  how_they_know: 'one strdup is left, and SQLite does not know of it'
+- id: s7.night
+  rule_id: R_night
+  severity: unmissable
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}'}}
+  inputs: {s: check_inputs/sql/s7_night.sql, t: check_inputs/tools/ask.py}
+  expected: {compare: exact, truth: truth/s7_night.txt}
+  how_they_know: 'a message cuts an Uzbek letter in two, or a rule of two megabytes runs over a buffer'
+  timeout: 200
+- id: s7.read_plain
+  rule_id: R_read
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}', db: '{in:d}', how: 'ro'}}
+  inputs: {s: check_inputs/sql/s7_read_plain.sql, t: check_inputs/tools/ask.py, d: check_inputs/db/plain.db}
+  expected: {compare: exact, truth: truth/s7_read_plain.txt}
+  how_they_know: 'on the CD it says "readonly database" although nobody writes'
+- id: s7.read_two
+  rule_id: R_read
+  severity: unmissable
+  action: {name: ask, args: {script: '{in:s}', tool: '{in:t}', db: '{in:d}', how: 'ro'}}
+  inputs: {s: check_inputs/sql/s7_read_two.sql, t: check_inputs/tools/ask.py, d: check_inputs/db/two.db}
+  expected: {compare: exact, truth: truth/s7_read_two.txt}
+  how_they_know: 'a table that was never made is missed, and it can not be made there'

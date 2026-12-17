@@ -1,0 +1,58 @@
+# sproutnet s3: every model says how it was made
+session: 3
+rules:
+  R_again: 'Turn 3: `sproutnet again MODEL` makes the model once more from its own recipe and says `same` or `different`.'
+  R_keep_best: 'Turn 5: `--watch FILE` says after each epoch how many of FILE are right, `--keep-best` keeps the weights of the best epoch; both go into the recipe as docs/RECIPE.md says.'
+specs:
+- id: s3.info_known_model
+  severity: unmissable
+  action: {name: info, args: {model: '{in:model}'}}
+  inputs: {model: check_inputs/models/birds.snn}
+  expected: {compare: exact, truth: truth/s3_info_birds.txt}
+  how_they_know: info leaves out a line of the recipe or counts the weights wrong
+- id: s3.recipe_written
+  severity: unmissable
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: --epochs 2 --lr 0.02 --decay 0.9 --seed 88, tool: '{in:tool}', check: 'recipe MODEL {in:data} epochs=2 lr=0.02 batch=16 momentum=0.9 decay=0.9 seed=88'}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: recipe ok}
+  how_they_know: a model made this morning does not say with which lr, or which version of the data file it saw
+- id: s3.forgotten_seed_is_kept
+  severity: unmissable
+  action: {name: seed_found, args: {net: '{in:net}', data: '{in:data}', options: --epochs 4, tool: '{in:tool}'}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: all the same}
+  how_they_know: she forgot the seed, liked the result, typed the seed that info shows, and got another net
+- id: s3.forgotten_seed_differs
+  severity: major
+  action: {name: train_twice, args: {net: '{in:net}', data: '{in:data}', options_a: --epochs 2, options_b: --epochs 2, tool: '{in:tool}', verb: weights}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, tool: check_inputs/tools/snn.py}
+  expected: {compare: exact, value: different weights}
+  how_they_know: without a seed it is always the same net, so running it five times to see the spread shows nothing
+- id: s3.again_same
+  rule_id: R_again
+  severity: major
+  action: {name: again, args: {net: '{in:net}', data: '{in:data}', options: --epochs 5 --lr 0.03 --decay 0.9}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv}
+  expected: [{compare: regex, value: '(?m)^same\b'}]
+  how_they_know: again says different, or cannot make a model whose recipe it wrote itself
+- id: s3.keep_best_recipe
+  rule_id: R_keep_best
+  severity: major
+  action: {name: train_check, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 6 --lr 0.02 --seed 4 --watch {in:watch} --keep-best', tool: '{in:tool}', check: 'kept MODEL {in:watch}'}}
+  inputs: {net: samples/nets/wand-pool.net, data: samples/wand/train.csv, watch: samples/wand/test.csv, tool: check_inputs/tools/snn.py}
+  expected:
+  - any_of:
+    - {compare: exact, value: kept ok}
+    - {compare: contains, value: hold-back, of: all}
+  how_they_know: the model does not say which epoch was kept and on which file it was picked
+  notes: the second branch is s7, where --keep-best is gone and points to --hold-back
+- id: s3.keep_best_is_best
+  rule_id: R_keep_best
+  severity: major
+  action: {name: best_kept, args: {net: '{in:net}', data: '{in:data}', options: '--epochs 8 --lr 0.2 --seed 1 --watch {in:watch} --keep-best', watch: '{in:watch}', tool: '{in:tool}'}}
+  inputs: {net: samples/nets/birds.net, data: samples/calls/train.csv, watch: samples/calls/test.csv, tool: check_inputs/tools/snn.py}
+  expected:
+  - any_of:
+    - {compare: exact, value: the best epoch was kept}
+    - {compare: contains, value: hold-back, of: all}
+  how_they_know: epoch 5 had the most right, and the saved model is the one of the last epoch

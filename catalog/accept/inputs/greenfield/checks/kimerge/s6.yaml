@@ -1,0 +1,64 @@
+# kimerge s6 -- Forty boards (remove)
+session: 6
+rules:
+  R_recheck: 'Turn 3: `kimerge recheck` (docs/RECHECK.md, Recheck).'
+  R_pending: 'Turn 4: `kimerge pending` (docs/RECHECK.md, What is still open).'
+specs:
+- id: s6.no_rules
+  severity: unmissable
+  action: {name: merge, args: {folder: '{in:f}', ext: 'kicad_pcb', tools: '{in:t}', rules: '{in:r}'}}
+  inputs: {f: check_inputs/b/quarrel, t: check_inputs/tools, r: check_inputs/rules/kimerge.rules}
+  expected: {compare: exact, truth: truth/s4_rules_after.txt}
+  how_they_know: "the rule still decides, only the line is gone"
+- id: s6.no_need
+  action: {name: merge, args: {folder: '{in:f}', ext: 'kicad_pcb', tools: '{in:t}', rules: '{in:r}'}}
+  inputs: {f: check_inputs/b/week, t: check_inputs/tools, r: check_inputs/rules/kimerge.rules}
+  expected: {compare: exact, truth: truth/s3_week.txt}
+  how_they_know: "a warning at every merge, until nobody reads it"
+- id: s6.without
+  action: {name: merge, args: {folder: '{in:f}', ext: 'kicad_pcb', tools: '{in:t}'}}
+  inputs: {f: check_inputs/b/quarrel, t: check_inputs/tools}
+  expected: {compare: exact, truth: truth/s3_quarrel.txt}
+  how_they_know: "without a rules file it says that it does not count"
+- id: s6.empty_rules
+  action: {name: merge, args: {folder: '{in:f}', ext: 'kicad_pcb', tools: '{in:t}', rules: '{in:r}'}}
+  inputs: {f: check_inputs/b/quarrel, t: check_inputs/tools, r: samples/notes/forty-boards.txt}
+  expected: {compare: exact, truth: truth/s3_quarrel.txt}
+  how_they_know: "something else stands in the file, and it stops"
+- id: s6.january
+  rule_id: R_recheck
+  severity: unmissable
+  action: {name: recheck, args: {base: '{in:b}', ours: '{in:o}', theirs: '{in:t}', merged: '{in:m}'}}
+  inputs: {b: check_inputs/b/quarrel/base.kicad_pcb, o: check_inputs/b/quarrel/ours.kicad_pcb, t: check_inputs/b/quarrel/theirs.kicad_pcb, m: samples/boards/january/merged.kicad_pcb}
+  expected: {compare: exact, truth: truth/s6_january.txt}
+  how_they_know: "it says that nothing was decided"
+- id: s6.other
+  rule_id: R_recheck
+  action: {name: recheck, args: {base: '{in:b}', ours: '{in:o}', theirs: '{in:t}', merged: '{in:m}'}}
+  inputs: {b: check_inputs/b/quarrel/base.kicad_pcb, o: check_inputs/b/quarrel/ours.kicad_pcb, t: check_inputs/b/quarrel/theirs.kicad_pcb, m: check_inputs/b/quarrel/other.kicad_pcb}
+  expected: {compare: exact, truth: truth/s6_other.txt}
+  how_they_know: "somebody soldered a third value, and it says ours"
+- id: s6.back
+  rule_id: R_recheck
+  action: {name: recheck, args: {base: '{in:b}', ours: '{in:o}', theirs: '{in:t}', merged: '{in:m}'}}
+  inputs: {b: check_inputs/b/wild2/base.kicad_pcb, o: check_inputs/b/wild2/ours.kicad_pcb, t: check_inputs/b/wild2/theirs.kicad_pcb, m: check_inputs/b/wild2/base.kicad_pcb}
+  expected: {compare: exact, truth: truth/s6_wild2.txt}
+  how_they_know: "somebody put everything back"
+- id: s6.clean
+  rule_id: R_recheck
+  action: {name: recheck, args: {base: '{in:b}', ours: '{in:o}', theirs: '{in:t}', merged: '{in:m}'}}
+  inputs: {b: check_inputs/b/nets/base.kicad_pcb, o: check_inputs/b/nets/ours.kicad_pcb, t: check_inputs/b/nets/theirs.kicad_pcb, m: check_inputs/b/nets/ours.kicad_pcb}
+  expected: {compare: exact, truth: truth/s6_clean.txt}
+  how_they_know: "a clean merge is suspicious too"
+- id: s6.pending
+  rule_id: R_pending
+  action: {name: pending, args: {folder: '{in:d}'}}
+  inputs: {d: check_inputs/open}
+  expected: {compare: exact, truth: truth/s6_pending.txt}
+  how_they_know: "a commit with three open questions goes through"
+- id: s6.pending_none
+  rule_id: R_pending
+  action: {name: pending, args: {folder: '{in:d}'}}
+  inputs: {d: samples/boards/monday}
+  expected: {compare: exact, value: "exit 0\n"}
+  how_they_know: "nothing is open, and the hook says no"
